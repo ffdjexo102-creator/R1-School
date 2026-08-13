@@ -1,0 +1,967 @@
+'use client';
+
+import React, { useState, useRef, useEffect, Suspense, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import {
+  ArrowUp,
+  Bot,
+  Sparkles,
+  RotateCcw,
+  Copy,
+  Check,
+  Download,
+  Calculator,
+  Code2,
+  HelpCircle,
+  Globe2,
+  Zap,
+  Key,
+  AlertCircle,
+  ExternalLink,
+  BookOpen,
+  ImagePlus,
+  X,
+  MoreHorizontal,
+  ChevronDown,
+  Menu,
+  Loader2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { 
+  NVIDIA_MODELS, 
+  SYSTEM_PERSONAS, 
+  PersonaType, 
+  PowerMode,
+  POWER_PRESETS,
+  getStoredPowerMode,
+  setStoredPowerMode,
+  sendNvidiaStreamingMessage, 
+  getStoredNvidiaApiKey,
+  createChatContentParts,
+  validateChatImage,
+  MAX_IMAGES_PER_MESSAGE,
+  ChatContentPart,
+} from '@/lib/ai/nvidia-framework';
+import { NvidiaSettingsModal } from '@/components/ai/NvidiaSettingsModal';
+import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
+import { useAuth } from '@/context/AuthContext';
+import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
+import {
+  TutorConversation,
+  listAiConversations,
+  getAiConversation,
+  getAiMessages,
+  createAiConversation,
+  saveAiMessage,
+  renameAiConversation,
+  deleteAiConversation,
+} from '@/lib/supabase/ai-tutor';
+
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  model?: string;
+  tokensUsed?: number;
+  /** Image data URLs attached to this user message (display + API payload). */
+  images?: string[];
+}
+
+interface ImageAttachment {
+  id: string;
+  name: string;
+  dataUrl: string;
+  size: number;
+}
+
+export default function AITutorPage() {
+  return (
+    <Suspense fallback={null}>
+      <AITutorPageInner />
+    </Suspense>
+  );
+}
+
+function AITutorPageInner() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const lessonContext = searchParams.get('lesson') || '';
+  const lessonPart = searchParams.get('part') || '';
+
+  const makeWelcomeMessage = (): Message => ({
+    id: `msg_start_${Date.now()}`,
+    role: 'assistant',
+    content: `Hello ${user?.displayName?.split(' ')[0] || 'there'}! I am your R1 School AI Tutor powered by Nvidia NIM Cloud LLMs.\n\nSelect your persona or model in the composer below and ask any academic question. Responses are generated directly by Nvidia's LLM inference engine.`,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    model: NVIDIA_MODELS[0].id,
+  });
+
+  const [selectedModel, setSelectedModel] = useState<string>(NVIDIA_MODELS[0].id);
+  const [selectedPersona, setSelectedPersona] = useState<PersonaType>('tutor');
+  const [selectedPower, setSelectedPower] = useState<PowerMode>('max');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [hasApiKey, setHasApiKey] = useState<boolean>(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Restore the persisted presentation mode (UI-only preference).
+  useEffect(() => {
+    setSelectedPower(getStoredPowerMode());
+  }, []);
+
+  const handlePowerChange = (mode: PowerMode) => {
+    setSelectedPower(mode);
+    setStoredPowerMode(mode);
+  };
+
+  const currentPower = POWER_PRESETS.find((p) => p.id === selectedPower) || POWER_PRESETS[POWER_PRESETS.length - 1];
+
+  const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
+
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [stickToBottom, setStickToBottom] = useState(true);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  // ── Image attachments (≤ 20 MB each, max 4 per message) ───────────────────
+  const [attachments, setAttachments] = useState<ImageAttachment[]>([]);
+  const [imageError, setImageError] = useState('');
+
+  const handleImageFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setImageError('');
+    const pending: File[] = [];
+    for (const file of Array.from(files)) {
+      const err = validateChatImage(file);
+      if (err) {
+        setImageError(err);
+        continue;
+      }
+      pending.push(file);
+    }
+    pending.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') return;
+        setAttachments((prev) => {
+          if (prev.length >= MAX_IMAGES_PER_MESSAGE) {
+            setImageError(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+            return prev;
+          }
+          return [
+            ...prev,
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              name: file.name,
+              dataUrl: reader.result as string,
+              size: file.size,
+            },
+          ];
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+    if (attachments.length <= 1) setImageError('');
+  };
+
+  // Check key on mount and when settings close
+  const checkKey = () => {
+    const key = getStoredNvidiaApiKey();
+    setHasApiKey(Boolean(key && key.startsWith('nvapi-')));
+  };
+
+  useEffect(() => {
+    checkKey();
+  }, [isSettingsOpen]);
+
+  // ── Persistent conversations ────────────────────────────────────────────
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [conversationList, setConversationList] = useState<TutorConversation[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const loadTokenRef = useRef(0);
+  const conversationParam = searchParams.get('conversation');
+
+  const activeConversation = conversationList.find((c) => c.id === activeConversationId) || null;
+
+  const refreshConversationList = useCallback(async () => {
+    if (!user) return;
+    setConversationsLoading(true);
+    try {
+      setConversationList(await listAiConversations());
+    } catch {
+      // Non-fatal: the list keeps its last known state and retries next time.
+    } finally {
+      setConversationsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshConversationList();
+  }, [refreshConversationList]);
+
+  const loadConversation = useCallback(async (id: string) => {
+    const token = ++loadTokenRef.current;
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const [conv, rows] = await Promise.all([getAiConversation(id), getAiMessages(id)]);
+      if (token !== loadTokenRef.current) return;
+      if (!conv) {
+        setHistoryError('This conversation could not be found or you no longer have access to it.');
+        setMessages([]);
+        setActiveConversationId(null);
+        return;
+      }
+      const restored: Message[] = rows.map((r) => ({
+        id: r.id,
+        role: r.role === 'assistant' ? 'assistant' : 'user',
+        content: r.content,
+        timestamp: new Date(r.created_at).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        model: typeof r.metadata?.model === 'string' ? r.metadata.model : undefined,
+        tokensUsed: r.tokens_used || undefined,
+        images: Array.isArray(r.metadata?.images) ? (r.metadata.images as string[]) : undefined,
+      }));
+      setMessages(restored);
+      setActiveConversationId(conv.id);
+      // Restore the presentation settings saved with the conversation.
+      if (conv.model_name && NVIDIA_MODELS.some((m) => m.id === conv.model_name)) {
+        setSelectedModel(conv.model_name);
+      }
+      if (conv.persona && SYSTEM_PERSONAS[conv.persona as PersonaType]) {
+        setSelectedPersona(conv.persona as PersonaType);
+      }
+      if (conv.power_mode && POWER_PRESETS.some((p) => p.id === conv.power_mode)) {
+        setSelectedPower(conv.power_mode as PowerMode);
+      }
+      setStickToBottom(true);
+    } catch (err) {
+      if (token !== loadTokenRef.current) return;
+      setHistoryError('Failed to load this conversation. Please try again.');
+      setMessages([]);
+      setActiveConversationId(null);
+    } finally {
+      if (token === loadTokenRef.current) setHistoryLoading(false);
+    }
+  }, []);
+
+  // Open the conversation referenced in the URL (?conversation=<id>).
+  // Guard against re-opening the currently active conversation (e.g. after the
+  // URL is updated when a new chat is created).
+  useEffect(() => {
+    if (!user) return;
+    if (!conversationParam) return;
+    if (conversationParam === activeConversationId) return;
+    loadConversation(conversationParam);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationParam, user]);
+
+  // Stream-following: pin to the bottom instantly. Smooth scrolling would
+  // restart its animation on every incoming token, which never finishes while
+  // content keeps growing and makes the stream look choppy.
+  const scrollToBottom = () => {
+    const el = scrollContainerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+
+  // One-off animated scroll (e.g. "jump to latest" button).
+  const smoothScrollToBottom = () => {
+    const el = scrollContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  };
+
+  // Only follow the stream while the user is at (or near) the bottom. If they
+  // scroll up to read an earlier part of the answer, stop auto-scrolling so
+  // the model keeps typing without yanking the view — and show a "jump to
+  // bottom" button instead.
+  const handleMessagesScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setStickToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+  };
+
+  useEffect(() => {
+    if (!stickToBottom) return;
+    scrollToBottom();
+  }, [messages, isLoading, stickToBottom]);
+
+  // Close the "..." menu when clicking/tapping anywhere else.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuOpen]);
+
+  // Auto-grow the composer textarea (up to ~8 lines).
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInputValue(e.target.value);
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  };
+
+  const handleSend = async () => {
+    if ((!inputValue.trim() && attachments.length === 0) || isLoading || historyLoading || !user) return;
+
+    setStickToBottom(true);
+    setApiError(null);
+    const userText = inputValue.trim();
+    const imageDataUrls = attachments.map((a) => a.dataUrl);
+    const userMsg: Message = {
+      id: `msg_user_${Date.now()}`,
+      role: 'user',
+      content: userText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      images: imageDataUrls.length ? imageDataUrls : undefined,
+    };
+
+    const newHistory = [...messages, userMsg];
+    setMessages(newHistory);
+    setInputValue('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    setAttachments([]);
+    setImageError('');
+    setIsLoading(true);
+
+    // First message of a fresh chat: create the conversation so everything
+    // below is persisted into history (title derives from the first message).
+    let convId = activeConversationId;
+    if (!convId) {
+      try {
+        const conv = await createAiConversation({
+          userId: user.id,
+          title: deriveConversationTitle(userText),
+          modelName: selectedModel,
+          persona: selectedPersona,
+          powerMode: selectedPower,
+        });
+        convId = conv.id;
+        setActiveConversationId(conv.id);
+        setConversationList((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('conversation', conv.id);
+        router.push(`/ai-tutor?${params.toString()}`, { scroll: false });
+      } catch {
+        setApiError('Could not start a new conversation. Please try again.');
+        setIsLoading(false);
+        return;
+      }
+    }
+    const targetConversationId: string = convId;
+    const currentSettings = {
+      modelName: selectedModel,
+      persona: selectedPersona,
+      powerMode: selectedPower,
+    };
+
+    // Persist the user message (also re-saves model/persona/power + bumps updated_at).
+    try {
+      await saveAiMessage(
+        targetConversationId,
+        {
+          role: 'user',
+          content: userText,
+          metadata: imageDataUrls.length ? { images: imageDataUrls } : {},
+        },
+        currentSettings
+      );
+    } catch {
+      setApiError('Your message could not be saved to conversation history.');
+    }
+
+    // Multimodal payload: latest user message carries images when attached.
+    const apiMessages: { role: 'user' | 'assistant'; content: string | ChatContentPart[] }[] =
+      newHistory.map((m) => ({ role: m.role, content: m.content }));
+    if (imageDataUrls.length > 0) {
+      const last = apiMessages[apiMessages.length - 1];
+      last.content = createChatContentParts(String(last.content), imageDataUrls);
+    }
+
+    const apiKey = getStoredNvidiaApiKey();
+    const streamingMsgId = `msg_ai_${Date.now()}`;
+
+    // Create a placeholder message that will be filled by streaming
+    const placeholderMsg: Message = {
+      id: streamingMsgId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      model: selectedModel,
+    };
+    setMessages((prev) => [...prev, placeholderMsg]);
+
+    let streamedText = '';
+
+    await sendNvidiaStreamingMessage(
+      {
+        apiKey,
+        model: selectedModel,
+        persona: selectedPersona,
+        messages: [
+          ...(lessonContext
+            ? [{
+                role: 'system' as const,
+                content: `The student is currently studying the lesson "${lessonContext}"${lessonPart ? ` (Part: "${lessonPart}")` : ''}. Answer specifically in the context of this lesson and part.`,
+              }]
+            : []),
+          ...apiMessages,
+        ],
+      },
+      // onChunk — append each token to the streaming message
+      (text: string) => {
+        streamedText += text;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === streamingMsgId ? { ...m, content: m.content + text } : m
+          )
+        );
+      },
+      // onDone — finalize the message, then persist it
+      (model: string) => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === streamingMsgId ? { ...m, model } : m
+          )
+        );
+        const finalContent = streamedText.trim() || '(no response)';
+        saveAiMessage(
+          targetConversationId,
+          { role: 'assistant', content: finalContent, metadata: { model } },
+          currentSettings
+        )
+          .then(refreshConversationList)
+          .catch(() => {});
+        setIsLoading(false);
+      },
+      // onError — show error message and persist it too
+      (error: string) => {
+        setApiError(error);
+        const errorContent = `❌ Nvidia NIM API Request Failed:\n${error}`;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === streamingMsgId
+              ? { ...m, content: errorContent }
+              : m
+          )
+        );
+        saveAiMessage(
+          targetConversationId,
+          { role: 'assistant', content: errorContent, metadata: { model: selectedModel } },
+          currentSettings
+        )
+          .then(refreshConversationList)
+          .catch(() => {});
+        setIsLoading(false);
+      }
+    );
+  };
+
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleExportTranscript = () => {
+    const transcript = messages
+      .map((m) => `### ${m.role === 'user' ? 'Student' : 'AI Tutor'} (${m.timestamp})\n${m.content}\n`)
+      .join('\n---\n\n');
+
+    const blob = new Blob([transcript], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `r1-ai-tutor-transcript-${Date.now()}.md`;
+    a.click();
+  };
+
+  const deriveConversationTitle = (text: string): string => {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean) return 'New chat';
+    const truncated = clean.length > 60 ? `${clean.slice(0, 57).trimEnd()}...` : clean;
+    return truncated.charAt(0).toUpperCase() + truncated.slice(1);
+  };
+
+  const handleNewChat = () => {
+    loadTokenRef.current += 1;
+    setActiveConversationId(null);
+    setHistoryError(null);
+    setHistoryOpen(false);
+    setStickToBottom(true);
+    setMessages([makeWelcomeMessage()]);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('conversation');
+    const qs = params.toString();
+    router.push(`/ai-tutor${qs ? `?${qs}` : ''}`, { scroll: false });
+  };
+
+  const handleRename = (id: string, title: string) => {
+    setConversationList((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)));
+    renameAiConversation(id, title).catch(() => refreshConversationList());
+  };
+
+  const handleDelete = (id: string) => {
+    setConversationList((prev) => prev.filter((c) => c.id !== id));
+    deleteAiConversation(id).catch(() => refreshConversationList());
+    if (activeConversationId === id) handleNewChat();
+  };
+
+  const handleOpenConversation = (id: string) => {
+    if (id === activeConversationId) {
+      setHistoryOpen(false);
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('conversation', id);
+    router.push(`/ai-tutor?${params.toString()}`, { scroll: false });
+  };
+
+  const getPersonaIcon = (p: PersonaType) => {
+    switch (p) {
+      case 'math_physics': return <Calculator className="h-3.5 w-3.5" />;
+      case 'coding': return <Code2 className="h-3.5 w-3.5" />;
+      case 'socratic': return <HelpCircle className="h-3.5 w-3.5" />;
+      case 'translator': return <Globe2 className="h-3.5 w-3.5" />;
+      default: return <Sparkles className="h-3.5 w-3.5" />;
+    }
+  };
+
+  const currentModelObj = NVIDIA_MODELS.find((m) => m.id === selectedModel) || NVIDIA_MODELS[0];
+
+  return (
+    <div className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom">
+      {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
+      <TutorConversationPanel
+        conversations={conversationList}
+        activeId={activeConversationId}
+        loading={conversationsLoading}
+        onNewChat={handleNewChat}
+        onSelect={handleOpenConversation}
+        onRename={handleRename}
+        onDelete={handleDelete}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile top bar — history access (desktop uses the side panel) */}
+        <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200/80 px-3 md:hidden dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Open conversation list"
+            title="Conversations"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <span className="min-w-0 truncate text-sm font-bold text-slate-800 dark:text-slate-100">
+            {activeConversation ? activeConversation.title : 'AI Tutor'}
+          </span>
+        </div>
+
+      {/* ══════════ CONVERSATION — edge-to-edge workspace ══════════ */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleMessagesScroll}
+        className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain"
+      >
+        {!stickToBottom && (
+          <button
+            type="button"
+            onClick={() => {
+              setStickToBottom(true);
+              smoothScrollToBottom();
+            }}
+            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white shadow-lg transition-all hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+            title="Jump to latest message"
+          >
+            <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-300" />
+          </button>
+        )}
+
+        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 md:py-10">
+          {lessonContext && (
+            <div className="mb-6 flex items-center gap-2 rounded-xl border border-blue-200/70 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/30 px-3 py-2 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 truncate">Answering with lesson in context: {lessonContext}</span>
+              {lessonPart && <span className="hidden sm:inline shrink-0 text-blue-500 dark:text-blue-400">• {lessonPart}</span>}
+            </div>
+          )}
+
+
+      {historyLoading ? (
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+        </div>
+      ) : historyError ? (
+        <div className="flex flex-col items-center gap-3 py-24 text-center">
+          <AlertCircle className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{historyError}</p>
+          <Button size="sm" variant="ai" onClick={handleNewChat} className="font-semibold">
+            Start a new chat
+          </Button>
+        </div>
+      ) : (
+      <div className="space-y-7">
+        {messages.map((msg) => (
+          <div key={msg.id} className={cn('flex gap-3', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
+            {msg.role === 'assistant' && (
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60">
+                <Bot className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              </div>
+            )}
+
+            <div className={cn('group min-w-0', msg.role === 'assistant' ? 'flex-1' : 'max-w-[85%] sm:max-w-[75%]')}>
+              {/* Assistant header: model + persona */}
+              {msg.role === 'assistant' && (
+                <div className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    <Sparkles className="h-3 w-3 text-blue-500 dark:text-blue-400" />
+                    {NVIDIA_MODELS.find((m) => m.id === msg.model)?.name || msg.model || 'Nvidia LLM'}
+                  </span>
+                  <span className="hidden sm:flex items-center gap-1">
+                    {getPersonaIcon(selectedPersona)} {SYSTEM_PERSONAS[selectedPersona].name}
+                  </span>
+                  {msg.tokensUsed ? (
+                    <span className="flex items-center gap-1 font-mono text-blue-600 dark:text-blue-400">
+                      <Zap className="h-3 w-3" /> {msg.tokensUsed} tokens
+                    </span>
+                  ) : null}
+                </div>
+              )}
+
+              {/* Message content — flat typography for assistant, subtle chip for user */}
+              <div
+                className={cn(
+                  msg.role === 'assistant'
+                    ? 'text-[15px] leading-7 text-slate-800 dark:text-slate-100'
+                    : 'inline-block rounded-2xl rounded-br-md bg-slate-200/80 dark:bg-slate-800 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:text-slate-100'
+                )}
+              >
+                {msg.role === 'assistant' ? (
+                  <MarkdownRenderer content={msg.content} />
+                ) : (
+                  <div className="whitespace-pre-wrap font-normal">
+                    {msg.content}
+                    {msg.images && msg.images.length > 0 && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        {msg.images.map((src, i) => (
+                          <img
+                            key={i}
+                            src={src}
+                            alt={`Attachment ${i + 1}`}
+                            className="h-40 w-full rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer: timestamp + copy */}
+              <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500', msg.role === 'user' && 'justify-end')}>
+                <span>{msg.timestamp}</span>
+                <button
+                  onClick={() => handleCopy(msg.id, msg.content)}
+                  className={cn(
+                    'flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100',
+                    msg.role === 'user'
+                      ? 'hover:text-slate-600 dark:hover:text-slate-300'
+                      : 'hover:text-slate-700 dark:hover:text-slate-300'
+                  )}
+                >
+                  {copiedId === msg.id ? (
+                    <><Check className="h-3 w-3 text-emerald-500" /> Copied</>
+                  ) : (
+                    <><Copy className="h-3 w-3" /> Copy</>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {msg.role === 'user' && (
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-[10px] font-bold text-white">
+                {user?.displayName ? user.displayName.slice(0, 2).toUpperCase() : 'US'}
+              </div>
+            )}
+          </div>
+        ))}
+
+        {isLoading && (
+          <div className="flex items-center gap-3">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60">
+              <Bot className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 shadow-subtle dark:border-slate-700 dark:bg-slate-800">
+              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce" />
+              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.15s]" />
+              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.3s]" />
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+      )}
+        </div>
+      </div>
+
+      {/* ══════════ COMPOSER — anchored at the bottom ══════════ */}
+      <div className="shrink-0">
+        <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2.5 sm:px-6 md:pb-6 md:pt-4">
+          {/* Missing API key notice */}
+          {!hasApiKey && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-blue-200/70 bg-blue-50/70 px-3 py-2.5 text-xs text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                  <Key className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-bold text-blue-950 dark:text-blue-200">Set up your Nvidia NIM API Key</p>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300">Enter your <code className="rounded bg-blue-100 px-1 py-0.5 font-mono dark:bg-blue-900/80">nvapi-...</code> key to start receiving real LLM responses.</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href="https://build.nvidia.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold text-blue-800 transition-colors hover:bg-blue-100 sm:flex dark:text-blue-200 dark:hover:bg-blue-900/60"
+                >
+                  Get Free Key <ExternalLink className="h-3 w-3" />
+                </a>
+                <Button size="sm" variant="ai" onClick={() => setIsSettingsOpen(true)} className="font-semibold">
+                  Enter Key
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-lg shadow-slate-900/5 transition-all focus-within:border-blue-400/70 focus-within:ring-4 focus-within:ring-blue-500/10 dark:border-slate-700/70 dark:bg-slate-800/60 dark:shadow-black/30">
+            {/* Attachment previews */}
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+                {attachments.map((a) => (
+                  <div key={a.id} className="relative group/att">
+                    <img
+                      src={a.dataUrl}
+                      alt={a.name}
+                      className="h-14 w-14 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(a.id)}
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/80 text-white transition-colors hover:bg-red-600"
+                      title={`Remove ${a.name}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                <span className="text-[10px] font-medium text-slate-400">
+                  {attachments.length}/{MAX_IMAGES_PER_MESSAGE} images • each under 20 MB
+                </span>
+              </div>
+            )}
+            {imageError && (
+              <p className="flex items-center gap-1 px-3 pt-2.5 text-[11px] font-medium text-red-500">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {imageError}
+              </p>
+            )}
+
+            {/* Message input — grows vertically with content */}
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={inputValue}
+              onChange={handleInputChange}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder={hasApiKey ? `Ask Nvidia NIM (${SYSTEM_PERSONAS[selectedPersona].name})...` : 'Enter your Nvidia API key to start...'}
+              className="block max-h-[200px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
+              disabled={isLoading || historyLoading}
+            />
+
+            {/* Composer controls — compact and integrated */}
+            <div className="flex items-center gap-1 px-2.5 pb-2.5 pt-2 md:flex-wrap md:gap-1.5">
+              {/* Model selector (hidden on mobile) */}
+              <Select
+                size="sm"
+                className="hidden w-auto md:flex"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                aria-label="Model"
+                title="Model"
+              >
+                {NVIDIA_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </Select>
+
+              {/* Persona selector (hidden on mobile) */}
+              <div className="hidden max-w-[150px] md:block">
+                <Select
+                  size="sm"
+                  className="w-auto"
+                  value={selectedPersona}
+                  onChange={(e) => setSelectedPersona(e.target.value as PersonaType)}
+                  aria-label="Persona"
+                  title="Persona"
+                >
+                  {Object.entries(SYSTEM_PERSONAS).map(([key, val]) => (
+                    <option key={key} value={key}>{val.name}</option>
+                  ))}
+                </Select>
+              </div>
+
+              {/* Power / mode selector */}
+              <Select
+                size="sm"
+                className="order-4 w-auto md:order-none"
+                value={selectedPower}
+                onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
+                aria-label="Power mode"
+                title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
+              >
+                {POWER_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </Select>
+
+              {/* Desktop spacer — pushes the right-hand controls to the far side */}
+              <div className="hidden min-w-0 flex-1 md:block" />
+
+              {/* API Key control */}
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(true)}
+                className={cn(
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors order-1 md:order-none',
+                  hasApiKey
+                    ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40'
+                    : 'text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40'
+                )}
+                title={hasApiKey ? 'Change Nvidia API Key' : 'Set Nvidia API Key'}
+              >
+                {hasApiKey ? <Check className="h-3.5 w-3.5" /> : <Key className="h-3.5 w-3.5" />}
+                API Key
+              </button>
+
+              {/* Attach images */}
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => handleImageFiles(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isLoading || attachments.length >= MAX_IMAGES_PER_MESSAGE}
+                title="Attach images (max 4, each under 20 MB)"
+                aria-label="Attach images"
+                className="order-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-40 md:order-none dark:text-slate-400 dark:hover:bg-slate-700/60"
+              >
+                <ImagePlus className="h-4 w-4" />
+              </button>
+
+              {/* More actions: export / clear */}
+              <div className="relative order-3 shrink-0 md:order-none" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((v) => !v)}
+                  aria-expanded={menuOpen}
+                  aria-label="More options"
+                  title="More options"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                {menuOpen && (
+                  <div className="absolute bottom-full right-0 z-20 mb-1.5 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleExportTranscript();
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                    >
+                      <Download className="h-3.5 w-3.5 text-slate-400" /> Export transcript
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleNewChat();
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-slate-400" /> New chat
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Send */}
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={(!inputValue.trim() && attachments.length === 0) || isLoading || historyLoading}
+                aria-label="Send message"
+                title="Send message"
+                className="order-5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm transition-all hover:bg-primary-dark active:scale-95 disabled:pointer-events-none disabled:opacity-40 md:order-none md:h-9 md:w-9 md:rounded-xl"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Composer footer hint */}
+          <p className="px-1 pt-2 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500">
+            Powered by Nvidia NIM ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
+          </p>
+        </div>
+      </div>
+      </div>
+
+      {/* Nvidia Key & Model Settings Modal */}
+      <NvidiaSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        selectedModel={selectedModel}
+        onSelectModel={setSelectedModel}
+      />
+    </div>
+  );
+}

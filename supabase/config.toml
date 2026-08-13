@@ -1,0 +1,55 @@
+project_id = "r1-school-backend"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "auth", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["https://r1school.app"]
+jwt_expiry = 3600
+
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = "env(GOOGLE_CLIENT_SECRET)"
+
+[auth.external.apple]
+enabled = true
+client_id = "env(APPLE_CLIENT_ID)"
+secret = "env(APPLE_CLIENT_SECRET)"
+
+[auth.external.facebook]
+enabled = true
+client_id = "env(FACEBOOK_CLIENT_ID)"
+secret = "env(FACEBOOK_CLIENT_SECRET)"
+
+[auth.sms]
+enabled = true
+provider = "twilio"
+
+[storage]
+enabled = true
+file_size_limit = "500MB"
+
+[functions.nvidia-llm-chat]
+verify_jwt = true
+
+[functions.push-notifications]
+verify_jwt = false
+
+[functions.gamification-engine]
+verify_jwt = true

@@ -1,0 +1,164 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  buildPartPrompt,
+  generateJson,
+  resolveApiKey,
+  validateLessonPart,
+} from '@/lib/lessons/llm';
+import {
+  AiLesson,
+  AiLessonPart,
+  GeneratedLessonPart,
+} from '@/lib/lessons/types';
+
+export const runtime = 'nodejs';
+
+const CONTENT_SELECT = 'id, lesson_id, part_number, title, summary, content, status, created_at, updated_at';
+
+export async function POST(req: NextRequest) {
+  try {
+    const supabase = createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const lessonId = String(body.lessonId || '');
+    const partNumber = Number(body.partNumber);
+    if (!lessonId || !Number.isInteger(partNumber) || partNumber < 1) {
+      return NextResponse.json({ error: 'Invalid lesson or part.' }, { status: 400 });
+    }
+
+    // 1. Lesson must exist (RLS: owner-only readable)
+    const { data: lessonRow, error: lessonErr } = await supabase
+      .from('ai_lessons')
+      .select('id, title, subject, stage, level, language, blueprint, status, creator_id')
+      .eq('id', lessonId)
+      .maybeSingle();
+    if (lessonErr) throw lessonErr;
+    if (!lessonRow) {
+      return NextResponse.json({ error: 'Lesson not found.' }, { status: 404 });
+    }
+    const lesson = lessonRow as AiLesson;
+
+    // 2. CACHE CHECK — never regenerate an already-persisted part.
+    const { data: existingPart } = await supabase
+      .from('ai_lesson_parts')
+      .select(CONTENT_SELECT)
+      .eq('lesson_id', lessonId)
+      .eq('part_number', partNumber)
+      .maybeSingle();
+    if (existingPart) {
+      return NextResponse.json({
+        part: existingPart as AiLessonPart,
+        cached: true,
+      });
+    }
+
+    // 3. Validate the part number against the blueprint (generated one at a time).
+    const blueprintParts: { title: string; summary: string }[] = Array.isArray(lesson.blueprint)
+      ? (lesson.blueprint as { title: string; summary: string }[])
+      : [];
+    const blueprintPart = blueprintParts[partNumber - 1];
+    if (!blueprintPart) {
+      return NextResponse.json(
+        { error: 'This part is outside the lesson plan.' },
+        { status: 400 },
+      );
+    }
+
+    // 4. Fetch previously generated parts for continuity + recent content.
+    const { data: priorParts } = await supabase
+      .from('ai_lesson_parts')
+      .select(CONTENT_SELECT)
+      .eq('lesson_id', lessonId)
+      .lt('part_number', partNumber)
+      .order('part_number', { ascending: true });
+    const prior = (priorParts || []) as AiLessonPart[];
+    const recentRaw =
+      prior.length > 0
+        ? (prior[prior.length - 1].content as GeneratedLessonPart)
+        : null;
+    const recentContent =
+      recentRaw?.sections
+        ?.map((s) => `${s.title || ''}\n${s.content}`)
+        .join('\n\n') || '';
+
+    // 5. Generate ONLY the requested part (never more than one at a time).
+    const apiKey = resolveApiKey(body.apiKey);
+    if (!apiKey || !apiKey.startsWith('nvapi-')) {
+      return NextResponse.json(
+        { error: 'Please enter your API key. Get a free key at build.nvidia.com' },
+        { status: 401 },
+      );
+    }
+
+    const ctx = {
+      topic: lesson.title,
+      subject: lesson.subject,
+      stage: lesson.stage,
+      level: lesson.level,
+      language: lesson.language,
+    };
+    const { systemPrompt, userPrompt } = buildPartPrompt(
+      ctx,
+      lesson.title,
+      blueprintParts,
+      partNumber,
+      blueprintPart.title,
+      prior.map((p) => ({
+        partNumber: p.part_number,
+        title: p.title,
+        summary: p.summary,
+      })),
+      recentContent,
+    );
+
+    const raw = await generateJson<unknown>({
+      systemPrompt,
+      userPrompt,
+      apiKey,
+      temperature: 0.4,
+      maxTokens: 3000,
+    });
+    const validated = validateLessonPart(raw, partNumber);
+
+    // 6. Persist. Never leave an empty part behind: only insert on success.
+    const { data: savedPart, error: saveErr } = await supabase
+      .from('ai_lesson_parts')
+      .insert({
+        lesson_id: lessonId,
+        part_number: partNumber,
+        title: validated.partTitle,
+        summary: validated.summary,
+        content: validated,
+        status: 'ready',
+      })
+      .select(CONTENT_SELECT)
+      .single();
+    if (saveErr) throw saveErr;
+
+    // Mark the lesson as ready once its first part exists.
+    if (lesson.status !== 'ready') {
+      await supabase
+        .from('ai_lessons')
+        .update({ status: 'ready' })
+        .eq('id', lessonId);
+    }
+
+    return NextResponse.json({
+      part: savedPart as AiLessonPart,
+      cached: false,
+    });
+  } catch (err: any) {
+    console.error('[lessons:part]', err);
+    return NextResponse.json(
+      { error: 'Could not prepare this part. Please try again.' },
+      { status: 500 },
+    );
+  }
+}

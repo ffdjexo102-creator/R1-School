@@ -1,0 +1,175 @@
+
+> r1-school-app@1.0.0 dev
+> next dev
+
+ ⚠ Port 3000 is in use, trying 3001 instead.
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3001
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 6.3s
+ ○ Compiling /src/middleware ...
+ ✓ Compiled /src/middleware in 1027ms (468 modules)
+ ○ Compiling /lab/builder ...
+ ✓ Compiled /lab/builder in 16.6s (2630 modules)
+ GET /lab/builder 200 in 21360ms
+ ✓ Compiled in 5.5s (1322 modules)
+ ○ Compiling /api/lab/generate ...
+ ✓ Compiled /api/lab/generate in 3.4s (1791 modules)
+ POST /api/lab/generate 401 in 4452ms
+ ✓ Compiled in 771ms (1791 modules)
+ ✓ Compiled in 3.6s (1834 modules)
+ ✓ Compiled in 2s (1322 modules)
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: EPERM: operation not permitted, rename 'C:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\.next\cache\webpack\client-development\12.pack.gz_' -> 'C:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\.next\cache\webpack\client-development\12.pack.gz'
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename 'C:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\.next\cache\webpack\server-development\32.pack.gz_' -> 'C:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\.next\cache\webpack\server-development\32.pack.gz'
+ ✓ Compiled /api/lab/generate in 279ms (512 modules)
+ POST /api/lab/generate 401 in 744ms
+ ○ Compiling /lab/builder ...
+ ✓ Compiled /lab/builder in 957ms (1791 modules)
+ GET /lab/builder 200 in 1955ms
+ GET /lab/builder 200 in 51ms
+ ✓ Compiled in 1262ms (1322 modules)
+ ✓ Compiled in 582ms (1322 modules)
+ ✓ Compiled in 612ms (1322 modules)
+ ✓ Compiled in 390ms (1322 modules)
+ ✓ Compiled in 626ms (1322 modules)
+ ✓ Compiled in 460ms (1322 modules)
+ ○ Compiling /lab/[experimentId] ...
+ ✓ Compiled /lab/[experimentId] in 4.8s (2716 modules)
+ GET /lab/free_fall 200 in 7215ms
+ ○ Compiling /syllabus ...
+ ✓ Compiled /syllabus in 1418ms (2708 modules)
+ GET /syllabus 200 in 1709ms
+ ✓ Compiled /lab in 487ms (2738 modules)
+ ✓ Compiled /lab/[experimentId] in 201ms (1391 modules)
+ ✓ Compiled in 1385ms (1373 modules)
+ ✓ Compiled in 641ms (1373 modules)
+ ✓ Compiled in 495ms (1373 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 2.7s (2754 modules)
+ GET /lab/free_fall 200 in 1790ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 6.4s (2766 modules)
+ GET /lab/free_fall 200 in 3954ms
+ ✓ Compiled in 2.1s (2766 modules)
+ ✓ Compiled in 1348ms (2766 modules)
+ ✓ Compiled in 930ms (1379 modules)
+ ✓ Compiled in 736ms (1379 modules)
+ ✓ Compiled in 706ms (1379 modules)
+ ✓ Compiled in 746ms (1379 modules)
+ ✓ Compiled in 2.2s (3234 modules)
+ ✓ Compiled in 922ms (2766 modules)
+ ✓ Compiled in 792ms (2767 modules)
+ ○ Compiling /lab/sandbox ...
+ ✓ Compiled /lab/sandbox in 4.2s (2785 modules)
+ GET /lab/sandbox 200 in 5373ms
+ GET /lab/free_fall 200 in 163ms
+ GET /lab/free_fall 200 in 243ms
+ ✓ Compiled in 1195ms (1387 modules)
+ ✓ Compiled in 925ms (1387 modules)
+ ✓ Compiled in 4.2s (3239 modules)
+ ✓ Compiled in 1224ms (2785 modules)
+ ✓ Compiled in 2.2s (2787 modules)
+ ○ Compiling /lab/waves ...
+ ✓ Compiled /lab/waves in 4.9s (2798 modules)
+ GET /lab/waves 200 in 5473ms
+ ○ Compiling /lab/fields ...
+ ✓ Compiled /lab/fields in 1265ms (2797 modules)
+ GET /lab/fields 200 in 1568ms
+ GET /lab/sandbox 200 in 1181ms
+ ✓ Compiled in 973ms (1396 modules)
+ ✓ Compiled in 569ms (1396 modules)
+ ✓ Compiled in 544ms (1396 modules)
+ ✓ Compiled in 494ms (1396 modules)
+ ✓ Compiled in 564ms (1396 modules)
+ ✓ Compiled in 530ms (1396 modules)
+ ✓ Compiled in 626ms (1396 modules)
+ ✓ Compiled in 828ms (1396 modules)
+ ✓ Compiled in 562ms (1396 modules)
+ ✓ Compiled in 437ms (1396 modules)
+ ✓ Compiled in 476ms (1396 modules)
+ ✓ Compiled in 670ms (1396 modules)
+ ✓ Compiled in 1649ms (3258 modules)
+ ✓ Compiled in 4.9s (3258 modules)
+ ✓ Compiled in 1969ms (2804 modules)
+ ✓ Compiled in 1417ms (2810 modules)
+ ⨯ ./src/app/(app)/lab/page.tsx
+Error: 
+  [31mx[0m Unexpected token `div`. Expected jsx identifier
+    ,-[[36;1;4mC:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\src\app\(app)\lab\page.tsx[0m:22:1]
+ [2m22[0m |   const seeds = EXPERIMENT_SEEDS.map((s) => s.build());
+ [2m23[0m | 
+ [2m24[0m |   return (
+ [2m25[0m |     <div className="mx-auto max-w-5xl">
+    : [31;1m     ^^^[0m
+ [2m26[0m |       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+ [2m27[0m |         <div>
+ [2m28[0m |           <h1 className="text-2xl font-bold tracking-tight">Physics Laboratory</h1>
+    `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./src/app/(app)/lab/page.tsx
+ ○ Compiling /_error ...
+ ⨯ ./src/app/(app)/lab/page.tsx
+Error: 
+  [31mx[0m Unexpected token `div`. Expected jsx identifier
+    ,-[[36;1;4mC:\Users\youssouf\Downloads\Documents\Projects\School\nonamerightnow\R1 School\src\app\(app)\lab\page.tsx[0m:22:1]
+ [2m22[0m |   const seeds = EXPERIMENT_SEEDS.map((s) => s.build());
+ [2m23[0m | 
+ [2m24[0m |   return (
+ [2m25[0m |     <div className="mx-auto max-w-5xl">
+    : [31;1m     ^^^[0m
+ [2m26[0m |       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+ [2m27[0m |         <div>
+ [2m28[0m |           <h1 className="text-2xl font-bold tracking-tight">Physics Laboratory</h1>
+    `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./src/app/(app)/lab/page.tsx
+ GET /lab/fields 500 in 75ms
+ ✓ Compiled /_error in 1357ms (1581 modules)
+ GET /lab/fields 500 in 48ms
+ ✓ Compiled in 935ms (1581 modules)
+ GET /lab/fields 500 in 29ms
+ ✓ Compiled in 827ms (1581 modules)
+ GET /lab/fields 500 in 31ms
+ ✓ Compiled in 1233ms (1581 modules)
+ GET /lab/fields 500 in 39ms
+ ✓ Compiled in 852ms (1581 modules)
+ GET /lab/fields 500 in 30ms
+ ✓ Compiled in 999ms (1581 modules)
+ GET /lab/fields 500 in 35ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 2.4s (3026 modules)
+ GET /lab/fields 200 in 857ms
+ ✓ Compiled in 817ms (1584 modules)
+ ○ Compiling /lab/optics ...
+ ✓ Compiled /lab/optics in 1905ms (3033 modules)
+ GET /lab/optics 200 in 2199ms
+ ○ Compiling /lab/circuits ...
+ ✓ Compiled /lab/circuits in 990ms (3042 modules)
+ GET /lab/circuits 200 in 1112ms
+ ○ Compiling /lab/thermo ...
+ ✓ Compiled /lab/thermo in 830ms (3051 modules)
+ GET /lab/thermo 200 in 939ms
+ ○ Compiling /lab/relativity ...
+ ✓ Compiled /lab/relativity in 799ms (3060 modules)
+ GET /lab/relativity 200 in 917ms
+ ○ Compiling /lab/quantum ...
+ ✓ Compiled /lab/quantum in 992ms (3069 modules)
+ GET /lab/quantum 200 in 1277ms
+ ○ Compiling /lab/nuclear ...
+ ✓ Compiled /lab/nuclear in 902ms (3078 modules)
+ GET /lab/nuclear 200 in 1001ms
+ GET /lab 200 in 141ms
+ ○ Compiling /syllabus ...
+ ✓ Compiled /syllabus in 952ms (1464 modules)
+ ✓ Compiled /lab/optics in 437ms (1470 modules)
+ ✓ Compiled /lab/circuits in 257ms (1463 modules)

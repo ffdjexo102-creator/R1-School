@@ -1,0 +1,532 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import type { User, Session } from '@supabase/supabase-js';
+import { getAllRegisteredAccounts, registerAccount } from '@/lib/user-registry';
+import { syncProfileToDb, getMyRoles } from '@/lib/supabase/social';
+
+// ─── Types ─────────────────────────────────────────────────────────────────────
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  username: string;
+  avatarUrl?: string;
+  bio: string;
+  role: 'student' | 'teacher' | 'admin';
+  roles: string[];
+  stage: string;
+  level: number;
+  xp: number;
+  streak: number;
+  completedLessons: number;
+  totalLessons: number;
+  avgScore: number;
+  studyHours: number;
+  joinedAt: string;
+  phone?: string;
+  provider?: string;
+}
+
+interface AuthContextType {
+  user: UserProfile | null;
+  supabaseUser: User | null;
+  session: Session | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  allAccounts: UserProfile[];
+  switchAccount: (email: string) => boolean;
+  // Email/Password
+  signUpWithEmail: (data: {
+    email: string;
+    password: string;
+    displayName: string;
+    username?: string;
+    role?: 'student' | 'teacher';
+    stage?: string;
+  }) => Promise<{ success: boolean; error?: string }>;
+  signInWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  // OAuth
+  signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
+  signInWithApple: () => Promise<{ success: boolean; error?: string }>;
+  // Phone OTP
+  signInWithPhone: (phone: string) => Promise<{ success: boolean; error?: string }>;
+  verifyPhoneOtp: (phone: string, token: string) => Promise<{ success: boolean; error?: string }>;
+  // Session
+  signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  updateProfile: (updates: Partial<UserProfile>) => Promise<{ success: boolean; error?: string }>;
+  refreshUser: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const LOCAL_USER_KEY = 'r1_current_user_v2';
+
+// Stricter than the browser's `type="email"` check (which accepts `foo@bar`).
+// GoTrue rejects addresses without a dotted domain, so validate before calling
+// Supabase and show a friendly message instead of a raw API error.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function normalizeEmail(input: string): string | null {
+  const email = input.trim().toLowerCase();
+  return EMAIL_RE.test(email) ? email : null;
+}
+
+function invalidEmailError(): { success: false; error: string } {
+  return { success: false, error: 'Please enter a valid email address.' };
+}
+
+// "Email rate limit exceeded" only happens when the Supabase project is still
+// SENDING emails — i.e. "Confirm email" is ON (signup) or the user is using
+// password reset. The fix is a dashboard toggle; make that clear instead of
+// showing the raw API error.
+function emailRateLimitError(): { success: false; error: string } {
+  return {
+    success: false,
+    error:
+      'Email rate limit reached (Supabase only allows a few emails per hour). This happens because "Confirm email" is still ON in your Supabase dashboard — it sends an email on every signup. Turn it OFF: Authentication → Sign In / Up → Email → "Confirm email" (OFF). Then signups are instant with no emails and no limit. (Password reset emails are always limited — use a different address or wait.)',
+  };
+}
+
+function isEmailRateLimitError(message: string): boolean {
+  return /rate.?limit/i.test(message) || /security purposes|only request/i.test(message);
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [allAccounts, setAllAccounts] = useState<UserProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const supabase = createClient();
+
+  const refreshAccountList = () => {
+    if (typeof window !== 'undefined') {
+      const list = getAllRegisteredAccounts();
+      setAllAccounts(list);
+    }
+  };
+
+  // Build UserProfile from Supabase User object
+  function buildProfile(u: User): UserProfile {
+    const meta = u.user_metadata || {};
+    const provider = u.app_metadata?.provider || 'email';
+    return {
+      id: u.id,
+      email: u.email || '',
+      displayName: meta.full_name || meta.name || u.email?.split('@')[0] || 'User',
+      username: meta.username || meta.preferred_username || u.email?.split('@')[0] || '',
+      avatarUrl: meta.avatar_url || meta.picture || '',
+      bio: meta.bio || '',
+      role: 'student',
+      roles: ['student'],
+      stage: 'Stage 1',
+      level: meta.level ?? 1,
+      xp: meta.xp ?? 0,
+      streak: meta.streak ?? 0,
+      completedLessons: meta.completedLessons ?? 0,
+      totalLessons: meta.totalLessons ?? 0,
+      avgScore: meta.avgScore ?? 0,
+      studyHours: meta.studyHours ?? 0,
+      joinedAt: new Date(u.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      phone: u.phone || '',
+      provider,
+    };
+  }
+
+  // Resolve the TRUSTED roles from the database (user_roles). The primary
+  // role drives simple UI checks; the full list is kept for extensibility.
+  // This is display/UX only — security decisions always happen server-side.
+  async function applyDbRoles(profile: UserProfile): Promise<UserProfile> {
+    const roles = await getMyRoles();
+    const normalized = roles.length ? roles : ['student'];
+    let primary: UserProfile['role'] = 'student';
+    if (normalized.includes('admin') || normalized.includes('super_admin')) primary = 'admin';
+    else if (normalized.includes('teacher')) primary = 'teacher';
+    return { ...profile, roles: normalized, role: primary };
+  }
+
+  // Set current active user session
+  function setCurrentUserSession(profile: UserProfile | null) {
+    setUser(profile);
+    if (typeof window !== 'undefined') {
+      if (profile) {
+        localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(profile));
+        registerAccount(profile);
+      } else {
+        localStorage.removeItem(LOCAL_USER_KEY);
+      }
+      refreshAccountList();
+    }
+  }
+
+  // Switch account locally
+  const switchAccount = (targetEmail: string): boolean => {
+    const list = getAllRegisteredAccounts();
+    const found = list.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase());
+    if (!found) return false;
+
+    // Identity safety: if the real Supabase session belongs to a DIFFERENT
+    // account than the one being switched to, terminate that session first.
+    // Otherwise auth.updateUser / RLS-scoped DB queries would run against the
+    // real session user while the UI shows this local account (profile
+    // pollution + cross-account data leaks). The session's onAuthStateChange
+    // only clears supabaseUser — the local profile survives untouched.
+    if (session?.user && session.user.id !== found.id) {
+      supabase.auth.signOut().catch(() => {
+        /* session may already be gone */
+      });
+    }
+
+    setCurrentUserSession(found);
+    return true;
+  };
+
+  // ── Initialize: listen for auth state changes ──────────────────────────────
+  useEffect(() => {
+    refreshAccountList();
+
+    supabase.auth.getSession().then(async ({ data: { session: s } }) => {
+      if (s?.user) {
+        setSession(s);
+        setSupabaseUser(s.user);
+        const p = await applyDbRoles(buildProfile(s.user));
+        setCurrentUserSession(p);
+        syncProfileToDb({
+          id: p.id,
+          displayName: p.displayName,
+          username: p.username,
+          email: p.email,
+          bio: p.bio,
+          avatarUrl: p.avatarUrl,
+        }).catch(() => {
+          /* DB tables may not be created yet */
+        });
+      } else if (typeof window !== 'undefined') {
+        const storedUser = localStorage.getItem(LOCAL_USER_KEY);
+        if (storedUser) {
+          try {
+            const parsed = JSON.parse(storedUser);
+            setUser(parsed);
+            registerAccount(parsed);
+          } catch {
+            localStorage.removeItem(LOCAL_USER_KEY);
+          }
+        }
+      }
+      setIsLoading(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, s) => {
+        setSession(s);
+        if (s?.user) {
+          setSupabaseUser(s.user);
+          const p = await applyDbRoles(buildProfile(s.user));
+          setCurrentUserSession(p);
+          syncProfileToDb({
+            id: p.id,
+            displayName: p.displayName,
+            username: p.username,
+            email: p.email,
+            bio: p.bio,
+            avatarUrl: p.avatarUrl,
+          }).catch(() => {
+            /* DB tables may not be created yet */
+          });
+        } else {
+          setSupabaseUser(null);
+        }
+        setIsLoading(false);
+      },
+    );
+
+    return () => subscription.unsubscribe();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Email/Password Sign Up ─────────────────────────────────────────────────
+  // Instant: no verification code, no confirmation link. Works because the
+  // Supabase project has "Confirm email" turned OFF — Supabase then issues a
+  // session immediately on signUp (and sends no email at all, so there is no
+  // rate limit either). If confirmation is still ON, signUp returns no session
+  // and the user is told exactly which dashboard toggle to flip.
+  const signUpWithEmail = async (data: {
+    email: string;
+    password: string;
+    displayName: string;
+    username?: string;
+    role?: 'student' | 'teacher';
+    stage?: string;
+  }): Promise<{ success: boolean; error?: string }> => {
+    const cleanEmail = normalizeEmail(data.email);
+    if (!cleanEmail) return invalidEmailError();
+    if (!data.password || data.password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' };
+    }
+
+    try {
+      const { data: signUpData, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: data.password,
+        options: {
+          data: {
+            full_name: data.displayName.trim(),
+            display_name: data.displayName.trim(),
+            username: (data.username || cleanEmail.split('@')[0]).trim().toLowerCase(),
+            stage: data.stage || 'Stage 1',
+          },
+        },
+      });
+
+      if (error) {
+        if (isEmailRateLimitError(error.message)) {
+          return emailRateLimitError();
+        }
+        if (/already registered/i.test(error.message)) {
+          return { success: false, error: 'An account with this email already exists. Please sign in instead.' };
+        }
+        if (/invalid format|invalid email|not a valid email/i.test(error.message)) {
+          return invalidEmailError();
+        }
+        return { success: false, error: error.message };
+      }
+
+      if (!signUpData?.user) {
+        return { success: false, error: 'Signup failed. Please try again.' };
+      }
+
+      if (signUpData.session) {
+        // Confirmation OFF → session issued right away. Sign in with the REAL
+        // identity (never a local stub with a fake id).
+        const profile = await applyDbRoles(buildProfile(signUpData.user));
+        setCurrentUserSession(profile);
+        syncProfileToDb({
+          id: profile.id,
+          displayName: profile.displayName,
+          username: profile.username,
+          email: profile.email,
+          bio: profile.bio,
+          avatarUrl: profile.avatarUrl,
+        }).catch(() => {
+          /* DB tables may not be created yet */
+        });
+        return { success: true };
+      }
+
+      // Confirmation is still ON in the dashboard → no session was issued.
+      return {
+        success: false,
+        error: 'Your Supabase project still requires email confirmation. Turn it off: Authentication → Sign In / Up → Email → "Confirm email" (OFF). Then sign up again.',
+      };
+    } catch {
+      return { success: false, error: 'Could not reach the sign-up service. Check your connection and try again.' };
+    }
+  };
+
+  // ── Email/Password Sign In ─────────────────────────────────────────────────
+  const signInWithEmail = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return invalidEmailError();
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+      if (error) {
+        if (/confirm/i.test(error.message)) {
+          return {
+            success: false,
+            error: 'This email is not confirmed. Turn off "Confirm email" in your Supabase dashboard (Authentication → Sign In / Up → Email), then try again.',
+          };
+        }
+        if (/invalid|password|credentials/i.test(error.message)) {
+          return { success: false, error: 'Invalid email or password. Please check your credentials.' };
+        }
+        return { success: false, error: error.message };
+      }
+
+      if (!data.user) {
+        return { success: false, error: 'Sign-in failed. Please try again.' };
+      }
+
+      const p = await applyDbRoles(buildProfile(data.user));
+      setCurrentUserSession(p);
+      // Mirror the profile into the public table (real invitations need it)
+      syncProfileToDb({
+        id: p.id,
+        displayName: p.displayName,
+        username: p.username,
+        email: p.email,
+        bio: p.bio,
+        avatarUrl: p.avatarUrl,
+      }).catch(() => {
+        /* DB tables may not be created yet */
+      });
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Could not reach the sign-in service. Check your connection and try again.' };
+    }
+  };
+
+  // ── Google OAuth ───────────────────────────────────────────────────────────
+  const signInWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  // ── Apple OAuth ────────────────────────────────────────────────────────────
+  const signInWithApple = async (): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'apple',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  // ── Phone OTP (send code) ─────────────────────────────────────────────────
+  const signInWithPhone = async (phone: string): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.signInWithOtp({ phone });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  // ── Phone OTP (verify code) ───────────────────────────────────────────────
+  const verifyPhoneOtp = async (phone: string, token: string): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  // ── Sign Out ──────────────────────────────────────────────────────────────
+  const signOut = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore
+    }
+    setCurrentUserSession(null);
+    setSupabaseUser(null);
+    setSession(null);
+  };
+
+  // ── Password Reset ────────────────────────────────────────────────────────
+  const resetPassword = async (email: string): Promise<{ success: boolean; error?: string }> => {
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return invalidEmailError();
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${window.location.origin}/auth/login?reset=true`,
+    });
+    if (error) {
+      if (isEmailRateLimitError(error.message)) {
+        return emailRateLimitError();
+      }
+      if (/invalid format|invalid email|not a valid email/i.test(error.message)) {
+        return invalidEmailError();
+      }
+      return { success: false, error: error.message };
+    }
+    return { success: true };
+  };
+
+  // ── Update Password ──────────────────────────────────────────────────────
+  const updatePassword = async (newPassword: string): Promise<{ success: boolean; error?: string }> => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  // ── Update Profile Metadata ───────────────────────────────────────────────
+  const updateProfile = async (updates: Partial<UserProfile>): Promise<{ success: boolean; error?: string }> => {
+    if (user) {
+      const updated = { ...user, ...updates };
+      setCurrentUserSession(updated);
+      const realSession = !!session?.user && session.user.id === updated.id;
+      if (realSession) {
+        syncProfileToDb({
+          id: updated.id,
+          displayName: updated.displayName,
+          username: updated.username,
+          email: updated.email,
+          bio: updated.bio,
+          avatarUrl: updated.avatarUrl,
+        }).catch(() => {
+          /* ignore */
+        });
+        try {
+          await supabase.auth.updateUser({
+            data: {
+              full_name: updates.displayName,
+              username: updates.username,
+              bio: updates.bio,
+              avatar_url: updates.avatarUrl,
+            },
+          });
+        } catch {
+          // Ignore
+        }
+      }
+      // NOT realSession: the profile being edited belongs to a local account
+      // that is not the active Supabase session — writing to auth metadata
+      // would pollute the WRONG account, so the update is intentionally
+      // local-only until that account signs in again.
+    }
+    return { success: true };
+  };
+
+  // ── Refresh User ──────────────────────────────────────────────────────────
+  const refreshUser = async () => {
+    const { data: { user: refreshed } } = await supabase.auth.getUser();
+    if (refreshed) {
+      setSupabaseUser(refreshed);
+      setCurrentUserSession(await applyDbRoles(buildProfile(refreshed)));
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        supabaseUser,
+        session,
+        isAuthenticated: !!user,
+        isLoading,
+        allAccounts,
+        switchAccount,
+        signUpWithEmail,
+        signInWithEmail,
+        signInWithGoogle,
+        signInWithApple,
+        signInWithPhone,
+        verifyPhoneOtp,
+        signOut,
+        resetPassword,
+        updatePassword,
+        updateProfile,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
+  return ctx;
+}

@@ -1,0 +1,375 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 33% 97%;
+    --foreground: 216 40% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 216 40% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 216 40% 14%;
+    --primary: 221.2 83.2% 53.3%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 216 22% 90%;
+    --secondary-foreground: 216 30% 20%;
+    --muted: 216 30% 94%;
+    --muted-foreground: 216 18% 45%;
+    --accent: 216 30% 94%;
+    --accent-foreground: 216 30% 20%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 216 25% 88%;
+    --input: 216 25% 86%;
+    --ring: 221.2 83.2% 53.3%;
+    --radius: 0.6rem;
+  }
+
+  .dark {
+    --background: 0 0% 6%;
+    --foreground: 0 0% 88%;
+    --card: 0 0% 9%;
+    --card-foreground: 0 0% 88%;
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 88%;
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 92%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 65%;
+    --accent: 0 0% 16%;
+    --accent-foreground: 0 0% 92%;
+    --destructive: 0 62.8% 50.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 0 0% 20%;
+    --input: 0 0% 18%;
+    --ring: 217.2 91.2% 59.8%;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #3F3F46;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #525252;
+}
+
+/* ─── Masked word reveal (landing headlines) ───────────────────────────── */
+.mask-line {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.mask-word {
+  display: inline-block;
+  transform-origin: 0% 100%;
+  will-change: transform;
+}
+
+/* ─── Gradient text shimmer (landing) ──────────────────────────────────── */
+.text-shimmer {
+  background-image: linear-gradient(90deg, #60a5fa, #93c5fd, #818cf8, #60a5fa);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 7s ease-in-out infinite;
+}
+
+@keyframes text-shimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer {
+    animation: none;
+    background-position: 0% 50%;
+  }
+}
+
+/* ─── Sidebar rail tooltip (compacted icon navigation) ─────────────────── */
+@keyframes rail-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-4px, -50%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+.rail-tooltip {
+  animation: rail-tooltip-in 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-tooltip {
+    animation: none;
+  }
+}
+
+/* ─── Animated nav underline (landing) ─────────────────────────────────── */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #60a5fa, #93c5fd);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+
+.nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link::after {
+    display: none;
+  }
+}
+
+/* ─── Interactive liquid-glass zones (landing) ─────────────────────────── */
+/* Shared hover state: the surface border gently brightens. */
+.glass-hot {
+  border-color: rgba(255, 255, 255, 0.26) !important;
+}
+
+/* spotlight — a border light chases the cursor around the edge */
+.glass-decor-spotlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    170px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(147, 197, 253, 0.6),
+    rgba(255, 255, 255, 0.12) 45%,
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.glass-hot .glass-decor-spotlight {
+  opacity: 1;
+}
+
+/* glow — the glass washes brighter beneath the cursor */
+.glass-decor-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(147, 197, 253, 0.16),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.glass-hot .glass-decor-glow {
+  opacity: 1;
+}
+
+/* sheen — a light sweep crosses the surface once per hover */
+.glass-decor-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.12) 50%,
+    transparent 60%
+  );
+  transform: translateX(-130%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glass-sheen .glass-decor-sheen {
+  animation: glass-sheen 1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes glass-sheen {
+  0% {
+    transform: translateX(-130%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(130%);
+    opacity: 0;
+  }
+}
+
+/* ripple — a soft pulse radiates from every click */
+.glass-decor-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glass-ripple-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(147, 197, 253, 0.5);
+  transform: translate(-50%, -50%) scale(0);
+  animation: glass-ripple 0.8s ease-out forwards;
+}
+
+@keyframes glass-ripple {
+  to {
+    transform: translate(-50%, -50%) scale(42);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-sheen .glass-decor-sheen,
+  .glass-ripple-dot {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ─── Voice message equalizer animation ─────────────────────────────────── */
+@keyframes audio-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: audio-eq 0.9s ease-in-out infinite;
+}
+
+@keyframes audio-eq-fast {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar-fast {
+  transform-origin: bottom;
+  animation: audio-eq-fast 0.6s ease-in-out infinite;
+}
+
+/* ─── Mobile experience ─────────────────────────────────────────────────── */ 
+/* All rules in this section are scoped to sub-768px viewports so the
+   desktop experience is completely untouched. */
+
+/* Safe-area helpers (require viewport-fit=cover, set in root layout). */
+.safe-pt { padding-top: env(safe-area-inset-top); }
+.safe-pb { padding-bottom: env(safe-area-inset-bottom); }
+.safe-pl { padding-left: env(safe-area-inset-left); }
+.safe-pr { padding-right: env(safe-area-inset-right); }
+
+@media (max-width: 767px) {
+  /* Prevents blue tap-flash on touch and any accidental horizontal scroll. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    overflow-x: hidden;
+  }
+
+  /* While the user types (keyboard open) hide the fixed bottom navigation
+     so it never covers the focused input or chat composer. */
+  body:has(input:focus, textarea:focus, select:focus) .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  /* Full-bleed workspace pages (Chat, AI Tutor) sit behind the fixed bottom
+     nav; this clearance lifts their composer above it. Shrinks to the home
+     indicator only while the keyboard is open (nav hidden). */
+  .workspace-mobile-bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 4rem);
+    transition: padding-bottom 0.2s ease;
+  }
+  body:has(input:focus, textarea:focus, select:focus) .workspace-mobile-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

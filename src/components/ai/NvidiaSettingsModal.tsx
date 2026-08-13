@@ -1,0 +1,168 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { Key, Sparkles, CheckCircle2, AlertCircle, Cpu, X, ShieldCheck, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { 
+  NVIDIA_MODELS, 
+  getStoredNvidiaApiKey, 
+  setStoredNvidiaApiKey, 
+  testNvidiaApiKey 
+} from '@/lib/ai/nvidia-framework';
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedModel: string;
+  onSelectModel: (modelId: string) => void;
+}
+
+export function NvidiaSettingsModal({ isOpen, onClose, selectedModel, onSelectModel }: Props) {
+  const [apiKey, setApiKey] = useState('');
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setApiKey(getStoredNvidiaApiKey());
+      setTestResult(null);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSave = () => {
+    setStoredNvidiaApiKey(apiKey);
+    onClose();
+  };
+
+  const handleTestKey = async () => {
+    setIsTesting(true);
+    setTestResult(null);
+    const res = await testNvidiaApiKey(apiKey);
+    setTestResult(res);
+    setIsTesting(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-xl w-full space-y-6 border border-slate-200 dark:border-slate-800 shadow-elevated relative animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-900/60">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                Nvidia NIM API Settings
+                <Badge variant="ai" className="text-[10px]">Cloud LLM</Badge>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Configure your API key and AI models</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* API Key Input */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Key className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Nvidia API Key (nvapi-...)
+            </label>
+            <a 
+              href="https://build.nvidia.com" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="text-[11px] text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
+            >
+              Get Free Key at build.nvidia.com <Zap className="h-3 w-3" />
+            </a>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Input
+              type="password"
+              placeholder="nvapi-..."
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              className="h-11 font-mono text-xs flex-1 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleTestKey}
+              disabled={isTesting || !apiKey}
+              className="h-11 text-xs font-semibold px-4 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {isTesting ? (
+                <div className="h-4 w-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              ) : (
+                'Test Key'
+              )}
+            </Button>
+          </div>
+
+          {testResult && (
+            <div className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
+              testResult.success 
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60' 
+                : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60'
+            }`}>
+              {testResult.success ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> : <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />}
+              <span>{testResult.message}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Model Selection */}
+        <div className="space-y-3">
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Select Default LLM Model</label>
+          <div className="space-y-2">
+            {NVIDIA_MODELS.map((model) => (
+              <button
+                key={model.id}
+                type="button"
+                onClick={() => onSelectModel(model.id)}
+                className={`w-full p-3.5 rounded-2xl text-left border transition-all flex items-start gap-3 ${
+                  selectedModel === model.id
+                    ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900/60'
+                }`}
+              >
+                <div className={`h-4 w-4 rounded-full border-2 mt-0.5 flex items-center justify-center ${
+                  selectedModel === model.id ? 'border-blue-600 bg-blue-600' : 'border-slate-300 dark:border-slate-600'
+                }`}>
+                  {selectedModel === model.id && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{model.name}</p>
+                    <Badge variant="secondary" className="text-[9px] dark:bg-slate-800 dark:text-slate-300">{model.provider}</Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">{model.description}</p>
+                  <p className="text-[10px] text-blue-700 dark:text-blue-400 font-semibold mt-1">Recommended: {model.recommendedFor}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <Button variant="outline" onClick={onClose} className="font-semibold text-xs h-10 px-5 dark:border-slate-700 dark:text-slate-300">
+            Cancel
+          </Button>
+          <Button onClick={handleSave} variant="ai" className="font-semibold text-xs h-10 px-6">
+            Save Configuration
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

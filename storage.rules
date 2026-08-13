@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper function to check authentication
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to verify user owns the path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Public course resources (videos, PDFs, thumbnails)
+    match /public/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.token.role in ['teacher', 'admin', 'super_admin'];
+    }
+
+    // Private student submission files
+    match /private/submissions/{userId}/{allPaths=**} {
+      allow read, write: if isOwner(userId) || request.auth.token.role in ['teacher', 'admin', 'super_admin'];
+    }
+
+    // User profile avatars
+    match /profiles/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+  }
+}

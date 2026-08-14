@@ -1,0 +1,24 @@
+import { notFound } from 'next/navigation';
+import { SIMULATIONS, getSimulationById } from '@/lib/phet/registry';
+import { SimulationWorkspace } from '@/components/phet/SimulationWorkspace';
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return SIMULATIONS.map((sim) => ({ simId: sim.id }));
+}
+
+export function generateMetadata({ params }: { params: { simId: string } }) {
+  const sim = getSimulationById(params.simId);
+  if (!sim) return { title: 'Simulation not found — R1 Physics Lab' };
+  return {
+    title: `${sim.title} — R1 Physics Lab`,
+    description: sim.description,
+  };
+}
+
+export default function SimulationRoute({ params }: { params: { simId: string } }) {
+  const sim = getSimulationById(params.simId);
+  if (!sim) notFound();
+  return <SimulationWorkspace sim={sim} />;
+}

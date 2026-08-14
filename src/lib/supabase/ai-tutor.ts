@@ -32,38 +32,67 @@ export interface TutorMessageRow {
 
 const CONVERSATION_COLUMNS =
   'id, title, model_name, persona, power_mode, metadata, created_at, updated_at';
+const CONVERSATION_COLUMNS_BASE = 'id, title, created_at, updated_at';
+const MESSAGE_COLUMNS = 'id, conversation_id, role, content, tokens_used, metadata, created_at';
+const MESSAGE_COLUMNS_BASE = 'id, conversation_id, role, content, tokens_used, created_at';
+
+/**
+ * Runtime capability probe: the optional migration
+ * (20260811000002_ai_tutor_conversation_metadata) adds model_name / persona /
+ * power_mode / metadata columns to ai_conversations and metadata to
+ * ai_messages. Some deployments predate it, so every query feature-detects
+ * once and falls back to the base schema. Conversations then keep working
+ * with the small trade-off that per-message image attachments are not
+ * persisted until the migration is applied.
+ */
+let metadataCapabilityPromise: Promise<boolean> | null = null;
+
+async function hasMetadataColumns(): Promise<boolean> {
+  metadataCapabilityPromise ??= (async () => {
+    try {
+      await createClient().from('ai_conversations').select(CONVERSATION_COLUMNS).limit(1);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  return metadataCapabilityPromise;
+}
 
 export async function listAiConversations(limit = 100): Promise<TutorConversation[]> {
+  const columns: string = (await hasMetadataColumns()) ? CONVERSATION_COLUMNS : CONVERSATION_COLUMNS_BASE;
   const { data, error } = await createClient()
     .from('ai_conversations')
-    .select(CONVERSATION_COLUMNS)
+    .select(columns)
     .order('updated_at', { ascending: false })
     .limit(limit);
 
   if (error) throw new Error(error.message);
-  return (data as TutorConversation[]) ?? [];
+  return (data as unknown as TutorConversation[]) ?? [];
 }
 
 export async function getAiConversation(id: string): Promise<TutorConversation | null> {
+  const columns: string = (await hasMetadataColumns()) ? CONVERSATION_COLUMNS : CONVERSATION_COLUMNS_BASE;
   const { data, error } = await createClient()
     .from('ai_conversations')
-    .select(CONVERSATION_COLUMNS)
+    .select(columns)
     .eq('id', id)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return (data as TutorConversation) ?? null;
+  return (data as unknown as TutorConversation) ?? null;
 }
 
 export async function getAiMessages(conversationId: string): Promise<TutorMessageRow[]> {
+  const columns: string = (await hasMetadataColumns()) ? MESSAGE_COLUMNS : MESSAGE_COLUMNS_BASE;
   const { data, error } = await createClient()
     .from('ai_messages')
-    .select('id, conversation_id, role, content, tokens_used, metadata, created_at')
+    .select(columns)
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
 
   if (error) throw new Error(error.message);
-  return (data as TutorMessageRow[]) ?? [];
+  return (data as unknown as TutorMessageRow[]) ?? [];
 }
 
 export interface CreateConversationInput {
@@ -77,20 +106,29 @@ export interface CreateConversationInput {
 export async function createAiConversation(
   input: CreateConversationInput
 ): Promise<TutorConversation> {
+  const hasMetadata = await hasMetadataColumns();
+  const columns: string = hasMetadata ? CONVERSATION_COLUMNS : CONVERSATION_COLUMNS_BASE;
   const { data, error } = await createClient()
     .from('ai_conversations')
-    .insert({
-      user_id: input.userId,
-      title: input.title,
-      model_name: input.modelName,
-      persona: input.persona,
-      power_mode: input.powerMode,
-    })
-    .select(CONVERSATION_COLUMNS)
+    .insert(
+      hasMetadata
+        ? {
+            user_id: input.userId,
+            title: input.title,
+            model_name: input.modelName,
+            persona: input.persona,
+            power_mode: input.powerMode,
+          }
+        : {
+            user_id: input.userId,
+            title: input.title,
+          }
+    )
+    .select(columns)
     .single();
 
   if (error) throw new Error(error.message);
-  return data as TutorConversation;
+  return data as unknown as TutorConversation;
 }
 
 export interface SaveMessageInput {
@@ -112,8 +150,9 @@ export async function saveAiMessage(
   settings?: { modelName: string; persona: string; powerMode: string }
 ): Promise<void> {
   const client = createClient();
+  const hasMetadata = await hasMetadataColumns();
 
-  if (settings) {
+  if (settings && hasMetadata) {
     await client
       .from('ai_conversations')
       .update({
@@ -129,7 +168,7 @@ export async function saveAiMessage(
     role: input.role,
     content: input.content,
     tokens_used: input.tokensUsed ?? 0,
-    metadata: input.metadata ?? {},
+    metadata: hasMetadata ? input.metadata ?? {} : undefined,
   });
 
   if (error) throw new Error(error.message);
@@ -149,3 +188,5 @@ export async function deleteAiConversation(id: string): Promise<void> {
 
   if (error) throw new Error(error.message);
 }
+
+

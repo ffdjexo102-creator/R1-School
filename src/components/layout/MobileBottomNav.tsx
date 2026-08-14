@@ -16,7 +16,6 @@ import {
   Shield,
   GraduationCap,
   FlaskConical,
-  BookOpenCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -46,7 +45,6 @@ export function MobileBottomNav() {
 
   const moreItems: { href: string; label: string; icon: typeof Home }[] = [
     { href: '/lab', label: 'Physics Lab', icon: FlaskConical },
-    { href: '/syllabus', label: 'Syllabus', icon: BookOpenCheck },
     { href: '/gamification', label: 'Leaderboard', icon: Trophy },
     { href: '/community', label: 'Community', icon: Users },
     { href: '/profile', label: 'My Profile', icon: User },

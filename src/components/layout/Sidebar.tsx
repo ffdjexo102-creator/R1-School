@@ -18,7 +18,6 @@ import {
   Shield,
   ChevronRight,
   FlaskConical,
-  BookOpenCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +26,6 @@ import { useAuth } from '@/context/AuthContext';
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
-  { name: 'Syllabus', href: '/syllabus', icon: BookOpenCheck },
   { name: 'Physics Lab', href: '/lab', icon: FlaskConical },
   { name: 'Gamification', href: '/gamification', icon: Trophy },
   { name: 'AI Tutor', href: '/ai-tutor', icon: Bot, isAI: true },

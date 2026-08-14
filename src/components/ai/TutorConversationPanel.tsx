@@ -1,9 +1,41 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TutorConversation } from '@/lib/supabase/ai-tutor';
+
+const COLLAPSED_STORAGE_KEY = 'r1_ai_tutor_panel_collapsed';
+
+/** Desktop panel collapse state, persisted across sessions. */
+function usePanelCollapsed() {
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+  });
+
+  const toggle = () =>
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Storage unavailable (private mode etc.) — the UI still toggles.
+      }
+      return next;
+    });
+
+  return { collapsed, toggle };
+}
 
 interface TutorConversationPanelProps {
   conversations: TutorConversation[];
@@ -46,6 +78,7 @@ function ConversationList({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
   const renameCommittedRef = useRef(false);
+  const { collapsed, toggle } = usePanelCollapsed();
 
   useEffect(() => {
     if (renamingId) renameInputRef.current?.select();
@@ -228,22 +261,66 @@ function ConversationList({
 
   return (
     <>
-      {/* ══════════ DESKTOP PANEL — persistent left column ══════════ */}
-      <aside className="hidden min-h-0 w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/70 md:flex xl:w-72">
-        <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3.5">
-          <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100">
-            AI Tutor
-          </span>
-          <button
-            type="button"
-            onClick={onNewChat}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-colors hover:bg-primary-dark"
-            title="Start a new conversation"
-          >
-            <Plus className="h-3.5 w-3.5" /> New chat
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">{renderSections()}</div>
+      {/* ══════════ DESKTOP PANEL — persistent left column (collapsible) ══════════ */}
+      <aside
+        className={cn(
+          'hidden min-h-0 shrink-0 flex-col border-r border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/70 md:flex',
+          collapsed ? 'w-12' : 'w-64 xl:w-72'
+        )}
+      >
+        {collapsed ? (
+          /* Collapsed rail — expand toggle + quick actions */
+          <div className="flex flex-col items-center gap-1.5 py-3">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label="Maximize conversation list"
+              title="Show conversations"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onNewChat}
+              aria-label="Start a new conversation"
+              title="New chat"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white shadow-sm transition-colors hover:bg-primary-dark"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3.5">
+              <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                AI Tutor
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-label="Minimize conversation list"
+                  title="Hide conversations"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onNewChat}
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-2 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-colors hover:bg-primary-dark"
+                  title="Start a new conversation"
+                >
+                  <Plus className="h-3.5 w-3.5" /> New chat
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
+              {renderSections()}
+            </div>
+          </>
+        )}
       </aside>
 
       {/* ══════════ MOBILE DRAWER — slide-in overlay ══════════ */}

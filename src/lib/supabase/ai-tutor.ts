@@ -163,12 +163,12 @@ export async function saveAiMessage(
       .eq('id', conversationId);
   }
 
-  const { error } = await client.from('ai_messages').insert({
+const { error } = await client.from('ai_messages').insert({
     conversation_id: conversationId,
     role: input.role,
     content: input.content,
     tokens_used: input.tokensUsed ?? 0,
-    metadata: hasMetadata ? input.metadata ?? {} : undefined,
+    ...(hasMetadata ? { metadata: input.metadata ?? {} } : {}),
   });
 
   if (error) throw new Error(error.message);

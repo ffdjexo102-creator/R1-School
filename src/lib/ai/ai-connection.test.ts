@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+
+function read(rel: string): string {
+  return readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+const CONNECT_ROUTE = 'src/app/api/ai/connect/route.ts';
+const MIDDLEWARE = 'src/middleware.ts';
+const MIGRATION = 'supabase/migrations/20260816000001_ai_key_connection.sql';
+const KEY_STORE = 'src/lib/ai/key-store.ts';
+const PROBE = 'src/lib/ai/nvidia-probe.ts';
+
+describe('/api/ai/connect — route security contract (static)', () => {
+  const src = read(CONNECT_ROUTE);
+
+  it('runs originGuard before anything else', () => {
+    expect(src).toContain('originGuard(req)');
+  });
+
+  it('requires authentication (server-side identity)', () => {
+    expect(src).toContain('requireAuth()');
+    expect(src).not.toMatch(/body\s*\.\s*user_?id/i);
+    expect(src).not.toMatch(/p_user_id/);
+  });
+
+  it('is rate limited per user with a bounded window', () => {
+    expect(src).toContain("namespace: 'ai-connect'");
+    expect(src).toContain('limit: 5');
+    expect(src).toContain('userId: auth.user.id');
+  });
+
+  it('never echoes raw upstream provider errors', () => {
+    expect(src).not.toMatch(/parsedErr|errorText|nvidiaRes\.text/);
+    expect(src).toContain("Unable to connect. Please check your API key and try again.");
+    expect(src).toContain('apiError(err');
+  });
+
+  it('never returns key material in a response', () => {
+    expect(src).not.toMatch(/NextResponse\.json\(\{[^}]*apiKey/);
+    expect(src).toContain('connected: await hasMyAiKey()');
+  });
+
+  it('derives ownership from the authenticated session (RPCs, no table access)', () => {
+    expect(src).toContain("import { hasMyAiKey, saveMyAiKey, clearMyAiKey } from '@/lib/ai/key-store'");
+  });
+});
+
+describe('key-store — server-only, silent degradation, no logging of keys', () => {
+  const src = read(KEY_STORE);
+
+  it('talks only to SECURITY DEFINER RPCs, never to the table', () => {
+    expect(src).toContain(".rpc('has_my_ai_key')");
+    expect(src).toContain(".rpc('save_my_ai_key'");
+    expect(src).toContain(".rpc('get_my_ai_key')");
+    expect(src).toContain(".rpc('clear_my_ai_key')");
+    expect(src).not.toMatch(/from\('user_ai_keys'\)/);
+  });
+
+  it('never logs, never persists client-side, never returns on error', () => {
+    expect(src).not.toMatch(/console\./);
+    expect(src).not.toMatch(/localStorage\s*[.\[]|sessionStorage\s*[.\[]/);
+    expect(src).toContain('catch {\n    return false;\n  }');
+  });
+});
+
+describe('nvidia-probe — shared, sanitized', () => {
+  const src = read(PROBE);
+
+  it('is used by BOTH the staff test-key route and the student connect route', () => {
+    expect(read('src/app/api/ai/test-key/route.ts')).toContain(
+      "import { probeNvidiaKey } from '@/lib/ai/nvidia-probe'",
+    );
+    expect(read(CONNECT_ROUTE)).toContain("import { probeNvidiaKey } from '@/lib/ai/nvidia-probe'");
+  });
+
+  it('returns only {ok,status} and never the upstream body', () => {
+    expect(src).toContain('return { ok: true');
+    expect(src).not.toMatch(/return.*parsedErr/);
+    expect(src).toMatch(/console\.error\(/);
+  });
+});
+
+describe('middleware + guard — Connect-AI gate before Welcome gate', () => {
+  it('imports and applies resolveAiConnected before resolveWelcomeCompleted', () => {
+    const src = read(MIDDLEWARE);
+    expect(src).toContain('resolveAiConnected');
+    const aiGate = src.indexOf('resolveAiConnected(user.id, supabase)');
+    const welcomeGate = src.indexOf('resolveWelcomeCompleted(user.id, supabase)');
+    expect(aiGate).toBeGreaterThan(-1);
+    expect(welcomeGate).toBeGreaterThan(aiGate);
+    expect(src).toContain("new URL('/connect-ai', request.url)");
+  });
+
+  it('guard exposes isConnectAiPath and /connect-ai is NOT welcome-gated', () => {
+    const guard = read('src/lib/r1/guard.ts');
+    expect(guard).toContain("export const CONNECT_AI_PATH = '/connect-ai'");
+    const prefixList = guard.slice(
+      guard.indexOf('WELCOME_GATED_PREFIXES = ['),
+      guard.indexOf('] as const'),
+    );
+    expect(prefixList).not.toContain('/connect-ai');
+  });
+
+  it('AppShell renders /connect-ai as a bare page (pre-welcome, no sidebar)', () => {
+    const app = read('src/components/layout/AppShell.tsx');
+    expect(app).toContain("pathname === '/welcome' || pathname === '/connect-ai'");
+  });
+});
+
+describe('migration 20260816000001 — server-only key storage', () => {
+  const src = read(MIGRATION);
+
+  it('creates user_ai_keys with RLS and NO direct grants', () => {
+    expect(src).toContain('CREATE TABLE IF NOT EXISTS public.user_ai_keys');
+    expect(src).toContain('ENABLE ROW LEVEL SECURITY');
+    expect(src).toContain('REVOKE ALL ON public.user_ai_keys FROM PUBLIC, anon, authenticated');
+  });
+
+  it('exposes access only via SECURITY DEFINER RPCs keyed to auth.uid()', () => {
+    expect(src).toContain('public.has_my_ai_key()');
+    expect(src).toContain('public.save_my_ai_key(p_api_key TEXT)');
+    expect(src).toContain('public.get_my_ai_key()');
+    expect(src).toContain('public.clear_my_ai_key()');
+    expect(src).toContain('SECURITY DEFINER');
+    expect(src).toContain('SET search_path = public, pg_temp');
+    expect(src).toContain('auth.uid()');
+    expect(src).not.toContain('p_user_id');
+  });
+
+  it('grants EXECUTE to authenticated only — never anon/PUBLIC', () => {
+    expect(src).toContain('REVOKE ALL ON FUNCTION public.has_my_ai_key() FROM PUBLIC');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.has_my_ai_key() TO authenticated');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.save_my_ai_key(TEXT) TO authenticated');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.get_my_ai_key() TO authenticated');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.clear_my_ai_key() TO authenticated');
+  });
+
+  it('validates key format server-side before storing', () => {
+    expect(src).toContain("p_api_key NOT LIKE 'nvapi-%'");
+    expect(src).toContain('char_length(p_api_key) < 15');
+    expect(src).toContain('char_length(p_api_key) > 200');
+  });
+});
+
+describe('chat + lessons routes resolve the key server-side', () => {
+  it('chat route: env key, then stored user key, then legacy client key', () => {
+    const src = read('src/app/api/ai/chat/route.ts');
+    expect(src).toContain('process.env.NVIDIA_API_KEY ||');
+    expect(src).toContain('(await getMyAiKey())');
+  });
+
+  it('lessons llm.ts resolveApiKey is async with server-side fallbacks', () => {
+    const src = read('src/lib/lessons/llm.ts');
+    expect(src).toContain('export async function resolveApiKey');
+    expect(src).toContain('process.env.NVIDIA_API_KEY ||');
+    expect(src).toContain('(await getMyAiKey())');
+  });
+
+  it('no client module imports the server-side key store', () => {
+    const clientFiles = [
+      'src/lib/supabase/lessons.ts',
+      'src/lib/supabase/social.ts',
+      'src/lib/ai/nvidia-framework.ts',
+    ];
+    for (const rel of clientFiles) {
+      expect(read(rel)).not.toMatch(/key-store/);
+    }
+  });
+});

@@ -42,8 +42,8 @@ export default function AuthShell({
       <header className="fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4">
         <nav className={`${glassSurface} flex w-full max-w-6xl items-center justify-between rounded-full px-5 py-2.5`}>
           <Link href="/" className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="R1 School" className="h-8 w-8 rounded-lg object-contain" />
-            <span className="text-sm font-bold tracking-tight">R1 School</span>
+            <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-lg object-contain" />
+            <span className="text-sm font-bold tracking-tight">R1 University</span>
           </Link>
           <div className="flex items-center gap-2.5">
             <Link href="/" className={btnGhostSm}>
@@ -58,7 +58,7 @@ export default function AuthShell({
         {/* Brand column (desktop) — text sits in the video's negative space */}
         <div className="hidden flex-col justify-center gap-8 px-14 lg:flex lg:w-1/2">
           <span className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
-            R1 School
+            R1 University
           </span>
           <h1 className="max-w-lg text-5xl font-extrabold leading-[1.06] tracking-tight">
             {brandTitle}
@@ -72,8 +72,8 @@ export default function AuthShell({
           <LiquidGlassPanel maxTilt={2.5} className={`${glassSurface} w-full max-w-md p-8`}>
             <div className="space-y-6">
               <div className="flex items-center gap-2.5 lg:hidden">
-                <img src="/logo.png" alt="R1 School" className="h-10 w-10 rounded-xl object-contain" />
-                <span className="text-lg font-bold tracking-tight">R1 School</span>
+                <img src="/logo.png" alt="R1 University" className="h-10 w-10 rounded-xl object-contain" />
+                <span className="text-lg font-bold tracking-tight">R1 University</span>
               </div>
 
               <div>

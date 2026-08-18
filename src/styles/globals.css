@@ -88,6 +88,11 @@
   background: #525252;
 }
 
+/* ─── Film-grain noise overlay (landing background) ────────────────────── */
+.bg-noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 /* ─── Masked word reveal (landing headlines) ───────────────────────────── */
 .mask-line {
   display: inline-block;
@@ -372,4 +377,58 @@
   body:has(input:focus, textarea:focus, select:focus) .workspace-mobile-bottom {
     padding-bottom: env(safe-area-inset-bottom);
   }
+}
+/* ─── Persistent logo stage (landing) ─────────────────────────────────── */
+/* One fixed full-viewport layer holding the single R1 University logo
+   image. Its z-index flips with the active section's layering: back
+   renders the logo behind all section text, front renders it in front
+   of it. The 800px perspective gives the logo travel a sense of depth. */
+.landing-logo {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 800px;
+}
+
+.landing-logo[data-layer='front'] {
+  z-index: 20;
+}
+
+.landing-logo-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 20vmin;
+  width: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform, opacity;
+}
+
+/* ─── Continuous scroll stage (landing) ───────────────────────────────── */
+/* The stage never scrolls natively: a virtual position moves the whole
+   stack of h-screen panels (translate3d written per frame), and gated
+   sections (Creator document, horizontal canvases) consume input while
+   settled. Panels clip their content like the old discrete stage did. */
+.landing-scroll-stage {
+  will-change: transform;
+}
+
+.landing-scroll-panel {
+  will-change: transform;
+}
+
+/* Custom scrollbar for the virtual scroll stage. */
+.landing-scrollbar {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.landing-scrollbar:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.landing-scrollbar:hover > div {
+  background: rgba(255, 255, 255, 0.55);
 }

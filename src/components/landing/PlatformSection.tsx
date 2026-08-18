@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -11,14 +11,10 @@ import {
   Trophy,
 } from 'lucide-react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import LiquidGlassPanel from './LiquidGlassPanel';
-import InteractiveGlass from './InteractiveGlass';
 import MaskText from './mask-text';
-import { glassSurface, glassSurfaceSoft, btnPrimary, glassTextPanel } from './glass';
-import { isMotionReduced } from './pointer-motion';
-
-if (typeof window !== 'undefined') gsap.registerPlugin(ScrollTrigger);
+import { glassSurface, glassSurfaceSoft, btnPrimary } from './glass';
+import { useSectionReveal } from './useSectionReveal';
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: 'Dashboard', active: true },
@@ -34,96 +30,80 @@ const NAV_ITEMS = [
  * (rotateX) on its wrapper, then its progress bars fill in.
  */
 export default function PlatformSection() {
-  const sec = useRef<HTMLElement>(null);
+  const sec = useSectionReveal((el) => {
+    const tl = gsap.timeline();
+    tl.fromTo(
+      '[data-reveal="eyebrow"]',
+      { autoAlpha: 0, x: -22 },
+      { autoAlpha: 1, x: 0, duration: 0.6, ease: 'power3.out' },
+      0
+    )
+      .to(
+        el.querySelectorAll('.mask-word'),
+        {
+          y: 0,
+          yPercent: 0,
+          rotate: 0,
+          duration: 1.1,
+          ease: 'power4.inOut',
+          stagger: 0.085,
+        },
+        0.15
+      )
+      .fromTo(
+        '[data-reveal="copy"]',
+        { autoAlpha: 0, y: 26 },
+        { autoAlpha: 1, y: 0, duration: 0.9, ease: 'power3.out' },
+        1.05
+      )
+      .fromTo(
+        '[data-reveal="list"] > li',
+        { autoAlpha: 0, x: -30 },
+        { autoAlpha: 1, x: 0, duration: 0.7, ease: 'power3.out', stagger: 0.13 },
+        1.25
+      )
+      .fromTo(
+        '[data-reveal="mock"]',
+        {
+          autoAlpha: 0,
+          y: 90,
+          rotateX: 12,
+          transformOrigin: '50% 100%',
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          rotateX: 0,
+          duration: 1.3,
+          ease: 'power3.out',
+        },
+        0.85
+      )
+      .fromTo(
+        '[data-width]',
+        { width: '0%' },
+        {
+          width: (i, target) => (target as HTMLElement).dataset.width ?? '100%',
+          duration: 1.4,
+          ease: 'power3.out',
+        },
+        2.15
+      );
+  });
+
   const bars = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const el = sec.current;
-    if (!el || isMotionReduced()) return;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        scrollTrigger: { trigger: el, start: 'top 72%', once: true },
-      });
-      tl.fromTo(
-        '[data-reveal="eyebrow"]',
-        { autoAlpha: 0, x: -22 },
-        { autoAlpha: 1, x: 0, duration: 0.6, ease: 'power3.out' },
-        0
-      )
-        .to(
-          el.querySelectorAll('.mask-word'),
-          {
-            yPercent: 0,
-            rotate: 0,
-            duration: 1.1,
-            ease: 'power4.inOut',
-            stagger: 0.085,
-          },
-          0.15
-        )
-        .fromTo(
-          '[data-reveal="copy"]',
-          { autoAlpha: 0, y: 26 },
-          { autoAlpha: 1, y: 0, duration: 0.9, ease: 'power3.out' },
-          1.05
-        )
-        .fromTo(
-          '[data-reveal="list"] > li',
-          { autoAlpha: 0, x: -30 },
-          { autoAlpha: 1, x: 0, duration: 0.7, ease: 'power3.out', stagger: 0.13 },
-          1.25
-        )
-        .fromTo(
-          '[data-reveal="mock"]',
-          {
-            autoAlpha: 0,
-            y: 90,
-            rotateX: 12,
-            transformOrigin: '50% 100%',
-          },
-          {
-            autoAlpha: 1,
-            y: 0,
-            rotateX: 0,
-            duration: 1.3,
-            ease: 'power3.out',
-          },
-          0.85
-        );
-    }, el);
-
-    const barsEl = bars.current;
-    const barsCtx = barsEl
-      ? gsap.context(() => {
-          barsEl.querySelectorAll<HTMLElement>('[data-width]').forEach((bar) => {
-            gsap.fromTo(
-              bar,
-              { width: '0%' },
-              {
-                width: bar.dataset.width ?? '100%',
-                duration: 1.4,
-                ease: 'power3.out',
-                delay: 0.2,
-                scrollTrigger: { trigger: barsEl, start: 'top 85%', once: true },
-              }
-            );
-          });
-        }, barsEl)
-      : null;
-
-    return () => {
-      ctx.revert();
-      barsCtx?.revert();
-    };
-  }, []);
-
   return (
-    <section id="platform" ref={sec} className="relative flex min-h-screen items-center px-6 py-28 md:px-16">
+    <section id="platform" ref={sec} className="relative flex h-full items-center px-6 py-28 md:px-16">
       <div className="mx-auto grid w-full max-w-7xl items-center gap-16 lg:grid-cols-[1fr_1.25fr]">
-        <InteractiveGlass method="ripple" className={`${glassTextPanel} space-y-7`}>
-          <span data-reveal="eyebrow" className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
+        <div className="space-y-7">
+          <span
+            data-reveal="eyebrow"
+            className="flex items-center gap-3 text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300"
+          >
             The R1 Platform
+            <span className="h-px w-10 bg-white/20" />
+            <span className="font-mono tracking-[0.2em] text-white/30">04 / 07</span>
           </span>
           <h2 className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">
             <MaskText>
@@ -150,7 +130,7 @@ export default function PlatformSection() {
           <a href="/dashboard" className={`${btnPrimary} !px-6 !py-2.5`}>
             Open the platform <ArrowRight className="h-4 w-4" />
           </a>
-        </InteractiveGlass>
+        </div>
 
         <div data-reveal="mock" className="[perspective:1400px]">
           <LiquidGlassPanel maxTilt={2.5} className={`${glassSurface} overflow-hidden`}>
@@ -160,7 +140,7 @@ export default function PlatformSection() {
               <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
               <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
               <span className="ml-2 text-xs font-medium text-white/50">
-                R1 School — Dashboard
+                R1 University — Dashboard
               </span>
             </div>
 

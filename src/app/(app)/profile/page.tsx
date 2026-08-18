@@ -2,12 +2,89 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Trophy, BookOpen, Users, Edit2, Sparkles, Medal } from 'lucide-react';
+import { Trophy, BookOpen, Users, Edit2, Sparkles, Medal, TowerControl } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
+import { canAccessBeta } from '@/lib/beta/beta-access';
 import { getProfileById } from '@/lib/supabase/social';
+import { getMyTowerProgress } from '@/lib/supabase/tower';
+import { towerStageLevel } from '@/lib/tower/xp';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { R1PlacementCard } from '@/components/r1/R1PlacementCard';
+
+function TowerProgressGrid({ userId }: { userId: string }) {
+  const [towers, setTowers] = useState<
+    Array<{ slug: string; name: string; color: string; tower_xp: number; highest_floor: number }>
+  >([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getMyTowerProgress()
+      .then((p) => {
+        if (cancelled) return;
+        setTowers(
+          p.map((t) => ({
+            slug: t.tower_slug,
+            name: t.tower_name,
+            color: t.color,
+            tower_xp: t.tower_xp ?? 0,
+            highest_floor: t.highest_floor ?? 0,
+          })),
+        );
+      })
+      .catch(() => { /* towers are optional on the profile */ })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  if (!loaded) return null;
+  if (towers.length === 0) {
+    return (
+      <Card className="dark:bg-slate-900 dark:border-slate-800">
+        <CardContent>
+          <div className="p-5 text-center space-y-2 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+            <TowerControl className="h-6 w-6 text-slate-400 mx-auto" />
+            <p className="text-xs font-bold text-slate-900 dark:text-slate-100">No climbs yet</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Climb a Faculty Tower to earn floor XP, stage levels and records.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {towers.map((t) => {
+        const sl = towerStageLevel(t.tower_xp);
+        return (
+          <Link key={t.slug} href={`/tower/${t.slug}`}>
+            <Card className="h-full hover:shadow-elevated transition-all overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+              <div className="h-1" style={{ backgroundColor: t.color }} />
+              <CardContent className="p-4 space-y-1.5">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t.name}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Stage {sl.stage} · Level {sl.level}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Floor {t.highest_floor} · {t.tower_xp} XP
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -56,17 +133,12 @@ export default function ProfilePage() {
       <Card className="p-8 dark:bg-slate-900 dark:border-slate-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            {user.avatarUrl ? (
-              <img 
-                src={user.avatarUrl} 
-                alt={user.displayName} 
-                className="h-20 w-20 rounded-2xl object-cover border-2 border-slate-200 dark:border-slate-700 shadow-sm" 
-              />
-            ) : (
-              <div className="h-20 w-20 rounded-2xl bg-primary text-white font-bold text-2xl flex items-center justify-center shadow-sm shrink-0">
-                {getInitials(user.displayName)}
-              </div>
-            )}
+            <UserAvatar
+              src={user.avatarUrl}
+              name={user.displayName}
+              size="xl"
+              className="border-2 border-slate-200 dark:border-slate-700 shadow-sm"
+            />
             
             <div className="space-y-1">
               <div className="flex items-center gap-3 flex-wrap">
@@ -101,6 +173,9 @@ export default function ProfilePage() {
         </div>
       </Card>
 
+      {/* R1 Placement & Dimensions (deterministic snapshot) */}
+      <R1PlacementCard variant="full" />
+
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="p-5 text-center space-y-1 dark:bg-slate-900 dark:border-slate-800">
@@ -124,6 +199,21 @@ export default function ProfilePage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Day Streak</p>
         </Card>
       </div>
+
+      {/* Faculty Towers (Infinite Tower progression) — beta: teachers+admins only */}
+      {canAccessBeta(user.roles ?? []) && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <TowerControl className="h-5 w-5 text-primary" /> Faculty Towers
+            </h2>
+            <Link href="/tower" className="text-xs font-semibold text-primary hover:underline">
+              Open the Infinite Tower
+            </Link>
+          </div>
+          <TowerProgressGrid userId={user.id} />
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Achievements (Clean state without fake unlocked achievements) */}

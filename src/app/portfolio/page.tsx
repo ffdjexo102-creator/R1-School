@@ -31,7 +31,7 @@ export default function PortfolioPage() {
           className="group inline-flex items-center gap-2 text-sm text-white/50 transition-colors hover:text-white"
         >
           <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
-          Back to R1 School
+          Back to R1 University
         </Link>
 
         {/* Header */}
@@ -144,14 +144,14 @@ export default function PortfolioPage() {
         <section className="mt-16 rounded-3xl border border-white/10 bg-white/[0.03] p-10 text-center">
           <h2 className="text-2xl font-bold tracking-tight">See the flagship build</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-white/50">
-            R1 School is the platform the {CREATOR.role.toLowerCase()} built — an AI-powered education
+            R1 University is the platform the {CREATOR.role.toLowerCase()} built — an AI-powered education
             experience.
           </p>
           <Link
             href="/"
             className="group mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_10px_30px_-10px_rgba(255,255,255,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-slate-100"
           >
-            Explore R1 School
+            Explore R1 University
             <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
           </Link>
         </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Clock, CheckCircle2, XCircle, Sparkles, ArrowRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -55,6 +55,7 @@ export default function QuizPage() {
   const [currentQ, setCurrentQ] = useState(0);
   const [selected, setSelected] = useState<(number | null)[]>(new Array(questions.length).fill(null));
   const [submitted, setSubmitted] = useState(false);
+  const reportedRef = useRef(false);
 
   const handleSelect = (optionIndex: number) => {
     if (submitted) return;
@@ -63,12 +64,41 @@ export default function QuizPage() {
     setSelected(updated);
   };
 
-  const handleSubmit = () => {
-    setSubmitted(true);
-  };
-
   const score: number = selected.reduce<number>((acc, sel, i) => acc + (sel === questions[i].correctIndex ? 1 : 0), 0);
   const percentage: number = Math.round((score / questions.length) * 100);
+
+  const handleSubmit = () => {
+    setSubmitted(true);
+    if (reportedRef.current) return;
+    reportedRef.current = true;
+    // Report the result as R1 progress events (domain: mathematics — this quiz
+    // covers Calculus). The R1 engine merges the observation into the learner
+    // profile and placement via deterministic rules; fire-and-forget so a
+    // missing R1 schema never blocks the quiz.
+    void fetch('/api/r1/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        domain: 'mathematics',
+        source: 'quiz',
+        observations: [
+          { dimension: 'knowledge', value: percentage },
+          { dimension: 'accuracy', value: percentage },
+        ],
+      }),
+    }).catch(() => {});
+
+    // Real, server-validated XP: the award goes through the award_xp RPC
+    // (self-only, bounded, whitelisted source, idempotent per source id) with
+    // a SERVER-ISSUED deterministic source id — a client cannot mint
+    // unlimited awards or double-claim after a retry. Fire-and-forget so a
+    // missing R1 schema never blocks the quiz.
+    void fetch('/api/quiz/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quiz_id: 'calculus-derivatives', score: percentage }),
+    }).catch(() => {});
+  };
 
   if (submitted) {
     return (
@@ -89,7 +119,7 @@ export default function QuizPage() {
 
           <div className="flex items-center justify-center gap-3">
             <Badge variant={percentage >= 75 ? 'success' : 'warning'} className="text-xs gap-1">
-              <Sparkles className="h-3 w-3" /> +{score * 25} XP Earned
+              <Sparkles className="h-3 w-3" /> +15 XP Earned
             </Badge>
             {percentage >= 75 && <Badge variant="success" className="text-xs">Passed</Badge>}
           </div>

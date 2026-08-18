@@ -38,7 +38,6 @@ import {
   getStoredPowerMode,
   setStoredPowerMode,
   sendNvidiaStreamingMessage, 
-  getStoredNvidiaApiKey,
   createChatContentParts,
   validateChatImage,
   MAX_IMAGES_PER_MESSAGE,
@@ -95,7 +94,7 @@ function AITutorPageInner() {
   const makeWelcomeMessage = (): Message => ({
     id: `msg_start_${Date.now()}`,
     role: 'assistant',
-    content: `Hello ${user?.displayName?.split(' ')[0] || 'there'}! I am your R1 School AI Tutor powered by Nvidia NIM Cloud LLMs.\n\nSelect your persona or model in the composer below and ask any academic question. Responses are generated directly by Nvidia's LLM inference engine.`,
+    content: `Hello ${user?.displayName?.split(' ')[0] || 'there'}! I am your R1 University AI Tutor powered by Nvidia NIM Cloud LLMs.\n\nSelect your persona or model in the composer below and ask any academic question. Responses are generated directly by Nvidia's LLM inference engine.`,
     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     model: NVIDIA_MODELS[0].id,
   });
@@ -123,6 +122,25 @@ function AITutorPageInner() {
   const currentPower = POWER_PRESETS.find((p) => p.id === selectedPower) || POWER_PRESETS[POWER_PRESETS.length - 1];
 
   const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
+
+  // ── R1 Learning Engine context (deterministic snapshot injected into the
+  // system prompt — the LLM teaches, it never re-assesses the learner) ───────
+  const [r1Context, setR1Context] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/r1/me')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data) => {
+        if (!cancelled && data?.r1?.context) setR1Context(data.r1.context);
+      })
+      .catch(() => {
+        /* R1 unavailable (not migrated yet) — tutor works without it. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -178,10 +196,20 @@ function AITutorPageInner() {
     if (attachments.length <= 1) setImageError('');
   };
 
-  // Check key on mount and when settings close
-  const checkKey = () => {
-    const key = getStoredNvidiaApiKey();
-    setHasApiKey(Boolean(key && key.startsWith('nvapi-')));
+  // Check connection on mount and when settings close (server-side truth —
+  // the key itself never reaches the client).
+  const checkKey = async () => {
+    try {
+      const res = await fetch('/api/ai/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ check: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setHasApiKey(res.ok && data.connected === true);
+    } catch {
+      setHasApiKey(false);
+    }
   };
 
   useEffect(() => {
@@ -400,7 +428,7 @@ function AITutorPageInner() {
       last.content = createChatContentParts(String(last.content), imageDataUrls);
     }
 
-    const apiKey = getStoredNvidiaApiKey();
+    const apiKey = undefined; // resolved server-side: env key, then the user's stored key
     const streamingMsgId = `msg_ai_${Date.now()}`;
 
     // Create a placeholder message that will be filled by streaming
@@ -421,6 +449,9 @@ function AITutorPageInner() {
         model: selectedModel,
         persona: selectedPersona,
         messages: [
+          ...(r1Context
+            ? [{ role: 'system' as const, content: r1Context }]
+            : []),
           ...(lessonContext
             ? [{
                 role: 'system' as const,
@@ -961,6 +992,9 @@ function AITutorPageInner() {
         onClose={() => setIsSettingsOpen(false)}
         selectedModel={selectedModel}
         onSelectModel={setSelectedModel}
+        onConnectionChanged={() => {
+          checkKey();
+        }}
       />
     </div>
   );

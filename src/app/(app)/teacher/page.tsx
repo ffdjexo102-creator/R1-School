@@ -2,7 +2,7 @@ import { getServerRoles } from '@/lib/auth/rbac';
 import ForbiddenView from '@/components/ForbiddenView';
 import TeacherDashboard from '@/components/teacher/TeacherDashboard';
 
-export const metadata = { title: 'Teacher | R1 School' };
+export const metadata = { title: 'Teacher | R1 University' };
 
 export const dynamic = 'force-dynamic';
 

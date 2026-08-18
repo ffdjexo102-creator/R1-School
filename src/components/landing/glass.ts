@@ -11,16 +11,16 @@
  * layered translucency + inner highlight.
  */
 export const glassSurface =
-  'rounded-2xl border border-white/[0.14] bg-white/[0.07] ' +
+  'rounded-2xl border border-white/[0.12] bg-white/[0.07] ' +
   'shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_20px_50px_-20px_rgba(0,0,0,0.8)]';
 
 export const glassSurfaceSoft =
   'rounded-xl border border-white/[0.12] bg-white/[0.06] ' +
   'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_30px_-15px_rgba(0,0,0,0.7)]';
 
-export const glassTextPanel =
-  'rounded-3xl border border-white/[0.1] bg-white/[0.08] ' +
-  'shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_30px_80px_-30px_rgba(0,0,0,0.9)] ' +
+export const glassPanel =
+  'rounded-3xl border border-white/[0.08] bg-white/[0.05] ' +
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.9)] ' +
   'p-8 md:p-10';
 
 export const btnPrimary =

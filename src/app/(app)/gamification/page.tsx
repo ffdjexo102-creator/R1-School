@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useChat } from '@/context/ChatContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
   getGlobalLeaderboard, getMyProjects, getTeacherProjects, getProfileById,
   getMyXpActivity, evaluateProject, subscribeToProjects,
@@ -47,10 +48,6 @@ function formatRelative(iso: string): string {
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-function initialsOf(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || '?';
 }
 
 function errText(reason: unknown): string {
@@ -346,20 +343,13 @@ export default function GamificationPage() {
                           )}>
                             {rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : `#${rank}`}
                           </span>
-                          {player.avatar_url ? (
-                            <img
-                              src={player.avatar_url}
-                              alt={player.display_name}
-                              className="h-10 w-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                            />
-                          ) : (
-                            <div className={cn(
-                              'h-10 w-10 rounded-full font-bold text-sm flex items-center justify-center border',
-                              isMe ? 'bg-primary text-white border-primary' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                            )}>
-                              {initialsOf(player.display_name)}
-                            </div>
-                          )}
+                          <UserAvatar
+                            src={player.avatar_url}
+                            name={player.display_name}
+                            size="md"
+                            className="rounded-full border border-slate-200 dark:border-slate-700"
+                            fallbackClassName={isMe ? 'bg-primary text-white border-primary' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}
+                          />
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                               {player.display_name}

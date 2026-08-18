@@ -37,7 +37,7 @@ export const CREATOR = {
   },
   projects: [
     {
-      name: 'R1 School',
+      name: 'R1 University',
       tag: 'Flagship',
       description: 'Education Technology Platform',
     },

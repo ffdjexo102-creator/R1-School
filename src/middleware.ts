@@ -1,5 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
+import {
+  isWelcomeGatedPath,
+  isWelcomeExperiencePath,
+  resolveWelcomeCompleted,
+  resolveAiConnected,
+} from '@/lib/r1/guard';
+import { isBetaPath, canAccessBeta } from '@/lib/beta/beta-access';
 
 // Role-protected route prefixes — Phase 1 RBAC.
 // /teacher/*  → requires teacher (admins implicitly pass)
@@ -13,15 +20,59 @@ export async function middleware(request: NextRequest) {
   const { response, supabase } = await updateSession(request);
   const { pathname } = request.nextUrl;
 
+  const gatedByWelcome = isWelcomeGatedPath(pathname);
+  const onWelcomePage = isWelcomeExperiencePath(pathname);
   const protectedRoute = PROTECTED_ROUTES.find((r) => pathname.startsWith(r.prefix));
+  // Beta features (e.g. the Infinite Tower) are teachers+admins only —
+  // registered centrally in src/lib/beta/beta-access.ts.
+  const betaRoute = isBetaPath(pathname);
 
-  if (protectedRoute) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+  // Nothing to enforce for this path — short-circuit before any auth call.
+  if (!gatedByWelcome && !onWelcomePage && !protectedRoute && !betaRoute) {
+    return response;
+  }
 
-    // No session → send to login (returning URL preserved)
-    if (!session?.user) {
+  // ── Auth decision ──────────────────────────────────────────────────────
+  // getUser() verifies the access token with the auth server instead of
+  // trusting the (spoofable) contents of the session cookie. Called at most
+  // once per request; results are cached by supabase-js.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // ── Mandatory Connect-AI + R1 Welcome gates ────────────────────────────
+  // Authoritative, server-side: every request to a normal application route
+  // first checks the authenticated user's persistent AI connection state
+  // (user_ai_keys via SECURITY DEFINER RPC), THEN the R1 Welcome completion
+  // (profiles.r1_onboarded) BEFORE the page renders. A user who has not
+  // connected their AI is sent to /connect-ai; an un-completed user is sent
+  // straight to the Welcome Experience — typing URLs, refreshing, opening new
+  // tabs or logging back in cannot bypass either. /connect-ai, /welcome and
+  // /auth are not gated, so there is no redirect loop.
+  //
+  // The reverse gate: a COMPLETED user who somehow lands on /welcome (typed
+  // URL, bookmark, stale card link) is sent back to the application — the
+  // Welcome Experience cannot be re-entered once r1_onboarded is true.
+  if (gatedByWelcome && user) {
+    const aiConnected = await resolveAiConnected(user.id, supabase);
+    if (aiConnected === false) {
+      return NextResponse.redirect(new URL('/connect-ai', request.url));
+    }
+
+    const completed = await resolveWelcomeCompleted(user.id, supabase);
+    if (completed === false) {
+      return NextResponse.redirect(new URL('/welcome', request.url));
+    }
+  } else if (onWelcomePage && user) {
+    const completed = await resolveWelcomeCompleted(user.id, supabase);
+    if (completed === true) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+  }
+
+  if (protectedRoute || betaRoute) {
+    // No verified user → send to login (returning URL preserved)
+    if (!user) {
       const loginUrl = new URL('/auth/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       return NextResponse.redirect(loginUrl);
@@ -30,11 +81,16 @@ export async function middleware(request: NextRequest) {
     // Resolve TRUSTED roles from the database (user_roles via SECURITY
     // DEFINER RPC). Client state can never influence this decision.
     const { data: roles } = await supabase.rpc('get_my_roles');
-    const userRoles: string[] = Array.isArray(roles) ? roles : [];
+    const userRoles: string[] = Array.isArray(roles) ? roles.map(String) : [];
 
-    const allowed = protectedRoute.allowed.some((r) => userRoles.includes(r));
-    if (!allowed) {
-      // Server-side forbidden response (rewrite keeps the original URL).
+    if (protectedRoute) {
+      const allowed = protectedRoute.allowed.some((r) => userRoles.includes(r));
+      if (!allowed) {
+        // Server-side forbidden response (rewrite keeps the original URL).
+        return NextResponse.rewrite(new URL('/forbidden', request.url));
+      }
+    } else if (!canAccessBeta(userRoles)) {
+      // Beta feature (Infinite Tower): teachers and admins only.
       return NextResponse.rewrite(new URL('/forbidden', request.url));
     }
   }

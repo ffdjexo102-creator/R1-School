@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { AppShell } from '@/components/layout/AppShell';
 
 export const metadata: Metadata = {
-  title: 'R1 School - Next-Generation Educational Platform',
+  title: 'R1 University - Next-Generation Educational Platform',
   description: 'Enterprise educational platform for students, teachers, and administrators powered by Supabase, Firebase, and Nvidia NIM AI.',
   icons: {
     icon: '/logo.png',

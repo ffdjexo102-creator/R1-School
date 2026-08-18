@@ -7,6 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { MobileHeader } from '@/components/layout/MobileHeader';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ChatProvider } from '@/context/ChatContext';
+import { WelcomeGate } from '@/components/r1/WelcomeGate';
 
 const SIDEBAR_STORAGE_KEY = 'r1-sidebar-collapsed';
 
@@ -14,6 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname?.startsWith('/auth');
   const isLandingPage = pathname === '/';
+  const isWelcomePage = pathname === '/welcome' || pathname === '/connect-ai';
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -35,22 +37,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
   }
 
-  if (isLandingPage) {
+  if (isLandingPage || isWelcomePage) {
     return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
   }
 
   return (
     <ChatProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-        <Sidebar collapsed={sidebarCollapsed} />
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-          <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
-          <MobileHeader />
-          {/* Route-group layouts (app)/(workspace) supply the main element */}
-          {children}
+      <WelcomeGate>
+        <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+          <Sidebar collapsed={sidebarCollapsed} />
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
+            <MobileHeader />
+            {/* Route-group layouts (app)/(workspace) supply the main element */}
+            {children}
+          </div>
+          <MobileBottomNav />
         </div>
-        <MobileBottomNav />
-      </div>
+      </WelcomeGate>
     </ChatProvider>
   );
 }

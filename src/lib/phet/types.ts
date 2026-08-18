@@ -15,7 +15,12 @@ export type SimulationCategoryId =
   | 'optics'
   | 'energy'
   | 'thermodynamics'
-  | 'modern-physics';
+  | 'modern-physics'
+  | 'gravity'
+  | 'electrostatics'
+  | 'nuclear'
+  | 'fluids'
+  | 'chemistry';
 
 export type SimulationDifficulty = 1 | 2 | 3;
 

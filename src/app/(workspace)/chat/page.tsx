@@ -99,7 +99,7 @@ function NewChatModal({
       targetUser.displayName ||
       targetUser.display_name ||
       targetUser.name ||
-      (targetUser.email || '').split('@')[0] ||
+      targetUser.username ||
       'Student';
     const initials = getInitials(name);
     setErrorMsg('');
@@ -162,7 +162,7 @@ function NewChatModal({
         .filter((u: any) => selectedMembers.has(u.id))
         .map((u: any) => {
           const n =
-            u.displayName || u.display_name || u.name || (u.email || '').split('@')[0] || 'Student';
+            u.displayName || u.display_name || u.name || u.username || 'Student';
           return { id: u.id, name: n };
         });
       await createGroupRoom(name, members);
@@ -178,16 +178,14 @@ function NewChatModal({
 
   if (!isOpen) return null;
 
-  const currentEmail = user?.email?.toLowerCase() || '';
+  const currentUserId = user?.id;
   const filteredUsers = registeredUsers.filter((u: any) => {
-    const email = (u.email || '').toLowerCase();
-    if (email === currentEmail) return false;
+    if (u.id === currentUserId) return false;
     if (!contactSearch.trim()) return true;
     const q = contactSearch.toLowerCase();
     return (
       (u.displayName || u.display_name || '').toLowerCase().includes(q) ||
-      (u.username || '').toLowerCase().includes(q) ||
-      email.includes(q)
+      (u.username || '').toLowerCase().includes(q)
     );
   });
 
@@ -265,7 +263,7 @@ function NewChatModal({
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
-            placeholder="Search by name, username (@username), or email..."
+            placeholder="Search by name or username (@username)..."
             value={contactSearch}
             onChange={(e) => setContactSearch(e.target.value)}
             className="pl-10 h-11 text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
@@ -280,7 +278,7 @@ function NewChatModal({
                 regUser.displayName ||
                 regUser.display_name ||
                 regUser.name ||
-                (regUser.email || '').split('@')[0] ||
+                regUser.username ||
                 'Student';
               return (
                 <div
@@ -298,7 +296,7 @@ function NewChatModal({
                         {name}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        @{regUser.username || (regUser.email || '').split('@')[0]} • {regUser.email || ''}
+                        @{regUser.username || 'student'}
                       </p>
                     </div>
                   </div>

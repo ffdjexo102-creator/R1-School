@@ -49,7 +49,7 @@ file_size_limit = "500MB"
 verify_jwt = true
 
 [functions.push-notifications]
-verify_jwt = false
+verify_jwt = true
 
 [functions.gamification-engine]
 verify_jwt = true

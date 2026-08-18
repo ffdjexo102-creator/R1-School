@@ -1,11 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/rbac';
+import { originGuard } from '@/lib/auth/origin';
+import { rateLimit } from '@/lib/rate-limit';
+import { probeNvidiaKey } from '@/lib/ai/nvidia-probe';
 
 export async function POST(req: NextRequest) {
+  // CSRF: reject cross-site requests.
+  const csrf = originGuard(req);
+  if (csrf) return csrf;
+
   // Admin-only: this endpoint probes a third-party credential and could be
   // abused as a free key-checking oracle (or quota burner) if left open.
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
+
+  const limited = await rateLimit({
+    request: req,
+    namespace: 'ai-test-key',
+    limit: 5,
+    windowMs: 60_000,
+  });
+  if (limited.response) return limited.response;
 
   try {
     const { apiKey } = await req.json();
@@ -17,40 +32,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Call Nvidia NIM API from server side to bypass CORS
-    const nvidiaRes = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-        messages: [{ role: 'user', content: 'Respond with "OK"' }],
-        max_tokens: 5,
-        temperature: 0.1,
-      }),
-    });
+    // Shared probe — upstream errors are logged server-side, never echoed.
+    const { ok, status } = await probeNvidiaKey(apiKey);
 
-    if (nvidiaRes.ok) {
+    if (ok) {
       return NextResponse.json({
         success: true,
         message: 'Nvidia API key authenticated successfully with Nvidia NIM!',
       });
-    } else {
-      const errText = await nvidiaRes.text();
-      let parsedErr = errText;
-      try {
-        const jsonErr = JSON.parse(errText);
-        parsedErr = jsonErr.detail || jsonErr.message || errText;
-      } catch {
-        // Keep string
-      }
-      return NextResponse.json({
-        success: false,
-        message: `Authentication failed (${nvidiaRes.status}): ${parsedErr}`,
-      });
     }
+    return NextResponse.json({
+      success: false,
+      message: `Authentication failed (${status}).`,
+    });
   } catch (err: any) {
     console.error('Test Key Exception:', err);
     return NextResponse.json({

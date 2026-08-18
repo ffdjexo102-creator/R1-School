@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 
 export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed: boolean; onToggleSidebar: () => void }) {
   const { user, isAuthenticated, signOut, allAccounts, switchAccount } = useAuth();
@@ -90,13 +91,7 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
                 className="flex items-center gap-2 pl-2 pr-3 dark:text-slate-200 dark:hover:bg-slate-800"
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
               >
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt={user.displayName} className="h-8 w-8 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
-                ) : (
-                  <div className="h-8 w-8 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center">
-                    {getInitials(user.displayName)}
-                  </div>
-                )}
+                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{user.displayName.split(' ')[0]}</span>
                 <ChevronDown className="h-4 w-4 text-slate-400 dark:text-slate-500" />
               </Button>

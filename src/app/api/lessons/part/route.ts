@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { originGuard } from '@/lib/auth/origin';
 import {
   buildPartPrompt,
   generateJson,
@@ -11,6 +12,9 @@ import {
   AiLessonPart,
   GeneratedLessonPart,
 } from '@/lib/lessons/types';
+import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
+import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -18,6 +22,9 @@ const CONTENT_SELECT = 'id, lesson_id, part_number, title, summary, content, sta
 
 export async function POST(req: NextRequest) {
   try {
+    const csrf = originGuard(req);
+    if (csrf) return csrf;
+
     const supabase = createServerSupabaseClient();
     const {
       data: { user },
@@ -25,6 +32,19 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const welcome = await resolveWelcomeCompleted(user.id, supabase);
+    if (welcome === false) {
+      return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
+    }
+
+    const limited = await rateLimit({
+      request: req,
+      namespace: 'lessons-part',
+      limit: 10,
+      windowMs: 60_000,
+      userId: user.id,
+    });
+    if (limited.response) return limited.response;
 
     const body = await req.json();
     const lessonId = String(body.lessonId || '');
@@ -89,7 +109,7 @@ export async function POST(req: NextRequest) {
         .join('\n\n') || '';
 
     // 5. Generate ONLY the requested part (never more than one at a time).
-    const apiKey = resolveApiKey(body.apiKey);
+    const apiKey = await resolveApiKey(body.apiKey);
     if (!apiKey || !apiKey.startsWith('nvapi-')) {
       return NextResponse.json(
         { error: 'Please enter your API key. Get a free key at build.nvidia.com' },
@@ -97,12 +117,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const policy = await buildLessonPolicyContext(user.id);
+
     const ctx = {
       topic: lesson.title,
       subject: lesson.subject,
       stage: lesson.stage,
       level: lesson.level,
       language: lesson.language,
+      policy: policy ?? undefined,
     };
     const { systemPrompt, userPrompt } = buildPartPrompt(
       ctx,

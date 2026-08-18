@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import * as social from '@/lib/supabase/social';
 import type { SocialMessage, SocialProfile } from '@/lib/supabase/social';
@@ -53,7 +54,6 @@ export interface ConversationPreview {
 
 export interface ChatUserLite {
   id: string;
-  email: string;
   username: string;
   displayName: string;
   avatarUrl: string;
@@ -100,6 +100,16 @@ const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const { user, session } = useAuth();
+  const pathname = usePathname();
+
+  // Only routes that render chat surfaces need the realtime socket. Pages like
+  // /ai-tutor, /dashboard or /lab mount ChatProvider (AppShell wraps every
+  // protected page) but never consume rooms/messages/presence — subscribing
+  // there opens a WebSocket on every page load for nothing (and surfaces
+  // connection errors on pages that don't use it).
+  const REALTIME_PATHS = ['/chat', '/community', '/gamification'];
+  const realtimeActive =
+    !!pathname && REALTIME_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   const [contacts, setContacts] = useState<ChatContact[]>([]);
   const [roomsRaw, setRoomsRaw] = useState<ChatRoom[]>([]);
@@ -296,9 +306,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const toUserLite = (p: any): ChatUserLite => ({
     id: p.id,
-    email: p.email || '',
     username: p.username || '',
-    displayName: p.display_name || p.username || p.email?.split('@')[0] || 'Student',
+    displayName: p.display_name || p.username || 'Student',
     avatarUrl: p.avatar_url || '',
   });
 
@@ -397,7 +406,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const { data } = await social
           .getSupabase()
           .from('profiles')
-          .select('id, display_name, username, email, bio, avatar_url, current_level, xp_total, created_at')
+          .select('id, display_name, username, bio, avatar_url, current_level, xp_total')
           .in('id', profileIds);
         (data || []).forEach((p: SocialProfile) => {
           profileMap.set(p.id, p);
@@ -410,7 +419,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       const toContact = (profile: any): ChatContact => {
         const name =
-          profile.display_name || profile.username || profile.email?.split('@')[0] || 'Student';
+          profile.display_name || profile.username || 'Student';
         return {
           id: profile.id,
           name,
@@ -473,7 +482,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   // ── Realtime mode: load everything from Supabase + subscribe ──────────────
   useEffect(() => {
-    if (!byRealtime || !myId) return;
+    if (!byRealtime || !myId || !realtimeActive) return;
     let cancelled = false;
     const channels: { unsubscribe: () => void }[] = [];
 
@@ -558,7 +567,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       channels.forEach((c) => c?.unsubscribe());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [byRealtime, myId]);
+  }, [byRealtime, myId, realtimeActive]);
 
   // ── Local presence heartbeat (two windows in one browser = two live users) ──
   useEffect(() => {

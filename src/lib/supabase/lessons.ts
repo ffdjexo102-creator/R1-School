@@ -15,20 +15,7 @@ function getSupabase(): SupabaseClient {
 const LESSON_SELECT = 'id, creator_id, title, subject, stage, level, language, blueprint, status, created_at, updated_at';
 const PART_SELECT = 'id, lesson_id, part_number, title, summary, content, status, created_at';
 
-/** The AI key the student may have set in AI Tutor settings (falls back to env). */
-export function getLessonApiKey(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return (
-      localStorage.getItem('r1_nvidia_api_key') ||
-      process.env.NEXT_PUBLIC_NVIDIA_API_KEY ||
-      ''
-    );
-  } catch {
-    return '';
-  }
-}
-
+/** The AI key is resolved server-side only (env key, then the user's stored key). */
 export async function getMyLessons(): Promise<AiLesson[]> {
   const { data: meta } = await getSupabase().auth.getUser();
   const uid = meta?.user?.id;
@@ -99,7 +86,6 @@ export async function requestLessonBlueprint(lessonId: string): Promise<Blueprin
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       lessonId,
-      apiKey: getLessonApiKey(),
     }),
   });
   const json = await res.json().catch(() => ({}));
@@ -122,7 +108,6 @@ export async function requestLessonPart(lessonId: string, partNumber: number): P
     body: JSON.stringify({
       lessonId,
       partNumber,
-      apiKey: getLessonApiKey(),
     }),
   });
   const json = await res.json().catch(() => ({}));

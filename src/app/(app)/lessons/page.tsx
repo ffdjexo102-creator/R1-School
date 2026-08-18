@@ -27,6 +27,7 @@ import {
   deleteLesson,
 } from '@/lib/supabase/lessons';
 import { AiLesson } from '@/lib/lessons/types';
+import type { R1Me } from '@/lib/r1/types';
 
 const SUBJECT_OPTIONS = [
   'Any subject',
@@ -131,7 +132,9 @@ export default function LessonsPage() {
   const [topic, setTopic] = useState('');
   const [subject, setSubject] = useState('Any subject');
   const [stage, setStage] = useState(user?.stage || 'Stage 1');
+  const [level, setLevel] = useState(user?.level ?? 1);
   const [language, setLanguage] = useState('en');
+  const [r1, setR1] = useState<R1Me | null>(null);
   const [myLessons, setMyLessons] = useState<AiLesson[]>([]);
   const [loadingLessons, setLoadingLessons] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -141,6 +144,46 @@ export default function LessonsPage() {
   useEffect(() => {
     if (user?.stage) setStage(user.stage);
   }, [user?.stage]);
+
+  // The R1 placement is the authority for Stage/Level whenever the chosen
+  // subject matches a domain the learner has been placed in (Mathematics,
+  // Physics, Chemistry …). No LLM decision: the placement is computed by the
+  // deterministic R1 engine.
+  const r1Snapshot =
+    r1 && r1.onboarded && r1.domain && r1.placement
+      ? { domain: r1.domain, placement: r1.placement }
+      : null;
+  const r1MatchesSubject =
+    r1Snapshot !== null &&
+    subject !== 'Any subject' &&
+    r1Snapshot.domain.name.toLowerCase() === subject.toLowerCase();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/r1/me');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setR1(data.r1 ?? data);
+      } catch {
+        // R1 tables may not be provisioned yet — lessons work without them.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // When the subject matches an R1 domain, default the lesson Stage/Level to
+  // the learner's placement (re-applied whenever the subject changes).
+  useEffect(() => {
+    if (!r1 || !r1.onboarded || !r1.domain || !r1.placement) return;
+    if (subject !== 'Any subject' && r1.domain.name.toLowerCase() === subject.toLowerCase()) {
+      setStage(`Stage ${r1.placement.stage_number}`);
+      setLevel(r1.placement.level_number);
+    }
+  }, [r1, subject]);
 
   const refreshLessons = useCallback(async () => {
     setLoadingLessons(true);
@@ -167,7 +210,7 @@ export default function LessonsPage() {
       const { lesson } = await createLesson(q, {
         subject: subject === 'Any subject' ? undefined : subject,
         stage,
-        level: user?.level ?? 1,
+        level,
         language,
       });
       setResult(lesson);
@@ -193,7 +236,7 @@ export default function LessonsPage() {
           Search any topic. Get a real lesson.
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-          Type a topic such as “Complex Numbers” — R1 School creates the lesson instantly, then
+          Type a topic such as “Complex Numbers” — R1 University creates the lesson instantly, then
           plans and writes it one part at a time as you study, like a digital textbook.
         </p>
 
@@ -259,7 +302,15 @@ export default function LessonsPage() {
               ))}
             </Select>
             <span className="text-slate-400 ml-auto hidden sm:inline">
-              Level {user?.level ?? 1} • {user?.stage || 'Stage 1'}
+              {r1MatchesSubject && r1Snapshot ? (
+                <span className="inline-flex items-center gap-1 text-primary dark:text-blue-400 font-semibold">
+                  <Sparkles className="h-3 w-3" />
+                  R1 placement: {r1Snapshot.domain.name} — Stage {r1Snapshot.placement.stage_number}{' '}
+                  • Level {r1Snapshot.placement.level_number}
+                </span>
+              ) : (
+                <>Level {level} • {stage}</>
+              )}
             </span>
           </div>
         </div>
@@ -291,7 +342,7 @@ export default function LessonsPage() {
                   <Badge className="text-[10px]">{result.subject}</Badge>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  {result.stage} • Level {result.level} • R1 School will plan this lesson and start
+                  {result.stage} • Level {result.level} • R1 University will plan this lesson and start
                   writing Part 1 when you open it.
                 </p>
               </div>
@@ -329,7 +380,7 @@ export default function LessonsPage() {
           <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center">
             <FileText className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
             <p className="text-xs text-slate-400">
-              No lessons yet. Search a topic above and R1 School will write your first lesson.
+              No lessons yet. Search a topic above and R1 University will write your first lesson.
             </p>
           </div>
         ) : (

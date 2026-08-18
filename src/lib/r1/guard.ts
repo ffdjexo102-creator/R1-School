@@ -1,0 +1,162 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+/**
+ * Mandatory R1 Welcome Experience gate — shared pure logic.
+ *
+ * The authoritative state is the authenticated user's persistent database
+ * record (profiles.r1_onboarded, the "welcome_completed" flag). There is no
+ * client-side, cookie, localStorage or URL-derived state involved: a user who
+ * has not completed the Welcome cannot reach the normal R1 University experience,
+ * no matter how they navigate.
+ *
+ * Graceful degradation: if the R1 schema has not been provisioned yet (the
+ * migrations are pending), the gate is inert (null) and the app works as-is —
+ * the same behaviour as the rest of the R1 feature set.
+ *
+ * This module is deliberately free of server-only imports so it can be used
+ * by client components (WelcomeGate), the middleware and API routes alike.
+ * Server-only helpers (API guard) live in ./guard-server.
+ */
+
+/** Message returned by protected APIs when onboarding is required. */
+export const WELCOME_REQUIRED_MESSAGE =
+  'You need to complete your R1 Welcome Experience before you can use R1 University.';
+
+/**
+ * The "Connect your AI" NVIDIA API-key onboarding path. Deliberately NOT part
+ * of WELCOME_GATED_PREFIXES — it is reached before the Welcome Experience.
+ */
+export const CONNECT_AI_PATH = '/connect-ai';
+
+/** Is this exactly the NVIDIA AI connection onboarding path? */
+export function isConnectAiPath(pathname: string): boolean {
+  return pathname === CONNECT_AI_PATH;
+}
+
+/**
+ * Normal application route prefixes that require a completed Welcome.
+ * /welcome, /auth, /, /forbidden and /portfolio are intentionally NOT gated.
+ */
+export const WELCOME_GATED_PREFIXES = [
+  '/dashboard',
+  '/lessons',
+  '/quizzes',
+  '/chat',
+  '/ai-tutor',
+  '/community',
+  '/work',
+  '/profile',
+  '/settings',
+  '/gamification',
+  '/lab',
+  '/teacher',
+  '/admin',
+  '/assessments',
+  '/tower',
+] as const;
+
+/** Is this path part of the normal application (i.e. subject to the gate)? */
+export function isWelcomeGatedPath(pathname: string): boolean {
+  if (pathname === '/') return false;
+  return WELCOME_GATED_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  );
+}
+
+/**
+ * Is this the Welcome Experience page itself? Completed users are redirected
+ * away from it (the reverse gate), so the Welcome Experience can never be
+ * re-entered once `r1_onboarded` is true — no matter how it is reached.
+ */
+export function isWelcomeExperiencePath(pathname: string): boolean {
+  return pathname === '/welcome' || pathname.startsWith('/welcome/');
+}
+
+/**
+ * Reverse-gate decision: should an authenticated user on the Welcome page be
+ * sent away to the application? True only when they have already completed
+ * the Welcome Experience (onboarded === true). Unknown state (null) never
+ * redirects, so an unprovisioned R1 schema degrades gracefully.
+ */
+export function shouldRedirectCompletedAwayFromWelcome(
+  pathname: string,
+  onboarded: boolean | null
+): boolean {
+  return isWelcomeExperiencePath(pathname) && onboarded === true;
+}
+
+export type WelcomeGateDecision = 'loading' | 'login' | 'allowed' | 'blocked';
+
+/**
+ * Pure client-side decision for the WelcomeGate component:
+ *  - unauthenticated → login (redirect to /auth/login)
+ *  - R1 not configured → allowed (nothing to onboard — render the app)
+ *  - authenticated + not completed → blocked (polished onboarding UI)
+ *  - authenticated + completed → allowed
+ */
+export function evaluateWelcomeGate(
+  authenticated: boolean,
+  configured: boolean,
+  onboarded: boolean
+): WelcomeGateDecision {
+  if (!authenticated) return 'login';
+  if (!configured) return 'allowed';
+  return onboarded ? 'allowed' : 'blocked';
+}
+
+/**
+ * Resolve the authenticated user's persistent completion state.
+ *
+ * Returns:
+ *  - true  → Welcome completed (normal access)
+ *  - false → Welcome NOT completed (the gate applies)
+ *  - null  → unknown (R1 schema not provisioned or no profile row) — treated
+ *            as "gate not applicable" so the app degrades gracefully.
+ *
+ * `supabase` must be a cookie-authenticated client (the middleware passes its
+ * own client; API routes pass a server client). This function is pure of
+ * server-only imports so it can run in the Edge middleware.
+ */
+export async function resolveWelcomeCompleted(
+  userId: string,
+  supabase: SupabaseClient
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('r1_onboarded')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) return null;
+    if (!data) return null;
+    return data.r1_onboarded === true;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the authenticated user's NVIDIA AI connection state (server-side,
+ * via the SECURITY DEFINER has_my_ai_key RPC — never a client-supplied flag).
+ *
+ * Returns:
+ *  - true  → a key is connected (onboarding complete)
+ *  - false → NOT connected (the Connect AI gate applies)
+ *  - null  → unknown (migration not applied / RPC unavailable) — treated as
+ *            "gate not applicable" so the app degrades gracefully.
+ *
+ * `supabase` must be a cookie-authenticated client (middleware passes its own
+ * client). Pure of server-only imports so it can run in the Edge middleware.
+ */
+export async function resolveAiConnected(
+  userId: string,
+  supabase: SupabaseClient
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase.rpc('has_my_ai_key');
+    if (error) return null;
+    return data === true;
+  } catch {
+    return null;
+  }
+}

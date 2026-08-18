@@ -66,7 +66,7 @@ serve(async (req: Request) => {
 
     const systemPrompt = {
       role: "system",
-      content: "You are the specialized AI Tutor for R1 School. Answer questions accurately, clearly, and concisely to help students learn effectively.",
+      content: "You are the specialized AI Tutor for R1 University. Answer questions accurately, clearly, and concisely to help students learn effectively.",
     };
 
     const nvidiaEndpoint = "https://integrate.api.nvidia.com/v1/chat/completions";

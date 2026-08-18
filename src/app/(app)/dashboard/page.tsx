@@ -13,6 +13,9 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { R1PlacementCard } from '@/components/r1/R1PlacementCard';
+import { ProgressionCard } from '@/components/r1/ProgressionCard';
 import {
   getMyProjects, createProject, updateProjectDraft, deleteProjectDraft,
   submitProject, getMyXpActivity, getLeaderboardPreview, getMyLessons,
@@ -218,13 +221,12 @@ export default function StudentDashboardPage() {
       {/* 1. Welcome / Student Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt={user.displayName} className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200 dark:border-slate-700 shadow-sm" />
-          ) : (
-            <div className="h-16 w-16 rounded-2xl bg-primary text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0">
-              {user.displayName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <UserAvatar
+            src={user.avatarUrl}
+            name={user.displayName}
+            size="lg"
+            className="border-2 border-slate-200 dark:border-slate-700 shadow-sm"
+          />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Welcome, {user.displayName.split(' ')[0]}</h1>
@@ -276,6 +278,12 @@ export default function StudentDashboardPage() {
               </div>
             </div>
           </Card>
+
+          {/* 2b. R1 Placement (deterministic snapshot from /api/r1/me) */}
+          <R1PlacementCard />
+
+          {/* 2c. R1 Progression (unified stage/level + XP + assessments + milestone) */}
+          <ProgressionCard />
 
           {/* 3. Learning Overview */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

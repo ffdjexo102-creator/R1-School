@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/auth/rbac';
+import { originGuard } from '@/lib/auth/origin';
 
 export const runtime = 'nodejs';
 
@@ -14,6 +15,9 @@ export const runtime = 'nodejs';
  */
 
 export async function POST(req: NextRequest) {
+  const csrf = originGuard(req);
+  if (csrf) return csrf;
+
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
@@ -35,9 +39,12 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) {
-    // 42501 = insufficient privilege raised by the DB function (deny-by-default)
     const status = error.code === '42501' ? 403 : 500;
-    return NextResponse.json({ error: error.message }, { status });
+    console.error('[api] admin_delete_user failed', error);
+    return NextResponse.json(
+      { error: status === 403 ? 'You do not have permission to perform this action.' : 'Failed to delete user.' },
+      { status }
+    );
   }
 
   if (!deleted) {

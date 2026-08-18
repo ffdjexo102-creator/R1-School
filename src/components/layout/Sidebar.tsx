@@ -18,16 +18,21 @@ import {
   Shield,
   ChevronRight,
   FlaskConical,
+  Building2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
+import { canAccessBeta } from '@/lib/beta/beta-access';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
   { name: 'Physics Lab', href: '/lab', icon: FlaskConical },
   { name: 'Gamification', href: '/gamification', icon: Trophy },
+  // Beta features (teachers+admins only) are filtered at render time.
+  { name: 'Infinite Tower', href: '/tower', icon: Building2, beta: true },
   { name: 'AI Tutor', href: '/ai-tutor', icon: Bot, isAI: true },
   { name: 'Chat', href: '/chat', icon: MessageSquare },
   { name: 'Community', href: '/community', icon: Users },
@@ -98,15 +103,6 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname();
   const { user } = useAuth();
 
-  const getInitials = (name?: string) => {
-    if (!name) return 'U';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
-
   const isItemActive = (href: string) =>
     pathname === href || pathname.startsWith(href + '/');
 
@@ -118,6 +114,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       href: string;
       icon: React.ComponentType<{ className?: string }>;
       isAI?: boolean;
+      beta?: boolean;
     },
     variant: 'main' | 'account' | 'staff'
   ) => {
@@ -159,12 +156,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
               : "hover:bg-slate-100 dark:hover:bg-slate-800")
         )}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon
-            className={cn(
-              "h-4 w-4 shrink-0 transition-transform group-hover:scale-110",
-              collapsed && "h-[22px] w-[22px]",
-              variant === 'main' &&
+        <div className={cn("flex items-center min-w-0 gap-3", collapsed && "gap-0")}>
+          <span className={cn("flex items-center justify-center shrink-0", collapsed ? "h-[22px] w-[22px]" : "h-4 w-4")}>
+            <Icon
+              className={cn(
+                "h-full w-full transition-transform group-hover:scale-110",
+                variant === 'main' &&
                 (item.isAI
                   ? "text-blue-600 dark:text-blue-400"
                   : isActive
@@ -184,7 +181,8 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                   : "text-amber-500 dark:text-amber-400")
             )}
           />
-          <span className={cn("whitespace-nowrap transition-opacity duration-200", collapsed && "opacity-0 w-0")}>
+          </span>
+          <span className={cn("whitespace-nowrap transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
             {item.name}
           </span>
         </div>
@@ -192,6 +190,9 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           <Badge variant="ai" className="text-[10px] py-0 px-1.5 flex items-center gap-1">
             <Sparkles className="h-2.5 w-2.5" /> NIM
           </Badge>
+        )}
+        {!collapsed && item.beta && (
+          <Badge variant="warning" className="text-[10px] py-0 px-1.5">Beta</Badge>
         )}
       </Link>
     );
@@ -210,10 +211,10 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
     )}>
       {/* Brand Logo */}
       <div className={cn("h-16 flex items-center border-b border-slate-100 dark:border-slate-800 justify-between overflow-hidden", collapsed ? "px-2 justify-center" : "px-6")}>
-        <Link href="/dashboard" className={cn("flex items-center gap-2.5 overflow-hidden", collapsed && "justify-center")} title="R1 School">
-          <img src="/logo.png" alt="R1 School" className={cn("rounded-xl object-contain shrink-0 transition-all duration-300", collapsed ? "h-10 w-10" : "h-14 w-14")} />
-          <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0")}>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-lg tracking-tight block leading-none whitespace-nowrap">R1 School</span>
+        <Link href="/dashboard" className={cn("flex items-center gap-2.5 overflow-hidden", collapsed && "justify-center gap-0")} title="R1 University">
+          <img src="/logo.png" alt="R1 University" className={cn("rounded-xl object-contain shrink-0 transition-all duration-300", collapsed ? "h-10 w-10" : "h-14 w-14")} />
+          <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-lg tracking-tight block leading-none whitespace-nowrap">R1 University</span>
             <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-widest block mt-0.5 whitespace-nowrap">Educational Platform</span>
           </div>
         </Link>
@@ -224,13 +225,15 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         "flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 space-y-8",
         collapsed && "px-2.5 py-5 space-y-4"
       )}>
-        {/* Main Navigation */}
+        {/* Main Navigation — beta items are teachers+admins only */}
         <div>
           {!collapsed && (
             <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Menu</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-            {navigation.map((item) => renderNavLink(item, 'main'))}
+            {navigation
+              .filter((item) => !item.beta || canAccessBeta(user?.roles ?? []))
+              .map((item) => renderNavLink(item, 'main'))}
           </nav>
         </div>
 
@@ -275,16 +278,16 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         )}>
           <Link href="/profile" className={cn(
             "flex items-center gap-3 p-2 rounded-xl hover:bg-white dark:hover:bg-slate-800 hover:shadow-subtle transition-all",
-            collapsed && "justify-center p-1.5"
+            collapsed && "justify-center p-1.5 gap-0"
           )} title={collapsed ? user.displayName : undefined} aria-label={collapsed ? user.displayName : undefined}>
-            {user.avatarUrl ? (
-              <img src={user.avatarUrl} alt={user.displayName} className="h-9 w-9 rounded-full object-cover border border-blue-200 dark:border-blue-900 shrink-0" />
-            ) : (
-              <div className="h-9 w-9 rounded-full bg-blue-100 dark:bg-blue-950 text-primary dark:text-blue-400 font-bold flex items-center justify-center text-sm border border-blue-200 dark:border-blue-900 shrink-0">
-                {getInitials(user.displayName)}
-              </div>
-            )}
-            <div className={cn("flex-1 min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0")}>
+            <UserAvatar
+              src={user.avatarUrl}
+              name={user.displayName}
+              size="sm"
+              className="h-9 w-9 rounded-full border border-blue-200 dark:border-blue-900"
+              fallbackClassName="bg-blue-100 text-primary dark:bg-blue-950 dark:text-blue-400"
+            />
+            <div className={cn("flex-1 min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{user.displayName}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
             </div>

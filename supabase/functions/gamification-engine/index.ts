@@ -10,7 +10,7 @@ interface XPEventPayload {
   user_id: string;
   amount: number;
   source_type: string;
-  source_id?: string;
+  source_id: string;
   description?: string;
 }
 
@@ -20,38 +20,80 @@ serve(async (req: Request) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const authHeader = req.headers.get("authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Missing bearer token" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const jwt = authHeader.slice("Bearer ".length);
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+
+    // Resolve the caller from the JWT — never trust the request body's
+    // user_id. A malformed/expired token is rejected before any side effect.
+    const auth = createClient(supabaseUrl, supabaseAnonKey);
+    const {
+      data: { user },
+      error: authError,
+    } = await auth.auth.getUser(jwt);
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body: XPEventPayload = await req.json();
 
-    const { user_id, amount, source_type, source_id, description } = body;
+    // Self-only: this function may only award XP to the authenticated caller.
+    if (body.user_id !== user.id) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    const { data, error } = await supabase.rpc("add_xp_to_user", {
-      p_user_id: user_id,
-      p_amount: amount,
-      p_source_type: source_type,
-      p_source_id: source_id ?? null,
-      p_description: description ?? "",
+    const { amount, source_type, source_id, description } = body;
+
+    if (body.source_id === undefined || body.source_id === null || body.source_id === "") {
+      return new Response(JSON.stringify({ error: "source_id is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Delegate to award_xp with the CALLER's scoped client so auth.uid() is
+    // the caller and the RPC enforces the amount bounds, the source-type
+    // whitelist and per-source idempotency at the database layer.
+    const caller = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
     });
-
+    const { data, error } = await caller.rpc("award_xp", {
+      p_source_type: source_type,
+      p_amount: amount,
+      p_source_id: source_id,
+      p_description: description ?? "",
+      p_metadata: { actor: user.id },
+    });
     if (error) {
       throw error;
     }
 
-    const result = data[0];
+    const result = Array.isArray(data) ? data[0] : data;
 
-    if (result.new_xp >= 1000) {
-      const { data: ach } = await supabase
+    if (result && Number(result.new_xp) >= 1000) {
+      const { data: ach } = await auth
         .from("achievements")
         .select("id")
         .eq("code", "XP_1000")
         .single();
 
       if (ach) {
-        await supabase.from("user_achievements").insert({
-          user_id,
+        await auth.from("user_achievements").insert({
+          user_id: user.id,
           achievement_id: ach.id,
         });
       }
@@ -60,11 +102,11 @@ serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         success: true,
-        user_id,
+        user_id: user.id,
         xp_added: amount,
-        new_total_xp: result.new_xp,
-        current_level: result.new_level,
-        leveled_up: result.leveled_up,
+        new_total_xp: result?.new_xp ?? 0,
+        current_level: result?.new_level ?? 1,
+        leveled_up: result?.leveled_up === true,
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

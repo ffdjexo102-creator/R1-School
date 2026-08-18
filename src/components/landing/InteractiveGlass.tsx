@@ -1,9 +1,17 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type ReactNode } from 'react';
 import { isFinePointer, isMotionReduced } from './pointer-motion';
 
 export type GlassMethod = 'sheen' | 'spotlight' | 'parallax' | 'magnet' | 'ripple' | 'glow';
+
+interface InteractiveGlassProps {
+  children: ReactNode;
+  className?: string;
+  method?: GlassMethod;
+  intensity?: number;
+  sweep?: boolean;
+}
 
 /**
  * Interactive Liquid Glass surface. Each zone uses ONE distinct interaction
@@ -20,21 +28,10 @@ export type GlassMethod = 'sheen' | 'spotlight' | 'parallax' | 'magnet' | 'rippl
  * on touch devices and when reduced motion is requested — the zones stay
  * static glass.
  */
-export default function InteractiveGlass({
-  children,
-  className = '',
-  method = 'spotlight',
-  intensity = 1,
-  sweep = false,
-  ref,
-}: {
-  children: ReactNode;
-  className?: string;
-  method?: GlassMethod;
-  intensity?: number;
-  sweep?: boolean;
-  ref?: React.Ref<HTMLDivElement>;
-}) {
+const InteractiveGlass = forwardRef<HTMLDivElement, InteractiveGlassProps>(function InteractiveGlass(
+  { children, className = '', method = 'spotlight', intensity = 1, sweep = false },
+  ref
+) {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const setRefs = (node: HTMLDivElement | null) => {
@@ -133,4 +130,6 @@ export default function InteractiveGlass({
       {method === 'ripple' && <span aria-hidden="true" className="glass-decor-ripple" />}
     </div>
   );
-}
+});
+
+export default InteractiveGlass;

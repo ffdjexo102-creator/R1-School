@@ -22,7 +22,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
-import { uploadProfileAvatar, deleteProfileAvatar } from '@/lib/supabase/social';
+import { uploadProfileAvatar, deleteProfileAvatar, isManagedAvatar } from '@/lib/supabase/social';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/utils';
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -85,7 +86,7 @@ export default function SettingsPage() {
     setAvatarError('');
 
     try {
-      // 1. Upload a pending photo (or clean up a removed managed avatar).
+      // 1. Upload a pending photo (or clean up a removed/changed managed avatar).
       let finalAvatarUrl = avatarUrl;
       if (avatarFile) {
         if (!user) throw new Error('Please sign in again to update your photo.');
@@ -95,6 +96,9 @@ export default function SettingsPage() {
         setAvatarPreview('');
       } else if (!avatarUrl && user?.avatarUrl) {
         // Photo was removed — delete the storage object best-effort.
+        deleteProfileAvatar(user.id).catch(() => {});
+      } else if (avatarUrl && user && isManagedAvatar(user.avatarUrl) && avatarUrl !== user.avatarUrl) {
+        // Photo replaced with a pasted URL — remove the old managed file.
         deleteProfileAvatar(user.id).catch(() => {});
       }
 
@@ -108,6 +112,8 @@ export default function SettingsPage() {
       });
 
       if (res.success) {
+        // Keep the preview in sync with what was actually saved.
+        setAvatarUrl(finalAvatarUrl || '');
         setProfileSuccess('Account settings updated successfully in Supabase!');
         setTimeout(() => setProfileSuccess(''), 4000);
       } else {
@@ -196,13 +202,15 @@ export default function SettingsPage() {
             {/* Avatar Upload & Preview */}
             <div className="flex items-start gap-4 pb-4 border-b border-slate-100">
               {avatarPreview ? (
-                <img src={avatarPreview} alt="New avatar preview" className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200" />
+                <UserAvatar
+                  src={avatarPreview}
+                  name={displayName || user.displayName}
+                  size="lg"
+                />
               ) : avatarUrl ? (
-                <img src={avatarUrl} alt="Avatar" className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200" />
+                <UserAvatar src={avatarUrl} name={displayName || user.displayName} size="lg" />
               ) : (
-                <div className="h-16 w-16 rounded-2xl bg-primary text-white font-bold text-xl flex items-center justify-center border-2 border-slate-200 shrink-0">
-                  {user.displayName.slice(0, 2).toUpperCase()}
-                </div>
+                <UserAvatar name={displayName || user.displayName} size="lg" />
               )}
               <div className="flex-1 space-y-2">
                 <div>

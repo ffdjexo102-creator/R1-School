@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth, UserProfile } from '@/context/AuthContext';
 import { useChat } from '@/context/ChatContext';
 import { getAllRegisteredAccounts } from '@/lib/user-registry';
@@ -45,6 +46,7 @@ interface PostComment {
   authorId?: string;
   authorName: string;
   authorAvatar: string;
+  authorAvatarUrl?: string;
   content: string;
   time: string;
 }
@@ -54,6 +56,7 @@ interface Post {
   authorId: string;
   authorName: string;
   authorAvatar: string;
+  authorAvatarUrl?: string;
   role: string;
   content: string;
   images: string[]; // object paths (real) or data: URLs (local/optimistic)
@@ -71,6 +74,7 @@ interface FriendItem {
   username: string;
   role: string;
   avatar: string;
+  avatarUrl?: string;
 }
 
 const LOCAL_STORAGE_FRIENDS_KEY = 'r1_school_friends_list_v2';
@@ -203,6 +207,7 @@ export default function CommunityPage() {
     authorId: p.author_id,
     authorName: p.author_name || 'Student',
     authorAvatar: initialsOf(p.author_name),
+    authorAvatarUrl: p.author_avatar || undefined,
     role: 'Student',
     content: p.content,
     images: p.media_urls && p.media_urls.length > 0 ? [...p.media_urls] : [],
@@ -240,13 +245,14 @@ export default function CommunityPage() {
         .map((id) => {
           const p = profiles.find((pp) => pp.id === id);
           if (!p) return null;
-          const name = p.display_name || p.username || p.email?.split('@')[0] || 'Student';
+          const name = p.display_name || p.username || 'Student';
           return {
             id: p.id,
             name,
             username: p.username,
             role: 'Student',
             avatar: name.slice(0, 2).toUpperCase(),
+            avatarUrl: p.avatar_url || undefined,
           };
         })
         .filter(Boolean) as FriendItem[];
@@ -266,12 +272,10 @@ export default function CommunityPage() {
           id: u.id,
           display_name: u.displayName,
           username: u.username,
-          email: u.email,
           bio: u.bio,
           avatar_url: u.avatarUrl || '',
           current_level: u.level,
           xp_total: u.xp,
-          created_at: u.joinedAt,
         })),
       );
     } catch {
@@ -289,11 +293,11 @@ export default function CommunityPage() {
         const defaultWelcomePost: Post = {
           id: 'welcome_1',
           authorId: 'system',
-          authorName: 'R1 School Community',
+          authorName: 'R1 University Community',
           authorAvatar: 'R1',
           role: 'Announcement',
           content:
-            'Welcome to the R1 School Community! 🚀 Search for classmates, send them a real invitation, and start private chat conversations.',
+            'Welcome to the R1 University Community! 🚀 Search for classmates, send them a real invitation, and start private chat conversations.',
           likes: 5,
           likedBy: [],
           images: [],
@@ -375,6 +379,7 @@ export default function CommunityPage() {
                     authorId: r.author_id,
                     authorName: r.author_name || 'Student',
                     authorAvatar: r.author_name ? initialsOf(r.author_name) : 'ME',
+                    authorAvatarUrl: r.author_avatar || undefined,
                     content: r.content,
                     time: formatRelative(r.created_at),
                   })),
@@ -398,6 +403,7 @@ export default function CommunityPage() {
         authorId: myId,
         authorName: user?.displayName || 'Student',
         authorAvatar: user?.displayName ? user.displayName.slice(0, 2).toUpperCase() : 'ME',
+        authorAvatarUrl: user?.avatarUrl || undefined,
         content: text,
         time: 'Just now',
       };
@@ -596,14 +602,13 @@ export default function CommunityPage() {
     const match = registeredUsers.find(
       (u) =>
         u.display_name.toLowerCase() === q ||
-        u.username.toLowerCase() === q ||
-        (u.email || '').toLowerCase() === q,
+        u.username.toLowerCase() === q,
     );
     if (match) {
       handleSendInvite(match);
       setSearchQuery('');
     } else {
-      setInviteNotice('No registered user found with that name or email.');
+      setInviteNotice('No registered user found with that name or username.');
       setTimeout(() => setInviteNotice(''), 4000);
     }
   };
@@ -657,13 +662,12 @@ export default function CommunityPage() {
     const q = searchQuery.toLowerCase();
     return (
       (u.display_name || '').toLowerCase().includes(q) ||
-      (u.username || '').toLowerCase().includes(q) ||
-      (u.email || '').toLowerCase().includes(q)
+      (u.username || '').toLowerCase().includes(q)
     );
   });
 
   const profileName = (p: SocialProfile | undefined) =>
-    p?.display_name || p?.username || p?.email?.split('@')[0] || 'Student';
+    p?.display_name || p?.username || 'Student';
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 md:space-y-8 md:pb-12">
@@ -1010,9 +1014,13 @@ export default function CommunityPage() {
                 <Card key={post.id} className="p-4 md:p-6 space-y-4 dark:bg-slate-900 dark:border-slate-800">
                   <div className="flex items-center justify-between">
 <div className="flex flex-wrap items-center gap-3">
-                      <div className="h-10 w-10 rounded-full font-bold text-sm flex items-center justify-center border bg-blue-100 dark:bg-blue-950 text-primary dark:text-blue-400 border-blue-200 dark:border-blue-900">
-                        {post.authorAvatar}
-                      </div>
+                      <UserAvatar
+                        src={post.authorAvatarUrl}
+                        name={post.authorName}
+                        size="md"
+                        className="rounded-full border border-blue-200 dark:border-blue-900"
+                        fallbackClassName="bg-blue-100 text-primary dark:bg-blue-950 dark:text-blue-400 border-blue-200 dark:border-blue-900"
+                      />
                       <div>
                         <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
                           {post.authorName}
@@ -1144,9 +1152,12 @@ export default function CommunityPage() {
                         <div className="space-y-3 pl-2 border-l-2 border-slate-100 dark:border-slate-800">
                           {comments.map((cm) => (
                             <div key={cm.id} className="flex gap-2.5 items-start text-xs">
-                              <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center shrink-0 border dark:border-slate-700">
-                                {cm.authorAvatar}
-                              </div>
+                              <UserAvatar
+                                src={cm.authorAvatarUrl}
+                                name={cm.authorName}
+                                size="xs"
+                                className="rounded-full border border-slate-200 dark:border-slate-700"
+                              />
                               <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-2xl flex-1 space-y-1">
 <div className="flex items-center justify-between gap-3 flex-wrap">
                                   <span className="font-bold text-slate-900 dark:text-slate-100">
@@ -1285,7 +1296,7 @@ export default function CommunityPage() {
               {searchedRegisteredUsers.map((regUser) => {
                 const isMe = realMode
                   ? regUser.id === myId
-                  : user?.email.toLowerCase() === (regUser.email || '').toLowerCase();
+                  : regUser.id === user?.id;
                 const initials = getInitials(profileName(regUser));
                 const status = realMode ? relationStatus(regUser.id) : 'none';
                 const isFriendLocal =
@@ -1311,7 +1322,7 @@ export default function CommunityPage() {
                         </h4>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        @{regUser.username || ''} • {regUser.email || ''}
+                        @{regUser.username || ''}
                       </p>
 
                       <div className="pt-3 flex items-center gap-2">
@@ -1579,9 +1590,12 @@ export default function CommunityPage() {
                   className="p-5 flex items-center justify-between gap-4 dark:bg-slate-900 dark:border-slate-800"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-12 w-12 rounded-2xl bg-primary text-white font-bold text-base flex items-center justify-center shrink-0">
-                      {friend.avatar}
-                    </div>
+                    <UserAvatar
+                      src={friend.avatarUrl}
+                      name={friend.name}
+                      size="md"
+                      className="rounded-2xl border-2 border-slate-200 dark:border-slate-700"
+                    />
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                         {friend.name}

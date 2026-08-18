@@ -17,12 +17,10 @@ export interface SocialProfile {
   id: string;
   display_name: string;
   username: string;
-  email: string;
   bio: string;
   avatar_url: string;
   current_level: number;
   xp_total: number;
-  created_at: string;
 }
 
 export interface SocialMessage {
@@ -82,7 +80,7 @@ export async function getMyRoles(): Promise<string[]> {
 export async function getAllProfiles(): Promise<SocialProfile[]> {
   const { data, error } = await getSupabase()
     .from('profiles')
-    .select('id, display_name, username, email, bio, avatar_url, current_level, xp_total, created_at')
+    .select('id, display_name, username, bio, avatar_url, current_level, xp_total')
     .order('display_name');
   if (error) throw error;
   return (data || []) as SocialProfile[];
@@ -433,7 +431,7 @@ export async function reviewPublication(
 export async function getProfileById(id: string): Promise<SocialProfile | null> {
   const { data, error } = await getSupabase()
     .from('profiles')
-    .select('id, display_name, username, email, bio, avatar_url, current_level, xp_total, created_at')
+    .select('id, display_name, username, bio, avatar_url, current_level, xp_total')
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
@@ -452,7 +450,6 @@ export async function syncProfileToDb(profile: {
   id: string;
   displayName: string;
   username: string;
-  email: string;
   bio?: string;
   avatarUrl?: string;
 }): Promise<void> {
@@ -461,25 +458,42 @@ export async function syncProfileToDb(profile: {
     id: profile.id,
     display_name: profile.displayName,
     username: (profile.username || '').toLowerCase().slice(0, 50) || `user_${profile.id.slice(0, 8)}`,
-    email: profile.email.toLowerCase(),
     bio: profile.bio || '',
     avatar_url: profile.avatarUrl || '',
   };
 
-  const { error } = await client.from('profiles').upsert(payload, { onConflict: 'id' });
-  if (!error) return;
+  const sync = async (p: typeof payload): Promise<void> => {
+    // Own-row UPDATE first: `id` is deliberately excluded (the column-level
+    // grant on profiles has no UPDATE(id)), and `return=minimal` avoids the
+    // SELECT on revoked PII columns that made the old `return=representation`
+    // upsert 403. RLS restricts the UPDATE to the caller's own row.
+    const { id: _id, ...writable } = p;
+    const { error, count } = await client
+      .from('profiles')
+      .update(writable, { count: 'exact' })
+      .eq('id', profile.id);
+    if (error) throw error;
+    if ((count ?? 0) > 0) return;
 
-  // Unique-username conflict (or any other transient error): retry once with a
-  // suffixed username so pre-existing users can always repair their profile.
-  console.warn('Profile upsert retry with unique username:', error.message);
-  const suffix = Date.now().toString(36).slice(-5);
-  const { error: retryError } = await client
-    .from('profiles')
-    .upsert(
-      { ...payload, username: `${payload.username.slice(0, 44)}_${suffix}` },
-      { onConflict: 'id' },
-    );
-  if (retryError) throw retryError;
+    // Row missing (e.g. pre-existing auth user): create it. ignore-duplicates
+    // keeps the insert a no-op if the row appeared meanwhile; PostgREST does
+    // not evaluate RETURNING for ignore-duplicates, so no revoked PII column
+    // is selected.
+    const { error: insertError } = await client
+      .from('profiles')
+      .upsert(p, { onConflict: 'id', ignoreDuplicates: true });
+    if (insertError) throw insertError;
+  };
+
+  try {
+    await sync(payload);
+  } catch (error) {
+    // Unique-username conflict (or any other transient error): retry once with
+    // a suffixed username so pre-existing users can always repair their profile.
+    console.warn('Profile upsert retry with unique username:', (error as Error).message);
+    const suffix = Date.now().toString(36).slice(-5);
+    await sync({ ...payload, username: `${payload.username.slice(0, 44)}_${suffix}` });
+  }
 }
 
 // ─── Profile avatars (public bucket → permanent URL stored in avatar_url) ────
@@ -508,11 +522,24 @@ export async function uploadProfileAvatar(userId: string, file: File): Promise<s
 /** Removes the user's stored avatar object (best-effort cleanup). */
 export async function deleteProfileAvatar(userId: string): Promise<void> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.storage.from(AVATAR_BUCKET).list(userId, { limit: 20 });
-  if (error || !data || data.length === 0) return;
-  await supabase.storage
-    .from(AVATAR_BUCKET)
-    .remove(data.map((f) => `${userId}/${f.name}`));
+
+  // The app stores a single canonical file `<user_id>/avatar.<ext>` (upload
+  // upserts over it), so remove the known canonical names directly — this
+  // works without requiring a storage LIST policy.
+  const candidates = ['png', 'jpg', 'jpeg', 'webp', 'gif'].map(
+    (ext) => `${userId}/avatar.${ext}`
+  );
+  const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(candidates);
+  if (error) {
+    // Fallback for older uploads with arbitrary names: list + remove.
+    const { data, error: listError } = await supabase.storage
+      .from(AVATAR_BUCKET)
+      .list(userId, { limit: 50 });
+    if (listError || !data || data.length === 0) return;
+    await supabase.storage
+      .from(AVATAR_BUCKET)
+      .remove(data.map((f) => `${userId}/${f.name}`));
+  }
 }
 
 /** True when the avatar_url points into the avatars bucket (managed avatar). */
@@ -889,7 +916,7 @@ export async function getFriendsProfiles(userId: string): Promise<SocialProfile[
   if (friendIds.length === 0) return [];
   const { data, error } = await getSupabase()
     .from('profiles')
-    .select('id, display_name, username, email, bio, avatar_url, current_level, xp_total, created_at')
+    .select('id, display_name, username, bio, avatar_url, current_level, xp_total')
     .in('id', friendIds)
     .order('display_name');
   if (error) throw error;

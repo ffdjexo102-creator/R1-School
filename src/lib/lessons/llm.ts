@@ -8,16 +8,22 @@ import type {
   GeneratedLessonPart,
   LessonSection,
 } from './types';
+import { getMyAiKey } from '@/lib/ai/key-store';
 
 const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
 const FALLBACK_MODELS = [DEFAULT_MODEL];
 
-export function resolveApiKey(clientApiKey?: string): string {
+/**
+ * Server-side key resolution: platform env key first, then the authenticated
+ * user's stored BYO key, then (legacy) a client-supplied key. The key never
+ * lives in the client.
+ */
+export async function resolveApiKey(clientApiKey?: string): Promise<string> {
   return (
-    (clientApiKey && clientApiKey.trim()) ||
     process.env.NVIDIA_API_KEY ||
-    process.env.NEXT_PUBLIC_NVIDIA_API_KEY ||
+    (await getMyAiKey()) ||
+    (clientApiKey && clientApiKey.trim()) ||
     ''
   ).trim();
 }
@@ -162,6 +168,13 @@ export interface LessonContext {
   stage: string;
   level: number;
   language: string;
+  /**
+   * Optional deterministic R1 instructional policy block. When present, the
+   * prompt tells the model to EXECUTE it exactly (profile, scaffolding mode,
+   * retrieval share, transfer ladder, error responses…) — the model never
+   * decides any of these values.
+   */
+  policy?: string;
 }
 
 const LANG_NAMES: Record<string, string> = {
@@ -170,12 +183,18 @@ const LANG_NAMES: Record<string, string> = {
   fr: 'French',
 };
 
+/** Injects the deterministic R1 policy when one is available. */
+function policyBlock(ctx: LessonContext): string {
+  if (!ctx.policy || !ctx.policy.trim()) return '';
+  return `\n\nINSTRUCTIONAL POLICY — a deterministic R1 learning policy was computed for this learner. Execute it EXACTLY: follow its format, scaffolding mode, retrieval share, hint budget, transfer stage, error responses and metacognitive rules. You may NOT deviate from it or invent your own instructional preferences.\n${ctx.policy.trim()}`;
+}
+
 export function buildBlueprintPrompt(ctx: LessonContext): {
   systemPrompt: string;
   userPrompt: string;
 } {
   const lang = LANG_NAMES[ctx.language] || 'English';
-  const systemPrompt = `You are the lesson planner for R1 School, an educational platform. You design precise, curriculum-grade LESSON PLANS (blueprints), never full lessons. You always reply with ONLY a valid JSON object and nothing else — no markdown fences, no prose.
+  const systemPrompt = `You are the lesson planner for R1 University, an educational platform. You design precise, curriculum-grade LESSON PLANS (blueprints), never full lessons. You always reply with ONLY a valid JSON object and nothing else — no markdown fences, no prose.
 
 Respond with exactly this JSON shape:
 {
@@ -191,7 +210,7 @@ Rules:
 - A part maps to a reasonable amount of study content (one textbook section).
 - Titles must be short and specific (e.g. "Algebraic Form", "The Conjugate", "Modulus").
 - Tailor the content to the student's stage and level.
-- Respond ONLY with the JSON object.`;
+- Respond ONLY with the JSON object.${policyBlock(ctx)}`;
 
   const userPrompt = `Student context:
 - Topic: ${ctx.topic}
@@ -217,7 +236,7 @@ export function buildPartPrompt(
   const lang = LANG_NAMES[ctx.language] || 'English';
   const allParts = blueprint.map((p, i) => `${i + 1}. ${p.title} — ${p.summary}`).join('\n');
 
-  const systemPrompt = `You are the lesson author for R1 School. You write ONE section (part) of a digital textbook at a time. The lesson must read like ONE coherent textbook: every part logically continues the previous one. You reply with ONLY valid JSON, no markdown fences, no prose.
+  const systemPrompt = `You are the lesson author for R1 University. You write ONE section (part) of a digital textbook at a time. The lesson must read like ONE coherent textbook: every part logically continues the previous one. You reply with ONLY valid JSON, no markdown fences, no prose.
 
 JSON shape (MUST match exactly):
 {
@@ -245,7 +264,7 @@ Rules:
 - Tone: a dry, precise, encouraging textbook author for a Stage/Level ${ctx.level} student.
 - DO NOT repeat material from earlier parts; build on it.
 - This is an educational lesson section, NOT a chatbot answer: be thorough and structured.
-- Respond ONLY with the JSON object.`;
+- Respond ONLY with the JSON object.${policyBlock(ctx)}`;
 
   const userPrompt = `CONTEXT
 - Lesson: ${lessonTitle}

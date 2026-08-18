@@ -2,7 +2,7 @@ import { getServerRoles } from '@/lib/auth/rbac';
 import ForbiddenView from '@/components/ForbiddenView';
 import UserManagement from '@/components/admin/UserManagement';
 
-export const metadata = { title: 'Role Management | R1 School' };
+export const metadata = { title: 'Role Management | R1 University' };
 
 export const dynamic = 'force-dynamic';
 

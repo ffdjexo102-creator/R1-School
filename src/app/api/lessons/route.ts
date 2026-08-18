@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { originGuard } from '@/lib/auth/origin';
 import { AiLesson } from '@/lib/lessons/types';
+import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
 
 export const runtime = 'nodejs';
 
@@ -14,12 +16,19 @@ const MAX_SUBJECT_CHARS = 60;
 
 export async function POST(req: NextRequest) {
   try {
+    const csrf = originGuard(req);
+    if (csrf) return csrf;
+
     const supabase = createServerSupabaseClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const welcome = await resolveWelcomeCompleted(user.id, supabase);
+    if (welcome === false) {
+      return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
     }
 
     const body = await req.json();

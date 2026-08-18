@@ -349,9 +349,9 @@ if (fs.existsSync(rbacRepairMigration)) {
   console.log('  ✗ [FAIL] RBAC repair migration file missing');
 }
 assert(
-  rolesApiSrc.includes('Failed to load users: ${error.message}') &&
-    rolesApiSrc.includes("console.error('[admin/roles]"),
-  'Roles API surfaces the real DB error (dev) and logs server-side detail',
+  rolesApiSrc.includes("console.error('[admin/roles]") &&
+    !rolesApiSrc.includes('Failed to load users: ${error.message}'),
+  'Roles API logs server-side detail but never surfaces the raw DB error to the client',
 );
 const returnFixMigration = path.join(
   __dirname,
@@ -467,8 +467,8 @@ assert(
   'Teacher dashboard mock data removed',
 );
 assert(
-  teacherDashSrc.includes('syncXpFromScore') && teacherDashSrc.includes('Math.round(clamped / 10)'),
-  'Teacher evaluation XP is auto-derived from the /100 note (score ÷ 10)',
+  teacherDashSrc.includes('evaluationXp') && teacherDashSrc.includes('not editable'),
+  'Teacher evaluation XP is derived deterministically from the score (evaluation_xp tiers, never editable)',
 );
 const adminDashSrc = fs.readFileSync(path.join(__dirname, '../src/components/admin/AdminDashboard.tsx'), 'utf8');
 assert(adminDashSrc.includes('getUsersWithRoles'), 'Admin dashboard uses the RBAC user directory');

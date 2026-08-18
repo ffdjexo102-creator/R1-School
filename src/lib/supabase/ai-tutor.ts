@@ -37,21 +37,29 @@ const MESSAGE_COLUMNS = 'id, conversation_id, role, content, tokens_used, metada
 const MESSAGE_COLUMNS_BASE = 'id, conversation_id, role, content, tokens_used, created_at';
 
 /**
- * Runtime capability probe: the optional migration
+ * Runtime capability check: the optional migration
  * (20260811000002_ai_tutor_conversation_metadata) adds model_name / persona /
  * power_mode / metadata columns to ai_conversations and metadata to
  * ai_messages. Some deployments predate it, so every query feature-detects
  * once and falls back to the base schema. Conversations then keep working
  * with the small trade-off that per-message image attachments are not
  * persisted until the migration is applied.
+ *
+ * The check itself runs on the server (/api/ai-tutor/capabilities): probing
+ * the optional columns directly from the browser would make PostgREST answer
+ * HTTP 400 (missing column) on unmigrated databases, which showed up as a
+ * failed request in DevTools on every page load. The server probes both
+ * tables, caches briefly, and the client just reads the boolean.
  */
 let metadataCapabilityPromise: Promise<boolean> | null = null;
 
 async function hasMetadataColumns(): Promise<boolean> {
   metadataCapabilityPromise ??= (async () => {
     try {
-      await createClient().from('ai_conversations').select(CONVERSATION_COLUMNS).limit(1);
-      return true;
+      const res = await fetch('/api/ai-tutor/capabilities', { cache: 'no-store' });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { metadataSupported?: boolean };
+      return body.metadataSupported === true;
     } catch {
       return false;
     }
@@ -153,7 +161,7 @@ export async function saveAiMessage(
   const hasMetadata = await hasMetadataColumns();
 
   if (settings && hasMetadata) {
-    await client
+    const { error: updateError } = await client
       .from('ai_conversations')
       .update({
         model_name: settings.modelName,
@@ -161,9 +169,10 @@ export async function saveAiMessage(
         power_mode: settings.powerMode,
       })
       .eq('id', conversationId);
+    if (updateError) throw new Error(updateError.message);
   }
 
-const { error } = await client.from('ai_messages').insert({
+  const { error } = await client.from('ai_messages').insert({
     conversation_id: conversationId,
     role: input.role,
     content: input.content,

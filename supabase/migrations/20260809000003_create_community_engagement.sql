@@ -19,7 +19,7 @@ ALTER TABLE public.likes
     ADD CONSTRAINT likes_user_comment_unique UNIQUE (user_id, comment_id);
 
 -- 2. DENORMALIZED COUNTERS → KEEP THEM IN SYNC VIA TRIGGERS
---   a) post / comment likes_count on every likes INSERT/DELETE
+--   a. post / comment likes_count on every likes INSERT/DELETE (both fire)
 CREATE OR REPLACE FUNCTION public.fn_sync_like_count()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -57,7 +57,7 @@ CREATE TRIGGER trg_likes_sync_count
     AFTER INSERT OR DELETE ON public.likes
     FOR EACH ROW EXECUTE FUNCTION public.fn_sync_like_count();
 
--- b) comments count on the post (top-level comments; replies count via parent)
+-- b. comments count on the post (top-level comments; replies count via parent)
 CREATE OR REPLACE FUNCTION public.fn_sync_comment_count()
 RETURNS TRIGGER
 LANGUAGE plpgsql

@@ -14,7 +14,9 @@ import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import UserManagement from '@/components/admin/UserManagement';
+import R1ReviewQueue from '@/components/review/R1ReviewQueue';
 import { useAuth } from '@/context/AuthContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
   getUsersWithRoles, getAllProjectsAdmin, getPublicationQueue,
   markProjectUnderReview, reviewPublication,
@@ -200,13 +202,12 @@ export default function AdminDashboard() {
           <p className="text-sm text-slate-500 mt-1">Platform administration & moderation center.</p>
         </div>
         <div className="flex items-center gap-2">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt={user.displayName} className="h-9 w-9 rounded-full object-cover border" />
-          ) : (
-            <div className="h-9 w-9 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center">
-              {user.displayName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <UserAvatar
+            src={user.avatarUrl}
+            name={user.displayName}
+            size="sm"
+            className="rounded-full border"
+          />
           <div>
             <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{user.displayName}</p>
             <Badge variant="ai" className="text-[9px] capitalize">Admin</Badge>
@@ -239,6 +240,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="publications">Publication Requests {queue.length > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[9px] px-1.5 py-0.5 font-bold">{queue.length}</span>}</TabsTrigger>
             <TabsTrigger value="teachers">Teachers</TabsTrigger>
             <TabsTrigger value="students">Students</TabsTrigger>
+            <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -533,6 +535,13 @@ export default function AdminDashboard() {
                   </div>
                 )}
               </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ── R1 Diagnostics review ────────────────────────────────────── */}
+          <TabsContent value="diagnostics" className="space-y-6">
+            <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
+              <R1ReviewQueue />
             </Card>
           </TabsContent>
         </Tabs>

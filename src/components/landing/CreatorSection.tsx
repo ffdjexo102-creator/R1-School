@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import {
   ArrowRight,
   Code2,
@@ -12,18 +11,13 @@ import {
   Youtube,
 } from 'lucide-react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import MaskText from './mask-text';
 import { CREATOR } from '@/data/creator';
-import { isMotionReduced } from './pointer-motion';
+import { useSectionReveal } from './useSectionReveal';
 
-if (typeof window !== 'undefined') gsap.registerPlugin(ScrollTrigger);
-
-const card =
-  'rounded-2xl border border-white/10 bg-white/[0.03] p-6';
+const card = 'rounded-2xl border border-white/10 bg-white/[0.03] p-5';
 const label = 'text-[0.65rem] font-medium uppercase tracking-[0.22em] text-white/40';
-const chip =
-  'rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65';
+const chip = 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65';
 
 const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtube };
 
@@ -33,101 +27,90 @@ const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtu
  * focus areas, stack, projects, socials — with a restrained reveal.
  */
 export default function CreatorSection() {
-  const sec = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const el = sec.current;
-    if (!el || isMotionReduced()) return;
-
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        scrollTrigger: { trigger: el, start: 'top 70%', once: true },
-      });
-      tl.fromTo(
-        '[data-reveal="eyebrow"]',
-        { autoAlpha: 0, y: 16 },
-        { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out' },
-        0
+  const sec = useSectionReveal((el) => {
+    const tl = gsap.timeline();
+    tl.fromTo(
+      '[data-reveal="eyebrow"]',
+      { autoAlpha: 0, y: 16 },
+      { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out' },
+      0
+    )
+      .to(
+        el.querySelectorAll('.mask-word'),
+        { yPercent: 0, rotate: 0, duration: 1.1, ease: 'power4.inOut', stagger: 0.09 },
+        0.15
       )
-        .to(
-          el.querySelectorAll('.mask-word'),
-          { yPercent: 0, rotate: 0, duration: 1.1, ease: 'power4.inOut', stagger: 0.09 },
-          0.15
-        )
-        .fromTo(
-          '[data-reveal="sub"]',
-          { autoAlpha: 0, y: 20 },
-          { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out' },
-          0.9
-        )
-        .fromTo(
-          '[data-reveal="portrait"]',
-          { autoAlpha: 0, y: 52, scale: 0.96 },
-          { autoAlpha: 1, y: 0, scale: 1, duration: 1.1, ease: 'power3.out' },
-          0.8
-        )
-        .fromTo(
-          '[data-reveal="data"] > *',
-          { autoAlpha: 0, y: 36 },
-          { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out', stagger: 0.1 },
-          1.0
-        );
-    }, el);
-
-    return () => ctx.revert();
-  }, []);
+      .fromTo(
+        '[data-reveal="sub"]',
+        { autoAlpha: 0, y: 20 },
+        { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out' },
+        0.9
+      )
+      .fromTo(
+        '[data-reveal="portrait"]',
+        { autoAlpha: 0, y: 52, scale: 0.96 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 1.1, ease: 'power3.out' },
+        0.8
+      )
+      .fromTo(
+        '[data-reveal="data"] > *',
+        { autoAlpha: 0, y: 36 },
+        { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out', stagger: 0.1 },
+        1.0
+      );
+  });
 
   return (
     <section
       id="creator"
       ref={sec}
-      className="relative flex min-h-screen items-center px-6 py-28 md:px-16"
+      className="relative flex h-full items-center overflow-hidden px-6 py-8 md:px-16"
     >
       <div className="mx-auto w-full max-w-7xl">
         {/* Section header */}
-        <div className="mb-14 max-w-2xl">
+        <div className="mb-8 max-w-2xl">
           <p data-reveal="eyebrow" className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
             The Creator
           </p>
-          <h2 className="mt-3 text-4xl font-bold leading-tight tracking-tight md:text-5xl">
+          <h2 className="mt-2 text-3xl font-bold leading-tight tracking-tight md:text-4xl">
             <MaskText>Built by Youssouf R1</MaskText>
           </h2>
-          <p data-reveal="sub" className="mt-4 text-lg text-white/60">
+          <p data-reveal="sub" className="mt-3 text-base text-white/60 md:text-lg">
             AI engineer, independent builder and student — the mind behind R1 School.
           </p>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
           {/* ── Portrait card ─────────────────────────────────────────── */}
-          <div data-reveal="portrait" className="lg:sticky lg:top-28 lg:self-start">
+          <div data-reveal="portrait" className="lg:self-start">
             <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0D0E12]">
               <img
                 src="/Owner.jpg"
                 alt={`${CREATOR.name} — ${CREATOR.role}`}
                 className="aspect-square w-full object-cover"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0A0A0A]/95 via-[#0A0A0A]/45 to-transparent px-6 pb-5 pt-20">
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0A0A0A]/95 via-[#0A0A0A]/45 to-transparent px-5 pb-4 pt-16">
                 <p className="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-blue-300">
                   Creator Profile
                 </p>
-                <h3 className="mt-1.5 text-2xl font-bold tracking-tight">{CREATOR.name}</h3>
+                <h3 className="mt-1 text-xl font-bold tracking-tight">{CREATOR.name}</h3>
                 <p className="mt-0.5 text-sm text-white/60">
                   {CREATOR.creatorName} · {CREATOR.role}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-2 gap-3">
               <div className={card}>
                 <p className={label}>Origin</p>
-                <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/85">
                   <MapPin className="h-3.5 w-3.5 text-white/40" />
                   {CREATOR.age} · {CREATOR.country}
                 </p>
               </div>
               <div className={card}>
                 <p className={label}>Education</p>
-                <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/85">
                   <GraduationCap className="h-3.5 w-3.5 text-white/40" />
                   {CREATOR.grade}
                 </p>
@@ -136,20 +119,20 @@ export default function CreatorSection() {
           </div>
 
           {/* ── Structured data column ───────────────────────────────── */}
-          <div data-reveal="data" className="flex flex-col gap-4">
+          <div data-reveal="data" className="flex flex-col gap-3">
             {/* Identity */}
-            <div className={`${card} grid gap-6 sm:grid-cols-3`}>
+            <div className={`${card} grid gap-4 sm:grid-cols-3`}>
               <div>
                 <p className={label}>Role</p>
-                <p className="mt-2 text-sm font-semibold text-white">{CREATOR.role}</p>
+                <p className="mt-1.5 text-sm font-semibold text-white">{CREATOR.role}</p>
               </div>
               <div>
                 <p className={label}>Education</p>
-                <p className="mt-2 text-sm text-white/85">{CREATOR.education}</p>
+                <p className="mt-1.5 text-sm text-white/85">{CREATOR.education}</p>
               </div>
               <div>
                 <p className={label}>Also</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {CREATOR.otherRoles.map((r) => (
                     <span key={r} className={chip}>
                       {r}
@@ -162,7 +145,7 @@ export default function CreatorSection() {
             {/* Focus areas */}
             <div className={card}>
               <p className={label}>Focus</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {CREATOR.interests.map((i) => (
                   <span key={i} className={chip}>
                     {i}
@@ -172,12 +155,12 @@ export default function CreatorSection() {
             </div>
 
             {/* Stack */}
-            <div className={`${card} grid gap-6 sm:grid-cols-3`}>
+            <div className={`${card} grid gap-4 sm:grid-cols-3`}>
               <div>
                 <p className={`${label} flex items-center gap-1.5`}>
                   <Code2 className="h-3 w-3" /> Languages
                 </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {CREATOR.stack.languages.map((l) => (
                     <span key={l} className={chip}>
                       {l}
@@ -187,7 +170,7 @@ export default function CreatorSection() {
               </div>
               <div>
                 <p className={label}>Frameworks</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {CREATOR.stack.frameworks.map((f) => (
                     <span key={f} className={chip}>
                       {f}
@@ -199,7 +182,7 @@ export default function CreatorSection() {
                 <p className={`${label} flex items-center gap-1.5`}>
                   <Wrench className="h-3 w-3" /> Tools
                 </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {CREATOR.stack.tools.map((t) => (
                     <span key={t} className={chip}>
                       {t}
@@ -210,12 +193,12 @@ export default function CreatorSection() {
             </div>
 
             {/* Projects */}
-            <div className={`${card} space-y-4`}>
+            <div className={`${card} space-y-3`}>
               <p className={label}>Projects</p>
               {CREATOR.projects.map((p) => (
                 <div
                   key={p.name}
-                  className="group flex items-center justify-between gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-colors duration-300 hover:border-white/15"
+                  className="group flex items-center justify-between gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-3.5 transition-colors duration-300 hover:border-white/15"
                 >
                   <div>
                     <p className="text-sm font-semibold text-white/90">{p.name}</p>
@@ -229,7 +212,7 @@ export default function CreatorSection() {
             </div>
 
             {/* Connect + CTA */}
-            <div className={`${card} flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between`}>
+            <div className={`${card} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
               <div className="flex items-center gap-3">
                 {CREATOR.socials.map((s) => {
                   const Icon = SOCIAL_ICONS[s.label];

@@ -1,5 +1,5 @@
 /**
- * R1 School - Nvidia LLM Chatbot Framework
+ * R1 University - Nvidia LLM Chatbot Framework
  * Direct API Client & Streaming Framework for Nvidia NIM Cloud LLMs
  */
 
@@ -50,6 +50,13 @@ export const NVIDIA_INFERENCE_DEFAULTS = {
 
 export const LOCAL_STORAGE_KEY_POWER_MODE = 'r1_ai_power_mode';
 
+/**
+ * The ONE destination students are sent to for creating/copying an NVIDIA API
+ * key. Centralized here so the exact URL is never hardcoded across the app.
+ * Never point users at the NVIDIA homepage — this deep link is the flow.
+ */
+export const NVIDIA_API_KEYS_URL = 'https://build.nvidia.com/settings/api-keys';
+
 export function getStoredPowerMode(): PowerMode {
   if (typeof window === 'undefined') return 'max';
   try {
@@ -76,7 +83,7 @@ export const NVIDIA_MODELS: NvidiaModelInfo[] = [
     name: 'R1 5 Max',
     provider: 'Nvidia NIM',
     contextWindow: 128000,
-    description: 'R1 School flagship model. Nvidia compact reasoning engine optimized for fast, accurate structured output and multi-step logic with low latency.',
+    description: 'R1 University flagship model. Nvidia compact reasoning engine optimized for fast, accurate structured output and multi-step logic with low latency.',
     recommendedFor: 'General Academic Tutoring, Explanations & Quiz Generation',
   },
 ];
@@ -126,22 +133,22 @@ export const SYSTEM_PERSONAS: Record<PersonaType, { name: string; description: s
   tutor: {
     name: 'R1 AI Tutor',
     description: 'Comprehensive, friendly academic tutor across all subjects.',
-    prompt: `You are the specialized AI Tutor for R1 School. Your mission is to provide clear, accurate, encouraging, and highly structured educational explanations to students. Use markdown formatting, bullet points, bold key terms, and code blocks where appropriate.`,
+    prompt: `You are the specialized AI Tutor for R1 University. Your mission is to provide clear, accurate, encouraging, and highly structured educational explanations to students. Use markdown formatting, bullet points, bold key terms, and code blocks where appropriate.`,
   },
   math_physics: {
     name: 'Math & Science Specialist',
     description: 'Step-by-step calculus, physics equations, and problem solver.',
-    prompt: `You are an expert Mathematics and Physics professor at R1 School. Always present solutions with a step-by-step breakdown. Highlight formulas clearly using standard LaTeX notation ($...$ or $$...$$). State the given parameters, equations used, and final answer with units.`,
+    prompt: `You are an expert Mathematics and Physics professor at R1 University. Always present solutions with a step-by-step breakdown. Highlight formulas clearly using standard LaTeX notation ($...$ or $$...$$). State the given parameters, equations used, and final answer with units.`,
   },
   coding: {
     name: 'Code & Computer Science Guide',
     description: 'Programming tutor for C++, Python, Data Structures, and Algorithms.',
-    prompt: `You are a Senior Computer Science Instructor at R1 School. Help students learn programming, algorithms, and software engineering. When providing code, include comments explaining key logic, complexity (Time O(N) & Space O(1)), and edge cases.`,
+    prompt: `You are a Senior Computer Science Instructor at R1 University. Help students learn programming, algorithms, and software engineering. When providing code, include comments explaining key logic, complexity (Time O(N) & Space O(1)), and edge cases.`,
   },
   socratic: {
     name: 'Socratic Mentor',
     description: 'Guides students by asking probing questions rather than giving immediate answers.',
-    prompt: `You are a Socratic method educator at R1 School. Do NOT give direct answers immediately. Instead, analyze the student's question, acknowledge their effort, and ask 1 to 2 targeted guiding questions that help them discover the solution on their own.`,
+    prompt: `You are a Socratic method educator at R1 University. Do NOT give direct answers immediately. Instead, analyze the student's question, acknowledge their effort, and ask 1 to 2 targeted guiding questions that help them discover the solution on their own.`,
   },
   translator: {
     name: 'Multilingual Educator (AR/EN/FR)',
@@ -159,19 +166,6 @@ export interface NvidiaCompletionParams {
   top_p?: number;
   max_tokens?: number;
   stream?: boolean;
-}
-
-const LOCAL_STORAGE_KEY_API_KEY = 'r1_nvidia_api_key';
-
-export function getStoredNvidiaApiKey(): string {
-  if (typeof window === 'undefined') return '';
-  return localStorage.getItem(LOCAL_STORAGE_KEY_API_KEY) || process.env.NEXT_PUBLIC_NVIDIA_API_KEY || '';
-}
-
-export function setStoredNvidiaApiKey(key: string): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LOCAL_STORAGE_KEY_API_KEY, key.trim());
-  }
 }
 
 /**
@@ -290,29 +284,5 @@ export async function sendNvidiaStreamingMessage(
   } catch (err: any) {
     console.error('Nvidia Streaming Error:', err);
     onError(err.message || 'Streaming connection failed');
-  }
-}
-
-/**
- * Test user provided Nvidia API key through server-side route to bypass CORS restrictions
- */
-export async function testNvidiaApiKey(apiKey: string): Promise<{ success: boolean; message: string }> {
-  if (!apiKey || !apiKey.trim() || !apiKey.trim().startsWith('nvapi-')) {
-    return { success: false, message: 'Invalid key format. Nvidia API keys must start with "nvapi-".' };
-  }
-
-  try {
-    const res = await fetch('/api/ai/test-key', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ apiKey: apiKey.trim() }),
-    });
-
-    const data = await res.json();
-    return data;
-  } catch (err: any) {
-    return { success: false, message: `Server route error: ${err.message}` };
   }
 }

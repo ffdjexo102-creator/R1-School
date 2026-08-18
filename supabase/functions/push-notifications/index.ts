@@ -20,27 +20,56 @@ serve(async (req: Request) => {
   }
 
   try {
+    const authHeader = req.headers.get("authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Missing bearer token" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const jwt = authHeader.slice("Bearer ".length);
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const fcmServerKey = Deno.env.get("FIREBASE_FCM_SERVER_KEY") ?? "";
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    // Resolve the caller from the JWT — never trust the body's user_id.
+    const auth = createClient(supabaseUrl, supabaseAnonKey);
+    const {
+      data: { user },
+      error: authError,
+    } = await auth.auth.getUser(jwt);
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const payload: PushNotificationPayload = await req.json();
 
-    const { user_id, title, body, type, data = {} } = payload;
+    // Self-only: notifications may only target the authenticated caller.
+    if (payload.user_id !== user.id) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    await supabase.from("notifications").insert({
-      user_id,
+    const { title, body, type, data = {} } = payload;
+
+    await auth.from("notifications").insert({
+      user_id: user.id,
       title,
       body,
       type,
       data,
     });
 
-    const { data: userDevices } = await supabase
+    const { data: userDevices } = await auth
       .from("devices")
       .select("fcm_token")
-      .eq("user_id", user_id);
+      .eq("user_id", user.id);
 
     if (!userDevices || userDevices.length === 0) {
       return new Response(JSON.stringify({ status: "stored_in_db_no_device_token" }), {

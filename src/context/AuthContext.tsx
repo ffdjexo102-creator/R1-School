@@ -50,7 +50,6 @@ interface AuthContextType {
   signInWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   // OAuth
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
-  signInWithApple: () => Promise<{ success: boolean; error?: string }>;
   // Phone OTP
   signInWithPhone: (phone: string) => Promise<{ success: boolean; error?: string }>;
   verifyPhoneOtp: (phone: string, token: string) => Promise<{ success: boolean; error?: string }>;
@@ -93,6 +92,14 @@ function emailRateLimitError(): { success: false; error: string } {
 
 function isEmailRateLimitError(message: string): boolean {
   return /rate.?limit/i.test(message) || /security purposes|only request/i.test(message);
+}
+
+// GoTrue reports disabled dashboard features with "…disabled / not enabled /
+// not allowed for this instance" messages (e.g. Phone turned off in
+// Authentication → Sign In / Up). Surface friendly copy instead of the raw
+// API string, exactly like the email rate-limit case above.
+export function isProviderDisabledError(message: string): boolean {
+  return /disabled|not enabled|not allowed for this instance/i.test(message);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -200,7 +207,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id: p.id,
           displayName: p.displayName,
           username: p.username,
-          email: p.email,
           bio: p.bio,
           avatarUrl: p.avatarUrl,
         }).catch(() => {
@@ -232,7 +238,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             id: p.id,
             displayName: p.displayName,
             username: p.username,
-            email: p.email,
             bio: p.bio,
             avatarUrl: p.avatarUrl,
           }).catch(() => {
@@ -286,13 +291,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (isEmailRateLimitError(error.message)) {
           return emailRateLimitError();
         }
-        if (/already registered/i.test(error.message)) {
-          return { success: false, error: 'An account with this email already exists. Please sign in instead.' };
-        }
         if (/invalid format|invalid email|not a valid email/i.test(error.message)) {
           return invalidEmailError();
         }
-        return { success: false, error: error.message };
+        // Enumeration-neutral: identical generic message for "already
+        // registered" and every other account-level failure.
+        return { success: false, error: 'Could not create the account. If you already have one, sign in instead.' };
       }
 
       if (!signUpData?.user) {
@@ -308,7 +312,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id: profile.id,
           displayName: profile.displayName,
           username: profile.username,
-          email: profile.email,
           bio: profile.bio,
           avatarUrl: profile.avatarUrl,
         }).catch(() => {
@@ -335,16 +338,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
       if (error) {
-        if (/confirm/i.test(error.message)) {
-          return {
-            success: false,
-            error: 'This email is not confirmed. Turn off "Confirm email" in your Supabase dashboard (Authentication → Sign In / Up → Email), then try again.',
-          };
-        }
-        if (/invalid|password|credentials/i.test(error.message)) {
-          return { success: false, error: 'Invalid email or password. Please check your credentials.' };
-        }
-        return { success: false, error: error.message };
+        // Enumeration-neutral: "wrong password", "email not confirmed",
+        // "invalid credentials" and every other GoTrue failure map to the
+        // SAME message so the response never reveals whether an account or
+        // its state exists.
+        return { success: false, error: 'Invalid email or password. Please check your credentials.' };
       }
 
       if (!data.user) {
@@ -358,7 +356,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: p.id,
         displayName: p.displayName,
         username: p.username,
-        email: p.email,
         bio: p.bio,
         avatarUrl: p.avatarUrl,
       }).catch(() => {
@@ -386,22 +383,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: true };
   };
 
-  // ── Apple OAuth ────────────────────────────────────────────────────────────
-  const signInWithApple = async (): Promise<{ success: boolean; error?: string }> => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'apple',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) return { success: false, error: error.message };
-    return { success: true };
-  };
-
   // ── Phone OTP (send code) ─────────────────────────────────────────────────
   const signInWithPhone = async (phone: string): Promise<{ success: boolean; error?: string }> => {
     const { error } = await supabase.auth.signInWithOtp({ phone });
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      if (isProviderDisabledError(error.message)) {
+        return { success: false, error: 'Phone sign-in is not enabled yet. Use email instead.' };
+      }
+      return { success: false, error: error.message };
+    }
     return { success: true };
   };
 
@@ -425,11 +415,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ── Password Reset ────────────────────────────────────────────────────────
+  // Enumeration-neutral by design: the same message is returned whether or not
+  // the address has an account (GoTrue itself always answers 200 for unknown
+  // addresses), and only *format* validation happens client-side.
   const resetPassword = async (email: string): Promise<{ success: boolean; error?: string }> => {
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) return invalidEmailError();
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${window.location.origin}/auth/login?reset=true`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/auth/update-password`,
     });
     if (error) {
       if (isEmailRateLimitError(error.message)) {
@@ -438,7 +431,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (/invalid format|invalid email|not a valid email/i.test(error.message)) {
         return invalidEmailError();
       }
-      return { success: false, error: error.message };
+      // Never surface account-existence details.
+      return { success: true };
     }
     return { success: true };
   };
@@ -457,27 +451,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCurrentUserSession(updated);
       const realSession = !!session?.user && session.user.id === updated.id;
       if (realSession) {
-        syncProfileToDb({
-          id: updated.id,
-          displayName: updated.displayName,
-          username: updated.username,
-          email: updated.email,
-          bio: updated.bio,
-          avatarUrl: updated.avatarUrl,
-        }).catch(() => {
-          /* ignore */
-        });
+        // Persist to the DB row first; the auth metadata write is the second
+        // source (used to rebuild the profile on next sign-in). If the DB
+        // write fails, abort so the UI can surface the real error instead of
+        // silently reverting after a reload.
         try {
-          await supabase.auth.updateUser({
+          await syncProfileToDb({
+            id: updated.id,
+            displayName: updated.displayName,
+            username: updated.username,
+            bio: updated.bio,
+            avatarUrl: updated.avatarUrl,
+          });
+        } catch (err) {
+          return {
+            success: false,
+            error: (err as Error)?.message || 'Could not save your profile. Please try again.',
+          };
+        }
+        try {
+          const { error } = await supabase.auth.updateUser({
             data: {
               full_name: updates.displayName,
               username: updates.username,
               bio: updates.bio,
-              avatar_url: updates.avatarUrl,
+              avatar_url: updates.avatarUrl ?? '',
             },
           });
-        } catch {
-          // Ignore
+          if (error) {
+            return {
+              success: false,
+              error: `Profile saved, but your account metadata could not be updated: ${error.message}`,
+            };
+          }
+        } catch (err) {
+          return {
+            success: false,
+            error: `Profile saved, but your account metadata could not be updated: ${(err as Error)?.message || 'unknown error'}`,
+          };
         }
       }
       // NOT realSession: the profile being edited belongs to a local account
@@ -510,7 +521,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUpWithEmail,
         signInWithEmail,
         signInWithGoogle,
-        signInWithApple,
         signInWithPhone,
         verifyPhoneOtp,
         signOut,

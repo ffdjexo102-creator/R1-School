@@ -4,9 +4,15 @@ import path from 'node:path';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
     testTimeout: 30000,
     hookTimeout: 30000,
+  },
+  esbuild: {
+    jsx: 'automatic',
+  },
+  oxc: {
+    jsx: 'automatic',
   },
   resolve: {
     alias: {

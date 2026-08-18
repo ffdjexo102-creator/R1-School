@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Users, ClipboardCheck, Trophy, Sparkles, Loader2, AlertCircle, RotateCw,
-  FileText, CheckCircle2, GraduationCap, Clock, Star, PartyPopper,
+  FileText, CheckCircle2, GraduationCap, Clock, Star, PartyPopper, LineChart,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import R1ReviewQueue from '@/components/review/R1ReviewQueue';
+import { evaluationXp } from '@/lib/progression/xp';
 import {
   getEvaluationQueue, getMyEvaluated, getTeacherProjectHistory, evaluateProject,
   getAllProfiles, type ProjectRow, type ProjectStatus, type SocialProfile,
@@ -50,22 +53,17 @@ export default function TeacherDashboard() {
 
   const [evaluatingId, setEvaluatingId] = useState<string | null>(null);
   const [score, setScore] = useState('80');
-  const [xp, setXp] = useState('10');
-  const [xpTouched, setXpTouched] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [evalBusy, setEvalBusy] = useState(false);
   const [levelUp, setLevelUp] = useState<EvaluateResult | null>(null);
 
-  // The note (0–100) drives the XP automatically: XP = note ÷ 10, rounded.
-  // Teachers can still override the XP manually once they touch the field.
-  const syncXpFromScore = (rawScore: string) => {
-    const clamped = Math.max(0, Math.min(100, Number(rawScore) || 0));
-    setXp(String(Math.round(clamped / 10)));
-  };
+  // The verdict (0–100) drives the XP deterministically via evaluation_xp —
+  // the teacher records the note, the system computes the reward. XP is
+  // never editable, so a teacher can never manually inflate a balance.
+  const computedXp = evaluationXp(Number(score) || 0);
 
   const handleScoreChange = (value: string) => {
     setScore(value);
-    if (!xpTouched) syncXpFromScore(value);
   };
 
   const load = useCallback(async () => {
@@ -132,8 +130,7 @@ export default function TeacherDashboard() {
     setLevelUp(null);
     try {
       const sc = Math.max(0, Math.min(100, Number(score) || 0));
-      const xpAmount = Math.max(0, Math.min(100, Number(xp) || 0));
-      const res = await evaluateProject(p.id, sc, feedback.trim(), xpAmount);
+      const res = await evaluateProject(p.id, sc, feedback.trim(), 0);
       if (!res.success) throw new Error('Evaluation rejected — the project may already be evaluated.');
       setLevelUp(res);
       setEvaluatingId(null);
@@ -160,13 +157,12 @@ export default function TeacherDashboard() {
       {/* 1. Teacher Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt={user.displayName} className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200 dark:border-slate-700 shadow-sm" />
-          ) : (
-            <div className="h-16 w-16 rounded-2xl bg-primary text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0">
-              {user.displayName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <UserAvatar
+            src={user.avatarUrl}
+            name={user.displayName}
+            size="lg"
+            className="border-2 border-slate-200 dark:border-slate-700 shadow-sm"
+          />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{user.displayName}</h1>
@@ -270,14 +266,16 @@ export default function TeacherDashboard() {
                             <p className="text-xs font-bold text-slate-900 dark:text-slate-100">Evaluation — {p.title}</p>
                             <div className="grid grid-cols-2 gap-3">
                               <div>
-                                <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Note / Score (0–100)</label>
+                                <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Score (0–100)</label>
                                 <Input type="number" min={0} max={100} value={score} onChange={(e) => handleScoreChange(e.target.value)} className="h-9 text-xs mt-1 bg-white dark:bg-slate-800" />
-                                <p className="text-[10px] text-slate-400 mt-1">The note determines the student's XP ({Math.round(Math.max(0, Math.min(100, Number(score) || 0)) / 10)} XP).</p>
+                                <p className="text-[10px] text-slate-400 mt-1">Your verdict — recorded as-is.</p>
                               </div>
                               <div>
-                                <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">XP to award (auto)</label>
-                                <Input type="number" min={0} max={100} value={xp} onChange={(e) => { setXp(e.target.value); setXpTouched(true); }} className="h-9 text-xs mt-1 bg-white dark:bg-slate-800" />
-                                <p className="text-[10px] text-slate-400 mt-1">Auto-suggested from the note — edit to override.</p>
+                                <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">XP awarded (deterministic)</label>
+                                <div className="h-9 flex items-center px-3 mt-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100">
+                                  +{computedXp} XP
+                                </div>
+                                <p className="text-[10px] text-slate-400 mt-1">Computed from the score by the XP engine — not editable.</p>
                               </div>
                             </div>
                             <div>
@@ -339,6 +337,11 @@ export default function TeacherDashboard() {
                             <p className="text-[11px] text-slate-500">Level {level} • {xp.toLocaleString()} XP</p>
                           </div>
                           <Badge variant="secondary" className="text-[10px]">{sProjects.length} project{sProjects.length !== 1 ? 's' : ''}</Badge>
+                          <Link href={`/teacher/progression?userId=${profile!.id}`}>
+                            <Button variant="outline" size="sm" className="text-[10px] font-semibold gap-1">
+                              <LineChart className="h-3 w-3" /> Progression
+                            </Button>
+                          </Link>
                         </div>
                         <Progress value={pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
                       </div>
@@ -424,6 +427,13 @@ export default function TeacherDashboard() {
                     <p className="text-[11px] text-slate-500">across {stats.evaluatedCount} evaluations</p>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* 7. R1 Diagnostic review queue */}
+            <Card className="dark:bg-slate-900 dark:border-slate-800">
+              <CardContent className="pt-5">
+                <R1ReviewQueue compact />
               </CardContent>
             </Card>
           </div>

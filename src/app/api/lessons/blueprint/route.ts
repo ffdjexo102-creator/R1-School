@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { originGuard } from '@/lib/auth/origin';
 import {
   buildBlueprintPrompt,
   generateJson,
@@ -7,6 +8,9 @@ import {
   validateBlueprint,
 } from '@/lib/lessons/llm';
 import { AiLesson } from '@/lib/lessons/types';
+import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
+import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -22,6 +26,9 @@ const LESSON_SELECT =
  */
 export async function POST(req: NextRequest) {
   try {
+    const csrf = originGuard(req);
+    if (csrf) return csrf;
+
     const supabase = createServerSupabaseClient();
     const {
       data: { user },
@@ -29,6 +36,19 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const welcome = await resolveWelcomeCompleted(user.id, supabase);
+    if (welcome === false) {
+      return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
+    }
+
+    const limited = await rateLimit({
+      request: req,
+      namespace: 'lessons-blueprint',
+      limit: 10,
+      windowMs: 60_000,
+      userId: user.id,
+    });
+    if (limited.response) return limited.response;
 
     const body = await req.json();
     const lessonId = String(body.lessonId || '').trim();
@@ -51,7 +71,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ lesson: lessonRow as AiLesson, cached: true });
     }
 
-    const apiKey = resolveApiKey(body.apiKey);
+    const apiKey = await resolveApiKey(body.apiKey);
     if (!apiKey || !apiKey.startsWith('nvapi-')) {
       return NextResponse.json(
         { error: 'Please enter your API key. Get a free key at build.nvidia.com' },
@@ -59,12 +79,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Deterministic R1 instructional policy for this learner (never breaks
+    // lesson generation if unavailable — the block is simply omitted).
+    const policy = await buildLessonPolicyContext(user.id);
+
     const ctx = {
       topic: lessonRow.title,
       subject: lessonRow.subject && lessonRow.subject !== 'General' ? lessonRow.subject : undefined,
       stage: lessonRow.stage,
       level: lessonRow.level,
       language: lessonRow.language,
+      policy: policy ?? undefined,
     };
 
     const { systemPrompt, userPrompt } = buildBlueprintPrompt(ctx);

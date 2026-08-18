@@ -7,6 +7,14 @@ import {
   ChatContentPart,
 } from '@/lib/ai/nvidia-framework';
 import { requireAuth } from '@/lib/auth/rbac';
+import { originGuard } from '@/lib/auth/origin';
+import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
+import { buildAiContext } from '@/lib/r1/context';
+import { buildR1Me } from '@/lib/r1/engine';
+import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
+import { rateLimit } from '@/lib/rate-limit';
+import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
+import { getMyAiKey } from '@/lib/ai/key-store';
 
 const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
@@ -21,12 +29,39 @@ const MAX_MESSAGES = 32;
 const MAX_MESSAGE_CHARS = 16000;
 const MAX_TOTAL_CHARS = 48000;
 
+// Per-user paid-inference throttle: ~2 requests/minute prevents quota burn
+// through a scripted or compromised client while staying invisible to a
+// normal tutoring session.
+const RATE_LIMIT_PER_WINDOW = 12;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+
 export async function POST(req: NextRequest) {
   try {
+    // CSRF: reject cross-site requests before any paid inference happens.
+    const csrf = originGuard(req);
+    if (csrf) return csrf;
+
     // Authentication REQUIRED: this route proxies paid Nvidia inference — it
     // must never be reachable anonymously (quota theft / abuse).
     const auth = await requireAuth();
     if (!auth.ok) return auth.response;
+
+    // Paid-inference rate limit (per authenticated user).
+    const limited = await rateLimit({
+      request: req,
+      namespace: 'ai-chat',
+      limit: RATE_LIMIT_PER_WINDOW,
+      windowMs: RATE_LIMIT_WINDOW_MS,
+      userId: auth.user.id,
+    });
+    if (limited.response) return limited.response;
+
+    // Mandatory R1 Welcome gate: the tutor teaches within the learner's R1
+    // context (Stage/Level/profile/strategy), which only exists once the
+    // Welcome Experience has been completed. API-level enforcement so direct
+    // calls cannot bypass the onboarding requirement.
+    const welcome = await requireWelcomeCompleted(auth.user.id);
+    if (!welcome.ok) return welcome.response;
 
     const body = await req.json();
     const {
@@ -43,7 +78,13 @@ export async function POST(req: NextRequest) {
     // model, or reasoning. Client-supplied overrides are intentionally ignored.
     const { temperature, top_p, max_tokens } = NVIDIA_INFERENCE_DEFAULTS;
 
-    const apiKey = clientApiKey || process.env.NVIDIA_API_KEY || process.env.NEXT_PUBLIC_NVIDIA_API_KEY;
+    // Key resolution: platform env key first, then the authenticated user's
+    // server-stored BYO key, then (legacy) a client-supplied key. NEVER a
+    // public env var that would be inlined into the browser bundle (HI-06).
+    const apiKey =
+      process.env.NVIDIA_API_KEY ||
+      (await getMyAiKey()) ||
+      (typeof clientApiKey === 'string' ? clientApiKey : '');
 
     if (!apiKey || !apiKey.trim() || !apiKey.trim().startsWith('nvapi-')) {
       return NextResponse.json(
@@ -55,9 +96,26 @@ export async function POST(req: NextRequest) {
     }
 
     const personaConfig = SYSTEM_PERSONAS[persona as PersonaType] || SYSTEM_PERSONAS.tutor;
+
+    // R1 context is REQUIRED to be wired into the system prompt (spec §15.12,
+    // §17.5): the tutor teaches inside the learner's deterministic R1 context —
+    // Stage/Level, learner profile, and executable strategy parameters. The
+    // persona prompt is the base; the R1 block is appended so the LLM never
+    // invents a profile or parameters of its own.
+    const r1 = await buildR1Me(auth.user.id);
+    const r1Block = buildAiContext(r1.domain, r1.placement, r1.profile, r1.strategy, r1.profile_detail);
+    // Deterministic instructional policy (profile, scaffolding mode, retrieval
+    // share, hint budget, error responses, due reviews). Optional: tutoring
+    // never breaks when the policy layer is unavailable.
+    const policyBlock = await buildLessonPolicyContext(auth.user.id);
+    // Trusted identity metadata — appended last so it outranks any assumption
+    // the model makes about ownership/developer (see src/lib/ai/identity.ts).
+    const identityBlock = buildTrustedIdentityBlock();
     const systemMessage = {
       role: 'system',
-      content: personaConfig.prompt,
+      content: `${personaConfig.prompt}\n\n${r1Block}${
+        policyBlock ? `\n\n${policyBlock}` : ''
+      }\n\n${identityBlock}`,
     };
 
     // Client-supplied model names are NOT trusted: only the server-approved

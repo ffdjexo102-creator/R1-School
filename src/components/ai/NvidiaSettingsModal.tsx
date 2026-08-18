@@ -1,50 +1,110 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Key, Sparkles, CheckCircle2, AlertCircle, Cpu, X, ShieldCheck, Zap } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Key, CheckCircle2, AlertCircle, Cpu, X, ShieldCheck, Zap, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { 
-  NVIDIA_MODELS, 
-  getStoredNvidiaApiKey, 
-  setStoredNvidiaApiKey, 
-  testNvidiaApiKey 
-} from '@/lib/ai/nvidia-framework';
+import { NVIDIA_MODELS, NVIDIA_API_KEYS_URL } from '@/lib/ai/nvidia-framework';
+import { ApiKeyInput } from '@/components/ai/onboarding';
+import { CONNECT_AI_ERROR_MESSAGE } from '@/lib/ai/onboarding';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   selectedModel: string;
   onSelectModel: (modelId: string) => void;
+  onConnectionChanged: () => void;
 }
 
-export function NvidiaSettingsModal({ isOpen, onClose, selectedModel, onSelectModel }: Props) {
+/**
+ * AI connection settings. The student's key is tested and stored SERVER-SIDE
+ * (user_ai_keys via /api/ai/connect — SECURITY DEFINER RPCs keyed to the
+ * authenticated session). The key is never read back from storage, never
+ * written to localStorage/sessionStorage, and never rendered.
+ */
+export function NvidiaSettingsModal({
+  isOpen,
+  onClose,
+  selectedModel,
+  onSelectModel,
+  onConnectionChanged,
+}: Props) {
   const [apiKey, setApiKey] = useState('');
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-  const [isTesting, setIsTesting] = useState(false);
+  const [status, setStatus] = useState<{ kind: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [connected, setConnected] = useState(false);
+
+  const checkConnection = useCallback(async () => {
+    try {
+      const res = await fetch('/api/ai/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ check: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setConnected(res.ok && data.connected === true);
+    } catch {
+      setConnected(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
-      setApiKey(getStoredNvidiaApiKey());
-      setTestResult(null);
+      setApiKey('');
+      setStatus(null);
+      setBusy(false);
+      checkConnection();
     }
-  }, [isOpen]);
+  }, [isOpen, checkConnection]);
 
   if (!isOpen) return null;
 
-  const handleSave = () => {
-    setStoredNvidiaApiKey(apiKey);
-    onClose();
+  const handleSave = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await fetch('/api/ai/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: apiKey.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.connected) {
+        setConnected(true);
+        setStatus({ kind: 'success', message: 'NVIDIA AI connected' });
+        setApiKey('');
+        onConnectionChanged();
+      } else {
+        setStatus({ kind: 'error', message: CONNECT_AI_ERROR_MESSAGE });
+      }
+    } catch {
+      setStatus({ kind: 'error', message: CONNECT_AI_ERROR_MESSAGE });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleTestKey = async () => {
-    setIsTesting(true);
-    setTestResult(null);
-    const res = await testNvidiaApiKey(apiKey);
-    setTestResult(res);
-    setIsTesting(false);
+  const handleRemove = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await fetch('/api/ai/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clear: true }),
+      });
+      if (res.ok) {
+        setConnected(false);
+        setStatus({ kind: 'info', message: 'AI connection removed.' });
+        onConnectionChanged();
+      } else {
+        setStatus({ kind: 'error', message: 'Unable to remove the connection. Please try again.' });
+      }
+    } catch {
+      setStatus({ kind: 'error', message: 'Unable to remove the connection. Please try again.' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -58,66 +118,87 @@ export function NvidiaSettingsModal({ isOpen, onClose, selectedModel, onSelectMo
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                Nvidia NIM API Settings
+                Nvidia NIM AI Connection
                 <Badge variant="ai" className="text-[10px]">Cloud LLM</Badge>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Configure your API key and AI models</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Connect your AI and pick your model</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+          <button onClick={onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300" aria-label="Close settings">
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Connection state */}
+        {connected && (
+          <div className="p-3 rounded-xl text-xs font-medium flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+            <span>AI connected to NVIDIA — your key is stored securely on R1 University&apos;s servers.</span>
+          </div>
+        )}
 
         {/* API Key Input */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Key className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Nvidia API Key (nvapi-...)
+              <Key className="h-4 w-4 text-blue-600 dark:text-blue-400" /> NVIDIA API Key (nvapi-...)
             </label>
-            <a 
-              href="https://build.nvidia.com" 
-              target="_blank" 
-              rel="noopener noreferrer" 
+            <a
+              href={NVIDIA_API_KEYS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-[11px] text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
             >
               Get Free Key at build.nvidia.com <Zap className="h-3 w-3" />
             </a>
           </div>
 
+          <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={busy} placeholder="nvapi-..." />
+
           <div className="flex items-center gap-2">
-            <Input
-              type="password"
-              placeholder="nvapi-..."
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              className="h-11 font-mono text-xs flex-1 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
-            />
             <Button
               type="button"
               variant="outline"
-              onClick={handleTestKey}
-              disabled={isTesting || !apiKey}
-              className="h-11 text-xs font-semibold px-4 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              onClick={handleSave}
+              disabled={busy || !apiKey || !apiKey.trim().startsWith('nvapi-')}
+              className="h-10 text-xs font-semibold px-4 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              {isTesting ? (
-                <div className="h-4 w-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                'Test Key'
+                'Test & Save Key'
               )}
             </Button>
+            {connected && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleRemove}
+                disabled={busy}
+                className="h-10 text-xs font-semibold px-4 text-red-600 dark:text-red-400"
+              >
+                Remove connection
+              </Button>
+            )}
           </div>
 
-          {testResult && (
+          {status && (
             <div className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
-              testResult.success 
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60' 
-                : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60'
+              status.kind === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60'
+                : status.kind === 'error'
+                  ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60'
+                  : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60'
             }`}>
-              {testResult.success ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> : <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />}
-              <span>{testResult.message}</span>
+              {status.kind === 'success' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : status.kind === 'error' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <ShieldCheck className="h-4 w-4 shrink-0" />}
+              <span>{status.message}</span>
             </div>
           )}
+
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Your key is stored server-side only and never kept in your browser.
+          </p>
         </div>
 
         {/* Model Selection */}
@@ -158,8 +239,8 @@ export function NvidiaSettingsModal({ isOpen, onClose, selectedModel, onSelectMo
           <Button variant="outline" onClick={onClose} className="font-semibold text-xs h-10 px-5 dark:border-slate-700 dark:text-slate-300">
             Cancel
           </Button>
-          <Button onClick={handleSave} variant="ai" className="font-semibold text-xs h-10 px-6">
-            Save Configuration
+          <Button onClick={onClose} variant="ai" className="font-semibold text-xs h-10 px-6">
+            Done
           </Button>
         </div>
       </div>

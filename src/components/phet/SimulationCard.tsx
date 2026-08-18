@@ -4,11 +4,15 @@ import Link from 'next/link';
 import {
   Atom,
   CircuitBoard,
+  Droplets,
+  FlaskConical,
   Flame,
   Gauge,
   Magnet,
+  Moon,
   Orbit,
   Play,
+  Satellite,
   Sun,
   Waves,
   type LucideIcon,
@@ -28,6 +32,11 @@ const CATEGORY_ICONS: Record<SimulationCategoryId, LucideIcon> = {
   energy: Gauge,
   thermodynamics: Flame,
   'modern-physics': Atom,
+  gravity: Satellite,
+  electrostatics: Moon,
+  nuclear: Atom,
+  fluids: Droplets,
+  chemistry: FlaskConical,
 };
 
 const CATEGORY_ACCENTS: Record<SimulationCategoryId, string> = {
@@ -39,6 +48,11 @@ const CATEGORY_ACCENTS: Record<SimulationCategoryId, string> = {
   energy: 'text-amber-600 dark:text-amber-400',
   thermodynamics: 'text-red-600 dark:text-red-400',
   'modern-physics': 'text-fuchsia-600 dark:text-fuchsia-400',
+  gravity: 'text-indigo-600 dark:text-indigo-400',
+  electrostatics: 'text-sky-600 dark:text-sky-400',
+  nuclear: 'text-rose-600 dark:text-rose-400',
+  fluids: 'text-teal-600 dark:text-teal-400',
+  chemistry: 'text-lime-600 dark:text-lime-400',
 };
 
 const DIFFICULTY_VARIANT: Record<number, 'success' | 'warning' | 'destructive'> = {

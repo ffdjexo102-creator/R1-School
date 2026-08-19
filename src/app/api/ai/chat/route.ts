@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     // "power" modes (Low/Unstable/Medium/Stable/High/Max) are UI-only
     // presentation presets and must NEVER vary temperature, top_p, max_tokens,
     // model, or reasoning. Client-supplied overrides are intentionally ignored.
-    const { temperature, top_p, max_tokens } = NVIDIA_INFERENCE_DEFAULTS;
+    const { temperature, top_p, max_tokens, reasoning_budget } = NVIDIA_INFERENCE_DEFAULTS;
 
     // Key resolution: platform env key first, then the authenticated user's
     // server-stored BYO key, then (legacy) a client-supplied key. NEVER a
@@ -189,6 +189,7 @@ export async function POST(req: NextRequest) {
         temperature,
         top_p,
         max_tokens,
+        reasoning_budget,
         stream: Boolean(stream),
       };
 

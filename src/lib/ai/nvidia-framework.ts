@@ -41,11 +41,17 @@ export const POWER_PRESETS: PowerPreset[] = [
 /**
  * Fixed NVIDIA NIM inference configuration.
  * Low and Max — and every other preset — use THIS exact configuration.
+ *
+ * The flagship model is a REASONING model: thinking is on by default and
+ * reasoning tokens SHARE the max_tokens budget (default reasoning_budget is
+ * 16384 — greater than any max_tokens we set, which NVIDIA rejects with 400).
+ * reasoning_budget caps the thinking trace so the answer always has room.
  */
 export const NVIDIA_INFERENCE_DEFAULTS = {
   temperature: 0.6,
   top_p: 0.95,
-  max_tokens: 1024,
+  max_tokens: 2048,
+  reasoning_budget: 1024,
 } as const;
 
 export const LOCAL_STORAGE_KEY_POWER_MODE = 'r1_ai_power_mode';

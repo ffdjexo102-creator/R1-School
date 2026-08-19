@@ -3,3 +3,5 @@ node_modules/
 *.log
 .env*.local
 .env
+# Large local-only assets (over GitHub's 100MB limit)
+public/modelToUsed.glb

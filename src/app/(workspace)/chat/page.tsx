@@ -37,6 +37,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getAllRegisteredAccounts } from '@/lib/user-registry';
 import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isChatImageMedia } from '@/lib/supabase/social';
 import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
+import Lightbox from '@/components/ui/Lightbox';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
 
 interface ImageAttachment {
@@ -719,6 +720,7 @@ function ChatImageBubble({
   previewMediaUrl?: string;
 }) {
   const [src, setSrc] = useState('');
+  const [maximized, setMaximized] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -774,16 +776,26 @@ function ChatImageBubble({
           />
         </div>
       ) : (
-        <img
-          src={src}
-          alt="Shared image"
-          className={cn(
-            'max-h-72 w-full max-w-[280px] object-cover rounded-xl border',
-            isMe
-              ? 'border-white/20'
-              : 'border-slate-200 dark:border-slate-700',
-          )}
-        />
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt="Shared image"
+            onClick={() => setMaximized(true)}
+            title="Click to maximize"
+            className={cn(
+              'max-h-72 w-full max-w-[280px] object-cover rounded-xl border cursor-zoom-in transition-transform hover:scale-[1.01]',
+              isMe
+                ? 'border-white/20'
+                : 'border-slate-200 dark:border-slate-700',
+            )}
+          />
+          <Lightbox
+            src={maximized ? src : null}
+            alt="Shared image"
+            onClose={() => setMaximized(false)}
+          />
+        </>
       )}
     </div>
   );

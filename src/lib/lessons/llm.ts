@@ -9,8 +9,15 @@ import type {
   LessonSection,
 } from './types';
 import { getMyAiKey } from '@/lib/ai/key-store';
+import { OPENROUTER_INFERENCE_DEFAULTS } from '@/lib/ai/openrouter-framework';
 
-const DEFAULT_MODEL = 'google/gemma-4-26b-a4b-it:free';
+// Same inference configuration as the AI Tutor
+// (src/lib/ai/openrouter-framework.ts — single source of truth), but the
+// LESSON GENERATOR uses its own dedicated model: OpenAI gpt-oss-20b (free) —
+// the fastest genuinely free non-NVIDIA model on OpenRouter (129.5 t/s median,
+// 1.06s TTFT per Artificial Analysis). The AI Tutor keeps its own model and is
+// NOT affected by this value.
+const DEFAULT_MODEL = 'openai/gpt-oss-20b:free';
 
 const FALLBACK_MODELS = [DEFAULT_MODEL];
 
@@ -76,7 +83,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     systemPrompt,
     userPrompt,
     apiKey,
-    temperature = 0.4,
+    temperature = OPENROUTER_INFERENCE_DEFAULTS.temperature,
     maxTokens = 2500,
     timeoutMs = 90000,
   } = options;
@@ -104,7 +111,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
             { role: 'user', content: userPrompt },
           ],
           temperature,
-          top_p: 0.95,
+          top_p: OPENROUTER_INFERENCE_DEFAULTS.top_p,
           max_tokens: maxTokens,
           stream: false,
         }),

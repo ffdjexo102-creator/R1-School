@@ -27,6 +27,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import Lightbox from '@/components/ui/Lightbox';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth, UserProfile } from '@/context/AuthContext';
@@ -88,6 +89,7 @@ const LOCAL_STORAGE_POSTS_KEY = 'r1_school_posts_list_v2';
  */
 function PostImage({ src, alt }: { src: string; alt: string }) {
   const [resolved, setResolved] = useState(src);
+  const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     if (src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('http')) {
       setResolved(src);
@@ -106,12 +108,17 @@ function PostImage({ src, alt }: { src: string; alt: string }) {
   }, [src]);
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={resolved}
-      alt={alt}
-      className="w-full h-40 sm:h-48 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
-    />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={resolved}
+        alt={alt}
+        onClick={() => setMaximized(true)}
+        title="Click to maximize"
+        className="w-full h-40 sm:h-48 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 cursor-zoom-in transition-transform hover:scale-[1.01]"
+      />
+      <Lightbox src={maximized ? resolved : null} alt={alt} onClose={() => setMaximized(false)} />
+    </>
   );
 }
 
@@ -904,7 +911,21 @@ export default function CommunityPage() {
                             const results = await Promise.all(
                               stagedImages.map(async (img) => {
                                 try {
-                                  const blob = await (await fetch(img.dataUrl)).blob();
+                                  // Convert the data: URL to a Blob WITHOUT fetch —
+                                  // fetch on data: URLs is blocked by the app's
+                                  // CSP (connect-src), which refused the upload.
+                                  const meta = img.dataUrl.slice(0, img.dataUrl.indexOf(','));
+                                  const mime =
+                                    meta.match(/^data:([^;]+)/)?.[1] ||
+                                    'application/octet-stream';
+                                  const binary = atob(
+                                    img.dataUrl.slice(img.dataUrl.indexOf(',') + 1),
+                                  );
+                                  const bytes = new Uint8Array(binary.length);
+                                  for (let i = 0; i < binary.length; i += 1) {
+                                    bytes[i] = binary.charCodeAt(i);
+                                  }
+                                  const blob = new Blob([bytes], { type: mime });
                                   return { ok: true as const, path: await social.uploadCommunityImage(myId, blob) };
                                 } catch (err) {
                                   console.error('[community:image] upload failed', err);

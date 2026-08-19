@@ -2,7 +2,18 @@ import { DIMENSION_LABELS, R1_DIMENSIONS } from './dimensions';
 import { overallStrength } from './profile';
 import { getProfileDef } from './profiles/profiles';
 import { STRATEGY_KEYS } from './strategy/strategy-engine';
+import { R1_DOMAIN_REGISTRY } from './domains/registry';
 import type { R1Diagnostics, R1Dimension, R1Domain, R1Me, R1Placement, R1StrategyItem } from './types';
+
+/**
+ * The AI Tutor's subject scope: every R1 science domain (sciences +
+ * quantitative categories) plus education & teaching. The learner's placement
+ * domain remains the primary track; the other subjects are taught at a level
+ * matched to the learner's measured R1 strength and profile.
+ */
+const TUTOR_SCOPE_DOMAINS = R1_DOMAIN_REGISTRY.filter(
+  (d) => d.category === 'sciences' || d.category === 'quantitative' || d.slug === 'education-and-teaching'
+).map((d) => d.name);
 
 /**
  * R1 context snippet injected into the AI tutor's system prompt. The LLM
@@ -23,6 +34,11 @@ export function buildAiContext(
 
   lines.push(
     `- Domain: ${domain.name}. Placement: Stage ${placement.stage_number}, Level ${placement.level_number}, mastery ${placement.mastery_pct}%.`
+  );
+  lines.push(
+    `- SCOPE: The learner's primary track is ${domain.name} — teach it at the stated Stage and Level. You may ALSO tutor any other science or education subject the learner asks about (${TUTOR_SCOPE_DOMAINS.join(
+      ', '
+    )}). For those other subjects, match the difficulty to the learner's R1 overall strength and profile — never refuse or ignore an academic question because it is outside the primary domain.`
   );
   lines.push(`- R1 overall strength: ${overallStrength(profile)}/100.`);
   const dims = R1_DIMENSIONS.map((d) => profile[d]).filter((v): v is number => v != null);
@@ -68,7 +84,7 @@ export function buildAiContext(
     lines.push(`- Strategy: ${strategy.map((s) => s.label).join('; ')}.`);
   }
   lines.push(
-    '- RULE: These R1 facts are authoritative and final. Do not reassess, re-evaluate, or contradict them. Teach within this Stage and Level.'
+    '- RULE: These R1 facts are authoritative and final. Do not reassess, re-evaluate, or contradict them. Teach the primary domain within this Stage and Level; teach other science and education subjects at the difficulty level appropriate to this learner.'
   );
   return lines.join('\n');
 }

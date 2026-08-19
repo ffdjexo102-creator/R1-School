@@ -22,9 +22,9 @@ Nothing is "unhackable"; this document states what is known and what remains. Fi
 | Public web | `/auth/*`, `/welcome`, `/` + static assets; `/api/ai-tutor/capabilities` (unauthenticated) |
 | Authenticated API | 21 route files / 24 handlers under `/api/*` |
 | Client-direct DB | Supabase anon-key client with the user's JWT (`src/lib/supabase/client.ts`) — RLS is the last line for ALL client reads/writes |
-| Edge Functions | `gamification-engine`, `push-notifications`, `nvidia-llm-chat` |
+| Edge Functions | `gamification-engine`, `push-notifications`, `openrouter-llm-chat` |
 | Storage | `avatars` (public), `chat-audio`, `chat-images`, `community-images` buckets |
-| External APIs | NVIDIA chat completions (paid), FCM (push), Supabase itself |
+| External APIs | OpenRouter chat completions (BYO key), FCM (push), Supabase itself |
 | Trust boundaries | Browser ↔ Next server (cookies) → Supabase (user JWT) → Postgres (RLS). **No service role exists in the app runtime** — the server writes with the user's own token. |
 
 ---
@@ -78,13 +78,13 @@ A learner can PATCH their own placement to any stage/level/mastery, insert `r1_l
 `20260805000003:138-163`: no `search_path`, no REVOKE → anon can execute; bypasses RLS on `course_embeddings` and returns `content_chunk` for any course; `match_count` unbounded (DoS).
 - **Fix:** REVOKE from PUBLIC; GRANT authenticated; bound `match_count` (1..50); `SET search_path`.
 
-### HI-05 — `.env.local` committed to git history with NVIDIA keys
+### HI-05 — `.env.local` committed to git history with NVIDIA/OpenRouter keys
 First commit `e0239bd` tracks `.env.local` (`.gitignore` rule ineffective for already-tracked files). Contains `NVIDIA_API_KEY` (server secret) and `NEXT_PUBLIC_NVIDIA_API_KEY`.
-- **Fix:** `git rm --cached .env.local` + history purge (user action) + **rotate the NVIDIA key**. The `NEXT_PUBLIC_NVIDIA_API_KEY` fallback in client code (`src/lib/ai/nvidia-framework.ts:168`, `src/lib/supabase/lessons.ts:24`) must be removed regardless.
+- **Fix:** `git rm --cached .env.local` + history purge (user action) + **rotate the key**. The `NEXT_PUBLIC_NVIDIA_API_KEY` fallback in client code (`src/lib/ai/nvidia-framework.ts:168`, `src/lib/supabase/lessons.ts:24`) must be removed regardless.
 
-### HI-06 — Paid NVIDIA key exposed to the client bundle / client-supplied key accepted server-side
+### HI-06 — Paid AI key exposed to the client bundle / client-supplied key accepted server-side
 `src/app/api/ai/chat/route.ts:57` and `src/lib/lessons/llm.ts:20` fall back to `NEXT_PUBLIC_NVIDIA_API_KEY` (inlined in the browser bundle); the chat route accepts a client-supplied `apiKey` used as the server-side Authorization credential (proxy/oracle). `NEXT_PUBLIC_NVIDIA_API_KEY` currently empty in `.env.local`, but any future set leaks the paid key.
-- **Fix:** server-only `NVIDIA_API_KEY`; drop the `NEXT_PUBLIC_` fallback; drop client-supplied `apiKey` (server uses its own key only).
+- **Fix:** server-only `OPENROUTER_API_KEY`; drop the `NEXT_PUBLIC_` fallback; drop client-supplied `apiKey` (server uses its own key only).
 
 ### HI-07 — `view_student_subject_performance` cross-user PII readable by anon (RLS bypass)
 `20260805000002:82-104`: view runs as owner (bypasses RLS on `profiles`/`student_progress`/`quiz_attempts`), platform-default grants → anon/authenticated can read every student's completion % and average quiz score. Unused by the app.
@@ -150,7 +150,7 @@ First commit `e0239bd` tracks `.env.local` (`.gitignore` rule ineffective for al
 - **Projects**: RLS locks drafts to owner; status transitions server-only; `evaluate_project` teacher-gated; XP derived from score (`evaluation_xp`); `p_xp` ignored.
 - **Answer keys**: column grants revoked; grading only via SECURITY DEFINER `r1_grade_responses`; `r1_question_rubrics` staff-gated.
 - **Assessment attempts**: first-answer-authoritative, timing clamped, ownership enforced server-side + RPC.
-- **SSRF**: no user-controllable URL is fetched anywhere (NVIDIA/FCM/Supabase are fixed hosts; image uploads restricted to `data:image/*` base64).
+- **SSRF**: no user-controllable URL is fetched anywhere (OpenRouter/FCM/Supabase are fixed hosts; image uploads restricted to `data:image/*` base64).
 - **XSS**: no `dangerouslySetInnerHTML`/`eval`/`new Function`/`rehype-raw` in `src`; markdown renders escape raw HTML.
 - **Open redirect**: `/auth/callback` origin-pinned; `next` param guarded (`/` prefix, no `//`).
 - **Role derivation**: server-side SECURITY DEFINER RPC; `user_roles`/`roles` unreadable by clients.

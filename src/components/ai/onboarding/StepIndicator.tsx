@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils';
 
 interface StepIndicatorProps {
-  /** Step labels in order (e.g. ['Open NVIDIA', 'Verify account', …]). */
+  /** Step labels in order (e.g. ['Open OpenRouter', 'Verify account', …]). */
   steps: readonly string[];
   /** Current step index (0-based). */
   current: number;

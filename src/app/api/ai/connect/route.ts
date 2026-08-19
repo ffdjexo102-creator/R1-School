@@ -3,7 +3,8 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { apiError } from '@/lib/api-error';
-import { probeNvidiaKey } from '@/lib/ai/nvidia-probe';
+import { probeOpenRouterKey } from '@/lib/ai/openrouter-probe';
+import { isValidApiKeyFormat } from '@/lib/ai/onboarding';
 import { hasMyAiKey, saveMyAiKey, clearMyAiKey } from '@/lib/ai/key-store';
 import { resolveWelcomeCompleted } from '@/lib/r1/guard';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -15,7 +16,7 @@ const CONNECT_ERROR =
 /**
  * Connect AI onboarding endpoint (authenticated students).
  *
- *   POST { apiKey }     → probe NVIDIA, on success store the key server-side
+ *   POST { apiKey }     → probe OpenRouter, on success store the key server-side
  *                         (user_ai_keys via SECURITY DEFINER RPC keyed to the
  *                         authenticated session) and return the user's R1
  *                         welcome state so the UI can route onward.
@@ -61,24 +62,24 @@ export async function POST(req: NextRequest) {
     }
 
     const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
-    if (
-      apiKey.length < 15 ||
-      apiKey.length > 200 ||
-      !apiKey.startsWith('nvapi-')
-    ) {
+    if (!isValidApiKeyFormat(apiKey)) {
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
     }
 
-    // Probe NVIDIA (sanitized — upstream detail never reaches the client).
-    const { ok } = await probeNvidiaKey(apiKey);
+    // Probe OpenRouter (sanitized — upstream detail never reaches the client).
+    const { ok } = await probeOpenRouterKey(apiKey);
     if (!ok) {
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
     }
 
     const saved = await saveMyAiKey(apiKey);
     if (!saved) {
+      // The real RPC failure is logged by saveMyAiKey (server-side only);
+      // the client still gets the generic, key-free message.
+      console.error('[ai-connect] saveMyAiKey failed — connect rejected.');
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 500 });
     }
+    console.log(`[ai-connect] key saved for user ${auth.user.id} (no key material logged).`);
 
     // R1 welcome state lets the UI route to the Welcome Experience for
     // first-time students or straight back into the app for returning ones.

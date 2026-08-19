@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
-import { probeNvidiaKey } from '@/lib/ai/nvidia-probe';
+import { probeOpenRouterKey } from '@/lib/ai/openrouter-probe';
 
 export async function POST(req: NextRequest) {
   // CSRF: reject cross-site requests.
@@ -25,20 +25,20 @@ export async function POST(req: NextRequest) {
   try {
     const { apiKey } = await req.json();
 
-    if (!apiKey || !apiKey.trim() || !apiKey.startsWith('nvapi-')) {
+    if (!apiKey || !apiKey.trim() || !apiKey.startsWith('sk-or-v1-')) {
       return NextResponse.json(
-        { success: false, message: 'Invalid key format. Nvidia API keys start with "nvapi-".' },
+        { success: false, message: 'Invalid key format. OpenRouter API keys start with "sk-or-v1-".' },
         { status: 400 }
       );
     }
 
     // Shared probe — upstream errors are logged server-side, never echoed.
-    const { ok, status } = await probeNvidiaKey(apiKey);
+    const { ok, status } = await probeOpenRouterKey(apiKey);
 
     if (ok) {
       return NextResponse.json({
         success: true,
-        message: 'Nvidia API key authenticated successfully with Nvidia NIM!',
+        message: 'OpenRouter API key authenticated successfully!',
       });
     }
     return NextResponse.json({
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     console.error('Test Key Exception:', err);
     return NextResponse.json({
       success: false,
-      message: 'Network error connecting to Nvidia NIM.',
+      message: 'Network error connecting to OpenRouter.',
     });
   }
 }

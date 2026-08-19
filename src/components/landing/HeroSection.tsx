@@ -93,7 +93,7 @@ export default function HeroSection() {
 
         <p data-hero="copy" className="max-w-xl text-lg leading-relaxed text-white/60">
           R1 University brings together structured academic curricula across Stage 1 to 4, gamified XP
-          achievements, and a 24/7 AI tutor powered by Nvidia NIM.
+          achievements, and a 24/7 AI tutor powered by OpenRouter.
         </p>
 
         <div data-hero="ctas" className="flex flex-wrap items-center gap-4 pt-2">

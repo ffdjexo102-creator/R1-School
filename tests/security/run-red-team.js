@@ -264,7 +264,7 @@ async function app(pathname, { method = 'GET', body, headers = {}, origin } = {}
 {
   const r = await app('/api/ai/test-key', {
     method: 'POST',
-    body: { apiKey: 'nvapi-red-team-probe' },
+    body: { apiKey: 'sk-or-v1-red-team-probe' },
     origin: 'https://evil.example',
   });
   assert(r.status === 403, 'ME-10: cross-origin state-changing POST blocked (403)');
@@ -380,9 +380,9 @@ console.log('\nStep 5: Static source assertions (Phase 25 code)');
   assert(unguarded.length === 0, 'ME-10: all state-changing API routes carry originGuard', unguarded.join(', ') || undefined);
 }
 
-// HI-06 (regression): no public NVIDIA key fallback in the client bundle.
+// HI-06 (regression): no public OpenRouter key fallback in the client bundle.
 {
-  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]nvidia-framework\.ts)/.test(f));
+  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]openrouter-framework\.ts)/.test(f));
   let clean = true;
   for (const f of hits) {
     const src = fs.readFileSync(f, 'utf8');

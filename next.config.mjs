@@ -25,7 +25,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  // Supabase REST + Realtime, Firebase storage. API traffic (NVIDIA, FCM)
+  // Supabase REST + Realtime, Firebase storage. API traffic (OpenRouter, FCM)
   // is server-side only, so no external host needs client connect access.
   "connect-src 'self' https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com",
   // PhET simulations are served same-origin under /phet/sims/.

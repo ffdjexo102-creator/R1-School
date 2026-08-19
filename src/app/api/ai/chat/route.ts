@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   SYSTEM_PERSONAS,
   PersonaType,
-  NVIDIA_INFERENCE_DEFAULTS,
+  OPENROUTER_INFERENCE_DEFAULTS,
   MAX_IMAGE_SIZE_BYTES,
   ChatContentPart,
-} from '@/lib/ai/nvidia-framework';
+} from '@/lib/ai/openrouter-framework';
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
@@ -16,13 +16,13 @@ import { rateLimit } from '@/lib/rate-limit';
 import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
 import { getMyAiKey } from '@/lib/ai/key-store';
 
-const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+const DEFAULT_MODEL = 'google/gemma-4-26b-a4b-it:free';
 
 const FALLBACK_MODELS = [
   DEFAULT_MODEL,
 ];
 
-// Server-side quota budget: the endpoint proxies paid Nvidia inference, so a
+// Server-side quota budget: the endpoint proxies paid OpenRouter inference, so a
 // logged-in user alone is not enough — requests must be bounded or anyone
 // (even a compromised account) can burn the API quota / tie up the server.
 const MAX_MESSAGES = 32;
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     const csrf = originGuard(req);
     if (csrf) return csrf;
 
-    // Authentication REQUIRED: this route proxies paid Nvidia inference — it
+    // Authentication REQUIRED: this route proxies paid OpenRouter inference — it
     // must never be reachable anonymously (quota theft / abuse).
     const auth = await requireAuth();
     if (!auth.ok) return auth.response;
@@ -76,20 +76,20 @@ export async function POST(req: NextRequest) {
     // "power" modes (Low/Unstable/Medium/Stable/High/Max) are UI-only
     // presentation presets and must NEVER vary temperature, top_p, max_tokens,
     // model, or reasoning. Client-supplied overrides are intentionally ignored.
-    const { temperature, top_p, max_tokens, reasoning_budget } = NVIDIA_INFERENCE_DEFAULTS;
+    const { temperature, top_p, max_tokens } = OPENROUTER_INFERENCE_DEFAULTS;
 
     // Key resolution: platform env key first, then the authenticated user's
     // server-stored BYO key, then (legacy) a client-supplied key. NEVER a
     // public env var that would be inlined into the browser bundle (HI-06).
     const apiKey =
-      process.env.NVIDIA_API_KEY ||
+      process.env.OPENROUTER_API_KEY ||
       (await getMyAiKey()) ||
       (typeof clientApiKey === 'string' ? clientApiKey : '');
 
-    if (!apiKey || !apiKey.trim() || !apiKey.trim().startsWith('nvapi-')) {
+    if (!apiKey || !apiKey.trim() || !apiKey.trim().startsWith('sk-or-v1-')) {
       return NextResponse.json(
         {
-          error: 'Nvidia API Key is missing or invalid. Please configure a valid API key starting with "nvapi-" in AI Tutor Settings or set NVIDIA_API_KEY in .env.local.',
+          error: 'OpenRouter API Key is missing or invalid. Please configure a valid API key starting with "sk-or-v1-" in AI Tutor Settings or set OPENROUTER_API_KEY in .env.local.',
         },
         { status: 401 }
       );
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
       ),
     );
 
-    // Quota budget: bound conversation size before it reaches NVIDIA.
+    // Quota budget: bound conversation size before it reaches OpenRouter.
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Message history is required.' }, { status: 400 });
     }
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Modal content: validate embedded images (size + format) BEFORE reaching NVIDIA.
+    // Modal content: validate embedded images (size + format) BEFORE reaching OpenRouter.
     const formatError = validateMultimodal(messages);
     if (formatError) {
       return NextResponse.json({ error: formatError }, { status: 413 });
@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
     }));
 
     // Multimodal requests embed base64 images in the payload — those take much
-    // longer on NVIDIA's side than plain text, so budget the request timeout
+    // longer on OpenRouter's side than plain text, so budget the request timeout
     // accordingly instead of aborting on the text-request budget.
     const hasImages = formattedMessages.some(
       (m: any) =>
@@ -189,7 +189,6 @@ export async function POST(req: NextRequest) {
         temperature,
         top_p,
         max_tokens,
-        reasoning_budget,
         stream: Boolean(stream),
       };
 
@@ -197,13 +196,15 @@ export async function POST(req: NextRequest) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
-      let nvidiaRes: Response;
+      let openrouterRes: Response;
       try {
-        nvidiaRes = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${apiKey.trim()}`,
             'Content-Type': 'application/json',
+            'HTTP-Referer': 'https://r1-university.app',
+            'X-Title': 'R1 University',
           },
           body: JSON.stringify(payload),
           signal: controller.signal,
@@ -218,12 +219,12 @@ export async function POST(req: NextRequest) {
       }
       clearTimeout(timeout);
 
-      if (nvidiaRes.ok) {
+      if (openrouterRes.ok) {
         // Streaming response — pipe the SSE stream directly to the client
-        if (stream && nvidiaRes.body) {
+        if (stream && openrouterRes.body) {
           const responseStream = new ReadableStream({
             async start(controller) {
-              const reader = nvidiaRes.body!.getReader();
+              const reader = openrouterRes.body!.getReader();
               const encoder = new TextEncoder();
               try {
                 while (true) {
@@ -252,8 +253,8 @@ export async function POST(req: NextRequest) {
         }
 
         // Non-streaming response
-        const data = await nvidiaRes.json();
-        const assistantContent = data.choices?.[0]?.message?.content || 'No completion returned from Nvidia NIM.';
+        const data = await openrouterRes.json();
+        const assistantContent = data.choices?.[0]?.message?.content || 'No completion returned from OpenRouter.';
         const tokensUsed = data.usage?.total_tokens || 0;
 
         return NextResponse.json({
@@ -263,19 +264,19 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const errorText = await nvidiaRes.text();
-      lastStatus = nvidiaRes.status;
+      const errorText = await openrouterRes.text();
+      lastStatus = openrouterRes.status;
       lastErrorText = errorText.slice(0, 300);
 
       // For server errors and rate limits, skip to next model — these are transient
-      if ([500, 502, 503, 429, 404].includes(nvidiaRes.status)) {
-        console.warn(`Model ${candidateModel} returned ${nvidiaRes.status}. Trying next fallback...`);
+      if ([500, 502, 503, 429, 404].includes(openrouterRes.status)) {
+        console.warn(`Model ${candidateModel} returned ${openrouterRes.status}. Trying next fallback...`);
         continue;
       }
 
       // For other errors (401, 400, etc.), fail immediately
       return NextResponse.json(
-        { error: `Nvidia NIM API Error (${lastStatus}).` },
+        { error: `OpenRouter API Error (${lastStatus}).` },
         { status: lastStatus }
       );
     }
@@ -288,7 +289,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('Server AI Route Exception:', err);
     return NextResponse.json(
-      { error: 'Internal Server Error during Nvidia NIM API execution' },
+      { error: 'Internal Server Error during OpenRouter API execution' },
       { status: 500 }
     );
   }

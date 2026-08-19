@@ -1,22 +1,22 @@
 // ─── "Connect your AI" onboarding config (single source of truth) ──────────
-// Centralizes the 4-step NVIDIA API-key onboarding: step copy, the asset
-// mapping (/1.png … /4.png) and the shared generic error message. The NVIDIA
-// destination URL lives in nvidia-framework.ts (NVIDIA_API_KEYS_URL) and is
-// the only place that literal may appear.
+// Centralizes the 4-step OpenRouter API-key onboarding: step copy and the
+// shared generic error message. The OpenRouter destination URL lives in
+// openrouter-framework.ts (OPENROUTER_API_KEYS_URL) and is the only place
+// that literal may appear.
 
-import { NVIDIA_API_KEYS_URL } from '@/lib/ai/nvidia-framework';
+import { OPENROUTER_API_KEYS_URL } from '@/lib/ai/openrouter-framework';
 
-export { NVIDIA_API_KEYS_URL };
+export { OPENROUTER_API_KEYS_URL };
 
 /** Generic failure copy — upstream provider errors are never surfaced. */
 export const CONNECT_AI_ERROR_MESSAGE =
   'Unable to connect. Please check your API key and try again.';
 
-/** Copy shown below the "Open NVIDIA API Keys" action. */
-export const NVIDIA_NEW_TAB_NOTE =
-  'NVIDIA will open in a new tab. Complete the required steps there, then return to R1 University.';
+/** Copy shown below the "Open OpenRouter API Keys" action. */
+export const OPENROUTER_NEW_TAB_NOTE =
+  'OpenRouter will open in a new tab. Complete the required steps there, then return to R1 University.';
 
-export type OnboardingStepAction = 'open-nvidia' | 'next' | 'back';
+export type OnboardingStepAction = 'open-openrouter' | 'next' | 'back';
 
 export interface OnboardingStep {
   /** 1-based step number (also drives the progress indicator). */
@@ -29,10 +29,6 @@ export interface OnboardingStep {
   subtitle?: string;
   /** Body copy. */
   body: string;
-  /** Instructional visual asset (public path). */
-  image: string;
-  /** Alt text for the visual. */
-  imageAlt: string;
   /** Primary action. */
   primary: { label: string; action: OnboardingStepAction };
   /** Secondary action (back / next). */
@@ -44,51 +40,43 @@ export interface OnboardingStep {
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
     id: 1,
-    label: 'Open NVIDIA',
+    label: 'Open OpenRouter',
     title: 'Connect your AI',
-    subtitle: "Connect your NVIDIA AI account to unlock R1 University's AI Tutor.",
-    body: 'Your NVIDIA API key lets R1 University connect your AI Tutor to NVIDIA\u2019s models.',
-    image: '/1.png',
-    imageAlt: 'Illustration of opening the NVIDIA API keys page',
-    primary: { label: 'Open NVIDIA API Keys', action: 'open-nvidia' },
+    subtitle: "Connect your OpenRouter AI account to unlock R1 University's AI Tutor.",
+    body: 'Your OpenRouter API key lets R1 University connect your AI Tutor to OpenRouter\u2019s models.',
+    primary: { label: 'Open OpenRouter API Keys', action: 'open-openrouter' },
     secondary: { label: "I've created my API key", action: 'next' },
-    note: NVIDIA_NEW_TAB_NOTE,
+    note: OPENROUTER_NEW_TAB_NOTE,
   },
   {
     id: 2,
     label: 'Verify account',
-    title: 'Complete NVIDIA verification',
-    body: 'NVIDIA may ask you to sign in or verify your account before you can create an API key.',
-    image: '/2.png',
-    imageAlt: 'Illustration of the NVIDIA account verification step',
+    title: 'Complete OpenRouter verification',
+    body: 'OpenRouter may ask you to sign in or verify your account before you can create an API key.',
     primary: { label: 'Continue', action: 'next' },
     secondary: { label: 'Back', action: 'back' },
   },
   {
     id: 3,
     label: 'Create API key',
-    title: 'Create your NVIDIA API key',
-    body: "Create an API key in NVIDIA, then copy it. You'll paste it into R1 University in the next step.",
-    image: '/3.png',
-    imageAlt: 'Illustration of creating and copying an NVIDIA API key',
-    primary: { label: 'Open NVIDIA API Keys', action: 'open-nvidia' },
+    title: 'Create your OpenRouter API key',
+    body: "Create an API key in OpenRouter, then copy it. You'll paste it into R1 University in the next step.",
+    primary: { label: 'Open OpenRouter API Keys', action: 'open-openrouter' },
     secondary: { label: "I've copied my API key", action: 'next' },
   },
   {
     id: 4,
     label: 'Connect',
     title: 'Connect your API key',
-    subtitle: 'Paste the NVIDIA API key you copied from NVIDIA.',
+    subtitle: 'Paste the OpenRouter API key you copied from OpenRouter.',
     body: 'Your key is stored securely on R1 University\u2019s servers and is never saved in your browser.',
-    image: '/4.png',
-    imageAlt: 'Illustration of pasting the API key into R1 University',
     primary: { label: 'Test connection', action: 'next' },
     secondary: { label: 'Back', action: 'back' },
   },
 ];
 
 export const SUCCESS_TITLE = 'Your AI Tutor is ready.';
-export const SUCCESS_SUBTITLE = 'R1 University is connected to NVIDIA AI.';
+export const SUCCESS_SUBTITLE = 'R1 University is connected to OpenRouter AI.';
 export const SUCCESS_PRIMARY = 'Open AI Tutor';
 export const SUCCESS_SECONDARY = 'Manage AI connection';
 
@@ -102,6 +90,6 @@ export function isValidApiKeyFormat(key: string): boolean {
     typeof key === 'string' &&
     key.trim().length >= API_KEY_MIN_LENGTH &&
     key.trim().length <= API_KEY_MAX_LENGTH &&
-    key.trim().startsWith('nvapi-')
+    key.trim().startsWith('sk-or-v1-')
   );
 }

@@ -12,8 +12,8 @@ interface ApiKeyInputProps {
 }
 
 /**
- * Masked NVIDIA API-key input with a show/hide toggle. The key lives only in
- * component state — never persisted to localStorage/sessionStorage, never
+ * Masked OpenRouter API-key input with a show/hide toggle. The key lives only
+ * in component state — never persisted to localStorage/sessionStorage, never
  * included in URLs, never logged.
  */
 export function ApiKeyInput({ value, onChange, disabled, placeholder }: ApiKeyInputProps) {
@@ -26,11 +26,11 @@ export function ApiKeyInput({ value, onChange, disabled, placeholder }: ApiKeyIn
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={placeholder ?? 'Paste your NVIDIA API key'}
+        placeholder={placeholder ?? 'Paste your OpenRouter API key'}
         autoComplete="off"
         spellCheck={false}
         className="h-11 pr-12 font-mono text-sm"
-        aria-label="NVIDIA API Key"
+        aria-label="OpenRouter API Key"
       />
       <button
         type="button"

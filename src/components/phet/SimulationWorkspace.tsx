@@ -27,7 +27,7 @@ import { categoryLabel, difficultyLabel } from '@/lib/phet/registry';
 import { buildSimulationAiContext } from '@/lib/phet/aiContext';
 import { SimBridge, waitForSimBridge, type BridgeStatus } from '@/lib/phet/simBridge';
 import { recordSimulationLaunch } from '@/lib/phet/recent';
-import { sendNvidiaStreamingMessage } from '@/lib/ai/nvidia-framework';
+import { sendOpenRouterStreamingMessage } from '@/lib/ai/openrouter-framework';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -136,7 +136,7 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
 
     // Grounding: the first user turn carries the simulation context built
     // from the registry (topic, variables, equations, level). The real
-    // NVIDIA NIM endpoint handles the conversation — nothing is faked.
+    // OpenRouter endpoint handles the conversation — nothing is faked.
     const history: ChatEntry[] =
       aiMessages.length === 0
         ? [{ role: 'user', content: aiContext.systemBlock }, { role: 'user', content: text }]
@@ -144,7 +144,7 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
 
     setAiMessages([...history, { role: 'assistant', content: '' }]);
 
-    void sendNvidiaStreamingMessage(
+    void sendOpenRouterStreamingMessage(
       {
         persona: 'math_physics',
         messages: history.map((m) => ({ role: m.role, content: m.content })),

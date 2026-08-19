@@ -1,4 +1,3 @@
 export { StepIndicator } from './StepIndicator';
-export { NvidiaExternalLink } from './NvidiaExternalLink';
+export { OpenRouterExternalLink } from './OpenRouterExternalLink';
 export { ApiKeyInput } from './ApiKeyInput';
-export { OnboardingImage } from './OnboardingImage';

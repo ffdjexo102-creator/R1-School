@@ -110,9 +110,9 @@ export async function POST(req: NextRequest) {
 
     // 5. Generate ONLY the requested part (never more than one at a time).
     const apiKey = await resolveApiKey(body.apiKey);
-    if (!apiKey || !apiKey.startsWith('nvapi-')) {
+    if (!apiKey || !apiKey.startsWith('sk-or-v1-')) {
       return NextResponse.json(
-        { error: 'Please enter your API key. Get a free key at build.nvidia.com' },
+        { error: 'Please enter your API key. Get a free key at openrouter.ai' },
         { status: 401 },
       );
     }

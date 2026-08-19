@@ -1,9 +1,9 @@
 /**
- * R1 University - Nvidia LLM Chatbot Framework
- * Direct API Client & Streaming Framework for Nvidia NIM Cloud LLMs
+ * R1 University - OpenRouter LLM Chatbot Framework
+ * API Client & Streaming Framework for OpenRouter-hosted LLMs
  */
 
-export interface NvidiaModelInfo {
+export interface OpenRouterModelInfo {
   id: string;
   name: string;
   provider: string;
@@ -17,9 +17,9 @@ export interface NvidiaModelInfo {
  *
  * CRITICAL: these six modes are NOT different levels of AI power. They never
  * change the model, the endpoint, or any generation parameter. Every mode
- * sends the EXACT same NVIDIA request (see NVIDIA_INFERENCE_DEFAULTS, which
- * is the single source of truth used by the server). A preset only changes
- * how the tutor presents itself in the UI.
+ * sends the EXACT same OpenRouter request (see OPENROUTER_INFERENCE_DEFAULTS,
+ * which is the single source of truth used by the server). A preset only
+ * changes how the tutor presents itself in the UI.
  */
 export type PowerMode = 'low' | 'unstable' | 'medium' | 'stable' | 'high' | 'max';
 
@@ -39,29 +39,27 @@ export const POWER_PRESETS: PowerPreset[] = [
 ];
 
 /**
- * Fixed NVIDIA NIM inference configuration.
+ * Fixed OpenRouter inference configuration.
  * Low and Max — and every other preset — use THIS exact configuration.
  *
- * The flagship model is a REASONING model: thinking is on by default and
- * reasoning tokens SHARE the max_tokens budget (default reasoning_budget is
- * 16384 — greater than any max_tokens we set, which NVIDIA rejects with 400).
- * reasoning_budget caps the thinking trace so the answer always has room.
+ * The flagship model is Google's Gemma 4 (MoE) served through OpenRouter's
+ * free tier (:free). OpenRouter handles provider-side serving; Google-specific
+ * parameters must NEVER be sent — only the OpenRouter API schema is used.
  */
-export const NVIDIA_INFERENCE_DEFAULTS = {
+export const OPENROUTER_INFERENCE_DEFAULTS = {
   temperature: 0.6,
   top_p: 0.95,
   max_tokens: 2048,
-  reasoning_budget: 1024,
 } as const;
 
 export const LOCAL_STORAGE_KEY_POWER_MODE = 'r1_ai_power_mode';
 
 /**
- * The ONE destination students are sent to for creating/copying an NVIDIA API
- * key. Centralized here so the exact URL is never hardcoded across the app.
- * Never point users at the NVIDIA homepage — this deep link is the flow.
+ * The ONE destination students are sent to for creating/copying an OpenRouter
+ * API key. Centralized here so the exact URL is never hardcoded across the app.
+ * Never point users at the OpenRouter homepage — this deep link is the flow.
  */
-export const NVIDIA_API_KEYS_URL = 'https://build.nvidia.com/settings/api-keys';
+export const OPENROUTER_API_KEYS_URL = 'https://openrouter.ai/settings/keys';
 
 export function getStoredPowerMode(): PowerMode {
   if (typeof window === 'undefined') return 'max';
@@ -83,13 +81,13 @@ export function setStoredPowerMode(mode: PowerMode): void {
   }
 }
 
-export const NVIDIA_MODELS: NvidiaModelInfo[] = [
+export const OPENROUTER_MODELS: OpenRouterModelInfo[] = [
   {
-    id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    id: 'google/gemma-4-26b-a4b-it:free',
     name: 'R1 5 Max',
-    provider: 'Nvidia NIM',
-    contextWindow: 128000,
-    description: 'R1 University flagship model. Nvidia compact reasoning engine optimized for fast, accurate structured output and multi-step logic with low latency.',
+    provider: 'OpenRouter',
+    contextWindow: 262144,
+    description: 'R1 University flagship model. Google Gemma 4 26B (MoE) served free through OpenRouter — multimodal (text, image, video) with fast, accurate structured output and multi-step logic.',
     recommendedFor: 'General Academic Tutoring, Explanations & Quiz Generation',
   },
 ];
@@ -163,7 +161,7 @@ export const SYSTEM_PERSONAS: Record<PersonaType, { name: string; description: s
   },
 };
 
-export interface NvidiaCompletionParams {
+export interface OpenRouterCompletionParams {
   apiKey?: string;
   model?: string;
   persona?: PersonaType;
@@ -177,7 +175,7 @@ export interface NvidiaCompletionParams {
 /**
  * Execute chat request through Next.js server endpoint to avoid browser CORS issues
  */
-export async function sendNvidiaChatMessage(params: NvidiaCompletionParams): Promise<{
+export async function sendOpenRouterChatMessage(params: OpenRouterCompletionParams): Promise<{
   content: string;
   model: string;
   tokensUsed?: number;
@@ -200,15 +198,15 @@ export async function sendNvidiaChatMessage(params: NvidiaCompletionParams): Pro
     const data = await response.json();
     return {
       content: data.message || data.content,
-      model: data.model || params.model || NVIDIA_MODELS[0].id,
+      model: data.model || params.model || OPENROUTER_MODELS[0].id,
       tokensUsed: data.tokens_used,
     };
   } catch (err: any) {
-    console.error('Nvidia Chat Client Error:', err);
+    console.error('OpenRouter Chat Client Error:', err);
     return {
       content: '',
-      model: params.model || NVIDIA_MODELS[0].id,
-      error: err.message || 'Failed to communicate with Nvidia NIM API server endpoint',
+      model: params.model || OPENROUTER_MODELS[0].id,
+      error: err.message || 'Failed to communicate with the OpenRouter API server endpoint',
     };
   }
 }
@@ -216,8 +214,8 @@ export async function sendNvidiaChatMessage(params: NvidiaCompletionParams): Pro
 /**
  * Execute streaming chat request — tokens arrive word-by-word via SSE
  */
-export async function sendNvidiaStreamingMessage(
-  params: NvidiaCompletionParams,
+export async function sendOpenRouterStreamingMessage(
+  params: OpenRouterCompletionParams,
   onChunk: (text: string) => void,
   onDone: (model: string) => void,
   onError: (error: string) => void,
@@ -245,7 +243,7 @@ export async function sendNvidiaStreamingMessage(
 
     const decoder = new TextDecoder();
     let buffer = '';
-    let detectedModel = params.model || NVIDIA_MODELS[0].id;
+    let detectedModel = params.model || OPENROUTER_MODELS[0].id;
 
     while (true) {
       const { done, value } = await reader.read();
@@ -288,7 +286,7 @@ export async function sendNvidiaStreamingMessage(
 
     onDone(detectedModel);
   } catch (err: any) {
-    console.error('Nvidia Streaming Error:', err);
+    console.error('OpenRouter Streaming Error:', err);
     onError(err.message || 'Streaming connection failed');
   }
 }

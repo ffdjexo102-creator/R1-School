@@ -1,5 +1,5 @@
 // ─── Structured LLM generation for progressive lessons ──────────────────────
-// Server-side only: talks to the same Nvidia NIM endpoint as the AI Tutor,
+// Server-side only: talks to the same OpenRouter endpoint as the AI Tutor,
 // but forces STRICT structured JSON output that the frontend renders with
 // controlled components (never raw model HTML).
 
@@ -10,7 +10,7 @@ import type {
 } from './types';
 import { getMyAiKey } from '@/lib/ai/key-store';
 
-const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+const DEFAULT_MODEL = 'google/gemma-4-26b-a4b-it:free';
 
 const FALLBACK_MODELS = [DEFAULT_MODEL];
 
@@ -21,7 +21,7 @@ const FALLBACK_MODELS = [DEFAULT_MODEL];
  */
 export async function resolveApiKey(clientApiKey?: string): Promise<string> {
   return (
-    process.env.NVIDIA_API_KEY ||
+    process.env.OPENROUTER_API_KEY ||
     (await getMyAiKey()) ||
     (clientApiKey && clientApiKey.trim()) ||
     ''
@@ -89,11 +89,13 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://r1-university.app',
+          'X-Title': 'R1 University',
         },
         body: JSON.stringify({
           model,
@@ -129,7 +131,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
         console.warn(`[lessons:llm] model ${model} returned ${response.status}; trying fallback`);
         continue;
       }
-      throw new Error(`Nvidia NIM API Error (${lastStatus}): ${lastErrorText}`);
+      throw new Error(`OpenRouter API Error (${lastStatus}): ${lastErrorText}`);
     } catch (err: any) {
       clearTimeout(timeout);
       if (err?.name === 'AbortError' || err?.message?.includes('abort')) {

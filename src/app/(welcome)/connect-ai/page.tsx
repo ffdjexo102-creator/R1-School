@@ -8,8 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   ApiKeyInput,
-  NvidiaExternalLink,
-  OnboardingImage,
+  OpenRouterExternalLink,
   StepIndicator,
 } from '@/components/ai/onboarding';
 import {
@@ -160,12 +159,12 @@ export default function ConnectAiPage() {
       </Button>
     );
 
-    if (current.primary.action === 'open-nvidia') {
+    if (current.primary.action === 'open-openrouter') {
       return (
         <>
-          <NvidiaExternalLink className={buttonVariants({ variant: 'ai', size: 'lg' })}>
+          <OpenRouterExternalLink className={buttonVariants({ variant: 'ai', size: 'lg' })}>
             <ExternalLink className="h-4 w-4" /> {current.primary.label}
-          </NvidiaExternalLink>
+          </OpenRouterExternalLink>
           {secondary}
         </>
       );
@@ -248,19 +247,7 @@ export default function ConnectAiPage() {
         </div>
 
         <Card className="border-slate-200 dark:border-slate-800 shadow-card">
-          <CardContent className="grid gap-8 p-6 sm:p-10 md:grid-cols-2 md:items-center">
-            {/* Visual */}
-            <div className="order-1 md:order-2">
-              <OnboardingImage
-                key={step}
-                src={current.image}
-                alt={current.imageAlt}
-                className="animate-in fade-in duration-300"
-              />
-            </div>
-
-            {/* Content */}
-            <div className="order-2 flex flex-col gap-6 md:order-1">
+          <CardContent className="flex flex-col gap-8 p-6 sm:p-10 md:max-w-2xl md:mx-auto">
               <StepIndicator steps={STEP_LABELS} current={step - 1} />
 
               <div className="space-y-2">
@@ -281,16 +268,16 @@ export default function ConnectAiPage() {
               {step === 4 && (
                 <div className="space-y-3">
                   <label
-                    htmlFor="nvidia-api-key"
+                    htmlFor="openrouter-api-key"
                     className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
-                    <KeyRound className="h-3.5 w-3.5" /> NVIDIA API Key
+                    <KeyRound className="h-3.5 w-3.5" /> OpenRouter API Key
                   </label>
                   <ApiKeyInput
                     value={apiKey}
                     onChange={setApiKey}
                     disabled={testing}
-                    placeholder="Paste your NVIDIA API key"
+                    placeholder="Paste your OpenRouter API key"
                   />
                   {error && (
                     <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
@@ -305,7 +292,6 @@ export default function ConnectAiPage() {
               {current.note && (
                 <p className="text-xs text-slate-400 dark:text-slate-500">{current.note}</p>
               )}
-            </div>
           </CardContent>
         </Card>
       </div>

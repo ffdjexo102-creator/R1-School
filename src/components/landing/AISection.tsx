@@ -11,7 +11,7 @@ const AI_CARDS = [
   {
     icon: Bot,
     title: 'AI Tutor',
-    text: '24/7 answers powered by Nvidia NIM — math, physics, and coding help on demand.',
+    text: '24/7 answers powered by OpenRouter — math, physics, and coding help on demand.',
     accent: 'text-blue-300',
   },
   {
@@ -106,7 +106,7 @@ export default function AISection() {
             </MaskText>
           </h2>
           <p data-reveal="copy" className="max-w-lg text-lg leading-relaxed text-white/60">
-            Every answer is grounded in the student's own curriculum. The Nvidia NIM engine
+            Every answer is grounded in the student's own curriculum. The OpenRouter engine
             combines course-aware vector search with step-by-step explanations.
           </p>
           <ul data-reveal="list" className="space-y-3">

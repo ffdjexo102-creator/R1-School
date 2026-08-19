@@ -37,7 +37,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getAllRegisteredAccounts } from '@/lib/user-registry';
 import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isChatImageMedia } from '@/lib/supabase/social';
 import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
-import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/nvidia-framework';
+import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
 
 interface ImageAttachment {
   id: string;

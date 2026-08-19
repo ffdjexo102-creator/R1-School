@@ -509,12 +509,12 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 );
 
 -- ============================================================================
--- 8. AI ASSISTANT SUBSYSTEM (NVIDIA NIM ENGINE INTEGRATION)
+-- 8. AI ASSISTANT SUBSYSTEM (OPENROUTER LLM INTEGRATION)
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.ai_api_keys (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    provider VARCHAR(50) NOT NULL DEFAULT 'nvidia',
+    provider VARCHAR(50) NOT NULL DEFAULT 'openrouter',
     api_key_encrypted TEXT NOT NULL,
     account_identifier VARCHAR(100),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -526,7 +526,7 @@ CREATE TABLE IF NOT EXISTS public.ai_api_keys (
 CREATE TABLE IF NOT EXISTS public.ai_models (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     model_name VARCHAR(150) UNIQUE NOT NULL, -- e.g. 'nvidia/llama-3.1-nemotron-70b-instruct', 'deepseek-ai/deepseek-r1'
-    provider VARCHAR(50) NOT NULL DEFAULT 'nvidia',
+    provider VARCHAR(50) NOT NULL DEFAULT 'openrouter',
     rank_score INT NOT NULL DEFAULT 100, -- List of strongest LLMs ranking
     context_window INT DEFAULT 128000,
     is_enabled BOOLEAN NOT NULL DEFAULT TRUE,

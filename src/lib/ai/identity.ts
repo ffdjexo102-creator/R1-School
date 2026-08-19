@@ -30,7 +30,7 @@ export const R1_SCHOOL_IDENTITY: R1SchoolIdentity = {
   developer: 'Youssouf Kassmi',
   location: 'Berkane, Morocco',
   website: 'https://r1school.vercel.app',
-  modelProvider: 'NVIDIA',
+  modelProvider: 'OpenRouter',
 };
 
 /**

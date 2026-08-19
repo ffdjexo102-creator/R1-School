@@ -13,6 +13,9 @@ interface ChatRequestPayload {
   course_id?: string;
 }
 
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_MODEL = "google/gemma-4-26b-a4b-it:free";
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -21,7 +24,7 @@ serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-    const nvidiaApiKey = Deno.env.get("NVIDIA_API_KEY") ?? "";
+    const openrouterApiKey = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -44,7 +47,7 @@ serve(async (req: Request) => {
     }
 
     const body: ChatRequestPayload = await req.json();
-    const { conversation_id, user_message, model_name = "meta/llama-3.3-70b-instruct" } = body;
+    const { conversation_id, user_message, model_name = DEFAULT_MODEL } = body;
 
     await supabase.from("ai_messages").insert({
       conversation_id,
@@ -69,12 +72,13 @@ serve(async (req: Request) => {
       content: "You are the specialized AI Tutor for R1 University. Answer questions accurately, clearly, and concisely to help students learn effectively.",
     };
 
-    const nvidiaEndpoint = "https://integrate.api.nvidia.com/v1/chat/completions";
-    const nvidiaResponse = await fetch(nvidiaEndpoint, {
+    const openrouterResponse = await fetch(OPENROUTER_ENDPOINT, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${nvidiaApiKey}`,
+        "Authorization": `Bearer ${openrouterApiKey}`,
         "Content-Type": "application/json",
+        "HTTP-Referer": "https://r1-university.vercel.app",
+        "X-Title": "R1 University",
       },
       body: JSON.stringify({
         model: model_name,
@@ -86,16 +90,16 @@ serve(async (req: Request) => {
       }),
     });
 
-    if (!nvidiaResponse.ok) {
-      const errText = await nvidiaResponse.text();
-      console.error("Nvidia API Error:", errText);
-      return new Response(JSON.stringify({ error: "Failed to communicate with Nvidia AI API", details: errText }), {
+    if (!openrouterResponse.ok) {
+      const errText = await openrouterResponse.text();
+      console.error("OpenRouter API Error:", errText);
+      return new Response(JSON.stringify({ error: "Failed to communicate with OpenRouter AI API", details: errText }), {
         status: 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const aiData = await nvidiaResponse.json();
+    const aiData = await openrouterResponse.json();
     const assistantContent = aiData.choices[0]?.message?.content ?? "I apologize, I could not process your request.";
     const tokensUsed = aiData.usage?.total_tokens ?? 0;
 

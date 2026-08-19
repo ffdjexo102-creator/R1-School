@@ -107,10 +107,10 @@ export async function POST(req: NextRequest) {
       description: p.tower_description,
     };
 
-    const apiKey = (process.env.NVIDIA_API_KEY as string | undefined) || (await getMyAiKey()) || (body.apiKey as string | undefined);
+    const apiKey = (process.env.OPENROUTER_API_KEY as string | undefined) || (await getMyAiKey()) || (body.apiKey as string | undefined);
 
     let content: TowerExerciseView;
-    if (apiKey && apiKey.startsWith('nvapi-')) {
+    if (apiKey && apiKey.startsWith('sk-or-v1-')) {
       content = await generateAiExercise(apiKey, towerMeta, p.floor, p.difficulty);
     } else {
       content = await builtinExercise(p.tower_id, p.floor, p.difficulty, p.tower_slug, p.exercise_index);
@@ -218,7 +218,7 @@ async function builtinExercise(
   exerciseIndex: number,
 ): Promise<TowerExerciseView> {
   if (floor > 4) {
-    throw new Error('No AI key available — connect your NVIDIA key to climb past floor 4.');
+    throw new Error('No AI key available — connect your OpenRouter key to climb past floor 4.');
   }
 
   const builtin = builtinStarterExercise(towerSlug, floor, exerciseIndex);

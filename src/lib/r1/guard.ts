@@ -23,12 +23,12 @@ export const WELCOME_REQUIRED_MESSAGE =
   'You need to complete your R1 Welcome Experience before you can use R1 University.';
 
 /**
- * The "Connect your AI" NVIDIA API-key onboarding path. Deliberately NOT part
+ * The "Connect your AI" OpenRouter API-key onboarding path. Deliberately NOT part
  * of WELCOME_GATED_PREFIXES — it is reached before the Welcome Experience.
  */
 export const CONNECT_AI_PATH = '/connect-ai';
 
-/** Is this exactly the NVIDIA AI connection onboarding path? */
+/** Is this exactly the OpenRouter AI connection onboarding path? */
 export function isConnectAiPath(pathname: string): boolean {
   return pathname === CONNECT_AI_PATH;
 }
@@ -136,7 +136,7 @@ export async function resolveWelcomeCompleted(
 }
 
 /**
- * Resolve the authenticated user's NVIDIA AI connection state (server-side,
+ * Resolve the authenticated user's OpenRouter AI connection state (server-side,
  * via the SECURITY DEFINER has_my_ai_key RPC — never a client-supplied flag).
  *
  * Returns:

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Key, CheckCircle2, AlertCircle, Cpu, X, ShieldCheck, Zap, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { NVIDIA_MODELS, NVIDIA_API_KEYS_URL } from '@/lib/ai/nvidia-framework';
+import { OPENROUTER_MODELS, OPENROUTER_API_KEYS_URL } from '@/lib/ai/openrouter-framework';
 import { ApiKeyInput } from '@/components/ai/onboarding';
 import { CONNECT_AI_ERROR_MESSAGE } from '@/lib/ai/onboarding';
 
@@ -22,7 +22,7 @@ interface Props {
  * authenticated session). The key is never read back from storage, never
  * written to localStorage/sessionStorage, and never rendered.
  */
-export function NvidiaSettingsModal({
+export function OpenRouterSettingsModal({
   isOpen,
   onClose,
   selectedModel,
@@ -71,7 +71,7 @@ export function NvidiaSettingsModal({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.connected) {
         setConnected(true);
-        setStatus({ kind: 'success', message: 'NVIDIA AI connected' });
+        setStatus({ kind: 'success', message: 'OpenRouter AI connected' });
         setApiKey('');
         onConnectionChanged();
       } else {
@@ -118,7 +118,7 @@ export function NvidiaSettingsModal({
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                Nvidia NIM AI Connection
+                OpenRouter AI Connection
                 <Badge variant="ai" className="text-[10px]">Cloud LLM</Badge>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Connect your AI and pick your model</p>
@@ -133,7 +133,7 @@ export function NvidiaSettingsModal({
         {connected && (
           <div className="p-3 rounded-xl text-xs font-medium flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
             <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-            <span>AI connected to NVIDIA — your key is stored securely on R1 University&apos;s servers.</span>
+            <span>AI connected to OpenRouter — your key is stored securely on R1 University&apos;s servers.</span>
           </div>
         )}
 
@@ -141,26 +141,26 @@ export function NvidiaSettingsModal({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Key className="h-4 w-4 text-blue-600 dark:text-blue-400" /> NVIDIA API Key (nvapi-...)
+              <Key className="h-4 w-4 text-blue-600 dark:text-blue-400" /> OpenRouter API Key (sk-or-v1-...)
             </label>
             <a
-              href={NVIDIA_API_KEYS_URL}
+              href={OPENROUTER_API_KEYS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[11px] text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
             >
-              Get Free Key at build.nvidia.com <Zap className="h-3 w-3" />
+              Get Free Key at openrouter.ai <Zap className="h-3 w-3" />
             </a>
           </div>
 
-          <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={busy} placeholder="nvapi-..." />
+          <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={busy} placeholder="sk-or-v1-..." />
 
           <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={handleSave}
-              disabled={busy || !apiKey || !apiKey.trim().startsWith('nvapi-')}
+              disabled={busy || !apiKey || !apiKey.trim().startsWith('sk-or-v1-')}
               className="h-10 text-xs font-semibold px-4 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {busy ? (
@@ -205,7 +205,7 @@ export function NvidiaSettingsModal({
         <div className="space-y-3">
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Select Default LLM Model</label>
           <div className="space-y-2">
-            {NVIDIA_MODELS.map((model) => (
+            {OPENROUTER_MODELS.map((model) => (
               <button
                 key={model.id}
                 type="button"

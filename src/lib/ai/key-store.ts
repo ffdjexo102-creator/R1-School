@@ -1,5 +1,5 @@
-// ─── Server-only BYO NVIDIA API key storage ────────────────────────────────
-// The student's own NVIDIA key lives ONLY in the database (user_ai_keys),
+// ─── Server-only BYO OpenRouter API key storage ────────────────────────────────
+// The student's own OpenRouter key lives ONLY in the database (user_ai_keys),
 // reachable exclusively through SECURITY DEFINER RPCs that derive the owner
 // from auth.uid() — never from a client-supplied user_id. The key value never
 // touches localStorage, sessionStorage, URLs, logs, analytics or the client
@@ -26,8 +26,20 @@ export async function saveMyAiKey(apiKey: string): Promise<boolean> {
     const { data, error } = await createServerSupabaseClient().rpc('save_my_ai_key', {
       p_api_key: apiKey,
     });
-    return !error && data === true;
-  } catch {
+    if (error) {
+      // Server-side only. Logs the PostgREST error code/message (never the key)
+      // so a failed connect is diagnosable without exposing key material.
+      console.error(
+        `[key-store] save_my_ai_key RPC failed (${error.code ?? 'unknown'}): ${error.message ?? 'unknown error'}`,
+      );
+      return false;
+    }
+    return data === true;
+  } catch (err: unknown) {
+    console.error(
+      '[key-store] save_my_ai_key threw:',
+      err instanceof Error ? err.message : String(err),
+    );
     return false;
   }
 }

@@ -30,20 +30,20 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { 
-  NVIDIA_MODELS, 
+  OPENROUTER_MODELS, 
   SYSTEM_PERSONAS, 
   PersonaType, 
   PowerMode,
   POWER_PRESETS,
   getStoredPowerMode,
   setStoredPowerMode,
-  sendNvidiaStreamingMessage, 
+  sendOpenRouterStreamingMessage, 
   createChatContentParts,
   validateChatImage,
   MAX_IMAGES_PER_MESSAGE,
   ChatContentPart,
-} from '@/lib/ai/nvidia-framework';
-import { NvidiaSettingsModal } from '@/components/ai/NvidiaSettingsModal';
+} from '@/lib/ai/openrouter-framework';
+import { OpenRouterSettingsModal } from '@/components/ai/OpenRouterSettingsModal';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { useAuth } from '@/context/AuthContext';
 import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
@@ -94,12 +94,12 @@ function AITutorPageInner() {
   const makeWelcomeMessage = (): Message => ({
     id: `msg_start_${Date.now()}`,
     role: 'assistant',
-    content: `Hello ${user?.displayName?.split(' ')[0] || 'there'}! I am your R1 University AI Tutor powered by Nvidia NIM Cloud LLMs.\n\nSelect your persona or model in the composer below and ask any academic question. Responses are generated directly by Nvidia's LLM inference engine.`,
+    content: `Hello ${user?.displayName?.split(' ')[0] || 'there'}! I am your R1 University AI Tutor powered by OpenRouter AI.\n\nSelect your persona or model in the composer below and ask any academic question. Responses are generated directly by OpenRouter's LLM inference engine.`,
     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    model: NVIDIA_MODELS[0].id,
+    model: OPENROUTER_MODELS[0].id,
   });
 
-  const [selectedModel, setSelectedModel] = useState<string>(NVIDIA_MODELS[0].id);
+  const [selectedModel, setSelectedModel] = useState<string>(OPENROUTER_MODELS[0].id);
   const [selectedPersona, setSelectedPersona] = useState<PersonaType>('tutor');
   const [selectedPower, setSelectedPower] = useState<PowerMode>('max');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -272,7 +272,7 @@ function AITutorPageInner() {
       setMessages(restored);
       setActiveConversationId(conv.id);
       // Restore the presentation settings saved with the conversation.
-      if (conv.model_name && NVIDIA_MODELS.some((m) => m.id === conv.model_name)) {
+      if (conv.model_name && OPENROUTER_MODELS.some((m) => m.id === conv.model_name)) {
         setSelectedModel(conv.model_name);
       }
       if (conv.persona && SYSTEM_PERSONAS[conv.persona as PersonaType]) {
@@ -443,7 +443,7 @@ function AITutorPageInner() {
 
     let streamedText = '';
 
-    await sendNvidiaStreamingMessage(
+    await sendOpenRouterStreamingMessage(
       {
         apiKey,
         model: selectedModel,
@@ -490,7 +490,7 @@ function AITutorPageInner() {
       // onError — show error message and persist it too
       (error: string) => {
         setApiError(error);
-        const errorContent = `❌ Nvidia NIM API Request Failed:\n${error}`;
+        const errorContent = `❌ OpenRouter API Request Failed:\n${error}`;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === streamingMsgId
@@ -580,7 +580,7 @@ function AITutorPageInner() {
     }
   };
 
-  const currentModelObj = NVIDIA_MODELS.find((m) => m.id === selectedModel) || NVIDIA_MODELS[0];
+  const currentModelObj = OPENROUTER_MODELS.find((m) => m.id === selectedModel) || OPENROUTER_MODELS[0];
 
   return (
     <div className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom">
@@ -672,7 +672,7 @@ function AITutorPageInner() {
                 <div className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
                   <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                     <Sparkles className="h-3 w-3 text-blue-500 dark:text-blue-400" />
-                    {NVIDIA_MODELS.find((m) => m.id === msg.model)?.name || msg.model || 'Nvidia LLM'}
+                    {OPENROUTER_MODELS.find((m) => m.id === msg.model)?.name || msg.model || 'OpenRouter'}
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     {getPersonaIcon(selectedPersona)} {SYSTEM_PERSONAS[selectedPersona].name}
@@ -772,13 +772,13 @@ function AITutorPageInner() {
                   <Key className="h-3.5 w-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-bold text-blue-950 dark:text-blue-200">Set up your Nvidia NIM API Key</p>
-                  <p className="text-[11px] text-blue-700 dark:text-blue-300">Enter your <code className="rounded bg-blue-100 px-1 py-0.5 font-mono dark:bg-blue-900/80">nvapi-...</code> key to start receiving real LLM responses.</p>
+                  <p className="font-bold text-blue-950 dark:text-blue-200">Set up your OpenRouter API Key</p>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300">Enter your <code className="rounded bg-blue-100 px-1 py-0.5 font-mono dark:bg-blue-900/80">sk-or-v1-...</code> key to start receiving real LLM responses.</p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <a
-                  href="https://build.nvidia.com"
+                  href="https://openrouter.ai/settings/keys"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold text-blue-800 transition-colors hover:bg-blue-100 sm:flex dark:text-blue-200 dark:hover:bg-blue-900/60"
@@ -836,7 +836,7 @@ function AITutorPageInner() {
                   handleSend();
                 }
               }}
-              placeholder={hasApiKey ? `Ask Nvidia NIM (${SYSTEM_PERSONAS[selectedPersona].name})...` : 'Enter your Nvidia API key to start...'}
+              placeholder={hasApiKey ? `Ask OpenRouter (${SYSTEM_PERSONAS[selectedPersona].name})...` : 'Enter your OpenRouter API key to start...'}
               className="block max-h-[200px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
               disabled={isLoading || historyLoading}
             />
@@ -852,7 +852,7 @@ function AITutorPageInner() {
                 aria-label="Model"
                 title="Model"
               >
-                {NVIDIA_MODELS.map((m) => (
+                {OPENROUTER_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
               </Select>
@@ -900,7 +900,7 @@ function AITutorPageInner() {
                     ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40'
                     : 'text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40'
                 )}
-                title={hasApiKey ? 'Change Nvidia API Key' : 'Set Nvidia API Key'}
+                title={hasApiKey ? 'Change OpenRouter API Key' : 'Set OpenRouter API Key'}
               >
                 {hasApiKey ? <Check className="h-3.5 w-3.5" /> : <Key className="h-3.5 w-3.5" />}
                 API Key
@@ -980,14 +980,14 @@ function AITutorPageInner() {
 
           {/* Composer footer hint */}
           <p className="px-1 pt-2 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500">
-            Powered by Nvidia NIM ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
+            powered by OpenRouteridia NIM ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
           </p>
         </div>
       </div>
       </div>
 
-      {/* Nvidia Key & Model Settings Modal */}
-      <NvidiaSettingsModal
+      {/* OpenRouter Key & Model Settings Modal */}
+      <OpenRouterSettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         selectedModel={selectedModel}

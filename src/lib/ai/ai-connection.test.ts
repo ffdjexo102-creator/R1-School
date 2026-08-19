@@ -12,7 +12,7 @@ const CONNECT_ROUTE = 'src/app/api/ai/connect/route.ts';
 const MIDDLEWARE = 'src/middleware.ts';
 const MIGRATION = 'supabase/migrations/20260816000001_ai_key_connection.sql';
 const KEY_STORE = 'src/lib/ai/key-store.ts';
-const PROBE = 'src/lib/ai/nvidia-probe.ts';
+const PROBE = 'src/lib/ai/openrouter-probe.ts';
 
 describe('/api/ai/connect — route security contract (static)', () => {
   const src = read(CONNECT_ROUTE);
@@ -34,7 +34,7 @@ describe('/api/ai/connect — route security contract (static)', () => {
   });
 
   it('never echoes raw upstream provider errors', () => {
-    expect(src).not.toMatch(/parsedErr|errorText|nvidiaRes\.text/);
+    expect(src).not.toMatch(/parsedErr|errorText|openrouterRes\.text/);
     expect(src).toContain("Unable to connect. Please check your API key and try again.");
     expect(src).toContain('apiError(err');
   });
@@ -60,21 +60,27 @@ describe('key-store — server-only, silent degradation, no logging of keys', ()
     expect(src).not.toMatch(/from\('user_ai_keys'\)/);
   });
 
-  it('never logs, never persists client-side, never returns on error', () => {
-    expect(src).not.toMatch(/console\./);
+  it('never logs key material, never persists client-side, never returns on error', () => {
     expect(src).not.toMatch(/localStorage\s*[.\[]|sessionStorage\s*[.\[]/);
-    expect(src).toContain('catch {\n    return false;\n  }');
+    expect(src).toContain('catch (err: unknown)');
+    // Diagnosability: the save RPC may log its error code/message server-side,
+    // but no console call may ever interpolate the key parameter.
+    expect(src).toMatch(/console\.error\(\s*`\[key-store\] save_my_ai_key RPC failed/);
+    const logLines = src.match(/console\.(log|error)\([^)]*\)/g) ?? [];
+    for (const line of logLines) {
+      expect(line).not.toMatch(/apiKey|p_api_key/);
+    }
   });
 });
 
-describe('nvidia-probe — shared, sanitized', () => {
+describe('openrouter-probe — shared, sanitized', () => {
   const src = read(PROBE);
 
   it('is used by BOTH the staff test-key route and the student connect route', () => {
     expect(read('src/app/api/ai/test-key/route.ts')).toContain(
-      "import { probeNvidiaKey } from '@/lib/ai/nvidia-probe'",
+      "import { probeOpenRouterKey } from '@/lib/ai/openrouter-probe'",
     );
-    expect(read(CONNECT_ROUTE)).toContain("import { probeNvidiaKey } from '@/lib/ai/nvidia-probe'");
+    expect(read(CONNECT_ROUTE)).toContain("import { probeOpenRouterKey } from '@/lib/ai/openrouter-probe'");
   });
 
   it('returns only {ok,status} and never the upstream body', () => {
@@ -146,17 +152,37 @@ describe('migration 20260816000001 — server-only key storage', () => {
   });
 });
 
+describe('migration 20260819000001 — OpenRouter key format', () => {
+  const src = read('supabase/migrations/20260819000001_openrouter_key_connection.sql');
+
+  it('replaces the nvapi- check with the sk-or-v1- OpenRouter format', () => {
+    expect(src).toContain('public.save_my_ai_key(p_api_key TEXT)');
+    expect(src).toContain("p_api_key NOT LIKE 'sk-or-v1-%'");
+    expect(src).toContain('SECURITY DEFINER');
+    expect(src).toContain('auth.uid()');
+  });
+
+  it('hardens grants: no anonymous EXECUTE on any AI-key RPC', () => {
+    expect(src).toContain('REVOKE ALL ON FUNCTION public.save_my_ai_key(TEXT) FROM PUBLIC, anon');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.save_my_ai_key(TEXT) TO authenticated');
+    expect(src).toContain('REVOKE ALL ON FUNCTION public.has_my_ai_key() FROM PUBLIC, anon');
+    expect(src).toContain('GRANT EXECUTE ON FUNCTION public.has_my_ai_key() TO authenticated');
+    expect(src).toContain('REVOKE ALL ON FUNCTION public.get_my_ai_key() FROM PUBLIC, anon');
+    expect(src).toContain('REVOKE ALL ON FUNCTION public.clear_my_ai_key() FROM PUBLIC, anon');
+  });
+});
+
 describe('chat + lessons routes resolve the key server-side', () => {
   it('chat route: env key, then stored user key, then legacy client key', () => {
     const src = read('src/app/api/ai/chat/route.ts');
-    expect(src).toContain('process.env.NVIDIA_API_KEY ||');
+    expect(src).toContain('process.env.OPENROUTER_API_KEY ||');
     expect(src).toContain('(await getMyAiKey())');
   });
 
   it('lessons llm.ts resolveApiKey is async with server-side fallbacks', () => {
     const src = read('src/lib/lessons/llm.ts');
     expect(src).toContain('export async function resolveApiKey');
-    expect(src).toContain('process.env.NVIDIA_API_KEY ||');
+    expect(src).toContain('process.env.OPENROUTER_API_KEY ||');
     expect(src).toContain('(await getMyAiKey())');
   });
 
@@ -164,7 +190,7 @@ describe('chat + lessons routes resolve the key server-side', () => {
     const clientFiles = [
       'src/lib/supabase/lessons.ts',
       'src/lib/supabase/social.ts',
-      'src/lib/ai/nvidia-framework.ts',
+      'src/lib/ai/openrouter-framework.ts',
     ];
     for (const rel of clientFiles) {
       expect(read(rel)).not.toMatch(/key-store/);

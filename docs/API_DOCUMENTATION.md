@@ -24,8 +24,8 @@
 - `POST /rest/v1/rpc/add_xp_to_user` - Atomically add XP, increment user level, and record ledger entry.
 - `GET /rest/v1/view_global_leaderboard?limit=100` - Fetch real-time global leaderboard rankings.
 
-### 3.3 AI Assistant (Nvidia NIM LLM Subsystem)
-- `POST /functions/v1/nvidia-llm-chat` - Send query to Nvidia NIM API (`meta/llama-3.3-70b-instruct` or `deepseek-ai/deepseek-r1`). Features auto-key rotation, context building, and conversation persistence.
+### 3.3 AI Assistant (OpenRouter LLM Subsystem)
+- `POST /functions/v1/openrouter-llm-chat` - Send query to the OpenRouter API (`google/gemma-4-26b-a4b-it:free`). Features auto-key rotation, context building, and conversation persistence.
 - `POST /rest/v1/rpc/match_course_embeddings` - Vector cosine similarity search (`pgvector`) across PDF & lesson course materials for RAG response synthesis.
 
 ### 3.4 Push Notifications (Firebase FCM Bridge)

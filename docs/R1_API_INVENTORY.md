@@ -11,8 +11,8 @@ silent default.
 
 | Route | Method | Auth | Data source | Rate limited |
 |---|---|---|---|---|
-| `/api/ai/chat` | POST | `requireAuth` + welcome gate | NVIDIA NIM (paid proxy) | ✅ `ai-chat` 12/min |
-| `/api/ai/test-key` | POST | `requireAdmin` | NVIDIA key check | — |
+| `/api/ai/chat` | POST | `requireAuth` + welcome gate | OpenRouter (BYO-key proxy) | ✅ `ai-chat` 12/min |
+| `/api/ai/test-key` | POST | `requireAdmin` | OpenRouter key check | — |
 | `/api/ai-tutor/capabilities` | GET | **none** (public schema probe) | static | — |
 | `/api/quiz/complete` | POST | `getUser()` | `award_xp` RPC | ✅ `quiz-complete` 20/min |
 | `/api/lessons` | POST | `getUser()` | lessons | — |
@@ -39,7 +39,7 @@ silent default.
 auto-expire after 10 min idle. 429 responses carry `Retry-After`.
 
 **Limits applied (per user per window):**
-- `ai-chat`: 12 / 60s — paid NVIDIA inference must be bounded (ME-15 quota abuse)
+- `ai-chat`: 12 / 60s — paid OpenRouter inference must be bounded (ME-15 quota abuse)
 - `quiz-complete`: 20 / 60s — XP endpoint defense-in-depth (idempotency is the primary control)
 - `assessment-submit`: 15 / 60s — grading/placement pipeline flood protection
 - `admin-roles-write`: 30 / 60s — privilege-mutation brute-force bound

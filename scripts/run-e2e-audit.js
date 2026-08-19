@@ -85,13 +85,13 @@ components.forEach((comp) => {
 // 5. EDGE FUNCTIONS AUDIT
 console.log('\nStep 5: Deno Edge Functions Audit');
 const fnDir = path.join(__dirname, '../supabase/functions');
-assert(fs.existsSync(path.join(fnDir, 'nvidia-llm-chat/index.ts')), 'Edge Function nvidia-llm-chat exists');
+assert(fs.existsSync(path.join(fnDir, 'openrouter-llm-chat/index.ts')), 'Edge Function openrouter-llm-chat exists');
 assert(fs.existsSync(path.join(fnDir, 'push-notifications/index.ts')), 'Edge Function push-notifications exists');
 assert(fs.existsSync(path.join(fnDir, 'gamification-engine/index.ts')), 'Edge Function gamification-engine exists');
 
-// 6. AI POWER MODES AUDIT (UI-only presets — IDENTICAL NVIDIA request for all six)
+// 6. AI POWER MODES AUDIT (UI-only presets — IDENTICAL OpenRouter request for all six)
 console.log('\nStep 6: AI Power Modes (UI-only Presets) Audit');
-const frameworkSrc = fs.readFileSync(path.join(__dirname, '../src/lib/ai/nvidia-framework.ts'), 'utf8');
+const frameworkSrc = fs.readFileSync(path.join(__dirname, '../src/lib/ai/openrouter-framework.ts'), 'utf8');
 const chatRouteSrc = fs.readFileSync(path.join(__dirname, '../src/app/api/ai/chat/route.ts'), 'utf8');
 const tutorSrc = fs.readFileSync(path.join(__dirname, '../src/app/(workspace)/ai-tutor/page.tsx'), 'utf8');
 
@@ -100,8 +100,8 @@ presetIds.forEach((id) =>
   assert(frameworkSrc.includes(`id: '${id}'`), `AI preset '${id}' defined as UI-only preset`)
 );
 assert(
-  frameworkSrc.includes('NVIDIA_INFERENCE_DEFAULTS'),
-  'Shared NVIDIA inference defaults defined'
+  frameworkSrc.includes('OPENROUTER_INFERENCE_DEFAULTS'),
+  'Shared OpenRouter inference defaults defined'
 );
 assert(
   frameworkSrc.includes('temperature: 0.6') &&
@@ -113,7 +113,7 @@ assert(
   !/\{ id: 'low'[\s\S]{0,300}?(temperature|top_p|max_tokens)/.test(frameworkSrc),
   'Presets themselves contain NO inference parameters'
 );
-assert(chatRouteSrc.includes('NVIDIA_INFERENCE_DEFAULTS'), 'Chat route uses the shared inference defaults');
+assert(chatRouteSrc.includes('OPENROUTER_INFERENCE_DEFAULTS'), 'Chat route uses the shared inference defaults');
 assert(
   !/^\s*temperature\s*=,|temperature\s*=\s*\d/.test(chatRouteSrc) &&
     !/^\s*(temperature|top_p|max_tokens)\s*=/m.test(chatRouteSrc),

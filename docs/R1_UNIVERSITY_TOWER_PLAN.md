@@ -19,7 +19,7 @@
   SELECT whitelist on `profiles` (migration 0004). Route pattern:
   `originGuard → requireAuth → rateLimit(namespace, limit, window, userId) → RPC → apiError`.
 - **Deterministic source id**: SHA-256 pattern in `src/app/api/quiz/complete/route.ts` (INF-03).
-- **AI**: NVIDIA provider only; key resolution `env → getMyAiKey() → legacy client key`; existing
+- **AI**: OpenRouter provider only; key resolution `env → getMyAiKey() → legacy client key`; existing
   `generateJson`/persona patterns in `src/lib/lessons/llm.ts`; trusted identity block in `src/lib/ai/identity.ts`.
 - **Next migration id**: `20260816000002`.
 
@@ -60,7 +60,7 @@
 7. **Exercise identity (§5)** — every generated exercise is a DB row (`tower_exercises`,
    `attempt_serial` increments per student/tower/floor/difficulty), never re-issued identically.
    Answer key is stored server-side only; the client receives prompt/options/hints only.
-8. **AI** (§26) — generation via the existing NVIDIA provider + trusted identity; answers are
+8. **AI** (§26) — generation via the existing OpenRouter provider + trusted identity; answers are
    graded by the DB against the stored key — AI output is never authoritative for XP.
 9. **Faculty score (§17)** — `view_faculty_scores` computes (definer rights) weighted sum of
    member tower XP + held records + impossible solves + cross-faculty records; weights in `tower_config`.

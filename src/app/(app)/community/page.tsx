@@ -33,7 +33,7 @@ import { useAuth, UserProfile } from '@/context/AuthContext';
 import { useChat } from '@/context/ChatContext';
 import { getAllRegisteredAccounts } from '@/lib/user-registry';
 import * as social from '@/lib/supabase/social';
-import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/nvidia-framework';
+import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
 import type { SocialFriendRequest, SocialProfile, SocialPost, SocialComment } from '@/lib/supabase/social';
 
 interface PostImage {

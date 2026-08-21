@@ -12,7 +12,7 @@ import {
   type MyTowerProgress,
   type TowerInfo,
 } from '@/lib/supabase/tower';
-import { TowerIcon } from '@/components/tower/TowerIcon';
+import { FacultyCrest } from '@/components/tower/FacultyCrest';
 import { difficultyClasses, difficultyLabel, floorDifficulty, floorXpFor } from '@/lib/tower/display';
 import { stageCompletionXp, towerStageLevel } from '@/lib/tower/xp';
 
@@ -52,14 +52,19 @@ export default function TowerHomePage() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* ── Masthead ─────────────────────────────────────────────────────── */}
-      <header className="border-b border-slate-200 dark:border-slate-800 pb-6">
+      <header className="pb-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
           R1 University · Faculty Challenges
         </p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           The Infinite Tower
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400 max-w-2xl">
+        {/* Double rule — thick then hairline, the register's closing line */}
+        <div className="mt-3 space-y-[3px]">
+          <div className="h-[2px] bg-slate-900 dark:bg-slate-100" />
+          <div className="h-px bg-slate-300 dark:bg-slate-700" />
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400 max-w-2xl">
           Seven Faculty Towers. Infinite floors. Climb in strict order — each floor is one
           exercise harder to reach than the last. Solve{' '}
           <span className="font-semibold text-slate-700 dark:text-slate-300">five challenges</span>{' '}
@@ -116,20 +121,16 @@ export default function TowerHomePage() {
               <Link key={t.id} href={`/tower/${t.slug}`} className="group focus-visible:outline-none">
                 <Card
                   className={cn(
-                    'h-full transition-all overflow-hidden rounded-xl',
-                    'hover:shadow-elevated hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-primary/40',
+                    'h-full transition-all overflow-hidden rounded-lg',
+                    'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
+                    'hover:-translate-y-px focus-within:ring-2 focus-within:ring-primary/40',
                   )}
                 >
-                  {/* Faculty color as a structural accent, not decoration */}
-                  <div className="h-1" style={{ backgroundColor: t.color }} />
+                  {/* Faculty colour as a structural accent, not decoration */}
+                  <div className="h-[3px]" style={{ backgroundColor: t.color }} />
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <span
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border"
-                        style={{ backgroundColor: `${t.color}14`, borderColor: `${t.color}45`, color: t.color }}
-                      >
-                        <TowerIcon name={t.icon} className="h-5 w-5" />
-                      </span>
+                      <FacultyCrest name={t.icon} color={t.color} />
                       {isMyFaculty ? (
                         <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
                           Your Faculty

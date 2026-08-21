@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Angular Momentum Conservation</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Angular Momentum Conservation</h1>
+  <div class="sub">L = Iω is conserved: I(r) = I₀ + 2mr². Pulling masses inward does work — K = L²/2I rises.</div>
+  <div class="ctl"><label>Arm radius r <b><span id="rV">1.20</span> m</b></label><input type="range" id="r" min="0.25" max="1.2" step="0.01" value="1.2"></div>
+  <div class="ctl"><label>Each mass m <b><span id="mV">2.0</span> kg</b></label><input type="range" id="m" min="0.5" max="5" step="0.1" value="2"></div>
+  <div class="ctl"><label>I₀ (body) <b><span id="i0V">3.0</span> kg·m²</b></label><input type="range" id="i0" min="1" max="8" step="0.1" value="3"></div>
+  <div class="ctl"><label>Initial ω <b><span id="w0V">2.0</span> rad/s</b></label><input type="range" id="w0" min="0.5" max="4" step="0.1" value="2"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={r:1.2,m:2,i0:3,w0:2};
+var S={th:0,L:null,rPrev:1.2,Wdone:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.r=clamp(parseFloat(document.getElementById('r').value)||1.2,0.25,1.2);
+  P.m=clamp(parseFloat(document.getElementById('m').value)||2,0.5,5);
+  P.i0=clamp(parseFloat(document.getElementById('i0').value)||3,1,8);
+  P.w0=clamp(parseFloat(document.getElementById('w0').value)||2,0.5,4);
+  document.getElementById('rV').textContent=P.r.toFixed(2);
+  document.getElementById('mV').textContent=P.m.toFixed(1);
+  document.getElementById('i0V').textContent=P.i0.toFixed(1);
+  document.getElementById('w0V').textContent=P.w0.toFixed(1);
+}
+['r','m','i0','w0'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function inertia(r){return P.i0+2*P.m*r*r;}
+function resetSim(){readUI();S.th=0;S.L=inertia(P.r)*P.w0;S.rPrev=P.r;S.Wdone=0;}
+
+function step(h){
+  readUI();
+  if(S.L===null)resetSim();
+  // conservation: L constant; work done by pulling = ΔK
+  var I=inertia(P.r),om=S.L/I;
+  S.th+=om*h;
+  if(S.th>Math.PI*2)S.th-=Math.PI*2;
+  var K=L2K();var Knew=S.L*S.L/(2*I);
+  S.Wdone+=(Knew-K>=0?Knew-K:0)*0; // computed directly below instead
+  S.Wdone=Math.max(S.Wdone,Knew-L2K0());
+  S.rPrev=P.r;
+}
+function L2K(){return S.L*S.L/(2*inertia(P.r));}
+function L2K0(){return S.L*S.L/(2*inertia(1.2));}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cx=W/2,cy=H/2+10,SCL=150;
+  // skater body
+  ctx.fillStyle='#e2e8f0';
+  ctx.beginPath();ctx.arc(cx,cy-34,13,0,Math.PI*2);ctx.fill();
+  ctx.fillRect(cx-7,cy-22,14,40);
+  // arms with masses
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(cx,cy-10);ctx.lineTo(cx-P.r*SCL,cy-10);ctx.moveTo(cx,cy-10);ctx.lineTo(cx+P.r*SCL,cy-10);ctx.stroke();
+  ctx.fillStyle='#38bdf8';
+  ctx.beginPath();ctx.arc(cx-P.r*SCL,cy-10,9,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(cx+P.r*SCL,cy-10,9,0,Math.PI*2);ctx.fill();
+  // rotation marker
+  ctx.save();ctx.translate(cx,cy+30);ctx.rotate(S.th);
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-16,0);ctx.lineTo(16,0);ctx.stroke();
+  ctx.restore();
+  // motion blur ring
+  var om=S.L/inertia(P.r);
+  ctx.strokeStyle='rgba(56,189,248,'+Math.min(0.5,om/8)+')';
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(cx,cy,P.r*SCL+18,0,Math.PI*2);ctx.stroke();
+
+  var I=inertia(P.r),K=L2K(),Kmax=S.L*S.L/(2*(P.i0+2*P.m*0.25*0.25));
+  document.getElementById('out').textContent=
+    'L (conserved) = '+S.L.toFixed(2)+' kg·m²/s\n'+
+    'I(r)          = '+I.toFixed(2)+' kg·m²\n'+
+    'ω             = '+om.toFixed(2)+' rad/s ('+(om*60/(2*Math.PI)).toFixed(1)+' rpm)\n'+
+    'K now         = '+K.toFixed(1)+' J\n'+
+    'K at r_max    = '+(S.L*S.L/(2*inertia(1.2))).toFixed(1)+' J\n'+
+    'work pulled in= '+(K-S.L*S.L/(2*inertia(1.2))).toFixed(1)+' J\n'+
+    'K possible max= '+Kmax.toFixed(1)+' J';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

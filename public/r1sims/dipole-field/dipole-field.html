@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Electric Dipole Field</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Electric Dipole</h1>
+  <div class="sub">Far field falls as E ≈ kp/r³ (faster than a single charge's 1/r²). Move the probe to sample E and V.</div>
+  <div class="ctl"><label>Charge q <b><span id="qV">2</span> nC</b></label><input type="range" id="q" min="1" max="8" step="1" value="2"></div>
+  <div class="ctl"><label>Separation d <b><span id="dV">120</span> px</b></label><input type="range" id="d" min="40" max="220" step="5" value="120"></div>
+  <div class="row"><button class="sec" id="rst">Reset probe</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var KE=8.988e9;
+var P={q:2,d:120};
+var S={probe:null};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.q=clamp(parseFloat(document.getElementById('q').value)||2,1,8);
+  P.d=clamp(parseFloat(document.getElementById('d').value)||120,40,220);
+  document.getElementById('qV').textContent=P.q.toFixed(0);
+  document.getElementById('dV').textContent=P.d.toFixed(0);
+}
+['q','d'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.probe=null;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+// drag support
+canvas.addEventListener('pointerdown',function(e){var r=canvas.getBoundingClientRect();S.probe=[(e.clientX-r.left),(e.clientY-r.top)];});
+canvas.addEventListener('pointermove',function(e){if(S.probe){var r=canvas.getBoundingClientRect();S.probe=[(e.clientX-r.left),(e.clientY-r.top)];}});
+canvas.addEventListener('pointerup',function(){});
+
+function fieldAt(px,py,cx,cy,cx2,cy2){
+  var out=[0,0],pot=0;
+  [[cx,cy,P.q],[cx2,cy2,-P.q]].forEach(function(src){
+    var dx=px-src[0],dy=py-src[1],d2=Math.max(dx*dx+dy*dy,64),d=Math.sqrt(d2);
+    var mag=P.q*KE*4e-16/d2;
+    out[0]+=dx/d*mag*(src[2]>0?1:-1);
+    out[1]+=dy/d*mag*(src[2]>0?1:-1);
+    pot+=src[2]*KE*4e-7/d;
+  });
+  return {E:out,V:pot};
+}
+
+function step(h){readUI();}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2;
+  var qx=cx-P.d/2,qx2=cx+P.d/2;
+
+  // field-line fan from + to −
+  ctx.strokeStyle='rgba(148,163,184,.5)';ctx.lineWidth=1.1;
+  for(var i=0;i<14;i++){
+    var a=(i/13)*Math.PI-Math.PI/2;
+    ctx.beginPath();
+    for(var t=0;t<60;t++){
+      var px=qx+t*6*Math.cos(a),py=cy+t*6*Math.sin(a);
+      if(t===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      // bend toward negative charge
+      var dx=qx2-px,dy=cy-py,dd=Math.hypot(dx,dy)||1;
+      a+= (Math.atan2(dy,dx)-a)*0.06;
+    }
+    ctx.stroke();
+  }
+  // charges
+  ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(qx,cy,11,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#3b82f6';ctx.beginPath();ctx.arc(qx2,cy,11,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='700 12px system-ui';
+  ctx.fillText('+',qx-4,cy+4);ctx.fillText('−',qx2-4,cy+4);
+
+  // dipole axis
+  ctx.strokeStyle='#475569';ctx.setLineDash([3,4]);
+  ctx.beginPath();ctx.moveTo(qx-24,cy);ctx.lineTo(qx2+24,cy);ctx.stroke();ctx.setLineDash([]);
+
+  // probe
+  var res=null;
+  if(S.probe){
+    res=fieldAt(S.probe[0],S.probe[1],qx,cy,qx2,cy);
+    ctx.strokeStyle='#34d399';ctx.lineWidth=2;
+    var mag=Math.hypot(res.E[0],res.E[1]);
+    var L=Math.min(70,mag*22);
+    ctx.beginPath();ctx.moveTo(S.probe[0],S.probe[1]);
+    ctx.lineTo(S.probe[0]+res.E[0]/mag*L,S.probe[1]+res.E[1]/mag*L);ctx.stroke();
+    ctx.fillStyle='#34d399';ctx.beginPath();ctx.arc(S.probe[0],S.probe[1],4,0,Math.PI*2);ctx.fill();
+  }
+
+  document.getElementById('out').textContent=
+    'p = q·d        = '+(P.q*P.d).toFixed(0)+' nC·px\n'+
+    (res?
+     'E at probe     = '+Math.hypot(res.E[0],res.E[1]).toFixed(2)+' (arb.)\n'+
+     'V at probe     = '+(res.V*1000).toFixed(2)+' mV (arb.)\n'+
+     'r from centre  = '+(Math.hypot(S.probe[0]-cx,S.probe[1]-cy)).toFixed(0)+' px'
+     :'drag anywhere to probe E and V')+'\n'+
+    'far field      : E ∝ 1/r³ along axis';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Length Contraction</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Length Contraction</h1>
+  <div class="sub">Moving rods shrink along motion only: L = L₀/γ. The garage-and-ladder paradox resolves with relativity of simultaneity.</div>
+  <div class="ctl"><label>Speed v/c (β) <b><span id="bV">0.60</span></b></label><input type="range" id="b" min="0" max="0.99" step="0.01" value="0.6"></div>
+  <div class="ctl"><label>Proper length L₀ <b><span id="l0V">120</span> px</b></label><input type="range" id="l0" min="60" max="220" step="5" value="120"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={beta:0.6,L0:120};
+var S={x:-200};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function gamma(b){return 1/Math.sqrt(1-b*b);}
+
+function readUI(){
+  P.beta=clamp(parseFloat(document.getElementById('b').value)||0.6,0,0.99);
+  P.L0=clamp(parseFloat(document.getElementById('l0').value)||120,60,220);
+  document.getElementById('bV').textContent=P.beta.toFixed(2);
+  document.getElementById('l0V').textContent=P.L0.toFixed(0);
+}
+['b','l0'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.x=-P.L0-40;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+var V=140;
+function step(h){
+  readUI();
+  S.x+=P.beta*V*h;
+  if(S.x>W+40)S.x=-P.L0-40;
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var g=gamma(P.beta),Lc=P.L0/g;
+  // rest rod (top)
+  var y1=H/2-70;
+  ctx.fillStyle='rgba(52,211,153,.25)';ctx.fillRect(W/2-P.L0/2,y1-16,P.L0,32);
+  ctx.strokeStyle='#34d399';ctx.lineWidth=2.4;ctx.strokeRect(W/2-P.L0/2,y1-16,P.L0,32);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('rod at rest: L₀ = '+P.L0.toFixed(0)+' px',W/2-58,y1-26);
+  // moving rod (bottom)
+  var y2=H/2+56;
+  ctx.fillStyle='rgba(56,189,248,.25)';ctx.fillRect(S.x-Lc/2,y2-16,Lc,32);
+  ctx.strokeStyle='#38bdf8';ctx.strokeRect(S.x-Lc/2,y2-16,Lc,32);
+  ctx.fillText('moving rod: L = L₀/γ = '+Lc.toFixed(1)+' px',S.x-64,y2-26);
+
+  // L(β) curve
+  var gx=64,gy=H-56,gw=W-110,gh=80;
+  ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  function PX(bb){return gx+gw*bb;}function PY(L){return gy-gh*(L/P.L0);}
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(var i=0;i<=gw;i++){var bb=i/gw,p=[PX(bb),PY(P.L0/Math.sqrt(1-bb*bb))];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+  ctx.stroke();
+  ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(PX(P.beta),PY(Lc),5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  ctx.fillText('β →',gx+gw-24,gy+14);ctx.fillText('L/L₀',gx-24,gy-gh+4);
+
+  document.getElementById('out').textContent=
+    'γ            = '+g.toFixed(3)+'\n'+
+    'contracted L = '+Lc.toFixed(1)+' px ('+(100/g).toFixed(1)+'% of L₀)\n'+
+    'transverse   : unchanged\n'+
+    'at β = 0.99  : L = 14% of L₀\n'+
+    'paradox note : both rods fit the garage in their own frames!';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

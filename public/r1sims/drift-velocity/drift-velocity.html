@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Drift Velocity</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Drift Velocity</h1>
+  <div class="sub">I = n q A v_d. Electrons random-walk at ~10⁶ m/s but drift at mm/s — the signal is fast, the electrons are not.</div>
+  <div class="ctl"><label>Current I <b><span id="iV">1.0</span> A</b></label><input type="range" id="i" min="0.1" max="10" step="0.1" value="1"></div>
+  <div class="ctl"><label>Wire radius r <b><span id="rV">0.5</span> mm</b></label><input type="range" id="r" min="0.1" max="2" step="0.05" value="0.5"></div>
+  <div class="ctl"><label>n (×10²⁸ m⁻³) <b><span id="nV">8.5</span></b></label><input type="range" id="n" min="1" max="20" step="0.1" value="8.5"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var QE=1.602e-19;
+var P={I:1,r:0.0005,n:8.5e28};
+var S={dots:[],t:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.I=clamp(parseFloat(document.getElementById('i').value)||1,0.1,10);
+  P.r=clamp(parseFloat(document.getElementById('r').value)||0.5,0.1,2)/1000;
+  P.n=clamp(parseFloat(document.getElementById('n').value)||8.5,1,20)*1e28;
+  document.getElementById('iV').textContent=P.I.toFixed(1);
+  document.getElementById('rV').textContent=(P.r*1000).toFixed(2);
+  document.getElementById('nV').textContent=(P.n/1e28).toFixed(1);
+}
+['i','r','n'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function vd(){return P.I/(P.n*QE*Math.PI*P.r*P.r);}
+
+function resetSim(){
+  S.dots=[];
+  for(var i=0;i<220;i++)S.dots.push({x:Math.random()*W,y:Math.random()*(H-120)+60,ph:Math.random()*6.28});
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  S.t+=h;
+  var v=vd(),SCL=90000; // exaggerate drift for visibility
+  for(var i=0;i<S.dots.length;i++){
+    var d=S.dots[i];
+    d.ph+=h*40;
+    d.x+=v*SCL*h;
+    if(d.x>W+4)d.x-=W+8;
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  // wire
+  ctx.fillStyle='rgba(148,163,184,.08)';
+  ctx.fillRect(0,H/2-70,W,140);
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,H/2-70);ctx.lineTo(W,H/2-70);ctx.moveTo(0,H/2+70);ctx.lineTo(W,H/2+70);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='11px system-ui';
+  ctx.fillText('electron flow ←      conventional current →',W/2-130,H/2-84);
+
+  // electrons jittering with slow drift to the LEFT (electron direction)
+  ctx.fillStyle='#38bdf8';
+  for(var i=0;i<S.dots.length;i++){
+    var d=S.dots[i];
+    var jx=Math.sin(d.ph)*7,jy=Math.cos(d.ph*1.3)*7;
+    ctx.fillRect(d.x+jx,d.y+jy,2.6,2.6);
+  }
+
+  var v=vd();
+  document.getElementById('out').textContent=
+    'A = πr²        = '+(Math.PI*P.r*P.r*1e6).toFixed(3)+' mm²\n'+
+    'drift speed v_d= '+(v>=1?v.toFixed(2):(v*1000).toFixed(3)+' m')+' '+(v>=1?'m/s':'mm/s')+'\n'+
+    'at 1 A in Cu   ≈ 0.02 mm/s\n'+
+    'thermal speed  ≈ 1.6 × 10⁶ m/s\n'+
+    'ratio          ≈ 1 : 10¹¹\n'+
+    'charge passing = '+(P.I*S.t).toFixed(2)+' C so far';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

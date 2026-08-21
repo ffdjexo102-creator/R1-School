@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Fission Chain Reaction</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Chain Reaction (mean-field)</h1>
+  <div class="sub">Each fission → ν neutrons, k = ν·p·f. N(t) grows like e^{(k−1)t/τ}: k&lt;1 subcritical, k&gt;1 runaway.</div>
+  <div class="ctl"><label>Neutrons per fission ν <b><span id="nuV">2.5</span></b></label><input type="range" id="nu" min="2" max="3" step="0.05" value="2.5"></div>
+  <div class="ctl"><label>Fission prob p <b><span id="pV">0.50</span></b></label><input type="range" id="p" min="0.05" max="0.9" step="0.01" value="0.5"></div>
+  <div class="ctl"><label>Escape factor f <b><span id="fV">0.80</span></b></label><input type="range" id="f" min="0.1" max="1" step="0.01" value="0.8"></div>
+  <div class="row"><button id="fire">Fire neutron</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={nu:2.5,p:0.5,f:0.8};
+var S={N:0,t:0,hist:[],flashes:[],gen:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.nu=clamp(parseFloat(document.getElementById('nu').value)||2.5,2,3);
+  P.p=clamp(parseFloat(document.getElementById('p').value)||0.5,0.05,0.9);
+  P.f=clamp(parseFloat(document.getElementById('f').value)||0.8,0.1,1);
+  document.getElementById('nuV').textContent=P.nu.toFixed(2);
+  document.getElementById('pV').textContent=P.p.toFixed(2);
+  document.getElementById('fV').textContent=P.f.toFixed(2);
+}
+['nu','p','f'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function k(){return P.nu*P.p*P.f;}
+
+document.getElementById('fire').addEventListener('click',function(){if(S.N===0){S.N=1;S.gen=0;}});
+function resetSim(){S.N=0;S.t=0;S.hist=[];S.flashes=[];S.gen=0;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+var TAU=0.35;
+function step(h){
+  readUI();
+  if(S.N<=0)return;
+  S.t+=h;
+  // deterministic mean-field growth dN/dt=(k−1)N/τ
+  var kk=k();
+  S.N*=Math.exp((kk-1)*h/TAU);
+  if(S.N>1e9)S.N=1e9;
+  S.gen+=h/TAU;
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1][0]>0.06){S.hist.push([S.t,S.N]);if(S.hist.length>900)S.hist.shift();}
+  // visual flashes scale with log N
+  if(Math.random()<Math.min(0.5,S.N/400))S.flashes.push({x:60+Math.random()*(W-120),y:70+Math.random()*(H-190),a:1});
+  for(var i=S.flashes.length-1;i>=0;i--){S.flashes[i].a-=h*1.6;if(S.flashes[i].a<=0)S.flashes.splice(i,1);}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  // lattice of nuclei
+  ctx.fillStyle='rgba(148,163,184,.25)';
+  for(var gx=60;gx<W-40;gx+=34){
+    for(var gy=70;gy<H-150;gy+=30){
+      ctx.beginPath();ctx.arc(gx,gy,3,0,Math.PI*2);ctx.fill();
+    }
+  }
+  // flashes
+  for(var i=0;i<S.flashes.length;i++){
+    var fl=S.flashes[i];
+    ctx.strokeStyle='rgba(248,113,113,'+fl.a.toFixed(2)+')';
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(fl.x,fl.y,10*(1-fl.a)+6,0,Math.PI*2);ctx.stroke();
+  }
+
+  // N(t) graph (log scale)
+  var gxx=64,gyy=H-56,gww=W-110,ghh=84;
+  ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(gxx,gyy);ctx.lineTo(gxx+gww,gyy);ctx.moveTo(gxx,gyy);ctx.lineTo(gxx,gyy-ghh);ctx.stroke();
+  if(S.hist.length>1){
+    var lMin=-1,lMax=Math.max(3,Math.log10(S.N)+0.2);
+    function PY(nv){var lg=nv>0?Math.log10(nv):-1;return gyy-ghh*Math.min(1,Math.max(0,(lg-lMin)/(lMax-lMin)));}
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;
+    ctx.beginPath();
+    for(i=0;i<S.hist.length;i++){var p=[gxx+gww*i/S.hist.length,PY(S.hist[i][1])];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+    ctx.stroke();
+  }
+
+  var kk=k(),crit=kk>1?'SUPERCRITICAL (runaway)':(kk<0.999?'SUBCRITICAL (dies out)':'CRITICAL (steady)');
+  document.getElementById('out').textContent=
+    'k = ν·p·f     = '+kk.toFixed(3)+'\n'+
+    'neutrons N    = '+(S.N>=1000?S.N.toExponential(2):S.N.toFixed(1))+'\n'+
+    'generations   = '+S.gen.toFixed(1)+'\n'+
+    'doubling time = '+(kk>1?(TAU*Math.LN2/(kk-1)).toFixed(2):'—')+' s\n'+
+    'regime        = '+crit+'\n'+
+    'reactor control aims for k = 1.000';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Lock, Sparkles, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Lock, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,6 +20,10 @@ export interface TowerExerciseView {
   options: string[] | null;
   hints: string[];
   source: 'ai' | 'builtin';
+  /** Academic identity from the faculty syllabus ladder. */
+  topic?: string | null;
+  learningObjective?: string | null;
+  questionType?: string | null;
 }
 
 export interface SubmitResult {
@@ -55,6 +59,15 @@ interface ExercisePanelProps {
   onProgressChange: () => void;
 }
 
+/** A pre-generated exercise waiting to be shown. Bounded to ONE item —
+ *  generated once per correct answer, never stockpiled. Stamped with the
+ *  server-derived floor it was created for so stale prefetches are dropped. */
+interface PrefetchedExercise {
+  exercise: TowerExerciseView;
+  floor: number;
+  difficulty: string;
+}
+
 export function ExercisePanel({ towerId, towerName, progress, onProgressChange }: ExercisePanelProps) {
   const floor = progress?.current_floor ?? 1;
   const difficulty = progress?.floor_difficulty ?? 'GUIDED';
@@ -71,12 +84,87 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
   const [result, setResult] = useState<SubmitResult | null>(null);
   const startedAt = useRef<number>(0);
 
+  // ── Prefetch (bounded: at most ONE stored AND at most ONE in flight) ─────
+  const prefetchRef = useRef<PrefetchedExercise | null>(null);
+  const prefetchInFlightRef = useRef<Promise<void> | null>(null);
+  const [prefetchReady, setPrefetchReady] = useState(false);
+
+  const clearPrefetch = () => {
+    prefetchRef.current = null;
+    setPrefetchReady(false);
+  };
+
+  // Drop the prefetched exercise when the authoritative floor moves past it.
+  useEffect(() => {
+    const pf = prefetchRef.current;
+    if (pf && progress && pf.floor !== progress.current_floor) {
+      clearPrefetch();
+    }
+  }, [progress?.current_floor]);
+
+  const startPrefetch = useCallback(() => {
+    // Bounded: never more than one stored or in flight — no duplicate
+    // generation requests, no stockpiling.
+    if (prefetchRef.current || prefetchInFlightRef.current) return;
+    prefetchInFlightRef.current = fetch('/api/tower/exercise', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ towerId }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = await res.json();
+        if (!body?.exercise) return;
+        prefetchRef.current = {
+          exercise: body.exercise,
+          floor: Number(body.progress?.current_floor ?? 0),
+          difficulty: String(body.progress?.floor_difficulty ?? ''),
+        };
+        setPrefetchReady(true);
+      })
+      .catch(() => {
+        /* prefetch is best-effort — silent */
+      })
+      .finally(() => {
+        prefetchInFlightRef.current = null;
+      });
+  }, [towerId]);
+
+  /** Resolves with a VALID prefetched exercise, or null. Waits for an
+   *  in-flight prefetch instead of firing a duplicate request, and discards
+   *  anything whose server-derived floor no longer matches the learner's
+   *  authoritative current floor. */
+  const takePrefetch = async (): Promise<PrefetchedExercise | null> => {
+    if (!prefetchRef.current && prefetchInFlightRef.current) {
+      const inFlight = prefetchInFlightRef.current;
+      prefetchInFlightRef.current = null;
+      await inFlight.catch(() => {});
+    }
+    const pf = prefetchRef.current;
+    clearPrefetch();
+    if (!pf) return null;
+    // Stale guard at serve time: the authoritative floor must still match.
+    if (progress && pf.floor !== progress.current_floor) return null;
+    return pf;
+  };
+
   const generate = async () => {
     setError(null);
     setResult(null);
     setHintsShown([]);
     setHintsUsed(0);
     setAnswer('');
+
+    // Prefetch hit (including an in-flight one we wait for): the next
+    // examination is already prepared — show it with no generation request.
+    const pf = await takePrefetch();
+    if (pf) {
+      setExercise(pf.exercise);
+      startedAt.current = Date.now();
+      onProgressChange(); // sync parent with the snapshot the server used
+      return;
+    }
+
     setExercise(null);
     setLoading(true);
     try {
@@ -134,12 +222,40 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
       }
       setResult(body.result);
       onProgressChange();
+      // Begin preparing the NEXT examination while the student reads the
+      // result — one bounded background request, no stockpiling.
+      if (body.result?.correct) startPrefetch();
     } catch {
       setError('Network error while submitting the answer.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ── Keyboard: A–D / 1–4 select an option, Enter submits ──────────────────
+  useEffect(() => {
+    if (!exercise?.options || result) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) return;
+      const key = e.key.toLowerCase();
+      let idx = -1;
+      if (/^[1-9]$/.test(key)) idx = Number(key) - 1;
+      else if (/^[a-d]$/.test(key)) idx = key.charCodeAt(0) - 97;
+      if (idx >= 0 && idx < exercise.options!.length) {
+        e.preventDefault();
+        setAnswer(choiceKeyId(idx));
+        return;
+      }
+      if (e.key === 'Enter' && answer && !submitting) {
+        e.preventDefault();
+        submit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercise, answer, submitting, result]);
 
   const scorePreview = exercise ? attemptScore(Date.now() - startedAt.current, hintsUsed) : 0;
 
@@ -193,13 +309,14 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             disabled={loading || submitting}
             className="w-full sm:w-auto"
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <Sparkles className="h-4 w-4 mr-2" />
-            )}
-            {exercise ? 'Generate new exercise' : 'Generate exercise'}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+            {exercise ? 'Generate new exercise' : prefetchReady ? 'Next exercise — ready' : 'Generate exercise'}
           </Button>
+          {prefetchReady && !exercise && (
+            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+              Your next examination has been prepared and is ready.
+            </p>
+          )}
           {floor >= 1000 && (
             <p className="text-xs text-rose-500 flex items-center gap-1.5">
               IMPOSSIBLE floors are archived permanently in the R1 IMPOSSIBLE Archive and can only be attempted at IMPOSSIBLE difficulty.
@@ -210,24 +327,53 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
 
       {error && (
         <Card>
-          <CardContent className="py-3 flex items-center gap-2 text-rose-500 text-sm">
+          <CardContent className="py-3 flex items-center gap-2 text-rose-500 text-sm" role="alert">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </CardContent>
         </Card>
       )}
 
-      {/* ── The exercise sheet ─────────────────────────────────────────────── */}
-      {exercise && (
+      {/* ── Preparing-examination state (calm, academic — no blank spinner) ── */}
+      {loading && (
+        <Card aria-live="polite">
+          <CardContent className="p-6 space-y-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
+              Preparing Examination
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
+              <dt className="text-slate-400">Faculty</dt>
+              <dd className="font-semibold text-slate-800 dark:text-slate-200">{towerName}</dd>
+              <dt className="text-slate-400">Floor</dt>
+              <dd className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{floor}</dd>
+              <dt className="text-slate-400">Difficulty</dt>
+              <dd className="font-semibold text-slate-800 dark:text-slate-200">{difficultyLabel(difficulty)}</dd>
+            </dl>
+            <div className="h-0.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full w-1/3 rounded-full bg-slate-400 dark:bg-slate-600 animate-preparing" />
+            </div>
+            <p className="text-xs text-slate-400">
+              The Faculty examiner is setting your paper. This usually takes a few seconds.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── The examination sheet ──────────────────────────────────────────── */}
+      {exercise && !loading && (
         <Card>
-          <CardContent className="p-5 space-y-4">
+          <CardContent className="p-5 space-y-4" aria-live="polite">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                 Challenge · Floor {exercise.floor} · {difficultyLabel(exercise.difficulty)}
               </p>
-              {exercise.source === 'ai' && (
-                <Badge variant="secondary" className="text-[10px] gap-1">
-                  <Sparkles className="h-2.5 w-2.5" /> AI-generated
+              {exercise.source === 'ai' ? (
+                <Badge variant="secondary" className="text-[10px]">
+                  Set by the Faculty examiner
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Foundation paper
                 </Badge>
               )}
             </div>
@@ -236,32 +382,42 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                 {exercise.title}
               </h3>
             )}
-            <p className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
+            {(exercise.topic || exercise.questionType) && (
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 border-l-2 border-slate-200 dark:border-slate-700 pl-3">
+                {exercise.topic && <span className="font-semibold">{exercise.topic}</span>}
+                {exercise.topic && exercise.questionType ? ' · ' : ''}
+                {exercise.questionType && <span className="capitalize">{exercise.questionType.replace(/-/g, ' ')}</span>}
+              </p>
+            )}
+            <p className="text-[17px] leading-8 text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words max-w-prose">
               {exercise.question}
             </p>
 
             {exercise.options ? (
-              <div className="space-y-2 pt-1">
+              <div className="space-y-2 pt-1" role="radiogroup" aria-label="Answer choices">
                 {exercise.options.map((opt, i) => {
                   const keyId = choiceKeyId(i);
+                  const selected = answer === keyId;
                   return (
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setAnswer(keyId)}
-                      aria-pressed={answer === keyId}
+                      role="radio"
+                      aria-checked={selected}
                       aria-label={`${String.fromCharCode(65 + i)}. ${opt}`}
+                      onClick={() => setAnswer(keyId)}
                       className={cn(
                         'w-full flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors',
-                        answer === keyId
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900',
+                        selected
                           ? 'border-primary bg-primary/10 text-primary'
                           : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600',
                       )}
                     >
                       <span
                         className={cn(
-                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold',
-                          answer === keyId
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold tabular-nums',
+                          selected
                             ? 'bg-primary text-white'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
                         )}
@@ -272,6 +428,9 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                     </button>
                   );
                 })}
+                <p className="text-[10px] text-slate-400 pt-0.5">
+                  Select with the mouse or press A–D / 1–4 · Enter submits.
+                </p>
               </div>
             ) : (
               <textarea
@@ -279,6 +438,7 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                 onChange={(e) => setAnswer(e.target.value)}
                 placeholder="Type your answer…"
                 rows={3}
+                aria-label="Your answer"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
             )}
@@ -320,7 +480,7 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
               : 'border-rose-300 dark:border-rose-800',
           )}
         >
-          <CardContent className="p-5 space-y-3">
+          <CardContent className="p-5 space-y-3" aria-live="polite">
             <div className="flex items-center gap-2">
               {result.correct ? (
                 <CheckCircle2 className="h-5 w-5 text-emerald-500" />

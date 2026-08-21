@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — RLC Resonance</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Series RLC Resonance</h1>
+  <div class="sub">Driven by v = V sin(ωt): |I| = V/√(R² + (ωL − 1/ωC)²). Peak at ω₀ = 1/√(LC), sharpness Q = ω₀L/R.</div>
+  <div class="ctl"><label>R <b><span id="rV">20</span> Ω</b></label><input type="range" id="r" min="2" max="200" step="1" value="20"></div>
+  <div class="ctl"><label>L <b><span id="lV">10</span> mH</b></label><input type="range" id="l" min="1" max="100" step="1" value="10"></div>
+  <div class="ctl"><label>C <b><span id="cV">100</span> nF</b></label><input type="range" id="c" min="10" max="1000" step="10" value="100"></div>
+  <div class="ctl"><label>Drive f <b><span id="fV">5.0</span> kHz</b></label><input type="range" id="f" min="0.2" max="30" step="0.1" value="5"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={R:20,L:0.01,C:100e-9,f:5000};
+var S={t:0,i:0,v:0,hist:[],phi:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.R=clamp(parseFloat(document.getElementById('r').value)||20,2,200);
+  P.L=clamp(parseFloat(document.getElementById('l').value)/1000||0.01,0.001,0.1);
+  P.C=clamp(parseFloat(document.getElementById('c').value)||100,10,1000)*1e-9;
+  P.f=clamp(parseFloat(document.getElementById('f').value)||5,0.2,30)*1000;
+  document.getElementById('rV').textContent=P.R.toFixed(0);
+  document.getElementById('lV').textContent=(P.L*1000).toFixed(0);
+  document.getElementById('cV').textContent=(P.C*1e9).toFixed(0);
+  document.getElementById('fV').textContent=(P.f/1000).toFixed(1);
+}
+['r','l','c','f'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.t=0;S.i=0;S.v=0;S.hist=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+// exact steady-state amplitude & phase
+function response(w){
+  var X=P.L*w-1/(w*P.C);
+  var Z=Math.hypot(P.R,X);
+  return {amp:5/Z,phase:-Math.atan2(X,P.R)};
+}
+
+function step(h){
+  readUI();
+  S.t+=h;
+  // integrate the ODE with sub-stepping for stability at high f
+  var w=2*Math.PI*P.f;
+  var sub=8,sdt=h/sub;
+  for(var k=0;k<sub;k++){
+    S.phi+=w*sdt;
+    var drive=5*Math.sin(S.phi);
+    // L dI/dt = v_drive − R I − q/C with q tracked as S.v
+    var di=(drive-P.R*S.i-S.v)/P.L;
+    S.v+=S.i*sdt;
+    S.i+=di*sdt;
+  }
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1][0]>1/(P.f*60)){S.hist.push([S.t,S.i]);if(S.hist.length>900)S.hist.shift();}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  // resonance curve
+  var w0=1/Math.sqrt(P.L*P.C),Q=w0*P.L/P.R;
+  var gx=64,gy=H-56,gw=W-110,gh=H-190;
+  var fMax=30000,fMin=100;
+  function PX(f){return gx+gw*(Math.log(f/fMin)/Math.log(fMax/fMin));}
+  var ampMax=5/P.R*(1+ (Q>50?50:Q));
+  function PY(a){return gy-gh*a/ampMax;}
+
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  [100,1000,5000,10000,30000].forEach(function(fv){ctx.fillText((fv/1000)+'k',PX(fv)-6,gy+16);});
+  ctx.fillText('|I| / A',gx+gw-40,gy+30);
+
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(var u=0;u<=gw;u++){
+    var f=fMin*Math.pow(fMax/fMin,u/gw);
+    var a=response(2*Math.PI*f).amp;
+    if(u===0)ctx.moveTo(PX(f),PY(a));else ctx.lineTo(PX(f),PY(a));
+  }
+  ctx.stroke();
+  // current operating point
+  var ampNow=response(2*Math.PI*P.f).amp;
+  ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(PX(P.f),PY(ampNow),6,0,Math.PI*2);ctx.fill();
+  // ω₀ marker
+  ctx.strokeStyle='rgba(245,158,11,.7)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(PX(w0/2/Math.PI),gy);ctx.lineTo(PX(w0/2/Math.PI),gy-gh);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#f59e0b';ctx.fillText('f₀',PX(w0/2/Math.PI)+4,gy-gh+12);
+
+  // live waveform inset
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.8;
+  ctx.beginPath();
+  for(u=0;u<S.hist.length;u++){
+    var p=[gx+gw*u/S.hist.length,gy-gh*0.35-Math.min(ampMax,S.hist[u][1]*3)*0];
+    p[1]=gy-gh*0.35-(S.hist[u][1]/Math.max(ampNow,1e-6))*gh*0.3;
+    if(u===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+
+  document.getElementById('out').textContent=
+    'f₀ = 1/(2π√LC) = '+(w0/2/Math.PI/1000).toFixed(2)+' kHz\n'+
+    'Q = ω₀L/R      = '+Q.toFixed(1)+'\n'+
+    'bandwidth      = '+(P.R/(2*Math.PI*P.L)/1000).toFixed(2)+' kHz\n'+
+    '|I| now        = '+ampNow.toFixed(3)+' A\n'+
+    '|I| at f₀      = '+(5/P.R).toFixed(3)+' A\n'+
+    'φ (I vs V)     = '+(response(2*Math.PI*P.f).phase*180/Math.PI).toFixed(1)+'°';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

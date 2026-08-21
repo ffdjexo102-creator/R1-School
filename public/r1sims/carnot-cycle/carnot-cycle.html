@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Carnot Cycle</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Carnot Cycle</h1>
+  <div class="sub">The ideal engine: two isotherms + two adiabats on a PV diagram. η = 1 − T_c/T_h — no engine beats it.</div>
+  <div class="ctl"><label>T_hot <b><span id="thV">600</span> K</b></label><input type="range" id="th" min="400" max="900" step="5" value="600"></div>
+  <div class="ctl"><label>T_cold <b><span id="tcV">300</span> K</b></label><input type="range" id="tc" min="200" max="380" step="5" value="300"></div>
+  <div class="chk"><input type="checkbox" id="rev"><span>Run backwards (refrigerator)</span></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var R=8.314,n=1,GAMMA=5/3;
+var P={Th:600,Tc:300,rev:false};
+var S={phase:0}; // 0..4 cycle phase
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.Th=clamp(parseFloat(document.getElementById('th').value)||600,400,900);
+  var tc=clamp(parseFloat(document.getElementById('tc').value)||300,200,380);
+  if(tc>P.Th-50)tc=P.Th-50;
+  P.Tc=tc;
+  P.rev=document.getElementById('rev').checked;
+  document.getElementById('thV').textContent=P.Th.toFixed(0);
+  document.getElementById('tcV').textContent=P.Tc.toFixed(0);
+}
+['th','tc'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+document.getElementById('rev').addEventListener('change',readUI);
+
+// state along cycle: V1 → V2 isothermal at Th; adiabat to Tc; isothermal back; adiabat home.
+var V1=0.02,V2=0.04;
+var V3=V2*Math.pow(P.Th/P.Tc,1/(GAMMA-1)); // after adiabatic expansion
+var V4=V1*Math.pow(P.Th/P.Tc,1/(GAMMA-1));
+function refreshVs(){V3=V2*Math.pow(P.Th/P.Tc,1/(GAMMA-1));V4=V1*Math.pow(P.Th/P.Tc,1/(GAMMA-1));}
+
+function stateAt(ph){
+  // returns {V,T} for phase ph in [0,4)
+  var f=ph%1;
+  if(ph<1)return {V:V1+(V2-V1)*f,T:P.Th};
+  if(ph<2){var V=V2*Math.pow(P.Th/P.Tc,f);return {V:V,T:P.Th*Math.pow(V2/V,GAMMA-1)};}
+  if(ph<3)return {V:V3-(V3-V4)*f,T:P.Tc};
+  var V2b=V4/Math.pow(P.Th/P.Tc,f);
+  return {V:V2b,T:P.Tc*Math.pow(V4/V2b,GAMMA-1)};
+}
+
+function step(h){
+  readUI();refreshVs();
+  S.phase=(S.phase+h*0.25)%4;
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var vmin=V1*0.85,vmax=Math.max(V3,V2)*1.08;
+  var pmin=1e3,pmax=n*R*P.Th/vmin*1.15;
+  function PX(v){return 90+((Math.log(v)-Math.log(vmin))/(Math.log(vmax)-Math.log(vmin)))*(W*0.52);}
+  function PY(p){return H-70-((p-pmin)/(pmax-pmin))*(H-150);}
+
+  // axes
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(90,H-70);ctx.lineTo(W*0.55,H-70);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(90,H-70);ctx.lineTo(90,40);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('V (log scale)',W*0.44,H-52);
+  ctx.save();ctx.translate(60,H*0.42);ctx.rotate(-Math.PI/2);ctx.fillText('P',0,0);ctx.restore();
+
+  // isotherm guides
+  [P.Th,P.Tc].forEach(function(T,col){
+    ctx.strokeStyle='rgba(148,163,184,.18)';ctx.beginPath();
+    for(var i=0;i<=80;i++){
+      var v=vmin*Math.pow(vmax/vmin,i/80);
+      var p=n*R*T/v;
+      if(i===0)ctx.moveTo(PX(v),PY(p));else ctx.lineTo(PX(v),PY(p));
+    }
+    ctx.stroke();
+  });
+
+  // cycle path
+  var dir=P.rev?-1:1;
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.5;ctx.beginPath();
+  for(var i2=0;i2<=240;i2++){
+    var ph=((i2/240)*4*dir+ (dir<0?4:0))%4;
+    var st=stateAt(ph);
+    var xx=PX(st.V),yy=PY(n*R*st.T/st.V);
+    if(i2===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+  }
+  ctx.closePath();ctx.stroke();
+
+  // current piston state
+  var stc=stateAt((P.rev?(4-S.phase):S.phase)%4);
+  var cxp=PX(stc.V),cyp=PY(n*R*stc.T/stc.V);
+  ctx.fillStyle='#fbbf24';
+  ctx.beginPath();ctx.arc(cxp,cyp,6,0,Math.PI*2);ctx.fill();
+
+  // piston animation
+  var px0=W*0.66,pw=W*0.26,py=H*0.35;
+  var frac=(stc.V-vmin)/(vmax-vmin);
+  var pistonX=px0+frac*pw*0.7;
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.strokeRect(px0,py,pw,110);
+  ctx.fillStyle='rgba(56,189,248,.25)';
+  ctx.fillRect(px0,py,pistonX-px0,110);
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillRect(pistonX,py-6,12,122);
+  ctx.fillStyle=P.Th>stc.T-1?'#ef4444':'#38bdf8';
+  ctx.fillRect(px0-14,stc.T>P.Th-1?py-14:py+112,28,14);
+
+  // energy bars
+  var Qh=n*R*P.Th*Math.log(V2/V1);
+  var Qc=n*R*P.Tc*Math.log(V3/V4);
+  var Wnet=Qh-Qc,eta=Wnet/Qh,cop=T_cold()/(P.Th-T_cold());
+  function T_cold(){return P.Tc;}
+  var bx=70,bw=W*0.5,by=H-46;
+  ctx.fillStyle='#ef4444';ctx.fillRect(bx,by,(Qh/(Qh))*bw,16);
+  ctx.fillStyle='#38bdf8';ctx.fillRect(bx,by,(Qc/Qh)*bw,16);
+  ctx.fillStyle='#22c55e';ctx.fillRect(bx+(Qc/Qh)*bw,by,(Wnet/Qh)*bw,16);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('Q_h = '+Qh.toFixed(0)+' J in   ·   Q_c = '+Qc.toFixed(0)+' J out   ·   W = '+Wnet.toFixed(0)+' J',bx,by-6);
+
+  document.getElementById('out').textContent=
+    'η = 1 − T_c/T_h = '+(eta*100).toFixed(1)+' %\n'+
+    'Carnot COP (as fridge) = T_c/(T_h−T_c) = '+cop.toFixed(2)+'\n'+
+    'state: V='+stc.V.toExponential(2)+' m³  T='+stc.T.toFixed(0)+' K\n'+
+    'P = '+(n*R*stc.T/stc.V/1000).toFixed(0)+' kPa\n'+
+    (P.rev?'running as refrigerator':'running as heat engine');
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false)step(dt);
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

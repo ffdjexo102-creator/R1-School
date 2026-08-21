@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Otto Cycle</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Otto Cycle (Air-Standard)</h1>
+  <div class="sub">1→2 adiabatic compression, 2→3 isochoic heat, 3→4 adiabatic power, 4→1 isochoic exhaust. η = 1 − r^(1−γ).</div>
+  <div class="ctl"><label>Compression ratio r <b><span id="rV">8</span>:1</b></label><input type="range" id="r" min="2" max="14" step="0.5" value="8"></div>
+  <div class="ctl"><label>γ = c_p/c_v <b><span id="gV">1.40</span></b></label><input type="range" id="g" min="1.2" max="1.7" step="0.01" value="1.4"></div>
+  <div class="ctl"><label>Heat added Q_in <b><span id="qV">800</span> J</b></label><input type="range" id="q" min="200" max="2000" step="20" value="800"></div>
+  <div class="row"><button id="run">Run cycle</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var R=8.314,N=0.01,T1=300;
+var P={r:8,g:1.4,qin:800};
+var S={u:0,running:false,trail:[],phaseNames:['compress','heat in','expand','exhaust']};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.r=clamp(parseFloat(document.getElementById('r').value)||8,2,14);
+  P.g=clamp(parseFloat(document.getElementById('g').value)||1.4,1.2,1.7);
+  P.qin=clamp(parseFloat(document.getElementById('q').value)||800,200,2000);
+  document.getElementById('rV').textContent=P.r.toFixed(1);
+  document.getElementById('gV').textContent=P.g.toFixed(2);
+  document.getElementById('qV').textContent=P.qin.toFixed(0);
+}
+['r','g','q'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+var Cv=function(){return R/(P.g-1);};
+function Vmin(){return 5e-4;} // m³
+function states(){
+  var T2=T1*Math.pow(P.r,P.g-1);
+  var T3=T2+P.qin/(N*Cv());
+  var T4=T3/Math.pow(P.r,P.g-1);
+  return {T1:T1,T2:T2,T3:T3,T4:T4,V1:Vmin()*P.r,V2:Vmin()};
+}
+// returns [V,T] for progress u∈[0,4): integer part = phase
+function stateAt(u){
+  var st=states();
+  var ph=Math.floor(u),f=u-ph;
+  if(ph===0){var V=st.V1*Math.pow(st.V2/st.V1,f);return [V,st.T1*Math.pow(st.V1/V,P.g-1)];}
+  if(ph===1)return [st.V2,st.T2+(st.T3-st.T2)*f];
+  if(ph===2){V=st.V2*Math.pow(st.V1/st.V2,f);return [V,st.T3*Math.pow(st.V2/V,P.g-1)];}
+  return [st.V1,st.T4+(st.T1-st.T4)*f];
+}
+
+document.getElementById('run').addEventListener('click',function(){S.running=true;if(S.u>=4){S.u=0;S.trail=[];}});
+function resetSim(){S.u=0;S.running=false;S.trail=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  if(!S.running)return;
+  S.u+=h*0.55;
+  var pt=stateAt(Math.min(S.u,3.9999));
+  S.trail.push(pt);
+  if(S.trail.length>2400)S.trail.shift();
+  if(S.u>=4){S.running=false;S.u=4;}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var st=states();
+  var pMax=N*R*st.T3/st.V2,pMin=N*R*st.T1/st.V1;
+  function PX(v){return 90+(v-st.V2)/(st.V1-st.V2)*(W-330);}
+  function PY(p){return H-70-(p-pMin)/(pMax-pMin)*(H-140);}
+
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(90,H-70);ctx.lineTo(W-240,H-70);ctx.moveTo(90,H-70);ctx.lineTo(90,50);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='11px system-ui';
+  ctx.fillText('V →',W-290,H-52);ctx.fillText('P ↑',96,44);
+
+  // full ideal cycle (ghost)
+  ctx.strokeStyle='rgba(148,163,184,.55)';ctx.lineWidth=1.5;
+  ctx.beginPath();
+  for(var u=0;u<=4;u+=0.01){
+    var pt=stateAt(u),p=N*R*pt[1]/pt[0];
+    if(u===0)ctx.moveTo(PX(pt[0]),PY(p));else ctx.lineTo(PX(pt[0]),PY(p));
+  }
+  ctx.closePath();ctx.stroke();
+
+  // traversed path
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.4;
+  ctx.beginPath();
+  for(u=0;u<S.trail.length;u++){
+    pt=S.trail[u];p=N*R*pt[1]/pt[0];
+    if(u===0)ctx.moveTo(PX(pt[0]),PY(p));else ctx.lineTo(PX(pt[0]),PY(p));
+  }
+  ctx.stroke();
+  // current point
+  if(S.trail.length){
+    pt=S.trail[S.trail.length-1];p=N*R*pt[1]/pt[0];
+    ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(PX(pt[0]),PY(p),5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#94a3b8';ctx.font='600 12px system-ui';
+    ctx.fillText(S.phaseNames[Math.min(3,Math.floor(S.u))],PX(pt[0])+10,PY(p)-10);
+  }
+
+  var eta=1-1/Math.pow(P.r,P.g-1);
+  var Wnet=N*Cv()*((st.T3-st.T4)-(st.T2-st.T1));
+  document.getElementById('out').textContent=
+    'η = 1 − r^(1−γ) = '+(eta*100).toFixed(1)+' %\n'+
+    'T₁→T₂→T₃→T₄   = '+st.T1.toFixed(0)+' → '+st.T2.toFixed(0)+' → '+st.T3.toFixed(0)+' → '+st.T4.toFixed(0)+' K\n'+
+    'W net          = '+Wnet.toFixed(0)+' J/cycle\n'+
+    'Q out          = '+(P.qin-Wnet).toFixed(0)+' J\n'+
+    'status         = '+(S.running?'running…':'idle');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

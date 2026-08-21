@@ -39,19 +39,17 @@ export function FloorTrack({ progress, color }: { progress: MyTowerProgress | nu
       </div>
 
       <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-        {/* Impossible spire — always visible, never reachable by skipping */}
-        <li className="flex items-center gap-3 px-4 py-2.5 bg-rose-500/[0.03]">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-rose-500/10 text-rose-500 text-[11px] font-black">
+        {/* The distant academic summit — restrained, never a game badge */}
+        <li className="flex items-center gap-3 px-4 py-2.5 bg-slate-50/60 dark:bg-slate-800/30">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-rose-300/60 dark:border-rose-900 text-rose-500 text-[11px] font-black">
             ∞
           </span>
-          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 tabular-nums">Floor 1000</span>
-          <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-semibold', difficultyClasses('IMPOSSIBLE'))}>
-            Impossible
-          </span>
+          <span className="text-sm font-medium text-slate-500 dark:text-slate-400 tabular-nums">Floor 1000</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">The Summit · Impossible</span>
           <span className="ml-auto text-[11px] text-slate-400 tabular-nums">{floorXpFor(1000)} XP</span>
         </li>
 
-        {/* Gap indicator between the spire and the visible window */}
+        {/* Gap indicator between the summit and the visible window */}
         {top < 999 && (
           <li className="flex items-center justify-center py-1 text-slate-300 dark:text-slate-700" aria-hidden>
             <Minus className="h-3 w-3" />
@@ -76,8 +74,8 @@ export function FloorTrack({ progress, color }: { progress: MyTowerProgress | nu
                 className={cn(
                   'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px]',
                   isCurrent && 'text-white font-bold',
-                  !isCurrent && isDone && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-                  isLocked && 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500',
+                  !isCurrent && isDone && 'text-emerald-600 dark:text-emerald-400',
+                  isLocked && 'bg-transparent border border-slate-200 dark:border-slate-700 text-slate-300 dark:text-slate-600',
                 )}
                 style={isCurrent ? { backgroundColor: color } : undefined}
               >
@@ -85,18 +83,22 @@ export function FloorTrack({ progress, color }: { progress: MyTowerProgress | nu
               </span>
               <span
                 className={cn(
-                  'text-sm font-semibold tabular-nums',
-                  isCurrent ? 'text-slate-900 dark:text-white' : isDone ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500',
+                  'text-sm tabular-nums',
+                  isCurrent ? 'font-bold text-slate-900 dark:text-white' : isDone ? 'font-medium text-slate-500 dark:text-slate-400' : 'text-slate-400 dark:text-slate-600',
                 )}
               >
                 Floor {f}
               </span>
-              <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-semibold', difficultyClasses(diff))}>
-                {difficultyLabel(diff)}
-              </span>
+              {isCurrent ? (
+                <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-semibold', difficultyClasses(diff))}>
+                  {difficultyLabel(diff)}
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-400 dark:text-slate-600">{difficultyLabel(diff)}</span>
+              )}
               <span className="ml-auto flex items-center gap-3 text-[11px] tabular-nums">
-                {isDone && <span className="text-emerald-600 dark:text-emerald-400 font-medium">Cleared</span>}
-                {isLocked && <span className="text-slate-400 dark:text-slate-500">Locked</span>}
+                {isDone && <span className="text-slate-400 dark:text-slate-500">Cleared</span>}
+                {isLocked && <span className="text-slate-300 dark:text-slate-600">Locked</span>}
                 {isCurrent && (
                   <span className="font-semibold" style={{ color }}>
                     Solve 5 to advance

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Ballistic Pendulum</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Ballistic Pendulum</h1>
+  <div class="sub">A bullet embeds in a block (momentum conservation), then the block swings up (energy conservation) — together they measure the bullet’s speed.</div>
+  <div class="ctl"><label>Bullet mass m <b><span id="mbV">20</span> g</b></label><input type="range" id="mb" min="5" max="80" step="1" value="20"></div>
+  <div class="ctl"><label>Bullet speed v <b><span id="vbV">300</span> m/s</b></label><input type="range" id="vb" min="50" max="800" step="10" value="300"></div>
+  <div class="ctl"><label>Block mass M <b><span id="mBV">2.0</span> kg</b></label><input type="range" id="mB" min="0.5" max="6" step="0.1" value="2"></div>
+  <div class="ctl"><label>Pendulum length L <b><span id="lV">1.00</span> m</b></label><input type="range" id="l" min="0.4" max="2" step="0.05" value="1"></div>
+  <div class="row"><button id="fire">Fire!</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81;
+var P={mb:0.02,vb:300,MB:2,L:1};
+var S={phase:'ready',bx:0,bth:0,w:0,t:0,hmax:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.mb=clamp(parseFloat(document.getElementById('mb').value)||20,5,80)/1000;
+  P.vb=clamp(parseFloat(document.getElementById('vb').value)||300,50,800);
+  P.MB=clamp(parseFloat(document.getElementById('mB').value)||2,0.5,6);
+  P.L=clamp(parseFloat(document.getElementById('l').value)||1,0.4,2);
+  document.getElementById('mbV').textContent=(P.mb*1000).toFixed(0);
+  document.getElementById('vbV').textContent=P.vb.toFixed(0);
+  document.getElementById('mBV').textContent=P.MB.toFixed(1);
+  document.getElementById('lV').textContent=P.L.toFixed(2);
+}
+['mb','vb','mB','l'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+// physics
+function vCombined(){return P.mb*P.vb/(P.mb+P.MB);}          // perfectly inelastic
+function hRise(){return Math.pow(vCombined(),2)/(2*G);}       // energy after impact
+function thetaMax(){return Math.acos(clamp(1-hRise()/P.L,-1,1));}
+
+function resetSim(){
+  readUI();
+  S.phase='ready';S.bx=-260;S.bth=0;S.w=0;S.t=0;S.hmax=0;
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('fire').addEventListener('click',function(){
+  if(S.phase!=='ready')return;
+  S.phase='flight';S.bx=-260;S.t=0;
+});
+
+function step(h){
+  if(S.phase==='flight'){
+    S.bx+=P.vb*h*2.2; // visual speed-up for the short barrel-to-block gap
+    if(S.bx>=-40){
+      S.phase='swing';
+      var vc=vCombined();
+      S.w=vc/P.L; // angular velocity right after impact
+      S.hmax=Math.pow(vc,2)/(2*G);
+    }
+  }else if(S.phase==='swing'){
+    // pendulum equation θ'' = -(g/L) sinθ (RK4)
+    function acc(th){return -(G/P.L)*Math.sin(th);}
+    var th=S.bth,w=S.w,fh=h;
+    var k1w=acc(th),            k1t=w;
+    var k2w=acc(th+k1t*fh/2),   k2t=w+k1w*fh/2;
+    var k3w=acc(th+k2t*fh/2),   k3t=w+k2w*fh/2;
+    var k4w=acc(th+k3t*fh),     k4t=w+k3w*fh;
+    S.bth+=fh/6*(k1t+2*k2t+2*k3t+k4t);
+    S.w +=fh/6*(k1w+2*k2w+2*k3w+k4w);
+    if(!isFinite(S.bth)){resetSim();return;}
+    S.t+=fh;
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var ppm=170;
+  var px=W*0.42,py=70; // pivot
+  var Lp=P.L*ppm;
+
+  // gun barrel
+  ctx.fillStyle='#334155';
+  ctx.fillRect(-60,H*0.46-9,120,18);
+
+  // pendulum
+  var th=(S.phase==='swing')?S.bth:0;
+  var bx=px+Lp*Math.sin(th),by=py+Lp*Math.cos(th);
+  ctx.strokeStyle='#cbd5e1';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(bx,by);ctx.stroke();
+  var bs=26+P.MB*5;
+  ctx.fillStyle='#38bdf8';
+  ctx.fillRect(bx-bs/2,by-bs/2,bs,bs);
+  ctx.strokeStyle='rgba(255,255,255,.3)';ctx.strokeRect(bx-bs/2,by-bs/2,bs,bs);
+
+  // bullet in flight
+  if(S.phase==='flight'){
+    ctx.fillStyle='#fbbf24';
+    ctx.beginPath();ctx.arc(S.bx,H*0.46,7,0,Math.PI*2);ctx.fill();
+  }
+  if(S.phase==='swing'&&S.t<0.15){
+    ctx.fillStyle='#fbbf24';
+    ctx.beginPath();ctx.arc(bx,by,5,0,Math.PI*2);ctx.fill();
+  }
+
+  // height marker of rise
+  if(S.phase==='swing'&&S.hmax>0){
+    var hy=py+Lp-S.hmax*ppm;
+    ctx.strokeStyle='rgba(34,197,94,.7)';ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(px+Lp+40,hy);ctx.lineTo(px+Lp+110,hy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(px+Lp+40,py+Lp);ctx.lineTo(px+Lp+110,py+Lp);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#22c55e';ctx.font='11px system-ui';
+    ctx.fillText('h = '+S.hmax.toFixed(3)+' m',px+Lp+44,(hy+py+Lp)/2);
+  }
+
+  // pivot mount
+  ctx.fillStyle='#334155';ctx.fillRect(px-30,py-14,60,14);
+
+  document.getElementById('out').textContent=
+    'step 1 — momentum:  v = m·v_b/(m+M)\n'+
+    '   v = '+(vCombined()).toFixed(2)+' m/s\n'+
+    'step 2 — energy:  h = v²/2g = '+hRise().toFixed(3)+' m\n'+
+    '   swing angle θmax = '+(thetaMax()*180/Math.PI).toFixed(1)+'°\n'+
+    'measured bullet speed:\n'+
+    '   v_b = (m+M)/m · √(2gh) = '+(P.vb).toFixed(0)+' m/s ✓\n'+
+    'energy lost in impact = '+(100*(1-P.mb/(P.mb+P.MB))).toFixed(1)+' %';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

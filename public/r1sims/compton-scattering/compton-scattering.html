@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Compton Scattering</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Compton Scattering</h1>
+  <div class="sub">A photon scatters off a free electron and comes back redder: Δλ = (h/mₑc)(1 − cos θ). Momentum is a vector — the electron must recoil.</div>
+  <div class="ctl"><label>Incident λ₀ <b><span id="lV">2.50</span> pm</b></label><input type="range" id="lam" min="0.5" max="20" step="0.05" value="2.5"></div>
+  <div class="ctl"><label>Scatter angle θ <b><span id="tV">90</span>°</b></label><input type="range" id="th" min="5" max="175" step="1" value="90"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var LAMBDA_C=2.42631023867e-12; // m
+var HC=1239.84e-9; // eV·m → use eV·pm: 1239.84 eV·nm = 1.23984e6 eV·pm
+var EVC_PM=1239841.984; // eV·pm
+var P={lam0:2.5,theta:90};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.lam0=clamp(parseFloat(document.getElementById('lam').value)||2.5,0.5,20);
+  P.theta=clamp(parseFloat(document.getElementById('th').value)||90,5,175);
+  document.getElementById('lV').textContent=P.lam0.toFixed(2);
+  document.getElementById('tV').textContent=P.theta.toFixed(0);
+}
+['lam','th'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function compute(){
+  var th=P.theta*Math.PI/180;
+  var dL=LAMBDA_C*1e12*(1-Math.cos(th)); // pm
+  var l1=P.lam0+dL;
+  var E0=EVC_PM/P.lam0,E1=EVC_PM/l1;
+  var KE=E0-E1;
+  // electron recoil angle from momentum conservation:
+  // cot φ = (1 + E0/mec²) tan(θ/2)
+  var mec2=511.0; // keV? no — 511 keV = 511000 eV; E in eV
+  var cot=(1+E0/511000)*Math.tan(th/2);
+  var phi=Math.atan2(1,cot); // radians
+  return {dL:dL,l1:l1,E0:E0,E1:E1,KE:KE,phi:phi};
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cx=W*0.40,cy=H*0.46;
+  var th=P.theta*Math.PI/180,c=compute();
+
+  // incident photon arrow (from left)
+  function arrow(x0,y0,x1,y1,color,w){
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=w||2.5;
+    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+    var ang=Math.atan2(y1-y0,x1-x0),hs=9;
+    ctx.beginPath();ctx.moveTo(x1,y1);
+    ctx.lineTo(x1-hs*Math.cos(ang-0.42),y1-hs*Math.sin(ang-0.42));
+    ctx.lineTo(x1-hs*Math.cos(ang+0.42),y1-hs*Math.sin(ang+0.42));
+    ctx.closePath();ctx.fill();
+  }
+  arrow(cx-250,cy,cx-14,cy,'#fbbf24',3);
+  ctx.fillStyle='#fbbf24';ctx.font='600 12px system-ui';
+  ctx.fillText('photon  λ₀ = '+P.lam0.toFixed(2)+' pm  ('+(c.E0/1000).toFixed(0)+' keV)',cx-250,cy-12);
+
+  // scattered photon
+  var len=210;
+  var sx=cx+len*Math.cos(th),sy=cy-len*Math.sin(th);
+  arrow(cx+14,cy,sx,sy,'#f97316',3);
+  ctx.fillStyle='#f97316';
+  ctx.fillText('scattered  λ′ = '+c.l1.toFixed(2)+' pm  ('+(c.E1/1000).toFixed(0)+' keV)',sx-60,sy-12);
+
+  // recoil electron
+  var el=150*(Math.min(c.KE,200)/200+0.25);
+  var ex=cx-el*Math.cos(c.phi),ey=cy+el*Math.sin(c.phi);
+  arrow(cx-14,cy+6,ex,ey,'#38bdf8',3);
+  ctx.fillStyle='#38bdf8';
+  ctx.fillText('recoil electron  KE = '+(c.KE/1000).toFixed(0)+' keV',ex-70,ey+22);
+
+  // electron at rest before collision
+  ctx.strokeStyle='rgba(56,189,248,.35)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(cx,cy,16,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='rgba(56,189,248,.7)';ctx.font='11px system-ui';
+  ctx.fillText('e⁻ at rest',cx-22,cy+34);
+
+  // angle arc
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(cx,cy,54,-th,0);ctx.stroke();
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillText('θ='+P.theta.toFixed(0)+'°',cx+58,cy-18);
+
+  document.getElementById('out').textContent=
+    'Δλ = λC(1−cosθ) = '+c.dL.toFixed(3)+' pm\n'+
+    'λ′ = '+c.l1.toFixed(3)+' pm\n'+
+    'E₀ = '+(c.E0/1000).toFixed(1)+' keV → E′ = '+(c.E1/1000).toFixed(1)+' keV\n'+
+    'electron KE = '+(c.KE/1000).toFixed(1)+' keV\n'+
+    'electron angle φ = '+(c.phi*180/Math.PI).toFixed(1)+'°\n'+
+    '(λC = h/mₑc = 2.426 pm)';
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){/* analytic — nothing to integrate */}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

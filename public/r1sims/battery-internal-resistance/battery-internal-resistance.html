@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Battery Internal Resistance</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button.sec{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Battery Internal Resistance</h1>
+  <div class="sub">A real battery is an EMF ε in series with resistance r. Load it and watch the terminal voltage sag: V = ε − Ir.</div>
+  <div class="ctl"><label>EMF ε <b><span id="eV">9.0</span> V</b></label><input type="range" id="e" min="1" max="12" step="0.1" value="9"></div>
+  <div class="ctl"><label>Internal r <b><span id="riV">0.50</span> Ω</b></label><input type="range" id="ri" min="0.05" max="5" step="0.05" value="0.5"></div>
+  <div class="ctl"><label>Load R <b><span id="rV">4.0</span> Ω</b></label><input type="range" id="r" min="0.2" max="20" step="0.1" value="4"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={emf:9,r:0.5,R:4};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.emf=clamp(parseFloat(document.getElementById('e').value)||9,1,12);
+  P.r=clamp(parseFloat(document.getElementById('ri').value)||0.5,0.05,5);
+  P.R=clamp(parseFloat(document.getElementById('r').value)||4,0.2,20);
+  document.getElementById('eV').textContent=P.emf.toFixed(1);
+  document.getElementById('riV').textContent=P.r.toFixed(2);
+  document.getElementById('rV').textContent=P.R.toFixed(1);
+}
+['e','ri','r'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+var S={t:0};
+function step(h){readUI();S.t+=h;}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var I=P.emf/(P.R+P.r);
+  var Vt=P.emf-I*P.r;
+
+  // circuit: battery(ε,r) on left, load R on right
+  var bx=W*0.34,by=H*0.40,s=120;
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(bx-s/2,by);ctx.lineTo(bx+s/2,by);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx-s/2,by+160);ctx.lineTo(bx+s/2,by+160);ctx.stroke();
+  // battery branch with internal r drawn inside
+  ctx.beginPath();ctx.moveTo(bx-s/2,by);ctx.lineTo(bx-s/2,by+45);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx-s/2,by+115);ctx.lineTo(bx-s/2,by+160);ctx.stroke();
+  // ε plates
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(bx-s/2-16,by+55);ctx.lineTo(bx-s/2+16,by+55);ctx.stroke();
+  ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(bx-s/2-7,by+68);ctx.lineTo(bx-s/2+7,by+68);ctx.stroke();
+  // internal resistor box
+  ctx.strokeStyle='#a78bfa';ctx.lineWidth=2;
+  ctx.strokeRect(bx-s/2-14,by+82,28,26);
+  ctx.lineWidth=2;
+  // load branch
+  ctx.beginPath();ctx.moveTo(bx+s/2,by);ctx.lineTo(bx+s/2,by+50);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+s/2,by+110);ctx.lineTo(bx+s/2,by+160);ctx.stroke();
+  ctx.strokeStyle='#38bdf8';
+  ctx.strokeRect(bx+s/2-16,by+50,32,60);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('ε = '+P.emf.toFixed(1)+' V',bx-s/2-70,by+62);
+  ctx.fillText('r = '+P.r.toFixed(2)+' Ω',bx-s/2-46,by+99);
+  ctx.fillText('R = '+P.R.toFixed(1)+' Ω',bx+s/2+24,by+84);
+  ctx.fillText('V_terminal',bx+s/2+24,by+40);
+
+  // terminal voltage bar vs EMF
+  var gx=W*0.56,gw=W*0.36,gy=90;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,150);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,150);
+  var hFull=120;
+  ctx.fillStyle='rgba(245,158,11,.35)';
+  ctx.fillRect(gx+20,gy+140-P.emf/12*hFull,60,P.emf/12*hFull);
+  ctx.fillStyle='rgba(56,189,248,.75)';
+  ctx.fillRect(gx+120,gy+140-Vt/12*hFull,60,Vt/12*hFull);
+  ctx.fillStyle='#f59e0b';ctx.font='11px system-ui';
+  ctx.fillText('ε',gx+44,gy+18);
+  ctx.fillStyle='#38bdf8';ctx.fillText('V',gx+144,gy+18);
+  ctx.fillStyle='#64748b';
+  ctx.fillText('lost inside: I·r = '+(I*P.r).toFixed(2)+' V',gx+20,gy+136);
+
+  // power split
+  var PR=I*I*P.R,Pr=I*I*P.r;
+  var gx2=gx,gy2=gy+180;
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('power split (P_R + P_r = εI)',gx2,gy2-10);
+  var tot=PR+Pr||1;
+  ctx.fillStyle='#38bdf8';ctx.fillRect(gx2,gy2,(PR/tot)*gw,22);
+  ctx.fillStyle='#a78bfa';ctx.fillRect(gx2+(PR/tot)*gw,gy2,(Pr/tot)*gw,22);
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillText('load '+((PR/tot)*100).toFixed(0)+'%',gx2+8,gy2+38);
+  ctx.fillStyle='#c4b5fd';
+  ctx.fillText('wasted inside '+((Pr/tot)*100).toFixed(0)+'%',gx2+gw-130,gy2+38);
+
+  document.getElementById('out').textContent=
+    'I      = '+I.toFixed(3)+' A\n'+
+    'V_term = ε − Ir = '+Vt.toFixed(3)+' V\n'+
+    'P_load = I²R = '+PR.toFixed(2)+' W\n'+
+    'P_int  = I²r = '+Pr.toFixed(2)+' W\n'+
+    'max power at R = r → '+(Math.abs(P.R-P.r)<0.25?'← you are near the peak!':'set R = r to see it');
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false)step(dt);
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Inclined Plane</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+button:active{transform:translateY(1px)}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Inclined Plane</h1>
+  <div class="sub">Newton’s second law on a slope with static &amp; kinetic friction.</div>
+  <div class="ctl"><label>Angle θ <b><span id="thV">25</span>°</b></label><input type="range" id="th" min="0" max="60" step="0.5" value="25"></div>
+  <div class="ctl"><label>Mass m <b><span id="mV">4.0</span> kg</b></label><input type="range" id="m" min="0.5" max="20" step="0.1" value="4"></div>
+  <div class="ctl"><label>μs (static) <b><span id="usV">0.50</span></b></label><input type="range" id="us" min="0" max="1.2" step="0.01" value="0.5"></div>
+  <div class="ctl"><label>μk (kinetic) <b><span id="ukV">0.35</span></b></label><input type="range" id="uk" min="0" max="1.2" step="0.01" value="0.35"></div>
+  <div class="chk"><input type="checkbox" id="fbd" checked><span for="fbd">Show free-body diagram</span></div>
+  <div class="row"><button id="release">Release block</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81;
+var P={th:25,m:4,us:0.5,uk:0.35,fbd:true};
+var S={s:0,v:0,t:0,mode:'rest',arrived:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function isFiniteN(x){return typeof x==='number'&&isFinite(x);}
+
+function readUI(){
+  P.th=clamp(parseFloat(document.getElementById('th').value)||0,0,60);
+  P.m=clamp(parseFloat(document.getElementById('m').value)||1,0.5,20);
+  P.us=clamp(parseFloat(document.getElementById('us').value)||0,0,1.2);
+  var uk=clamp(parseFloat(document.getElementById('uk').value)||0,0,1.2);
+  if(uk>P.us)uk=P.us; // kinetic friction never exceeds static here
+  P.uk=uk;
+  P.fbd=document.getElementById('fbd').checked;
+  document.getElementById('thV').textContent=P.th.toFixed(1);
+  document.getElementById('mV').textContent=P.m.toFixed(1);
+  document.getElementById('usV').textContent=P.us.toFixed(2);
+  document.getElementById('ukV').textContent=P.uk.toFixed(2);
+}
+['th','m','us','uk'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+document.getElementById('fbd').addEventListener('change',readUI);
+
+// ramp geometry in design space
+var BASE={x:120,y:420},LEN=560; // pixels along slope
+function slopeDir(){var a=P.th*Math.PI/180;return {x:Math.cos(a),y:-Math.sin(a)};}
+function blockPos(s){var d=slopeDir();return {x:BASE.x+d.x*s,y:BASE.y+d.y*s};}
+
+function resetSim(){S.s=0;S.v=0;S.t=0;S.mode='rest';S.arrived=false;}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('release').addEventListener('click',function(){S.mode='free';});
+
+function step(h){
+  readUI();
+  if(S.arrived)return;
+  var a=P.th*Math.PI/180;
+  var sin=Math.sin(a),cos=Math.cos(a);
+  var N=P.m*G*cos;
+  var fS=P.us*N,fK=P.uk*N;
+  var drive=P.m*G*sin;
+  var acc=0;
+  var eps=1e-4;
+  if(S.mode==='rest'){
+    if(drive>fS+eps){S.mode='free';}else{acc=0;}
+  }
+  if(S.mode==='free'){
+    if(S.v>eps){acc=(drive-fK)/P.m;}          // sliding down
+    else if(S.v<-eps){acc=(drive+fK)/P.m;}    // sliding up (friction opposes)
+    else{
+      if(Math.abs(drive)<=fS){S.v=0;acc=0;S.mode='rest';}
+      else acc=(drive-Math.sign(drive)*fK)/P.m;
+    }
+  }
+  if(!isFiniteN(acc))acc=0;
+  S.v+=acc*h;
+  if(S.mode==='rest')S.v=0;
+  S.s+=S.v*h;
+  S.t+=h;
+  if(S.s<0){S.s=0;if(S.v<0)S.v=0;}
+  var sMax=LEN-46;
+  if(S.s>=sMax){S.s=sMax;S.arrived=true;S.v=0;}
+}
+
+function arrow(x0,y0,dx,dy,color,label){
+  var L=Math.hypot(dx,dy);if(L<2)return;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+dx,y0+dy);ctx.stroke();
+  var ang=Math.atan2(dy,dx),hs=7;
+  ctx.beginPath();
+  ctx.moveTo(x0+dx,y0+dy);
+  ctx.lineTo(x0+dx-hs*Math.cos(ang-0.42),y0+dy-hs*Math.sin(ang-0.42));
+  ctx.lineTo(x0+dx-hs*Math.cos(ang+0.42),y0+dy-hs*Math.sin(ang+0.42));
+  ctx.closePath();ctx.fill();
+  ctx.font='600 11px system-ui';ctx.fillText(label,x0+dx+8*Math.sign(dx||1),y0+dy-6);
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+  var a=P.th*Math.PI/180,d=slopeDir(),top={x:BASE.x+d.x*LEN,y:BASE.y+d.y*LEN};
+
+  // ground + ramp
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(60,BASE.y+22);ctx.lineTo(780,BASE.y+22);ctx.stroke();
+  ctx.fillStyle='#111c33';
+  ctx.beginPath();ctx.moveTo(BASE.x,BASE.y);ctx.lineTo(top.x,top.y);ctx.lineTo(BASE.x+LEN, BASE.y);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#3b82f6';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(BASE.x,BASE.y);ctx.lineTo(top.x,top.y);ctx.stroke();
+
+  // angle arc + critical angle marker
+  ctx.strokeStyle='#64748b';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(BASE.x,BASE.y,52,-a,0);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('θ = '+P.th.toFixed(1)+'°',BASE.x+60,BASE.y-14);
+  var thc=Math.atan(P.us)*180/Math.PI;
+  ctx.fillStyle='#64748b';
+  ctx.fillText('θc = atan(μs) = '+thc.toFixed(1)+'°',BASE.x+60,BASE.y+4);
+
+  // block
+  var p=blockPos(S.s),size=26+P.m*0.9;
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-a);
+  ctx.fillStyle=S.mode==='rest'?'#f59e0b':'#fbbf24';
+  ctx.strokeStyle='#92400e';ctx.lineWidth=1.5;
+  ctx.fillRect(-size/2,-size,size,size);
+  ctx.strokeRect(-size/2,-size,size,size);
+  ctx.restore();
+
+  // free-body diagram
+  if(P.fbd){
+    var w=P.m*G,k=0.55; // px per N scaled
+    k=90/Math.max(w,40)*w/w*1.2; // fixed visual scale ~ proportional
+    k=2.2;
+    arrow(p.x,p.y-size/2,0,w*k,'#ef4444','W');
+    arrow(p.x,p.y-size/2,Math.sin(a)*N*k,-Math.cos(a)*N*k,'#38bdf8','N');
+    var fr=(S.mode==='rest')?(Math.min(drive,fS)/P.m):(P.uk*(S.v>0?1:(S.v<0?-1:0))*G*cos);
+    var frSign=(S.mode==='rest')?-1:(S.v>=0?-1:1); // friction acts up-slope when moving down
+    arrow(p.x,p.y-size/2,frSign*Math.abs(fr)*k*d.x,frSign*Math.abs(fr)*k*d.y,'#a78bfa','f');
+  }
+
+  // status
+  ctx.fillStyle='#e2e8f0';ctx.font='600 13px system-ui';
+  var msg=S.arrived?'Block reached the bottom':
+    (S.mode==='rest'?'Static equilibrium — gravity component ≤ μs·N':'Sliding — kinetic friction');
+  ctx.fillText(msg,60,60);
+
+  // readout panel text
+  var sinA=Math.sin(a),cosA=Math.cos(a);
+  var Nn=P.m*G*cosA,accNow=(S.mode==='rest')?0:(G*(sinA-P.uk*cosA*Math.sign(S.v||sinA)));
+  var out=document.getElementById('out');
+  out.textContent=
+    't     = '+S.t.toFixed(2)+' s\n'+
+    'v     = '+S.v.toFixed(2)+' m/s\n'+
+    'a     = '+(S.mode==='rest'?0:accNow).toFixed(2)+' m/s²\n'+
+    'N     = '+Nn.toFixed(1)+' N\n'+
+    'mg·sinθ = '+(P.m*G*sinA).toFixed(1)+' N\n'+
+    'f_k   = '+(P.uk*Nn).toFixed(1)+' N\n'+
+    's     = '+((S.s/(LEN-46))*(LEN/100)).toFixed(2)+' m';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

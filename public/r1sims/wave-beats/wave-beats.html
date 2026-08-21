@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Beats</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Wave Beats</h1>
+  <div class="sub">Two tones of slightly different frequency add to y = 2A cos(2πΔf·t/2)·sin(2πf̄t) — loudness pulses at the beat frequency.</div>
+  <div class="ctl"><label>Tone f₁ <b><span id="f1V">440</span> Hz</b></label><input type="range" id="f1" min="180" max="520" step="1" value="440"></div>
+  <div class="ctl"><label>Tone f₂ <b><span id="f2V">444</span> Hz</b></label><input type="range" id="f2" min="180" max="520" step="1" value="444"></div>
+  <div class="row"><button id="snd">Play tones</button><button class="sec" id="rst">Reset trace</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={f1:440,f2:444};
+var S={t:0,hist:[],audio:null,gain:null,playing:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.f1=clamp(parseFloat(document.getElementById('f1').value)||440,180,520);
+  P.f2=clamp(parseFloat(document.getElementById('f2').value)||440,180,520);
+  document.getElementById('f1V').textContent=P.f1.toFixed(0);
+  document.getElementById('f2V').textContent=P.f2.toFixed(0);
+  if(S.playing&&S.audio){
+    S.osc1.frequency.value=P.f1;
+    S.osc2.frequency.value=P.f2;
+  }
+}
+['f1','f2'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function stopAudio(){
+  if(S.gain){try{S.gain.gain.linearRampToValueAtTime(0,S.audio.currentTime+0.05);}catch(e){}
+    setTimeout(function(){try{S.osc1.stop();S.osc2.stop();}catch(e){}},120);}
+  S.playing=false;
+  document.getElementById('snd').textContent='Play tones';
+}
+function startAudio(){
+  if(!window.AudioContext&&!window.webkitAudioContext)return;
+  stopAudio();
+  var AC=window.AudioContext||window.webkitAudioContext;
+  S.audio=new AC();
+  S.osc1=S.audio.createOscillator();S.osc2=S.audio.createOscillator();
+  S.osc1.frequency.value=P.f1;S.osc2.frequency.value=P.f2;
+  S.gain=S.audio.createGain();S.gain.gain.value=0.06;
+  S.osc1.connect(S.gain);S.osc2.connect(S.gain);
+  S.gain.connect(S.audio.destination);
+  S.osc1.start();S.osc2.start();
+  S.playing=true;
+  document.getElementById('snd').textContent='Stop tones';
+}
+document.getElementById('snd').addEventListener('click',function(){S.playing?stopAudio():startAudio();});
+document.getElementById('rst').addEventListener('click',function(){S.hist=[];});
+
+function step(h){
+  readUI();
+  S.t+=h;
+  var y=Math.sin(2*Math.PI*P.f1*S.t)+Math.sin(2*Math.PI*P.f2*S.t);
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1].t>0.0005){
+    S.hist.push({t:S.t,y:y});
+    if(S.hist.length>2400)S.hist.shift();
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var gx=50,gy=60,gw=W-110,gh=H-140;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+
+  // axis
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(gx,gy+gh/2);ctx.lineTo(gx+gw,gy+gh/2);ctx.stroke();
+
+  if(S.hist.length>1){
+    var tEnd=S.hist[S.hist.length-1].t,tStart=tEnd-0.08;
+    function X(t){return gx+(t-tStart)/(tEnd-tStart)*gw;}
+    // envelope ±|2cos(2πΔf t/2)|
+    var df=Math.abs(P.f2-P.f1),fb=(P.f1+P.f2)/2;
+    ctx.strokeStyle='rgba(167,139,250,.85)';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    [1,-1].forEach(function(sgn){
+      ctx.beginPath();
+      for(var i=0;i<=200;i++){
+        var t=tStart+(tEnd-tStart)*i/200;
+        var env=Math.abs(2*Math.cos(Math.PI*df*t));
+        var yy=gy+gh/2-sgn*env*(gh/2-14);
+        if(i===0)ctx.moveTo(X(t),yy);else ctx.lineTo(X(t),yy);
+      }
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    // signal
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.5;ctx.beginPath();
+    for(var j=0;j<S.hist.length;j++){
+      var p=S.hist[j];if(p.t<tStart)continue;
+      var yy=gy+gh/2-(p.y/2)*(gh/2-14);
+      if(j===0||p.t===tStart)ctx.moveTo(X(p.t),yy);else ctx.lineTo(X(p.t),yy);
+    }
+    ctx.stroke();
+    ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+    ctx.fillText('pressure at your ear (last 80 ms)',gx+8,gy+16);
+    ctx.fillStyle='#a78bfa';
+    ctx.fillText('envelope ±|2cos(πΔf·t)|',gx+8,gy+32);
+
+    document.getElementById('out').textContent=
+      'f̄ (average) = '+fb.toFixed(1)+' Hz\n'+
+      'Δf = '+df.toFixed(1)+' Hz\n'+
+      'beat frequency = '+df.toFixed(1)+' beats/s\n'+
+      'beat period = '+(df>0?(1/df).toFixed(3)+' s':'∞ (identical tones)')+'\n'+
+      (df===0?'tones identical — no beating':'');
+  }
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

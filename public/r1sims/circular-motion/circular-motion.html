@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Circular Motion</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Circular Motion</h1>
+  <div class="sub">Uniform circular motion, centripetal force — and what happens when the string is cut.</div>
+  <div class="ctl"><label>Radius r <b><span id="rV">1.00</span> m</b></label><input type="range" id="r" min="0.3" max="2" step="0.01" value="1"></div>
+  <div class="ctl"><label>Speed v <b><span id="vV">2.0</span> m/s</b></label><input type="range" id="v" min="0.5" max="10" step="0.1" value="2"></div>
+  <div class="ctl"><label>Mass m <b><span id="mV">1.0</span> kg</b></label><input type="range" id="m" min="0.1" max="5" step="0.1" value="1"></div>
+  <div class="chk"><input type="checkbox" id="vec" checked><span>Show v and a vectors</span></div>
+  <div class="row"><button id="cut">Cut string</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81;
+var P={r:1,v:2,m:1,vec:true};
+var S={phi:0,t:0,cut:false,x:0,y:0,vx:0,vy:0,landed:false,trail:[]};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.r=clamp(parseFloat(document.getElementById('r').value)||1,0.3,2);
+  P.v=clamp(parseFloat(document.getElementById('v').value)||1,0.5,10);
+  P.m=clamp(parseFloat(document.getElementById('m').value)||1,0.1,5);
+  P.vec=document.getElementById('vec').checked;
+  document.getElementById('rV').textContent=P.r.toFixed(2);
+  document.getElementById('vV').textContent=P.v.toFixed(1);
+  document.getElementById('mV').textContent=P.m.toFixed(1);
+}
+['r','v','m'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+document.getElementById('vec').addEventListener('change',readUI);
+
+function resetSim(){S.phi=-Math.PI/2;S.t=0;S.cut=false;S.landed=false;S.trail=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('cut').addEventListener('click',function(){
+  if(S.cut)return;
+  var cx=W*0.38,cy=H*0.46,ppm=120;
+  var x=cx+P.r*ppm*Math.cos(S.phi),y=cy+P.r*ppm*Math.sin(S.phi);
+  S.cut=true;S.x=x;S.y=y;
+  S.vx=P.v*(-Math.sin(S.phi));
+  S.vy=P.v*(Math.cos(S.phi));
+});
+
+function step(h){
+  readUI();
+  S.t+=h;
+  if(!S.cut){S.phi+=(P.v/P.r)*h;if(S.phi>Math.PI*4)S.phi-=Math.PI*4;return;}
+  if(S.landed)return;
+  // projectile after release (design px ↔ metres via ppm)
+  var ppm=120;
+  S.x+=S.vx*ppm*h;
+  S.y+=S.vy*ppm*h;
+  S.vy+=G*h;
+  S.trail.push({x:S.x,y:S.y});
+  if(S.trail.length>600)S.trail.shift();
+  if(S.y>H-40)S.landed=true;
+}
+
+function arrow(x,y,dx,dy,color,label){
+  var L=Math.hypot(dx,dy);if(L<3)return;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+  var ang=Math.atan2(dy,dx),hs=7;
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);
+  ctx.lineTo(x+dx-hs*Math.cos(ang-0.42),y+dy-hs*Math.sin(ang-0.42));
+  ctx.lineTo(x+dx-hs*Math.cos(ang+0.42),y+dy-hs*Math.sin(ang+0.42));
+  ctx.closePath();ctx.fill();
+  ctx.font='600 11px system-ui';ctx.fillText(label,x+dx+8*(dx<0?-1:1),y+dy-6);
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cx=W*0.38,cy=H*0.46,ppm=120,Rpx=P.r*ppm;
+
+  // ground
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(40,H-40);ctx.lineTo(W-40,H-40);ctx.stroke();
+
+  if(!S.cut){
+    // circle path + spoke
+    ctx.strokeStyle='#1e3a5f';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(cx,cy,Rpx,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Rpx*Math.cos(S.phi),cy+Rpx*Math.sin(S.phi));ctx.stroke();
+    ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+    ctx.fillText('r = '+P.r.toFixed(2)+' m',cx-14,cy+16);
+    var px=cx+Rpx*Math.cos(S.phi),py=cy+Rpx*Math.sin(S.phi);
+    ctx.fillStyle='#fbbf24';
+    ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();
+    if(P.vec){
+      var tx=-Math.sin(S.phi),ty=Math.cos(S.phi);
+      arrow(px,py,tx*P.v*22,ty*P.v*22,'#34d399','v');
+      arrow(px,py,-Math.cos(S.phi)*(P.v*P.v/P.r)*14,-Math.sin(S.phi)*(P.v*P.v/P.r)*14,'#f472b6','a');
+    }
+  }else{
+    // released projectile
+    ctx.strokeStyle='#1e3a5f';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(cx,cy,Rpx,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#64748b';ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Rpx*Math.cos(S.phi),cy+Rpx*Math.sin(S.phi));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle='#475569';ctx.lineWidth=1.5;
+    for(var i=1;i<S.trail.length;i+=4){
+      ctx.beginPath();ctx.moveTo(S.trail[i-1].x,S.trail[i-1].y);ctx.lineTo(S.trail[i].x,S.trail[i].y);ctx.stroke();
+    }
+    ctx.fillStyle=S.landed?'#94a3b8':'#fbbf24';
+    ctx.beginPath();ctx.arc(S.x,Math.min(S.y,H-49),9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#94a3b8';ctx.font='12px system-ui';
+    ctx.fillText(S.landed?'Landed — it left along the tangent':'Free flight: no more centripetal force',60,50);
+  }
+
+  var ac=P.v*P.v/P.r,F=P.m*ac,T=2*Math.PI*P.r/P.v;
+  document.getElementById('out').textContent=
+    'T   = '+T.toFixed(3)+' s\n'+
+    'f   = '+(1/T).toFixed(3)+' Hz\n'+
+    'ω   = '+(P.v/P.r).toFixed(2)+' rad/s\n'+
+    'a_c = v²/r = '+ac.toFixed(2)+' m/s²\n'+
+    'F_c = ma_c = '+F.toFixed(2)+' N\n'+
+    (S.cut?'string cut at t — object moves tangentially':'');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

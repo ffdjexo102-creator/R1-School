@@ -13,14 +13,23 @@ import {
 } from './registry';
 
 const builtSimsDir = join(process.cwd(), 'public', 'phet', 'sims');
+const r1SimsDir = join(process.cwd(), 'public', 'r1sims');
 
 describe('simulation registry', () => {
   it('exposes every built simulation with a matching build artifact', () => {
-    const built = readdirSync(builtSimsDir).sort();
-    const registered = SIMULATIONS.map((s) => s.id).sort();
-    expect(registered).toEqual(built);
+    const phetBuilt = readdirSync(builtSimsDir).sort();
+    const r1Built = readdirSync(r1SimsDir).sort();
+    const registeredPhet = SIMULATIONS.filter((s) => s.origin !== 'r1')
+      .map((s) => s.id)
+      .sort();
+    const registeredR1 = SIMULATIONS.filter((s) => s.origin === 'r1')
+      .map((s) => s.id)
+      .sort();
+    expect(registeredPhet).toEqual(phetBuilt);
+    expect(registeredR1).toEqual(r1Built);
     for (const sim of SIMULATIONS) {
-      expect(readdirSync(join(builtSimsDir, sim.id))).toContain(sim.file);
+      const dir = sim.origin === 'r1' ? r1SimsDir : builtSimsDir;
+      expect(readdirSync(join(dir, sim.id))).toContain(sim.file);
     }
   });
 
@@ -47,7 +56,10 @@ describe('simulation registry', () => {
 
   it('searches across title, description, subjects and keywords', () => {
     expect(searchSimulations('')).toEqual(SIMULATIONS);
-    expect(searchSimulations('pendulum')).toEqual([getSimulationById('pendulum-lab')]);
+    expect(searchSimulations('pendulum')).toContain(getSimulationById('pendulum-lab'));
+    expect(searchSimulations('coupled pendulums')).toEqual([
+      getSimulationById('coupled-pendulums'),
+    ]);
     expect(searchSimulations('kinetic theory')).toContain(getSimulationById('gas-properties'));
     expect(searchSimulations('quantum double slit')).toContain(
       getSimulationById('quantum-wave-interference')

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Users, Shield, Activity, CheckCircle2, FolderOpen,
   ClipboardCheck, Loader2, AlertCircle, RotateCw, GraduationCap, Star,
-  XCircle, Send, Search, PartyPopper,
+  XCircle, Send, Search, PartyPopper, BookOpen, Flag, MessageSquare,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import UserManagement from '@/components/admin/UserManagement';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
 import { AdminTowerConsole } from '@/components/admin/AdminTowerConsole';
+import AdminCommunityModeration from '@/components/admin/AdminCommunityModeration';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -24,6 +25,10 @@ import {
   getAllProfiles, type ProjectRow, type ProjectStatus,
   type AdminUserWithRoles, type SocialProfile,
 } from '@/lib/supabase/social';
+import {
+  getTeacherCommunityStats, getOpenReportsCount,
+  type TeacherCommunityStats,
+} from '@/lib/community/api';
 
 const STATUS_VARIANT: Record<ProjectStatus, 'secondary' | 'warning' | 'ai' | 'success' | 'destructive'> = {
   draft: 'secondary',
@@ -53,6 +58,8 @@ export default function AdminDashboard() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [queue, setQueue] = useState<ProjectRow[]>([]);
   const [profiles, setProfiles] = useState<SocialProfile[]>([]);
+  const [communityStats, setCommunityStats] = useState<TeacherCommunityStats | null>(null);
+  const [openReports, setOpenReports] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -79,6 +86,13 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
+    // Community numbers are supplementary — never block the dashboard.
+    try {
+      setCommunityStats(await getTeacherCommunityStats());
+    } catch { /* honest empty state */ }
+    try {
+      setOpenReports(await getOpenReportsCount());
+    } catch { /* honest zero */ }
   }, []);
 
   useEffect(() => {
@@ -239,10 +253,14 @@ export default function AdminDashboard() {
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="projects">Projects</TabsTrigger>
             <TabsTrigger value="publications">Publication Requests {queue.length > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[9px] px-1.5 py-0.5 font-bold">{queue.length}</span>}</TabsTrigger>
+            <TabsTrigger value="community" className="gap-1.5">
+              <MessageSquare className="h-3 w-3" /> Community
+              {openReports > 0 && <span className="ml-1 rounded-full bg-red-500 text-white text-[9px] px-1.5 py-0.5 font-bold">{openReports}</span>}
+            </TabsTrigger>
             <TabsTrigger value="teachers">Teachers</TabsTrigger>
             <TabsTrigger value="students">Students</TabsTrigger>
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
-<TabsTrigger value="tower">Infinite Tower</TabsTrigger>
+            <TabsTrigger value="tower">Infinite Tower</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -264,13 +282,64 @@ export default function AdminDashboard() {
                 <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.pendingPublications}</p>
                 <p className="text-xs text-slate-500 font-medium">Pending publication requests</p>
               </Card>
-              <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
+              <Card className={communityStats && communityStats.questionsUnanswered > 0 ? 'p-5 space-y-1 border-amber-300/60' : 'p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800'}>
                 <CheckCircle2 className="h-5 w-5 text-emerald-500" />
                 <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.published}</p>
                 <p className="text-xs text-slate-500 font-medium">Published projects</p>
                 <p className="text-[11px] text-slate-400">{stats.evaluated} evaluated</p>
               </Card>
             </div>
+
+            {/* Needs attention — the two queues that actually require a decision */}
+            {(openReports > 0 || stats.pendingPublications > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {openReports > 0 && (
+                  <button type="button" onClick={() => setTab('community')} className="text-left rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30 p-4 flex items-center gap-3 hover:border-amber-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <Flag className="h-5 w-5 text-amber-600 shrink-0" aria-hidden />
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{openReports} report{openReports !== 1 ? 's' : ''} need attention</span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">Review reported posts and comments in Community.</span>
+                    </span>
+                  </button>
+                )}
+                {stats.pendingPublications > 0 && (
+                  <button type="button" onClick={() => setTab('publications')} className="text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 flex items-center gap-3 hover:border-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <ClipboardCheck className="h-5 w-5 text-amber-600 shrink-0" aria-hidden />
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{stats.pendingPublications} publication request{stats.pendingPublications !== 1 ? 's' : ''} waiting</span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">Approve or reject student publication requests.</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Community health */}
+            {communityStats && (
+              <Card className="dark:bg-slate-900 dark:border-slate-800">
+                <CardHeader>
+                  <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <MessageSquare className="h-4.5 w-4.5 text-primary" /> Academic Community
+                  </CardTitle>
+                  <CardDescription className="dark:text-slate-400">Live totals across all contributions.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+                  {[
+                    ['Contributions', communityStats.questionsTotal + communityStats.papersCount + communityStats.projectsCount + communityStats.discussionsCount + communityStats.tutorialsCount],
+                    ['Questions', communityStats.questionsTotal],
+                    ['Unanswered', communityStats.questionsUnanswered],
+                    ['Papers', communityStats.papersCount],
+                    ['Projects', communityStats.projectsCount],
+                    ['Active authors (7d)', communityStats.activeAuthors7d],
+                  ].map(([label, value]) => (
+                    <div key={String(label)} className="rounded-xl border border-slate-100 dark:border-slate-800 py-3 px-2">
+                      <p className="text-lg font-bold text-slate-900 dark:text-slate-100">{value as number}</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label as string}</p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               <Card className="lg:col-span-2 dark:bg-slate-900 dark:border-slate-800">
@@ -440,6 +509,11 @@ export default function AdminDashboard() {
                 );
               })
             )}
+          </TabsContent>
+
+          {/* ── Community moderation ─────────────────────────────────────── */}
+          <TabsContent value="community" className="space-y-6">
+            <AdminCommunityModeration />
           </TabsContent>
 
           {/* ── Teachers ──────────────────────────────────────────────────── */}

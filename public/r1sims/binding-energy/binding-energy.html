@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Binding Energy</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Binding Energy Curve</h1>
+  <div class="sub">Semi-empirical mass formula (Weizsäcker). Iron-56 sits at the peak — fusion below it, fission above it releases energy.</div>
+  <div class="ctl"><label>Mass number A <b><span id="aV">56</span></b></label><input type="range" id="a" min="2" max="238" step="1" value="56"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+// Weizsäcker coefficients (MeV)
+var AV=15.75,AS=17.8,AC=0.711,AA=23.7,AP=11.18;
+function stableZ(A){
+  return Math.round(A/(2+0.015*Math.pow(A,2/3)));
+}
+function BE(A,Z){
+  var be=AV*A-AS*Math.pow(A,2/3)-AC*Z*(Z-1)/Math.pow(A,1/3)-AA*Math.pow(A-2*Z,2)/A;
+  if(A%2===0&&Z%2===0)be+=AP/Math.sqrt(A);
+  else if(A%2===1)be-=0;
+  else be-=AP/Math.sqrt(A);
+  return Math.max(be,0);
+}
+function bePerA(A){return BE(A,stableZ(A))/A;}
+
+var P={A:56};
+document.getElementById('a').addEventListener('input',function(){
+  P.A=clamp(parseInt(this.value)||56,2,238);
+  document.getElementById('aV').textContent=P.A.toFixed(0);
+});
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var gx=70,gw=W-140,gy=50,gh=H*0.52;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+
+  // axes labels
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('BE/A (MeV per nucleon)',gx+8,gy+16);
+  ctx.fillText('A →',gx+gw-30,gy+gh-8);
+  [50,100,150,200].forEach(function(a){
+    var xx=gx+(a/240)*gw;
+    ctx.strokeStyle='rgba(148,163,184,.15)';
+    ctx.beginPath();ctx.moveTo(xx,gy+20);ctx.lineTo(xx,gy+gh);ctx.stroke();
+    ctx.fillText(String(a),xx-8,gy+gh+14);
+  });
+
+  // curve
+  var yMin=7,yMax=9.2;
+  function Y(v){return gy+gh-(v-yMin)/(yMax-yMin)*(gh-24)-6;}
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.5;ctx.beginPath();
+  for(var A=2;A<=238;A++){
+    var v=bePerA(A);
+    var xx=gx+(A/240)*gw,yy=Y(v);
+    if(A===2)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+  }
+  ctx.stroke();
+
+  // Fe-56 marker
+  var fe=bePerA(56);
+  ctx.fillStyle='#22c55e';
+  ctx.beginPath();ctx.arc(gx+56/240*gw,Y(fe),5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#22c55e';
+  ctx.fillText('Fe-56 peak ('+fe.toFixed(3)+')',gx+56/240*gw-40,Y(fe)+20);
+
+  // current nucleus
+  var cur=bePerA(P.A),cxx=gx+(P.A/240)*gw,cyy=Y(cur);
+  ctx.strokeStyle='rgba(251,191,36,.5)';
+  ctx.beginPath();ctx.moveTo(cxx,gy+gh);ctx.lineTo(cxx,cyy);ctx.stroke();
+  ctx.fillStyle='#fbbf24';
+  ctx.beginPath();ctx.arc(cxx,cyy,6,0,Math.PI*2);ctx.fill();
+
+  // region annotations
+  ctx.fillStyle='rgba(56,189,248,.85)';
+  ctx.fillText('← fusion gains energy',gx+16,gy+gh-14);
+  ctx.fillStyle='rgba(248,113,113,.9)';
+  ctx.fillText('fission gains energy →',gx+gw-160,gy+gh-14);
+
+  // nucleus bubble visual
+  var cx=W/2,cy=H*0.80,rN=Math.max(12,4.2*Math.pow(P.A,1/3));
+  var Z=stableZ(P.A);
+  for(var i=0;i<P.A;i++){
+    var an=i*2.39996,r=rN*Math.sqrt((i+0.5)/P.A);
+    var px=cx+r*Math.cos(an),py=cy+r*Math.sin(an);
+    ctx.fillStyle=i<Z?'#ef4444':'#38bdf8';
+    ctx.beginPath();ctx.arc(px,py,Math.max(2,rN/8),0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('Z = '+Z+' protons (red), N = '+(P.A-Z)+' neutrons (blue)',cx-110,cy+rN+24);
+
+  document.getElementById('out').textContent=
+    'nucleus A = '+P.A+', Z = '+Z+'\n'+
+    'total BE ≈ '+BE(P.A,Z).toFixed(1)+' MeV\n'+
+    'BE/A = '+cur.toFixed(3)+' MeV\n'+
+    (P.A<56?'lighter than iron — FUSION toward A=56 releases energy':
+     P.A>56?'heavier than iron — FISSION toward A≈120 releases energy':
+     'at the peak — most tightly bound');
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

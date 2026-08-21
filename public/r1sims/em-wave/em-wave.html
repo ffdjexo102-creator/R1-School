@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Electromagnetic Wave</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button.sec{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Electromagnetic Wave</h1>
+  <div class="sub">A plane EM wave travels at c with E ⊥ B ⊥ propagation. Rotate the polarization and watch both fields follow.</div>
+  <div class="ctl"><label>Wavelength λ <b><span id="lV">550</span> nm</b></label><input type="range" id="lam" min="200" max="1200" step="5" value="550"></div>
+  <div class="ctl"><label>Amplitude E₀ <b><span id="aV">60</span> V/m</b></label><input type="range" id="amp" min="10" max="120" step="1" value="60"></div>
+  <div class="ctl"><label>Polarization angle φ <b><span id="pV">90</span>°</b></label><input type="range" id="pol" min="0" max="180" step="1" value="90"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var C=299792458,HEV=1239.84; // m/s, eV·nm
+var P={lam:550,E0:60,pol:90};
+var S={t:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.lam=clamp(parseFloat(document.getElementById('lam').value)||550,200,1200);
+  P.E0=clamp(parseFloat(document.getElementById('amp').value)||60,10,120);
+  P.pol=clamp(parseFloat(document.getElementById('pol').value)||90,0,180);
+  document.getElementById('lV').textContent=P.lam.toFixed(0);
+  document.getElementById('aV').textContent=P.E0.toFixed(0);
+  document.getElementById('pV').textContent=P.pol.toFixed(0);
+}
+['lam','amp','pol'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function step(h){S.t+=h;}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cy=H*0.46,x0=70,x1=W-70;
+  // visual wavelength: map real λ to 80–260 px
+  var lamPx=80+(P.lam-200)/1000*180;
+  var k=2*Math.PI/lamPx;
+  var omega=k*(C/1e9)*1e-9; // phase speed = c (scaled units)
+  var phi=P.pol*Math.PI/180;
+
+  // propagation axis
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(x0,cy);ctx.lineTo(x1,cy);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='600 12px system-ui';
+  ctx.fillText('propagation →',x1-110,cy+22);
+
+  var nArrows=34;
+  for(var i=0;i<=nArrows;i++){
+    var x=x0+(x1-x0)*i/nArrows;
+    var phase=k*x-omega*S.t*40;
+    var s=Math.sin(phase);
+    // E component: vertical screen axis scaled by cosφ ; B: depth axis by sinφ
+    var Ev=P.E0*s*Math.cos(phi);
+    var Bv=P.E0/C*s*Math.sin(phi);
+    var depthOff=Bv*900; // pseudo-perspective offset for B
+    // E arrow (vertical, red-ish)
+    if(Math.abs(Ev)>1){
+      ctx.strokeStyle='rgba(244,114,182,.9)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(x,cy);ctx.lineTo(x,cy-Ev);ctx.stroke();
+      ctx.fillStyle='rgba(244,114,182,.9)';
+      ctx.beginPath();ctx.arc(x,cy-Ev,2.4,0,Math.PI*2);ctx.fill();
+    }
+    // B arrow (diagonal = into/out of page, blue-ish)
+    if(Math.abs(depthOff)>1){
+      ctx.strokeStyle='rgba(56,189,248,.85)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(x,cy);ctx.lineTo(x+depthOff*0.35,cy-depthOff*0.35);ctx.stroke();
+    }
+  }
+
+  // E envelope curve
+  ctx.strokeStyle='rgba(244,114,182,.35)';ctx.lineWidth=1.5;
+  [1,-1].forEach(function(sgn){
+    ctx.beginPath();
+    for(var xx=x0;xx<=x1;xx+=4){
+      var yy=cy-sgn*Math.abs(P.E0*Math.cos(phi))*Math.abs(Math.sin(k*(xx-x0)-omega*S.t*40));
+      if(xx===x0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke();
+  });
+
+  // legend
+  ctx.font='600 12px system-ui';
+  ctx.fillStyle='rgba(244,114,182,.95)';ctx.fillText('E field',70,50);
+  ctx.fillStyle='rgba(56,189,248,.95)';ctx.fillText('B field',140,50);
+  ctx.fillStyle='#94a3b8';
+  ctx.fillText('E ⊥ B ⊥ c   ·   c = E/B',220,50);
+
+  var f=C/(P.lam*1e-9),Eph=HEV/P.lam,B0=P.E0/C,I=0.5*C*8.854e-12*P.E0*P.E0;
+  document.getElementById('out').textContent=
+    'f = c/λ = '+(f/1e12).toFixed(2)+' THz\n'+
+    'T = '+(1/f*1e15).toFixed(2)+' fs\n'+
+    'B₀ = E₀/c = '+(B0*1e9).toFixed(2)+' nT\n'+
+    'photon energy = '+Eph.toFixed(2)+' eV\n'+
+    'intensity ≈ '+(I*1e3).toFixed(2)+' mW/m²\n'+
+    'polarization: linear at '+P.pol.toFixed(0)+'°';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

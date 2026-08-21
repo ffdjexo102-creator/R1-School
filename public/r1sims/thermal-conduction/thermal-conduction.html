@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Thermal Conduction</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Thermal Conduction</h1>
+  <div class="sub">Steady-state heat flow through a rod — Fourier’s law: Q/t = kAΔT/L.</div>
+  <div class="ctl"><label>Material (k)<select id="mat">
+    <option value="400" selected>Copper (400 W/mK)</option>
+    <option value="237">Aluminium (237)</option>
+    <option value="80">Iron (80)</option>
+    <option value="1">Glass (1)</option>
+    <option value="0.12">Wood (0.12)</option>
+  </select></label></div>
+  <div class="ctl"><label>Length L <b><span id="lV">0.40</span> m</b></label><input type="range" id="l" min="0.1" max="1" step="0.01" value="0.4"></div>
+  <div class="ctl"><label>Area A <b><span id="aV">5.0</span> cm²</b></label><input type="range" id="a" min="1" max="20" step="0.5" value="5"></div>
+  <div class="ctl"><label>T_hot <b><span id="thV">373</span> K</b></label><input type="range" id="th" min="300" max="450" step="1" value="373"></div>
+  <div class="ctl"><label>T_cold <b><span id="tcV">273</span> K</b></label><input type="range" id="tc" min="250" max="360" step="1" value="273"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={k:400,L:0.4,A:5e-4,Th:373,Tc:273};
+var S={t:0,flow:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.k=clamp(parseFloat(document.getElementById('mat').value)||400,0.05,500);
+  P.L=clamp(parseFloat(document.getElementById('l').value)||0.4,0.1,1);
+  P.A=clamp(parseFloat(document.getElementById('a').value)||5,1,20)*1e-4;
+  P.Th=clamp(parseFloat(document.getElementById('th').value)||373,300,450);
+  var tc=clamp(parseFloat(document.getElementById('tc').value)||273,250,360);
+  if(tc>P.Th-10)tc=P.Th-10;
+  P.Tc=tc;
+  document.getElementById('lV').textContent=P.L.toFixed(2);
+  document.getElementById('aV').textContent=(P.A*1e4).toFixed(1);
+  document.getElementById('thV').textContent=P.Th.toFixed(0);
+  document.getElementById('tcV').textContent=P.Tc.toFixed(0);
+}
+['mat','l','a','th','tc'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function rate(){return P.k*P.A*(P.Th-P.Tc)/P.L;}
+
+function step(h){readUI();S.t+=h;S.flow=rate();}
+
+function tempColor(T){
+  var f=clamp((T-250)/220,0,1);
+  var r=Math.round(40+215*f),g=Math.round(60+80*Math.sin(f*3.14)),b=Math.round(90+120*(1-f));
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var x0=110,x1=W-110,cy=H*0.42,hgt=54;
+  // rod with gradient
+  for(var x=x0;x<x1;x+=4){
+    var f=(x-x0)/(x1-x0);
+    ctx.fillStyle=tempColor(P.Th+(P.Tc-P.Th)*f);
+    ctx.fillRect(x,cy-hgt/2,4.5,hgt);
+  }
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+  ctx.strokeRect(x0,cy-hgt/2,x1-x0,hgt);
+
+  // reservoirs
+  ctx.fillStyle='rgba(239,68,68,.75)';
+  ctx.fillRect(x0-46,cy-hgt/2-14,46,hgt+28);
+  ctx.fillStyle='rgba(59,130,246,.75)';
+  ctx.fillRect(x1,cy-hgt/2-14,46,hgt+28);
+  ctx.fillStyle='#fff';ctx.font='600 12px system-ui';
+  ctx.fillText('T_hot',x0-42,cy-hgt/2-22);
+  ctx.fillText('T_cold',x1+6,cy-hgt/2-22);
+
+  // animated energy packets moving right, speed ∝ flux
+  var n=Math.min(24,Math.ceil(Math.abs(S.flow)/2));
+  S.packets=S.packets||[];
+  while(S.packets.length<n)S.packets.push({p:Math.random()});
+  while(S.packets.length>n)S.packets.pop();
+  var speed=clamp(S.flow/40,0.02,1.2);
+  ctx.fillStyle='rgba(253,224,71,.9)';
+  for(var i=0;i<S.packets.length;i++){
+    var pk=S.packets[i];
+    pk.p+=speed*0.008;if(pk.p>1)pk.p-=1;
+    var px=x0+(x1-x0)*pk.p;
+    ctx.beginPath();ctx.arc(px,cy+((i%3)-1)*14,3.4,0,Math.PI*2);ctx.fill();
+  }
+
+  // temperature profile graph
+  var gx=x0,gw=x1-x0,gy=H*0.72,gh=100;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(gx,gy+gh-(P.Th-250)/220*gh);
+  ctx.lineTo(gx+gw,gy+gh-(P.Tc-250)/220*gh);
+  ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('linear temperature profile (steady state)',gx+8,gy+16);
+
+  var q=rate(),grad=(P.Th-P.Tc)/P.L,Rth=P.L/(P.k*P.A);
+  document.getElementById('out').textContent=
+    'Q/t = kAΔT/L\n'+
+    '    = '+q.toFixed(2)+' W\n'+
+    'gradient = '+grad.toFixed(1)+' K/m\n'+
+    'R_th = L/kA = '+Rth.toFixed(3)+' K/W\n'+
+    'ΔT = '+(P.Th-P.Tc).toFixed(0)+' K over '+P.L.toFixed(2)+' m';
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false)step(dt);
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

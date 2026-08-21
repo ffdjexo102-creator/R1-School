@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Terminal Velocity</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Terminal Velocity</h1>
+  <div class="sub">A sphere falls through air with quadratic drag: mg − ½ρC_dAv² = ma. Speed approaches v_t = √(2mg/ρC_dA).</div>
+  <div class="ctl"><label>Material (ρ_s)<select id="mat">
+    <option value="84">Ping-pong ball (84 kg/m³)</option>
+    <option value="600" selected>Wood (600)</option>
+    <option value="1000">Water ice (1000)</option>
+    <option value="2700">Aluminium (2700)</option>
+    <option value="7850">Steel (7850)</option>
+  </select></label></div>
+  <div class="ctl"><label>Radius r <b><span id="rV">20</span> mm</b></label><input type="range" id="r" min="5" max="60" step="1" value="20"></div>
+  <div class="ctl"><label>Drag coeff C_d <b><span id="cdV">0.47</span></b></label><input type="range" id="cd" min="0.2" max="1.2" step="0.01" value="0.47"></div>
+  <div class="row"><button id="drop">Drop</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81,RHO=1.225,DROP_H=40;
+var P={rhoS:600,r:0.02,cd:0.47};
+var S={y:0,v:0,t:0,hist:[],falling:false,landed:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.rhoS=clamp(parseFloat(document.getElementById('mat').value)||600,50,8000);
+  P.r=clamp(parseFloat(document.getElementById('r').value)||20,5,60)/1000;
+  P.cd=clamp(parseFloat(document.getElementById('cd').value)||0.47,0.2,1.2);
+  document.getElementById('rV').textContent=(P.r*1000).toFixed(0);
+  document.getElementById('cdV').textContent=P.cd.toFixed(2);
+}
+['mat','r','cd'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function mass(){return P.rhoS*(4/3)*Math.PI*Math.pow(P.r,3);}
+function area(){return Math.PI*P.r*P.r;}
+function vt(){var m=mass();return Math.sqrt(2*m*G/(RHO*P.cd*area()));}
+
+function resetSim(){readUI();S.y=0;S.v=0;S.t=0;S.hist=[];S.falling=false;S.landed=false;}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('drop').addEventListener('click',function(){if(!S.landed){S.falling=true;}});
+
+function step(h){
+  if(!S.falling||S.landed)return;
+  var m=mass(),A=area();
+  var a=G-(0.5*RHO*P.cd*A*S.v*S.v)/m;
+  // semi-implicit Euler with substep already small
+  S.v+=a*h;
+  if(S.v<0)S.v=0;
+  S.y+=S.v*h;
+  S.t+=h;
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1].t>0.03){
+    S.hist.push({t:S.t,v:S.v});
+    if(S.hist.length>700)S.hist.shift();
+  }
+  if(S.y>=DROP_H){S.y=DROP_H;S.landed=true;S.falling=false;}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var ppm=(H-90)/DROP_H;
+  var cx=W*0.30,cy=70+S.y*ppm;
+  // height ruler
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx-120,70);ctx.lineTo(cx-120,H-20);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  for(var hm=0;hm<=DROP_H;hm+=10){
+    var yy=70+hm*ppm;
+    ctx.beginPath();ctx.moveTo(cx-126,yy);ctx.lineTo(cx-114,yy);ctx.stroke();
+    ctx.fillText(hm+' m',cx-160,yy+3);
+  }
+  // ground
+  ctx.strokeStyle='#475569';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cx-140,H-20);ctx.lineTo(cx+140,H-20);ctx.stroke();
+
+  // sphere
+  var rpx=Math.max(6,P.r*1000*0.9);
+  ctx.fillStyle=S.landed?'#94a3b8':'#fbbf24';
+  ctx.beginPath();ctx.arc(cx,Math.min(cy,H-20-rpx),rpx,0,Math.PI*2);ctx.fill();
+  // drag arrows opposing motion
+  if(S.falling&&!S.landed){
+    var dragN=0.5*RHO*P.cd*area()*S.v*S.v;
+    var wN=mass()*G;
+    function arrow(x,y,dx,dy,color,label){
+      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+      var ang=Math.atan2(dy,dx),hs=7;
+      ctx.beginPath();ctx.moveTo(x+dx,y+dy);
+      ctx.lineTo(x+dx-hs*Math.cos(ang-0.42),y+dy-hs*Math.sin(ang-0.42));
+      ctx.lineTo(x+dx-hs*Math.cos(ang+0.42),y+dy-hs*Math.sin(ang+0.42));
+      ctx.closePath();ctx.fill();
+      ctx.font='600 11px system-ui';ctx.fillText(label,x+dx+8,y+dy);
+    }
+    arrow(cx+rpx+14,cy,0,-dragN/wN*70,'#38bdf8','drag');
+    arrow(cx-rpx-14,cy,0,wN*70/(wN)*0.9,'#ef4444','W');
+  }
+
+  // v(t) graph with v_t asymptote
+  var gx=W*0.46,gw=W*0.48,gy=70,gh=H*0.55;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('v(t) → v_t',gx+8,gy+16);
+  var vtV=vt();
+  var yAsymp=gy+gh-(vtV/ (vtV*1.25))*(gh-24)-12;
+  ctx.strokeStyle='rgba(167,139,250,.8)';ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(gx,yAsymp);ctx.lineTo(gx+gw,yAsymp);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#a78bfa';
+  ctx.fillText('v_t = '+vtV.toFixed(1)+' m/s',gx+gw-110,yAsymp-6);
+  if(S.hist.length>1){
+    var tEnd=Math.max(S.t,8),tStart=0;
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;ctx.beginPath();
+    for(var i=0;i<S.hist.length;i++){
+      var p=S.hist[i];
+      var xx=gx+(p.t-tStart)/(tEnd-tStart)*gw;
+      var yy=gy+gh-(p.v/(vtV*1.25))*(gh-24)-12;
+      if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke();
+  }
+
+  document.getElementById('out').textContent=
+    'v = '+S.v.toFixed(2)+' m/s\n'+
+    'depth = '+S.y.toFixed(1)+' m / '+DROP_H+' m\n'+
+    'mass = '+(mass()*1000).toFixed(1)+' g\n'+
+    'v_t = '+vtV.toFixed(2)+' m/s\n'+
+    'time constant ≈ '+(vtV/G).toFixed(2)+' s\n'+
+    (S.landed?'landed at t = '+S.t.toFixed(2)+' s':(S.falling?'falling…':'ready — press Drop'));
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

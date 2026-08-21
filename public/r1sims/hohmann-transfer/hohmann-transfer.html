@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Hohmann Transfer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Hohmann Transfer Orbit</h1>
+  <div class="sub">Two burns on an ellipse tangent to both circles: Δv₁ = √(μ/r₁)(√(2r₂/(r₁+r₂))−1), t = π√(a³/μ).</div>
+  <div class="ctl"><label>Inner orbit r₁ <b><span id="r1V">1.0</span> AU</b></label><input type="range" id="r1" min="0.4" max="1.6" step="0.05" value="1"></div>
+  <div class="ctl"><label>Outer orbit r₂ <b><span id="r2V">1.52</span> AU</b></label><input type="range" id="r2" min="0.8" max="3" step="0.05" value="1.52"></div>
+  <div class="row"><button id="go">Launch transfer</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+// canonical units: AU, years, μ = 4π²
+var MU=4*Math.PI*Math.PI;
+var P={r1:1,r2:1.52};
+var S={th:0,flying:false,u:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.r1=clamp(parseFloat(document.getElementById('r1').value)||1,0.4,1.6);
+  P.r2=clamp(parseFloat(document.getElementById('r2').value)||1.52,Math.max(0.8,P.r1*1.15),3);
+  document.getElementById('r1V').textContent=P.r1.toFixed(2);
+  document.getElementById('r2V').textContent=P.r2.toFixed(2);
+  document.getElementById('r2').value=P.r2;
+}
+['r1','r2'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function aTrans(){return (P.r1+P.r2)/2;}
+function dv1(){return Math.sqrt(MU/P.r1)*(Math.sqrt(2*P.r2/(P.r1+P.r2))-1);}
+function dv2(){return Math.sqrt(MU/P.r2)*(1-Math.sqrt(2*P.r1/(P.r1+P.r2)));}
+function tTrans(){return Math.PI*Math.sqrt(Math.pow(aTrans(),3)/MU);}
+
+document.getElementById('go').addEventListener('click',function(){S.flying=true;S.u=0;S.th=0;});
+function resetSim(){S.flying=false;S.u=0;S.th=0;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  if(S.flying){
+    S.u+=h/tTrans();
+    if(S.u>=1){S.u=1;S.flying=false;}
+    // Kepler sweep on the transfer ellipse (mean anomaly → true anomaly approx via equal-area)
+    var M=S.u*Math.PI;
+    var e=(P.r2-P.r1)/(P.r1+P.r2);
+    var E=M;
+    for(var it=0;it<8;it++)E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+    var th=2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2));
+    S.th=th;
+  } else {
+    S.th+=0.4*h*(S.u>=1?0.5:1);
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2,SCL=Math.min(W,H-120)/(2*(P.r2+0.35));
+  function X(r,th){return cx+r*SCL*Math.cos(th);}function Y(r,th){return cy-r*SCL*Math.sin(th);}
+  // sun
+  ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(cx,cy,9,0,Math.PI*2);ctx.fill();
+  // circular orbits
+  ctx.strokeStyle='rgba(52,211,153,.55)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(cx,cy,P.r1*SCL,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='rgba(248,113,113,.55)';
+  ctx.beginPath();ctx.arc(cx,cy,P.r2*SCL,0,Math.PI*2);ctx.stroke();
+  // transfer ellipse
+  var a=aTrans(),e=(P.r2-P.r1)/(P.r1+P.r2);
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.8;ctx.setLineDash([5,4]);
+  ctx.save();ctx.translate(cx-a*e*SCL,0===0?cy:cy);
+  ctx.beginPath();ctx.ellipse(0,cy,a*SCL,a*SCL*Math.sqrt(1-e*e),0,0,Math.PI*2);ctx.stroke();
+  ctx.restore();ctx.setLineDash([]);
+  // planets
+  var thIn=S.flying||S.u>=1?S.th*0+S.th:S.th;
+  ctx.fillStyle='#34d399';ctx.beginPath();ctx.arc(X(P.r1,S.th),Y(P.r1,S.th),7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f87171';ctx.beginPath();ctx.arc(X(P.r2,-S.th*0.42),Y(P.r2,-S.th*0.42),8,0,Math.PI*2);ctx.fill();
+  // spacecraft
+  if(S.flying||S.u>=1){
+    var rNow=a*(1-e*Math.cos(S.th))*0+ (S.u<1? a*(1-e*Math.cos(S.th)) : P.r2);
+    var thNow=S.th;
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X(rNow,thNow),Y(rNow,thNow),4,0,Math.PI*2);ctx.fill();
+  }
+
+  document.getElementById('out').textContent=
+    'Δv₁ (depart)  = '+(dv1()*29.78).toFixed(2)+' km/s\n'+
+    'Δv₂ (arrive)  = '+(dv2()*29.78).toFixed(2)+' km/s\n'+
+    'total Δv      = '+((dv1()+dv2())*29.78).toFixed(2)+' km/s\n'+
+    'transfer time = '+tTrans().toFixed(2)+' yr = '+(tTrans()*365.25).toFixed(0)+' days\n'+
+    'semi-major a  = '+a.toFixed(3)+' AU, e = '+e.toFixed(3)+'\n'+
+    '(Earth→Mars ≈ 5.6 km/s, 259 days)';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

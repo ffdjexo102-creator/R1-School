@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Relativistic Energy & Momentum</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>E² = (pc)² + (mc²)²</h1>
+  <div class="sub">Kinetic energy diverges as v → c: K = (γ−1)mc². Newtonian ½mv² fails badly above ~0.3c.</div>
+  <div class="ctl"><label>Speed v/c (β) <b><span id="bV">0.50</span></b></label><input type="range" id="b" min="0" max="0.999" step="0.001" value="0.5"></div>
+  <div class="ctl"><label>Rest mass m <b><span id="mV">1.00</span> (electron = 1)</b></label><input type="range" id="m" min="0.2" max="4" step="0.05" value="1"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={beta:0.5,m:1};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function gamma(b){return 1/Math.sqrt(1-b*b);}
+
+function readUI(){
+  P.beta=clamp(parseFloat(document.getElementById('b').value)||0.5,0,0.999);
+  P.m=clamp(parseFloat(document.getElementById('m').value)||1,0.2,4);
+  document.getElementById('bV').textContent=P.beta.toFixed(3);
+  document.getElementById('mV').textContent=P.m.toFixed(2);
+}
+['b','m'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){readUI();}
+
+// energy–momentum diagram (right) + K(v) curve (bottom)
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var g=gamma(P.beta);
+  // hyperbola E vs pc
+  var ox=W/2-40,oy=H/2-10,SCL=52;
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(ox-30,oy);ctx.lineTo(ox+230,oy);ctx.moveTo(ox,oy+150);ctx.lineTo(ox,oy-160);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  ctx.fillText('pc',ox+236,oy+4);ctx.fillText('E',ox+6,oy-166);
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(var i=0;i<=200;i++){
+    var pc=i/200*4;
+    var E=Math.sqrt(pc*pc+P.m*P.m);
+    var p=[ox+pc*SCL,oy-E*SCL];
+    if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+  // asymptote
+  ctx.strokeStyle='rgba(148,163,184,.35)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(ox,oy-P.m*SCL);ctx.lineTo(ox+230,oy-P.m*SCL);ctx.stroke();ctx.setLineDash([]);
+  // operating point
+  var pcNow=g*P.m*P.beta,ENow=g*P.m;
+  ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(ox+pcNow*SCL,oy-ENow*SCL,6,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(56,189,248,.5)';
+  ctx.beginPath();ctx.moveTo(ox+pcNow*SCL,oy);ctx.lineTo(ox+pcNow*SCL,oy-ENow*SCL);ctx.lineTo(ox,oy-ENow*SCL);ctx.stroke();
+
+  // K comparison curve
+  var gx=64,gy=H-56,gw=W-110,gh=90;
+  ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  function PX(bb){return gx+gw*bb;}
+  var kMax=(gamma(0.95)-1)*P.m;
+  function PY(k){return gy-gh*Math.min(1,k/kMax);}
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(i=0;i<=gw;i++){var bb=i/gw,k=0.5*P.m*bb*bb,p=[PX(bb),PY(k)];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+  ctx.stroke();
+  ctx.strokeStyle='#38bdf8';
+  ctx.beginPath();
+  for(i=0;i<=gw;i++){bb=i/gw;k=(gamma(bb)-1)*P.m;p=[PX(bb),PY(k)];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+  ctx.stroke();
+  ctx.fillStyle='#f59e0b';ctx.font='10px system-ui';ctx.fillText('½mv²',gx+gw-60,PY(0.5*P.m*0.81)-6);
+  ctx.fillStyle='#38bdf8';ctx.fillText('(γ−1)mc²',gx+gw-70,PY((gamma(0.9)-1)*P.m)+14);
+
+  var Krel=(g-1)*P.m,Knew=0.5*P.m*P.beta*P.beta;
+  document.getElementById('out').textContent=
+    'γ            = '+g.toFixed(3)+'\n'+
+    'E total      = '+(ENow).toFixed(3)+' mc²\n'+
+    'K relativistic = '+Krel.toFixed(3)+' mc²\n'+
+    'K Newtonian    = '+Knew.toFixed(3)+' mc²\n'+
+    'underestimate  = '+(100*(1-Knew/Math.max(Krel,1e-9))).toFixed(1)+'%\n'+
+    'at β=0.999   : γ = 22.37';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

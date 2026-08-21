@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Rolling Race</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:5px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Rolling Race</h1>
+  <div class="sub">Which shape wins? Rotational inertia splits the energy — a = g·sinθ / (1 + I/mR²).</div>
+  <div class="ctl"><label>Incline angle θ <b><span id="thV">15</span>°</b></label><input type="range" id="th" min="4" max="35" step="0.5" value="15"></div>
+  <div class="chk"><input type="checkbox" id="eBlock" checked><span>Frictionless block (β = 0)</span></div>
+  <div class="chk"><input type="checkbox" id="eHoop" checked><span>Hoop (I/mR² = 1)</span></div>
+  <div class="chk"><input type="checkbox" id="eDisk" checked><span>Disk (I/mR² = ½)</span></div>
+  <div class="chk"><input type="checkbox" id="eSphere" checked><span>Sphere (I/mR² = 2/5)</span></div>
+  <div class="row"><button id="go">Race!</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81;
+var P={th:15};
+var racers=[
+ {id:'eBlock', name:'block',  beta:0,    color:'#f59e0b', draw:'box'},
+ {id:'eSphere',name:'sphere', beta:0.4,  color:'#34d399', draw:'sphere'},
+ {id:'eDisk',  name:'disk',   beta:0.5,  color:'#38bdf8', draw:'disk'},
+ {id:'eHoop',  name:'hoop',   beta:1,    color:'#f472b6', draw:'hoop'}
+];
+var S={t:0,s:{},finished:{},running:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+document.getElementById('th').addEventListener('input',function(){
+  P.th=clamp(parseFloat(this.value)||15,4,35);
+  document.getElementById('thV').textContent=P.th.toFixed(1);
+});
+
+function active(){
+  return racers.filter(function(r){return document.getElementById(r.id).checked;});
+}
+function resetSim(){
+  S.t=0;S.running=false;S.s={};S.finished={};
+  active().forEach(function(r){S.s[r.id]=0;});
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('go').addEventListener('click',function(){resetSim();S.running=true;});
+
+// ramp length in metres along the slope
+var L=8;
+function accel(r){return G*Math.sin(P.th*Math.PI/180)/(1+r.beta);}
+
+function step(h){
+  if(!S.running)return;
+  S.t+=h;
+  var anyMoving=false;
+  active().forEach(function(r){
+    if(S.finished[r.id])return;
+    anyMoving=true;
+    // constant acceleration from rest: s = ½at²
+    S.s[r.id]=0.5*accel(r)*S.t*S.t;
+    if(S.s[r.id]>=L){S.s[r.id]=L;S.finished[r.id]=S.t;}
+  });
+  if(!anyMoving)S.running=false;
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var a=P.th*Math.PI/180;
+  var x0=70,y0=430,len=Math.min(680,760);
+  var x1=x0+len*Math.cos(a),y1=y0-len*Math.sin(a);
+
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x0-20,y0+16);ctx.lineTo(x1+40,y0+16);ctx.stroke();
+  ctx.fillStyle='#111c33';
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(x1,y0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#3b82f6';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('θ = '+P.th.toFixed(1)+'°   L = '+L+' m',x0+10,y0-8);
+
+  var act=active(),n=act.length||1;
+  act.forEach(function(r,i){
+    var s=S.s[r.id]||0;
+    var frac=s/L;
+    var px=x0+(x1-x0)*frac,py=y0+(y1-y0)*frac;
+    var rad=16;
+    var nx=-Math.sin(a),ny=-Math.cos(a); // slope normal
+    px+=nx*rad;py+=ny*rad;
+    ctx.save();ctx.translate(px,py);
+    ctx.fillStyle=r.color;ctx.strokeStyle='rgba(255,255,255,.3)';ctx.lineWidth=1.5;
+    if(r.draw==='box'){ctx.fillRect(-rad,-rad,rad*2,rad*2);ctx.strokeRect(-rad,-rad,rad*2,rad*2);}
+    else{
+      ctx.rotate(a*(s/(rad||1)));
+      ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(rad,0);ctx.stroke();
+      if(r.draw==='disk'||r.draw==='hoop'){
+        ctx.beginPath();ctx.arc(0,0,r.draw==='hoop'?rad*0.62:rad*0.3,0,Math.PI*2);ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle=r.color;ctx.font='600 11px system-ui';
+    ctx.fillText(r.name,x0+8,y0-24-i*16);
+    if(S.finished[r.id]){
+      ctx.fillText('✓ '+S.finished[r.id].toFixed(2)+' s',x0+58,y0-24-i*16);
+    }
+  });
+
+  var lines='';
+  act.forEach(function(r){
+    var aa=accel(r),vEnd=Math.sqrt(2*aa*L),tf=Math.sqrt(2*L/aa);
+    lines+=r.name.padEnd(7)+' a='+aa.toFixed(2)+' m/s²  v_bottom='+vEnd.toFixed(2)+' m/s  t='+tf.toFixed(2)+' s\n';
+  });
+  document.getElementById('out').textContent=('a = g·sinθ/(1+β),  β = I/mR²\n'+lines).trimEnd();
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

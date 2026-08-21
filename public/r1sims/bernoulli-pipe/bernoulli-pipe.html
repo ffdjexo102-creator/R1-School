@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Bernoulli & Venturi</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Bernoulli &amp; Venturi</h1>
+  <div class="sub">Continuity A₁v₁ = A₂v₂ and P + ½ρv² = const along the pipe: narrow throat → fast flow → low pressure.</div>
+  <div class="ctl"><label>Inlet speed v₁ <b><span id="v1V">2.0</span> m/s</b></label><input type="range" id="v1" min="0.2" max="6" step="0.1" value="2"></div>
+  <div class="ctl"><label>Throat ratio d₂/d₁ <b><span id="rrV">0.50</span></b></label><input type="range" id="rr" min="0.25" max="0.95" step="0.01" value="0.5"></div>
+  <div class="ctl"><label>Density ρ <b><span id="rhoV">1000</span> kg/m³</b></label><input type="range" id="rho" min="1.2" max="13600" step="10" value="1000"></div>
+  <div class="row"><button class="sec" id="rst">Reset particles</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={v1:2,rr:0.5,rho:1000};
+var S={parts:[],t:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.v1=clamp(parseFloat(document.getElementById('v1').value)||2,0.2,6);
+  P.rr=clamp(parseFloat(document.getElementById('rr').value)||0.5,0.25,0.95);
+  P.rho=clamp(parseFloat(document.getElementById('rho').value)||1000,1.2,13600);
+  document.getElementById('v1V').textContent=P.v1.toFixed(1);
+  document.getElementById('rrV').textContent=P.rr.toFixed(2);
+  document.getElementById('rhoV').textContent=P.rho.toFixed(P.rho<10?1:0);
+}
+['v1','rr','rho'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+// pipe geometry in world coords (x: 0..120, half-height profile)
+function halfH(x){ // metres
+  var x1=30,x2=60,x3=90;
+  var h1=9,h2=h1*P.rr;
+  if(x<x1)return h1;
+  if(x<x2){var u=(x-x1)/(x2-x1);return h1+(h2-h1)*(u*u*(3-2*u));}
+  if(x<x3){var v=(x-x2)/(x3-x2);return h2+(h1-h2)*(v*v*(3-2*v));}
+  return h1;
+}
+function speedAt(x){
+  // continuity with area ∝ halfH (unit depth): v = v1*h1/h
+  return clamp(P.v1*9/Math.max(halfH(x),0.5),0,60);
+}
+
+function resetSim(){
+  S.parts=[];
+  for(var i=0;i<160;i++)S.parts.push({x:Math.random()*120,y:(Math.random()*2-1)*halfH(0)*0.92});
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  S.t+=h;
+  for(var i=0;i<S.parts.length;i++){
+    var p=S.parts[i];
+    p.x+=speedAt(p.x)*h;
+    if(p.x>120){p.x-=124;p.y=(Math.random()*2-1)*halfH(0)*0.92;}
+    var hh=halfH(p.x)-0.35;
+    if(p.y>hh)p.y=hh;if(p.y<-hh)p.y=-hh;
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var ox=30,oy=H/2,SCLX=(W-70)/120,SCLY=11;
+  function X(xm){return ox+xm*SCLX;}function Y(ym){return oy-ym*SCLY;}
+
+  // pipe walls
+  ctx.strokeStyle='#475569';ctx.lineWidth=2.5;
+  ctx.beginPath();
+  for(var x=0;x<=120;x+=1.5){var y=Y(halfH(x));if(x===0)ctx.moveTo(X(x),y);else ctx.lineTo(X(x),y);}
+  ctx.stroke();
+  ctx.beginPath();
+  for(x=0;x<=120;x+=1.5){y=Y(-halfH(x));if(x===0)ctx.moveTo(X(x),y);else ctx.lineTo(X(x),y);}
+  ctx.stroke();
+  // pressure tap at throat
+  var xt=45,v2=speedAt(xt),pDrop=0.5*P.rho*(P.v1*P.v1-v2*v2);
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(X(xt),Y(halfH(xt)));ctx.lineTo(X(xt),Y(halfH(xt))-46);ctx.stroke();
+  ctx.fillStyle='#f59e0b';ctx.font='11px system-ui';
+  ctx.fillText('Δp = '+(pDrop/1000).toFixed(1)+' kPa',X(xt)-24,Y(halfH(xt))-54);
+
+  // particles
+  ctx.fillStyle='rgba(56,189,248,.85)';
+  for(var i=0;i<S.parts.length;i++){
+    var p=S.parts[i];
+    ctx.fillRect(X(p.x)-1,Y(p.y)-1,2.4,2.4);
+  }
+
+  var p1=101325+0.5*P.rho*(P.v1*P.v1-speedAt(60)**2);
+  document.getElementById('out').textContent=
+    'A₂/A₁        = '+(P.rr*P.rr).toFixed(3)+'\n'+
+    'v throat     = '+speedAt(45).toFixed(2)+' m/s\n'+
+    'Δp gauge     = '+(pDrop/1000).toFixed(2)+' kPa\n'+
+    'P total      = '+(p1/1000).toFixed(1)+' kPa\n'+
+    'flow Q       = '+(P.v1*9*2).toFixed(1)+' m³/s per m depth';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Photoelectric Effect</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Photoelectric Effect</h1>
+  <div class="sub">Light quanta of energy hf kick electrons out only if hf &gt; φ. KEmax = hf − φ — Einstein’s Nobel-winning insight.</div>
+  <div class="ctl"><label>Cathode metal (φ)<select id="mat">
+    <option value="2.28">Sodium (2.28 eV)</option>
+    <option value="4.08" selected>Zinc (4.08 eV)</option>
+    <option value="4.70">Copper (4.70 eV)</option>
+    <option value="6.35">Platinum (6.35 eV)</option>
+  </select></label></div>
+  <div class="ctl"><label>Wavelength λ <b><span id="lV">250</span> nm</b></label><input type="range" id="lam" min="100" max="700" step="5" value="250"></div>
+  <div class="ctl"><label>Intensity <b><span id="iV">60</span> %</b></label><input type="range" id="int" min="0" max="100" step="5" value="60"></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var HC=1239.84; // eV·nm
+var P={phi:4.08,lam:250,inten:60};
+var S={t:0,photons:[],electrons:[],emitAcc:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.phi=clamp(parseFloat(document.getElementById('mat').value)||4,1,7);
+  P.lam=clamp(parseFloat(document.getElementById('lam').value)||250,100,700);
+  P.inten=clamp(parseFloat(document.getElementById('int').value)||60,0,100);
+  document.getElementById('lV').textContent=P.lam.toFixed(0);
+  document.getElementById('iV').textContent=P.inten.toFixed(0);
+}
+['mat','lam','int'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function Eph(){return HC/P.lam;}
+function KEmax(){return Math.max(0,Eph()-P.phi);}
+function lambda0(){return HC/P.phi;}
+
+function step(h){
+  readUI();
+  S.t+=h;
+  var emits=Eph()>P.phi&&P.inten>0;
+  if(emits){
+    S.emitAcc+=h*(P.inten/100)*40;
+    while(S.emitAcc>=1){
+      S.emitAcc-=1;
+      S.photons.push({x:-40,y:H*0.42+(Math.random()*36-18)});
+    }
+  }
+  for(var i=S.photons.length-1;i>=0;i--){
+    var p=S.photons[i];
+    p.x+=340*h;
+    if(p.x>W*0.62){
+      S.photons.splice(i,1);
+      if(Eph()>P.phi&&Math.random()<P.inten/100+0.15){
+        var ke=KEmax();
+        S.electrons.push({x:W*0.63,y:p.y,vx:120+ke*90,vy:(Math.random()*50-25)});
+      }
+    }
+  }
+  for(var j=S.electrons.length-1;j>=0;j--){
+    var e=S.electrons[j];
+    e.x+=e.vx*h;e.y+=e.vy*h;
+    if(e.x>W+20||e.y<-10||e.y>H+10)S.electrons.splice(j,1);
+  }
+}
+
+function wlColor(nm){
+  var r=0,g=0,b=0;
+  if(nm<380){r=140;g=0;b=200;}
+  else if(nm<440){r=(440-nm)/60*120+40;g=0;b=255;}
+  else if(nm<490){r=0;g=(nm-440)/50*255;b=255;}
+  else if(nm<510){r=0;g=255;b=(510-nm)/20*255;}
+  else if(nm<580){r=(nm-510)/70*255;g=255;b=0;}
+  else if(nm<645){r=255;g=(645-nm)/65*180;b=0;}
+  else{r=255;g=0;b=0;}
+  return 'rgb('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+')';
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // lamp
+  ctx.fillStyle='#334155';
+  ctx.beginPath();ctx.arc(46,H*0.42,26,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=wlColor(P.lam);
+  ctx.beginPath();ctx.arc(46,H*0.42,12,0,Math.PI*2);ctx.fill();
+
+  // photons
+  for(var i=0;i<S.photons.length;i++){
+    var p=S.photons[i];
+    ctx.strokeStyle=wlColor(P.lam);ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(p.x-8,p.y);ctx.lineTo(p.x+8,p.y);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(p.x-8,p.y-4);ctx.lineTo(p.x-2,p.y);ctx.lineTo(p.x-8,p.y+4);ctx.stroke();
+  }
+
+  // cathode plate
+  ctx.fillStyle='#94a3b8';
+  ctx.fillRect(W*0.62,H*0.16,14,H*0.52);
+  ctx.fillStyle='#cbd5e1';ctx.font='600 11px system-ui';
+  ctx.save();ctx.translate(W*0.62+34,H*0.16+10);ctx.fillText('cathode φ='+P.phi.toFixed(2)+' eV',0,0);ctx.restore();
+
+  // anode
+  ctx.fillStyle='#64748b';
+  ctx.fillRect(W*0.86,H*0.22,10,H*0.40);
+
+  // electrons with kinetic-energy-scaled speed trails
+  for(var j=0;j<S.electrons.length;j++){
+    var e=S.electrons[j];
+    ctx.fillStyle='#38bdf8';
+    ctx.beginPath();ctx.arc(e.x,e.y,4,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(56,189,248,.4)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(e.x-e.vx*0.05,e.y-e.vy*0.05);ctx.lineTo(e.x,e.y);ctx.stroke();
+  }
+
+  // energy diagram (bottom right)
+  var gx=W*0.47,gw=W*0.44,gy=H*0.74,gh=H*0.20;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('energy bookkeeping (eV)',gx+8,gy+16);
+  var scale=gh/9;
+  // photon energy bar
+  ctx.fillStyle=wlColor(P.lam);
+  ctx.fillRect(gx+130,gy+gh-Eph()*scale,26,Eph()*scale);
+  // work function portion
+  ctx.fillStyle='rgba(239,68,68,.85)';
+  ctx.fillRect(gx+170,gy+gh-Math.min(P.phi,Eph())*scale,26,Math.min(P.phi,Eph())*scale);
+  // KE remainder
+  var ke=KEmax();
+  ctx.fillStyle='#22c55e';
+  ctx.fillRect(gx+210,gy+gh-ke*scale,26,ke*scale);
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillText('hf',gx+136,gy+gh-4);
+  ctx.fillText('φ',gx+178,gy+gh-4);
+  ctx.fillText('KE',gx+214,gy+gh-4);
+
+  document.getElementById('out').textContent=
+    'E_photon = hc/λ = '+Eph().toFixed(2)+' eV\n'+
+    'φ = '+P.phi.toFixed(2)+' eV\n'+
+    'KEmax = hf − φ = '+ke.toFixed(2)+' eV\n'+
+    'stopping voltage V₀ = '+ke.toFixed(2)+' V\n'+
+    'threshold λ₀ = hc/φ = '+lambda0().toFixed(0)+' nm\n'+
+    (Eph()>P.phi?'emission ✓ (intensity sets current, not KE)':'no emission ✗ — photon too weak');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

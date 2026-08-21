@@ -4,10 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { notFound } from 'next/navigation';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
 import { getMyTowerProgress, getTowers, type MyTowerProgress, type TowerInfo } from '@/lib/supabase/tower';
 import { stageCompletionXp, towerStageLevel } from '@/lib/tower/xp';
-import { TowerIcon } from '@/components/tower/TowerIcon';
+import { FacultyCrest } from '@/components/tower/FacultyCrest';
 import { FloorTrack } from '@/components/tower/FloorTrack';
 import { ExercisePanel } from '@/components/tower/ExercisePanel';
 import {
@@ -101,12 +100,7 @@ export default function TowerDetailPage({ params }: { params: { slug: string } }
         <div className="h-1" style={{ backgroundColor: tower.color }} />
         <div className="p-5 sm:p-6 flex flex-col gap-5 lg:flex-row lg:items-center">
           <div className="flex items-start gap-4 min-w-0 flex-1">
-            <span
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border"
-              style={{ backgroundColor: `${tower.color}14`, borderColor: `${tower.color}45`, color: tower.color }}
-            >
-              <TowerIcon name={tower.icon} className="h-6 w-6" />
-            </span>
+            <FacultyCrest name={tower.icon} color={tower.color} size="lg" className="mt-0.5" />
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
                 Faculty Tower

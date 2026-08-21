@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Banked Turn</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Banked Turn</h1>
+  <div class="sub">No-slip band: v² = Rg(tanθ ± μ)/(1 ∓ μtanθ). At v₀² = Rg·tanθ friction is not needed at all.</div>
+  <div class="ctl"><label>Speed v <b><span id="vV">25</span> m/s</b></label><input type="range" id="v" min="1" max="70" step="0.5" value="25"></div>
+  <div class="ctl"><label>Bank angle θ <b><span id="thV">30</span>°</b></label><input type="range" id="th" min="0" max="60" step="1" value="30"></div>
+  <div class="ctl"><label>Radius R <b><span id="rV">50</span> m</b></label><input type="range" id="r" min="10" max="200" step="5" value="50"></div>
+  <div class="ctl"><label>Friction μ <b><span id="muV">0.30</span></b></label><input type="range" id="mu" min="0" max="1" step="0.01" value="0.3"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81;
+var P={v:25,th:30*Math.PI/180,R:50,mu:0.3};
+var S={phi:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.v=clamp(parseFloat(document.getElementById('v').value)||25,1,70);
+  P.th=clamp(parseFloat(document.getElementById('th').value)||30,0,60)*Math.PI/180;
+  P.R=clamp(parseFloat(document.getElementById('r').value)||50,10,200);
+  P.mu=clamp(parseFloat(document.getElementById('mu').value)||0.3,0,1);
+  document.getElementById('vV').textContent=P.v.toFixed(1);
+  document.getElementById('thV').textContent=(P.th*180/Math.PI).toFixed(0);
+  document.getElementById('rV').textContent=P.R.toFixed(0);
+  document.getElementById('muV').textContent=P.mu.toFixed(2);
+}
+['v','th','r','mu'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.phi=0;}
+
+function step(h){
+  readUI();
+  S.phi+=P.v/P.R*h; // car sweeps the curve
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // top view of the circular track
+  var cx=W/2,cy=H/2+16,SCL=Math.min(W,H-120)/(2*(P.R+18));
+  ctx.strokeStyle='#1e293b';ctx.lineWidth=(P.R+12)*SCL-(P.R-12)*SCL+26;
+  ctx.beginPath();ctx.arc(cx,cy,P.R*SCL,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(cx,cy,(P.R-12)*SCL,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,(P.R+12)*SCL,0,Math.PI*2);ctx.stroke();
+
+  // car on track
+  var px=cx+P.R*SCL*Math.cos(S.phi),py=cy+P.R*SCL*Math.sin(S.phi);
+  ctx.fillStyle='#38bdf8';
+  ctx.save();ctx.translate(px,py);ctx.rotate(S.phi+Math.PI/2);
+  ctx.fillRect(-7,-11,14,22);
+  ctx.restore();
+
+  // cross-section inset (right side)
+  var ix=W-190,iy=90,k=1.15;
+  ctx.strokeStyle='#475569';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(ix-70,iy+52);ctx.lineTo(ix+70,iy+52-140*Math.tan(P.th)*k);ctx.stroke();
+  ctx.strokeStyle='#64748b';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(ix-70,iy+52);ctx.lineTo(ix+70,iy+52);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='10px system-ui';
+  ctx.fillText('bank θ='+(P.th*180/Math.PI).toFixed(0)+'°',ix-64,iy+68);
+
+  // physics
+  var denomU=1-P.mu*Math.tan(P.th),denomD=1+P.mu*Math.tan(P.th);
+  var vMax2=G*P.R*(Math.tan(P.th)+P.mu)/denomU;
+  var vMin2=G*P.R*(Math.tan(P.th)-P.mu)/denomU;
+  var vMin=vMin2>0?Math.sqrt(vMin2):0,vMax=Math.sqrt(vMax2);
+  var vIdeal=Math.sqrt(G*P.R*Math.tan(P.th));
+  var slip=P.v>vMax?'SLIPPING OUTWARD':(P.v<vMin&&P.mu>0?'SLIDES INWARD':'holds the turn');
+  var fNeed=P.mu>0?Math.abs((P.v*P.v/(G*P.R)-Math.tan(P.th))/(1+P.v*P.v*P.mu/(G*P.R))):NaN;
+
+  ctx.fillStyle=P.v>vMax||P.v<vMin?'#f87171':'#34d399';
+  ctx.font='600 13px system-ui';
+  ctx.fillText(slip,cx-70,34);
+
+  document.getElementById('out').textContent=
+    'v ideal (μ=0) = '+vIdeal.toFixed(1)+' m/s\n'+
+    'v min         = '+vMin.toFixed(1)+' m/s\n'+
+    'v max         = '+vMax.toFixed(1)+' m/s\n'+
+    'centripetal a = '+(P.v*P.v/P.R).toFixed(1)+' m/s²\n'+
+    'friction used = '+clamp(fNeed,0,1).toFixed(2)+' × μ_s\n'+
+    'status        = '+slip;
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

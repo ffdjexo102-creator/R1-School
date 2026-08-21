@@ -19,6 +19,7 @@ import {
   ChevronRight,
   FlaskConical,
   Building2,
+  Code2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +31,7 @@ const navigation = [
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
   { name: 'Infinite Tower', href: '/tower', icon: Building2 },
   { name: 'Physics Lab', href: '/lab', icon: FlaskConical },
+  { name: 'R1 Studio', href: '/studio', icon: Code2 },
   { name: 'Gamification', href: '/gamification', icon: Trophy },
   { name: 'AI Tutor', href: '/ai-tutor', icon: Bot, isAI: true },
   { name: 'Chat', href: '/chat', icon: MessageSquare },

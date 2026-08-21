@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Buoyancy Stability</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Ship Stability (Metacentre)</h1>
+  <div class="sub">A heeled hull rotates about its metacentre M: GM = B + I_w/𝒱_disp − G. GM &gt; 0 → self-righting oscillation.</div>
+  <div class="ctl"><label>Hull width w <b><span id="wV">2.4</span> m</b></label><input type="range" id="w" min="0.8" max="4" step="0.05" value="2.4"></div>
+  <div class="ctl"><label>Hull height h <b><span id="hV">2</span> m</b></label><input type="range" id="h" min="1" max="4" step="0.05" value="2"></div>
+  <div class="ctl"><label>Cargo height G <b><span id="gV">0.9</span> m above keel</b></label><input type="range" id="g" min="0.1" max="2.5" step="0.05" value="0.9"></div>
+  <div class="row"><button class="sec" id="heel">Heel it!</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var RHO_W=1000,G=9.81;
+var P={w:2.4,h:2,g:0.9};
+var S={th:0,om:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.w=clamp(parseFloat(document.getElementById('w').value)||2.4,0.8,4);
+  P.h=clamp(parseFloat(document.getElementById('h').value)||2,1,4);
+  P.g=clamp(parseFloat(document.getElementById('g').value)||0.9,0.1,2.5);
+  document.getElementById('wV').textContent=P.w.toFixed(2);
+  document.getElementById('hV').textContent=P.h.toFixed(2);
+  document.getElementById('gV').textContent=P.g.toFixed(2);
+}
+['w','h','g'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+// rectangular barge: draft d from ρ_barge·V = ρ_w·A·d with uniform density chosen so it floats half? 
+// Instead: total mass set by cargo+structure model → draft d = m/(ρ A). Use structure mass 300 kg/m of length.
+var M_STRUCT=300;
+function draft(){
+  var m=M_STRUCT+800*P.g; // cargo scales with slider
+  return clamp(m/(RHO_W*P.w),0.15,P.h-0.25);
+}
+function metacentricHeight(){
+  var d=draft();
+  var B=d/2;                    // centre of buoyancy above keel
+  var Iw=P.w*P.w*P.w/12;        // second moment per unit length
+  var Vol=P.w*d;                // displaced volume per unit length
+  var BM=Iw/Vol;                // metacentric radius
+  var GM=B+BM-P.g;              // over keel reference
+  return {B:B,BM:BM,GM:GM,d:d};
+}
+
+document.getElementById('heel').addEventListener('click',function(){S.th=0.45;S.om=0;});
+function resetSim(){S.th=0;S.om=0;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  var mc=metacentricHeight();
+  // rotational dynamics: J θ'' = −W·GM·sinθ (righting moment), J ≈ m·(w²+h²)/12
+  var m=M_STRUCT+800*P.g;
+  var J=m*(P.w*P.w+P.h*P.h)/12;
+  var alpha=-G*mc.GM*Math.sin(S.th)/Math.max(J/m,0.01)*m/m; // θ'' = −g·GM·sinθ / k²
+  alpha=-G*mc.GM*Math.sin(S.th)/((P.w*P.w+P.h*P.h)/12);
+  S.om+=alpha*h;
+  S.om*=Math.pow(0.995,h*240); // light water damping
+  S.th+=S.om*h;
+  if(Math.abs(S.th)>1.35){S.th=Math.sign(S.th)*1.35;S.om*=-0.3;}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var mc=metacentricHeight();
+  var cx=W/2,cy=H/2+40,PX=52;
+  // water line
+  ctx.strokeStyle='rgba(56,189,248,.55)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cx-W/2+20,cy);ctx.lineTo(cx+W/2-20,cy);ctx.stroke();
+  ctx.fillStyle='rgba(56,189,248,.08)';
+  ctx.fillRect(cx-W/2+20,cy,W-40,H-cy-30);
+
+  // hull (rotated)
+  ctx.save();ctx.translate(cx,cy-mc.d*PX/2);ctx.rotate(-S.th);
+  ctx.fillStyle='#f59e0b';
+  ctx.fillRect(-P.w*PX/2,-P.h*PX/2,P.w*PX,P.h*PX);
+  // centre of gravity G
+  var gy=-P.h*PX/2+P.g*PX;
+  ctx.fillStyle='#f87171';ctx.beginPath();ctx.arc(0,gy,5,0,Math.PI*2);ctx.fill();
+  ctx.fillText('G',8,gy+4);
+  // centre of buoyancy B
+  ctx.fillStyle='#34d399';ctx.beginPath();ctx.arc(0,P.h*PX/2-mc.B*PX,5,0,Math.PI*2);ctx.fill();
+  ctx.fillText('B',8,P.h*PX/2-mc.B*PX+4);
+  // metacentre M
+  var my=gy-mc.GM*PX;
+  ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(0,my,5,0,Math.PI*2);ctx.fill();
+  ctx.fillText('M',8,my+4);
+  ctx.restore();
+
+  document.getElementById('out').textContent=
+    'draft d      = '+mc.d.toFixed(2)+' m\n'+
+    'B above keel = '+mc.B.toFixed(2)+' m\n'+
+    'BM = I/𝒱    = '+mc.BM.toFixed(2)+' m\n'+
+    'GM           = '+mc.GM.toFixed(2)+' m '+(mc.GM>0?'(STABLE)':'(CAPSIZES!)')+'\n'+
+    'heel angle   = '+(S.th*180/Math.PI).toFixed(1)+'°\n'+
+    'roll period  = '+(2*Math.PI*Math.sqrt((P.w*P.w+P.h*P.h)/12/(G*Math.abs(mc.GM)+1e-6))).toFixed(2)+' s';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

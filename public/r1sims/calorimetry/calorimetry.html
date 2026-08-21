@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Calorimetry</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Calorimetry</h1>
+  <div class="sub">Drop a hot metal into a liquid — heat lost = heat gained until both reach T_f.</div>
+  <div class="ctl"><label>Object material<select id="matA">
+    <option value="900" selected>Aluminium (900 J/kgK)</option>
+    <option value="385">Copper (385)</option>
+    <option value="450">Iron (450)</option>
+    <option value="129">Lead (129)</option>
+  </select></label></div>
+  <div class="ctl"><label>Mass m_A <b><span id="maV">0.50</span> kg</b></label><input type="range" id="ma" min="0.05" max="2" step="0.05" value="0.5"></div>
+  <div class="ctl"><label>T_A initial <b><span id="taV">150</span> °C</b></label><input type="range" id="ta" min="30" max="250" step="5" value="150"></div>
+  <div class="ctl"><label>Liquid<select id="matB">
+    <option value="4186" selected>Water (4186 J/kgK)</option>
+    <option value="1970">Oil (1970)</option>
+    <option value="2010">Alcohol (2010)</option>
+  </select></label></div>
+  <div class="ctl"><label>Mass m_B <b><span id="mbV">1.00</span> kg</b></label><input type="range" id="mb" min="0.1" max="2" step="0.05" value="1"></div>
+  <div class="ctl"><label>T_B initial <b><span id="tbV">20</span> °C</b></label><input type="range" id="tb" min="2" max="60" step="1" value="20"></div>
+  <div class="row"><button id="drop">Drop it in!</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={cA:900,mA:0.5,TA:150,cB:4186,mB:1,TB:20};
+var S={dropped:false,tA:150,tB:20,t:0,y:-160};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.cA=clamp(parseFloat(document.getElementById('matA').value)||900,100,4200);
+  P.mA=clamp(parseFloat(document.getElementById('ma').value)||0.5,0.05,2);
+  P.TA=clamp(parseFloat(document.getElementById('ta').value)||150,30,250);
+  P.cB=clamp(parseFloat(document.getElementById('matB').value)||4186,1800,4200);
+  P.mB=clamp(parseFloat(document.getElementById('mb').value)||1,0.1,2);
+  P.TB=clamp(parseFloat(document.getElementById('tb').value)||20,2,60);
+  document.getElementById('maV').textContent=P.mA.toFixed(2);
+  document.getElementById('taV').textContent=P.TA.toFixed(0);
+  document.getElementById('mbV').textContent=P.mB.toFixed(2);
+  document.getElementById('tbV').textContent=P.TB.toFixed(0);
+}
+['matA','ma','ta','matB','mb','tb'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function Tf(){
+  return (P.mA*P.cA*P.TA+P.mB*P.cB*P.TB)/(P.mA*P.cA+P.mB*P.cB);
+}
+function resetSim(){
+  readUI();
+  S.dropped=false;S.tA=P.TA;S.tB=P.TB;S.y=-160;S.t=0;
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('drop').addEventListener('click',function(){
+  if(S.dropped)return;
+  readUI();S.tA=P.TA;S.tB=P.TB;S.dropped=true;S.y=-160;
+});
+
+// first-order relaxation toward equilibrium (Newton's law of cooling shape)
+function step(h){
+  readUI();
+  if(!S.dropped)return;
+  S.t+=h;
+  if(S.y<40)S.y+=260*h;
+  var tf=Tf();
+  var tau=1.6;
+  var k=1-Math.exp(-h/tau);
+  S.tA+=(tf-S.tA)*k*(P.cA*P.mA/(P.cA*P.mA+P.cB*P.mB)*2);
+  S.tB+=(tf-S.tB)*k*(P.cB*P.mB/(P.cA*P.mA+P.cB*P.mB)*2);
+  // energy bookkeeping
+  S.Q=(P.mB*P.cB*(S.tB-P.TB));
+}
+
+function tempColor(T){
+  var f=clamp((T-10)/140,0,1);
+  return 'rgb('+Math.round(60+195*f)+','+Math.round(120-70*f)+','+Math.round(200-170*f)+')';
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cx=W*0.36,cy=H*0.52,cw=190,chh=170;
+  // beaker
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(cx-cw/2,cy-chh/2-20);
+  ctx.lineTo(cx-cw/2,cy+chh/2);
+  ctx.lineTo(cx+cw/2,cy+chh/2);
+  ctx.lineTo(cx+cw/2,cy-chh/2-20);
+  ctx.stroke();
+  // liquid
+  ctx.fillStyle=tempColor(S.tB);
+  ctx.globalAlpha=0.75;
+  ctx.fillRect(cx-cw/2,cy-chh/2,cw,chh);
+  ctx.globalAlpha=1;
+
+  // object
+  var oy=S.dropped?cy-chh/2+S.y:S.y;
+  ctx.fillStyle=tempColor(S.tA);
+  ctx.fillRect(cx-26,oy-20,52,40);
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.strokeRect(cx-26,oy-20,52,40);
+
+  // thermometer
+  var tx=W*0.62;
+  ctx.fillStyle='#101a30';ctx.fillRect(tx,cy-chh/2,26,chh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(tx,cy-chh/2,26,chh);
+  var fT=clamp((S.tB-0)/160,0,1);
+  ctx.fillStyle='#ef4444';
+  ctx.fillRect(tx+8,cy+chh/2-fT*chh,10,fT*chh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText(S.tB.toFixed(1)+' °C',tx+34,cy+chh/2-fT*chh+4);
+
+  // energy exchange bars
+  var Qlost=P.mA*P.cA*(P.TA-S.tA);
+  var Qgain=P.mB*P.cB*(S.tB-P.TB);
+  var bx=W*0.72,bw=90;
+  function bar(y,label,val,color){
+    ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+    ctx.fillText(label,bx,y-6);
+    ctx.fillStyle='#101a30';ctx.fillRect(bx,y,bw,14);
+    ctx.fillStyle=color;
+    ctx.fillRect(bx,y,clamp(val/40000,0,1)*bw,14);
+  }
+  bar(cy-40,'heat lost by A',(Qlost),'#ef4444');
+  bar(cy+10,'heat gained by B',(Qgain),'#38bdf8');
+
+  document.getElementById('out').textContent=
+    'T_f = (ΣmcT)/(Σmc) = '+Tf().toFixed(2)+' °C\n'+
+    'T_A now = '+S.tA.toFixed(2)+' °C\n'+
+    'T_B now = '+S.tB.toFixed(2)+' °C\n'+
+    'Q_lost = '+(Qlost/1000).toFixed(2)+' kJ\n'+
+    'Q_gained = '+(Qgain/1000).toFixed(2)+' kJ\n'+
+    (Math.abs(Qlost-Qgain)<200?'energy books balanced ✓':'transient…');
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false)step(dt);
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

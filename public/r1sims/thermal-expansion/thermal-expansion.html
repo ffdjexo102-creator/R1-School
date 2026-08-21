@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Thermal Expansion</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap;margin-top:10px}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Thermal Expansion</h1>
+  <div class="sub">ΔL = αL₀ΔT — heat a bridge span and watch the expansion joint close (or the stress build if it is pinned).</div>
+  <div class="ctl"><label>Material (α)<select id="mat">
+    <option value="24" selected>Aluminium (24×10⁻⁶/K)</option>
+    <option value="17">Copper (17)</option>
+    <option value="12">Steel (12)</option>
+    <option value="9">Glass (9)</option>
+    <option value="0.5">Invar (0.5)</option>
+  </select></label></div>
+  <div class="ctl"><label>Length L₀ <b><span id="lV">50</span> m</b></label><input type="range" id="l" min="1" max="200" step="1" value="50"></div>
+  <div class="ctl"><label>Temperature <b><span id="tV">20</span> °C</b></label><input type="range" id="t" min="-30" max="80" step="1" value="20"></div>
+  <div class="chk"><input type="checkbox" id="pin"><span>Pin both ends (show thermal stress)</span></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var T0=20,E=200e9; // reference °C, Young's modulus Pa (steel-ish)
+var P={alpha:12e-6,L0:50,T:20,pin:false};
+var S={t:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.alpha=(clamp(parseFloat(document.getElementById('mat').value)||12,0.1,40))*1e-6;
+  P.L0=clamp(parseFloat(document.getElementById('l').value)||50,1,200);
+  P.T=clamp(parseFloat(document.getElementById('t').value)||20,-30,80);
+  P.pin=document.getElementById('pin').checked;
+  document.getElementById('lV').textContent=P.L0.toFixed(0);
+  document.getElementById('tV').textContent=P.T.toFixed(0);
+}
+['mat','l','t'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+document.getElementById('pin').addEventListener('change',readUI);
+
+function step(h){readUI();S.t+=h;}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var dT=P.T-T0;
+  var dL=P.alpha*P.L0*dT;           // metres
+  var Lf=P.L0+dL;
+  var stress=P.pin?E*P.alpha*dT:0;   // Pa if fully constrained
+  var F=P.pin?stress*1e-4:0;         // force on a 1 cm² pin
+
+  // bridge deck: px scale
+  var pxPerM=Math.min((W-160)/P.L0,4);
+  var Lpx=P.L0*pxPerM,dLpx=dL*pxPerM*40; // exaggerate ΔL visually ×40
+  dLpx=clamp(dLpx,-90,90);
+  var x0=W/2-Lpx/2,x1=W/2+Lpx/2,cy=H*0.42;
+
+  // abutments
+  ctx.fillStyle='#334155';
+  ctx.fillRect(x0-46,cy-44,46,110);
+  ctx.fillRect(x1,cy-44,46,110);
+
+  // deck
+  var hot=clamp((P.T+10)/100,0,1);
+  ctx.fillStyle='rgb('+Math.round(70+180*hot)+','+Math.round(120-60*hot)+','+Math.round(160-140*hot)+')';
+  ctx.fillRect(x0+(P.pin?0:dLpx<0?0:-0),cy-16,Lpx,32);
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.strokeRect(x0,cy-16,Lpx,32);
+
+  // expansion joint marker at right end
+  if(!P.pin){
+    ctx.fillStyle='#22c55e';
+    var jx=x1+ (dL>=0? dLpx : dLpx);
+    ctx.fillRect(jx,cy-26,7,52);
+    ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+    ctx.fillText('expansion joint',jx-38,cy-34);
+  }else{
+    // compressive/tensile stress arrows
+    var n=5,sx=dL>0?-1:1;
+    ctx.fillStyle=dL>0?'#ef4444':'#38bdf8';
+    for(var i=0;i<n;i++){
+      var yy=cy-10+i*8;
+      ctx.beginPath();
+      ctx.moveTo(x0+8*sx*sx,yy);ctx.lineTo(x0+8*sx*sx+sx*18,yy);
+      ctx.lineTo(x0+8*sx*sx+sx*18-sx*5,yy-4);ctx.moveTo(x0+8*sx*sx+sx*18,yy);
+      ctx.lineTo(x0+8*sx*sx+sx*18-sx*5,yy+4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x1-8,yy);ctx.lineTo(x1-8-sx*18,yy);
+      ctx.lineTo(x1-8-sx*18+sx*5,yy-4);ctx.moveTo(x1-8-sx*18,yy);
+      ctx.lineTo(x1-8-sx*18+sx*5,yy+4);
+      ctx.stroke();
+    }
+    ctx.fillStyle=dL>0?'#ef4444':'#38bdf8';ctx.font='11px system-ui';
+    ctx.fillText((dL>0?'compressive':'tensile')+' stress σ = EαΔT',W/2-70,cy+42);
+  }
+
+  // supports under deck
+  ctx.fillStyle='#1e293b';
+  for(var sx2=x0+20;sx2<x1;sx2+=60)ctx.fillRect(sx2,cy+16,10,26);
+
+  // thermometer-style readout bar
+  var gx=70,gw=W-140,gy=H*0.72,gh=54;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  var f=clamp((P.T+30)/110,0,1);
+  var grad=ctx.createLinearGradient(gx,0,gx+gw,0);
+  grad.addColorStop(0,'#38bdf8');grad.addColorStop(0.45,'#22c55e');grad.addColorStop(1,'#ef4444');
+  ctx.fillStyle=grad;
+  ctx.fillRect(gx,gy,f*gw,gh);
+  ctx.fillStyle='#0b1220';ctx.font='600 12px system-ui';
+  ctx.fillText(P.T.toFixed(0)+' °C',gx+f*gw-28<gx?gx+4:gx+f*gw-28,gy+31);
+
+  document.getElementById('out').textContent=
+    'ΔT = '+dT.toFixed(0)+' K\n'+
+    'ΔL = αL₀ΔT = '+(dL*1000).toFixed(2)+' mm\n'+
+    'final length = '+Lf.toFixed(4)+' m\n'+
+    (P.pin?
+      'σ = EαΔT = '+(stress/1e6).toFixed(1)+' MPa\n'+
+      'force on 1 cm² pin ≈ '+(F/1000).toFixed(1)+' kN':
+      'ends free — no thermal stress');
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false)step(dt);
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

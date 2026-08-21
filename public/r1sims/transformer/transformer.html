@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Transformer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Transformer</h1>
+  <div class="sub">Shared flux links both coils: V₂/V₁ = N₂/N₁, I₁/I₂ ≈ N₂/N₁ — power in ≈ power out (η &lt; 1).</div>
+  <div class="ctl"><label>Primary turns N₁ <b><span id="n1V">100</span></b></label><input type="range" id="n1" min="20" max="400" step="10" value="100"></div>
+  <div class="ctl"><label>Secondary turns N₂ <b><span id="n2V">300</span></b></label><input type="range" id="n2" min="20" max="400" step="10" value="300"></div>
+  <div class="ctl"><label>V₁ rms <b><span id="vV">12</span> V</b></label><input type="range" id="v" min="1" max="60" step="1" value="12"></div>
+  <div class="ctl"><label>Load R <b><span id="rlV">50</span> Ω</b></label><input type="range" id="rl" min="5" max="500" step="5" value="50"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={n1:100,n2:300,v1:12,rl:50};
+var S={t:0,phi:0,i1:0,i2:0,hist:[],eta:0.94};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.n1=clamp(parseInt(document.getElementById('n1').value)||100,20,400);
+  P.n2=clamp(parseInt(document.getElementById('n2').value)||300,20,400);
+  P.v1=clamp(parseFloat(document.getElementById('v').value)||12,1,60);
+  P.rl=clamp(parseFloat(document.getElementById('rl').value)||50,5,500);
+  document.getElementById('n1V').textContent=P.n1.toFixed(0);
+  document.getElementById('n2V').textContent=P.n2.toFixed(0);
+  document.getElementById('vV').textContent=P.v1.toFixed(0);
+  document.getElementById('rlV').textContent=P.rl.toFixed(0);
+}
+['n1','n2','v','rl'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.t=0;S.phi=0;S.i1=0;S.i2=0;S.hist=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+// ideal transformer with magnetising inductance Lm on primary
+var LM=0.35,F=50;
+function step(h){
+  readUI();
+  var w=2*Math.PI*F;
+  var sub=8,sdt=h/sub;
+  for(var k=0;k<sub;k++){
+    S.t+=sdt;
+    var v1t=P.v1*Math.SQRT2*Math.sin(w*S.t);
+    var v2ideal=v1t*P.n2/P.n1;
+    // secondary current from load (resistive)
+    var i2t=v2ideal*S.eta/P.rl;
+    // reflected load current on primary + magnetising branch
+    var iLoad=P.n2/P.n1*i2t;
+    var iMag=v1t/(w*LM);
+    S.i1=iLoad+iMag;
+    S.i2=i2t;
+    if(S.hist.length===0||S.t-S.hist[S.hist.length-1][0]>1/(F*80)){S.hist.push([S.t,v1t,v2ideal]);if(S.hist.length>600)S.hist.shift();}
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2-30;
+  // core
+  ctx.strokeStyle='#64748b';ctx.lineWidth=14;
+  ctx.strokeRect(cx-46,cy-90,92,180);
+  ctx.fillStyle='#334155';ctx.font='11px system-ui';
+  ctx.fillText('core',cx-14,cy+108);
+  // primary coil (left)
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=3;
+  var n1draw=Math.min(14,Math.round(P.n1/25));
+  for(var i=0;i<n1draw;i++){
+    var y=cy-70+i*(140/Math.max(n1draw-1,1));
+    ctx.beginPath();ctx.arc(cx-58,y,13,Math.PI*0.55,Math.PI*1.45,false);ctx.stroke();
+  }
+  // secondary coil (right)
+  ctx.strokeStyle='#f59e0b';
+  var n2draw=Math.min(14,Math.round(P.n2/25));
+  for(i=0;i<n2draw;i++){
+    y=cy-70+i*(140/Math.max(n2draw-1,1));
+    ctx.beginPath();ctx.arc(cx+58,y,13,Math.PI*1.55,Math.PI*0.45,false);ctx.stroke();
+  }
+  ctx.fillStyle='#38bdf8';ctx.fillText('N₁ = '+P.n1,cx-150,cy-96);
+  ctx.fillStyle='#f59e0b';ctx.fillText('N₂ = '+P.n2,cx+76,cy-96);
+
+  // live waveforms strip
+  var gx=64,gy=H-56,gw=W-110,gh=110;
+  ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  function plot(idx,color,scale){
+    ctx.strokeStyle=color;ctx.lineWidth=1.8;
+    ctx.beginPath();
+    for(var u=0;u<S.hist.length;u++){
+      var p=[gx+gw*u/S.hist.length,gy-gh*0.5-S.hist[u][idx]*scale];
+      if(u===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    }
+    ctx.stroke();
+  }
+  var vscale=gh*0.42/Math.max(P.v1*Math.SQRT2,P.v1*Math.SQRT2*P.n2/P.n1);
+  plot(1,'#38bdf8',vscale);
+  plot(2,'#f59e0b',vscale);
+
+  var v2=P.v1*P.n2/P.n1*S.eta;
+  var i2=v2/P.rl,i1=P.n2/P.n1*i2;
+  document.getElementById('out').textContent=
+    'V₂/V₁ = N₂/N₁ = '+(P.n2/P.n1).toFixed(2)+'\n'+
+    'V₂ rms        = '+(P.v1*P.n2/P.n1).toFixed(1)+' V\n'+
+    'I₂            = '+i2.toFixed(2)+' A\n'+
+    'I₁ (reflected)= '+i1.toFixed(2)+' A\n'+
+    'P out / P in  = '+(v2*i2).toFixed(1)+' / '+(P.v1*i1).toFixed(1)+' W\n'+
+    'step          = '+(P.n2>P.n1?'UP':(P.n2<P.n1?'DOWN':'ISOLATION'));
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

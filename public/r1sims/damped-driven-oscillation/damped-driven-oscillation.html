@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Resonance</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Damped &amp; Driven Oscillation</h1>
+  <div class="sub">Push a mass–spring at frequency ω_d and sweep through resonance: m x″ = −kx − cx′ + F₀ sin(ω_d t).</div>
+  <div class="ctl"><label>Mass m <b><span id="mV">1.00</span> kg</b></label><input type="range" id="m" min="0.2" max="3" step="0.05" value="1"></div>
+  <div class="ctl"><label>Spring k <b><span id="kV">25</span> N/m</b></label><input type="range" id="k" min="2" max="120" step="1" value="25"></div>
+  <div class="ctl"><label>Damping c <b><span id="cV">0.80</span> N·s/m</b></label><input type="range" id="c" min="0.05" max="8" step="0.05" value="0.8"></div>
+  <div class="ctl"><label>Drive F₀ <b><span id="fV">2.0</span> N</b></label><input type="range" id="f" min="0" max="10" step="0.1" value="2"></div>
+  <div class="ctl"><label>Drive ω_d <b><span id="wV">5.00</span> rad/s</b></label><input type="range" id="w" min="0" max="20" step="0.05" value="5"></div>
+  <div class="row"><button class="sec" id="rst">Reset motion</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={m:1,k:25,c:0.8,F0:2,wd:5};
+var S={x:0.15,v:0,t:0,hist:[],maxAmp:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.m=clamp(parseFloat(document.getElementById('m').value)||1,0.2,3);
+  P.k=clamp(parseFloat(document.getElementById('k').value)||25,2,120);
+  P.c=clamp(parseFloat(document.getElementById('c').value)||1,0.05,8);
+  P.F0=clamp(parseFloat(document.getElementById('f').value)||0,0,10);
+  P.wd=clamp(parseFloat(document.getElementById('w').value)||0,0,20);
+  document.getElementById('mV').textContent=P.m.toFixed(2);
+  document.getElementById('kV').textContent=P.k.toFixed(0);
+  document.getElementById('cV').textContent=P.c.toFixed(2);
+  document.getElementById('fV').textContent=P.F0.toFixed(1);
+  document.getElementById('wV').textContent=P.wd.toFixed(2);
+}
+['m','k','c','f','w'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.x=0.15;S.v=0;S.t=0;S.hist=[];S.maxAmp=0;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function deriv(x,v,t){
+  return {dx:v,dv:(-P.k*x-P.c*v+P.F0*Math.sin(P.wd*t))/P.m};
+}
+function rk4(h){
+  var k1=deriv(S.x,S.v,S.t);
+  var k2=deriv(S.x+k1.dx*h/2,S.v+k1.dv*h/2,S.t+h/2);
+  var k3=deriv(S.x+k2.dx*h/2,S.v+k2.dv*h/2,S.t+h/2);
+  var k4=deriv(S.x+k3.dx*h,S.v+k3.dv*h,S.t+h);
+  S.x+=h/6*(k1.dx+2*k2.dx+2*k3.dx+k4.dx);
+  S.v+=h/6*(k1.dv+2*k2.dv+2*k3.dv+k4.dv);
+}
+function isFiniteN(x){return typeof x==='number'&&isFinite(x);}
+
+function step(h){
+  readUI();
+  rk4(h);
+  if(!isFiniteN(S.x)){resetSim();return;}
+  // guard against runaway amplitudes at ultra-low damping
+  if(Math.abs(S.x)>10){S.x=Math.sign(S.x)*10;if(Math.abs(S.v)>50)S.v=Math.sign(S.v)*50;}
+  S.t+=h;
+  S.maxAmp=Math.max(S.maxAmp,Math.abs(S.x));
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1].t>0.01){
+    S.hist.push({t:S.t,x:S.x});
+    if(S.hist.length>900)S.hist.shift();
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // ── top: animated mass-spring ──
+  var ax=W*0.16,ay=90,aw=W*0.30;
+  ctx.strokeStyle='#334155';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(ax,ay-24);ctx.lineTo(ax+aw,ay-24);ctx.stroke();
+  var px=ax+aw/2+S.x*40;
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(ax,ay-24);
+  var nseg=12,w=(px-ax)/nseg;
+  for(var i=1;i<nseg;i++){
+    var zx=ax+w*i,zy=ay-24+((i%2)?9:-9);
+    ctx.lineTo(zx,zy);
+  }
+  ctx.lineTo(px,ay-24);ctx.stroke();
+  ctx.fillStyle='#fbbf24';
+  ctx.fillRect(px-22,ay-24,44,44);
+  ctx.strokeStyle='rgba(255,255,255,.3)';ctx.strokeRect(px-22,ay-24,44,44);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('drive →',ax+aw+26,ay);
+
+  // ── middle: strip chart x(t) ──
+  var gx=40,gw=W*0.42,gy=170,gh=140;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('x(t)',gx+8,gy+16);
+  if(S.hist.length>1){
+    var tEnd=S.hist[S.hist.length-1].t,tStart=Math.max(0,tEnd-20);
+    var xmax=0.001;
+    for(var j=0;j<S.hist.length;j++)xmax=Math.max(xmax,Math.abs(S.hist[j].x));
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.5;ctx.beginPath();
+    for(var i2=0;i2<S.hist.length;i2++){
+      var p=S.hist[i2];if(p.t<tStart)continue;
+      var xx=gx+(p.t-tStart)/(tEnd-tStart)*gw;
+      var yy=gy+gh/2-(p.x/xmax)*(gh/2-10);
+      if(i2===0||p.t===tStart)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke();
+  }
+
+  // ── right: analytic resonance curve with live marker ──
+  var rx=W*0.52,rw=W*0.42,ry=60,rh=H*0.52;
+  ctx.fillStyle='#101a30';ctx.fillRect(rx,ry,rw,rh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(rx,ry,rw,rh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('steady-state amplitude A(ω_d) = F₀ / √((k−mω²)² + (cω)²)',rx+8,ry+16);
+  var wMax=20,Amax=0.001,pts=[];
+  for(var iw=0;iw<=200;iw++){
+    var w=iw/200*wMax;
+    var A=P.F0/Math.sqrt(Math.pow(P.k-P.m*w*w,2)+Math.pow(P.c*w,2));
+    pts.push({w:w,A:A});Amax=Math.max(Amax,A);
+  }
+  ctx.strokeStyle='#a78bfa';ctx.lineWidth=2;ctx.beginPath();
+  pts.forEach(function(p,i){
+    var xx=rx+p.w/wMax*rw,yy=ry+rh-(p.A/Amax)*(rh-30)-8;
+    if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+  });
+  ctx.stroke();
+  var Acur=P.F0/Math.sqrt(Math.pow(P.k-P.m*P.wd*P.wd,2)+Math.pow(P.c*P.wd,2));
+  var mx=rx+P.wd/wMax*rw,my=ry+rh-(Acur/Amax)*(rh-30)-8;
+  ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(mx,my,5,0,Math.PI*2);ctx.fill();
+
+  var w0=Math.sqrt(P.k/P.m),Q=w0>0?(Math.sqrt(P.m*P.k)/P.c):0;
+  document.getElementById('out').textContent=
+    'ω₀ = √(k/m) = '+w0.toFixed(2)+' rad/s\n'+
+    'Q ≈ √(mk)/c = '+Q.toFixed(1)+'\n'+
+    'A_analytic = '+Acur.toFixed(3)+' m\n'+
+    'A_measured(max) = '+S.maxAmp.toFixed(3)+' m\n'+
+    'x = '+S.x.toFixed(3)+' m   v = '+S.v.toFixed(2)+' m/s';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

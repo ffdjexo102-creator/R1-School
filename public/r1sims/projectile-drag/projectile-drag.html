@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Projectile with Air Resistance</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Projectile with Air Resistance</h1>
+  <div class="sub">m dv/dt = −mg ĵ − k|v|v with k = ½ρC_dA. Compare with the vacuum parabola.</div>
+  <div class="ctl"><label>Speed v₀ <b><span id="v0V">45</span> m/s</b></label><input type="range" id="v0" min="5" max="100" step="1" value="45"></div>
+  <div class="ctl"><label>Angle θ <b><span id="thV">45</span>°</b></label><input type="range" id="th" min="5" max="85" step="1" value="45"></div>
+  <div class="ctl"><label>Mass m <b><span id="mV">0.145</span> kg</b></label><input type="range" id="m" min="0.02" max="5" step="0.005" value="0.145"></div>
+  <div class="ctl"><label>Diameter d <b><span id="dV">7.4</span> cm</b></label><input type="range" id="d" min="1" max="30" step="0.2" value="7.4"></div>
+  <div class="ctl"><label>Drag C_d <b><span id="cdV">0.47</span></b></label><input type="range" id="cd" min="0.05" max="1.4" step="0.01" value="0.47"></div>
+  <div class="row"><button class="sec" id="fire">Launch</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81,RHO=1.225;
+var P={v0:45,th:45,m:0.145,d:0.074,cd:0.47};
+var S={x:[],y:[],vx:[],vy:[],trail:[],vac:[],t:0,flying:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.v0=clamp(parseFloat(document.getElementById('v0').value)||45,5,100);
+  P.th=clamp(parseFloat(document.getElementById('th').value)||45,5,85);
+  P.m=clamp(parseFloat(document.getElementById('m').value)||0.145,0.02,5);
+  P.d=clamp(parseFloat(document.getElementById('d').value)||0.074,0.01,0.30);
+  P.cd=clamp(parseFloat(document.getElementById('cd').value)||0.47,0.05,1.4);
+  document.getElementById('v0V').textContent=P.v0.toFixed(0);
+  document.getElementById('thV').textContent=P.th.toFixed(0);
+  document.getElementById('mV').textContent=P.m.toFixed(3);
+  document.getElementById('dV').textContent=(P.d*100).toFixed(1);
+  document.getElementById('cdV').textContent=P.cd.toFixed(2);
+}
+['v0','th','m','d','cd'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function kcoef(){var A=Math.PI*P.d*P.d/4;return 0.5*RHO*P.cd*A/P.m;} // per-metre units (k|v|v)/m form
+function launch(){
+  readUI();
+  var th=P.th*Math.PI/180;
+  S.x=[0];S.y=[1.5];S.vx=[P.v0*Math.cos(th)];S.vy=[P.v0*Math.sin(th)];
+  S.trail=[];S.t=0;S.flying=true;
+  // vacuum reference (analytic)
+  S.vac=[];var th2=th;
+  for(var t=0;t<=12;t+=0.05){
+    var x=P.v0*Math.cos(th2)*t,y=1.5+P.v0*Math.sin(th2)*t-0.5*G*t*t;
+    if(y<0)break;S.vac.push([x,y]);
+  }
+}
+document.getElementById('fire').addEventListener('click',launch);
+
+function resetSim(){S.x=[];S.y=[];S.vx=[];S.vy=[];S.trail=[];S.vac=[];S.t=0;S.flying=false;}
+
+function deriv(s,out){
+  var k=kcoef(),sp=Math.hypot(s[2],s[3]);
+  out[0]=s[2];out[1]=s[3];
+  out[2]=-k*s[2]*sp;out[3]=-G-k*s[3]*sp;
+}
+var tmpA=[0,0,0,0],tmpB=[0,0,0,0],tmpK1=[0,0,0,0],tmpK2=[0,0,0,0],tmpK3=[0,0,0,0],tmpK4=[0,0,0,0];
+function rk4(h){
+  var s=[S.x[0],S.y[0],S.vx[0],S.vy[0]];
+  deriv(s,tmpK1);
+  for(var i=0;i<4;i++)tmpA[i]=s[i]+0.5*h*tmpK1[i];
+  deriv(tmpA,tmpK2);
+  for(i=0;i<4;i++)tmpA[i]=s[i]+0.5*h*tmpK2[i];
+  deriv(tmpA,tmpK3);
+  for(i=0;i<4;i++)tmpA[i]=s[i]+h*tmpK3[i];
+  deriv(tmpA,tmpK4);
+  for(i=0;i<4;i++)s[i]+=h/6*(tmpK1[i]+2*tmpK2[i]+2*tmpK3[i]+tmpK4[i]);
+  return s;
+}
+
+function step(h){
+  if(!S.flying)return;
+  S.t+=h;
+  var s=rk4(h);
+  tmpB[0]=s[0];tmpB[1]=s[1];tmpB[2]=s[2];tmpB[3]=s[3];
+  S.trail.push([tmpB[0],tmpB[1]]);
+  if(tmpB[1]<=0){
+    S.flying=false;
+    S.trail.push([tmpB[0],0]);
+    S.x[0]=tmpB[0];S.y[0]=0;S.vx[0]=tmpB[2];S.vy[0]=0;
+    return;
+  }
+  S.x[0]=tmpB[0];S.y[0]=tmpB[1];S.vx[0]=tmpB[2];S.vy[0]=tmpB[3];
+  if(S.trail.length>4000)S.trail.shift();
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // world: 130 m wide, ~78 m tall
+  var PPM=Math.min(W/135,(H-70)/90),ox=46,oy=H-40;
+  function X(xm){return ox+xm*PPM;}function Y(ym){return oy-ym*PPM;}
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(X(-3),Y(0));ctx.lineTo(X(130),Y(0));ctx.stroke();
+  for(var gx=0;gx<=120;gx+=20){ctx.beginPath();ctx.moveTo(X(gx),Y(0));ctx.lineTo(X(gx),Y(0)-4);ctx.stroke();
+    ctx.fillStyle='#475569';ctx.font='10px system-ui';ctx.fillText(gx+' m',X(gx)-8,Y(0)+14);}
+  // vacuum path
+  ctx.strokeStyle='rgba(148,163,184,.55)';ctx.setLineDash([5,4]);ctx.lineWidth=1.4;
+  ctx.beginPath();
+  for(var i=0;i<S.vac.length;i++){var p=S.vac[i];if(i===0)ctx.moveTo(X(p[0]),Y(p[1]));else ctx.lineTo(X(p[0]),Y(p[1]));}
+  ctx.stroke();ctx.setLineDash([]);
+  // drag trail
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(i=0;i<S.trail.length;i++){p=S.trail[i];if(i===0)ctx.moveTo(X(p[0]),Y(p[1]));else ctx.lineTo(X(p[0]),Y(p[1]));}
+  if(S.flying)ctx.lineTo(X(S.x[0]),Y(S.y[0]));
+  ctx.stroke();
+  // ball
+  if(S.x.length){
+    ctx.fillStyle='#38bdf8';
+    ctx.beginPath();ctx.arc(X(S.x[0]),Y(S.y[0]),5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#64748b';ctx.font='11px system-ui';
+  ctx.fillText('dashed: vacuum parabola',X(52),Y(74));
+
+  var k=kcoef(),vt=G/k,vac_range=S.vac.length?S.vac[S.vac.length-1][0]:0;
+  document.getElementById('out').textContent=
+    'range(drag)  = '+(S.trail.length&&S.y[0]<=0&&!S.flying?S.x[0].toFixed(1):(S.flying?S.x[0].toFixed(1)+' …':'—'))+' m\n'+
+    'range(vacuum)= '+vac_range.toFixed(1)+' m\n'+
+    'speed        = '+(S.x.length?Math.hypot(S.vx[0],S.vy[0]).toFixed(1):'—')+' m/s\n'+
+    'terminal vel = '+vt.toFixed(1)+' m/s\n'+
+    'k/m          = '+k.toFixed(3)+' m⁻¹\ntime         = '+S.t.toFixed(2)+' s';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Lorentz Force</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Lorentz Force</h1>
+  <div class="sub">A charged particle enters a uniform magnetic field (out of screen for B &gt; 0) and runs in circles: r = mv/|q|B.</div>
+  <div class="ctl"><label>Field B <b><span id="bV">0.50</span> T</b></label><input type="range" id="b" min="-2" max="2" step="0.01" value="0.5"></div>
+  <div class="ctl"><label>Speed v <b><span id="vV">2.0</span> ×10⁶ m/s</b></label><input type="range" id="v" min="0.2" max="8" step="0.05" value="2"></div>
+  <div class="ctl"><label>Particle <select id="pt">
+    <option value="e">electron (−e)</option>
+    <option value="p" selected>proton (+e)</option>
+    <option value="a">alpha (+2e)</option>
+  </select></label></div>
+  <div class="chk"><input type="checkbox" id="vec" checked><span>Show F and v vectors</span></div>
+  <div class="row"><button class="sec" id="rst">Reset trajectory</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var QE=1.602176634e-19,ME=9.1093837015e-31,MP=1.67262192369e-27;
+var P={B:0.5,v:2e6,particle:'p',vec:true};
+var S={x:0,y:0,vx:0,vy:0,trail:[],started:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function charge(){return P.particle==='e'?-QE:(P.particle==='a'?2*QE:QE);}
+function mass(){return P.particle==='e'?ME:(P.particle==='a'?4*MP:MP);}
+
+function readUI(){
+  P.B=clamp(parseFloat(document.getElementById('b').value)||0,-2,2);
+  P.v=clamp(parseFloat(document.getElementById('v').value)||2,0.2,8)*1e6;
+  P.particle=document.getElementById('pt').value;
+  P.vec=document.getElementById('vec').checked;
+  document.getElementById('bV').textContent=P.B.toFixed(2);
+  document.getElementById('vV').textContent=(P.v/1e6).toFixed(1);
+}
+
+function spawn(){
+  S.x=-0.26;S.y=0.06;S.vx=P.v;S.vy=0;S.trail=[];S.started=true;
+}
+document.getElementById('rst').addEventListener('click',spawn);
+document.getElementById('pt').addEventListener('change',spawn);
+
+// exact rotation integrator for uniform B: rotate velocity by ωc·dt each step
+// Positions are metres on screen at PPM px/m; playback runs in slow motion TS.
+var PPM=1000,TS=1e-7;
+function step(h){
+  readUI();
+  if(!S.started)return;
+  var q=charge(),m=mass();
+  var w=q*P.B/m; // signed cyclotron frequency
+  var th=w*h,c=Math.cos(th),s=Math.sin(th);
+  var nvx=S.vx*c-S.vy*s, nvy=S.vx*s+S.vy*c;
+  // midpoint position update (second-order accurate)
+  S.x+=h*(S.vx+nvx)/2;
+  S.y+=h*(S.vy+nvy)/2;
+  S.vx=nvx;S.vy=nvy;
+  S.trail.push({x:S.x,y:S.y});
+  if(S.trail.length>4000)S.trail.shift();
+  if(S.x>0.33||S.y<-0.23||S.y>0.23){spawn();}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // field region
+  ctx.fillStyle='#101a30';
+  ctx.fillRect(-340,-240,680,480);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(-340,-240,680,480);
+
+  // field symbols
+  ctx.strokeStyle='rgba(148,163,184,.35)';ctx.lineWidth=1.2;
+  ctx.font='13px system-ui';ctx.fillStyle='rgba(148,163,184,.45)';
+  for(var gx=-320;gx<=320;gx+=56){
+    for(var gy=-220;gy<=220;gy+=52){
+      if(P.B>0.02){ctx.beginPath();ctx.arc(gx,gy,7,0,Math.PI*2);ctx.stroke();ctx.fillText('·',gx-2,gy+4);}
+      else if(P.B<-0.02){ctx.beginPath();ctx.moveTo(gx-6,gy-6);ctx.lineTo(gx+6,gy+6);ctx.moveTo(gx+6,gy-6);ctx.lineTo(gx-6,gy+6);ctx.stroke();}
+    }
+  }
+
+  // trail
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.8;ctx.beginPath();
+  for(var i=0;i<S.trail.length;i++){
+    var p=S.trail[i];
+    if(i===0)ctx.moveTo(p.x*PPM,p.y*PPM);else ctx.lineTo(p.x*PPM,p.y*PPM);
+  }
+  ctx.stroke();
+
+  // particle
+  if(S.started){
+    var px=S.x*PPM,py=S.y*PPM;
+    ctx.fillStyle=P.particle==='e'?'#f472b6':'#fbbf24';
+    ctx.beginPath();ctx.arc(px,py,8,0,Math.PI*2);ctx.fill();
+    if(P.vec){
+      function arrow(x,y,dx,dy,color,label){
+        var L=Math.hypot(dx,dy);if(L<3)return;
+        ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+        var ang=Math.atan2(dy,dx),hs=7;
+        ctx.beginPath();ctx.moveTo(x+dx,y+dy);
+        ctx.lineTo(x+dx-hs*Math.cos(ang-0.42),y+dy-hs*Math.sin(ang-0.42));
+        ctx.lineTo(x+dx-hs*Math.cos(ang+0.42),y+dy-hs*Math.sin(ang+0.42));
+        ctx.closePath();ctx.fill();
+      }
+      arrow(px,py,S.vx/1e6*30,S.vy/1e6*30,'#34d399','v');
+      var q=charge(),m=mass();
+      var fx=q*(S.vy)*P.B,fy=-q*(S.vx)*P.B; // F = qv×B, B = +z out of screen
+      var fn=Math.hypot(fx,fy)||1;
+      arrow(px,py,fx/fn*70,fy/fn*70,'#f87171','F');
+    }
+  }else{
+    ctx.fillStyle='#94a3b8';ctx.font='12px system-ui';
+    ctx.fillText('Press Reset to inject a particle',-120,0);
+  }
+
+  var q=Math.abs(charge()),m=mass();
+  var r=m*P.v/(q*Math.abs(P.B)||1e-12),fc=q*Math.abs(P.B)/(2*Math.PI*m);
+  var KE=0.5*m*P.v*P.v/QE;
+  document.getElementById('out').textContent=
+    'r = mv/qB = '+(r*1000).toFixed(2)+' mm\n'+
+    'f_c = '+fc.toFixed(2)+' MHz\n'+
+    'T_c = '+(fc>0?(1/fc*1e9).toFixed(2)+' ns':'—')+'\n'+
+    'KE = '+KE.toFixed(2)+' eV\n'+
+    '|q|B = '+(q*P.B).toExponential(2)+' kg/s\n'+
+    'sense: '+(P.B*charge()>0?'clockwise':'counter-clockwise')+' (B out of screen)';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){
+    // slow-motion playback: TS sim-seconds per real second
+    var dtSim=dt*TS;
+    var q=charge(),m=mass();
+    var w=Math.abs(q*P.B/m);
+    var hMax=w>0?0.05/w:dtSim;   // ≤0.05 rad of rotation per substep
+    var n=Math.min(4000,Math.max(1,Math.ceil(dtSim/hMax)));
+    var h=dtSim/n;
+    for(var i=0;i<n;i++)step(h);
+  }
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

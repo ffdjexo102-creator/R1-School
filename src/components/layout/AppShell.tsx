@@ -16,6 +16,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname?.startsWith('/auth');
   const isLandingPage = pathname === '/';
   const isWelcomePage = pathname === '/welcome' || pathname === '/connect-ai';
+  // R1 Studio is a full-viewport IDE — it renders without the app chrome.
+  const isStudioPage = pathname?.startsWith('/studio') ?? false;
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -35,6 +37,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isAuthPage) {
     return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
+  }
+
+  if (isStudioPage) {
+    return <div className="h-screen w-full overflow-hidden bg-[#11151d] text-slate-200">{children}</div>;
   }
 
   if (isLandingPage || isWelcomePage) {

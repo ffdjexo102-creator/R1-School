@@ -236,10 +236,14 @@ export function FacultyWarPanel() {
             <div className="flex items-center gap-3">
               <RankMedal rank={r.faculty_rank} />
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
-                style={{ backgroundColor: `${r.color}14`, borderColor: `${r.color}45`, color: r.color }}
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center bg-white dark:bg-slate-900"
+                style={{ border: `1px solid ${r.color}55` }}
+                aria-hidden="true"
               >
-                <TowerIcon name={r.icon} className="h-4 w-4" />
+                <span className="absolute inset-[3px]" style={{ border: `1px solid ${r.color}30` }} />
+                <span style={{ color: r.color }}>
+                  <TowerIcon name={r.icon} className="h-4 w-4" />
+                </span>
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

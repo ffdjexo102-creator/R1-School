@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Escape Velocity</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+select{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px;font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Escape Velocity</h1>
+  <div class="sub">Launch radially from a planet's surface. Energy decides everything: ε = v²/2 − GM/r ≥ 0 means escape.</div>
+  <div class="ctl"><label>Body<select id="body">
+    <option value="earth" selected>Earth (M⊕, R⊕)</option>
+    <option value="moon">Moon</option>
+    <option value="mars">Mars</option>
+    <option value="jupiter">Jupiter</option>
+  </select></label></div>
+  <div class="ctl"><label>Launch speed v₀ <b><span id="vV">10.0</span> km/s</b></label><input type="range" id="v" min="1" max="70" step="0.1" value="10"></div>
+  <div class="row"><button id="go">Launch</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=6.674e-11;
+var BODIES={
+ earth:{M:5.972e24,R:6.371e6,color:'#38bdf8'},
+ moon:{M:7.348e22,R:1.737e6,color:'#cbd5e1'},
+ mars:{M:6.417e23,R:3.390e6,color:'#f87171'},
+ jupiter:{M:1.898e27,R:6.9911e7,color:'#fbbf24'}
+};
+var P={body:'earth',v0:10000};
+var S={r:null,v:0,t:0,flying:false,escaped:false,fell:false,trail:[]};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+function readUI(){
+  P.body=document.getElementById('body').value;
+  P.v0=clamp(parseFloat(document.getElementById('v').value)||10,1,70)*1000;
+  document.getElementById('vV').textContent=(P.v0/1000).toFixed(1);
+}
+document.getElementById('body').addEventListener('change',resetSim);
+document.getElementById('v').addEventListener('input',readUI);
+
+function B(){return BODIES[P.body];}
+function vesc(){return Math.sqrt(2*G*B().M/B().R);}
+
+function resetSim(){
+  readUI();
+  S.r=B().R;S.v=P.v0;S.t=0;S.flying=false;S.escaped=false;S.fell=false;S.trail=[];
+}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('go').addEventListener('click',function(){resetSim();S.flying=true;});
+
+// integrate dr/dt = v(r), v² = v0² + 2GM(1/r − 1/R) — energy conservation
+var TSCALE=400; // playback speed-up
+function step(h){
+  if(!S.flying)return;
+  var M=B().M,R=B().R;
+  var v2=Math.max(0,P.v0*P.v0+2*G*M*(1/S.r-1/R));
+  S.v=Math.sqrt(v2);
+  S.r+=S.v*h*TSCALE;
+  S.t+=h*TSCALE;
+  S.trail.push({r:S.r});
+  if(S.trail.length>800)S.trail.shift();
+  var rMax=R*40;
+  if(S.r>rMax){S.r=rMax;S.escaped=true;S.flying=false;}
+  if(S.r<=R){
+    S.r=R;
+    if(P.v0<vesc()){S.fell=true;S.flying=false;}
+    else {S.flying=false;}
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+  var Bb=B(),R=Bb.R;
+
+  // ── left: radial flight view ──
+  var cx=W*0.26,cy=H*0.46;
+  var logMin=R*0.98,logMax=R*40;
+  function RY(r){return cy+60-((Math.log(r)-Math.log(logMin))/(Math.log(logMax)-Math.log(logMin)))*(H-120);}
+  // planet
+  ctx.fillStyle=Bb.color;
+  ctx.beginPath();ctx.arc(cx,cy+60,26,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('surface',cx+32,cy+64);
+  // altitude ruler
+  [1,2,5,10,20,40].forEach(function(mult){
+    var yy=RY(R*mult);
+    ctx.strokeStyle='#334155';
+    ctx.beginPath();ctx.moveTo(cx-30,yy);ctx.lineTo(cx-20,yy);ctx.stroke();
+    ctx.fillText(mult+'R',cx-58,yy+3);
+  });
+  // rocket trail
+  ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;ctx.beginPath();
+  for(var i=0;i<S.trail.length;i++){
+    var yy=RY(clamp(S.trail[i].r,R,rMax()));
+    if(i===0)ctx.moveTo(cx,yy);else ctx.lineTo(cx,yy);
+  }
+  ctx.stroke();
+  if(S.flying||S.escaped||S.fell){
+    ctx.fillStyle=S.escaped?'#22c55e':(S.fell?'#ef4444':'#fbbf24');
+    ctx.beginPath();ctx.arc(cx,RY(clamp(S.r,R,rMax())),6,0,Math.PI*2);ctx.fill();
+  }
+  function rMax(){return R*40;}
+
+  // ── right: potential well with mechanical energy line ──
+  var gx=W*0.47,gw=W*0.48,gy=50,gh=H*0.55;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('specific energy ε(r) = v²/2 − GM/r   (MJ/kg)',gx+8,gy+16);
+  var U0=-G*M/R/1e6; // MJ/kg at surface
+  var eps0=P.v0*P.v0/2/1e6+U0;
+  var yZero=gy+gh-(0-U0*1.15)/(U0*1.15)*(gh-30)-14;
+  function Yeps(e){return gy+gh-(e-U0*1.15)/(U0*1.15)*(gh-30)-14;}
+  // zero line
+  ctx.strokeStyle='rgba(148,163,184,.4)';
+  ctx.beginPath();ctx.moveTo(gx,yZero);ctx.lineTo(gx+gw,yZero);ctx.stroke();
+  ctx.fillText('ε = 0 escape threshold',gx+gw-150,yZero-6);
+  // potential curve
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;ctx.beginPath();
+  for(var i2=0;i2<=160;i2++){
+    var rr=R+(R*39)*i2/160;
+    var e=-G*M/rr/1e6;
+    var xx=gx+i2/160*gw,yy=Yeps(e);
+    if(i2===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+  }
+  ctx.stroke();
+  // total energy line
+  ctx.strokeStyle='#fbbf24';ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(gx,Yeps(eps0));ctx.lineTo(gx+gw,Yeps(eps0));ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#fbbf24';
+  ctx.fillText('launch ε = '+eps0.toFixed(1)+' MJ/kg '+(eps0>=0?'→ escapes!':'→ falls back'),gx+10,Yeps(eps0)-6);
+
+  document.getElementById('out').textContent=
+    'v_esc = √(2GM/R) = '+(vesc()/1000).toFixed(2)+' km/s\n'+
+    'current r = '+(S.r/R).toFixed(2)+' R\n'+
+    'current v = '+(S.v/1000).toFixed(2)+' km/s\n'+
+    'ε = '+(S.v*S.v/2/1e6-G*M/S.r/1e6).toFixed(2)+' MJ/kg\n'+
+    (S.escaped?'ESCAPED the gravity well ✓':(S.fell?'fell back to the surface':'ready / flying'));
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

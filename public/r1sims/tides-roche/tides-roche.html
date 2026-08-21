@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Tides & Roche Limit</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Tidal Forces &amp; the Roche Limit</h1>
+  <div class="sub">Near side is pulled harder than far side: Δg ≈ 2GMm·R/d³. Inside d_R = R_p(2M/m)^⅓ the moon shreds.</div>
+  <div class="ctl"><label>Distance d <b><span id="dV">2.5</span> R_p</b></label><input type="range" id="d" min="1.2" max="6" step="0.05" value="2.5"></div>
+  <div class="ctl"><label>Moon radius (R_p units) <b><span id="rmV">0.25</span></b></label><input type="range" id="rm" min="0.08" max="0.45" step="0.01" value="0.25"></div>
+  <div class="ctl"><label>Density ratio ρ_m/ρ_p <b><span id="rhoV">1.00</span></b></label><input type="range" id="rho" min="0.3" max="3" step="0.05" value="1"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={d:2.5,rm:0.25,rho:1};
+var S={th:0,breaks:[]};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.d=clamp(parseFloat(document.getElementById('d').value)||2.5,1.2,6);
+  P.rm=clamp(parseFloat(document.getElementById('rm').value)||0.25,0.08,0.45);
+  P.rho=clamp(parseFloat(document.getElementById('rho').value)||1,0.3,3);
+  document.getElementById('dV').textContent=P.d.toFixed(2);
+  document.getElementById('rmV').textContent=P.rm.toFixed(2);
+  document.getElementById('rhoV').textContent=P.rho.toFixed(2);
+}
+['d','rm','rho'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+// fluid Roche limit in planet radii: d = 2.44 R_p (ρp/ρm)^{1/3}
+function roche(){return 2.44/Math.pow(P.rho,1/3);}
+function insideRoche(){return P.d<roche();}
+
+function resetSim(){S.breaks=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  S.th+=0.35*h;
+  if(insideRoche()&&Math.random()<0.3)S.breaks.push({x:Math.random()*W,y:H/2+((Math.random()*2-1)*60),vx:(Math.random()*2-1)*30,vy:-20-Math.random()*40,a:1});
+  for(var i=S.breaks.length-1;i>=0;i--){
+    var b=S.breaks[i];b.x+=b.vx*h;b.y+=b.vy*h;b.a-=h*0.7;
+    if(b.a<=0)S.breaks.splice(i,1);
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2,SCL=Math.min(W,H-120)/(2*6.4);
+  // planet
+  ctx.fillStyle='rgba(59,130,246,.55)';
+  ctx.beginPath();ctx.arc(cx,cy,SCL,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#60a5fa';ctx.lineWidth=2;ctx.stroke();
+  // roche limit circle
+  var rr=roche()*SCL;
+  ctx.strokeStyle=insideRoche()?'rgba(248,113,113,.85)':'rgba(52,211,153,.6)';
+  ctx.setLineDash([6,5]);ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.arc(cx,cy,rr,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=insideRoche()?'#f87171':'#34d399';ctx.font='11px system-ui';
+  ctx.fillText('Roche limit '+roche().toFixed(2)+' R_p',cx+rr*0.5,cy-rr-8);
+
+  // moon with tidal bulge
+  var mx=cx+P.d*SCL,my=cy;
+  var stretch=insideRoche()?1.9:1+0.9/(P.d*P.d);
+  ctx.save();ctx.translate(mx,my);ctx.rotate(-S.th*0.15);
+  ctx.fillStyle='#cbd5e1';
+  ctx.beginPath();ctx.ellipse(0,0,P.rm*SCL*stretch,P.rm*SCL/stretch,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  // tidal arrows
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(mx-P.rm*SCL*1.2,my);ctx.lineTo(mx-P.rm*SCL*(1.2+0.5/(P.d*P.d*P.d)*6),my);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(mx+P.rm*SCL*1.2,my);ctx.lineTo(mx+P.rm*SCL*(1.2+0.5/(P.d*P.d*P.d)*6),my);ctx.stroke();
+
+  for(var i=0;i<S.breaks.length;i++){
+    var b=S.breaks[i];
+    ctx.fillStyle='rgba(203,213,225,'+b.a.toFixed(2)+')';
+    ctx.fillRect(b.x,b.y,4,4);
+  }
+
+  document.getElementById('out').textContent=
+    'distance d      = '+P.d.toFixed(2)+' R_p\n'+
+    'Roche limit     = '+roche().toFixed(2)+' R_p\n'+
+    'status          = '+(insideRoche()?'TIDAL DISRUPTION!':'safe orbit')+'\n'+
+    'tidal Δg ∝ 1/d³ : relative strength '+(Math.pow(2.5/P.d,3)).toFixed(2)+'× Earth-Moon\n'+
+    'Saturn rings    : material inside 2.44 R_p\n'+
+    'Moon (d=60 R_p) : very safe';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

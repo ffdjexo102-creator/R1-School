@@ -17,6 +17,7 @@ import {
   GraduationCap,
   FlaskConical,
   Building2,
+  Code2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -47,6 +48,7 @@ export function MobileBottomNav() {
   const moreItems: { href: string; label: string; icon: typeof Home }[] = [
     { href: '/tower', label: 'Infinite Tower', icon: Building2 },
     { href: '/lab', label: 'Physics Lab', icon: FlaskConical },
+    { href: '/studio', label: 'R1 Studio', icon: Code2 },
     { href: '/gamification', label: 'Leaderboard', icon: Trophy },
     { href: '/community', label: 'Community', icon: Users },
     { href: '/profile', label: 'My Profile', icon: User },

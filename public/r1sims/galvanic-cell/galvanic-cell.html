@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Galvanic Cell</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Galvanic (Voltaic) Cell</h1>
+  <div class="sub">E°_cell = E°_cathode − E°_anode. Oxidation at the anode pushes electrons through the wire.</div>
+  <div class="ctl"><label>Anode metal <b><span id="anV">Zn (−0.76 V)</span></b></label><input type="range" id="an" min="0" max="4" step="1" value="0"></div>
+  <div class="ctl"><label>Cathode metal <b><span id="caV">Cu (+0.34 V)</span></b></label><input type="range" id="ca" min="0" max="4" step="1" value="2"></div>
+  <div class="row"><button class="sec" id="swap">Swap electrodes</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var METALS=[['Zn',-0.76],['Fe',-0.44],['Sn',-0.14],['Cu',0.34],['Ag',0.80]];
+var P={an:0,ca:2};
+var S={t:0,eFlow:[],charge:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.an=clamp(parseInt(document.getElementById('an').value)||0,0,4);
+  P.ca=clamp(parseInt(document.getElementById('ca').value)||2,0,4);
+  document.getElementById('anV').textContent=METALS[P.an][0]+' ('+METALS[P.an][1].toFixed(2)+' V)';
+  document.getElementById('caV').textContent=METALS[P.ca][0]+' (+'+METALS[P.ca][1].toFixed(2)+' V)'.replace('+','');
+  document.getElementById('caV').textContent=METALS[P.ca][0]+' ('+(METALS[P.ca][1]>=0?'+':'')+METALS[P.ca][1].toFixed(2)+' V)';
+}
+['an','ca'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+document.getElementById('swap').addEventListener('click',function(){
+  var a=P.an;document.getElementById('an').value=P.ca;document.getElementById('ca').value=a;
+});
+function resetSim(){S.t=0;S.eFlow=[];S.charge=0;}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function eCell(){return METALS[P.ca][1]-METALS[P.an][1];}
+
+function step(h){
+  readUI();
+  S.t+=h;
+  var E=eCell();
+  if(E>0){
+    S.charge+=h*E*0.4;
+    if(Math.random()<Math.min(0.6,E*2))S.eFlow.push({x:W/2-90+((P.ca-P.an)>0?-1:1)*40,y:H/2-120,vx:120,life:1});
+  }
+  for(var i=S.eFlow.length-1;i>=0;i--){
+    var e=S.eFlow[i];e.x+=e.vx*h;e.life-=h*0.8;
+    if(e.life<=0||e.x>W-60||e.x<60)S.eFlow.splice(i,1);
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var yB=H/2+70;
+  // two beakers
+  ctx.strokeStyle='#64748b';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(W/2-260,yB-130);ctx.lineTo(W/2-260,yB);ctx.lineTo(W/2-40,yB);ctx.lineTo(W/2-40,yB-130);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W/2+40,yB-130);ctx.lineTo(W/2+40,yB);ctx.lineTo(W/2+260,yB);ctx.lineTo(W/2+260,yB-130);ctx.stroke();
+  // solutions
+  ctx.fillStyle='rgba(56,189,248,.10)';ctx.fillRect(W/2-258,yB-70,216,68);
+  ctx.fillRect(W/2+42,yB-70,216,68);
+  // salt bridge
+  ctx.fillStyle='rgba(203,213,225,.25)';ctx.fillRect(W/2-30,yB-110,60,26);
+  ctx.fillStyle='#94a3b8';ctx.font='10px system-ui';
+  ctx.fillText('salt bridge',W/2-28,yB-116);
+
+  var anX=W/2-150,caX=W/2+150;
+  // electrodes
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillRect(anX-10,yB-140,20,120);
+  ctx.fillRect(caX-10,yB-140,20,120);
+  ctx.fillStyle='#94a3b8';ctx.font='600 13px system-ui';
+  ctx.fillText(METALS[P.an][0],anX-6,yB-150);
+  ctx.fillText(METALS[P.ca][0],caX-6,yB-150);
+  ctx.font='10px system-ui';
+  ctx.fillText('ANODE − oxidation',anX-52,yB+22);
+  ctx.fillText('CATHODE + reduction',caX-56,yB+22);
+  // ions dissolving/depositing
+  if(eCell()>0){
+    ctx.fillStyle='rgba(148,163,184,.7)';
+    for(var i=0;i<3;i++){var yy=yB-40-i*18-(S.t*20%18);ctx.beginPath();ctx.arc(anX+(i-1)*10,yy,3,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='rgba(203,213,225,.9)';
+    for(i=0;i<3;i++){yy=yB-30-i*16-(S.t*16%16);ctx.beginPath();ctx.arc(caX+(i-1)*9,yy,2.6,0,Math.PI*2);ctx.fill();}
+  }
+  // wire + electron flow
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(anX,yB-140);ctx.lineTo(anX,H/2-130);ctx.lineTo(caX,H/2-130);ctx.lineTo(caX,yB-140);ctx.stroke();
+  ctx.strokeStyle='rgba(245,158,11,.35)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(W/2,H/2-130,16,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#f59e0b';ctx.font='700 12px system-ui';
+  ctx.fillText('V',W/2-4,H/2-124);
+
+  ctx.fillStyle='#38bdf8';
+  for(i=0;i<S.eFlow.length;i++){
+    var e=S.eFlow[i];
+    ctx.globalAlpha=e.life;
+    ctx.beginPath();ctx.arc(e.x,H/2-130,3.4,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  var E=eCell();
+  document.getElementById('out').textContent=
+    'E°cell = cathode − anode\n'+
+    '       = '+METALS[P.ca][1].toFixed(2)+' − ('+METALS[P.an][1].toFixed(2)+') = '+E.toFixed(2)+' V\n'+
+    (E>0?'spontaneous ✓ electrons flow anode → cathode':(E<0?'NOT spontaneous — needs electrolysis':'no driving force'))+'\n'+
+    'charge passed = '+S.charge.toFixed(2)+' C\n'+
+    'Daniell cell Zn|Cu delivers 1.10 V';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

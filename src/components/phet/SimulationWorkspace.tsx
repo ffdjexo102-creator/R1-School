@@ -171,7 +171,10 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
     );
   };
 
-  const simSrc = `/phet/sims/${sim.id}/${sim.file}`;
+  const isR1Original = sim.origin === 'r1';
+  const simSrc = isR1Original
+    ? `/r1sims/${sim.id}/${sim.file}`
+    : `/phet/sims/${sim.id}/${sim.file}`;
   const bridgeUnavailable = bridgeStatus === 'unavailable' || bridgeStatus === 'unsupported';
 
   return (
@@ -193,7 +196,9 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
               <span>·</span>
               <span>{difficultyLabel(sim.difficulty)}</span>
               <span>·</span>
-              <span>PhET v{sim.version}</span>
+              <span>
+                {isR1Original ? 'R1 Original' : 'PhET'} v{sim.version}
+              </span>
             </p>
           </div>
         </div>
@@ -225,13 +230,15 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
       </div>
 
       {/* ── Workspace grid: simulation viewport + side panel ───────────── */}
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[1fr_360px]">
-        {/* Simulation viewport */}
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_360px]">
+        {/* Simulation viewport — keeps the sim's native aspect ratio at every
+            width; the 420px floor only applies from sm up so phones render
+            the full sim instead of a letterboxed, shrunken one. */}
         <div
           ref={viewportRef}
-          className="relative flex min-h-[420px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-card dark:border-slate-800"
+          className="relative flex min-h-[280px] sm:min-h-[420px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-card dark:border-slate-800"
         >
-          <div className="relative aspect-[834/504] w-full max-h-full min-h-[420px]">
+          <div className="relative aspect-[834/504] w-full max-h-full">
             <iframe
               ref={iframeRef}
               src={simSrc}
@@ -298,8 +305,8 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
               </div>
               <button
                 onClick={() => setPanelOpen(false)}
-                className="text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
                 aria-label="Hide panel"
+                className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -379,7 +386,9 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
                     <Badge variant="secondary">{categoryLabel(sim.category)}</Badge>
                     <Badge variant="secondary">{difficultyLabel(sim.difficulty)}</Badge>
                     <Badge variant="secondary">{sim.educationalLevel}</Badge>
-                    <Badge variant="outline">PhET {sim.version}</Badge>
+                    <Badge variant="outline">
+                      {isR1Original ? 'R1 Original' : 'PhET'} {sim.version}
+                    </Badge>
                   </section>
                 </div>
               ) : (
@@ -437,7 +446,7 @@ export function SimulationWorkspace({ sim }: SimulationWorkspaceProps) {
       {!panelOpen && (
         <button
           onClick={() => setPanelOpen(true)}
-          className="mt-3 inline-flex items-center gap-1.5 self-end rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          className="mt-3 inline-flex items-center gap-1.5 self-end rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           <ChevronRight className="-ml-2 h-3.5 w-3.5" />

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Atwood Machine</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+.chk{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Atwood Machine</h1>
+  <div class="sub">Two masses, one rope — tension and acceleration from Newton’s laws.</div>
+  <div class="ctl"><label>Mass m₁ <b><span id="m1V">2.0</span> kg</b></label><input type="range" id="m1" min="0.1" max="5" step="0.05" value="2"></div>
+  <div class="ctl"><label>Mass m₂ <b><span id="m2V">3.0</span> kg</b></label><input type="range" id="m2" min="0.1" max="5" step="0.05" value="3"></div>
+  <div class="ctl"><label>Pulley mass M <b><span id="mpV">0.0</span> kg</b></label><input type="range" id="mp" min="0" max="2" step="0.05" value="0"></div>
+  <div class="chk"><input type="checkbox" id="vec" checked><span>Show force vectors</span></div>
+  <div class="row"><button id="go">Release</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var G=9.81,R=0.09;
+var P={m1:2,m2:3,mp:0,vec:true};
+var S={y1:0,v:0,t:0,phi:0,done:false};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.m1=clamp(parseFloat(document.getElementById('m1').value)||1,0.1,5);
+  P.m2=clamp(parseFloat(document.getElementById('m2').value)||1,0.1,5);
+  P.mp=clamp(parseFloat(document.getElementById('mp').value)||0,0,2);
+  P.vec=document.getElementById('vec').checked;
+  document.getElementById('m1V').textContent=P.m1.toFixed(2);
+  document.getElementById('m2V').textContent=P.m2.toFixed(2);
+  document.getElementById('mpV').textContent=P.mp.toFixed(2);
+}
+['m1','m2','mp'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+document.getElementById('vec').addEventListener('change',readUI);
+
+var TRAVEL=1.4; // metres of rope each side
+function resetSim(){S.y1=0;S.v=0;S.t=0;S.phi=0;S.done=false;}
+document.getElementById('rst').addEventListener('click',resetSim);
+document.getElementById('go').addEventListener('click',function(){resetSim();});
+
+function accel(){
+  return (P.m2-P.m1)*G/(P.m1+P.m2+P.mp/2);
+}
+function tension(){
+  var a=accel();
+  return P.m1*(G+a); // same as m2*(G-a)
+}
+
+function step(h){
+  readUI();
+  if(S.done)return;
+  var a=accel();
+  S.v+=a*h;
+  // limit travel: stop when either mass reaches its floor/ceiling
+  var y2=-S.y1;
+  var lim=TRAVEL;
+  var newY=S.y1+S.v*h;
+  if(Math.abs(newY)>lim){newY=clamp(newY,-lim,lim);S.v=0;S.done=true;}
+  S.y1=newY;
+  S.t+=h;
+  S.phi+=(S.v/R)*h;
+}
+
+function arrow(x,y,dx,dy,color,label){
+  var L=Math.hypot(dx,dy);if(L<2)return;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+  var ang=Math.atan2(dy,dx),hs=7;
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);
+  ctx.lineTo(x+dx-hs*Math.cos(ang-0.42),y+dy-hs*Math.sin(ang-0.42));
+  ctx.lineTo(x+dx-hs*Math.cos(ang+0.42),y+dy-hs*Math.sin(ang+0.42));
+  ctx.closePath();ctx.fill();
+  ctx.font='600 11px system-ui';ctx.fillText(label,x+dx+8*(dx<0?-1:1),y+dy-6);
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  var cx=W*0.42,cy=90,pulleyR=54;
+  var scalePx=(H-260)/TRAVEL; // px per metre
+  var y1=S.y1*scalePx,y2=-S.y1*scalePx;
+
+  // ceiling + pulley
+  ctx.strokeStyle='#334155';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(cx-160,cy-70);ctx.lineTo(cx+160,cy-70);ctx.stroke();
+  ctx.strokeStyle='#475569';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cx,cy-70);ctx.lineTo(cx,cy);ctx.stroke();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(S.phi);
+  ctx.fillStyle='#1e293b';ctx.strokeStyle='#60a5fa';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,pulleyR,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#334155';ctx.lineWidth=1.5;
+  for(var k=0;k<6;k++){var an=k*Math.PI/3;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(pulleyR*Math.cos(an),pulleyR*Math.sin(an));ctx.stroke();}
+  ctx.restore();
+
+  // ropes
+  var lx=cx-pulleyR-14,rx=cx+pulleyR+14;
+  ctx.strokeStyle='#cbd5e1';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(lx,cy);ctx.lineTo(lx,cy+y1+150);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(rx,cy);ctx.lineTo(rx,cy+y2+150);ctx.stroke();
+
+  function mass(x,y,m,color,label){
+    var s=22+m*7;
+    ctx.fillStyle=color;ctx.fillRect(x-s/2,y,s,s);
+    ctx.strokeStyle='rgba(255,255,255,.25)';ctx.strokeRect(x-s/2,y,s,s);
+    ctx.fillStyle='#f8fafc';ctx.font='600 11px system-ui';
+    ctx.fillText(label,x-12,y+s+16);
+    if(P.vec){
+      var w=m*G,T=tension(),k=90/(Math.max(w,T)*1.15);
+      arrow(x,y+s/2,0,w*k,'#ef4444','W');
+      arrow(x,y+s/2,0,-T*k,'#38bdf8','T');
+    }
+  }
+  mass(lx,cy+y1+150,P.m1,'#f59e0b','m₁');
+  mass(rx,cy+y2+150,P.m2,'#34d399','m₂');
+
+  // floors
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(lx-80,cy+TRAVEL*scalePx+150+40);ctx.lineTo(lx+80,cy+TRAVEL*scalePx+150+40);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(rx-80,cy+TRAVEL*scalePx+150+40);ctx.lineTo(rx+80,cy+TRAVEL*scalePx+150+40);ctx.stroke();
+
+  var a=accel(),T=tension(),v=S.v;
+  var dir=a>1e-6?'m₂ falls':(a<-1e-6?'m₁ falls':'balanced');
+  document.getElementById('out').textContent=
+    't   = '+S.t.toFixed(2)+' s\n'+
+    'a   = '+a.toFixed(3)+' m/s²\n'+
+    'v   = '+v.toFixed(2)+' m/s\n'+
+    'T   = '+T.toFixed(2)+' N\n'+
+    'state: '+dir+(S.done?' (ended)':'')+'\n'+
+    'ideal a = Δmg/Σm'+(P.mp>0?' (+M/2)':'');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

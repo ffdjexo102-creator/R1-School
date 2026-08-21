@@ -20,7 +20,8 @@ export type SimulationCategoryId =
   | 'electrostatics'
   | 'nuclear'
   | 'fluids'
-  | 'chemistry';
+  | 'chemistry'
+  | 'mathematics';
 
 export type SimulationDifficulty = 1 | 2 | 3;
 
@@ -44,6 +45,9 @@ export interface SimulationVariable {
   unit: string;
 }
 
+/** Where the experiment's runtime comes from. */
+export type SimulationOrigin = 'phet' | 'r1';
+
 export interface SimulationDefinition {
   /** Registry key — also the route segment: /lab/sim/<id>. */
   id: string;
@@ -58,13 +62,18 @@ export interface SimulationDefinition {
   objectives: string[];
   variables: SimulationVariable[];
   equations: SimulationEquation[];
-  /** PhET screens exposed by the built simulation (informational). */
+  /** Screens exposed by the built simulation (informational). */
   screens: string[];
-  /** PhET source version from the repo that produced the build. */
+  /** Source version of the simulation that produced the build. */
   version: string;
-  /** Built PhET single-file HTML under /phet/sims/<id>/. */
+  /**
+   * Built single-file HTML asset. PhET builds live under
+   * /phet/sims/<id>/, R1 originals under /r1sims/<id>/.
+   */
   file: string;
   keywords: string[];
+  /** Provenance of the runtime. Defaults to 'phet'. */
+  origin?: SimulationOrigin;
 }
 
 export interface RecentExperiment {

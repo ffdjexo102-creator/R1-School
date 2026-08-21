@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — RL Circuit</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>RL Circuit</h1>
+  <div class="sub">L dI/dt + RI = V. Current rises as I = (V/R)(1 − e^{−t/τ}) with τ = L/R; the inductor opposes change.</div>
+  <div class="ctl"><label>EMF V <b><span id="vV">12</span> V</b></label><input type="range" id="v" min="1" max="24" step="0.5" value="12"></div>
+  <div class="ctl"><label>R <b><span id="rV">10</span> Ω</b></label><input type="range" id="r" min="1" max="100" step="1" value="10"></div>
+  <div class="ctl"><label>L <b><span id="lV">0.5</span> H</b></label><input type="range" id="l" min="0.01" max="5" step="0.01" value="0.5"></div>
+  <div class="row"><button id="sw">Close switch</button><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={V:12,R:10,L:0.5};
+var S={I:0,closed:false,hist:[],t:0,srcPlus:true};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.V=clamp(parseFloat(document.getElementById('v').value)||12,1,24);
+  P.R=clamp(parseFloat(document.getElementById('r').value)||10,1,100);
+  P.L=clamp(parseFloat(document.getElementById('l').value)||0.5,0.01,5);
+  document.getElementById('vV').textContent=P.V.toFixed(1);
+  document.getElementById('rV').textContent=P.R.toFixed(0);
+  document.getElementById('lV').textContent=P.L.toFixed(2);
+}
+['v','r','l'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+document.getElementById('sw').addEventListener('click',function(){
+  S.closed=!S.closed;
+  document.getElementById('sw').textContent=S.closed?'Open switch':'Close switch';
+});
+function resetSim(){S.I=0;S.closed=false;S.hist=[];S.t=0;document.getElementById('sw').textContent='Close switch';}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){
+  readUI();
+  S.t+=h;
+  // exact update for piecewise-constant source
+  var tau=P.L/P.R;
+  if(S.closed) S.I=(P.V/P.R)+(S.I-P.V/P.R)*Math.exp(-h/tau);
+  else S.I*=Math.exp(-h/tau);
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1][0]>0.02){S.hist.push([S.t,S.I]);if(S.hist.length>1400)S.hist.shift();}
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  // circuit drawing (top area)
+  var bx=W/2-150,by=60,bw=300,bh=120;
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(bx,by+bh*0.7);ctx.lineTo(bx+70,by+bh*0.7);ctx.stroke(); // battery left wire
+  // battery symbol
+  ctx.beginPath();ctx.moveTo(bx+70,by+bh*0.7-14);ctx.lineTo(bx+70,by+bh*0.7+14);ctx.moveTo(bx+80,by+bh*0.7-8);ctx.lineTo(bx+80,by+bh*0.7+8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+80,by+bh*0.7);ctx.lineTo(bx+130,by+bh*0.7);ctx.stroke();
+  // switch
+  ctx.strokeStyle=S.closed?'#34d399':'#f87171';
+  ctx.beginPath();ctx.moveTo(bx+130,by+bh*0.7);ctx.lineTo(bx+165,S.closed?by+bh*0.7:by+bh*0.7-22);ctx.lineTo(bx+200,by+bh*0.7);ctx.stroke();
+  ctx.strokeStyle='#94a3b8';
+  ctx.beginPath();ctx.moveTo(bx+200,by+bh*0.7);ctx.lineTo(bx+bw,by+bh*0.7);ctx.lineTo(bx+bw,by+30);ctx.stroke();
+  // inductor arcs on top
+  for(var i=0;i<4;i++){ctx.beginPath();ctx.arc(bx+bw-20-i*18,by+30,9,Math.PI,0,false);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(bx+bw-92,by+30);ctx.lineTo(bx,by+30);ctx.lineTo(bx,by+bh*0.7);ctx.stroke();
+  // resistor right side
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(bx+bw,by+52);ctx.lineTo(bx+bw,by+72);ctx.stroke();
+  ctx.fillStyle='#f59e0b';ctx.font='11px system-ui';
+  ctx.fillText(P.R+' Ω',bx+bw+8,by+66);
+
+  // current graph (bottom)
+  var gx=64,gy=H-56,gw=W-110,gh=H-190;
+  var tMax=Math.max(2,S.t),iMax=Math.max(P.V/P.R,0.001);
+  function PX(t){return gx+gw*t/tMax;}function PY(i){return gy-gh*i/iMax;}
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  ctx.fillText('I / A',gx+gw-26,gy+16);ctx.fillText((P.V/P.R).toFixed(2)+' A steady',gx+gw-90,PY(P.V/P.R)-6);
+  // analytic curve
+  if(S.closed){
+    var tau=P.L/P.R;
+    ctx.strokeStyle='rgba(148,163,184,.6)';ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    for(var u=0;u<=gw;u+=4){var tt=u*gw/gw*tMax;var ii=(P.V/P.R)*(1-Math.exp(-tt/tau));if(u===0)ctx.moveTo(PX(tt),PY(ii));else ctx.lineTo(PX(tt),PY(ii));}
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.2;
+  ctx.beginPath();
+  for(i=0;i<S.hist.length;i++){var p=[PX(S.hist[i][0]),PY(S.hist[i][1])];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+  ctx.stroke();
+
+  var tau=P.L/P.R;
+  document.getElementById('out').textContent=
+    'I        = '+S.I.toFixed(3)+' A\n'+
+    'steady I∞= '+(P.V/P.R).toFixed(3)+' A\n'+
+    'τ = L/R  = '+(tau*1000).toFixed(1)+' ms\n'+
+    'UL = L·dI/dt ≈ '+Math.abs(S.closed?(P.V-P.R*S.I):-P.R*S.I).toFixed(2)+' V\n'+
+    'UR       = '+(P.R*S.I).toFixed(2)+' V\n'+
+    'switch   = '+(S.closed?'closed':'open');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

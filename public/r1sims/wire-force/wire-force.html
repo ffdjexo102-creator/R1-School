@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Force on a Current-Carrying Wire</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Force on a Wire — F = BIL sinθ</h1>
+  <div class="sub">Right-hand rule: current × field → force. Flip I or B and watch F flip with them.</div>
+  <div class="ctl"><label>Current I <b><span id="iV">3.0</span> A</b></label><input type="range" id="i" min="-10" max="10" step="0.1" value="3"></div>
+  <div class="ctl"><label>Field B <b><span id="bV">0.50</span> T</b></label><input type="range" id="b" min="-2" max="2" step="0.01" value="0.5"></div>
+  <div class="ctl"><label>Wire length L <b><span id="lV">20</span> cm</b></label><input type="range" id="l" min="5" max="40" step="1" value="20"></div>
+  <div class="ctl"><label>Angle θ (I∧B) <b><span id="thV">90</span>°</b></label><input type="range" id="th" min="0" max="180" step="5" value="90"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={I:3,B:0.5,L:0.2,th:90};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.I=clamp(parseFloat(document.getElementById('i').value)||3,-10,10);
+  P.B=clamp(parseFloat(document.getElementById('b').value)||0.5,-2,2);
+  P.L=clamp(parseFloat(document.getElementById('l').value)||20,5,40)/100;
+  P.th=clamp(parseFloat(document.getElementById('th').value)||90,0,180)*Math.PI/180;
+  document.getElementById('iV').textContent=P.I.toFixed(1);
+  document.getElementById('bV').textContent=P.B.toFixed(2);
+  document.getElementById('lV').textContent=(P.L*100).toFixed(0);
+  document.getElementById('thV').textContent=(P.th*180/Math.PI).toFixed(0);
+}
+['i','b','l','th'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function step(h){readUI();}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2;
+  // B field into/out of page as ⊗/⊙ grid
+  var into=P.B>=0;
+  ctx.strokeStyle='rgba(148,163,184,.4)';ctx.lineWidth=1.4;
+  for(var gx=60;gx<W-40;gx+=52){
+    for(var gy=70;gy<H-60;gy+=52){
+      if(into){
+        ctx.beginPath();ctx.arc(gx,gy,7,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(gx-5,gy-5);ctx.lineTo(gx+5,gy+5);ctx.moveTo(gx+5,gy-5);ctx.lineTo(gx-5,gy+5);ctx.stroke();
+      } else {
+        ctx.beginPath();ctx.arc(gx,gy,7,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(gx,gy-5);ctx.lineTo(gx,gy+5);ctx.moveTo(gx-5,gy);ctx.lineTo(gx+5,gy);ctx.stroke();
+      }
+    }
+  }
+  // wire along x, tilted by θ in the plane for visualisation
+  var Lpx=P.L*700;
+  var dx=Math.cos(P.th),dy=-Math.sin(P.th)*0.35;
+  var x1=cx-Lpx*dx/2,y1=cy-Lpx*dy/2,x2=cx+Lpx*dx/2,y2=cy+Lpx*dy/2;
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  // current arrow
+  var mx=(x1+x2)/2,my=(y1+y2)/2,s=Math.sign(P.I)||1;
+  ctx.fillStyle='#f59e0b';
+  ctx.beginPath();ctx.moveTo(mx+18*s*dx,my+18*s*dy);ctx.lineTo(mx+4*s*dx-6*s*dy,my+4*s*dy+6*s*dx);ctx.lineTo(mx+4*s*dx+6*s*dy,my+4*s*dy-6*s*dx);ctx.closePath();ctx.fill();
+
+  // force arrow (out of/into page representation: vertical)
+  var F=P.I*P.B*P.L*Math.sin(P.th);
+  var Fs=F*160;
+  ctx.strokeStyle='#34d399';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,cy-Fs);ctx.stroke();
+  ctx.fillStyle='#34d399';
+  ctx.beginPath();ctx.moveTo(cx,cy-Fs-(Fs>=0?14:-14));ctx.lineTo(cx-8,cy-Fs);ctx.lineTo(cx+8,cy-Fs);ctx.closePath();ctx.fill();
+  ctx.font='600 13px system-ui';
+  ctx.fillText('F = '+F.toFixed(3)+' N '+(F===0?'(zero)':F>0?'↑ out of loop view':'↓'),cx+16,cy-Fs/2);
+
+  document.getElementById('out').textContent=
+    'F = BIL sinθ   = '+F.toFixed(3)+' N\n'+
+    'B·L            = '+(P.B*P.L).toFixed(3)+' T·m\n'+
+    'sin θ          = '+Math.sin(P.th).toFixed(2)+'\n'+
+    'direction      = '+(into?'B into page':'B out of page')+', I '+(P.I>=0?'→':'←')+'\n'+
+    'right-hand rule: fingers I → curl to B, thumb = F';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

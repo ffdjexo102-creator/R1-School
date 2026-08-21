@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Euler vs RK4</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Numerical Integration Race</h1>
+  <div class="sub">y' = −y (exact e^{−t}). Euler gains error O(h); RK4 crushes it to O(h⁴). Halve h → ½ vs 1/16 the error.</div>
+  <div class="ctl"><label>Step h <b><span id="hV">0.20</span> s</b></label><input type="range" id="h" min="0.02" max="0.5" step="0.01" value="0.2"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={h:0.2};
+var S={tE:0,yE:1,tR:0,yR:1,t:0,histE:[],histR:[],histX:[]};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.h=clamp(parseFloat(document.getElementById('h').value)||0.2,0.02,0.5);
+  document.getElementById('hV').textContent=P.h.toFixed(2);
+}
+['h'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.tE=0;S.yE=1;S.tR=0;S.yR=1;S.t=0;S.histE=[];S.histR=[];S.histX=[];}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+function deriv(y){return -y;}
+function exact(t){return Math.exp(-t);}
+
+function step(h){
+  readUI();
+  S.t+=h;
+  // Euler with step P.h
+  var n=Math.max(1,Math.round(h/P.h)),he=h/n;
+  for(var i=0;i<n;i++){S.yE+=deriv(S.yE)*he;S.tE+=he;}
+  // RK4 with same big steps
+  for(i=0;i<n;i++){
+    var y=S.yR,t=S.tR;
+    var k1=deriv(y);
+    var k2=deriv(y+he/2*k1);
+    var k3=deriv(y+he/2*k2);
+    var k4=deriv(y+he*k3);
+    S.yR+=he/6*(k1+2*k2+2*k3+k4);S.tR+=he;
+  }
+  if(S.histE.length===0||S.t-S.histE[S.histE.length-1][0]>0.03){
+    S.histE.push([S.t,S.yE]);S.histR.push([S.t,S.yR]);S.histX.push([S.t,exact(S.t)]);
+    if(S.histE.length>900){S.histE.shift();S.histR.shift();S.histX.shift();}
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var x0=64,y0=H-56,gw=W-110,gh=H-110;
+  var tMax=Math.max(4,S.t),yMax=1.15,yMin=-0.35;
+  function PX(t){return x0+gw*t/tMax;}function PY(y){return y0-gh*(y-yMin)/(yMax-yMin);}
+
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+gw,y0);ctx.moveTo(x0,y0);ctx.lineTo(x0,y0-gh);ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  ctx.fillText('y = e^(−t)',x0+8,PY(exact(Math.min(1,S.t)))-8);
+
+  function curve(hist,color,width){
+    ctx.strokeStyle=color;ctx.lineWidth=width;
+    ctx.beginPath();
+    for(var i=0;i<hist.length;i++){var p=[PX(hist[i][0]),PY(hist[i][1])];if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);}
+    ctx.stroke();
+  }
+  curve(S.histX,'rgba(148,163,184,.85)',2.6);
+  curve(S.histE,'#f87171',2);
+  curve(S.histR,'#34d399',2);
+
+  var errE=Math.abs(S.yE-exact(S.t)),errR=Math.abs(S.yR-exact(S.t));
+  document.getElementById('out').textContent=
+    'time          = '+S.t.toFixed(2)+' s\n'+
+    'exact         = '+exact(S.t).toFixed(5)+'\n'+
+    'Euler         = '+S.yE.toFixed(5)+'  err '+errE.toExponential(2)+'\n'+
+    'RK4           = '+S.yR.toFixed(5)+'  err '+errR.toExponential(2)+'\n'+
+    'error ratio   = '+(errE/Math.max(errR,1e-12)).toFixed(0)+'× better\n'+
+    'halve h → Euler ½ error, RK4 1/16';
+}
+
+resetSim();
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Gear Train</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Gear Train</h1>
+  <div class="sub">Meshing gears trade speed for torque: ω₂ = ω₁N₁/N₂, τ₂ = τη·τ₁N₂/N₁, power P = τω conserved.</div>
+  <div class="ctl"><label>Driver teeth N₁ <b><span id="n1V">12</span></b></label><input type="range" id="n1" min="6" max="40" step="1" value="12"></div>
+  <div class="ctl"><label>Follower teeth N₂ <b><span id="n2V">36</span></b></label><input type="range" id="n2" min="6" max="40" step="1" value="36"></div>
+  <div class="ctl"><label>Input ω₁ <b><span id="w1V">120</span> rpm</b></label><input type="range" id="w1" min="-360" max="360" step="6" value="120"></div>
+  <div class="ctl"><label>Input torque τ₁ <b><span id="tqV">4</span> N·m</b></label><input type="range" id="tq" min="0.5" max="20" step="0.5" value="4"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={n1:12,n2:36,w1:2*Math.PI*120/60,tq:4};
+var S={th1:0,eta:0.95};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.n1=clamp(parseInt(document.getElementById('n1').value)||12,6,40);
+  P.n2=clamp(parseInt(document.getElementById('n2').value)||36,6,40);
+  var rpm=clamp(parseFloat(document.getElementById('w1').value)||120,-360,360);
+  P.w1=rpm*2*Math.PI/60;
+  P.tq=clamp(parseFloat(document.getElementById('tq').value)||4,0.5,20);
+  document.getElementById('n1V').textContent=P.n1.toFixed(0);
+  document.getElementById('n2V').textContent=P.n2.toFixed(0);
+  document.getElementById('w1V').textContent=rpm.toFixed(0);
+  document.getElementById('tqV').textContent=P.tq.toFixed(1);
+}
+['n1','n2','w1','tq'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.th1=0;}
+
+function step(h){
+  readUI();
+  S.th1+=P.w1*h;
+}
+
+function drawGear(x,y,r,teeth,th,color){
+  ctx.save();ctx.translate(x,y);ctx.rotate(th);
+  ctx.fillStyle=color;
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  // teeth
+  ctx.fillStyle=color;
+  for(var i=0;i<teeth;i++){
+    var a=i*2*Math.PI/teeth;
+    ctx.save();ctx.rotate(a);
+    ctx.fillRect(r-2,-Math.max(2,(2*Math.PI*r/teeth)*0.22),9,Math.max(4,(2*Math.PI*r/teeth)*0.44));
+    ctx.restore();
+  }
+  // hub + spoke mark
+  ctx.fillStyle='#0b1220';
+  ctx.beginPath();ctx.arc(0,0,r*0.22,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#0b1220';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-r+6);ctx.stroke();
+  ctx.restore();
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var module=7.2; // px per tooth pitch scale
+  var r1=P.n1*module/2,r2=P.n2*module/2;
+  var cx=W/2,cy=H/2-10;
+  var d=(r1+r2)+18; // centre distance with teeth meshing
+  var x1=cx-d/2,x2=cx+d/2;
+  var w2=-P.w1*P.n1/P.n2; // opposite sense
+  var th1=S.th1, th2=-th1*P.n1/P.n2 + Math.PI/P.n2; // mesh phase
+  drawGear(x1,cy,r1,P.n1,th1,'#2563eb');
+  drawGear(x2,cy,r2,P.n2,th2,'#f59e0b');
+  ctx.strokeStyle='#334155';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x1,cy+r1+26);ctx.lineTo(x2,cy+r2+26);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('driver N₁='+P.n1,x1-30,cy+r1+46);
+  ctx.fillText('follower N₂='+P.n2,x2-34,cy+r2+46);
+
+  var tau2=S.eta*P.tq*P.n2/P.n1;
+  var pin=P.tq*P.w1,pout=tau2*w2;
+  document.getElementById('out').textContent=
+    'ratio N₂/N₁    = '+(P.n2/P.n1).toFixed(2)+'\n'+
+    'ω₁             = '+(P.w1*60/(2*Math.PI)).toFixed(0)+' rpm\n'+
+    'ω₂             = '+(-w2*60/(2*Math.PI)).toFixed(0)+' rpm (reverse)\n'+
+    'τ₂ (η='+S.eta.toFixed(2)+')  = '+tau2.toFixed(2)+' N·m\n'+
+    'P in           = '+pin.toFixed(0)+' W\n'+
+    'P out          = '+pout.toFixed(0)+' W\n'+
+    'loss           = '+((1-pout/Math.max(pin,1e-9))*100).toFixed(1)+' %';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

@@ -45,23 +45,52 @@ export function choiceKeyId(index: number): string {
   return `option_${index}`;
 }
 
-/** Server-side validation of the AI's exercise JSON (used by the route). */
+/** Server-side validation of the AI's exercise JSON (used by the route).
+ *  Structural + academic-quality checks, all deterministic:
+ *  - required fields and answer-key consistency (choice index in range);
+ *  - numeric answers must be finite plain numbers;
+ *  - choice options must be unique after normalization (no duplicate or
+ *    equivalent distractors) and bounded in count;
+ *  - question/title length sanity. */
 export function isTowerExerciseShape(v: unknown): v is GeneratedTowerExercise {
   if (!v || typeof v !== 'object') return false;
   const ex = v as Record<string, unknown>;
   const prompt = ex.prompt as Record<string, unknown> | undefined;
   if (!prompt || typeof prompt.question !== 'string' || !prompt.question.trim()) return false;
+  if (prompt.question.length > 2000) return false;
+  if (prompt.title !== undefined && (typeof prompt.title !== 'string' || prompt.title.length > 200)) return false;
   const key = ex.answer_key as Record<string, unknown> | undefined;
   if (!key || typeof key.value !== 'string') return false;
   if (key.type !== 'choice' && key.type !== 'numeric' && key.type !== 'text') return false;
-  if (key.type === 'choice') {
-    if (!Array.isArray(prompt.options) || prompt.options.length < 2) return false;
-    const idx = Number(key.value.replace('option_', ''));
-    if (!Number.isInteger(idx) || idx < 0 || idx >= prompt.options.length) return false;
+  if (key.type === 'text' && !key.value.trim()) return false;
+  if (Array.isArray(ex.hints)) {
+    // Hints are rendered verbatim in the UI: every entry must be plain text.
+    if (ex.hints.length > 4) return false;
+    for (const h of ex.hints) {
+      if (typeof h !== 'string' || !h.trim() || h.length > 300) return false;
+    }
   }
   if (key.type === 'numeric') {
     const n = Number(key.value);
+    // Reject expressions/units: only finite plain numbers may be graded.
     if (!Number.isFinite(n)) return false;
+    if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(key.value.trim())) return false;
+  }
+  if (key.type === 'choice') {
+    if (!Array.isArray(prompt.options)) return false;
+    const options = prompt.options as unknown[];
+    if (options.length < 2 || options.length > 6) return false;
+    for (const o of options) {
+      if (typeof o !== 'string' || !o.trim() || o.length > 300) return false;
+    }
+    const idx = Number(key.value.replace('option_', ''));
+    if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) return false;
+    // Distractor quality: no duplicate/equivalent options after normalization
+    // (case, whitespace, trailing punctuation — formatting tells are banned).
+    const normalized = options.map((o) =>
+      String(o).trim().toLowerCase().replace(/[\s.,;:!]+$/g, ''),
+    );
+    if (new Set(normalized).size !== normalized.length) return false;
   }
   if (ex.hints !== undefined && !Array.isArray(ex.hints)) return false;
   if (prompt.title !== undefined && typeof prompt.title !== 'string') return false;

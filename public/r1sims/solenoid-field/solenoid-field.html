@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Solenoid Field</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Solenoid Field</h1>
+  <div class="sub">B = μ₀ n I inside a long solenoid (n = N/L). Each loop superposes: B_x = μ₀Ia²/(2(a²+z²)^{3/2}).</div>
+  <div class="ctl"><label>Current I <b><span id="iV">5</span> A</b></label><input type="range" id="i" min="-20" max="20" step="0.5" value="5"></div>
+  <div class="ctl"><label>Turns N <b><span id="nV">40</span></b></label><input type="range" id="n" min="4" max="80" step="2" value="40"></div>
+  <div class="ctl"><label>Length L <b><span id="lV">30</span> cm</b></label><input type="range" id="l" min="10" max="60" step="2" value="30"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var MU0=4*Math.PI*1e-7;
+var P={I:5,N:40,L:0.3};
+var S={probe:null};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.I=clamp(parseFloat(document.getElementById('i').value)||5,-20,20);
+  P.N=clamp(parseInt(document.getElementById('n').value)||40,4,80);
+  P.L=clamp(parseFloat(document.getElementById('l').value)||30,10,60)/100;
+  document.getElementById('iV').textContent=P.I.toFixed(1);
+  document.getElementById('nV').textContent=P.N.toFixed(0);
+  document.getElementById('lV').textContent=(P.L*100).toFixed(0);
+}
+['i','n','l'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){S.probe=null;}
+document.getElementById('rst').addEventListener('click',resetSim);
+canvas.addEventListener('pointerdown',function(e){var r=canvas.getBoundingClientRect();S.probe=[e.clientX-r.left,e.clientY-r.top];});
+canvas.addEventListener('pointermove',function(e){if(S.probe){var r=canvas.getBoundingClientRect();S.probe=[e.clientX-r.left,e.clientY-r.top];}});
+
+// axial field of the solenoid at distance x from centre (screen px → metres)
+var PXm=700;
+function Bx(xm){
+  var a=0.05,n=P.N/P.L,z=xm;
+  var mu=MU0*n*P.I/2;
+  return mu*(z/ Math.pow(a*a+z*z,0.5) - (z-P.L)/Math.pow(a*a+(z-P.L)*(z-P.L),0.5));
+}
+
+function step(h){readUI();}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2,cy=H/2-30,R=70,Lpx=P.L*PXm;
+  // coil turns
+  var nDraw=Math.min(26,P.N);
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=3;
+  for(var i=0;i<nDraw;i++){
+    var x=cx-Lpx/2+Lpx*i/(nDraw-1||1);
+    ctx.beginPath();ctx.ellipse(x,cy,9,R,0,0,Math.PI*2);ctx.stroke();
+  }
+  // interior field arrows
+  ctx.strokeStyle='rgba(56,189,248,.85)';ctx.lineWidth=2;
+  var dir=Math.sign(P.I)||1;
+  for(i=-2;i<=2;i++){
+    var y=cy+i*26;
+    if(Math.abs(y-cy)<R-6){
+      ctx.beginPath();ctx.moveTo(cx-Lpx/2+14,y);ctx.lineTo(cx+Lpx/2-14,y);ctx.stroke();
+      ctx.fillStyle='#38bdf8';
+      ctx.beginPath();ctx.moveTo(cx+Lpx/2-14,y);ctx.lineTo(cx+Lpx/2-26,y-6*dir);ctx.lineTo(cx+Lpx/2-26,y+6*dir);ctx.closePath();ctx.fill();
+    }
+  }
+  // exterior return lines
+  ctx.strokeStyle='rgba(148,163,184,.35)';
+  for(i=0;i<3;i++){
+    var yy=cy+(R+34)*(i-1)*0.7;
+    ctx.beginPath();ctx.moveTo(cx+Lpx/2+16,yy);ctx.lineTo(cx-Lpx/2-16,yy);ctx.stroke();
+  }
+
+  // B(x) profile along axis
+  var gx=64,gy=H-56,gw=W-110,gh=90;
+  ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.moveTo(gx,gy);ctx.lineTo(gx,gy-gh);ctx.stroke();
+  var bMax=Math.abs(Bx(P.L/2))*1.15+1e-6;
+  function PX(xm){return gx+gw*(xm/P.L+0.5);}function PY(b){return gy-gh*Math.abs(b)/bMax;}
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(var u=0;u<=gw;u++){
+    var xm=(u/gw-0.5)*P.L,p=[PX(xm),PY(Bx(xm))];
+    if(u===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.stroke();
+  ctx.fillStyle='#64748b';ctx.font='10px system-ui';
+  ctx.fillText('B along axis — flat inside, leaks at ends',gx+8,gy-gh+12);
+
+  var bIn=MU0*(P.N/P.L)*P.I;
+  var probeTxt='';
+  if(S.probe){
+    var xm=((S.probe[0]-64)/gw-0.5)*P.L;
+    probeTxt='\nprobe B      = '+(Bx(clamp(xm,-P.L,P.L))*1000).toFixed(3)+' mT';
+  }
+  document.getElementById('out').textContent=
+    'n = N/L      = '+(P.N/P.L).toFixed(0)+' turns/m\n'+
+    'B inside     = '+(bIn*1000).toFixed(3)+' mT'+probeTxt+'\n'+
+    'μ₀           = 4π×10⁻⁷ T·m/A\n'+
+    'polarity     = '+(P.I>=0?'field → right':'field ← left');
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

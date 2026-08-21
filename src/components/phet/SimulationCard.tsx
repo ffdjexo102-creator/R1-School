@@ -11,6 +11,7 @@ import {
   Magnet,
   Moon,
   Orbit,
+  Pi,
   Play,
   Satellite,
   Sun,
@@ -37,6 +38,7 @@ const CATEGORY_ICONS: Record<SimulationCategoryId, LucideIcon> = {
   nuclear: Atom,
   fluids: Droplets,
   chemistry: FlaskConical,
+  mathematics: Pi,
 };
 
 const CATEGORY_ACCENTS: Record<SimulationCategoryId, string> = {
@@ -53,6 +55,7 @@ const CATEGORY_ACCENTS: Record<SimulationCategoryId, string> = {
   nuclear: 'text-rose-600 dark:text-rose-400',
   fluids: 'text-teal-600 dark:text-teal-400',
   chemistry: 'text-lime-600 dark:text-lime-400',
+  mathematics: 'text-slate-600 dark:text-slate-300',
 };
 
 const DIFFICULTY_VARIANT: Record<number, 'success' | 'warning' | 'destructive'> = {

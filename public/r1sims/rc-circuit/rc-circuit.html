@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — RC Circuit</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>RC Circuit</h1>
+  <div class="sub">Charge and discharge a capacitor through a resistor — the exponential with time constant τ = RC.</div>
+  <div class="ctl"><label>Battery V <b><span id="vV">9.0</span> V</b></label><input type="range" id="v" min="0.5" max="12" step="0.1" value="9"></div>
+  <div class="ctl"><label>Resistance R <b><span id="rV">2.0</span> kΩ</b></label><input type="range" id="r" min="0.1" max="20" step="0.1" value="2"></div>
+  <div class="ctl"><label>Capacitance C <b><span id="cV">500</span> µF</b></label><input type="range" id="c" min="20" max="4000" step="10" value="500"></div>
+  <div class="row"><button id="chg">Charge</button><button id="dis">Discharge</button></div>
+  <div class="row"><button class="sec" id="rst">Reset trace</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var P={V:9,R:2000,C:500e-6};
+var S={q:0,t:0,mode:'open',hist:[],t0:0};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.V=clamp(parseFloat(document.getElementById('v').value)||9,0.5,12);
+  P.R=clamp(parseFloat(document.getElementById('r').value)||2,0.1,20)*1000;
+  P.C=clamp(parseFloat(document.getElementById('c').value)||500,20,4000)*1e-6;
+  document.getElementById('vV').textContent=P.V.toFixed(1);
+  document.getElementById('rV').textContent=(P.R/1000).toFixed(1);
+  document.getElementById('cV').textContent=(P.C*1e6).toFixed(0);
+}
+['v','r','c'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+document.getElementById('chg').addEventListener('click',function(){S.mode='charge';S.t0=S.t;});
+document.getElementById('dis').addEventListener('click',function(){S.mode='discharge';S.t0=S.t;});
+document.getElementById('rst').addEventListener('click',function(){S.q=0;S.hist=[];S.mode='open';});
+
+function step(h){
+  readUI();
+  var i=0;
+  if(S.mode==='charge')i=(P.V-S.q/P.C)/P.R;
+  else if(S.mode==='discharge')i=-(S.q/P.C)/P.R;
+  S.q+=i*h;
+  if(S.q<0)S.q=0;
+  if(S.q>P.C*P.V)S.q=P.C*P.V;
+  S.t+=h;
+  var vc=S.q/P.C;
+  if(S.hist.length===0||S.t-S.hist[S.hist.length-1].t>0.01){
+    S.hist.push({t:S.t,vc:vc});
+    if(S.hist.length>1200)S.hist.shift();
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  // circuit diagram
+  var bx=W*0.30,by=H*0.42,s=110;
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(bx-s/2,by);ctx.lineTo(bx+s/2,by);ctx.stroke(); // top wire
+  ctx.beginPath();ctx.moveTo(bx-s/2,by+150);ctx.lineTo(bx+s/2,by+150);ctx.stroke(); // bottom wire
+  ctx.beginPath();ctx.moveTo(bx-s/2,by);ctx.lineTo(bx-s/2,by+60);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx-s/2,by+90);ctx.lineTo(bx-s/2,by+150);ctx.stroke(); // battery gap
+  ctx.beginPath();ctx.moveTo(bx+s/2,by);ctx.lineTo(bx+s/2,by+55);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+s/2,by+95);ctx.lineTo(bx+s/2,by+150);ctx.stroke(); // capacitor gap
+  // battery symbol
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(bx-s/2-16,by+60);ctx.lineTo(bx-s/2+16,by+60);ctx.stroke();
+  ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(bx-s/2-7,by+72);ctx.lineTo(bx-s/2+7,by+72);ctx.stroke();
+  ctx.lineWidth=2;
+  // capacitor plates
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(bx+s/2-14,by+45);ctx.lineTo(bx+s/2-14,by+105);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+s/2+14,by+45);ctx.lineTo(bx+s/2+14,by+105);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('R = '+(P.R/1000).toFixed(1)+' kΩ',bx-s/2-40,by+40);
+  ctx.fillText('C = '+(P.C*1e6).toFixed(0)+' µF',bx+s/2+24,by+80);
+
+  // charge glow on plates
+  var vc=S.q/P.C,frac=P.V>0?vc/P.V:0;
+  ctx.fillStyle='rgba(56,189,248,'+(0.15+frac*0.75)+')';
+  ctx.fillRect(bx+s/2-14,by+45,6,60);
+  ctx.fillStyle='rgba(244,114,182,'+(0.15+frac*0.75)+')';
+  ctx.fillRect(bx+s/2+8,by+45,6,60);
+
+  // strip chart of Vc(t)
+  var gx=W*0.52,gw=W*0.44,gy=70,gh=H*0.52;
+  ctx.fillStyle='#101a30';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#1e293b';ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+  ctx.fillText('V_C(t)',gx+8,gy+16);
+  if(S.hist.length>1){
+    var tEnd=S.hist[S.hist.length-1].t,tStart=Math.max(0,tEnd-25);
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;ctx.beginPath();
+    for(var i=0;i<S.hist.length;i++){
+      var p=S.hist[i];if(p.t<tStart)continue;
+      var xx=gx+(p.t-tStart)/(tEnd-tStart)*gw;
+      var yy=gy+gh-(p.vc/Math.max(P.V,1))*(gh-14)-4;
+      if(i===0||p.t===tStart)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke();
+    // τ markers
+    var tau=P.R*P.C;
+    ctx.fillStyle='#64748b';
+    ctx.fillText('τ = RC = '+tau.toFixed(2)+' s (markers at 1τ, 2τ, 3τ)',gx+8,gy+gh-8);
+    [1,2,3].forEach(function(n){
+      var xx=gx+(n*tau-(tEnd-25<=tau?0:tStart))/(tEnd-tStart)*gw;
+      if(tStart<=n*tau&&n*tau<=tEnd){
+        ctx.strokeStyle='rgba(148,163,184,.35)';
+        ctx.beginPath();ctx.moveTo(xx,gy);ctx.lineTo(xx,gy+gh);ctx.stroke();
+      }
+    });
+  }
+
+  var iNow=S.mode==='charge'?(P.V-vc)/P.R:(S.mode==='discharge'?-vc/P.R:0);
+  document.getElementById('out').textContent=
+    'mode   : '+S.mode+'\n'+
+    'V_C    = '+vc.toFixed(3)+' V\n'+
+    'I      = '+(iNow*1000).toFixed(3)+' mA\n'+
+    'Q      = '+(S.q*1000).toFixed(3)+' mC\n'+
+    'U=½CV² = '+(0.5*P.C*vc*vc*1000).toFixed(3)+' mJ\n'+
+    'τ = RC = '+(P.R*P.C).toFixed(2)+' s\n'+
+    '63.2% after 1τ, 86.5% after 2τ';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

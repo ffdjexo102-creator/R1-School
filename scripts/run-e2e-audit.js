@@ -106,8 +106,8 @@ assert(
 assert(
   frameworkSrc.includes('temperature: 0.6') &&
     frameworkSrc.includes('top_p: 0.95') &&
-    frameworkSrc.includes('max_tokens: 1024'),
-  'Inference defaults are exactly 0.6 / 0.95 / 1024'
+    frameworkSrc.includes('max_tokens: 2048'),
+  'Inference defaults are exactly 0.6 / 0.95 / 2048'
 );
 assert(
   !/\{ id: 'low'[\s\S]{0,300}?(temperature|top_p|max_tokens)/.test(frameworkSrc),
@@ -212,15 +212,19 @@ if (fs.existsSync(engagementMigration)) {
   console.log('  ✗ [FAIL] Community engagement migration file missing');
 }
 const socialSrc2 = fs.readFileSync(path.join(__dirname, '../src/lib/supabase/social.ts'), 'utf8');
-assert(socialSrc2.includes('getCommunityFeed'), 'social.getCommunityFeed exists');
-assert(socialSrc2.includes('togglePostLike'), 'social.togglePostLike exists');
-assert(socialSrc2.includes('createPostComment'), 'social.createPostComment exists');
-assert(socialSrc2.includes('subscribeToCommunityFeed'), 'Community realtime subscription exists');
-const communitySrc = fs.readFileSync(path.join(__dirname, '../src/app/(app)/community/page.tsx'), 'utf8');
-assert(communitySrc.includes('getCommunityFeed'), 'Community page loads the DB feed');
-assert(communitySrc.includes('togglePostLike'), 'Community page toggles real likes');
-assert(communitySrc.includes('createPostComment'), 'Community page posts real comments');
-assert(communitySrc.includes('subscribeToCommunityFeed'), 'Community page listens for live updates');
+assert(socialSrc2.includes('uploadCommunityImage'), 'social.uploadCommunityImage exists');
+assert(socialSrc2.includes('getCachedCommunityImageUrl'), 'social.getCachedCommunityImageUrl exists (cached signed URLs)');
+assert(socialSrc2.includes('getMyRoles'), 'social.getMyRoles client helper exists');
+// v0.8.0 academic Community: feed/likes/comments moved to lib/community/api +
+// the community components. Same guarantees, new module boundaries.
+const communityApiSrc = fs.readFileSync(path.join(__dirname, '../src/lib/community/api.ts'), 'utf8');
+const postCardSrc = fs.readFileSync(path.join(__dirname, '../src/components/community/PostCard.tsx'), 'utf8');
+const commentThreadSrc = fs.readFileSync(path.join(__dirname, '../src/components/community/CommentThread.tsx'), 'utf8');
+const notificationBellSrc = fs.readFileSync(path.join(__dirname, '../src/components/community/NotificationBell.tsx'), 'utf8');
+assert(communityApiSrc.includes('getAcademicFeed'), 'community.getAcademicFeed loads the DB feed');
+assert(postCardSrc.includes('togglePostReaction'), 'PostCard toggles real likes/helpful via RPC');
+assert(commentThreadSrc.includes('addComment'), 'CommentThread posts real comments');
+assert(notificationBellSrc.includes('subscribeToMyNotifications'), 'Community listens for live updates');
 
 // 6d. COMMUNITY POST IMAGES AUDIT (private bucket, signed-URL display)
 console.log('\nStep 6d: Community Post Images Audit');
@@ -240,12 +244,18 @@ if (fs.existsSync(postImagesMigration)) {
     'Reads gated via authenticated signed URLs',
   );
 }
-assert(socialSrc2.includes('uploadCommunityImage'), 'social.uploadCommunityImage exists');
-assert(socialSrc2.includes('getCachedCommunityImageUrl'), 'social.getCachedCommunityImageUrl exists (cached signed URLs)');
-assert(communitySrc.includes('validateChatImage'), 'Community images validated (20 MB ceiling)');
-assert(communitySrc.includes('ImagePlus'), 'Community composer has an image picker');
-assert(communitySrc.includes('social.uploadCommunityImage'), 'Posts upload media before insert');
-assert(communitySrc.includes('PostImage'), 'Community feed renders post images');
+const composerSrc = fs.readFileSync(path.join(__dirname, '../src/components/community/Composer.tsx'), 'utf8');
+assert(composerSrc.includes('validateChatImage'), 'Community images validated (20 MB ceiling)');
+assert(composerSrc.includes('ImagePlus'), 'Community composer has an image picker');
+assert(
+  composerSrc.includes('uploadCommunityImage') && composerSrc.includes('createAcademicPost'),
+  'Posts upload media before insert',
+);
+const communityImageSrc = fs.readFileSync(path.join(__dirname, '../src/components/community/CommunityImage.tsx'), 'utf8');
+assert(
+  communityImageSrc.includes('getCachedCommunityImageUrl') && postCardSrc.includes('media_urls'),
+  'Community feed renders post images',
+);
 
 // 6e. RBAC PHASE 1 AUDIT (foundational role-based access control)
 console.log('\nStep 6e: RBAC Phase 1 Audit');

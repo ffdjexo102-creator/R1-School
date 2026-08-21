@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1"/>
+<title>R1 Lab — Gauss's Law</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0b1220;color:#e2e8f0;font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{display:flex;height:100%}
+#stage{flex:1;position:relative;min-width:0;background:#0b1220}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{width:264px;flex:none;border-left:1px solid #1e293b;background:#0f172a;padding:12px 14px;overflow-y:auto}
+h1{font-size:13px;font-weight:700;color:#f8fafc}
+.sub{color:#64748b;font-size:10.5px;margin:2px 0 12px}
+.ctl{margin-bottom:9px}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#94a3b8;margin-bottom:3px}
+.ctl label b{color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,monospace;font-weight:600;font-size:11px}
+input[type=range]{width:100%;accent-color:#3b82f6;height:18px}
+.row{display:flex;gap:6px;margin:10px 0}
+button{flex:1;border:none;border-radius:8px;padding:7px 6px;font-weight:600;font-size:11.5px;cursor:pointer;background:#2563eb;color:#fff}
+button.sec{background:#1e293b;color:#cbd5e1}
+.read{background:#101a30;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;line-height:1.75;color:#93c5fd;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="view"></canvas></div>
+ <div id="panel">
+  <h1>Gauss's Law</h1>
+  <div class="sub">Φ = ∮E·dA = q_enc/ε₀. Only enclosed charge counts — drag the surface, not the outside charges.</div>
+  <div class="ctl"><label>Enclosed charge q_in <b><span id="qiV">+3</span> nC</b></label><input type="range" id="qi" min="-6" max="6" step="1" value="3"></div>
+  <div class="ctl"><label>Outside charge q_out <b><span id="qoV">+4</span> nC</b></label><input type="range" id="qo" min="-6" max="6" step="1" value="4"></div>
+  <div class="ctl"><label>Surface radius R <b><span id="rV">90</span> px</b></label><input type="range" id="r" min="40" max="150" step="1" value="90"></div>
+  <div class="row"><button class="sec" id="rst">Reset</button></div>
+  <div class="read" id="out"></div>
+ </div>
+</div>
+<script>
+'use strict';
+(function(){
+var canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+var W=834,H=504;
+function resize(){var r=canvas.parentElement.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));}
+new ResizeObserver(resize).observe(canvas.parentElement);resize();
+
+var KE=8.988e9;
+var P={qi:3,qo:4,R:90};
+function clamp(x,a,b){return x<a?a:(x>b?b:x);}
+
+function readUI(){
+  P.qi=clamp(parseFloat(document.getElementById('qi').value)||3,-6,6);
+  P.qo=clamp(parseFloat(document.getElementById('qo').value)||4,-6,6);
+  P.R=clamp(parseFloat(document.getElementById('r').value)||90,40,150);
+  document.getElementById('qiV').textContent=(P.qi>0?'+':'')+P.qi.toFixed(0);
+  document.getElementById('qoV').textContent=(P.qo>0?'+':'')+P.qo.toFixed(0);
+  document.getElementById('rV').textContent=P.R.toFixed(0);
+}
+['qi','qo','r'].forEach(function(id){document.getElementById(id).addEventListener('input',readUI);});
+
+function resetSim(){}
+document.getElementById('rst').addEventListener('click',resetSim);
+
+// field of one charge at point p (screen coords), magnitude scaled for display
+function fieldAt(px,py,cx,cy,q){
+  var dx=px-cx,dy=py-cy,d2=dx*dx+dy*dy,d=Math.sqrt(d2);
+  var mag=q*KE*1e-18/(d2/100); // arbitrary display scaling
+  return [dx/d*mag,dy/d*mag];
+}
+
+function step(h){readUI();}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b1220';ctx.fillRect(0,0,canvas.width,canvas.height);
+  var sc=Math.min(canvas.width/W,canvas.height/H);
+  ctx.setTransform(sc,0,0,sc,(canvas.width-W*sc)/2,(canvas.height-H*sc)/2);
+
+  readUI();
+  var cx=W/2-60,cy=H/2,ox=cx+230; // enclosed at centre, outside to the right
+  // Gaussian surface
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.4;ctx.setLineDash([7,5]);
+  ctx.beginPath();ctx.arc(cx,cy,P.R,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(56,189,248,.05)';
+  ctx.beginPath();ctx.arc(cx,cy,P.R,0,Math.PI*2);ctx.fill();
+
+  // field lines from each charge (radial, count ∝ |q|)
+  function lines(qx,qy,q,color){
+    var n=Math.round(Math.abs(q))*4+2;
+    for(var i=0;i<n;i++){
+      var a=i*Math.PI*2/n;
+      ctx.strokeStyle=color;ctx.lineWidth=1.2;
+      ctx.beginPath();
+      for(var t=0;t<46;t++){
+        var rr=t*7;
+        var px=qx+rr*Math.cos(a),py=qy+rr*Math.sin(a);
+        if(t===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle=q>0?'#ef4444':'#3b82f6';
+    ctx.beginPath();ctx.arc(qx,qy,10,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#e2e8f0';ctx.font='700 11px system-ui';
+    ctx.fillText((q>0?'+':'')+q+'nC',qx-14,qy-16);
+  }
+  lines(cx,cy,P.qi,'#ef4444');
+  lines(ox,cy,P.qo,'#ef4444');
+
+  // flux computation (numerical, display units): only enclosed charge contributes
+  var N=720,flux=0;
+  for(var i=0;i<N;i++){
+    var a=i*Math.PI*2/N;
+    var e1=fieldAt(cx+P.R*Math.cos(a),cy+P.R*Math.sin(a),cx,cy,P.qi);
+    var e2=fieldAt(cx+P.R*Math.cos(a),cy+P.R*Math.sin(a),ox,cy,P.qo);
+    flux+=(e1[0]+e2[0])*Math.cos(a)*P.R+(e1[1]+e2[1])*Math.sin(a)*P.R;
+  }
+  flux/=N;
+  var fluxTheory=P.qi; // proportional to q_enc/ε₀ in display units
+
+  document.getElementById('out').textContent=
+    'enclosed q     = '+(P.qi>0?'+':'')+P.qi+' nC\n'+
+    'outside q      = '+(P.qo>0?'+':'')+P.qo+' nC\n'+
+    'Φ numeric      = '+flux.toFixed(2)+' (arb.)\n'+
+    'Φ = q/ε₀ pred. = '+fluxTheory.toFixed(2)+' (arb.)\n'+
+    'match          = '+(Math.abs(flux-fluxTheory)<0.15*Math.abs(fluxTheory||1)?'YES ✓':'…')+'\n'+
+    'note: outside charge bends E but adds zero net flux';
+}
+
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var sim=window.phet&&window.phet.joist&&window.phet.joist.sim;
+  if(sim&&sim.activeProperty&&sim.activeProperty.value!==false){acc+=dt;var h=1/240,n=0;while(acc>=h&&n<16){step(h);acc-=h;n++;}}
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.phet={joist:{sim:{
+  activeProperty:{value:true,set:function(v){this.value=v;}},
+  stepSimulation:function(dt){var h=1/240,n=Math.max(1,Math.min(64,Math.round((dt||1/60)/h)));while(n--){step(h);}},
+  screens:[{reset:function(){resetSim();}}]
+}}};
+})();
+</script>
+</body>
+</html>

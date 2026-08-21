@@ -361,6 +361,23 @@
   padding: 2px 0;
 }
 
+/* Tower "Preparing Examination" — a single quiet sliding rule. Communicates
+   progress without spinner theatrics; respects reduced-motion. */
+@keyframes tower-preparing {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(420%); }
+}
+.animate-preparing {
+  animation: tower-preparing 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-preparing {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
 @media (max-width: 767px) {
   /* Prevents blue tap-flash on touch and any accidental horizontal scroll. */
   html {
@@ -440,4 +457,74 @@
 
 .landing-scrollbar:hover > div {
   background: rgba(255, 255, 255, 0.55);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   R1 Studio — workbench styles.
+   Scoped under .studio-code-editor (editor token layer) and .studio-scroll
+   (IDE surfaces). Dark IDE palette: restrained contrast, thin borders.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.studio-code-editor .tok-plain { color: #d4d9e1; }
+.studio-code-editor .tok-comment { color: #5d6b7f; font-style: italic; }
+.studio-code-editor .tok-string { color: #9ece6a; }
+.studio-code-editor .tok-number { color: #e0af68; }
+.studio-code-editor .tok-keyword { color: #bb9af7; }
+.studio-code-editor .tok-literal { color: #ff9e64; }
+.studio-code-editor .tok-tag { color: #f7768e; }
+.studio-code-editor .tok-attr { color: #73daca; }
+.studio-code-editor .tok-punct { color: #89ddff; }
+.studio-code-editor .tok-func { color: #7aa2f7; }
+.studio-code-editor .tok-prop { color: #7dcfff; }
+.studio-code-editor .tok-selector { color: #f7768e; }
+.studio-code-editor .tok-atrule { color: #bb9af7; }
+.studio-code-editor .tok-heading { color: #7aa2f7; font-weight: 600; }
+.studio-code-editor .tok-quote { color: #5d6b7f; font-style: italic; }
+.studio-code-editor .tok-link { color: #7dcfff; text-decoration: underline; }
+.studio-code-editor .tok-bold { font-weight: 700; }
+.studio-code-editor .tok-inlineCode {
+  color: #9ece6a;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+/* Light theme tokens (Studio follows the app theme). */
+@media (prefers-color-scheme: light) {
+  .studio-code-editor .tok-plain { color: #343b46; }
+  .studio-code-editor .tok-comment { color: #8a94a3; font-style: italic; }
+  .studio-code-editor .tok-string { color: #485e30; }
+  .studio-code-editor .tok-number { color: #965d0c; }
+  .studio-code-editor .tok-keyword { color: #7847bd; }
+  .studio-code-editor .tok-literal { color: #ad4d14; }
+  .studio-code-editor .tok-tag { color: #b33750; }
+  .studio-code-editor .tok-attr { color: #16736a; }
+  .studio-code-editor .tok-punct { color: #0f6a8a; }
+  .studio-code-editor .tok-func { color: #2456b3; }
+  .studio-code-editor .tok-prop { color: #0f6a8a; }
+  .studio-code-editor .tok-selector { color: #b33750; }
+  .studio-code-editor .tok-atrule { color: #7847bd; }
+}
+
+/* Dense IDE scrollbars inside the workbench. */
+.studio-scroll::-webkit-scrollbar,
+#studio-sidebar ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.studio-scroll::-webkit-scrollbar-thumb,
+#studio-sidebar ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover,
+#studio-sidebar ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+  background-clip: content-box;
+}
+.studio-scroll::-webkit-scrollbar-track,
+#studio-sidebar ::-webkit-scrollbar-track {
+  background: transparent;
 }

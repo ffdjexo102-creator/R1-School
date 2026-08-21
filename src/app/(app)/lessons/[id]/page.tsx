@@ -283,7 +283,7 @@ export default function LessonReaderPage() {
                   onClick={() => goToPart(n)}
                   disabled={isGeneratingThis(n) && !isReady}
                   className={cn(
-                    'w-full text-left px-2 py-2 rounded-lg text-[11px] transition-colors flex items-center gap-2',
+                    'w-full text-left px-2 py-2.5 rounded-lg text-[11px] transition-colors flex items-center gap-2',
                     isActive
                       ? 'bg-primary/10 text-primary font-semibold'
                       : isReady
@@ -338,8 +338,9 @@ export default function LessonReaderPage() {
               )}
             </div>
 
-            {/* Content area */}
-            <div className="px-6 sm:px-8 py-6">
+            {/* Content area — main already pads the shell on mobile; only
+                widen the gutters from sm up so the text column breathes. */}
+            <div className="px-4 py-6 sm:px-8">
               {planning && <PlanningState title={lesson.title} />}
 
               {planError && !planning && (

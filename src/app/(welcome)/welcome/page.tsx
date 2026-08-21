@@ -569,14 +569,14 @@ export default function WelcomePage() {
         {/* ── Step 2: quiz ─────────────────────────────────────────────────── */}
         {step === 'quiz' && q && (
           <div className="space-y-6 pt-8">
-            <div className="flex items-center justify-between">
-              <Badge variant="secondary" className="text-[10px]">
-                {domain?.name} • Question {index + 1} of {questions.length}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge variant="secondary" className="text-[10px] min-w-0 max-w-full">
+                <span className="truncate">{domain?.name} • Question {index + 1} of {questions.length}</span>
               </Badge>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 {q.scoring_metadata?.time_limit_seconds ? (
                   <span
-                    className={`flex items-center gap-1 text-[11px] font-medium ${
+                    className={`shrink-0 flex items-center gap-1 text-[11px] font-medium ${
                       q.scoring_metadata.time_limit_seconds - elapsedSec <= 10
                         ? 'text-red-500'
                         : 'text-slate-400'
@@ -586,11 +586,11 @@ export default function WelcomePage() {
                     {Math.max(0, q.scoring_metadata.time_limit_seconds - elapsedSec)}s left
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                  <span className="shrink-0 flex items-center gap-1 text-[11px] text-slate-400 font-medium">
                     <Clock className="h-3.5 w-3.5" /> {elapsedSec}s
                   </span>
                 )}
-                <div className="w-40">
+                <div className="min-w-0 flex-1 max-w-[160px]">
                   <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                     <div
                       className="h-full bg-primary rounded-full transition-all duration-300"

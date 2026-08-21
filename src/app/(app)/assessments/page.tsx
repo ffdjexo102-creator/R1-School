@@ -208,18 +208,19 @@ export default function AssessmentsPage() {
   const canStart = (c: CycleStatus) => c.status !== 'completed' || c.cycle_key !== c.current_key;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-      <div className="flex items-center gap-3">
+    <div className="max-w-4xl mx-auto py-8 space-y-6">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={() => router.push('/dashboard')}
-          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+          aria-label="Back to dashboard"
+          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-300 dark:hover:bg-slate-800 transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <LineChart className="h-6 w-6 text-primary" /> R1 Assessments
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+            <LineChart className="h-6 w-6 text-primary shrink-0" /> R1 Assessments
             {domainName && (
               <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
                 {domainName}
@@ -385,7 +386,7 @@ export default function AssessmentsPage() {
       {/* ── Result ─────────────────────────────────────────────────────────── */}
       {quizState === 'done' && result && (
         <div className="max-w-2xl mx-auto space-y-5">
-          <Card className="p-8 text-center dark:bg-slate-900 dark:border-slate-800">
+          <Card className="p-5 sm:p-8 text-center dark:bg-slate-900 dark:border-slate-800">
             <div
               className={cn(
                 'h-16 w-16 rounded-full mx-auto flex items-center justify-center',

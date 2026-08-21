@@ -688,7 +688,7 @@ export default function CommunityPage() {
             Connect with registered users, send real invitations, chat directly, and participate in discussions.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Badge variant="secondary" className="text-xs gap-1.5 py-1 px-3 dark:bg-slate-800 dark:text-slate-300">
             <Users className="h-3.5 w-3.5 text-primary" /> {friends.length} Friends
           </Badge>
@@ -714,7 +714,7 @@ export default function CommunityPage() {
         <button
           onClick={() => setActiveTab('feed')}
           className={cn(
-            'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
+            'px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
             activeTab === 'feed'
               ? 'bg-primary text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -725,7 +725,7 @@ export default function CommunityPage() {
         <button
           onClick={() => setActiveTab('search')}
           className={cn(
-            'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
+            'px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
             activeTab === 'search'
               ? 'bg-primary text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -736,7 +736,7 @@ export default function CommunityPage() {
         <button
           onClick={() => setActiveTab('invites')}
           className={cn(
-            'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 relative',
+            'px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 relative',
             activeTab === 'invites'
               ? 'bg-primary text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -752,7 +752,7 @@ export default function CommunityPage() {
         <button
           onClick={() => setActiveTab('friends')}
           className={cn(
-            'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
+            'px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2',
             activeTab === 'friends'
               ? 'bg-primary text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -808,10 +808,11 @@ export default function CommunityPage() {
                           onClick={() =>
                             setPostImages((prev) => prev.filter((i) => i.id !== img.id))
                           }
-                          className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
                           title="Remove image"
+                          aria-label="Remove image"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     ))}
@@ -1077,8 +1078,9 @@ export default function CommunityPage() {
                               setPosts(snapshot); // roll back the optimistic removal
                             });
                         }}
-                        className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                        className="-m-1 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors p-2 rounded-lg"
                         title="Delete post"
+                        aria-label="Delete post"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1106,7 +1108,7 @@ export default function CommunityPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-6 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-4 sm:gap-6 pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button
                       onClick={() => {
                         // optimistic toggle + persist (local) or RPC (real)
@@ -1137,7 +1139,7 @@ export default function CommunityPage() {
                         });
                       }}
                       className={cn(
-                        'flex items-center gap-1.5 text-xs font-semibold transition-colors',
+                        '-my-2.5 flex items-center gap-1.5 rounded-lg py-2.5 pr-2 text-xs font-semibold transition-colors',
                         isLiked
                           ? 'text-red-500'
                           : 'text-slate-500 dark:text-slate-400 hover:text-red-500'
@@ -1160,7 +1162,7 @@ export default function CommunityPage() {
                           loadCommentsFor(post.id);
                         }
                       }}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-primary transition-colors"
+                      className="-my-2.5 flex items-center gap-1.5 rounded-lg py-2.5 pr-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-primary transition-colors"
                     >
                       <MessageCircle className="h-4 w-4" />
                       <span>{commentCount} Comments</span>
@@ -1218,10 +1220,11 @@ export default function CommunityPage() {
                                             loadCommentsFor(post.id);
                                           });
                                         }}
-                                        className="text-slate-400 hover:text-red-500 transition-colors"
+                                        className="-m-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors p-1.5 rounded-md"
                                         title="Delete comment"
+                                        aria-label="Delete comment"
                                       >
-                                        <Trash2 className="h-3 w-3" />
+                                        <Trash2 className="h-3.5 w-3.5" />
                                       </button>
                                     )}
                                   </span>
@@ -1494,7 +1497,7 @@ export default function CommunityPage() {
                   return (
                     <Card
                       key={req.id}
-                      className="p-4 flex items-center justify-between gap-3 dark:bg-slate-900 dark:border-slate-800"
+                      className="p-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 dark:bg-slate-900 dark:border-slate-800"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -1509,7 +1512,7 @@ export default function CommunityPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2">
                         <Button
                           size="sm"
                           onClick={() => handleRespondInvite(req.id, 'accepted')}
@@ -1551,7 +1554,7 @@ export default function CommunityPage() {
                   return (
                     <Card
                       key={req.id}
-                      className="p-4 flex items-center justify-between gap-3 dark:bg-slate-900 dark:border-slate-800"
+                      className="p-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 dark:bg-slate-900 dark:border-slate-800"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 font-bold text-xs flex items-center justify-center shrink-0">

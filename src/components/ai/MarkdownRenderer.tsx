@@ -11,7 +11,7 @@ interface MarkdownRendererProps {
 
 export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
   return (
-    <div className={`markdown-body ${className}`}>
+    <div className={`markdown-body break-words ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -58,7 +58,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-md text-xs font-mono border border-blue-100 dark:border-blue-900/60" {...props}>
+                <code className="break-words bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-md text-xs font-mono border border-blue-100 dark:border-blue-900/60" {...props}>
                   {children}
                 </code>
               );

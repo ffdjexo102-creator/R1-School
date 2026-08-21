@@ -8,38 +8,30 @@ import {
 } from '@/lib/beta/beta-access';
 
 describe('beta access — registry', () => {
-  it('registers the Infinite Tower as a beta feature (page + API)', () => {
+  it('does NOT register the Infinite Tower — it graduated to a core student feature', () => {
     const tower = BETA_FEATURES.find((f) => f.key === 'tower');
-    expect(tower).toBeDefined();
-    expect(tower?.paths).toContain('/tower');
-    expect(tower?.apiPrefixes).toContain('/api/tower');
+    expect(tower).toBeUndefined();
+    expect(isBetaPath('/tower')).toBe(false);
+    expect(isBetaPath('/tower/mathematics')).toBe(false);
+    expect(isBetaApiPath('/api/tower/join')).toBe(false);
+    expect(isBetaApiPath('/api/tower/exercise')).toBe(false);
+    expect(isBetaApiPath('/api/tower/submit')).toBe(false);
   });
 
-  it('beta is teachers + admins (+ super_admin) only — never students', () => {
+  it('beta role policy stays teachers + admins (+ super_admin) — never students', () => {
     expect(BETA_ACCESS_ROLES).toEqual(['teacher', 'admin', 'super_admin']);
   });
 });
 
 describe('beta access — path detection', () => {
-  it('detects beta page paths (exact + nested)', () => {
-    expect(isBetaPath('/tower')).toBe(true);
-    expect(isBetaPath('/tower/algebra-1')).toBe(true);
-  });
-
-  it('does not flag non-beta paths', () => {
-    for (const p of ['/dashboard', '/lessons', '/towers', '/towerx', '/api/tower/join', '/']) {
+  it('does not flag core paths', () => {
+    for (const p of ['/dashboard', '/lessons', '/tower', '/tower/algebra-1', '/']) {
       expect(isBetaPath(p), p).toBe(false);
     }
   });
 
-  it('detects beta API paths (exact + nested)', () => {
-    expect(isBetaApiPath('/api/tower/join')).toBe(true);
-    expect(isBetaApiPath('/api/tower/exercise')).toBe(true);
-    expect(isBetaApiPath('/api/tower/submit')).toBe(true);
-  });
-
-  it('does not flag non-beta API paths', () => {
-    for (const p of ['/api/lessons', '/api/r1/me', '/api/towerx']) {
+  it('does not flag core API paths', () => {
+    for (const p of ['/api/lessons', '/api/r1/me', '/api/towerx', '/api/tower/join']) {
       expect(isBetaApiPath(p), p).toBe(false);
     }
   });

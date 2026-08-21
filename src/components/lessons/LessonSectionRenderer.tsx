@@ -29,7 +29,7 @@ function SectionShell({
   return (
     <section
       className={cn(
-        'rounded-2xl border p-4 sm:p-5 mb-4',
+        'rounded-2xl border p-3 sm:p-5 mb-4',
         tone === 'default' && 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900',
         tone === 'blue' && 'border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/40',
         tone === 'amber' && 'border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30',

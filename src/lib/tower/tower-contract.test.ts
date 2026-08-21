@@ -182,27 +182,27 @@ describe('app integration', () => {
     expect(guard).toMatch(/\/tower[\s,']/);
   });
 
-  it('the Infinite Tower is registered as a beta feature (teachers+admins only)', () => {
+  it('the Infinite Tower is a CORE feature — NOT registered as beta', () => {
     const beta = readFileSync(path.join(ROOT, 'src', 'lib', 'beta', 'beta-access.ts'), 'utf8');
-    expect(beta).toContain("key: 'tower'");
-    expect(beta).toContain("paths: ['/tower']");
-    expect(beta).toContain("apiPrefixes: ['/api/tower']");
+    expect(beta).not.toContain("key: 'tower'");
+    expect(beta).not.toContain("paths: ['/tower']");
+    // The beta machinery itself stays intact for future features.
     expect(beta).toMatch(/BETA_ACCESS_ROLES\s*=\s*\['teacher', 'admin', 'super_admin'\]/);
   });
 
-  it('the middleware gates beta paths with the trusted roles RPC', () => {
+  it('the middleware keeps the beta gate machinery for registered betas only', () => {
     const mw = readFileSync(path.join(ROOT, 'src', 'middleware.ts'), 'utf8');
     expect(mw).toContain("isBetaPath(pathname)");
     expect(mw).toContain("canAccessBeta(userRoles)");
     expect(mw).toContain("new URL('/forbidden', request.url)");
   });
 
-  it('every tower route enforces the beta role gate (get_my_roles + canAccessBeta)', () => {
+  it('every tower route is open to all authenticated users (no role gate)', () => {
     for (const file of Object.values(ROUTES)) {
       const src = readFileSync(file, 'utf8');
-      expect(src).toContain("rpc('get_my_roles')");
-      expect(src).toContain('canAccessBeta');
-      expect(src).toContain('teachers and admins only');
+      expect(src).not.toContain('canAccessBeta');
+      expect(src).not.toContain('get_my_roles');
+      expect(src).toContain('resolveWelcomeCompleted');
     }
   });
 

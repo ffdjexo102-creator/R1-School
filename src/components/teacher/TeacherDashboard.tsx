@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
+import { TeacherTowerInsights } from '@/components/teacher/TeacherTowerInsights';
 import { evaluationXp } from '@/lib/progression/xp';
 import {
   getEvaluationQueue, getMyEvaluated, getTeacherProjectHistory, evaluateProject,
@@ -264,7 +265,7 @@ export default function TeacherDashboard() {
                         {evaluatingId === p.id && (
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3">
                             <p className="text-xs font-bold text-slate-900 dark:text-slate-100">Evaluation — {p.title}</p>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <div>
                                 <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Score (0–100)</label>
                                 <Input type="number" min={0} max={100} value={score} onChange={(e) => handleScoreChange(e.target.value)} className="h-9 text-xs mt-1 bg-white dark:bg-slate-800" />
@@ -328,20 +329,22 @@ export default function TeacherDashboard() {
                     const pct = Math.min(100, Math.round(((xp - start) / Math.max(1, end - start)) * 100));
                     return (
                       <div key={profile!.id} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                           <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-xs flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
                             {profile!.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 min-w-[120px]">
                             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{profile!.display_name}</p>
                             <p className="text-[11px] text-slate-500">Level {level} • {xp.toLocaleString()} XP</p>
                           </div>
-                          <Badge variant="secondary" className="text-[10px]">{sProjects.length} project{sProjects.length !== 1 ? 's' : ''}</Badge>
-                          <Link href={`/teacher/progression?userId=${profile!.id}`}>
-                            <Button variant="outline" size="sm" className="text-[10px] font-semibold gap-1">
-                              <LineChart className="h-3 w-3" /> Progression
-                            </Button>
-                          </Link>
+                          <div className="flex items-center gap-2 ml-auto">
+                            <Badge variant="secondary" className="text-[10px]">{sProjects.length} project{sProjects.length !== 1 ? 's' : ''}</Badge>
+                            <Link href={`/teacher/progression?userId=${profile!.id}`}>
+                              <Button variant="outline" size="sm" className="text-[10px] font-semibold gap-1">
+                                <LineChart className="h-3 w-3" /> Progression
+                              </Button>
+                            </Link>
+                          </div>
                         </div>
                         <Progress value={pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
                       </div>
@@ -437,6 +440,9 @@ export default function TeacherDashboard() {
               </CardContent>
             </Card>
           </div>
+
+          {/* 8. Infinite Tower insights */}
+          <TeacherTowerInsights />
         </>
       )}
     </div>

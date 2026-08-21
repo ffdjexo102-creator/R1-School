@@ -50,16 +50,20 @@ export default function TeacherProgression() {
   }, [userId]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href="/teacher" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+    <div className="max-w-4xl mx-auto py-8 space-y-6">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <Link
+          href="/teacher"
+          aria-label="Back to teacher panel"
+          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+        >
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-primary" /> Learner Progression
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
+            <TrendingUp className="h-6 w-6 text-primary shrink-0" /> Learner Progression
             {snap?.learner.full_name && (
-              <Badge variant="secondary" className="text-[10px]">{snap.learner.full_name}</Badge>
+              <Badge variant="secondary" className="text-[10px] break-all whitespace-normal max-w-full">{snap.learner.full_name}</Badge>
             )}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -198,17 +202,17 @@ export default function TeacherProgression() {
               ) : (
                 <div className="space-y-2">
                   {snap.timeline.map((e) => (
-                    <div key={e.created_at + e.event_type} className="flex items-center gap-3 text-sm">
+                    <div key={e.created_at + e.event_type} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                       <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
                       <span className="capitalize text-slate-700 dark:text-slate-200">
                         {e.event_type.replace(/_/g, ' ')}
                       </span>
                       {Object.keys(e.payload).length > 0 && (
-                        <code className="text-[10px] text-slate-400">
+                        <code className="min-w-0 flex-1 basis-48 break-all whitespace-pre-wrap text-[10px] text-slate-400">
                           {JSON.stringify(e.payload)}
                         </code>
                       )}
-                      <span className="text-[10px] text-slate-400 ml-auto">
+                      <span className="text-[10px] text-slate-400 ml-auto shrink-0">
                         {new Date(e.created_at).toLocaleString()}
                       </span>
                     </div>

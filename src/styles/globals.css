@@ -352,6 +352,15 @@
 .safe-pl { padding-left: env(safe-area-inset-left); }
 .safe-pr { padding-right: env(safe-area-inset-right); }
 
+/* KaTeX display math is white-space:nowrap by design — without a scroll
+   container a long equation would be clipped irrecoverably on narrow
+   screens. Scroll it horizontally instead (harmless on desktop). */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
 @media (max-width: 767px) {
   /* Prevents blue tap-flash on touch and any accidental horizontal scroll. */
   html {

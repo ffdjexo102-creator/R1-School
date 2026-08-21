@@ -116,7 +116,7 @@ export function PhysicsLabPage() {
         <button
           onClick={() => setFilter('all')}
           className={cn(
-            'rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
+            'rounded-full px-3.5 py-2 text-xs font-semibold transition',
             filter === 'all'
               ? 'bg-primary text-white shadow-sm'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -132,7 +132,7 @@ export function PhysicsLabPage() {
               key={cat.id}
               onClick={() => setFilter(active ? 'all' : cat.id)}
               className={cn(
-                'rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
+                'rounded-full px-3.5 py-2 text-xs font-semibold transition',
                 active
                   ? 'bg-primary text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'

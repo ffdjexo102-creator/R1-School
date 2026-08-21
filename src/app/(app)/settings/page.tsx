@@ -168,7 +168,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-8 pb-16">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Account Settings</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Account Settings</h1>
         <p className="text-sm text-slate-500 mt-1">Manage your Supabase profile, preferences, and security.</p>
       </div>
 
@@ -410,10 +410,11 @@ export default function SettingsPage() {
       {/* Confirmation Modal */}
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full space-y-5 border border-slate-200 dark:border-slate-800 shadow-elevated relative animate-in fade-in zoom-in-95">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full max-h-[85vh] overflow-y-auto space-y-5 border border-slate-200 dark:border-slate-800 shadow-elevated relative animate-in fade-in zoom-in-95">
             <button
               onClick={() => setShowDeleteModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600"
+              aria-label="Close dialog"
+              className="absolute top-4 right-4 h-9 w-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <X className="h-5 w-5" />
             </button>

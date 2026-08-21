@@ -103,7 +103,7 @@ export default function QuizPage() {
   if (submitted) {
     return (
       <div className="max-w-2xl mx-auto space-y-8">
-        <Card className="p-10 text-center space-y-6">
+        <Card className="p-5 sm:p-10 text-center space-y-6">
           <div className={cn(
             'h-20 w-20 rounded-full mx-auto flex items-center justify-center',
             percentage >= 75 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
@@ -156,17 +156,17 @@ export default function QuizPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       {/* Quiz Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/lessons"><Button variant="ghost" size="icon" className="h-9 w-9"><ChevronLeft className="h-5 w-5" /></Button></Link>
-          <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Link href="/lessons" aria-label="Back to lessons"><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0"><ChevronLeft className="h-5 w-5" /></Button></Link>
+          <div className="min-w-0">
             <Badge variant="default" className="text-[10px]">Mathematics</Badge>
-            <h1 className="text-lg font-bold text-slate-900 mt-1">Calculus: Derivatives Quiz</h1>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 mt-1 truncate">Calculus: Derivatives Quiz</h1>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Badge variant="secondary" className="gap-1.5 text-xs"><Clock className="h-3 w-3" /> 12:34</Badge>
-          <Badge variant="outline" className="text-xs">Question {currentQ + 1} / {questions.length}</Badge>
+          <Badge variant="outline" className="text-xs whitespace-nowrap">Question {currentQ + 1} / {questions.length}</Badge>
         </div>
       </div>
 

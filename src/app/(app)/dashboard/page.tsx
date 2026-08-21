@@ -425,16 +425,16 @@ export default function StudentDashboardPage() {
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] text-slate-400">
                         <span>Updated {formatRelative(p.updated_at)}</span>
                         <div className="flex items-center gap-1">
                           {p.status === 'draft' && (
                             <>
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={() => openEdit(p)}><PenLine className="h-3 w-3" /> Edit</Button>
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-red-500" disabled={actionBusy === `del_${p.id}`} onClick={() => doDelete(p)}>
+                              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-[11px]" onClick={() => openEdit(p)}><PenLine className="h-3 w-3" /> Edit</Button>
+                              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-[11px] text-red-500" disabled={actionBusy === `del_${p.id}`} onClick={() => doDelete(p)}>
                                 {actionBusy === `del_${p.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />} Delete
                               </Button>
-                              <Button size="sm" className="h-7 px-2 text-[11px] font-semibold gap-1" disabled={actionBusy === `sub_${p.id}`} onClick={() => doSubmit(p)}>
+                              <Button size="sm" className="h-8 px-2.5 text-[11px] font-semibold gap-1" disabled={actionBusy === `sub_${p.id}`} onClick={() => doSubmit(p)}>
                                 {actionBusy === `sub_${p.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />} Submit
                               </Button>
                             </>

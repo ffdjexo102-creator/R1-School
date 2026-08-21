@@ -39,6 +39,7 @@ import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isC
 import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
 import Lightbox from '@/components/ui/Lightbox';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
+import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 
 interface ImageAttachment {
   id: string;
@@ -306,7 +307,7 @@ function NewChatModal({
                     <Button
                       size="sm"
                       onClick={() => handleStartDM(regUser)}
-                      className="h-8 text-xs font-semibold px-3 gap-1 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                      className="h-9 text-xs font-semibold px-3 gap-1 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
                     >
                       <MessageSquarePlus className="h-3.5 w-3.5" /> Start Chat
                     </Button>
@@ -813,6 +814,8 @@ export default function ChatPage() {
 
 function ChatPageInner() {
   const { user } = useAuth();
+  // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
+  const keyboardOverlap = useKeyboardOverlap();
   const {
     activeRoomId,
     setActiveRoomId,
@@ -1158,7 +1161,10 @@ function ChatPageInner() {
 
   return (
     <>
-      <div className="h-full flex bg-white dark:bg-slate-900 overflow-hidden workspace-mobile-bottom">
+      <div
+  className="h-full flex bg-white dark:bg-slate-900 overflow-hidden workspace-mobile-bottom"
+  style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
+>
         {/* ═══════════ LEFT SIDEBAR ═══════════ */}
         <div
           className={cn(
@@ -1451,7 +1457,7 @@ function ChatPageInner() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 text-slate-400 hover:text-slate-600"
+                    className="h-10 w-10 text-slate-400 hover:text-slate-600"
                     onClick={() => setEmojiOpen(!emojiOpen)}
                   >
                     <Smile className="h-5 w-5" />
@@ -1475,7 +1481,7 @@ function ChatPageInner() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 text-slate-400 hover:text-slate-600"
+                  className="h-10 w-10 text-slate-400 hover:text-slate-600"
                   title="Send images (max 4, each under 20 MB)"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={isRecording || imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}

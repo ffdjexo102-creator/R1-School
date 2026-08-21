@@ -189,7 +189,7 @@ function ConversationList({
           </div>
         ) : (
           <div
-            className="hidden shrink-0 items-center gap-0.5 group-hover:flex"
+            className="flex shrink-0 items-center gap-0.5 transition-opacity md:pointer-events-none md:opacity-0 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -292,7 +292,7 @@ function ConversationList({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3.5">
+          <div className="safe-pt flex items-center justify-between gap-2 px-3 pb-2 pt-3.5">
               <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100">
                 AI Tutor
               </span>
@@ -316,7 +316,7 @@ function ConversationList({
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {renderSections()}
             </div>
           </>

@@ -30,13 +30,10 @@ export interface BetaFeature {
 
 /** Register a beta feature here to gate it everywhere at once. */
 export const BETA_FEATURES: BetaFeature[] = [
-  {
-    key: 'tower',
-    label: 'Infinite Tower',
-    paths: ['/tower'],
-    apiPrefixes: ['/api/tower'],
-    description: 'Faculty Towers climb mode — currently in beta for teachers and admins.',
-  },
+  // NOTE: The Infinite Tower graduated from beta — it is now a core,
+  // student-facing feature and is deliberately NOT registered here.
+  // Registering a feature in this list re-enables staff-only gating across
+  // middleware, API routes and navigation in one place.
 ];
 
 /** Is this PAGE path owned by a beta feature? */

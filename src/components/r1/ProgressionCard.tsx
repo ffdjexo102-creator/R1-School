@@ -110,12 +110,12 @@ export function ProgressionCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Academic vs declared vs XP level — explicitly distinguished. */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               <Target className="h-3 w-3 inline mr-1" /> Academic
             </p>
-            <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">
+            <p className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 whitespace-nowrap">
               Stage {ac.stage_number} · L{ac.level_number}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -147,7 +147,7 @@ export function ProgressionCard() {
         </div>
 
         {/* Assessment cycles */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {cycles.map((c) => (
             <div key={c.cycle_type} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">

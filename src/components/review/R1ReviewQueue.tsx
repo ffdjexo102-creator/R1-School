@@ -126,7 +126,7 @@ export default function R1ReviewQueue({ compact = false }: { compact?: boolean }
             type="button"
             onClick={() => setStatus(s)}
             className={cn(
-              'text-[11px] font-semibold rounded-full px-3 py-1 border transition-all',
+              'text-[11px] font-semibold rounded-full px-3 py-1.5 border transition-all',
               status === s
                 ? 'bg-primary text-white border-primary'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'

@@ -46,6 +46,7 @@ import {
 import { OpenRouterSettingsModal } from '@/components/ai/OpenRouterSettingsModal';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { useAuth } from '@/context/AuthContext';
+import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
 import {
   TutorConversation,
@@ -108,6 +109,9 @@ function AITutorPageInner() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
+  const keyboardOverlap = useKeyboardOverlap();
 
   // Restore the persisted presentation mode (UI-only preference).
   useEffect(() => {
@@ -583,7 +587,10 @@ function AITutorPageInner() {
   const currentModelObj = OPENROUTER_MODELS.find((m) => m.id === selectedModel) || OPENROUTER_MODELS[0];
 
   return (
-    <div className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom">
+    <div
+  className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom"
+  style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
+>
       {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
       <TutorConversationPanel
         conversations={conversationList}
@@ -690,13 +697,13 @@ function AITutorPageInner() {
                 className={cn(
                   msg.role === 'assistant'
                     ? 'text-[15px] leading-7 text-slate-800 dark:text-slate-100'
-                    : 'inline-block rounded-2xl rounded-br-md bg-slate-200/80 dark:bg-slate-800 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:text-slate-100'
+                    : 'inline-block break-words rounded-2xl rounded-br-md bg-slate-200/80 dark:bg-slate-800 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:text-slate-100'
                 )}
               >
                 {msg.role === 'assistant' ? (
                   <MarkdownRenderer content={msg.content} />
                 ) : (
-                  <div className="whitespace-pre-wrap font-normal">
+                  <div className="break-words whitespace-pre-wrap font-normal">
                     {msg.content}
                     {msg.images && msg.images.length > 0 && (
                       <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -720,7 +727,7 @@ function AITutorPageInner() {
                 <button
                   onClick={() => handleCopy(msg.id, msg.content)}
                   className={cn(
-                    'flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100',
+                    'flex items-center gap-1 transition-opacity focus:opacity-100 md:opacity-0 md:group-hover:opacity-100',
                     msg.role === 'user'
                       ? 'hover:text-slate-600 dark:hover:text-slate-300'
                       : 'hover:text-slate-700 dark:hover:text-slate-300'
@@ -824,6 +831,33 @@ function AITutorPageInner() {
               </p>
             )}
 
+            {/* Mobile-only model & persona selectors — full control on touch
+                (desktop keeps them inline in the composer controls row). */}
+            <div className="flex gap-2 px-3 pt-3 md:hidden">
+              <Select
+                size="sm"
+                className="min-w-0 flex-1"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                aria-label="Model"
+              >
+                {OPENROUTER_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </Select>
+              <Select
+                size="sm"
+                className="min-w-0 flex-1"
+                value={selectedPersona}
+                onChange={(e) => setSelectedPersona(e.target.value as PersonaType)}
+                aria-label="Persona"
+              >
+                {Object.entries(SYSTEM_PERSONAS).map(([key, val]) => (
+                  <option key={key} value={key}>{val.name}</option>
+                ))}
+              </Select>
+            </div>
+
             {/* Message input — grows vertically with content */}
             <textarea
               ref={textareaRef}
@@ -876,7 +910,7 @@ function AITutorPageInner() {
               {/* Power / mode selector */}
               <Select
                 size="sm"
-                className="order-4 w-auto md:order-none"
+                className="order-4 w-auto min-w-[92px] md:order-none md:min-w-0"
                 value={selectedPower}
                 onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
                 aria-label="Power mode"
@@ -980,7 +1014,7 @@ function AITutorPageInner() {
 
           {/* Composer footer hint */}
           <p className="px-1 pt-2 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500">
-            powered by OpenRouteridia NIM ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
+            powered by OpenRouter ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
           </p>
         </div>
       </div>

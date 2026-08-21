@@ -38,16 +38,17 @@ export default function AuthShell({
         }}
       />
 
-      {/* Top bar — back to landing */}
-      <header className="fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4">
-        <nav className={`${glassSurface} flex w-full max-w-6xl items-center justify-between rounded-full px-5 py-2.5`}>
+      {/* Top bar — back to landing (safe-pt clears the notch on phones) */}
+      <header className="safe-pt fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-4 sm:px-4">
+        <nav className={`${glassSurface} flex w-full max-w-6xl items-center justify-between gap-2 rounded-full px-4 py-2.5 sm:px-5`}>
           <Link href="/" className="flex items-center gap-2.5">
             <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-lg object-contain" />
-            <span className="text-sm font-bold tracking-tight">R1 University</span>
+            <span className="hidden text-sm font-bold tracking-tight min-[420px]:inline">R1 University</span>
           </Link>
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className={btnGhostSm}>
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to home
+          <div className="flex items-center gap-2">
+            <Link href="/" className={btnGhostSm} aria-label="Back to home">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden min-[420px]:inline"> Back to home</span>
             </Link>
             <Link href="/dashboard" className={btnPrimarySm}>Dashboard</Link>
           </div>

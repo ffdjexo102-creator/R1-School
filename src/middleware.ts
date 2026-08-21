@@ -23,8 +23,9 @@ export async function middleware(request: NextRequest) {
   const gatedByWelcome = isWelcomeGatedPath(pathname);
   const onWelcomePage = isWelcomeExperiencePath(pathname);
   const protectedRoute = PROTECTED_ROUTES.find((r) => pathname.startsWith(r.prefix));
-  // Beta features (e.g. the Infinite Tower) are teachers+admins only —
-  // registered centrally in src/lib/beta/beta-access.ts.
+  // Beta features are teachers+admins only — registered centrally in
+  // src/lib/beta/beta-access.ts. (The Infinite Tower graduated; it is now a
+  // core welcome-gated route for every authenticated learner.)
   const betaRoute = isBetaPath(pathname);
 
   // Nothing to enforce for this path — short-circuit before any auth call.

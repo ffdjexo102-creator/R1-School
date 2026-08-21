@@ -120,7 +120,7 @@ export default function UserManagement() {
             Assign roles server-side. Students cannot change their own role.
           </CardDescription>
         </div>
-        <div className="relative w-64">
+        <div className="relative w-full md:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
             placeholder="Search users..."
@@ -176,8 +176,9 @@ export default function UserManagement() {
                           type="button"
                           disabled={busy === busyKey('remove', r)}
                           onClick={() => changeRole(u, r, 'remove')}
-                          className="text-[10px] font-semibold text-red-500 hover:text-red-700 disabled:opacity-50"
+                          className="-m-1 flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-semibold text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:hover:bg-red-950/40"
                           title={`Remove ${r} role`}
+                          aria-label={`Remove ${r} role`}
                         >
                           ✕
                         </button>
@@ -298,8 +299,9 @@ export default function UserManagement() {
                                 type="button"
                                 disabled={busy === busyKey('remove', r)}
                                 onClick={() => changeRole(u, r, 'remove')}
-                                className="text-[10px] font-semibold text-red-500 hover:text-red-700 disabled:opacity-50"
+                                className="-m-1 flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-semibold text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:hover:bg-red-950/40"
                                 title={`Remove ${r} role`}
+                                aria-label={`Remove ${r} role`}
                               >
                                 ✕
                               </button>

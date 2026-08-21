@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { type MyTowerProgress } from '@/lib/supabase/tower';
 import { attemptScore } from '@/lib/tower/xp';
 import { choiceKeyId } from '@/lib/tower/grading';
+import { difficultyClasses, difficultyLabel } from '@/lib/tower/display';
 
 export interface TowerExerciseView {
   id: string;
@@ -52,12 +53,6 @@ interface ExercisePanelProps {
   towerName: string;
   progress: MyTowerProgress | null;
   onProgressChange: () => void;
-}
-
-function floorDots(solved: number, total: number) {
-  return Array.from({ length: total }).map((_, i) =>
-    i < solved ? '●' : '○',
-  );
 }
 
 export function ExercisePanel({ towerId, towerName, progress, onProgressChange }: ExercisePanelProps) {
@@ -150,40 +145,45 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
 
   return (
     <div className="space-y-4">
-      {/* Progression header: server-derived floor + progress (no manual selection) */}
+      {/* ── Floor worksheet header ─────────────────────────────────────────── */}
       <Card>
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Current Floor
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
+                {towerName} · Examination
               </p>
-              <p className="text-2xl font-black text-slate-900 dark:text-white">FLOOR {floor}</p>
+              <p className="text-2xl font-black tracking-tight text-slate-900 dark:text-white mt-0.5">
+                FLOOR {floor}
+                <span className={cn('ml-2 align-middle rounded border px-1.5 py-0.5 text-[10px] font-semibold', difficultyClasses(difficulty))}>
+                  {difficultyLabel(difficulty)}
+                </span>
+              </p>
             </div>
-            <Badge variant="secondary" className="text-[10px]">
-              {towerName} · {difficulty}
-            </Badge>
+            <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-right leading-relaxed">
+              Solve <span className="font-semibold text-slate-600 dark:text-slate-300">{perFloor}</span> exercises to
+              advance.<br />
+              Score: start at 1000 — hints −100, each minute −60.
+            </p>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Progress</span>
-              <span>
+          {/* Segmented floor progress */}
+          <div>
+            <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              <span>Floor progress</span>
+              <span className="tabular-nums">
                 {solved} / {perFloor} exercises
               </span>
             </div>
-            <div className="flex items-center gap-1 font-mono text-lg tracking-tight">
-              {floorDots(solved, perFloor).map((d, i) => (
+            <div className="flex items-center gap-1.5" role="img" aria-label={`${solved} of ${perFloor} exercises solved`}>
+              {Array.from({ length: perFloor }).map((_, i) => (
                 <span
                   key={i}
                   className={cn(
-                    d === '●'
-                      ? 'text-emerald-500'
-                      : 'text-slate-300 dark:text-slate-600',
+                    'h-1.5 flex-1 rounded-full transition-colors',
+                    i < solved ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700',
                   )}
-                >
-                  {d}
-                </span>
+                />
               ))}
             </div>
           </div>
@@ -195,8 +195,6 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : exercise ? (
-              <Sparkles className="h-4 w-4 mr-2" />
             ) : (
               <Sparkles className="h-4 w-4 mr-2" />
             )}
@@ -213,23 +211,23 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
       {error && (
         <Card>
           <CardContent className="py-3 flex items-center gap-2 text-rose-500 text-sm">
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </CardContent>
         </Card>
       )}
 
-      {/* Exercise */}
+      {/* ── The exercise sheet ─────────────────────────────────────────────── */}
       {exercise && (
         <Card>
           <CardContent className="p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="secondary" className="text-[10px]">
-                {towerName} · Floor {exercise.floor} · {exercise.difficulty}
-              </Badge>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                Challenge · Floor {exercise.floor} · {difficultyLabel(exercise.difficulty)}
+              </p>
               {exercise.source === 'ai' && (
-                <Badge className="text-[10px] gap-1 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-500/30">
-                  <Sparkles className="h-2.5 w-2.5" /> NIM
+                <Badge variant="secondary" className="text-[10px] gap-1">
+                  <Sparkles className="h-2.5 w-2.5" /> AI-generated
                 </Badge>
               )}
             </div>
@@ -238,27 +236,42 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                 {exercise.title}
               </h3>
             )}
-            <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+            <p className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
               {exercise.question}
             </p>
 
             {exercise.options ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {exercise.options.map((opt, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setAnswer(choiceKeyId(i))}
-                    className={cn(
-                      'rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors',
-                      answer === String(i)
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600',
-                    )}
-                  >
-                    {String.fromCharCode(65 + i)}. {opt}
-                  </button>
-                ))}
+              <div className="space-y-2 pt-1">
+                {exercise.options.map((opt, i) => {
+                  const keyId = choiceKeyId(i);
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setAnswer(keyId)}
+                      aria-pressed={answer === keyId}
+                      aria-label={`${String.fromCharCode(65 + i)}. ${opt}`}
+                      className={cn(
+                        'w-full flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                        answer === keyId
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold',
+                          answer === keyId
+                            ? 'bg-primary text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
+                        )}
+                      >
+                        {String.fromCharCode(65 + i)}
+                      </span>
+                      <span className="pt-0.5">{opt}</span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <textarea
@@ -271,10 +284,10 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             )}
 
             {exercise.hints.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 pt-1">
                 {hintsShown.map((h, i) => (
-                  <p key={i} className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/5 rounded-lg px-3 py-2">
-                    Hint {i + 1}: {h}
+                  <p key={i} className="text-xs text-amber-700 dark:text-amber-400 border-l-2 border-amber-400/60 pl-3 py-1">
+                    <span className="font-bold">Hint {i + 1}.</span> {h}
                   </p>
                 ))}
                 {hintsShown.length < exercise.hints.length && (
@@ -285,9 +298,9 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <span className="text-xs text-slate-400">
-                Score now: <b>{scorePreview}</b>/1000 (hints cost 100, every minute costs 60)
+            <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span className="text-xs text-slate-400 tabular-nums">
+                Current score: <b className="text-slate-600 dark:text-slate-300">{scorePreview}</b>/1000
               </span>
               <Button onClick={submit} disabled={submitting || !answer.trim()}>
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -298,7 +311,7 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
         </Card>
       )}
 
-      {/* Result */}
+      {/* ── Result ledger ──────────────────────────────────────────────────── */}
       {result && (
         <Card
           className={cn(
@@ -321,38 +334,38 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             {result.correct && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-emerald-500">+{result.xp_awarded}</p>
+                  <p className="text-lg font-black text-emerald-500 tabular-nums">+{result.xp_awarded}</p>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">Floor XP</p>
                 </div>
                 <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white">
-                    Stage {result.stage} · L{result.level}
+                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">
+                    {result.stage}·{result.level}
                   </p>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                    {result.leveled_up ? 'Leveled up!' : 'Progress'}
+                    {result.leveled_up ? 'Leveled up!' : 'Stage · Level'}
                   </p>
                 </div>
                 <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white">{result.highest_floor}</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">{result.highest_floor}</p>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">Highest floor</p>
                 </div>
                 <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white">{result.score}</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">{result.score}</p>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">Score</p>
                 </div>
               </div>
             )}
             {result.floor_complete && result.unlocked_next && (
               <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-                Floor complete — next floor unlocked.
+                Floor complete — the next floor is unlocked.
               </p>
             )}
-  {result.record?.is_new && (
-      <p className="text-xs text-rose-500 flex items-center gap-1.5 rounded-lg bg-rose-500/5 px-3 py-2">
-        <Lock className="h-3.5 w-3.5" />
-        Cross-faculty record takeover!
-      </p>
-    )}
+            {result.record?.is_new && (
+              <p className="text-xs text-rose-500 flex items-center gap-1.5 rounded-lg bg-rose-500/5 px-3 py-2">
+                <Lock className="h-3.5 w-3.5" />
+                Cross-faculty record takeover!
+              </p>
+            )}
             {result.archive && (
               <p className="text-xs text-rose-500 rounded-lg bg-rose-500/5 px-3 py-2">
                 {result.archive.first
@@ -369,8 +382,12 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
 
       {!exercise && !loading && (
         <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-400">
-            You are on Floor {floor}. Complete exercises here to climb to the next floor.
+          <CardContent className="py-10 text-center text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
+            You are on Floor {floor}. Generate an exercise and solve{' '}
+            {(progress?.exercises_per_floor ?? 5) - solved > 0
+              ? `${(progress?.exercises_per_floor ?? 5) - solved} more`
+              : 'the remaining challenges'}{' '}
+            to advance to Floor {floor + 1}.
           </CardContent>
         </Card>
       )}

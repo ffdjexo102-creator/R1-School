@@ -2,14 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { originGuard } from '@/lib/auth/origin';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
-import { canAccessBeta } from '@/lib/beta/beta-access';
 import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
 /** POST /api/tower/submit — grade an answer via the server-authoritative
- *  tower_submit_answer RPC. The client never sees the answer_key.
- *  Beta-gated: teachers and admins only. */
+ *  tower_submit_answer RPC. The client never sees the answer_key. */
 export async function POST(req: NextRequest) {
   try {
     const csrf = originGuard(req);
@@ -25,15 +23,6 @@ export async function POST(req: NextRequest) {
     const welcome = await resolveWelcomeCompleted(user.id, supabase);
     if (welcome === false) {
       return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
-    }
-
-    const { data: roleRows } = await supabase.rpc('get_my_roles');
-    const roles = Array.isArray(roleRows) ? roleRows.map(String) : [];
-    if (!canAccessBeta(roles)) {
-      return NextResponse.json(
-        { error: 'The Infinite Tower is in beta — available to teachers and admins only.' },
-        { status: 403 },
-      );
     }
 
     const limited = await rateLimit({

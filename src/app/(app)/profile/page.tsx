@@ -130,7 +130,7 @@ export default function ProfilePage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16 pt-2">
       {/* Profile Header Card (Clean layout, no blue banner) */}
-      <Card className="p-8 dark:bg-slate-900 dark:border-slate-800">
+      <Card className="p-5 sm:p-8 dark:bg-slate-900 dark:border-slate-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
             <UserAvatar

@@ -170,7 +170,7 @@ export default function SignupPage() {
       )}
 
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-white/60">Full Name</label>
             <Input required placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputGlass} />

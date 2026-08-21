@@ -111,8 +111,8 @@ describe('POST /api/tower/join', () => {
     expect(rpc).not.toHaveBeenCalledWith('tower_join_faculty', expect.anything());
   });
 
-  it('rejects students — the tower is beta (teachers and admins only)', async () => {
-    const { supabase, rpc } = mockRouteDeps({ roles: ['student'] });
+  it('allows any authenticated user (students included) to join — tower is core', async () => {
+    const { supabase, rpc } = mockRouteDeps({ roles: ['student'], rpcResult: true });
     vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
     vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
     vi.doMock('@/lib/r1/guard', () => ({
@@ -129,8 +129,8 @@ describe('POST /api/tower/join', () => {
       body: JSON.stringify({ towerId: 't1' }),
     });
     const res = await POST(req);
-    expect(res.status).toBe(403);
-    expect(rpc).not.toHaveBeenCalledWith('tower_join_faculty', expect.anything());
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('tower_join_faculty', { p_tower_id: 't1' });
   });
 
   it('joins via the RPC when authorized', async () => {
@@ -201,7 +201,7 @@ describe('POST /api/tower/submit', () => {
     });
   });
 
-  it('rejects students — the tower is beta (teachers and admins only)', async () => {
+  it('allows students to submit — the tower is a core student feature', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null });
     const supabase = {
       auth: { getUser: vi.fn().mockResolvedValue({ data: { user: mockUser }, error: null }) },
@@ -218,21 +218,19 @@ describe('POST /api/tower/submit', () => {
       rateLimit: async () => ({ response: null }),
     }));
 
-    // get_my_roles answers with a plain student → beta denial.
-    supabase.rpc.mockImplementation((fn: string) =>
-      fn === 'get_my_roles'
-        ? Promise.resolve({ data: ['student'], error: null })
-        : Promise.resolve({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null }),
-    );
-
     const { POST } = await import('@/app/api/tower/submit/route');
     const req = new NextRequest('http://localhost/api/tower/submit', {
       method: 'POST',
       body: JSON.stringify({ exerciseId: 'e1', answer: '42', timeMs: 5000, hintsUsed: 1 }),
     });
     const res = await POST(req);
-    expect(res.status).toBe(403);
-    expect(rpc).not.toHaveBeenCalledWith('tower_submit_answer', expect.anything());
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('tower_submit_answer', {
+      p_exercise_id: 'e1',
+      p_answer: { value: '42' },
+      p_time_ms: 5000,
+      p_hints_used: 1,
+    });
   });
 
   it('rejects invalid payloads without calling the RPC', async () => {

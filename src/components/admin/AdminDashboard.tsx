@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import UserManagement from '@/components/admin/UserManagement';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
+import { AdminTowerConsole } from '@/components/admin/AdminTowerConsole';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -241,6 +242,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="teachers">Teachers</TabsTrigger>
             <TabsTrigger value="students">Students</TabsTrigger>
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
+<TabsTrigger value="tower">Infinite Tower</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -389,19 +391,19 @@ export default function AdminDashboard() {
                 return (
                   <Card key={p.id} className="dark:bg-slate-900 dark:border-slate-800">
                     <CardContent className="p-5 space-y-3">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{p.title}</p>
                             <Badge variant={STATUS_VARIANT[p.status]} className="text-[10px] capitalize">{p.status.replace('_', ' ')}</Badge>
                           </div>
                           {p.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{p.description}</p>}
-                          <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
                             <span className="flex items-center gap-1"><GraduationCap className="h-3 w-3" /> {student?.display_name || 'Student'}</span>
                             {p.submitted_at && <span>Submitted {formatRelative(p.submitted_at)}</span>}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           {p.status === 'submitted' && (
                             <Button size="sm" variant="outline" className="text-xs font-semibold" disabled={busy === `rev_${p.id}`} onClick={() => doMarkReview(p.id)}>
                               {busy === `rev_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />} Review
@@ -543,6 +545,11 @@ export default function AdminDashboard() {
             <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
               <R1ReviewQueue />
             </Card>
+          </TabsContent>
+
+          {/* ── Infinite Tower console ───────────────────────────────────── */}
+          <TabsContent value="tower" className="space-y-6">
+            <AdminTowerConsole />
           </TabsContent>
         </Tabs>
       )}

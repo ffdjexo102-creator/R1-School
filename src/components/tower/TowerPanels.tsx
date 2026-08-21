@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
+import { TowerIcon } from '@/components/tower/TowerIcon';
 import {
   getFacultyLeaderboard,
   getFacultyScores,
@@ -235,10 +236,10 @@ export function FacultyWarPanel() {
             <div className="flex items-center gap-3">
               <RankMedal rank={r.faculty_rank} />
               <span
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-white text-xs font-black"
-                style={{ backgroundColor: r.color }}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                style={{ backgroundColor: `${r.color}14`, borderColor: `${r.color}45`, color: r.color }}
               >
-                {r.icon}
+                <TowerIcon name={r.icon} className="h-4 w-4" />
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

@@ -84,7 +84,7 @@ export default function HeroSection() {
         </div>
         <div aria-hidden="true" data-hero="divider" className="h-px w-full origin-left bg-gradient-to-r from-blue-400/60 to-transparent" />
 
-        <h1 className="text-5xl font-extrabold leading-[1.04] tracking-tight md:text-7xl">
+        <h1 className="text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-5xl md:text-7xl">
           <MaskText>
             Master any subject with{' '}
             <span className="text-shimmer">AI-powered</span> learning.

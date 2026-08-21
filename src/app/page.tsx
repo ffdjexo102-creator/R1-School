@@ -25,12 +25,12 @@ export default function LandingPage() {
       {/* Continuous scroll stage: sections + persistent logo */}
       <LandingStage
         nav={
-          <header className="px-4 pt-4">
+          <header className="px-3 pt-4 sm:px-4">
             <nav className="mx-auto w-full max-w-6xl">
-              <InteractiveGlass method="sheen" className={`${glassSurface} flex items-center justify-between rounded-full px-5 py-2.5`}>
+              <InteractiveGlass method="sheen" className={`${glassSurface} flex items-center justify-between gap-2 rounded-full px-4 py-2.5 sm:px-5`}>
                 <a href="/" className="flex items-center gap-2.5">
                   <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-xl object-contain" />
-                  <span className="text-sm font-bold tracking-tight">R1 University</span>
+                  <span className="hidden text-sm font-bold tracking-tight min-[420px]:inline">R1 University</span>
                 </a>
 
                 <div className="hidden items-center gap-8 text-sm text-white/60 md:flex">
@@ -40,7 +40,7 @@ export default function LandingPage() {
                   <a href="#creator" className="nav-link transition-colors hover:text-white">Creator</a>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5">
                   <a href="/auth/login" className={btnGhostSm}>Sign In</a>
                   <a href="/auth/signup" className={btnPrimarySm}>Get Started</a>
                 </div>

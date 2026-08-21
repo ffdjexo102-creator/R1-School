@@ -83,8 +83,9 @@ function LessonPreview({ lesson, onDeleted }: { lesson: AiLesson; onDeleted: () 
               type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="h-6 w-6 rounded-md flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors"
+              className="h-8 w-8 rounded-md flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors"
               title="Delete lesson"
+              aria-label="Delete lesson"
             >
               {deleting ? (
                 <Loader2 className="h-3 w-3 animate-spin" />

@@ -190,3 +190,53 @@ export async function floorXpPreview(floor: number, difficulty: string): Promise
   if (error) return 0;
   return typeof data === 'number' ? data : 0;
 }
+
+// ─── Staff insight views (migration 20260821000001) ─────────────────────────
+// Read-only aggregates for teachers/admins. No answer keys, no PII.
+
+export interface TowerFloorStat {
+  tower_id: string;
+  tower_slug: string;
+  tower_name: string;
+  floor: number;
+  difficulty: string;
+  attempts: number;
+  correct: number;
+  solve_pct: number;
+  avg_time_ms: number | null;
+  avg_hints: number | null;
+  climbers: number;
+}
+
+export interface RecentTowerExercise {
+  id: string;
+  tower_id: string;
+  tower_slug: string;
+  tower_name: string;
+  floor: number;
+  difficulty: string;
+  status: string;
+  title_preview: string;
+  created_at: string;
+  attempt_count: number;
+  in_impossible_archive: boolean;
+}
+
+export async function getTowerFloorStats(): Promise<TowerFloorStat[]> {
+  const { data, error } = await getSupabase()
+    .from('view_tower_floor_stats')
+    .select('*')
+    .order('floor', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as TowerFloorStat[];
+}
+
+export async function getRecentTowerExercises(limit = 50): Promise<RecentTowerExercise[]> {
+  const { data, error } = await getSupabase()
+    .from('view_tower_recent_exercises')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as RecentTowerExercise[];
+}

@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessBeta } from '@/lib/beta/beta-access';
 
 const PRIMARY_ITEMS = [
   { href: '/dashboard', label: 'Home', icon: Home },
@@ -46,16 +45,13 @@ export function MobileBottomNav() {
     pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
 
   const moreItems: { href: string; label: string; icon: typeof Home }[] = [
+    { href: '/tower', label: 'Infinite Tower', icon: Building2 },
     { href: '/lab', label: 'Physics Lab', icon: FlaskConical },
     { href: '/gamification', label: 'Leaderboard', icon: Trophy },
     { href: '/community', label: 'Community', icon: Users },
     { href: '/profile', label: 'My Profile', icon: User },
     { href: '/settings', label: 'Settings', icon: SettingsIcon },
   ];
-  // Beta features (e.g. the Infinite Tower) are teachers+admins only.
-  if (canAccessBeta(roles)) {
-    moreItems.unshift({ href: '/tower', label: 'Infinite Tower', icon: Building2 });
-  }
   if (roles.includes('teacher') || roles.includes('admin') || roles.includes('super_admin')) {
     moreItems.push({ href: '/teacher', label: 'Teacher Panel', icon: GraduationCap });
   }

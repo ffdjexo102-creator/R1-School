@@ -222,21 +222,21 @@ export default function GamificationPage() {
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Gamification &amp; Progress</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Gamification &amp; Progress</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Real XP, live student leaderboard, and project grades.</p>
       </div>
 
       {/* XP & Level Hero Card */}
-      <Card className="p-8 bg-gradient-to-br from-slate-900 to-slate-800 text-white border-0 shadow-elevated">
+      <Card className="p-5 sm:p-8 bg-gradient-to-br from-slate-900 to-slate-800 text-white border-0 shadow-elevated">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="h-16 w-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
-                <Trophy className="h-8 w-8 text-amber-400" />
+          <div className="space-y-4 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
+                <Trophy className="h-7 w-7 sm:h-8 sm:w-8 text-amber-400" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-slate-400 text-xs font-semibold uppercase tracking-wider">Current Progress</p>
-                <p className="text-3xl font-bold tracking-tight">
+                <p className="text-xl sm:text-3xl font-bold tracking-tight break-words">
                   Level {levelStats.level} <span className="text-lg font-medium text-slate-300">•</span> {levelStats.xp.toLocaleString()} XP
                 </p>
               </div>
@@ -250,17 +250,17 @@ export default function GamificationPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 text-center">
-            <div>
-              <p className="text-2xl font-bold text-white">{levelStats.xp.toLocaleString()}</p>
+          <div className="grid grid-cols-3 gap-3 sm:gap-6 text-center">
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-white">{levelStats.xp.toLocaleString()}</p>
               <p className="text-xs text-slate-400 font-medium">Total XP</p>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-emerald-400">+{xpLast7.toLocaleString()}</p>
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-emerald-400">+{xpLast7.toLocaleString()}</p>
               <p className="text-xs text-slate-400 font-medium">XP This Week</p>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-amber-400">{myRank}</p>
+            <div className="min-w-0">
+              <p className="text-lg sm:text-2xl font-bold text-amber-400">{myRank}</p>
               <p className="text-xs text-slate-400 font-medium">Student Rank</p>
             </div>
           </div>
@@ -336,9 +336,9 @@ export default function GamificationPage() {
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-transparent'
                         )}
                       >
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                           <span className={cn(
-                            'text-lg font-bold w-8 text-center',
+                            'text-lg font-bold w-8 text-center shrink-0',
                             rank === 1 ? 'text-amber-500' : rank === 2 ? 'text-slate-400' : rank === 3 ? 'text-amber-700' : 'text-slate-500'
                           )}>
                             {rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : `#${rank}`}
@@ -347,20 +347,20 @@ export default function GamificationPage() {
                             src={player.avatar_url}
                             name={player.display_name}
                             size="md"
-                            className="rounded-full border border-slate-200 dark:border-slate-700"
+                            className="rounded-full border border-slate-200 dark:border-slate-700 shrink-0"
                             fallbackClassName={isMe ? 'bg-primary text-white border-primary' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}
                           />
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
-                              {player.display_name}
-                              {isMe && <Badge variant="secondary" className="text-[9px]">You</Badge>}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2 min-w-0">
+                              <span className="truncate">{player.display_name}</span>
+                              {isMe && <Badge variant="secondary" className="text-[9px] shrink-0">You</Badge>}
                             </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               Level {player.current_level} • @{player.username}
                             </p>
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0 pl-2">
                           <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">{player.xp_total.toLocaleString()} XP</p>
                           {isMe && myEntry && (
                             <p className="text-[10px] font-semibold text-primary">Rank #{player.global_rank}</p>

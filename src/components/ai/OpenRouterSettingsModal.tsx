@@ -124,7 +124,7 @@ export function OpenRouterSettingsModal({
               <p className="text-xs text-slate-500 dark:text-slate-400">Connect your AI and pick your model</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300" aria-label="Close settings">
+          <button onClick={onClose} className="-m-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300" aria-label="Close settings">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -222,7 +222,7 @@ export function OpenRouterSettingsModal({
                   {selectedModel === model.id && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{model.name}</p>
                     <Badge variant="secondary" className="text-[9px] dark:bg-slate-800 dark:text-slate-300">{model.provider}</Badge>
                   </div>

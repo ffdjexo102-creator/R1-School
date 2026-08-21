@@ -23,16 +23,14 @@ import {
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessBeta } from '@/lib/beta/beta-access';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
+  { name: 'Infinite Tower', href: '/tower', icon: Building2 },
   { name: 'Physics Lab', href: '/lab', icon: FlaskConical },
   { name: 'Gamification', href: '/gamification', icon: Trophy },
-  // Beta features (teachers+admins only) are filtered at render time.
-  { name: 'Infinite Tower', href: '/tower', icon: Building2, beta: true },
   { name: 'AI Tutor', href: '/ai-tutor', icon: Bot, isAI: true },
   { name: 'Chat', href: '/chat', icon: MessageSquare },
   { name: 'Community', href: '/community', icon: Users },
@@ -114,7 +112,6 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       href: string;
       icon: React.ComponentType<{ className?: string }>;
       isAI?: boolean;
-      beta?: boolean;
     },
     variant: 'main' | 'account' | 'staff'
   ) => {
@@ -188,11 +185,8 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         </div>
         {!collapsed && item.isAI && (
           <Badge variant="ai" className="text-[10px] py-0 px-1.5 flex items-center gap-1">
-            <Sparkles className="h-2.5 w-2.5" /> NIM
+            <Sparkles className="h-2.5 w-2.5" /> AI
           </Badge>
-        )}
-        {!collapsed && item.beta && (
-          <Badge variant="warning" className="text-[10px] py-0 px-1.5">Beta</Badge>
         )}
       </Link>
     );
@@ -225,15 +219,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         "flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 space-y-8",
         collapsed && "px-2.5 py-5 space-y-4"
       )}>
-        {/* Main Navigation — beta items are teachers+admins only */}
+        {/* Main Navigation */}
         <div>
           {!collapsed && (
             <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Menu</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-            {navigation
-              .filter((item) => !item.beta || canAccessBeta(user?.roles ?? []))
-              .map((item) => renderNavLink(item, 'main'))}
+            {navigation.map((item) => renderNavLink(item, 'main'))}
           </nav>
         </div>
 

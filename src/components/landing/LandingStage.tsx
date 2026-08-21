@@ -21,24 +21,72 @@ import {
 } from './scroll-controller';
 
 /**
- * The continuous scroll stage for the landing page.
+ * The landing page shell — two rendering strategies behind one component:
  *
- * Native page scrolling is disabled (document overflow hidden while
- * mounted). A single continuous virtual position (scroll-controller.ts)
- * moves the whole stack of h-screen panels vertically — every input
- * (wheel, swipe, keyboard, hash anchors) routes into that position, and
- * the rAF loop chases it with a physical ease: real travel time, no
- * jumps. When input goes idle the position snaps to the nearest section
- * boundary.
+ *  - ≥768px (desktop): the continuous virtual scroll stage. Native page
+ *    scrolling is disabled and one eased virtual position moves a stack of
+ *    exactly-one-viewport-tall panels (wheel / swipe / keyboard / hash).
+ *    This is the original experience, unchanged.
  *
- * The persistent logo and the progress bar read the same position each
- * frame, so the logo physically travels in perfect sync with the page.
+ *  - <768px (phones): plain document flow. Each section stacks at its
+ *    natural height (min-h 100svh) and scrolls natively. Fixed h-screen
+ *    panels physically cannot show overflowing content behind mobile
+ *    browser chrome, so compact devices get honest scrolling while keeping
+ *    the exact same section components and visual identity.
+ *
+ * Both variants stay mounted (CSS-hidden) so there is no hydration flash;
+ * only the ACTIVE variant runs effects — in particular the document scroll
+ * lock is gated by the media query, so phones always keep native scrolling.
+ * Section reveal choreography keys off the virtual position: in flow mode
+ * reveals never fire, which leaves every section fully visible and static
+ * (the reveal builds start from the natural state), exactly what we want.
  */
 export default function LandingStage({
   nav,
   children,
 }: {
   nav?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const isDesktop = useIsDesktopStage();
+
+  return (
+    <>
+      {nav ? (
+        <div className="safe-pt fixed inset-x-0 top-0 z-30">{nav}</div>
+      ) : null}
+      {/* Desktop: virtual continuous stage (effects gated to ≥768px). */}
+      <div className="hidden md:block">
+        <VirtualStage active={isDesktop}>{children}</VirtualStage>
+      </div>
+      {/* Phones: natural stacked flow, native scrolling. */}
+      <div className="md:hidden">
+        <FlowStage>{children}</FlowStage>
+      </div>
+    </>
+  );
+}
+
+/** Tracks the desktop-stage breakpoint so effects only run when visible. */
+function useIsDesktopStage(): boolean {
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return isDesktop;
+}
+
+/* ── Desktop virtual scroll stage ─────────────────────────────────────── */
+
+function VirtualStage({
+  active,
+  children,
+}: {
+  active: boolean;
   children: React.ReactNode;
 }) {
   const [index, setIndex] = useState(0);
@@ -48,6 +96,7 @@ export default function LandingStage({
 
   // ── Continuous outer position → stage transform (per frame) ────────────
   useEffect(() => {
+    if (!active) return;
     const stage = stageRef.current;
     if (!stage) return;
     const unreg = registerRenderHook(() => {
@@ -55,10 +104,11 @@ export default function LandingStage({
       stage.style.transform = `translate3d(0, ${-position}px, 0)`;
     });
     return unreg;
-  }, []);
+  }, [active]);
 
   // ── Controller lifecycle: scroll lock, deep link ───────────────────────
   useEffect(() => {
+    if (!active) return;
     initScrollController({
       onIndex: (i) => {
         setIndex(i);
@@ -80,10 +130,11 @@ export default function LandingStage({
       doc.style.overflow = prevOverflow;
       document.body.style.overscrollBehavior = '';
     };
-  }, []);
+  }, [active]);
 
   // ── Input: wheel, keyboard, hash anchors ───────────────────────────────
   useEffect(() => {
+    if (!active) return;
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) < 4) return;
       e.preventDefault();
@@ -121,14 +172,16 @@ export default function LandingStage({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('click', onAnchor, true);
     };
-  }, []);
+  }, [active]);
 
   const onTouchStart = (e: React.TouchEvent) => {
+    if (!active) return;
     if (e.touches.length === 1) {
       touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }
   };
   const onTouchEnd = (e: React.TouchEvent) => {
+    if (!active) return;
     const s = touchStartRef.current;
     touchStartRef.current = null;
     if (!s) return;
@@ -156,12 +209,11 @@ export default function LandingStage({
     <LandingNavContext.Provider value={contextValue}>
       <div
         className="fixed inset-0 z-0"
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: active ? 'none' : 'auto' }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
         <ScrollProgress />
-        {nav ? <div className="relative z-30">{nav}</div> : null}
         <PersistentLogo />
         <LandingScrollbar />
         <div ref={stageRef} className="landing-scroll-stage absolute inset-0 z-10 will-change-transform">
@@ -176,6 +228,36 @@ export default function LandingStage({
             </div>
           ))}
         </div>
+      </div>
+    </LandingNavContext.Provider>
+  );
+}
+
+/* ── Mobile natural flow ──────────────────────────────────────────────── */
+
+const FLOW_NAV = {
+  index: 0,
+  count: SECTION_COUNT,
+  transitioning: false,
+  goNext: () => {},
+  goPrev: () => {},
+  goTo: () => {},
+};
+
+/**
+ * Stacked sections in normal document flow. Panels grow with their content
+ * (min-h 100svh keeps each section feeling like a "screen"); the page
+ * scrolls natively. Sections render fully revealed — no choreography.
+ */
+function FlowStage({ children }: { children: React.ReactNode }) {
+  return (
+    <LandingNavContext.Provider value={FLOW_NAV}>
+      <div className="relative z-10">
+        {React.Children.map(children, (child, i) => (
+          <div key={i} className="landing-flow-panel relative min-h-[100svh]">
+            <SectionIndexContext.Provider value={i}>{child}</SectionIndexContext.Provider>
+          </div>
+        ))}
       </div>
     </LandingNavContext.Provider>
   );

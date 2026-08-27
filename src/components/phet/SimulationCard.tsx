@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { SimulationCategoryId, SimulationDefinition } from '@/lib/phet/types';
-import { categoryLabel, difficultyLabel } from '@/lib/phet/registry';
+import { categoryLabel, difficultyLabel, getPhysicsGroupForCategory, PHYSICS_GROUPS } from '@/lib/phet/registry';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -72,21 +72,30 @@ interface SimulationCardProps {
 export function SimulationCard({ sim, compact = false }: SimulationCardProps) {
   const Icon = CATEGORY_ICONS[sim.category];
   const accent = CATEGORY_ACCENTS[sim.category];
+  const physicsGroupId = getPhysicsGroupForCategory(sim.category);
+  const physicsGroup = physicsGroupId ? PHYSICS_GROUPS.find((g) => g.id === physicsGroupId)?.label : null;
 
   return (
-    <Card className="flex h-full flex-col overflow-hidden">
+    <Card className="flex h-full flex-col overflow-hidden border-slate-200 bg-white transition hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
-          <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-400')}>
+          <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500')}>
             <Icon className={cn('h-4 w-4', accent)} />
-            {categoryLabel(sim.category)}
+            {physicsGroup ?? categoryLabel(sim.category)}
           </span>
-          <Badge variant={DIFFICULTY_VARIANT[sim.difficulty]}>
-            {difficultyLabel(sim.difficulty)}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            {sim.verified && (
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50" title="Verified PhET build">
+                <svg viewBox="0 0 12 12" className="h-3 w-3 fill-current"><path d="M4.5 8.5L2 6l.7-.7L4.5 7.1 9.3 2.3 10 3z" /></svg>
+              </span>
+            )}
+            <Badge variant={DIFFICULTY_VARIANT[sim.difficulty]} className="text-[10px]">
+              {difficultyLabel(sim.difficulty)}
+            </Badge>
+          </div>
         </div>
-        <CardTitle className="leading-snug">{sim.title}</CardTitle>
-        <CardDescription className={cn('line-clamp-3', compact && 'line-clamp-2')}>
+        <CardTitle className="line-clamp-2 text-base leading-snug">{sim.title}</CardTitle>
+        <CardDescription className={cn('line-clamp-3 text-xs leading-relaxed', compact && 'line-clamp-2')}>
           {sim.description}
         </CardDescription>
       </CardHeader>
@@ -101,17 +110,24 @@ export function SimulationCard({ sim, compact = false }: SimulationCardProps) {
             </span>
           ))}
         </div>
-        <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
+            6 activities
+          </span>
+          <span>{sim.screens.length} screen{sim.screens.length === 1 ? '' : 's'}</span>
+          <span>·</span>
+          <span className="truncate">{sim.educationalLevel}</span>
+        </div>
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
           <span className="text-xs text-slate-400">
-            {sim.screens.length} screen{sim.screens.length === 1 ? '' : 's'} ·{' '}
-            {sim.educationalLevel}
+            {sim.verified ? 'PhET verified' : 'R1 original'} · v{sim.version}
           </span>
           <Link
             href={`/lab/sim/${sim.id}`}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-dark active:scale-[0.98]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
           >
             <Play className="h-3 w-3" />
-            Launch
+            Open Lab
           </Link>
         </div>
       </CardContent>

@@ -281,7 +281,7 @@ describe('ExercisePanel — progression contract (no manual floor/difficulty)', 
       vi.fn().mockResolvedValueOnce({
         ok: false,
         json: async () => ({
-          error: 'No AI key available — connect your OpenRouter key to climb past floor 4.',
+          error: 'No AI key available — connect your Gemini key to climb past floor 4.',
         }),
       }),
     );

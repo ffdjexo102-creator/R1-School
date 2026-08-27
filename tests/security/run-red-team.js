@@ -380,9 +380,9 @@ console.log('\nStep 5: Static source assertions (Phase 25 code)');
   assert(unguarded.length === 0, 'ME-10: all state-changing API routes carry originGuard', unguarded.join(', ') || undefined);
 }
 
-// HI-06 (regression): no public OpenRouter key fallback in the client bundle.
+// HI-06 (regression): no public Gemini key fallback in the client bundle.
 {
-  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]openrouter-framework\.ts)/.test(f));
+  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]gemini\.ts)/.test(f));
   let clean = true;
   for (const f of hits) {
     const src = fs.readFileSync(f, 'utf8');

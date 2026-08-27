@@ -25,10 +25,16 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  // Supabase REST + Realtime, Firebase storage. API traffic (OpenRouter, FCM)
-  // is server-side only, so no external host needs client connect access.
-  "connect-src 'self' https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com",
-  // PhET simulations are served same-origin under /phet/sims/.
+  // Workers: Theia (Monaco) uses blob: workers for language services. Outer page
+  // allows them; the iframe's own CSP is served by Theia. Without this, the
+  // proxied Theia iframe would be blocked from spawning workers in some browsers.
+  "worker-src 'self' blob:",
+  // Supabase REST + Realtime, Firebase storage. R1 Studio Theia is served
+  // same-origin via /api/studio/theia-proxy (no extra host needed); in dev
+  // the direct THEIA_URL (localhost:3001) may be used with ws.
+  "connect-src 'self' https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com ws://localhost:3001 wss://localhost:3001 http://localhost:3001 https://localhost:3001",
+  // PhET simulations + R1 Studio (Theia) are served same-origin.
+  // Theia iframe is same-origin via proxy → 'self' suffices.
   "frame-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

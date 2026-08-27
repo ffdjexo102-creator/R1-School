@@ -161,7 +161,7 @@ console.log('\nStep 1: CRITICAL findings — XP backdoor & progression forgery')
 // ─────────────────────────────────────────────────────────────────────────────
 console.log('\nStep 2: Edge functions — auth-gated (CR-02 / CR-03)');
 
-for (const fn of ['gamification-engine', 'push-notifications', 'openrouter-llm-chat']) {
+for (const fn of ['gamification-engine', 'push-notifications', 'gemini-llm-chat']) {
   const url = `${BASE}/functions/v1/${fn}`;
   const anon = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
   assert([401, 403, 404].includes(anon.status),
@@ -328,9 +328,9 @@ async function app(pathname, { method = 'GET', body, headers = {}, origin } = {}
 console.log('\nStep 5: Static source assertions');
 
 
-// HI-06: no public OpenRouter key fallback inlined into the client bundle.
+// HI-06: no public Gemini key fallback inlined into the client bundle.
 {
-  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]openrouter-framework\.ts)/.test(f));
+  const hits = files.filter((f) => /src[\\/]lib[\\/](lessons[\\/]llm\.ts|supabase[\\/]lessons\.ts|ai[\\/]gemini\.ts)/.test(f));
   let clean = true;
   for (const f of hits) {
     const src = fs.readFileSync(f, 'utf8');

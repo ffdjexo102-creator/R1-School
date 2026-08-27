@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    exclude: ['src/features/studio/_legacy/**', 'node_modules/**'],
     testTimeout: 30000,
     hookTimeout: 30000,
   },

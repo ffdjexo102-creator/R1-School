@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "npmClient": "yarn",
+  "packages": [
+    "browser-app",
+    "electron-app",
+    "extensions/*"
+  ],
+  "command": {
+    "bootstrap": {
+      "npmClientArgs": ["--no-package-lock"]
+    }
+  }
+}

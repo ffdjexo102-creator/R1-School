@@ -1,0 +1,9 @@
+{
+  "comment": "Browser app Theia config — applicationName enforces R1 Studio identity (no Blueprint).",
+  "applicationName": "R1 Studio",
+  "defaultTheme": "r1-dark",
+  "preferences": {
+    "workbench.colorTheme": "r1-dark",
+    "workbench.iconTheme": "vs-seti"
+  }
+}

@@ -89,8 +89,11 @@ describe('profiles read contract (regression: 42501 leaderboard fix)', () => {
     const social = readFileSync(path.join(ROOT, 'src', 'lib', 'supabase', 'social.ts'), 'utf8');
     for (const fn of ['getLeaderboardPreview', 'getGlobalLeaderboard']) {
       const start = social.indexOf(`export async function ${fn}`);
-      const end = social.indexOf('\n}\n', start);
-      const body = social.slice(start, end + 3);
+      // Handle both LF and CRLF line endings
+      let end = social.indexOf('\n}\n', start);
+      if (end === -1) end = social.indexOf('\r\n}\r\n', start);
+      if (end === -1) end = social.indexOf('\n}', start);
+      const body = end !== -1 ? social.slice(start, end + 3) : social.slice(start, start + 2000);
       expect(body).toContain('view_global_leaderboard');
       expect(body).not.toMatch(/from\('profiles'\)/);
     }

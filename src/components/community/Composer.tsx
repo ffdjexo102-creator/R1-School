@@ -16,7 +16,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
+import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
 import { uploadCommunityImage } from '@/lib/supabase/social';
 import {
   createAcademicPost,

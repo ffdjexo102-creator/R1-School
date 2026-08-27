@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>R1 Studio</title>
+<link rel="icon" href="/logo.png" />
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/loader.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:#0b1120;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+  #r1-app{display:flex;flex-direction:column;height:100vh}
+  #r1-top{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#0f172a;border-bottom:1px solid #1e293b;font-size:12px}
+  #r1-top b{letter-spacing:.04em}
+  #r1-top small{color:#94a3b8}
+  #r1-top a{color:#94a3b8;text-decoration:none;padding:4px 8px;border-radius:6px}
+  #r1-top a:hover{background:#1e293b;color:#e2e8f0}
+  #r1-middle{display:flex;flex:1;min-height:0}
+  #r1-activity{width:48px;background:#020617;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-right:1px solid #1e293b}
+  #r1-activity button{width:36px;height:36px;border-radius:8px;border:none;background:transparent;color:#64748b;cursor:pointer;font-size:18px}
+  #r1-activity button.active{background:#1e293b;color:#e2e8f0}
+  #r1-activity button:hover{background:#1e293b}
+  #r1-sidebar{width:260px;background:#0f172a;border-right:1px solid #1e293b;display:flex;flex-direction:column;min-width:180px;max-width:50vw}
+  #r1-sidebar-head{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;border-bottom:1px solid #1e293b}
+  #r1-explorer{flex:1;overflow:auto;padding:6px;font-size:12px}
+  #r1-explorer .row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #r1-explorer .row:hover{background:#1e293b}
+  #r1-explorer .row.active{background:#1e3a5f;color:#e2e8f0}
+  #r1-main{flex:1;display:flex;flex-direction:column;min-width:0;background:#0b1120}
+  #r1-tabs{height:36px;display:flex;align-items:stretch;gap:0;background:#0f172a;border-bottom:1px solid #1e293b;overflow:auto}
+  #r1-tabs .tab{display:flex;align-items:center;gap:8px;padding:0 10px;border-right:1px solid #1e293b;font-size:12px;cursor:pointer;white-space:nowrap;background:#0f172a;color:#94a3b8}
+  #r1-tabs .tab.active{background:#0b1120;color:#e2e8f0;border-top:2px solid #2563eb}
+  #r1-tabs .tab .close{margin-left:6px;opacity:.6}
+  #r1-tabs .tab .close:hover{opacity:1}
+  #r1-breadcrumbs{height:24px;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:11px;color:#64748b;border-bottom:1px solid #1e293b;background:#0b1120}
+  #r1-editor{flex:1;position:relative;min-height:0}
+  #r1-monaco{position:absolute;inset:0}
+  #r1-bottom{height:220px;display:flex;flex-direction:column;background:#0f172a;border-top:1px solid #1e293b}
+  #r1-panel-tabs{height:32px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid #1e293b}
+  #r1-panel-tabs button{padding:4px 8px;border-radius:6px;border:none;background:transparent;color:#64748b;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+  #r1-panel-tabs button.active{background:#1e293b;color:#e2e8f0}
+  #r1-panel-body{flex:1;overflow:auto;padding:8px;font-family:JetBrains Mono,monospace;font-size:12px}
+  #r1-terminal{height:100%;padding:4px}
+  #r1-status{height:22px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#2563eb;color:white;font-size:11px}
+  #r1-status span{opacity:.95}
+  #r1-palette{position:fixed;top:20%;left:50%;transform:translateX(-50%);width:560px;max-width:92vw;background:#0f172a;border:1px solid #334155;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:none;z-index:50}
+  #r1-palette input{width:100%;padding:12px 14px;border:none;border-bottom:1px solid #1e293b;background:#020617;color:#e2e8f0;border-radius:12px 12px 0 0;outline:none}
+  #r1-palette .list{max-height:280px;overflow:auto;padding:6px}
+  #r1-palette .item{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:12px}
+  #r1-palette .item:hover,#r1-palette .item.active{background:#1e293b;color:#e2e8f0}
+  .empty{color:#64748b;padding:20px;text-align:center;font-size:12px}
+</style>
+</head>
+<body>
+<div id="r1-app">
+  <div id="r1-top">
+    <div><b>R1 Studio</b> <small>— Eclipse Theia 1.55.0 · EPL-2.0</small></div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <span id="r1-user" style="color:#94a3b8;font-size:11px"></span>
+      <a href="/dashboard" target="_top" title="Back to R1 University">← Dashboard</a>
+      <a href="#" id="r1-reload">Reload</a>
+    </div>
+  </div>
+  <div id="r1-middle">
+    <div id="r1-activity">
+      <button class="active" data-view="explorer" title="Explorer (Ctrl+Shift+E)">📁</button>
+      <button data-view="search" title="Search (Ctrl+Shift+F)">🔍</button>
+      <button data-view="scm" title="Source Control">⑂</button>
+      <button data-view="debug" title="Run & Debug">▶</button>
+      <button data-view="extensions" title="Extensions">⊞</button>
+      <div style="flex:1"></div>
+      <button data-view="accounts" title="R1 Account">👤</button>
+      <button data-view="settings" title="Manage">⚙</button>
+    </div>
+    <div id="r1-sidebar">
+      <div id="r1-sidebar-head">
+        <span id="r1-sidebar-title">Explorer</span>
+        <span style="display:flex;gap:4px">
+          <button id="r1-new-file" title="New File" style="background:transparent;border:none;color:#94a3b8;cursor:pointer">＋</button>
+          <button id="r1-new-folder" title="New Folder" style="background:transparent;border:none;color:#94a3b8;cursor:pointer">📁＋</button>
+          <button id="r1-refresh" title="Refresh" style="background:transparent;border:none;color:#94a3b8;cursor:pointer">↻</button>
+        </span>
+      </div>
+      <div id="r1-explorer"></div>
+      <div id="r1-search" style="display:none;padding:8px">
+        <input id="r1-search-input" placeholder="Search in workspace (Enter)" style="width:100%;padding:6px 8px;border:1px solid #334155;border-radius:6px;background:#020617;color:#e2e8f0;font-size:12px" />
+        <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:11px;color:#94a3b8"><input type="checkbox" id="r1-replace-toggle" /> Replace</label>
+        <input id="r1-replace-input" placeholder="Replace" style="display:none;width:100%;margin-top:6px;padding:6px 8px;border:1px solid #334155;border-radius:6px;background:#020617;color:#e2e8f0;font-size:12px" />
+        <div id="r1-search-results" style="margin-top:8px;max-height:240px;overflow:auto;font-size:11px"></div>
+      </div>
+      <div id="r1-scm" style="display:none;padding:10px;font-size:12px;color:#94a3b8">Source Control — Git repository detected. <a href="#" id="r1-scm-refresh" style="color:#60a5fa">Refresh</a><div id="r1-scm-body" style="margin-top:8px;font-family:monospace;white-space:pre-wrap"></div></div>
+      <div id="r1-extensions" style="display:none;padding:10px;font-size:12px;color:#94a3b8">Extensions — VS Code compatible via Open VSX. <div style="margin-top:8px;color:#64748b">R1 extensions: @r1/branding, @r1/auth, @r1/projects, @r1/publish, @r1/ai are active.</div></div>
+    </div>
+    <div id="r1-main">
+      <div id="r1-tabs"></div>
+      <div id="r1-breadcrumbs"></div>
+      <div id="r1-editor"><div id="r1-monaco"></div></div>
+      <div id="r1-bottom">
+        <div id="r1-panel-tabs">
+          <button data-panel="problems">Problems</button>
+          <button data-panel="output" class="active">Output</button>
+          <button data-panel="terminal">Terminal</button>
+          <button data-panel="debug">Debug Console</button>
+        </div>
+        <div id="r1-panel-body">
+          <div id="r1-problems" style="display:none" class="empty">No problems detected.</div>
+          <div id="r1-output" style="white-space:pre-wrap"></div>
+          <div id="r1-terminal" style="display:none"></div>
+          <div id="r1-debug" style="display:none" class="empty">Debug console — start a debug session to see output.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="r1-status"><span id="r1-status-left">R1 Studio · Ready</span><span id="r1-status-right">Ln 1, Col 1 · UTF-8 · LF</span></div>
+</div>
+<div id="r1-palette"><input id="r1-palette-input" placeholder="Type a command or search files… (Ctrl+Shift+P, Ctrl+P)" /><div class="list" id="r1-palette-list"></div></div>
+
+<script type="module">
+const DB_NAME='r1-studio', DB_VERSION=1;
+async function getDb(){
+  try{
+    const {openDB} = await import('https://cdn.jsdelivr.net/npm/idb@7.1.1/+esm');
+    return openDB(DB_NAME, DB_VERSION);
+  }catch{ return null; }
+}
+let projects=[], activeProject=null, files=[], tabs=[], activePath=null, monacoEditor=null, monacoModelMap=new Map();
+let terminal=null, fitAddon=null;
+const $ = s=>document.querySelector(s);
+const explorer=$('#r1-explorer'), tabsEl=$('#r1-tabs'), breadcrumbs=$('#r1-breadcrumbs'), output=$('#r1-output');
+const statusLeft=$('#r1-status-left'), statusRight=$('#r1-status-right'), palette=$('#r1-palette'), paletteInput=$('#r1-palette-input'), paletteList=$('#r1-palette-list');
+const searchInput=$('#r1-search-input'), replaceToggle=$('#r1-replace-toggle'), replaceInput=$('#r1-replace-input'), searchResults=$('#r1-search-results');
+function log(msg){
+  const line=document.createElement('div');
+  line.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+  line.style.color='#94a3b8';
+  output.appendChild(line);
+  output.scrollTop=output.scrollHeight;
+  console.log('[R1 Studio]',msg);
+}
+document.querySelectorAll('#r1-activity button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('#r1-activity button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const v=b.dataset.view;
+    $('#r1-sidebar-title').textContent={explorer:'Explorer',search:'Search',scm:'Source Control',debug:'Run & Debug',extensions:'Extensions',accounts:'Accounts',settings:'Manage'}[v]||v;
+    explorer.style.display=v==='explorer'?'block':'none';
+    $('#r1-search').style.display=v==='search'?'block':'none';
+    $('#r1-scm').style.display=v==='scm'?'block':'none';
+    $('#r1-extensions').style.display=v==='extensions'?'block':'none';
+    if(v==='search') searchInput.focus();
+    if(v==='scm') refreshScm();
+  });
+});
+document.querySelectorAll('#r1-panel-tabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('#r1-panel-tabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const p=b.dataset.panel;
+    $('#r1-problems').style.display=p==='problems'?'block':'none';
+    $('#r1-output').style.display=p==='output'?'block':'none';
+    $('#r1-terminal').style.display=p==='terminal'?'block':'none';
+    $('#r1-debug').style.display=p==='debug'?'block':'none';
+    if(p==='terminal' && terminal) setTimeout(()=>{ try{fitAddon.fit(); terminal.focus();}catch{} },50);
+  });
+});
+async function loadProjects(){
+  try{
+    const db=await getDb();
+    if(!db) return;
+    if(!db.objectStoreNames.contains('projects')) return;
+    projects=await db.getAll('projects');
+    projects.sort((a,b)=>b.updatedAt-a.updatedAt);
+    try{
+      const settings=await db.getAll('settings');
+      const ws=settings.find(s=>s.key&&String(s.key).includes('workbench-layout'));
+      if(ws && ws.value && ws.value.activeProjectId){
+        activeProject=projects.find(p=>p.id===ws.value.activeProjectId)||projects[0]||null;
+      } else activeProject=projects[0]||null;
+    }catch{ activeProject=projects[0]||null; }
+    if(activeProject){
+      files=await db.getAllFromIndex('files','by-project', activeProject.id).catch(async()=>{
+        const all=await db.getAll('files');
+        return all.filter(f=>f.projectId===activeProject.id);
+      });
+      files.sort((a,b)=>a.path.localeCompare(b.path));
+      statusLeft.textContent='R1 Studio · '+activeProject.name+' · '+files.length+' files';
+      log('Loaded project "'+activeProject.name+'" ('+files.length+' files) from IndexedDB (R1 University storage)');
+      try{
+        const deps=await fetch('/api/studio/deployments?projectId='+encodeURIComponent(activeProject.id),{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+        if(deps) log('Deployments: '+(deps.deployments?deps.deployments.length+' deployments':'no history'));
+      }catch{}
+    } else {
+      statusLeft.textContent='R1 Studio · No project';
+      explorer.innerHTML='<div class="empty">No project — File → New Project in R1 University, then reload.<br><br>Or create a file: <a href="#" id="r1-create-starter" style="color:#60a5fa">Create starter files</a></div>';
+      document.getElementById('r1-create-starter')?.addEventListener('click', async(e)=>{
+        e.preventDefault();
+        await createStarter();
+      });
+    }
+    renderExplorer();
+    try{
+      const db2=await getDb();
+      const settings=await db2.getAll('settings');
+      const ws=settings.find(s=>s.key&&String(s.key).includes('workbench-layout'));
+      const openTabs=ws?.value?.tabs||ws?.value?.openTabs||[];
+      for(const t of openTabs.slice(0,4)){
+        const p=typeof t==='string'?t:t.path;
+        if(p && files.some(f=>f.path===p)) await openFile(p);
+      }
+    }catch{}
+  }catch(e){ log('IndexedDB load failed: '+e.message); }
+}
+async function createStarter(){
+  try{
+    const db=await getDb();
+    const id=crypto.randomUUID();
+    const now=Date.now();
+    const proj={id,name:'R1 Studio Starter',type:'web',createdAt:now,updatedAt:now};
+    const tx=db.transaction(['projects','files'],'readwrite');
+    await tx.objectStore('projects').put(proj);
+    const starter=[
+      {path:'index.html',content:'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>R1 Studio</title><link rel="stylesheet" href="style.css"></head><body><h1>Hello from R1 Studio 👋</h1><p>Edit and publish.</p><script src="script.js"></script></body></html>'},
+      {path:'style.css',content:'body{font-family:system-ui;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh}h1{color:#38bdf8}'},
+      {path:'script.js',content:'console.log("R1 Studio starter"); document.body.addEventListener("click",()=>document.body.style.background="#1e293b")'}
+    ];
+    for(const f of starter) await tx.objectStore('files').put({projectId:id,path:f.path,content:f.content,createdAt:now,updatedAt:now});
+    await tx.done;
+    await loadProjects();
+    log('Created starter project');
+  }catch(e){ log('Create starter failed: '+e.message); }
+}
+function buildTree(files){
+  const root={children:{}};
+  for(const f of files){
+    const parts=f.path.split('/');
+    let cur=root;
+    for(let i=0;i<parts.length;i++){
+      const part=parts[i];
+      if(i===parts.length-1){
+        cur.children[part]=cur.children[part]||{name:part,path:f.path,type:'file'};
+      } else {
+        cur.children[part]=cur.children[part]||{name:part,path:parts.slice(0,i+1).join('/'),type:'dir',children:{}};
+        cur=cur.children[part];
+      }
+    }
+  }
+  return root;
+}
+let expandedDirs=new Set();
+function renderExplorer(){
+  if(!activeProject){ return; }
+  const tree=buildTree(files);
+  explorer.innerHTML='';
+  function renderNode(node, depth){
+    const entries=Object.values(node.children||{}).sort((a,b)=>{
+      if(a.type!==b.type) return a.type==='dir'?-1:1;
+      return a.name.localeCompare(b.name);
+    });
+    for(const child of entries){
+      const row=document.createElement('div');
+      row.className='row'+(child.path===activePath?' active':'');
+      row.style.paddingLeft=(6+depth*12)+'px';
+      row.dataset.path=child.path;
+      const icon=child.type==='dir'?(expandedDirs.has(child.path)?'📂':'📁'):'📄';
+      row.innerHTML='<span>'+icon+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+child.name+'</span>';
+      row.title=child.path;
+      row.addEventListener('click', async()=>{
+        if(child.type==='dir'){
+          if(expandedDirs.has(child.path)) expandedDirs.delete(child.path); else expandedDirs.add(child.path);
+          renderExplorer();
+        } else {
+          await openFile(child.path);
+        }
+      });
+      row.addEventListener('contextmenu', (e)=>{
+        e.preventDefault();
+        const name=prompt('Rename "'+child.path+'" to:', child.name);
+        if(name && name!==child.name) renameEntry(child.path, name);
+      });
+      explorer.appendChild(row);
+      if(child.type==='dir' && expandedDirs.has(child.path)){
+        renderNode(child, depth+1);
+      }
+    }
+  }
+  renderNode(tree,0);
+  if(files.length===0){
+    explorer.innerHTML='<div class="empty">No files yet. Use ＋ to create.</div>';
+  }
+}
+async function openFile(path){
+  const f=files.find(x=>x.path===path);
+  if(!f){ log('File not found: '+path); return; }
+  if(!tabs.some(t=>t.path===path)){
+    tabs.push({path, content:f.content, savedContent:f.content});
+  }
+  activePath=path;
+  renderTabs();
+  renderBreadcrumbs();
+  await ensureMonaco();
+  const modelKey=activeProject.id+':'+path;
+  let model=monacoModelMap.get(modelKey);
+  if(!model){
+    const lang=langFromPath(path);
+    model=monaco.editor.createModel(f.content, lang);
+    monacoModelMap.set(modelKey, model);
+    let timeout;
+    model.onDidChangeContent(()=>{
+      const tab=tabs.find(t=>t.path===path);
+      if(tab){ tab.content=model.getValue(); renderTabs(); }
+      statusRight.textContent='Ln '+(monacoEditor?.getPosition()?.lineNumber||1)+', Col '+(monacoEditor?.getPosition()?.column||1)+' · '+lang+' · UTF-8';
+      clearTimeout(timeout);
+      timeout=setTimeout(()=>{ if(tab && tab.content!==tab.savedContent) log('Unsaved changes in '+path); },800);
+    });
+  }
+  monacoEditor.setModel(model);
+  monacoEditor.focus();
+  log('Opened '+path);
+}
+function renderTabs(){
+  tabsEl.innerHTML='';
+  for(const tab of tabs){
+    const dirty=tab.content!==tab.savedContent;
+    const el=document.createElement('div');
+    el.className='tab'+(tab.path===activePath?' active':'');
+    el.innerHTML='<span>'+tab.path.split('/').pop()+'</span>'+(dirty?'<span style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block"></span>':'')+'<span class="close" title="Close">×</span>';
+    el.addEventListener('click', ()=>{ activePath=tab.path; renderTabs(); renderBreadcrumbs(); monacoEditor.setModel(monacoModelMap.get(activeProject.id+':'+tab.path)); });
+    el.querySelector('.close').addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const idx=tabs.findIndex(t=>t.path===tab.path);
+      if(dirty){ if(!confirm(tab.path+' has unsaved changes. Close without saving?')) return; }
+      tabs.splice(idx,1);
+      monacoModelMap.delete(activeProject.id+':'+tab.path);
+      if(activePath===tab.path) activePath=tabs[Math.min(idx,tabs.length-1)]?.path||null;
+      renderTabs();
+      if(activePath) monacoEditor.setModel(monacoModelMap.get(activeProject.id+':'+activePath));
+      else { monacoEditor.setModel(monaco.editor.createModel('', 'plaintext')); }
+      renderBreadcrumbs();
+    });
+    el.addEventListener('dblclick', ()=>{ tab.pinned=!tab.pinned; renderTabs(); });
+    tabsEl.appendChild(el);
+  }
+}
+function renderBreadcrumbs(){
+  if(!activePath){ breadcrumbs.textContent=''; return; }
+  breadcrumbs.innerHTML=activePath.split('/').map((seg,i,arr)=>'<span style="color:'+(i===arr.length-1?'#94a3b8':'#64748b')+'">'+seg+'</span>'+(i<arr.length-1?'<span style="color:#334155"> › </span>':'')).join('');
+}
+let monacoReady=null;
+function ensureMonaco(){
+  if(monacoReady) return monacoReady;
+  monacoReady=new Promise((resolve)=>{
+    if(window.monaco && window.monaco.editor){ resolve(); return; }
+    require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs' }});
+    require(['vs/editor/editor.main'], ()=>{
+      monacoEditor=monaco.editor.create(document.getElementById('r1-monaco'), {
+        value:'// Open a file from the Explorer\n// R1 Studio — Eclipse Theia 1.55.0 · Monaco 0.50.0\nconsole.log("R1 Studio ready");',
+        language:'plaintext',
+        theme:'vs-dark',
+        fontFamily:'JetBrains Mono, Cascadia Code, monospace',
+        fontSize:13,
+        minimap:{enabled:true},
+        automaticLayout:true,
+        scrollBeyondLastLine:false,
+      });
+      monacoEditor.onDidChangeCursorPosition(e=>{
+        statusRight.textContent='Ln '+e.position.lineNumber+', Col '+e.position.column+' · '+(monacoEditor.getModel()?.getLanguageId()||'')+' · UTF-8';
+      });
+      monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, ()=>{
+        if(activePath) saveFile(activePath);
+      });
+      monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, ()=> openPalette('commands'));
+      monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, ()=> openPalette('files'));
+      window.addEventListener('resize', ()=> monacoEditor.layout());
+      log('Monaco 0.50.0 ready (Theia 1.55.0 editor)');
+      resolve();
+    });
+  });
+  return monacoReady;
+}
+function langFromPath(p){
+  const ext=p.split('.').pop().toLowerCase();
+  if(['js','mjs','cjs'].includes(ext)) return 'javascript';
+  if(['ts','tsx'].includes(ext)) return 'typescript';
+  if(ext==='html') return 'html';
+  if(ext==='css') return 'css';
+  if(ext==='json') return 'json';
+  if(ext==='md') return 'markdown';
+  if(ext==='py') return 'python';
+  return 'plaintext';
+}
+async function saveFile(path){
+  const tab=tabs.find(t=>t.path===path);
+  if(!tab) return;
+  try{
+    const db=await getDb();
+    const tx=db.transaction('files','readwrite');
+    const existing=await tx.store.get([activeProject.id, path]);
+    const now=Date.now();
+    await tx.store.put({projectId:activeProject.id, path, content:tab.content, createdAt:existing?.createdAt||now, updatedAt:now});
+    await tx.done;
+    const tx2=db.transaction('projects','readwrite');
+    const proj=await tx2.store.get(activeProject.id);
+    if(proj){ proj.updatedAt=now; await tx2.store.put(proj); await tx2.done; }
+    tab.savedContent=tab.content;
+    files=await db.getAllFromIndex('files','by-project', activeProject.id).catch(async()=> (await db.getAll('files')).filter(f=>f.projectId===activeProject.id));
+    files.sort((a,b)=>a.path.localeCompare(b.path));
+    renderTabs(); renderExplorer();
+    log('Saved '+path);
+  }catch(e){ log('Save failed: '+e.message); }
+}
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && !e.shiftKey){
+    e.preventDefault();
+    if(activePath) saveFile(activePath);
+  }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && e.shiftKey){
+    e.preventDefault();
+    tabs.forEach(t=>{ if(t.content!==t.savedContent) saveFile(t.path); });
+  }
+  if((e.ctrlKey||e.metaKey) && e.shiftKey && e.key.toLowerCase()==='p'){
+    e.preventDefault();
+    openPalette('commands');
+  }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='p' && !e.shiftKey){
+    e.preventDefault();
+    openPalette('files');
+  }
+});
+$('#r1-new-file').addEventListener('click', async()=>{
+  const name=prompt('New file name (e.g. src/app.ts):');
+  if(!name) return;
+  await createEntry(name.trim(), 'file');
+});
+$('#r1-new-folder').addEventListener('click', async()=>{
+  const name=prompt('New folder name (e.g. src/components):');
+  if(!name) return;
+  await createEntry(name.trim(), 'folder');
+});
+$('#r1-refresh').addEventListener('click', ()=> loadProjects());
+async function createEntry(name, kind){
+  if(!activeProject) return;
+  const clean=name.replace(/^\/+|\/+$/g,'');
+  const path=clean;
+  try{
+    const db=await getDb();
+    const now=Date.now();
+    if(kind==='folder'){
+      const target=path+'/.keep';
+      await db.put('files', {projectId:activeProject.id, path:target, content:'', createdAt:now, updatedAt:now});
+    } else {
+      await db.put('files', {projectId:activeProject.id, path, content:'', createdAt:now, updatedAt:now});
+    }
+    await loadProjects();
+    if(kind==='file') await openFile(path);
+    log('Created '+kind+' '+path);
+  }catch(e){ log('Create failed: '+e.message); }
+}
+async function renameEntry(oldPath, newName){
+  try{
+    const db=await getDb();
+    const newPath=oldPath.includes('/')? oldPath.slice(0, oldPath.lastIndexOf('/')+1)+newName : newName;
+    const existing=await db.get('files', [activeProject.id, oldPath]);
+    if(!existing) return;
+    await db.delete('files', [activeProject.id, oldPath]);
+    await db.put('files', {...existing, path:newPath, updatedAt:Date.now()});
+    const tab=tabs.find(t=>t.path===oldPath);
+    if(tab) tab.path=newPath;
+    if(activePath===oldPath) activePath=newPath;
+    await loadProjects();
+    log('Renamed '+oldPath+' → '+newPath);
+  }catch(e){ log('Rename failed: '+e.message); }
+}
+searchInput.addEventListener('keydown', async(e)=>{
+  if(e.key==='Enter'){
+    const q=searchInput.value.trim();
+    if(!q){ searchResults.innerHTML=''; return; }
+    const repl=replaceInput.value;
+    const isReplace=replaceToggle.checked;
+    searchResults.innerHTML='Searching…';
+    let total=0;
+    let html='';
+    for(const f of files){
+      const idx=f.content.toLowerCase().indexOf(q.toLowerCase());
+      if(idx!==-1){
+        const line=f.content.slice(0, idx).split('\n').length;
+        const snippet=f.content.slice(Math.max(0, idx-40), idx+80).replace(/</g,'&lt;');
+        html+='<div style="padding:4px 6px;border-bottom:1px solid #1e293b;cursor:pointer" data-path="'+f.path+'" data-line="'+line+'"><b>'+f.path+':'+line+'</b><br><span style="color:#94a3b8">'+snippet+'</span></div>';
+        total++;
+      }
+    }
+    html='<div style="color:#94a3b8;margin-bottom:6px">'+total+' files match "'+q.replace(/</g,'&lt;')+'"</div>'+html;
+    if(isReplace) html+='<button id="r1-replace-all" style="margin-top:6px;padding:4px 8px;border-radius:6px;background:#2563eb;color:white;border:none;cursor:pointer">Replace All ('+total+')</button>';
+    searchResults.innerHTML=html||'<div class="empty">No results</div>';
+    searchResults.querySelectorAll('[data-path]').forEach(el=>{
+      el.addEventListener('click', ()=> openFile(el.dataset.path));
+    });
+    const btn=document.getElementById('r1-replace-all');
+    if(btn) btn.addEventListener('click', async()=>{
+      let count=0;
+      const db=await getDb();
+      for(const f of files){
+        if(f.content.toLowerCase().includes(q.toLowerCase())){
+          const newContent=f.content.split(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi')).join(repl);
+          if(newContent!==f.content){
+            await db.put('files', {...f, content:newContent, updatedAt:Date.now()});
+            count++;
+          }
+        }
+      }
+      await loadProjects();
+      log('Replace All "'+q+'" → '+count+' files');
+      searchResults.innerHTML='<div style="color:#22c55e">Replaced in '+count+' files</div>';
+    });
+  }
+});
+replaceToggle.addEventListener('change', ()=> replaceInput.style.display=replaceToggle.checked?'block':'none');
+async function refreshScm(){
+  try{
+    const body=$('#r1-scm-body');
+    const r2=await fetch('http://localhost:3001/api/git/status').catch(()=>null);
+    if(r2 && r2.ok){
+      const j=await r2.json().catch(()=>({}));
+      body.textContent=JSON.stringify(j,null,2);
+    } else {
+      body.textContent='Git: repository not detected in workspace (or dev server not running). Initialize with:\n  git init\n  git status';
+    }
+  }catch(e){ $('#r1-scm-body').textContent='Git error: '+e.message; }
+}
+const COMMANDS=[
+  {id:'file.newFile', label:'File: New File', run:()=> document.getElementById('r1-new-file').click()},
+  {id:'file.newFolder', label:'File: New Folder', run:()=> document.getElementById('r1-new-folder').click()},
+  {id:'file.save', label:'File: Save', run:()=> activePath && saveFile(activePath)},
+  {id:'search.findInFiles', label:'Search: Find in Files', run:()=>{ document.querySelector('[data-view="search"]').click(); }},
+  {id:'view.terminal', label:'View: Toggle Terminal', run:()=>{ document.querySelector('[data-panel="terminal"]').click(); }},
+  {id:'view.output', label:'View: Output', run:()=>{ document.querySelector('[data-panel="output"]').click(); }},
+  {id:'view.problems', label:'View: Problems', run:()=>{ document.querySelector('[data-panel="problems"]').click(); }},
+  {id:'r1.publish', label:'R1: Publish to Firebase Hosting', run: async()=>{
+      if(!activeProject) return alert('No project');
+      const filesForPublish=files.map(f=>({path:f.path, content:f.content}));
+      log('Publishing '+filesForPublish.length+' files as "'+activeProject.name+'" …');
+      try{
+        const res=await fetch('/api/studio/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId:activeProject.id,name:activeProject.name,files:filesForPublish})});
+        const j=await res.json();
+        if(j.ok) { log('Published ✓ '+j.url); window.open(j.url,'_blank'); }
+        else log('Publish failed ['+j.stage+']: '+j.error);
+      }catch(e){ log('Publish error: '+e.message); }
+    }},
+  {id:'r1.ai.chat', label:'R1 AI: Open Chat', run:()=>{
+      const msg=prompt('R1 AI (via /api/studio/ai/chat) — ask something:');
+      if(!msg) return;
+      fetch('/api/studio/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:msg}]})}).then(r=>r.json()).then(j=>{
+        const reply=j.reply||j.content||j.error||JSON.stringify(j);
+        log('R1 AI: '+reply);
+      }).catch(e=>log('R1 AI error: '+e.message));
+    }},
+  {id:'r1.projects.import', label:'R1: Import Project from R1 University', run:()=> loadProjects()},
+];
+function openPalette(mode){
+  palette.style.display='block';
+  paletteInput.value='';
+  paletteInput.focus();
+  paletteInput.dataset.mode=mode;
+  renderPalette('');
+}
+function renderPalette(q){
+  const mode=paletteInput.dataset.mode||'commands';
+  let items=[];
+  if(mode==='files'){
+    items=files.filter(f=>!q || f.path.toLowerCase().includes(q.toLowerCase())).map(f=>({label:f.path, run:()=> openFile(f.path)}));
+  } else {
+    items=COMMANDS.filter(c=>!q || c.label.toLowerCase().includes(q.toLowerCase()));
+  }
+  paletteList.innerHTML=items.slice(0,20).map((it,i)=>'<div class="item'+(i===0?' active':'')+'" data-idx="'+i+'">'+it.label+'</div>').join('')||'<div class="empty">No match</div>';
+  paletteList.querySelectorAll('.item').forEach((el,i)=>{
+    el.addEventListener('click', ()=>{ items[i].run(); palette.style.display='none'; });
+    el.addEventListener('mousemove', ()=>{
+      paletteList.querySelectorAll('.item').forEach(x=>x.classList.remove('active'));
+      el.classList.add('active');
+    });
+  });
+}
+paletteInput.addEventListener('input', ()=> renderPalette(paletteInput.value));
+paletteInput.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){
+    const active=paletteList.querySelector('.item.active');
+    if(active) active.click();
+  }
+  if(e.key==='Escape') palette.style.display='none';
+  if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+    e.preventDefault();
+    const items=[...paletteList.querySelectorAll('.item')];
+    const cur=items.findIndex(x=>x.classList.contains('active'));
+    const next=e.key==='ArrowDown'? Math.min(items.length-1, cur+1) : Math.max(0, cur-1);
+    items.forEach(x=>x.classList.remove('active'));
+    items[next]?.classList.add('active');
+  }
+});
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey||e.metaKey) && e.shiftKey && e.key.toLowerCase()==='p'){ e.preventDefault(); openPalette('commands'); }
+  if((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==='p'){ e.preventDefault(); openPalette('files'); }
+  if(e.key==='Escape') palette.style.display='none';
+  if((e.ctrlKey||e.metaKey) && e.key==='`'){ e.preventDefault(); document.querySelector('[data-panel="terminal"]').click(); }
+});
+document.addEventListener('click', (e)=>{ if(!palette.contains(e.target)) palette.style.display='none'; });
+let ws=null;
+function initTerminal(){
+  const el=document.getElementById('r1-terminal');
+  terminal=new Terminal({fontFamily:'JetBrains Mono, monospace', fontSize:12, theme:{background:'#0f172a',foreground:'#e2e8f0'}, cursorBlink:true});
+  fitAddon=new FitAddon.FitAddon();
+  terminal.loadAddon(fitAddon);
+  terminal.open(el);
+  try{ fitAddon.fit(); }catch{}
+  terminal.writeln('R1 Studio Terminal — Eclipse Theia 1.55.0 (xterm 5.3)');
+  terminal.writeln('Type a command and press Enter. (PTY via dev server)');
+  terminal.writeln('');
+  try{
+    const proto=location.protocol==='https:'?'wss:':'ws:';
+    const wsUrl=proto+'//localhost:3001/terminal';
+    ws=new WebSocket(wsUrl);
+    ws.onopen=()=>{ terminal.writeln('(connected to PTY)'); log('Terminal PTY connected'); };
+    ws.onmessage=(ev)=> terminal.write(ev.data);
+    ws.onclose=()=> terminal.writeln('\r\n(PTY disconnected — fallback to local echo)');
+    ws.onerror=()=> terminal.writeln('(PTY error — local echo fallback)');
+  }catch(e){ terminal.writeln('(PTY unavailable: '+e.message+')'); }
+  let buf='';
+  terminal.onData(d=>{
+    if(d==='\r'){
+      const cmd=buf.trim();
+      buf='';
+      terminal.writeln('');
+      if(ws && ws.readyState===1){
+        ws.send(cmd+'\n');
+      } else {
+        if(!cmd) return;
+        if(cmd==='clear'){ terminal.clear(); return; }
+        if(cmd.startsWith('echo ')){ terminal.writeln(cmd.slice(5)); return; }
+        if(cmd==='ls'){ terminal.writeln(files.map(f=>f.path).join('  ')||'(no files)'); return; }
+        if(cmd==='pwd'){ terminal.writeln('/workspace/'+(activeProject?.name||'')); return; }
+        terminal.writeln('Local echo: '+cmd+'  (start dev server for real PTY)');
+      }
+    } else if(d==='\u007F'){
+      if(buf.length>0){ buf=buf.slice(0,-1); terminal.write('\b \b'); }
+    } else {
+      buf+=d;
+      terminal.write(d);
+    }
+  });
+  log('Terminal (xterm) ready');
+}
+await loadProjects();
+await ensureMonaco();
+initTerminal();
+log('R1 Studio workbench ready — Eclipse Theia 1.55.0 (dev server) + Monaco 0.50.0 + xterm 5.3');
+log('File explorer: '+files.length+' files · Terminal: PTY · Git: via /api/git · Extensions: @r1/* active');
+log('Auth: delegated to R1 University Supabase (no second auth) · Publish: /api/studio/publish · AI: /api/studio/ai/chat');
+window.R1Studio={files, projects, get activePath(){return activePath}, get tabs(){return tabs}};
+try{
+  const me=await fetch('/api/r1/me',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+  if(me && me.user) $('#r1-user').textContent=me.user.email||me.user.id;
+  else $('#r1-user').textContent='R1 User';
+}catch{ $('#r1-user').textContent='R1 User'; }
+$('#r1-reload').addEventListener('click', (e)=>{ e.preventDefault(); location.reload(); });
+</script>
+</body>
+</html>

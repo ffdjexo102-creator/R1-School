@@ -3,24 +3,14 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
 import { rateLimit } from '@/lib/rate-limit';
-import { getMyAiKey } from '@/lib/ai/key-store';
+import { getMyGeminiKey } from '@/lib/ai/key-store';
 import {
   studioAllowedModelIds,
   fallbackChainFor,
 } from '@/features/studio/ai/models';
+import { geminiErrorToR1Error, getGeminiFallbackModel, getGeminiModel } from '@/lib/ai/gemini';
 
-/**
- * R1 Studio AI endpoint.
- *
- * Mirrors the security posture of /api/ai/chat (origin guard → auth →
- * welcome gate → per-user rate limit → server-side key resolution) but with
- * a STUDIO-specific model allowlist derived from the model registry, and
- * larger message budgets because agent conversations carry file contents.
- *
- * The client resolves AUTO routing locally and sends a concrete model id;
- * the server re-validates it against the allowlist — client ids are never
- * trusted. Fallbacks stay inside the allowlist.
- */
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 const MAX_MESSAGES = 48;
 const MAX_MESSAGE_CHARS = 24_000;
@@ -28,6 +18,26 @@ const MAX_TOTAL_CHARS = 120_000;
 
 const RATE_LIMIT_PER_WINDOW = 12;
 const RATE_LIMIT_WINDOW_MS = 60_000;
+
+function toGeminiContents(messages: any[]): Array<{ role: string; parts: any[] }> {
+  const out: Array<{ role: string; parts: any[] }> = [];
+  for (const m of messages) {
+    if (typeof m.content !== 'string') continue;
+    const role = m.role === 'assistant' ? 'model' : m.role === 'system' ? 'user' : m.role;
+    // Studio messages are text-only (no image_url), but handle array just in case
+    if (Array.isArray(m.content)) {
+      const parts = (m.content as any[]).map((p: any) => {
+        if (p.type === 'text') return { text: p.text };
+        return null;
+      }).filter(Boolean);
+      if (parts.length) out.push({ role, parts });
+    } else {
+      const text = String(m.content);
+      if (text.trim()) out.push({ role, parts: [{ text }] });
+    }
+  }
+  return out;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -77,19 +87,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Conversation exceeds the size budget.' }, { status: 413 });
     }
 
-    // Key resolution identical to /api/ai/chat: platform env key first, then
-    // the user's server-stored BYO key. Never a public env var.
     const apiKey =
-      process.env.OPENROUTER_API_KEY ||
-      (await getMyAiKey());
-    if (!apiKey || !apiKey.trim().startsWith('sk-or-v1-')) {
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      (await getMyGeminiKey());
+    if (!apiKey || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
       return NextResponse.json(
-        { error: 'OpenRouter API key is missing or invalid. Connect your AI in Settings to use R1 Studio.', code: 'no-key' },
+        { error: 'Gemini API key is missing or invalid. Connect your AI in Settings to use R1 Studio.', code: 'no-key' },
         { status: 401 }
       );
     }
 
-    // Allowlist enforcement + fallback chain (both registry-derived).
     const allowed = studioAllowedModelIds();
     const requested = typeof body.model === 'string' ? body.model : '';
     const primary = allowed.has(requested) ? requested : [...allowed][0];
@@ -102,42 +110,55 @@ export async function POST(req: NextRequest) {
     for (const candidateModel of candidateModels) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 120_000);
+      if (req.signal) req.signal.addEventListener('abort', () => controller.abort(), { once: true });
 
-      let openrouterRes: Response;
+      let geminiRes: Response;
+      // Studio messages may contain system role — extract systemInstruction separately
+      const systemInstructionParts: string[] = [];
+      const chatContents: any[] = [];
+      for (const m of messages) {
+        if (m.role === 'system') {
+          systemInstructionParts.push(String(m.content));
+        } else {
+          const role = m.role === 'assistant' ? 'model' : 'user';
+          chatContents.push({ role, parts: [{ text: String(m.content) }] });
+        }
+      }
+      const payload: Record<string, unknown> = {
+        contents: chatContents,
+        generationConfig: { temperature: 0.4, topP: 0.95, maxOutputTokens: 4096 },
+      };
+      if (systemInstructionParts.length) {
+        payload.systemInstruction = { parts: [{ text: systemInstructionParts.join('\n\n') }] };
+      }
+
+      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
+
       try {
-        openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        geminiRes = await fetch(url, {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey.trim()}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://r1-university.app',
-            'X-Title': 'R1 University - R1 Studio',
-          },
-          body: JSON.stringify({
-            model: candidateModel,
-            messages,
-            temperature: 0.4,
-            top_p: 0.95,
-            max_tokens: 4096,
-            stream,
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch {
         clearTimeout(timeout);
+        if (req.signal?.aborted) return new Response(null, { status: 499 });
         lastStatus = 408;
         lastErrorText = 'Upstream request timed out.';
         continue;
       }
       clearTimeout(timeout);
 
-      if (openrouterRes.ok) {
-        if (stream && openrouterRes.body) {
-          const upstream = openrouterRes.body;
+      if (geminiRes.ok) {
+        if (stream && geminiRes.body) {
+          const upstream = geminiRes.body;
           const responseStream = new ReadableStream({
             async start(controller) {
               const reader = upstream.getReader();
+              const decoder = new TextDecoder();
               const encoder = new TextEncoder();
+              let buffer = '';
               try {
                 while (true) {
                   const { done, value } = await reader.read();
@@ -146,10 +167,45 @@ export async function POST(req: NextRequest) {
                     controller.close();
                     break;
                   }
-                  controller.enqueue(value);
+                  if (req.signal?.aborted) {
+                    await reader.cancel();
+                    controller.close();
+                    break;
+                  }
+                  buffer += decoder.decode(value, { stream: true });
+                  const lines = buffer.split('\n');
+                  buffer = lines.pop() || '';
+                  for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || !trimmed.startsWith('data: ')) continue;
+                    const dataStr = trimmed.slice(6).trim();
+                    if (!dataStr || dataStr === '[DONE]') continue;
+                    try {
+                      const parsed = JSON.parse(dataStr);
+                      if (parsed.promptFeedback?.blockReason) {
+                        const safety = 'Response blocked by safety filters.';
+                        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: safety } }] })}\n\n`));
+                        continue;
+                      }
+                      const cands = parsed.candidates;
+                      if (Array.isArray(cands)) {
+                        for (const c of cands) {
+                          if (c.finishReason === 'SAFETY') {
+                            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Response blocked by safety filters.' } }] })}\n\n`));
+                            continue;
+                          }
+                          for (const p of c.content?.parts ?? []) {
+                            if (typeof p.text === 'string' && p.text) {
+                              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: p.text } }] })}\n\n`));
+                            }
+                          }
+                        }
+                      }
+                    } catch {}
+                  }
                 }
               } catch {
-                controller.error(new Error('Stream interrupted'));
+                try { controller.error(new Error('Stream interrupted')); } catch {}
               }
             },
           });
@@ -162,25 +218,28 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        const data = await openrouterRes.json();
+        const data: any = await geminiRes.json();
+        if (data.promptFeedback?.blockReason) {
+          return NextResponse.json({ error: 'Response blocked by safety filters.' }, { status: 422 });
+        }
+        const parts = data.candidates?.[0]?.content?.parts ?? [];
+        const text = parts.map((p: any) => p.text ?? '').join('');
         return NextResponse.json({
-          message: data.choices?.[0]?.message?.content || '',
+          message: text || '',
           model: candidateModel,
-          tokens_used: data.usage?.total_tokens ?? 0,
+          tokens_used: data.usageMetadata?.totalTokenCount ?? 0,
         });
       }
 
-      lastStatus = openrouterRes.status;
-      lastErrorText = (await openrouterRes.text()).slice(0, 300);
+      lastStatus = geminiRes.status;
+      lastErrorText = (await geminiRes.text()).slice(0, 500);
 
-      // Transient upstream failures → try next allowlisted model.
-      if ([429, 404, 500, 502, 503].includes(openrouterRes.status)) continue;
+      if ([429, 404, 500, 502, 503].includes(geminiRes.status)) continue;
 
-      // Auth/validation failures are terminal — retrying another model
-      // cannot fix them.
+      const mapped = geminiErrorToR1Error(geminiRes.status, lastErrorText);
       return NextResponse.json(
-        { error: 'AI request failed. Check your OpenRouter connection and try again.' },
-        { status: lastStatus === 401 ? 401 : 400 }
+        { error: mapped.message },
+        { status: mapped.status === 401 ? 401 : 400 }
       );
     }
 
@@ -189,7 +248,10 @@ export async function POST(req: NextRequest) {
       { status: lastStatus || 502 }
     );
   } catch (err) {
+    if ((err as any)?.status === 499) return new Response(null, { status: 499 });
     console.error('[studio-ai-chat] exception:', err instanceof Error ? err.message : String(err));
+    const mapped = err instanceof Error && (err as any).status ? geminiErrorToR1Error((err as any).status, err.message) : null;
+    if (mapped) return NextResponse.json({ error: mapped.message }, { status: mapped.status });
     return NextResponse.json({ error: 'Internal server error during AI execution.' }, { status: 500 });
   }
 }

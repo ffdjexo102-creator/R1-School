@@ -12,7 +12,7 @@ interface ApiKeyInputProps {
 }
 
 /**
- * Masked OpenRouter API-key input with a show/hide toggle. The key lives only
+ * Masked Gemini API-key input with a show/hide toggle. The key lives only
  * in component state — never persisted to localStorage/sessionStorage, never
  * included in URLs, never logged.
  */
@@ -26,11 +26,11 @@ export function ApiKeyInput({ value, onChange, disabled, placeholder }: ApiKeyIn
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={placeholder ?? 'Paste your OpenRouter API key'}
+        placeholder={placeholder ?? 'Paste your Gemini API key (AIza...)'}
         autoComplete="off"
         spellCheck={false}
         className="h-11 pr-12 font-mono text-sm"
-        aria-label="OpenRouter API Key"
+        aria-label="Gemini API Key"
       />
       <button
         type="button"

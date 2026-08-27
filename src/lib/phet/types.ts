@@ -7,6 +7,13 @@
  * re-implements physics.
  */
 
+export type PhysicsDomain =
+  | 'mechanics'
+  | 'electricity-magnetism'
+  | 'waves-optics'
+  | 'thermodynamics'
+  | 'modern-physics';
+
 export type SimulationCategoryId =
   | 'mechanics'
   | 'electricity'
@@ -48,18 +55,34 @@ export interface SimulationVariable {
 /** Where the experiment's runtime comes from. */
 export type SimulationOrigin = 'phet' | 'r1';
 
+export type EducationalLevel =
+  | 'Middle school'
+  | 'Middle school / High school'
+  | 'High school'
+  | 'High school / Introductory university'
+  | 'High school / University'
+  | 'University'
+  | 'Introductory university';
+
 export interface SimulationDefinition {
   /** Registry key — also the route segment: /lab/sim/<id>. */
   id: string;
   title: string;
   category: SimulationCategoryId;
+  /** Clean physics domain grouping for top-level filtering. */
+  physicsDomain?: PhysicsDomain;
   subjects: string[];
+  subdomain?: string;
   description: string;
+  shortDescription?: string;
   /** 1 = introductory, 2 = intermediate, 3 = advanced. */
   difficulty: SimulationDifficulty;
   /** Educational band, e.g. "High school / Introductory university". */
-  educationalLevel: string;
+  educationalLevel: EducationalLevel | string;
+  gradeLevel?: string;
   objectives: string[];
+  learningObjectives?: string[];
+  keyConcepts?: string[];
   variables: SimulationVariable[];
   equations: SimulationEquation[];
   /** Screens exposed by the built simulation (informational). */
@@ -72,8 +95,57 @@ export interface SimulationDefinition {
    */
   file: string;
   keywords: string[];
+  tags?: string[];
   /** Provenance of the runtime. Defaults to 'phet'. */
   origin?: SimulationOrigin;
+  /** Verification metadata */
+  verified?: boolean;
+  phetUrl?: string;
+  launchUrl?: string;
+  isInteractive?: boolean;
+  isAvailable?: boolean;
+  concepts?: string[];
+}
+
+export type ActivityKind =
+  | 'exploration'
+  | 'guided'
+  | 'challenge'
+  | 'investigation'
+  | 'questions'
+  | 'conclusion';
+
+export interface LabActivity {
+  id: string;
+  simId: string;
+  kind: ActivityKind;
+  title: string;
+  description: string;
+  instructions: string[];
+  tasks: string[];
+  questions?: string[];
+  challenges?: string[];
+  expectedObservations?: string[];
+  reflectionPrompts?: string[];
+  variables?: string[];
+  estimatedMinutes: number;
+  difficulty: SimulationDifficulty;
+}
+
+export interface LabExperience {
+  simId: string;
+  activities: LabActivity[];
+  totalActivities: number;
+  estimatedTotalMinutes: number;
+}
+
+export interface SimulationProgress {
+  simId: string;
+  completedActivities: string[];
+  notes: string;
+  observations: string;
+  lastVisitedAt: number;
+  completionPercent: number;
 }
 
 export interface RecentExperiment {

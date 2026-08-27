@@ -1,0 +1,33 @@
+{
+  "name": "@r1/branding",
+  "version": "1.0.0",
+  "description": "R1 Studio branding — theme, icons and workbench contributions. Replaces Theia Blueprint branding with R1 Studio identity.",
+  "keywords": ["theia-extension"],
+  "publisher": "r1-university",
+  "license": "EPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ffdjexo102-creator/R1-School"
+  },
+  "engines": {
+    "theiaPlugin": "latest"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/r1-branding-frontend-module",
+      "frontendElectron": "lib/electron-browser/r1-branding-frontend-module"
+    }
+  ],
+  "scripts": {
+    "prepare": "yarn build",
+    "build": "theiaext build",
+    "watch": "theiaext build --watch",
+    "clean": "theiaext clean"
+  },
+  "dependencies": {
+    "@theia/core": "1.55.0"
+  },
+  "devDependencies": {
+    "@theia/cli": "1.55.0"
+  }
+}

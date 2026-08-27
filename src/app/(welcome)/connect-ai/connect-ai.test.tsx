@@ -51,11 +51,11 @@ describe('Connect AI onboarding page', () => {
     render(<ConnectAiPage />);
     expect(await screen.findByRole('heading', { name: 'Connect your AI' })).toBeTruthy();
     expect(
-      screen.getByText("Connect your OpenRouter AI account to unlock R1 University's AI Tutor."),
+      screen.getByText("Connect your Google Gemini API key to unlock R1 University's AI Tutor."),
     ).toBeTruthy();
-    expect(screen.getByText('Open OpenRouter API Keys')).toBeTruthy();
+    expect(screen.getByText('Open Google AI Studio')).toBeTruthy();
     expect(screen.getByText("I've created my API key")).toBeTruthy();
-    expect(screen.getByText(/OpenRouter will open in a new tab/)).toBeTruthy();
+    expect(screen.getByText(/Google AI Studio will open in a new tab/)).toBeTruthy();
   });
 
   it('renders the progress indicator with 4 steps and highlights step 1', async () => {
@@ -64,14 +64,14 @@ describe('Connect AI onboarding page', () => {
     await screen.findByRole('heading', { name: 'Connect your AI' });
     const nav = screen.getByRole('navigation', { name: 'Connection progress' });
     expect(nav).toBeTruthy();
-    expect(screen.getByText(/^1\. Open OpenRouter$/).getAttribute('aria-current')).toBe('step');
+    expect(screen.getByText(/^1\. Open Google AI$/).getAttribute('aria-current')).toBe('step');
   });
 
-  it('opens the OpenRouter URL in a new tab with safe rel', async () => {
+  it('opens the Gemini URL in a new tab with safe rel', async () => {
     mockFetch(() => Promise.resolve(json({ connected: false })));
     render(<ConnectAiPage />);
-    const link = await screen.findByRole('link', { name: /Open OpenRouter API Keys/ });
-    expect(link.getAttribute('href')).toBe('https://openrouter.ai/settings/keys');
+    const link = await screen.findByRole('link', { name: /Open Google AI Studio/ });
+    expect(link.getAttribute('href')).toBe('https://aistudio.google.com/app/apikey');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener noreferrer');
   });
@@ -82,16 +82,16 @@ describe('Connect AI onboarding page', () => {
     await screen.findByRole('heading', { name: 'Connect your AI' });
 
     fireEvent.click(screen.getByText("I've created my API key"));
-    expect(await screen.findByRole('heading', { name: 'Complete OpenRouter verification' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Complete Google verification' })).toBeTruthy();
 
     fireEvent.click(screen.getByText('Continue'));
-    expect(await screen.findByRole('heading', { name: 'Create your OpenRouter API key' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Create your Gemini API key' })).toBeTruthy();
 
     fireEvent.click(screen.getByText("I've copied my API key"));
     expect(await screen.findByRole('heading', { name: 'Connect your API key' })).toBeTruthy();
 
     fireEvent.click(screen.getByText('Back'));
-    expect(await screen.findByRole('heading', { name: 'Create your OpenRouter API key' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Create your Gemini API key' })).toBeTruthy();
   });
 
   it('shows the step 4 API key input masked with a working show/hide toggle', async () => {
@@ -102,7 +102,7 @@ describe('Connect AI onboarding page', () => {
     fireEvent.click(await screen.findByText('Continue'));
     fireEvent.click(await screen.findByText("I've copied my API key"));
 
-    const input = await screen.findByLabelText('OpenRouter API Key');
+    const input = await screen.findByLabelText('Gemini API Key');
     expect(input.getAttribute('type')).toBe('password');
     fireEvent.click(screen.getByRole('button', { name: 'Show API key' }));
     expect(input.getAttribute('type')).toBe('text');
@@ -119,10 +119,10 @@ describe('Connect AI onboarding page', () => {
     const button = await screen.findByRole('button', { name: 'Test connection' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: 'sk-invalid' } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: 'sk-invalid' } });
     expect((screen.getByRole('button', { name: 'Test connection' }) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: VALID_KEY } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: VALID_KEY } });
     expect((screen.getByRole('button', { name: 'Test connection' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -138,11 +138,11 @@ describe('Connect AI onboarding page', () => {
     fireEvent.click(await screen.findByText('Continue'));
     fireEvent.click(await screen.findByText("I've copied my API key"));
 
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: VALID_KEY } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: VALID_KEY } });
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
 
     expect(await screen.findByRole('heading', { name: 'Your AI Tutor is ready.' })).toBeTruthy();
-    expect(screen.getByText('R1 University is connected to OpenRouter AI.')).toBeTruthy();
+    expect(screen.getByText('R1 University is connected to Google Gemini.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open AI Tutor' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open AI Tutor' }));
@@ -165,7 +165,7 @@ describe('Connect AI onboarding page', () => {
     fireEvent.click(screen.getByText("I've created my API key"));
     fireEvent.click(await screen.findByText('Continue'));
     fireEvent.click(await screen.findByText("I've copied my API key"));
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: VALID_KEY } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: VALID_KEY } });
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open AI Tutor' }));
     expect(routerMock.push).toHaveBeenCalledWith('/ai-tutor');
@@ -185,7 +185,7 @@ describe('Connect AI onboarding page', () => {
     fireEvent.click(screen.getByText("I've created my API key"));
     fireEvent.click(await screen.findByText('Continue'));
     fireEvent.click(await screen.findByText("I've copied my API key"));
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: VALID_KEY } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: VALID_KEY } });
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
 
     const alert = await screen.findByRole('alert');
@@ -209,7 +209,7 @@ describe('Connect AI onboarding page', () => {
     fireEvent.click(screen.getByText("I've created my API key"));
     fireEvent.click(await screen.findByText('Continue'));
     fireEvent.click(await screen.findByText("I've copied my API key"));
-    fireEvent.change(screen.getByLabelText('OpenRouter API Key'), { target: { value: VALID_KEY } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: VALID_KEY } });
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
     await screen.findByRole('heading', { name: 'Your AI Tutor is ready.' });
 

@@ -6,7 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 
 export const metadata: Metadata = {
   title: 'R1 University - Next-Generation Educational Platform',
-  description: 'Enterprise educational platform for students, teachers, and administrators powered by Supabase, Firebase, and OpenRouter AI.',
+  description: 'Enterprise educational platform for students, teachers, and administrators powered by Supabase, Firebase, and Gemini AI.',
   icons: {
     icon: '/logo.png',
     apple: '/logo.png',

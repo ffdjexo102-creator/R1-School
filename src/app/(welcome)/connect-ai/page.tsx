@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   ApiKeyInput,
-  OpenRouterExternalLink,
+  GeminiExternalLink,
   StepIndicator,
 } from '@/components/ai/onboarding';
 import {
@@ -159,12 +159,12 @@ export default function ConnectAiPage() {
       </Button>
     );
 
-    if (current.primary.action === 'open-openrouter') {
+    if (current.primary.action === 'open-gemini') {
       return (
         <>
-          <OpenRouterExternalLink className={buttonVariants({ variant: 'ai', size: 'lg' })}>
+          <GeminiExternalLink className={buttonVariants({ variant: 'ai', size: 'lg' })}>
             <ExternalLink className="h-4 w-4" /> {current.primary.label}
-          </OpenRouterExternalLink>
+          </GeminiExternalLink>
           {secondary}
         </>
       );
@@ -268,16 +268,16 @@ export default function ConnectAiPage() {
               {step === 4 && (
                 <div className="space-y-3">
                   <label
-                    htmlFor="openrouter-api-key"
+                    htmlFor="gemini-api-key"
                     className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
-                    <KeyRound className="h-3.5 w-3.5" /> OpenRouter API Key
+                    <KeyRound className="h-3.5 w-3.5" /> Gemini API Key
                   </label>
                   <ApiKeyInput
                     value={apiKey}
                     onChange={setApiKey}
                     disabled={testing}
-                    placeholder="Paste your OpenRouter API key"
+                    placeholder="Paste your Gemini API key (AIza...)"
                   />
                   {error && (
                     <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">

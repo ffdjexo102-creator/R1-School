@@ -1,3 +1,3 @@
 export { StepIndicator } from './StepIndicator';
-export { OpenRouterExternalLink } from './OpenRouterExternalLink';
+export { GeminiExternalLink } from './GeminiExternalLink';
 export { ApiKeyInput } from './ApiKeyInput';

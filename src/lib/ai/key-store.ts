@@ -1,5 +1,5 @@
-// ─── Server-only BYO OpenRouter API key storage ────────────────────────────────
-// The student's own OpenRouter key lives ONLY in the database (user_ai_keys),
+// ─── Server-only BYO Gemini API key storage ────────────────────────────────
+// The student's own Gemini key lives ONLY in the database (user_ai_keys.gemini_api_key),
 // reachable exclusively through SECURITY DEFINER RPCs that derive the owner
 // from auth.uid() — never from a client-supplied user_id. The key value never
 // touches localStorage, sessionStorage, URLs, logs, analytics or the client
@@ -10,56 +10,89 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-/** Does the authenticated user have a connected API key? */
-export async function hasMyAiKey(): Promise<boolean> {
+/** Does the authenticated user have a connected Gemini key? */
+export async function hasMyGeminiKey(): Promise<boolean> {
   try {
-    const { data, error } = await createServerSupabaseClient().rpc('has_my_ai_key');
-    return !error && data === true;
+    // Prefer new Gemini RPC, fallback to legacy for rolling deploy
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('has_my_gemini_key' as any);
+    if (!error) return data === true;
+    const legacy = await client.rpc('has_my_ai_key' as any);
+    return !legacy.error && legacy.data === true;
   } catch {
     return false;
   }
 }
 
-/** Store (or replace) the authenticated user's own key. Returns false on failure. */
-export async function saveMyAiKey(apiKey: string): Promise<boolean> {
+/** Store (or replace) the authenticated user's own Gemini key. Returns false on failure. */
+export async function saveMyGeminiKey(apiKey: string): Promise<boolean> {
   try {
-    const { data, error } = await createServerSupabaseClient().rpc('save_my_ai_key', {
-      p_api_key: apiKey,
-    });
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('save_my_gemini_key' as any, {
+      p_gemini_api_key: apiKey,
+    } as any);
     if (error) {
-      // Server-side only. Logs the PostgREST error code/message (never the key)
-      // so a failed connect is diagnosable without exposing key material.
-      console.error(
-        `[key-store] save_my_ai_key RPC failed (${error.code ?? 'unknown'}): ${error.message ?? 'unknown error'}`,
-      );
-      return false;
+      // Try legacy name as fallback during transition
+      const legacy = await client.rpc('save_my_ai_key' as any, { p_api_key: apiKey } as any);
+      if (legacy.error) {
+        console.error(
+          `[key-store] save_my_gemini_key RPC failed (${error.code ?? 'unknown'}): ${error.message ?? 'unknown error'}`,
+        );
+        return false;
+      }
+      return legacy.data === true;
     }
     return data === true;
   } catch (err: unknown) {
     console.error(
-      '[key-store] save_my_ai_key threw:',
+      '[key-store] save_my_gemini_key threw:',
       err instanceof Error ? err.message : String(err),
     );
     return false;
   }
 }
 
-/** Server-side read of the authenticated user's own key ('' when absent). */
-export async function getMyAiKey(): Promise<string> {
+/** Server-side read of the authenticated user's own Gemini key ('' when absent). */
+export async function getMyGeminiKey(): Promise<string> {
   try {
-    const { data, error } = await createServerSupabaseClient().rpc('get_my_ai_key');
-    return !error && typeof data === 'string' ? data : '';
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('get_my_gemini_key' as any);
+    if (!error && typeof data === 'string') return data;
+    // Fallback to legacy
+    const legacy = await client.rpc('get_my_ai_key' as any);
+    return !legacy.error && typeof legacy.data === 'string' ? legacy.data : '';
   } catch {
     return '';
   }
 }
 
-/** Remove the authenticated user's own key (disconnect). */
-export async function clearMyAiKey(): Promise<boolean> {
+/** Alias for read_my_gemini_key RPC */
+export async function readMyGeminiKey(): Promise<string> {
   try {
-    const { data, error } = await createServerSupabaseClient().rpc('clear_my_ai_key');
-    return !error && data === true;
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('read_my_gemini_key' as any);
+    if (!error && typeof data === 'string') return data;
+    return getMyGeminiKey();
+  } catch {
+    return '';
+  }
+}
+
+/** Remove the authenticated user's own Gemini key (disconnect). */
+export async function clearMyGeminiKey(): Promise<boolean> {
+  try {
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('clear_my_gemini_key' as any);
+    if (!error) return data === true;
+    const legacy = await client.rpc('clear_my_ai_key' as any);
+    return !legacy.error && legacy.data === true;
   } catch {
     return false;
   }
 }
+
+// ── Legacy aliases (for rolling deploy — old code still imports these) ───────
+export const hasMyAiKey = hasMyGeminiKey;
+export const saveMyAiKey = saveMyGeminiKey;
+export const getMyAiKey = getMyGeminiKey;
+export const clearMyAiKey = clearMyGeminiKey;

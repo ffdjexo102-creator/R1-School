@@ -38,7 +38,7 @@ import { getAllRegisteredAccounts } from '@/lib/user-registry';
 import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isChatImageMedia } from '@/lib/supabase/social';
 import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
 import Lightbox from '@/components/ui/Lightbox';
-import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/openrouter-framework';
+import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 
 interface ImageAttachment {

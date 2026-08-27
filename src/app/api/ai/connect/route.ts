@@ -3,40 +3,31 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { apiError } from '@/lib/api-error';
-import { probeOpenRouterKey } from '@/lib/ai/openrouter-probe';
+import { probeGeminiKey } from '@/lib/ai/gemini';
 import { isValidApiKeyFormat } from '@/lib/ai/onboarding';
-import { hasMyAiKey, saveMyAiKey, clearMyAiKey } from '@/lib/ai/key-store';
+import { hasMyGeminiKey, saveMyGeminiKey, clearMyGeminiKey } from '@/lib/ai/key-store';
 import { resolveWelcomeCompleted } from '@/lib/r1/guard';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-// Shown on every failure path — upstream provider errors are NEVER surfaced.
 const CONNECT_ERROR =
   'Unable to connect. Please check your API key and try again.';
 
 /**
- * Connect AI onboarding endpoint (authenticated students).
+ * Connect AI onboarding endpoint (authenticated students) — Gemini.
  *
- *   POST { apiKey }     → probe OpenRouter, on success store the key server-side
- *                         (user_ai_keys via SECURITY DEFINER RPC keyed to the
- *                         authenticated session) and return the user's R1
- *                         welcome state so the UI can route onward.
+ *   POST { apiKey }     → probe Gemini, on success store the key server-side
+ *                         (user_ai_keys.gemini_api_key via SECURITY DEFINER RPC) and
+ *                         return the user's R1 welcome state.
  *   POST { check: true } → { connected } — presence only, never the key.
  *   POST { clear: true } → disconnect (delete the caller's own key).
- *
- * The key never appears in URLs, logs, analytics or client bundles; the route
- * returns no key material and never echoes upstream error bodies.
  */
 export async function POST(req: NextRequest) {
-  // CSRF: reject cross-site requests before any work happens.
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
-  // Server-side identity: the key is owned by the AUTHENTICATED user only —
-  // a client-supplied user_id is never accepted.
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
 
-  // Bounded probe throughput: prevents quota burn / oracle abuse.
   const limited = await rateLimit({
     request: req,
     namespace: 'ai-connect',
@@ -50,11 +41,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     if (body?.check === true) {
-      return NextResponse.json({ connected: await hasMyAiKey() });
+      return NextResponse.json({ connected: await hasMyGeminiKey() });
     }
 
     if (body?.clear === true) {
-      const cleared = await clearMyAiKey();
+      const cleared = await clearMyGeminiKey();
       if (!cleared) {
         return NextResponse.json({ error: CONNECT_ERROR }, { status: 500 });
       }
@@ -66,23 +57,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
     }
 
-    // Probe OpenRouter (sanitized — upstream detail never reaches the client).
-    const { ok } = await probeOpenRouterKey(apiKey);
+    // Probe Gemini (sanitized — upstream detail never reaches client)
+    const { ok } = await probeGeminiKey(apiKey);
     if (!ok) {
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
     }
 
-    const saved = await saveMyAiKey(apiKey);
+    const saved = await saveMyGeminiKey(apiKey);
     if (!saved) {
-      // The real RPC failure is logged by saveMyAiKey (server-side only);
-      // the client still gets the generic, key-free message.
-      console.error('[ai-connect] saveMyAiKey failed — connect rejected.');
+      console.error('[ai-connect] saveMyGeminiKey failed — connect rejected.');
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 500 });
     }
-    console.log(`[ai-connect] key saved for user ${auth.user.id} (no key material logged).`);
+    console.log(`[ai-connect] Gemini key saved for user ${auth.user.id} (no key material logged).`);
 
-    // R1 welcome state lets the UI route to the Welcome Experience for
-    // first-time students or straight back into the app for returning ones.
     const onboarded =
       (await resolveWelcomeCompleted(auth.user.id, createServerSupabaseClient())) === true;
 

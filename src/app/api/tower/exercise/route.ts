@@ -4,7 +4,7 @@ import { originGuard } from '@/lib/auth/origin';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
 import { rateLimit } from '@/lib/rate-limit';
 import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
-import { getMyAiKey } from '@/lib/ai/key-store';
+import { getMyGeminiKey } from '@/lib/ai/key-store';
 import { buildTowerExercisePrompt, type RecentQuestionRef } from '@/lib/tower/prompts';
 import { isTowerExerciseShape, type GeneratedTowerExercise } from '@/lib/tower/grading';
 import { builtinStarterExercise } from '@/lib/tower/fallback';
@@ -21,7 +21,6 @@ interface TowerExerciseView {
   options: string[] | null;
   hints: string[];
   source: 'ai' | 'builtin';
-  /** Academic identity (present when the faculty has a seeded syllabus). */
   topic?: string | null;
   learningObjective?: string | null;
   questionType?: string | null;
@@ -48,15 +47,7 @@ const REACH_ERRORS: Array<[RegExp, number, string]> = [
   [/Not authenticated/i, 401, 'Unauthorized.'],
 ];
 
-/** POST /api/tower/exercise — generate + persist a floor exercise.
- *  The client only requests an action ("generate my next exercise for this
- *  tower"); the server determines floor, difficulty, exercise index and the
- *  curriculum node from authoritative state. `body.floor` / `body.difficulty`
- *  are deliberately ignored (Parts F/I/N).
- *
- *  Latency: after auth, the three independent pre-generation reads (welcome
- *  gate, authoritative plan, BYO key) run in ONE parallel wave instead of
- *  sequentially — the LLM call remains the dominant cost and is unchanged. */
+/** POST /api/tower/exercise — generate + persist a floor exercise. */
 export async function POST(req: NextRequest) {
   const t0 = Date.now();
   try {
@@ -83,17 +74,15 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const towerId = String(body.towerId || '').trim();
-    // NOTE: client-supplied floor/difficulty are intentionally NOT read.
     if (!towerId) {
       return NextResponse.json({ error: 'Missing tower id.' }, { status: 400 });
     }
 
-    // ── Parallel wave: welcome gate ∥ plan ∥ key (independent reads) ──────
     const tWave0 = Date.now();
     const [welcome, planResult, storedKey] = await Promise.all([
       resolveWelcomeCompleted(user.id, supabase),
       supabase.rpc('tower_next_exercise', { p_tower_id: towerId }),
-      process.env.OPENROUTER_API_KEY ? Promise.resolve('') : getMyAiKey(),
+      process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY ? Promise.resolve('') : getMyGeminiKey(),
     ]);
     const tWave = Date.now() - tWave0;
 
@@ -113,12 +102,18 @@ export async function POST(req: NextRequest) {
     };
 
     const apiKey =
-      (process.env.OPENROUTER_API_KEY as string | undefined) || storedKey || (body.apiKey as string | undefined);
+      (process.env.GEMINI_API_KEY as string | undefined) ||
+      (process.env.GOOGLE_API_KEY as string | undefined) ||
+      storedKey ||
+      (body.apiKey as string | undefined);
+
+    // Generic length check — no Gemini prefix enforcement
+    const hasValidKey = typeof apiKey === 'string' && apiKey.trim().length >= 15 && apiKey.trim().length <= 200;
 
     let content: TowerExerciseView;
     const tLlm0 = Date.now();
-    if (apiKey && apiKey.startsWith('sk-or-v1-')) {
-      content = await generateAiExercise(apiKey, towerMeta, p.floor, p.difficulty, {
+    if (hasValidKey) {
+      content = await generateAiExercise(apiKey.trim(), towerMeta, p.floor, p.difficulty, {
         exerciseIndex: Number(p.exercise_index ?? 0),
         recentQuestions: Array.isArray(p.recent_questions)
           ? (p.recent_questions as RecentQuestionRef[])
@@ -143,8 +138,6 @@ export async function POST(req: NextRequest) {
       level: p.level,
     };
 
-    // Server-side latency instrumentation (never sent to students). The
-    // persist step is included in generateAiExercise/builtinExercise.
     console.info(
       `[tower:exercise] ${Math.round(Date.now() - t0)}ms total · auth ${tAuth}ms · wave(plan∥gate∥key) ${tWave}ms · generate+persist ${tGenerate}ms · source=${content.source}`,
     );
@@ -172,13 +165,9 @@ async function generateAiExercise(
   planContext?: {
     recentQuestions?: RecentQuestionRef[];
     recentMisses?: RecentQuestionRef[];
-    /** Server-derived exercise index — drives question-type variety. */
     exerciseIndex?: number;
   },
 ): Promise<TowerExerciseView> {
-  // Deterministic floor identity from the R1 syllabus projection. The
-  // server-derived exercise index rotates the question type within a floor
-  // (controlled variety) — never the client's choice.
   const floorPlan = getFloorPlan(tower.slug, floor, planContext?.exerciseIndex ?? 0);
 
   const buildPrompt = () =>
@@ -201,9 +190,6 @@ async function generateAiExercise(
       recentMisses: planContext?.recentMisses,
     });
 
-  // Bounded quality gate: attempt 1 → deterministic validation (shape +
-  // distractor uniqueness + duplicate fingerprint vs recent papers). Only a
-  // FAILED validation triggers ONE corrective retry. Typical path: 1 LLM call.
   const first = buildPrompt();
   let lastRaw = await generateJson<unknown>({
     systemPrompt: first.systemPrompt,
@@ -241,7 +227,6 @@ async function generateAiExercise(
     }
   }
 
-  // Validation passed above — the raw payload is a well-formed exercise.
   const raw = lastRaw as GeneratedTowerExercise;
   const { prompt, answer_key, hints } = raw;
   const exerciseId = await persistExercise({
@@ -268,7 +253,6 @@ async function generateAiExercise(
   };
 }
 
-/** Additive academic metadata persisted alongside the prompt JSONB. */
 function enrichPrompt(
   prompt: { title?: string; question: string; options?: string[] },
   plan: ReturnType<typeof getFloorPlan>,
@@ -313,7 +297,7 @@ async function builtinExercise(
   exerciseIndex: number,
 ): Promise<TowerExerciseView> {
   if (floor > 4) {
-    throw new Error('No AI key available — connect your OpenRouter key to climb past floor 4.');
+    throw new Error('No AI key available — connect your Gemini key to climb past floor 4.');
   }
 
   const builtin = builtinStarterExercise(towerSlug, floor, exerciseIndex);

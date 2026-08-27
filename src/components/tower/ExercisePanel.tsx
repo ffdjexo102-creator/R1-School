@@ -176,8 +176,8 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
       const body = await res.json();
       if (!res.ok) {
         const msg = body?.error ?? 'Failed to generate the exercise.';
-        if (/API key|OpenRouter|key/i.test(msg)) {
-          setError('No OpenRouter key connected — floors 5+ need AI. Connect a key in AI settings to climb further.');
+        if (/API key|Gemini|key/i.test(msg)) {
+          setError('No Gemini key connected — floors 5+ need AI. Connect a key in AI settings to climb further.');
         } else {
           setError(msg);
         }

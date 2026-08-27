@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   SYSTEM_PERSONAS,
   PersonaType,
-  OPENROUTER_INFERENCE_DEFAULTS,
+  GEMINI_INFERENCE_DEFAULTS,
   MAX_IMAGE_SIZE_BYTES,
   ChatContentPart,
-} from '@/lib/ai/openrouter-framework';
+  getGeminiModel,
+  getGeminiFallbackModel,
+  toGeminiParts,
+  geminiErrorToR1Error,
+} from '@/lib/ai/gemini';
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
@@ -14,39 +18,53 @@ import { buildR1Me } from '@/lib/r1/engine';
 import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
-import { getMyAiKey } from '@/lib/ai/key-store';
+import { getMyGeminiKey } from '@/lib/ai/key-store';
 
-const DEFAULT_MODEL = 'google/gemma-4-26b-a4b-it:free';
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-const FALLBACK_MODELS = [
-  DEFAULT_MODEL,
-];
+function getDefaultModel(): string {
+  return getGeminiModel();
+}
+function getFallbackModels(): string[] {
+  const primary = getGeminiModel();
+  const fallback = getGeminiFallbackModel();
+  return primary === fallback ? [primary] : [primary, fallback];
+}
 
-// Server-side quota budget: the endpoint proxies paid OpenRouter inference, so a
-// logged-in user alone is not enough — requests must be bounded or anyone
-// (even a compromised account) can burn the API quota / tie up the server.
+// Server-side quota budget
 const MAX_MESSAGES = 32;
 const MAX_MESSAGE_CHARS = 16000;
 const MAX_TOTAL_CHARS = 48000;
 
-// Per-user paid-inference throttle: ~2 requests/minute prevents quota burn
-// through a scripted or compromised client while staying invisible to a
-// normal tutoring session.
 const RATE_LIMIT_PER_WINDOW = 12;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 
+function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | null {
+  const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!m) return null;
+  return { mimeType: m[1], data: m[2] };
+}
+
+function toGeminiContents(messages: any[]): Array<{ role: string; parts: any[] }> {
+  const out: Array<{ role: string; parts: any[] }> = [];
+  for (const m of messages) {
+    if (m.role === 'system') continue;
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    const parts = toGeminiParts(m.content);
+    if (parts.length === 0) continue;
+    out.push({ role, parts });
+  }
+  return out;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    // CSRF: reject cross-site requests before any paid inference happens.
     const csrf = originGuard(req);
     if (csrf) return csrf;
 
-    // Authentication REQUIRED: this route proxies paid OpenRouter inference — it
-    // must never be reachable anonymously (quota theft / abuse).
     const auth = await requireAuth();
     if (!auth.ok) return auth.response;
 
-    // Paid-inference rate limit (per authenticated user).
     const limited = await rateLimit({
       request: req,
       namespace: 'ai-chat',
@@ -56,40 +74,31 @@ export async function POST(req: NextRequest) {
     });
     if (limited.response) return limited.response;
 
-    // Mandatory R1 Welcome gate: the tutor teaches within the learner's R1
-    // context (Stage/Level/profile/strategy), which only exists once the
-    // Welcome Experience has been completed. API-level enforcement so direct
-    // calls cannot bypass the onboarding requirement.
     const welcome = await requireWelcomeCompleted(auth.user.id);
     if (!welcome.ok) return welcome.response;
 
     const body = await req.json();
     const {
       apiKey: clientApiKey,
-      model = DEFAULT_MODEL,
+      model = getDefaultModel(),
       persona = 'tutor',
       messages = [],
       stream = false,
     } = body;
 
-    // IMPORTANT: inference parameters are FIXED for every request. The
-    // "power" modes (Low/Unstable/Medium/Stable/High/Max) are UI-only
-    // presentation presets and must NEVER vary temperature, top_p, max_tokens,
-    // model, or reasoning. Client-supplied overrides are intentionally ignored.
-    const { temperature, top_p, max_tokens } = OPENROUTER_INFERENCE_DEFAULTS;
+    const { temperature, top_p, max_tokens } = GEMINI_INFERENCE_DEFAULTS;
 
-    // Key resolution: platform env key first, then the authenticated user's
-    // server-stored BYO key, then (legacy) a client-supplied key. NEVER a
-    // public env var that would be inlined into the browser bundle (HI-06).
     const apiKey =
-      process.env.OPENROUTER_API_KEY ||
-      (await getMyAiKey()) ||
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      (await getMyGeminiKey()) ||
       (typeof clientApiKey === 'string' ? clientApiKey : '');
 
-    if (!apiKey || !apiKey.trim() || !apiKey.trim().startsWith('sk-or-v1-')) {
+    // Generic validation — length only, no prefix enforcement (Gemini keys vary)
+    if (!apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
       return NextResponse.json(
         {
-          error: 'OpenRouter API Key is missing or invalid. Please configure a valid API key starting with "sk-or-v1-" in AI Tutor Settings or set OPENROUTER_API_KEY in .env.local.',
+          error: 'Gemini API Key is missing or invalid. Please configure your Gemini API key in AI Tutor Settings or set GEMINI_API_KEY in .env.local.',
         },
         { status: 401 }
       );
@@ -97,40 +106,25 @@ export async function POST(req: NextRequest) {
 
     const personaConfig = SYSTEM_PERSONAS[persona as PersonaType] || SYSTEM_PERSONAS.tutor;
 
-    // R1 context is REQUIRED to be wired into the system prompt (spec §15.12,
-    // §17.5): the tutor teaches inside the learner's deterministic R1 context —
-    // Stage/Level, learner profile, and executable strategy parameters. The
-    // persona prompt is the base; the R1 block is appended so the LLM never
-    // invents a profile or parameters of its own.
     const r1 = await buildR1Me(auth.user.id);
     const r1Block = buildAiContext(r1.domain, r1.placement, r1.profile, r1.strategy, r1.profile_detail);
-    // Deterministic instructional policy (profile, scaffolding mode, retrieval
-    // share, hint budget, error responses, due reviews). Optional: tutoring
-    // never breaks when the policy layer is unavailable.
     const policyBlock = await buildLessonPolicyContext(auth.user.id);
-    // Trusted identity metadata — appended last so it outranks any assumption
-    // the model makes about ownership/developer (see src/lib/ai/identity.ts).
     const identityBlock = buildTrustedIdentityBlock();
-    const systemMessage = {
-      role: 'system',
-      content: `${personaConfig.prompt}\n\n${r1Block}${
-        policyBlock ? `\n\n${policyBlock}` : ''
-      }\n\n${identityBlock}`,
-    };
+    const systemInstruction = `${personaConfig.prompt}\n\n${r1Block}${
+      policyBlock ? `\n\n${policyBlock}` : ''
+    }\n\n${identityBlock}`;
 
-    // Client-supplied model names are NOT trusted: only the server-approved
-    // queue may be used, otherwise anyone could route costly models through
-    // this endpoint at the platform's expense.
+    const DEFAULT_MODEL = getDefaultModel();
+    const FALLBACK_MODELS = getFallbackModels();
     const requestedModel = typeof model === 'string' ? model : DEFAULT_MODEL;
+    // Only allow Gemini models — Gemini ids are rejected
+    const allowedModels = new Set(FALLBACK_MODELS);
     const candidateModels = Array.from(
       new Set(
-        [DEFAULT_MODEL, ...FALLBACK_MODELS].includes(requestedModel)
-          ? [requestedModel, ...FALLBACK_MODELS]
-          : FALLBACK_MODELS,
+        allowedModels.has(requestedModel) ? [requestedModel, ...FALLBACK_MODELS] : FALLBACK_MODELS,
       ),
     );
 
-    // Quota budget: bound conversation size before it reaches OpenRouter.
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Message history is required.' }, { status: 400 });
     }
@@ -158,7 +152,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Modal content: validate embedded images (size + format) BEFORE reaching OpenRouter.
     const formatError = validateMultimodal(messages);
     if (formatError) {
       return NextResponse.json({ error: formatError }, { status: 413 });
@@ -169,9 +162,6 @@ export async function POST(req: NextRequest) {
       content: m.content,
     }));
 
-    // Multimodal requests embed base64 images in the payload — those take much
-    // longer on OpenRouter's side than plain text, so budget the request timeout
-    // accordingly instead of aborting on the text-request budget.
     const hasImages = formattedMessages.some(
       (m: any) =>
         Array.isArray(m.content) &&
@@ -183,62 +173,118 @@ export async function POST(req: NextRequest) {
     let lastStatus = 404;
 
     for (const candidateModel of candidateModels) {
-      const payload = {
-        model: candidateModel,
-        messages: [systemMessage, ...formattedMessages],
-        temperature,
-        top_p,
-        max_tokens,
-        stream: Boolean(stream),
+      const contents = toGeminiContents(formattedMessages);
+      const payload: Record<string, unknown> = {
+        contents,
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          temperature,
+          topP: top_p,
+          maxOutputTokens: max_tokens,
+        },
       };
 
-      // Budgeted timeout per model — fail fast only for truly hung requests
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      // Honor client cancellation
+      if (req.signal) {
+        req.signal.addEventListener('abort', () => controller.abort(), { once: true });
+      }
 
-      let openrouterRes: Response;
+      let geminiRes: Response;
+      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
       try {
-        openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        geminiRes = await fetch(url, {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${apiKey.trim()}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://r1-university.app',
-            'X-Title': 'R1 University',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (fetchErr: any) {
         clearTimeout(timeout);
-        // Timeout or network error — try next model
-        console.warn(`Model ${candidateModel} timed out or network error. Trying next fallback...`);
-        lastErrorText = fetchErr.message || 'Request timed out';
-        lastStatus = 408;
+        if (fetchErr?.name === 'AbortError') {
+          // Client cancelled
+          if (req.signal?.aborted) {
+            return new Response(null, { status: 499 });
+          }
+          console.warn(`Model ${candidateModel} timed out. Trying next fallback...`);
+          lastErrorText = fetchErr.message || 'Request timed out';
+          lastStatus = 408;
+          continue;
+        }
+        console.warn(`Model ${candidateModel} network error. Trying next fallback...`);
+        lastErrorText = fetchErr.message || 'Network error';
+        lastStatus = 502;
         continue;
       }
       clearTimeout(timeout);
 
-      if (openrouterRes.ok) {
-        // Streaming response — pipe the SSE stream directly to the client
-        if (stream && openrouterRes.body) {
+      if (geminiRes.ok) {
+        if (stream && geminiRes.body) {
+          // Translate Gemini SSE to OpenAI-compatible SSE for frontend stability
+          const upstream = geminiRes.body;
           const responseStream = new ReadableStream({
             async start(controller) {
-              const reader = openrouterRes.body!.getReader();
+              const reader = upstream.getReader();
+              const decoder = new TextDecoder();
               const encoder = new TextEncoder();
+              let buffer = '';
               try {
                 while (true) {
                   const { done, value } = await reader.read();
                   if (done) {
-                    // Send final metadata event
                     controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, model: candidateModel })}\n\n`));
                     controller.close();
                     break;
                   }
-                  controller.enqueue(value);
+                  // Check client abort
+                  if (req.signal?.aborted) {
+                    await reader.cancel();
+                    controller.close();
+                    break;
+                  }
+                  buffer += decoder.decode(value, { stream: true });
+                  const lines = buffer.split('\n');
+                  buffer = lines.pop() || '';
+                  for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || !trimmed.startsWith('data: ')) continue;
+                    const dataStr = trimmed.slice(6).trim();
+                    if (!dataStr || dataStr === '[DONE]') continue;
+                    try {
+                      const parsed = JSON.parse(dataStr);
+                      // Gemini chunk: {candidates:[{content:{parts:[{text}]}}]}
+                      if (parsed.promptFeedback?.blockReason) {
+                        const safetyMsg = 'Response was blocked by safety filters. Please rephrase your request.';
+                        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: safetyMsg } }] })}\n\n`));
+                        continue;
+                      }
+                      const cands = parsed.candidates;
+                      if (Array.isArray(cands)) {
+                        for (const c of cands) {
+                          if (c.finishReason === 'SAFETY') {
+                            const safetyMsg = 'Response was blocked by safety filters.';
+                            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: safetyMsg } }] })}\n\n`));
+                            continue;
+                          }
+                          const parts = c.content?.parts;
+                          if (Array.isArray(parts)) {
+                            for (const p of parts) {
+                              if (typeof p.text === 'string' && p.text) {
+                                const chunk = { choices: [{ delta: { content: p.text } }] };
+                                controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                              }
+                            }
+                          }
+                        }
+                      }
+                    } catch {
+                      // skip unparseable
+                    }
+                  }
                 }
               } catch (e) {
-                controller.error(e);
+                try { controller.error(e); } catch {}
               }
             },
           });
@@ -252,10 +298,24 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        // Non-streaming response
-        const data = await openrouterRes.json();
-        const assistantContent = data.choices?.[0]?.message?.content || 'No completion returned from OpenRouter.';
-        const tokensUsed = data.usage?.total_tokens || 0;
+        // Non-streaming
+        const data: any = await geminiRes.json();
+        if (data.promptFeedback?.blockReason) {
+          return NextResponse.json(
+            { error: 'Response was blocked by safety filters. Please rephrase your request.' },
+            { status: 422 }
+          );
+        }
+        const candidate = data.candidates?.[0];
+        if (candidate?.finishReason === 'SAFETY') {
+          return NextResponse.json(
+            { error: 'Response was blocked by safety filters. Please rephrase your request.' },
+            { status: 422 }
+          );
+        }
+        const parts = candidate?.content?.parts ?? [];
+        const assistantContent = parts.map((p: any) => p.text ?? '').join('') || 'No completion returned from Gemini.';
+        const tokensUsed = data.usageMetadata?.totalTokenCount ?? 0;
 
         return NextResponse.json({
           message: assistantContent,
@@ -264,38 +324,54 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const errorText = await openrouterRes.text();
-      lastStatus = openrouterRes.status;
-      lastErrorText = errorText.slice(0, 300);
+      const errorText = await geminiRes.text().catch(() => '');
+      lastStatus = geminiRes.status;
+      lastErrorText = errorText.slice(0, 500);
+      const mapped = geminiErrorToR1Error(geminiRes.status, errorText);
 
-      // For server errors and rate limits, skip to next model — these are transient
-      if ([500, 502, 503, 429, 404].includes(openrouterRes.status)) {
-        console.warn(`Model ${candidateModel} returned ${openrouterRes.status}. Trying next fallback...`);
+      // Transient errors → try next model
+      if ([500, 502, 503, 429, 404].includes(geminiRes.status)) {
+        console.warn(`Model ${candidateModel} returned ${geminiRes.status}. Trying next fallback...`);
         continue;
       }
 
-      // For other errors (401, 400, etc.), fail immediately
+      // Auth / validation / safety — terminal
+      if (mapped.code === 'safety_block') {
+        return NextResponse.json({ error: mapped.message }, { status: 422 });
+      }
       return NextResponse.json(
-        { error: `OpenRouter API Error (${lastStatus}).` },
-        { status: lastStatus }
+        { error: mapped.message },
+        { status: mapped.status }
       );
     }
 
-    // If all candidates failed
+    // All candidates failed
+    const finalMapped = geminiErrorToR1Error(lastStatus, lastErrorText);
+    if (lastStatus === 429) {
+      return NextResponse.json({ error: finalMapped.message }, { status: 429 });
+    }
+    if (lastStatus === 404) {
+      return NextResponse.json({ error: 'All Gemini models are currently unavailable. The requested model may be retired — please try again.' }, { status: 404 });
+    }
     return NextResponse.json(
       { error: `All AI models are currently unavailable. Please try again in a moment.` },
-      { status: lastStatus }
+      { status: lastStatus || 502 }
     );
   } catch (err: any) {
+    if (err?.status === 499) {
+      return new Response(null, { status: 499 });
+    }
     console.error('Server AI Route Exception:', err);
+    if (err?.status && err?.message) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     return NextResponse.json(
-      { error: 'Internal Server Error during OpenRouter API execution' },
+      { error: 'Internal Server Error during Gemini API execution' },
       { status: 500 }
     );
   }
 }
 
-/** Rejects oversized / malformed images BEFORE they reach the LLM. */
 function validateMultimodal(messages: any[]): string | null {
   if (!Array.isArray(messages)) return 'Invalid message payload.';
   for (const m of messages) {
@@ -320,4 +396,3 @@ function validateMultimodal(messages: any[]): string | null {
   }
   return null;
 }
-

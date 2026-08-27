@@ -23,12 +23,12 @@ export const WELCOME_REQUIRED_MESSAGE =
   'You need to complete your R1 Welcome Experience before you can use R1 University.';
 
 /**
- * The "Connect your AI" OpenRouter API-key onboarding path. Deliberately NOT part
+ * The "Connect your AI" Gemini API-key onboarding path. Deliberately NOT part
  * of WELCOME_GATED_PREFIXES — it is reached before the Welcome Experience.
  */
 export const CONNECT_AI_PATH = '/connect-ai';
 
-/** Is this exactly the OpenRouter AI connection onboarding path? */
+/** Is this exactly the Gemini AI connection onboarding path? */
 export function isConnectAiPath(pathname: string): boolean {
   return pathname === CONNECT_AI_PATH;
 }
@@ -137,26 +137,20 @@ export async function resolveWelcomeCompleted(
 }
 
 /**
- * Resolve the authenticated user's OpenRouter AI connection state (server-side,
- * via the SECURITY DEFINER has_my_ai_key RPC — never a client-supplied flag).
- *
- * Returns:
- *  - true  → a key is connected (onboarding complete)
- *  - false → NOT connected (the Connect AI gate applies)
- *  - null  → unknown (migration not applied / RPC unavailable) — treated as
- *            "gate not applicable" so the app degrades gracefully.
- *
- * `supabase` must be a cookie-authenticated client (middleware passes its own
- * client). Pure of server-only imports so it can run in the Edge middleware.
+ * Resolve the authenticated user's Gemini AI connection state (server-side,
+ * via the SECURITY DEFINER has_my_gemini_key RPC — never a client-supplied flag).
+ * Falls back to legacy has_my_ai_key for rolling deploys.
  */
 export async function resolveAiConnected(
   userId: string,
   supabase: SupabaseClient
 ): Promise<boolean | null> {
   try {
-    const { data, error } = await supabase.rpc('has_my_ai_key');
-    if (error) return null;
-    return data === true;
+    const { data, error } = await supabase.rpc('has_my_gemini_key' as any);
+    if (!error) return data === true;
+    const legacy = await supabase.rpc('has_my_ai_key' as any);
+    if (!legacy.error) return legacy.data === true;
+    return null;
   } catch {
     return null;
   }

@@ -72,9 +72,9 @@ export async function POST(req: NextRequest) {
     }
 
     const apiKey = await resolveApiKey(body.apiKey);
-    if (!apiKey || !apiKey.startsWith('sk-or-v1-')) {
+    if (!apiKey || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
       return NextResponse.json(
-        { error: 'Please enter your API key. Get a free key at openrouter.ai' },
+        { error: 'Please enter your Gemini API key. Get a free key at aistudio.google.com' },
         { status: 401 },
       );
     }

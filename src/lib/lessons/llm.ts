@@ -1,48 +1,45 @@
 // ─── Structured LLM generation for progressive lessons ──────────────────────
-// Server-side only: talks to the same OpenRouter endpoint as the AI Tutor,
-// but forces STRICT structured JSON output that the frontend renders with
-// controlled components (never raw model HTML).
+// Server-side only: talks to Google Gemini (canonical provider) with STRICT
+// structured JSON output.
 
 import type {
   GeneratedBlueprint,
   GeneratedLessonPart,
   LessonSection,
 } from './types';
-import { getMyAiKey } from '@/lib/ai/key-store';
-import { OPENROUTER_INFERENCE_DEFAULTS } from '@/lib/ai/openrouter-framework';
+import { getMyGeminiKey } from '@/lib/ai/key-store';
+import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
 
-// Same inference configuration as the AI Tutor
-// (src/lib/ai/openrouter-framework.ts — single source of truth), but the
-// LESSON GENERATOR uses its own dedicated model: OpenAI gpt-oss-20b (free) —
-// the fastest genuinely free non-NVIDIA model on OpenRouter (129.5 t/s median,
-// 1.06s TTFT per Artificial Analysis). The AI Tutor keeps its own model and is
-// NOT affected by this value.
-const DEFAULT_MODEL = 'openai/gpt-oss-20b:free';
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-const FALLBACK_MODELS = [DEFAULT_MODEL];
+function getDefaultModel(): string {
+  return getGeminiModel();
+}
+function getFallbackModels(): string[] {
+  const primary = getGeminiModel();
+  const fallback = getGeminiFallbackModel();
+  return primary === fallback ? [primary] : [primary, fallback];
+}
 
 /**
  * Server-side key resolution: platform env key first, then the authenticated
- * user's stored BYO key, then (legacy) a client-supplied key. The key never
- * lives in the client.
+ * user's stored BYO Gemini key, then (legacy) a client-supplied key.
  */
 export async function resolveApiKey(clientApiKey?: string): Promise<string> {
   return (
-    process.env.OPENROUTER_API_KEY ||
-    (await getMyAiKey()) ||
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    (await getMyGeminiKey()) ||
     (clientApiKey && clientApiKey.trim()) ||
     ''
   ).trim();
 }
 
 function extractJson(raw: string): unknown {
-  // The model often wraps JSON in ```json fences or prose — strip the fences
-  // and take the outermost JSON object/array.
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1] : raw;
   const start = candidate.search(/[\[{]/);
   if (start === -1) throw new Error('No JSON found in LLM response');
-  // Simple bracket-matching scan to tolerate trailing text
   let depth = 0;
   let inString = false;
   let esc = false;
@@ -83,12 +80,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     systemPrompt,
     userPrompt,
     apiKey,
-    temperature = OPENROUTER_INFERENCE_DEFAULTS.temperature,
+    temperature = GEMINI_INFERENCE_DEFAULTS.temperature,
     maxTokens = 2500,
     timeoutMs = 90000,
   } = options;
 
-  const candidateModels = Array.from(new Set([DEFAULT_MODEL, ...FALLBACK_MODELS]));
+  const candidateModels = getFallbackModels();
   let lastErrorText = '';
   let lastStatus = 404;
 
@@ -96,33 +93,36 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://r1-university.app',
-          'X-Title': 'R1 University',
         },
         body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature,
-          top_p: OPENROUTER_INFERENCE_DEFAULTS.top_p,
-          max_tokens: maxTokens,
-          stream: false,
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature,
+            topP: GEMINI_INFERENCE_DEFAULTS.top_p,
+            maxOutputTokens: maxTokens,
+          },
         }),
         signal: controller.signal,
       });
       clearTimeout(timeout);
 
       if (response.ok) {
-        const data = await response.json();
-        const content: string =
-          data.choices?.[0]?.message?.content || '';
+        const data: any = await response.json();
+        if (data.promptFeedback?.blockReason) {
+          throw new Error(`Gemini safety block: ${data.promptFeedback.blockReason}`);
+        }
+        const candidate = data.candidates?.[0];
+        if (candidate?.finishReason === 'SAFETY') {
+          throw new Error('Gemini safety block');
+        }
+        const parts = candidate?.content?.parts ?? [];
+        const content: string = parts.map((p: any) => p.text ?? '').join('');
         if (!content.trim()) {
           lastErrorText = 'Empty completion returned';
           lastStatus = 500;
@@ -133,12 +133,13 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
 
       lastStatus = response.status;
       const text = await response.text().catch(() => '');
-      lastErrorText = text.slice(0, 300);
+      lastErrorText = text.slice(0, 500);
+      const mapped = geminiErrorToR1Error(response.status, text);
       if ([500, 502, 503, 429, 404].includes(response.status)) {
-        console.warn(`[lessons:llm] model ${model} returned ${response.status}; trying fallback`);
+        console.warn(`[lessons:llm] Gemini model ${model} returned ${response.status}; trying fallback`);
         continue;
       }
-      throw new Error(`OpenRouter API Error (${lastStatus}): ${lastErrorText}`);
+      throw new Error(`Gemini API Error (${mapped.status}): ${lastErrorText}`);
     } catch (err: any) {
       clearTimeout(timeout);
       if (err?.name === 'AbortError' || err?.message?.includes('abort')) {
@@ -146,10 +147,14 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
         lastErrorText = 'Request timed out';
         continue;
       }
+      // Re-throw terminal errors (400,401,422) unless we have fallback candidate
+      if (err?.message?.includes('Gemini safety block') || lastStatus === 400 || lastStatus === 401) {
+        throw err;
+      }
       throw err;
     }
   }
-  throw new Error(`All AI models unavailable. Last error (${lastStatus}): ${lastErrorText}`);
+  throw new Error(`All Gemini models unavailable. Last error (${lastStatus}): ${lastErrorText}`);
 }
 
 /** One-shot LLM call + strict JSON extraction (one internal retry on bad JSON). */
@@ -177,12 +182,6 @@ export interface LessonContext {
   stage: string;
   level: number;
   language: string;
-  /**
-   * Optional deterministic R1 instructional policy block. When present, the
-   * prompt tells the model to EXECUTE it exactly (profile, scaffolding mode,
-   * retrieval share, transfer ladder, error responses…) — the model never
-   * decides any of these values.
-   */
   policy?: string;
 }
 
@@ -192,7 +191,6 @@ const LANG_NAMES: Record<string, string> = {
   fr: 'French',
 };
 
-/** Injects the deterministic R1 policy when one is available. */
 function policyBlock(ctx: LessonContext): string {
   if (!ctx.policy || !ctx.policy.trim()) return '';
   return `\n\nINSTRUCTIONAL POLICY — a deterministic R1 learning policy was computed for this learner. Execute it EXACTLY: follow its format, scaffolding mode, retrieval share, hint budget, transfer stage, error responses and metacognitive rules. You may NOT deviate from it or invent your own instructional preferences.\n${ctx.policy.trim()}`;
@@ -299,7 +297,7 @@ Write the requested part as valid JSON.`;
   return { systemPrompt, userPrompt };
 }
 
-// ─── Validation guards (never trust the model blindly) ──────────────────────
+// ─── Validation guards ──────────────────────
 
 export function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.trim().length > 0;

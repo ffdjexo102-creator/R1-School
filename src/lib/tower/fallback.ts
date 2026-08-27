@@ -1,5 +1,5 @@
 // ─── Infinite Tower — built-in GUIDED starter exercises (offline fallback) ──
-// Used ONLY when no OpenRouter key is available: floors 1–4 are playable so the
+// Used ONLY when no Gemini key is available: floors 1–4 are playable so the
 // tower is not dead on arrival. AI generation is preferred whenever a key
 // exists. Each exercise matches the tower_exercises prompt/answer_key shape.
 

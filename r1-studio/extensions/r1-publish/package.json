@@ -1,0 +1,28 @@
+{
+  "name": "@r1/publish",
+  "version": "1.0.0",
+  "description": "R1 Studio — publish/deploy integration with R1 University Firebase Hosting. Reuses existing R1 publish APIs.",
+  "keywords": ["theia-extension"],
+  "publisher": "r1-university",
+  "license": "EPL-2.0",
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/r1-publish-frontend-module",
+      "backend": "lib/node/r1-publish-backend-module"
+    }
+  ],
+  "scripts": {
+    "prepare": "yarn build",
+    "build": "theiaext build",
+    "watch": "theiaext build --watch",
+    "clean": "theiaext clean"
+  },
+  "dependencies": {
+    "@theia/core": "1.55.0",
+    "@theia/filesystem": "1.55.0",
+    "@theia/workspace": "1.55.0"
+  },
+  "devDependencies": {
+    "@theia/cli": "1.55.0"
+  }
+}

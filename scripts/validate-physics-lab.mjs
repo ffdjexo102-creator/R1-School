@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 const registryContent = readFileSync(join(ROOT, 'src/lib/phet/registry.ts'), 'utf-8');
 // Extract simulation ids (exclude category ids)
 const allIds = [...registryContent.matchAll(/id:\s*'([^']+)'/g)].map((m) => m[1]);
-const categoryIds = ['mechanics','electricity','magnetism','waves','optics','energy','thermodynamics','modern-physics','gravity','electrostatics','nuclear','fluids','chemistry','mathematics'];
+const categoryIds = ['mechanics','electricity','magnetism','waves','optics','energy','thermodynamics','modern-physics','gravity','electrostatics','nuclear','fluids','chemistry','mathematics','biology','earth-space','biology-genetics','biology-evolution','biology-neuro','earth-climate','earth-astronomy','math-algebra','math-geometry','math-probability','math-statistics','interdisciplinary'];
 const simIds = allIds.filter((id) => !categoryIds.includes(id));
 // Parse each sim block for metadata
 const simBlocks = registryContent.split('def({').slice(1);
@@ -48,12 +48,12 @@ const SIMULATIONS = simBlocks.map((block) => {
   return { id, title, category, physicsDomain, verified, phetUrl, launchUrl, file, version, isAvailable, isInteractive, hasTitle, hasDescription, hasCategory, hasDifficulty, hasEducationalLevel, hasObjectives, hasVariables, hasEquations, hasScreens, hasVersion, hasFile, hasKeywords, hasPhetUrl, hasLaunchUrl };
 }).filter((s) => s.id);
 
-const catMatches = [...registryContent.matchAll(/id:\s*'(mechanics|electricity|magnetism|waves|optics|energy|thermodynamics|modern-physics|gravity|electrostatics|nuclear|fluids|chemistry|mathematics)'/g)];
+const catMatches = [...registryContent.matchAll(/id:\s*'(mechanics|electricity|magnetism|waves|optics|energy|thermodynamics|modern-physics|gravity|electrostatics|nuclear|fluids|chemistry|mathematics|biology|earth-space|biology-genetics|biology-evolution|biology-neuro|earth-climate|earth-astronomy|math-algebra|math-geometry|math-probability|math-statistics|interdisciplinary)'/g)];
 const CATEGORIES = catMatches.map((m) => ({ id: m[1] }));
 // PHYSICS_GROUPS check
 const PHYSICS_GROUPS = [...registryContent.matchAll(/id:\s*'(mechanics|electricity-magnetism|waves-optics|thermodynamics|modern-physics)'/g)].map((m) => ({ id: m[1] }));
 
-console.log('─ R1 Physics Lab Validation ─');
+console.log('─ R1 University Simulation Library Validation ─');
 console.log(`Total simulations: ${SIMULATIONS.length}`);
 const verified = SIMULATIONS.filter((s) => s.verified === true);
 console.log(`Verified: ${verified.length}`);
@@ -97,15 +97,24 @@ const validCats = new Set(CATEGORIES.map((c) => c.id));
 const missingCats = SIMULATIONS.filter((s) => !validCats.has(s.category));
 console.log(`Missing/invalid categories: ${missingCats.length ? missingCats.map((s) => `${s.id}(${s.category})`).join(', ') : 'none'}`);
 
-// Broken links — check build file exists
+// Broken links — check build file exists (local) or valid external URL
 let broken = 0;
 const brokenList = [];
 for (const s of SIMULATIONS) {
-  const buildPath = join(BUILT_DIR, s.id, s.file);
-  const exists = existsSync(buildPath);
-  if (!exists) {
-    broken++;
-    brokenList.push(`${s.id}/${s.file}`);
+  const isExternal = s.launchUrl && s.launchUrl.startsWith('https://');
+  if (!isExternal) {
+    const buildPath = join(BUILT_DIR, s.id, s.file);
+    const exists = existsSync(buildPath);
+    if (!exists) {
+      broken++;
+      brokenList.push(`${s.id}/${s.file}`);
+    }
+  } else {
+    // External integration must be a valid PhET URL
+    if (!s.launchUrl.includes('phet.colorado.edu')) {
+      broken++;
+      brokenList.push(`${s.id} bad external launchUrl ${s.launchUrl}`);
+    }
   }
   // Check phetUrl format
   if (s.phetUrl && !s.phetUrl.startsWith('https://phet.colorado.edu/')) {
@@ -150,15 +159,25 @@ for (const [d, cnt] of Object.entries(byDomain).sort()) console.log(`  - ${d}: $
 const physicsSims = SIMULATIONS.filter((s) => s.physicsDomain);
 console.log(`Physics-relevant simulations: ${physicsSims.length}`);
 console.log(`Supplementary (chemistry/math): ${SIMULATIONS.length - physicsSims.length}`);
+const byDisc = {};
+for(const s of SIMULATIONS){ const d = (s.category === 'chemistry' ? 'chemistry' : s.category === 'mathematics' ? 'mathematics' : s.physicsDomain ? 'physics' : 'other'); const disc = s.id ? (SIMULATIONS.find(x=>x.id===s.id)?.category ?? '') : ''; }
+// Discipline breakdown via registry parsing (fallback to physicsDomain)
+const byDiscipline = {};
+for(const s of SIMULATIONS){ const m = registryContent.split('def({').find(b=> b.includes(`id: '${s.id}'`)); const disc = (m?.match(/discipline:\s*'([^']+)'/)||[])[1] || (s.physicsDomain ? 'physics' : 'supplementary'); byDiscipline[disc]=(byDiscipline[disc]||0)+1; }
+console.log('By discipline (approx):');
+for(const [k,v] of Object.entries(byDiscipline).sort()) console.log(`  - ${k}: ${v}`);
 
 // Build artifacts check
 try {
   const built = readdirSync(BUILT_DIR);
-  console.log(`Built PhET artifacts on disk: ${built.length}`);
+  console.log(`Built PhET artifacts on disk: ${built.length} (local)`);
+  const localIds = SIMULATIONS.filter(s=> s.launchUrl && s.launchUrl.startsWith('/phet/sims/')).map(s=>s.id);
   const unregistered = built.filter((id) => !ids.includes(id));
   console.log(`Built but not registered: ${unregistered.length ? unregistered.join(', ') : 'none'}`);
-  const registeredButMissing = ids.filter((id) => !built.includes(id));
-  console.log(`Registered but missing build: ${registeredButMissing.length ? registeredButMissing.join(', ') : 'none'}`);
+  const registeredButMissing = localIds.filter((id) => !built.includes(id));
+  console.log(`Registered but missing build (local only): ${registeredButMissing.length ? registeredButMissing.join(', ') : 'none'}`);
+  const externalCount = SIMULATIONS.filter(s=> s.launchUrl && s.launchUrl.startsWith('https://')).length;
+  console.log(`External integrations (cdn/cheerpj): ${externalCount}`);
 } catch (e) {
   console.log(`Built dir check failed: ${e.message}`);
 }
@@ -180,8 +199,10 @@ console.log(`Duplicate IDs: ${dup.length}`);
 console.log(`Missing metadata: ${missingMeta.length}`);
 console.log(`Missing categories: ${missingCats.length}`);
 console.log(`Missing activities: ${missingActivities}`);
-console.log(`\nVerdict: ${allVerified && noBroken && noDup && noMissingMeta && noMissingActivities ? '✅ 100% VERIFIED — READY' : '❌ ISSUES FOUND'}`);
+const has167 = SIMULATIONS.length === 167;
+console.log(`Target 167: ${has167 ? '✅ 167/167' : `❌ ${SIMULATIONS.length}/167`}`);
+console.log(`\nVerdict: ${allVerified && noBroken && noDup && noMissingMeta && noMissingActivities && has167 ? '✅ 100% VERIFIED — READY (167/167)' : '❌ ISSUES FOUND'}`);
 
-if (!allVerified || !noBroken || !noDup || !noMissingMeta || !noMissingActivities) {
+if (!allVerified || !noBroken || !noDup || !noMissingMeta || !noMissingActivities || SIMULATIONS.length !== 167) {
   process.exit(1);
 }

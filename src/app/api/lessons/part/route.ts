@@ -54,12 +54,18 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Lesson must exist (RLS: owner-only readable)
-    const { data: lessonRow, error: lessonErr } = await supabase
-      .from('ai_lessons')
-      .select('id, title, subject, stage, level, language, blueprint, status, creator_id')
-      .eq('id', lessonId)
-      .maybeSingle();
-    if (lessonErr) throw lessonErr;
+    let lessonRow: any = null;
+    {
+      const { data, error } = await supabase.from('ai_lessons').select('id, title, subject, stage, level, language, blueprint, status, creator_id, education_level, specialization, academic_year').eq('id', lessonId).maybeSingle();
+      if (error && ['42703','PGRST204','PGRST205'].includes(String((error as any).code))) {
+        const fb = await supabase.from('ai_lessons').select('id, title, subject, stage, level, language, blueprint, status, creator_id').eq('id', lessonId).maybeSingle();
+        if (fb.error) throw fb.error;
+        lessonRow = fb.data;
+      } else {
+        if (error) throw error;
+        lessonRow = data;
+      }
+    }
     if (!lessonRow) {
       return NextResponse.json({ error: 'Lesson not found.' }, { status: 404 });
     }
@@ -118,6 +124,12 @@ export async function POST(req: NextRequest) {
     }
 
     const policy = await buildLessonPolicyContext(user.id);
+    let welcomeFocus: { strong: string[]; weak: string[] } | undefined;
+    try {
+      const { data: prof } = await supabase.from('profiles').select('welcome_assessment').eq('id', user.id).maybeSingle();
+      const wa: any = (prof as any)?.welcome_assessment;
+      if (wa && wa.strongSubjects && wa.weakSubjects) welcomeFocus = { strong: (wa.strongSubjects as string[]).slice(0, 3), weak: (wa.weakSubjects as string[]).slice(0, 3) };
+    } catch {}
 
     const ctx = {
       topic: lesson.title,
@@ -126,6 +138,11 @@ export async function POST(req: NextRequest) {
       level: lesson.level,
       language: lesson.language,
       policy: policy ?? undefined,
+      educationLevel: (lesson as any).education_level ?? undefined,
+      specialization: (lesson as any).specialization ?? undefined,
+      academicYear: (lesson as any).academic_year ?? undefined,
+      r1DomainSlug: lesson.subject ? lesson.subject.toLowerCase().replace(/\s+/g, '-') : undefined,
+      welcomeFocus,
     };
     const { systemPrompt, userPrompt } = buildPartPrompt(
       ctx,

@@ -3,17 +3,24 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
+import { detectContentDir } from '@/lib/i18n/direction';
 
 interface MarkdownRendererProps {
   content: string;
   className?: string;
+  language?: string | null;
 }
 
-export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, className = '', language }: MarkdownRendererProps) {
+  const dir = detectContentDir(content, language);
   return (
-    <div className={`markdown-body break-words ${className}`}>
+    <div dir={dir} lang={language || undefined} className={`markdown-body break-words ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex]}
         components={{
           // Headings
           h1: ({ children }) => (
@@ -31,7 +38,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
 
           // Paragraph
           p: ({ children }) => (
-            <p className="text-[15px] leading-7 text-slate-700 dark:text-slate-300 mb-2">{children}</p>
+            <p className="text-[15px] leading-7 text-slate-700 dark:text-slate-300 mb-2 break-words">{children}</p>
           ),
 
           // Bold & Italic
@@ -44,38 +51,40 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
 
           // Lists
           ul: ({ children }) => (
-            <ul className="list-disc list-inside space-y-1 mb-2 text-sm text-slate-700 dark:text-slate-300 pl-1">{children}</ul>
+            <ul className="list-disc list-inside space-y-1 mb-2 text-sm text-slate-700 dark:text-slate-300 ps-1">{children}</ul>
           ),
           ol: ({ children }) => (
-            <ol className="list-decimal list-inside space-y-1 mb-2 text-sm text-slate-700 dark:text-slate-300 pl-1">{children}</ol>
+            <ol className="list-decimal list-inside space-y-1 mb-2 text-sm text-slate-700 dark:text-slate-300 ps-1">{children}</ol>
           ),
           li: ({ children }) => (
-            <li className="text-[15px] leading-7">{children}</li>
+            <li className="text-[15px] leading-7 break-words">{children}</li>
           ),
 
-          // Code blocks
+          // Code blocks — always LTR-isolated even inside RTL
           code: ({ className, children, ...props }) => {
             const isInline = !className;
             if (isInline) {
               return (
-                <code className="break-words bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-md text-xs font-mono border border-blue-100 dark:border-blue-900/60" {...props}>
+                <code dir="ltr" style={{ unicodeBidi: 'isolate' }} className="break-all bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-md text-xs font-mono border border-blue-100 dark:border-blue-900/60" {...props}>
                   {children}
                 </code>
               );
             }
             return (
-              <code className="block bg-slate-900 dark:bg-slate-950 text-slate-100 p-4 rounded-xl text-xs font-mono overflow-x-auto my-2 leading-relaxed border border-slate-800" {...props}>
+              <code dir="ltr" style={{ unicodeBidi: 'isolate' }} className="block bg-slate-900 dark:bg-slate-950 text-slate-100 p-4 rounded-xl text-xs font-mono overflow-x-auto my-2 leading-relaxed border border-slate-800 text-left" {...props}>
                 {children}
               </code>
             );
           },
           pre: ({ children }) => (
-            <pre className="my-2">{children}</pre>
+            <pre dir="ltr" style={{ unicodeBidi: 'isolate' }} className="my-2 overflow-x-auto text-left">
+              {children}
+            </pre>
           ),
 
-          // Tables
+          // Tables — LTR-isolated (numbers/formulas stay LTR even in RTL doc)
           table: ({ children }) => (
-            <div className="overflow-x-auto my-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div dir="ltr" style={{ unicodeBidi: 'isolate' }} className="overflow-x-auto my-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-xs border-collapse">{children}</table>
             </div>
           ),
@@ -95,9 +104,9 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             <td className="px-3 py-2 text-slate-700 dark:text-slate-300 text-xs leading-relaxed">{children}</td>
           ),
 
-          // Blockquote
+          // Blockquote — logical border
           blockquote: ({ children }) => (
-            <blockquote className="border-l-3 border-blue-400 dark:border-blue-500 pl-3 my-2 text-sm text-slate-600 dark:text-slate-400 italic bg-blue-50/50 dark:bg-blue-950/30 py-2 pr-3 rounded-r-lg">
+            <blockquote className="border-s-[3px] border-blue-400 dark:border-blue-500 ps-3 my-2 text-sm text-slate-600 dark:text-slate-400 italic bg-blue-50/50 dark:bg-blue-950/30 py-2 pe-3 rounded-e-lg">
               {children}
             </blockquote>
           ),
@@ -107,9 +116,16 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             <hr className="my-3 border-slate-200 dark:border-slate-800" />
           ),
 
-          // Links
+          // Links / URLs — always LTR-isolated
           a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline decoration-blue-300 dark:decoration-blue-700 hover:decoration-blue-500 transition-colors font-medium">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              style={{ unicodeBidi: 'isolate' }}
+              className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline decoration-blue-300 dark:decoration-blue-700 hover:decoration-blue-500 transition-colors font-medium break-all"
+            >
               {children}
             </a>
           ),

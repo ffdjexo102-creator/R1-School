@@ -75,7 +75,7 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
         <div>
           <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-base"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base"
               style={{ backgroundColor: `${r1.domain.color}1a`, color: r1.domain.color }}
             >
               {r1.domain.icon}
@@ -90,14 +90,14 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-slate-100 dark:border-slate-800 p-3.5 text-center">
+          <div className="rounded-md border border-slate-100 dark:border-slate-800 p-3.5 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Stage</p>
             <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {r1.placement.stage_number}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{r1.stage?.title}</p>
           </div>
-          <div className="rounded-2xl border border-slate-100 dark:border-slate-800 p-3.5 text-center">
+          <div className="rounded-md border border-slate-100 dark:border-slate-800 p-3.5 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Level</p>
             <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {r1.placement.level_number}

@@ -25,6 +25,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
     }
 
+    // Curriculum — Admin-only Beta (under development)
+    {
+      const { data: rolesData } = await supabase.rpc('get_my_roles');
+      const roles: string[] = Array.isArray(rolesData) ? rolesData.map(String) : [];
+      const isAdmin = roles.includes('admin') || roles.includes('super_admin');
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Curriculum is currently in beta — admin access only.' }, { status: 403 });
+      }
+    }
+
     const limited = await rateLimit({
       request: req,
       namespace: 'tower-submit',

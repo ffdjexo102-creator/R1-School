@@ -59,7 +59,7 @@ export interface BlueprintResult {
  */
 export async function createLesson(
   topic: string,
-  ctx: { subject?: string; stage: string; level: number; language: string },
+  ctx: { subject?: string; stage: string; level: number; language: string; educationLevel?: string; specialization?: string; academicYear?: string },
 ): Promise<BlueprintResult> {
   const res = await fetch('/api/lessons', {
     method: 'POST',
@@ -70,6 +70,9 @@ export async function createLesson(
       stage: ctx.stage,
       level: ctx.level,
       language: ctx.language,
+      educationLevel: ctx.educationLevel,
+      specialization: ctx.specialization,
+      academicYear: ctx.academicYear,
     }),
   });
   const json = await res.json().catch(() => ({}));

@@ -10,7 +10,7 @@ import { R1ProjectsService } from '../common/r1-projects-protocol';
 @injectable()
 export class R1ProjectSyncService {
 
-    @inject(R1ProjectsService) protected readonly projects: R1ProjectsService;
+    @inject(R1ProjectsService) protected readonly projects!: R1ProjectsService;
 
     /**
      * Called on workbench startup: if there is an active R1 project but no

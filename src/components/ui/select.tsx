@@ -249,9 +249,10 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
           </span>
           <ChevronDown
             className={cn(
-              "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150",
+              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150",
               open && "rotate-180"
             )}
+            aria-hidden="true"
           />
         </button>
 
@@ -273,7 +274,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                 visibility: pos ? "visible" : "hidden",
               }}
               className={cn(
-                "max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/10",
+                "max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/10",
                 "dark:border-slate-700 dark:bg-slate-800 dark:shadow-black/50",
                 "transition-[opacity,transform] duration-150 ease-out",
                 pos ? "translate-y-0 scale-100 opacity-100" : "translate-y-1 scale-[0.98] opacity-0"

@@ -26,8 +26,10 @@ export class R1AuthServiceImpl implements R1AuthServiceAPI {
         try {
             const { data: { user } } = await client.auth.getUser();
             if (!user) return null;
-            const { data: roles } = await client.rpc('get_my_roles').catch(() => ({ data: [] as string[] }));
-            const { data: profile } = await client.from('profiles').select('display_name, avatar_url').eq('id', user.id).maybeSingle().catch(() => ({ data: null }));
+            let roles: string[] | null = null;
+            try { const r = await client.rpc('get_my_roles'); roles = r.data as string[] | null; } catch { roles = []; }
+            let profile: { display_name?: string; avatar_url?: string } | null = null;
+            try { const p = await client.from('profiles').select('display_name, avatar_url').eq('id', user.id).maybeSingle(); profile = p.data as { display_name?: string; avatar_url?: string } | null; } catch { profile = null; }
             return {
                 id: user.id,
                 email: user.email ?? null,

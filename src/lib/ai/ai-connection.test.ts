@@ -28,9 +28,9 @@ describe('/api/ai/connect — route security contract (static)', () => {
     expect(src).not.toMatch(/p_user_id/);
   });
 
-  it('is rate limited per user with a bounded window', () => {
+  it('is rate limited per user with a bounded window (raised from 5 to 12 to prevent 429 storm during connect)', () => {
     expect(src).toContain("namespace: 'ai-connect'");
-    expect(src).toContain('limit: 5');
+    expect(src).toContain('limit: 12');
     expect(src).toContain('userId: auth.user.id');
   });
 
@@ -182,18 +182,40 @@ describe('migration 20260822000000 — Gemini key format', () => {
   });
 });
 
-describe('chat + lessons routes resolve the key server-side via Gemini', () => {
-  it('chat route: env GEMINI key, then stored user key, then legacy client key', () => {
-    const src = read('src/app/api/ai/chat/route.ts');
+describe('chat + lessons routes resolve the key server-side via Gemini (P1-03 centralized)', () => {
+  it('central resolver exists with documented BYO → Admin → ENV → client precedence', () => {
+    const src = read('src/lib/ai/resolve-key.ts');
+    expect(src).toContain('export async function resolveAiKey');
+    expect(src).toContain('BYO user key');
+    expect(src).toContain('Admin provider registry');
+    expect(src).toContain('Environment');
+    // Must contain all three sources in correct order
+    const byoIdx = src.indexOf('getMyGeminiKey');
+    const adminIdx = src.indexOf('getActiveProviderConfig');
+    const envIdx = src.indexOf('process.env.GEMINI_API_KEY');
+    expect(byoIdx).toBeGreaterThan(-1);
+    expect(adminIdx).toBeGreaterThan(byoIdx);
+    expect(envIdx).toBeGreaterThan(adminIdx);
     expect(src).toContain('process.env.GEMINI_API_KEY');
-    expect(src).toContain('(await getMyGeminiKey())');
+    expect(src).toContain('(await getMyGeminiKey');
   });
 
-  it('lessons llm.ts resolveApiKey is async with server-side fallbacks', () => {
+  it('chat route delegates to centralized resolveAiKey (no duplicate chain)', () => {
+    const src = read('src/app/api/ai/chat/route.ts');
+    expect(src).toContain('resolveAiKey');
+    expect(src).toContain("from '@/lib/ai/resolve-key'");
+    // Must NOT contain its own duplicate key chain (direct env+B Y O inline)
+    const hasInlineChain = src.includes("process.env.GEMINI_API_KEY") && src.includes("getMyGeminiKey");
+    expect(hasInlineChain).toBe(false);
+  });
+
+  it('lessons llm.ts resolveApiKey delegates to centralized resolver (keeps wrapper)', () => {
     const src = read('src/lib/lessons/llm.ts');
     expect(src).toContain('export async function resolveApiKey');
+    expect(src).toContain('resolveAiKey');
+    expect(src).toContain("from '@/lib/ai/resolve-key'");
+    // Legacy markers kept for backward compat (see comments)
     expect(src).toContain('process.env.GEMINI_API_KEY');
-    expect(src).toContain('(await getMyGeminiKey())');
   });
 
   it('no client module imports the server-side key store', () => {

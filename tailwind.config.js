@@ -36,7 +36,7 @@ module.exports = {
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
-          dark: "#1E40AF",
+          dark: "#16294B",
           foreground: "hsl(var(--primary-foreground))",
         },
         secondary: {
@@ -56,9 +56,9 @@ module.exports = {
           foreground: "hsl(var(--accent-foreground))",
         },
         ai: {
-          DEFAULT: "#3B82F6",
-          dark: "#2563EB",
-          light: "#EFF6FF",
+          DEFAULT: "#1D4ED8",
+          dark: "#1E40AF",
+          light: "#EEF2FF",
         },
         card: {
           DEFAULT: "hsl(var(--card))",
@@ -78,9 +78,9 @@ module.exports = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        subtle: "0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px 0 rgba(15, 23, 42, 0.03)",
+        subtle: "0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.03)",
         card: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
-        elevated: "0 6px 16px -6px rgba(15, 23, 42, 0.10)", 
+        elevated: "0 4px 12px -4px rgba(15, 23, 42, 0.08)",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],

@@ -15,6 +15,7 @@ import {
 import { FacultyCrest } from '@/components/tower/FacultyCrest';
 import { difficultyClasses, difficultyLabel, floorDifficulty, floorXpFor } from '@/lib/tower/display';
 import { stageCompletionXp, towerStageLevel } from '@/lib/tower/xp';
+import { towerAssetForSlug } from '@/lib/tower/assets';
 
 function errText(reason: unknown): string {
   if (reason instanceof Error) return reason.message;
@@ -56,9 +57,15 @@ export default function TowerHomePage() {
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
           R1 University · Faculty Challenges
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          The Infinite Tower
-        </h1>
+        <div className="mt-2 flex items-center gap-3">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">The Curriculum</h1>
+          <span
+            className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-800"
+            title="Curriculum is currently under development."
+          >
+            Beta
+          </span>
+        </div>
         {/* Double rule — thick then hairline, the register's closing line */}
         <div className="mt-3 space-y-[3px]">
           <div className="h-[2px] bg-slate-900 dark:bg-slate-100" />
@@ -117,83 +124,134 @@ export default function TowerHomePage() {
             const diff = floorDifficulty(p?.current_floor ?? 1);
             const isMyFaculty = !!myFacultyId && myFacultyId === t.id;
 
+            const asset = towerAssetForSlug(t.slug);
             return (
               <Link key={t.id} href={`/tower/${t.slug}`} className="group focus-visible:outline-none">
                 <Card
                   className={cn(
-                    'h-full transition-all overflow-hidden rounded-lg',
-                    'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
-                    'hover:-translate-y-px focus-within:ring-2 focus-within:ring-primary/40',
+                    'h-full transition-all overflow-hidden rounded-xl flex flex-col',
+                    'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700',
+                    'hover:shadow-elevated hover:-translate-y-[2px] focus-within:ring-2 focus-within:ring-primary/30',
                   )}
                 >
-                  {/* Faculty colour as a structural accent, not decoration */}
-                  <div className="h-[3px]" style={{ backgroundColor: t.color }} />
-                  <CardContent className="p-5 space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <FacultyCrest name={t.icon} color={t.color} />
+                  {/* ── Faculty header media ── */}
+                  <div className="relative h-[132px] overflow-hidden bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
+                    {asset ? (
+                      <img
+                        src={asset}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 h-full w-full object-cover object-top opacity-[0.92] transition-transform duration-700 motion-safe:group-hover:scale-[1.02]"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900" />
+                    )}
+                    {/* Readability veil — keeps the crest + badge legible without blocking the illustration */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/55 via-slate-900/10 to-white/0 dark:from-slate-950/60 dark:via-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-white/85 via-white/30 to-transparent dark:from-slate-900/80 dark:via-slate-900/20" />
+                    {/* Faculty colour rule */}
+                    <div className="absolute bottom-0 left-0 right-0 h-[3px]" style={{ backgroundColor: t.color }} />
+                    {/* Crest + badge */}
+                    <div className="absolute left-4 bottom-4 flex items-end gap-3">
+                      <span className="rounded-lg bg-white/95 dark:bg-slate-900/90 backdrop-blur shadow-sm ring-1 ring-black/5 p-1.5">
+                        <FacultyCrest name={t.icon} color={t.color} />
+                      </span>
+                    </div>
+                    <div className="absolute right-3 top-3">
                       {isMyFaculty ? (
-                        <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
+                        <span
+                          className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-sm backdrop-blur"
+                          style={{
+                            backgroundColor: `${t.color}14`,
+                            color: t.color,
+                            borderColor: `${t.color}30`,
+                          }}
+                        >
                           Your Faculty
-                        </Badge>
+                        </span>
                       ) : (
-                        <Badge variant="secondary" className="text-[10px]">
+                        <Badge variant="secondary" className="text-[10px] bg-white/90 dark:bg-slate-900/80 backdrop-blur border-slate-200/60">
                           Floor {p?.highest_floor ?? 0}
                         </Badge>
                       )}
                     </div>
+                    {/* Faculty name watermark — large, ultra-light, academic */}
+                    <span
+                      className="absolute -right-2 bottom-6 hidden sm:block text-[52px] font-black leading-none tracking-[-0.04em] opacity-[0.07] dark:opacity-[0.09] select-none pointer-events-none"
+                      aria-hidden="true"
+                      style={{ color: t.color }}
+                    >
+                      {t.slug.slice(0, 3).toUpperCase()}
+                    </span>
+                  </div>
 
+                  <CardContent className="p-5 space-y-4 flex-1 flex flex-col">
                     <div>
-                      <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-primary transition-colors">
+                      <h2 className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white group-hover:text-primary transition-colors leading-none">
                         {t.name}
                       </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2">
+                      <p className="text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
                         {t.description}
                       </p>
                     </div>
 
                     {p && sl ? (
-                      <div className="space-y-2.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                        <div className="flex items-end justify-between pt-2">
+                      <div className="space-y-3 pt-3 mt-auto border-t border-slate-100 dark:border-slate-800">
+                        <div className="flex items-end justify-between">
                           <div>
-                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                               Current floor
                             </p>
-                            <p className="text-2xl font-black leading-none text-slate-900 dark:text-white mt-1">
+                            <p className="text-[28px] font-black leading-none tracking-[-0.02em] text-slate-900 dark:text-white mt-1 tabular-nums">
                               {p.current_floor}
+                              <span className="ml-2 text-[11px] font-semibold text-slate-400 align-middle">/ 1000</span>
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                               Stage {sl.stage} · Level {sl.level}
                             </p>
-                            <p className="text-sm font-bold text-slate-700 dark:text-slate-300 mt-1">
+                            <p className="text-[13px] font-bold tabular-nums mt-1" style={{ color: t.color }}>
                               {(p.tower_xp ?? 0).toLocaleString()} XP
                             </p>
                           </div>
                         </div>
-                        {/* Stage completion meter */}
-                        <div className="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{ width: `${stagePct}%`, backgroundColor: t.color }}
-                          />
+                        {/* Stage completion meter — thinner, more editorial */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
+                            <span>Stage {sl.stage} progress</span>
+                            <span className="tabular-nums">{stagePct}%</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-700"
+                              style={{ width: `${stagePct}%`, backgroundColor: t.color }}
+                            />
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between text-[11px]">
+                        <div className="flex items-center justify-between">
                           <span
                             className={cn(
-                              'font-semibold rounded border px-1.5 py-0.5',
+                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
                               difficultyClasses(diff),
                             )}
                           >
-                            Next: {difficultyLabel(diff)} · {floorXpFor(p.current_floor)} XP
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: t.color }} aria-hidden />
+                            {difficultyLabel(diff)} · {floorXpFor(p.current_floor)} XP
                           </span>
-                          <ArrowRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900 dark:text-slate-200">
+                            Enter <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                          </span>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <span className="text-xs text-slate-400">Not climbed yet</span>
-                        <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+                      <div className="flex items-center justify-between pt-3 mt-auto border-t border-slate-100 dark:border-slate-800">
+                        <span className="text-xs font-medium text-slate-500">Not climbed yet — start at Floor 1</span>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-200">
+                          Begin <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                        </span>
                       </div>
                     )}
                   </CardContent>

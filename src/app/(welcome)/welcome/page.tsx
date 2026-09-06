@@ -1,1036 +1,754 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
+  Loader2,
   Sparkles,
+  BookOpen,
+  GraduationCap,
+  ExternalLink,
+  KeyRound,
+  AlertCircle,
+  ChevronRight,
   Target,
   Brain,
   Rocket,
-  Gauge,
-  Route,
   ShieldCheck,
-  Clock,
-  Flag,
+  Layers,
+  Users,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { DIMENSION_LABELS } from '@/lib/r1/dimensions';
-import { deriveDomainCardState, pickCanonicalDomainRows } from '@/lib/r1/domains/identity';
-import type { R1Answer, R1AssessmentCoverage, R1Domain, R1Me, R1Question } from '@/lib/r1/types';
+import { ApiKeyInput, GeminiExternalLink } from '@/components/ai/onboarding';
+import { CONNECT_AI_ERROR_MESSAGE, isValidApiKeyFormat } from '@/lib/ai/onboarding';
+import {
+  EDUCATION_LEVELS,
+  getFeaturedSpecializations,
+  SPECIALIZATIONS,
+  UNIVERSITY_YEARS,
+  type EducationLevelId,
+  type WelcomeQuestion,
+} from '@/lib/r1/education';
+import { OrderingExercise } from '@/components/exercises/OrderingExercise';
+import { MatchingExercise } from '@/components/exercises/MatchingExercise';
+import { InlineExerciseText } from '@/components/exercises/InlineExerciseText';
+import { detectContentDir } from '@/lib/i18n/direction';
+import { LessonMarkdown } from '@/components/lessons/LessonMarkdown';
+import { isOrderingCorrect, isMatchingCorrect } from '@/lib/exercises/types';
 
-type Step = 'intro' | 'select' | 'quiz' | 'analyzing' | 'results';
+type Step = 'booting' | 'apiKey' | 'intro' | 'profile' | 'education' | 'university' | 'generating' | 'quiz' | 'result';
 
-const ANALYSIS_STAGES = [
-  { icon: Brain, label: 'Analyzing your answers…' },
-  { icon: Target, label: 'Scoring learning dimensions…' },
-  { icon: Sparkles, label: 'Computing your Stage & Level…' },
-  { icon: Rocket, label: 'Building your learning path…' },
-];
-
-/** First answer is authoritative — the answer locks after 500ms. */
-const AUTO_ADVANCE_MS = 500;
+const GENERATING_MESSAGES = ['Preparing your assessment...', 'Generating questions...', 'Adapting to your level...'];
+const AUTO_ADVANCE_MS = 480;
 
 export default function WelcomePage() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>('intro');
-  const [domains, setDomains] = useState<R1Domain[]>([]);
-  const [loadError, setLoadError] = useState('');
-  const [domain, setDomain] = useState<R1Domain | null>(null);
-  const [questions, setQuestions] = useState<R1Question[]>([]);
-  const [attemptId, setAttemptId] = useState('');
-  const [answers, setAnswers] = useState<R1Answer[]>([]);
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [confidence, setConfidence] = useState(3);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [analysisStage, setAnalysisStage] = useState(0);
-  const [r1, setR1] = useState<R1Me | null>(null);
-  const [submitError, setSubmitError] = useState('');
-  const [freeText, setFreeText] = useState('');
-  const questionStartedAt = useRef<number>(0);
-  const freeTextRef = useRef('');
-  const advancedRef = useRef(false);
-  const [declaredStage, setDeclaredStage] = useState<number | null>(null);
-  const [booting, setBooting] = useState(true);
 
-  // Server-authoritative self-check: a user who already completed the Welcome
-  // Experience is never shown it again (the middleware gate covers hard
-  // navigations; this covers soft navigations like in-app links). The
-  // decision comes from /api/r1/me → profiles.r1_onboarded — never client
-  // state.
+  const [step, setStep] = useState<Step>('booting');
+  const [aiConnected, setAiConnected] = useState<boolean | null>(null);
+  const [bootError, setBootError] = useState('');
+
+  const [apiKey, setApiKey] = useState('');
+  const [validating, setValidating] = useState(false);
+  const [apiKeyError, setApiKeyError] = useState('');
+  const [apiKeyValid, setApiKeyValid] = useState(false);
+
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [profileError, setProfileError] = useState('');
+
+  const [educationLevel, setEducationLevel] = useState<EducationLevelId | null>(null);
+  const [specialization, setSpecialization] = useState<string | null>(null);
+  const [academicYear, setAcademicYear] = useState<string | null>(null);
+  const [showAllSpecs, setShowAllSpecs] = useState(false);
+
+  const [questions, setQuestions] = useState<WelcomeQuestion[]>([]);
+  const [genError, setGenError] = useState('');
+  const [genStage, setGenStage] = useState(0);
+  // P1-04: provenance of the generated assessment
+  const [assessmentSource, setAssessmentSource] = useState<'gemini' | 'fallback' | null>(null);
+  const [insufficientEvidence, setInsufficientEvidence] = useState(false);
+  const [assessmentWarning, setAssessmentWarning] = useState('');
+
+  const [qIndex, setQIndex] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [orderingValue, setOrderingValue] = useState<string[] | null>(null);
+  const [matchingValue, setMatchingValue] = useState<{ leftId: string; rightId: string }[] | null>(null);
+  const [feedback, setFeedback] = useState<{ correct: boolean; explanation: string } | null>(null);
+  const [answers, setAnswers] = useState<{ questionId: string; selected: any; correct: boolean; subject: string }[]>([]);
+  const advancedRef = useRef(false);
+  const [quizTime, setQuizTime] = useState(0);
+
+  const [result, setResult] = useState<{
+    total: number;
+    correct: number;
+    pct: number;
+    breakdown: { subject: string; total: number; correct: number; pct: number }[];
+    strongSubjects: string[];
+    weakSubjects: string[];
+    recommendation: string;
+  } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/r1/me')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data) => {
+    (async () => {
+      try {
+        const [meRes, aiRes] = await Promise.all([
+          fetch('/api/r1/me').then((r) => r.json().catch(() => ({}))),
+          fetch('/api/ai/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ check: true }) }).then((r) => r.json().catch(() => ({}))),
+        ]);
         if (cancelled) return;
-        if (data.configured === false) {
-          setBooting(false);
-          return;
-        }
-        if (data?.r1?.onboarded === true) {
+        if (meRes?.r1?.onboarded === true || meRes?.onboarded === true) {
           router.replace('/dashboard');
           return;
         }
-        setBooting(false);
-      })
-      .catch(() => {
-        if (!cancelled) setBooting(false);
-      });
+        const connected = aiRes?.connected === true;
+        setAiConnected(connected);
+        if (!connected) setStep('apiKey');
+        else setStep('intro');
+      } catch {
+        if (!cancelled) {
+          setBootError('Unable to load your welcome state. Please refresh.');
+          setAiConnected(false);
+          setStep('apiKey');
+        }
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, [router]);
 
-  // Persist the self-declared starting stage (intent, never authority — the
-  // diagnostic decides the academic placement). Fire-and-forget: a failed
-  // save must not block the welcome flow.
-  const chooseDeclaredStage = (stage: number | null) => {
-    setDeclaredStage(stage);
-    void fetch('/api/r1/declared-stage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stage }),
-    }).catch(() => {});
-  };
-
-  useEffect(() => {
-    fetch('/api/r1/domains')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data) => {
-        // ONE canonical slug → ONE card. The server already dedupes; this is
-        // the client-side safety net so stale/duplicate data can never render
-        // the same domain twice (e.g. once ready and once coming-soon).
-        const domains = pickCanonicalDomainRows(data.domains ?? []);
-        if (domains.length) setDomains(domains);
-        else setLoadError('No R1 domains available yet.');
-      })
-      .catch((e) => setLoadError(e.message || 'Failed to load domains.'));
-  }, []);
-
-  // Deterministic "analyzing" sequence — a pure timed UI, no LLM involved.
-  useEffect(() => {
-    if (step !== 'analyzing') return;
-    setAnalysisStage(0);
-    const timer = setInterval(() => {
-      setAnalysisStage((s) => {
-        if (s >= ANALYSIS_STAGES.length - 1) {
-          clearInterval(timer);
-          return s;
-        }
-        return s + 1;
-      });
-    }, 750);
-    return () => clearInterval(timer);
-  }, [step]);
-
-  // Once the analysis completes, load the persisted R1 snapshot.
-  useEffect(() => {
-    if (step !== 'analyzing') return;
-    const t = setTimeout(() => {
-      fetch('/api/r1/me')
-        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-        .then((data) => {
-          if (data.configured === false) {
-            setSubmitError('The R1 diagnostic is not configured yet. Ask your administrator to apply the R1 migration.');
-            setStep('select');
-            return;
-          }
-          setR1(data.r1);
-          setStep('results');
-        })
-        .catch(() => {
-          setSubmitError('Could not load your results. Please try again.');
-          setStep('select');
-        });
-    }, ANALYSIS_STAGES.length * 750 + 300);
-    return () => clearTimeout(t);
-  }, [step]);
-
-  const startAssessment = async (d: R1Domain) => {
-    setLoadError('');
-    setDomain(d);
-    setIndex(0);
-    setAnswers([]);
-    setConfidence(3);
-    setSubmitting(true);
+  const handleValidateKey = useCallback(async () => {
+    setValidating(true);
+    setApiKeyError('');
+    setApiKeyValid(false);
     try {
-      const res = await fetch('/api/r1/assessment', {
+      const res = await fetch('/api/ai/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: apiKey.trim() }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.connected) {
+        setApiKeyValid(true);
+        setAiConnected(true);
+        setTimeout(() => setStep('intro'), 700);
+      } else {
+        if (res.status === 401) setApiKeyError('Invalid API key. Please check your key and try again.');
+        else if (res.status === 429) setApiKeyError('Rate limit exceeded. Please wait a moment and try again.');
+        else setApiKeyError(CONNECT_AI_ERROR_MESSAGE);
+      }
+    } catch {
+      setApiKeyError(CONNECT_AI_ERROR_MESSAGE);
+    } finally {
+      setValidating(false);
+    }
+  }, [apiKey]);
+
+  const canContinueProfile = firstName.trim().length >= 1 && lastName.trim().length >= 1;
+  const requiresUni = educationLevel === 'university' || educationLevel === 'other';
+  const canGenerate = educationLevel !== null && (!requiresUni || (specialization && academicYear));
+
+  useEffect(() => {
+    if (step !== 'generating') return;
+    setGenStage(0);
+    const t = setInterval(() => setGenStage((s) => (s + 1) % GENERATING_MESSAGES.length), 900);
+    return () => clearInterval(t);
+  }, [step]);
+
+  const generate = useCallback(async () => {
+    if (!educationLevel) return;
+    setGenError('');
+    setStep('generating');
+    try {
+      const res = await fetch('/api/r1/welcome/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain_id: d.id }),
+        body: JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim(), educationLevel, specialization: specialization ?? null, academicYear: academicYear ?? null }),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || 'Failed to start the diagnostic.');
-      }
-      const data = await res.json();
-      setAttemptId(data.attempt.id);
-      // Fully-answered attempt that never finalized (a previous submit lost
-      // its response, or a refresh resumed after all answers were stored):
-      // there is nothing left to answer — a finalize-only submit completes it.
-      if (Array.isArray(data.questions) && data.questions.length === 0) {
-        void submitAssessment([], data.attempt.id);
-        return;
-      }
-      setQuestions(data.questions);
-      setStep('quiz');
-      questionStartedAt.current = Date.now();
-      setElapsedSec(0);
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Failed to start the diagnostic.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const q = questions[index];
-  const isLast = index >= questions.length - 1;
-
-  // Per-question timer (auto-starts when the question renders).
-  useEffect(() => {
-    if (step !== 'quiz' || !q) return;
-    questionStartedAt.current = Date.now();
-    setElapsedSec(0);
-    setFreeText('');
-    freeTextRef.current = '';
-    const timer = setInterval(() => {
-      setElapsedSec(Math.floor((Date.now() - questionStartedAt.current) / 1000));
-    }, 250);
-    return () => clearInterval(timer);
-  }, [step, index, q]);
-
-  // First answer is authoritative: pick → lock → auto-advance after 500ms.
-  // Free-text (IMPOSSIBLE) items lock on first submission of the textarea.
-  const pickOption = (i: number) => {
-    if (!q || selected !== null || advancedRef.current) return;
-    setSelected(i);
-  };
-
-  const submitFreeText = () => {
-    if (!q || q.question_type !== 'free_text' || selected !== null || advancedRef.current) return;
-    const text = freeText.trim();
-    if (!text) return;
-    setSelected(0);
-  };
-
-  useEffect(() => {
-    if (selected === null || step !== 'quiz' || advancedRef.current) return;
-    advancedRef.current = true;
-    const timer = setTimeout(() => {
-      const elapsed = Math.min(Date.now() - questionStartedAt.current, 3600_000);
-      const answer =
-        q.question_type === 'free_text' ? freeTextRef.current : (selected as number);
-      const entry: R1Answer = {
-        question_id: q.id,
-        answer,
-        response_time_ms: elapsed,
-        attempts_count: 1,
-        confidence,
-      };
-      setAnswers((prev) => [...prev, entry]);
-      if (isLast) {
-        submitAssessment([...answers, entry]);
-        return;
-      }
-      setIndex((i) => i + 1);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to generate assessment');
+      const qs: WelcomeQuestion[] = data.questions ?? [];
+      // P1-04: capture provenance — fallback is insufficient_evidence
+      const src = data.source === 'fallback' ? 'fallback' : data.source === 'gemini' ? 'gemini' : null;
+      const insufficient = data.insufficient_evidence === true || src === 'fallback';
+      const warn = typeof data.warning === 'string' ? data.warning : '';
+      setAssessmentSource(src);
+      setInsufficientEvidence(insufficient);
+      setAssessmentWarning(warn);
+      if (!Array.isArray(qs) || qs.length === 0) throw new Error('No questions were generated. Please try again.');
+      // light validation for each type
+      const valid = qs.filter((q: any) => {
+        if (!q || typeof q.prompt !== 'string' || typeof q.subject !== 'string') return false;
+        if (q.question_type === 'ordering') return Array.isArray(q.items) && Array.isArray(q.correct_order) && q.items.length >= 3;
+        if (q.question_type === 'matching') return Array.isArray(q.left_items) && Array.isArray(q.right_items) && Array.isArray(q.correct_pairs);
+        return Array.isArray(q.options) && q.options.length === 4 && typeof q.correct_answer === 'number';
+      });
+      if (valid.length === 0) throw new Error('Generated assessment was malformed. Please try again.');
+      setQuestions(valid as WelcomeQuestion[]);
+      setQIndex(0);
       setSelected(null);
-      setConfidence(3);
+      setOrderingValue(null);
+      setMatchingValue(null);
+      setFeedback(null);
+      setAnswers([]);
       advancedRef.current = false;
+      setStep('quiz');
+      setQuizTime(0);
+    } catch (e: any) {
+      setGenError(e?.message || 'Failed to generate assessment. Please try again.');
+      setStep(requiresUni ? 'university' : 'education');
+    }
+  }, [firstName, lastName, educationLevel, specialization, academicYear, requiresUni]);
+
+  useEffect(() => {
+    if (step !== 'quiz') return;
+    const t = setInterval(() => setQuizTime((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [step]);
+
+  const q = questions[qIndex] as WelcomeQuestion | undefined;
+  const isLast = qIndex >= questions.length - 1;
+
+  // init ordering/matching values when question changes
+  useEffect(() => {
+    if (!q) return;
+    if (q.question_type === 'ordering') {
+      const ord = q as any;
+      setOrderingValue(ord.items.map((i: any) => i.id));
+      setMatchingValue(null);
+      setSelected(null);
+    } else if (q.question_type === 'matching') {
+      setMatchingValue([]);
+      setOrderingValue(null);
+      setSelected(null);
+    } else {
+      setOrderingValue(null);
+      setMatchingValue(null);
+    }
+    setFeedback(null);
+    advancedRef.current = false;
+  }, [qIndex, q]);
+
+  const pickOption = (idx: number) => {
+    if (!q || selected !== null || advancedRef.current) return;
+    if (q.question_type !== 'multiple_choice' && q.question_type !== 'passage') return;
+    setSelected(idx);
+  };
+
+  const commitAnswer = (selectedVal: any, correct: boolean) => {
+    if (!q || advancedRef.current) return;
+    advancedRef.current = true;
+    const entry = { questionId: q.id, selected: selectedVal, correct, subject: q.subject };
+    const nextAnswers = [...answers, entry];
+    setAnswers(nextAnswers);
+    if (isLast) {
+      const total = nextAnswers.length;
+      const correctCount = nextAnswers.filter((a) => a.correct).length;
+      const pct = Math.round((correctCount / total) * 100);
+      const bySubject = new Map<string, { total: number; correct: number }>();
+      for (const a of nextAnswers) {
+        const e = bySubject.get(a.subject) ?? { total: 0, correct: 0 };
+        e.total += 1;
+        if (a.correct) e.correct += 1;
+        bySubject.set(a.subject, e);
+      }
+      const breakdown = [...bySubject.entries()].map(([subject, v]) => ({ subject, total: v.total, correct: v.correct, pct: Math.round((v.correct / v.total) * 100) })).sort((a, b) => b.pct - a.pct);
+      const strongSubjects = breakdown.filter((s) => s.pct >= 70).map((s) => s.subject);
+      const weakSubjects = breakdown.filter((s) => s.pct < 50).map((s) => s.subject);
+      let recommendation = '';
+      if (pct >= 80) recommendation = `Strong performance (${pct}%). You're ready for accelerated material in ${strongSubjects.slice(0, 2).join(' and ') || 'your strong areas'}.`;
+      else if (pct >= 55) recommendation = `Solid foundation (${pct}%). We'll focus first on ${weakSubjects.slice(0, 2).join(' and ') || 'review areas'} to consolidate.`;
+      else recommendation = `Foundational snapshot (${pct}%). R1 will start with core concepts in ${weakSubjects.slice(0, 2).join(' and ') || 'key subjects'} and build progressively.`;
+      setResult({ total, correct: correctCount, pct, breakdown, strongSubjects, weakSubjects, recommendation });
+      setStep('result');
+      advancedRef.current = false;
+      return;
+    }
+    setTimeout(() => {
+      setQIndex((i) => i + 1);
+      setSelected(null);
+      setFeedback(null);
+      advancedRef.current = false;
+    }, 320);
+  };
+
+  // MC auto-advance
+  useEffect(() => {
+    if (selected === null || step !== 'quiz' || advancedRef.current || !q) return;
+    if (q.question_type !== 'multiple_choice' && q.question_type !== 'passage') return;
+    const timer = setTimeout(() => {
+      const correct = selected === (q as any).correct_answer;
+      commitAnswer(selected, correct);
     }, AUTO_ADVANCE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, step, index, isLast]);
+  }, [selected, step, q, isLast, answers]);
 
-  // Spec §3.8-3.11: a question that times out is a FINAL answer. The client
-  // countdown auto-submits with timed_out:true — the server forces the item to
-  // its full time budget and marks it incorrect (the learner can never
-  // manufacture a correct answer from a timeout).
-  useEffect(() => {
-    if (step !== 'quiz' || !q || selected !== null || advancedRef.current) return;
-    const limitMs = (q.scoring_metadata?.time_limit_seconds ?? 0) * 1000;
-    if (limitMs <= 0) return;
-    const timer = setTimeout(() => {
-      if (advancedRef.current) return;
-      advancedRef.current = true;
-      const entry: R1Answer = {
-        question_id: q.id,
-        answer: null,
-        response_time_ms: limitMs,
-        attempts_count: 1,
-        confidence,
-        timed_out: true,
-      };
-      setAnswers((prev) => [...prev, entry]);
-      if (isLast) {
-        submitAssessment([...answers, entry]);
-        return;
-      }
-      setIndex((i) => i + 1);
-      setSelected(null);
-      setConfidence(3);
-      advancedRef.current = false;
-    }, limitMs);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, index, q, selected, isLast]);
+  const handleOrderingSubmit = () => {
+    if (!q || q.question_type !== 'ordering' || !orderingValue || advancedRef.current) return;
+    const expected = (q as any).correct_order as string[];
+    const correct = isOrderingCorrect(orderingValue, expected);
+    setFeedback({ correct, explanation: q.explanation });
+    setTimeout(() => commitAnswer(orderingValue, correct), 900);
+  };
 
-  const submitAssessment = async (all: R1Answer[], attemptOverride?: string) => {
-    setSubmitting(true);
-    setSubmitError('');
+  const handleMatchingSubmit = () => {
+    if (!q || q.question_type !== 'matching' || !matchingValue || advancedRef.current) return;
+    const expected = (q as any).correct_pairs as { leftId: string; rightId: string }[];
+    const correct = isMatchingCorrect(matchingValue, expected);
+    setFeedback({ correct, explanation: q.explanation });
+    setTimeout(() => commitAnswer(matchingValue, correct), 900);
+  };
+
+  const finish = useCallback(async () => {
+    if (!result || !educationLevel) return;
+    setSaving(true);
+    setSaveError('');
     try {
-      const res = await fetch('/api/r1/assessment/submit', {
+      const res = await fetch('/api/r1/welcome/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attempt_id: attemptOverride ?? attemptId, answers: all }),
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          educationLevel,
+          specialization: specialization ?? null,
+          academicYear: academicYear ?? null,
+          questions,
+          answers,
+          source: assessmentSource ?? undefined,
+          insufficient_evidence: insufficientEvidence,
+          reason: assessmentSource === 'fallback' ? 'offline_fallback' : undefined,
+        }),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || 'Failed to submit the diagnostic.');
-      }
-      setStep('analyzing');
-    } catch (e) {
-      // Recoverable: the answers stay persisted (or stay in state), so the
-      // user can re-pick the same subject to resume — the server resumes the
-      // same attempt instead of starting a new one.
-      setSubmitError(e instanceof Error ? e.message : 'Failed to submit the diagnostic.');
-      setSubmitting(false);
-      setStep('select');
-      setDomain(null);
-      setQuestions([]);
-      setAnswers([]);
-      setSelected(null);
-      setIndex(0);
-      advancedRef.current = false;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to save. Please try again.');
+      router.push('/dashboard');
+      router.refresh();
+    } catch (e: any) {
+      setSaveError(e?.message || 'Failed to save your result. Please retry.');
+    } finally {
+      setSaving(false);
     }
-  };
+  }, [result, educationLevel, firstName, lastName, specialization, academicYear, questions, answers, router]);
 
-  const finish = () => {
-    router.push('/dashboard');
-    router.refresh();
-  };
+  const progressPct = (() => {
+    if (step === 'apiKey') return 5;
+    if (step === 'intro') return 15;
+    if (step === 'profile') return 30;
+    if (step === 'education') return 50;
+    if (step === 'university') return 65;
+    if (step === 'generating') return 78;
+    if (step === 'quiz') return 78 + Math.round(((qIndex + (selected !== null || feedback ? 1 : 0)) / Math.max(1, questions.length)) * 12);
+    if (step === 'result') return 100;
+    return 0;
+  })();
 
-  const dims = r1?.profile ?? null;
-  const diagnostics = r1?.profile_detail ?? null;
-  const dimensionRows =
-    diagnostics?.scoring.dimensions.map((d) => ({
-      label: DIMENSION_LABELS[d.dimension] ?? d.dimension,
-      score: d.score,
-      confidence: d.confidence,
-      status: d.status,
-    })) ??
-    Object.entries(dims ?? {})
-      .map(([d, v]) => ({
-        label: DIMENSION_LABELS[d as keyof typeof DIMENSION_LABELS] ?? d,
-        score: v as number,
-        confidence: 0,
-        status: 'measured' as const,
-      }))
-      .filter((row) => row.score != null);
-
-  if (booting) {
+  if (step === 'booting') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-        <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          <span className="text-sm font-medium">Preparing your welcome experience…</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-      {/* Top bar */}
-      <header className="flex items-center justify-between px-6 py-4 max-w-3xl mx-auto w-full">
-        <div className="flex items-center gap-2 font-bold text-lg text-slate-900 dark:text-slate-100">
-          <span className="text-primary">R1</span> University
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-black text-white dark:bg-white dark:text-slate-900">R1</div>
+            <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">R1 University</span>
+          </div>
+          <Badge variant="secondary" className="hidden sm:inline-flex text-[11px]">Welcome Experience</Badge>
         </div>
-        {step !== 'select' && step !== 'intro' && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStep('select');
-              setDomain(null);
-              setSubmitError('');
-            }}
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" /> Exit
-          </Button>
-        )}
+        <div className="h-1 w-full bg-slate-100 dark:bg-slate-800">
+          <div className="h-1 bg-slate-900 dark:bg-white transition-all duration-500 ease-out" style={{ width: `${progressPct}%` }} aria-hidden />
+        </div>
       </header>
 
-      <main className="flex-1 w-full max-w-3xl mx-auto px-6 pb-16">
-        {/* ── Step 0: Welcome to R1 ────────────────────────────────────────── */}
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 pb-16 pt-6 sm:pt-8">
+        {step === 'apiKey' && (
+          <Card className="overflow-hidden">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              <div className="flex items-start gap-3">
+                <span className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40 shrink-0">
+                  <KeyRound className="h-5 w-5" />
+                </span>
+                <div className="space-y-2 min-w-0">
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-800">Step 1 — Connect your AI</p>
+                  <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">Connect your Gemini API key</h1>
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">Your welcome assessment is personalized by AI. Connect your Google Gemini key first — it’s validated before the welcome begins.</p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50 space-y-3">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> How it works</p>
+                <ol className="space-y-1.5 text-sm text-slate-600 dark:text-slate-400 list-decimal list-inside ps-1">
+                  <li>Open Google AI Studio (new tab)</li>
+                  <li>Create and copy your Gemini API key</li>
+                  <li>Paste it below and test the connection</li>
+                </ol>
+                <GeminiExternalLink className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  <ExternalLink className="h-4 w-4" /> Open Google AI Studio
+                </GeminiExternalLink>
+                <p className="text-xs text-slate-500">Google AI Studio opens in a new tab. Return here after you copy the key.</p>
+              </div>
+
+              <div className="space-y-3">
+                <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"><KeyRound className="h-3.5 w-3.5" /> Gemini API Key</label>
+                <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={validating} placeholder="Paste your Gemini API key" />
+                {apiKeyError && <p className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert"><AlertCircle className="h-4 w-4 shrink-0" /> {apiKeyError}</p>}
+                {apiKeyValid && <p className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> API key valid — continuing…</p>}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Button variant="ai" size="lg" className="flex-1" onClick={handleValidateKey} disabled={validating || !isValidApiKeyFormat(apiKey) || apiKeyValid}>
+                  {validating ? <><Loader2 className="h-4 w-4 animate-spin" /> Validating…</> : apiKeyValid ? <><CheckCircle2 className="h-4 w-4" /> Validated</> : <>Test connection</>}
+                </Button>
+                {apiKeyError && <Button variant="ghost" size="lg" onClick={() => { setApiKeyError(''); setApiKeyValid(false); }} className="sm:w-auto">Retry</Button>}
+              </div>
+              <p className="text-xs text-slate-500">Your key is stored securely on R1 servers and never in your browser. Validating may take a few seconds.</p>
+              {bootError && <p className="text-xs text-red-600 dark:text-red-400">{bootError}</p>}
+            </CardContent>
+          </Card>
+        )}
+
         {step === 'intro' && (
-          <div className="pt-14 md:pt-20 text-center space-y-10">
-            <div className="space-y-4">
-              <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
-                <Sparkles className="h-3 w-3 mr-1" /> Welcome to R1 University
-              </Badge>
-              <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                Welcome to <span className="text-primary">R1</span>
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-                R1 adapts to the way <em>you</em> learn. It supports many areas of learning —
-                from Mathematics and Physics to Languages, Economics and beyond. Tell R1 what
-                you want to learn, and it will measure your learning profile and place you on
-                the right Stage and Level.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
-              <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
-                <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-                  <Gauge className="h-5 w-5" />
+          <div className="space-y-6">
+            <Card className="overflow-hidden">
+              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <CardContent className="p-6 sm:p-8 space-y-6">
+                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"><Sparkles className="h-3 w-3" /> Welcome to R1 University</div>
+                <div className="space-y-3 max-w-[60ch]">
+                  <h1 className="text-[30px] sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-[0.95]">Let’s personalize <span className="text-slate-500 dark:text-slate-400 font-bold">your learning</span></h1>
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">A short, focused assessment — tailored to your education level and interests — helps R1 place you at the right stage and build your path. One clear step at a time, calm and intentional.</p>
                 </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  A short diagnostic
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  One focused test measures 11 learning dimensions from your answers — no AI
-                  guessing your level.
-                </p>
-              </Card>
-              <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
-                <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-                  <Target className="h-5 w-5" />
-                </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  Your R1 profile
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  Focus, reasoning, learning speed and more — a living profile that adapts as
-                  you study.
-                </p>
-              </Card>
-              <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
-                <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-                  <Route className="h-5 w-5" />
-                </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  A path that starts where you are
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  R1 places you at the right Stage and Level and builds your first learning path
-                  from there.
-                </p>
-              </Card>
-            </div>
-
-            <div className="space-y-3">
-              <Button
-                className="px-10 py-6 text-base font-semibold"
-                onClick={() => setStep('select')}
-              >
-                What do you want to learn? <ArrowRight className="h-4 w-4 ml-1.5" />
-              </Button>
-              <p className="text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Deterministic R1 engine — your Stage, Level and profile are computed, never guessed.
-              </p>
-            </div>
-
-            {/* Self-declared starting stage — intent, not authority. The
-                diagnostic measures your real placement; this just tells R1
-                where YOU think you are, and the two are always shown
-                side by side. */}
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-6 text-left">
-              <div className="flex items-center gap-2 mb-1">
-                <Flag className="h-4 w-4 text-primary" />
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  Where do you want to start?
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
-                Optional — pick the Stage you believe fits you. R1 stores this as your
-                declared stage and measures your assessed stage in the diagnostic.
-                They may differ, and that&apos;s fine: your learning path follows the
-                assessment.
-              </p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                {[1, 2, 3, 4].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => chooseDeclaredStage(s)}
-                    className={cn(
-                      'px-4 py-2 rounded-xl border text-sm font-semibold transition-colors',
-                      declaredStage === s
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary/50'
-                    )}
-                  >
-                    Stage {s}
-                  </button>
-                ))}
-                {declaredStage !== null && (
-                  <button
-                    type="button"
-                    onClick={() => chooseDeclaredStage(null)}
-                    className="px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Step 1: domain selection ─────────────────────────────────────── */}
-        {step === 'select' && (
-          <div className="space-y-8 pt-8">
-            <div className="text-center space-y-3">
-              <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
-                <Sparkles className="h-3 w-3 mr-1" /> R1 Diagnostic Assessment
-              </Badge>
-              <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                Welcome. Let&apos;s find your <span className="text-primary">Stage</span>.
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
-                Pick one subject. A short deterministic diagnostic measures 11 learning dimensions and
-                places you on your R1 learning path — no AI guessing, just data.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {domains.map((d) => {
-                // Single source of truth for the card state: the operational
-                // coverage computed by the backend. A domain is either ready
-                // (real assessment starts) or coming-soon — never both.
-                const state = deriveDomainCardState(
-                  (d as R1Domain & { assessment_coverage?: R1AssessmentCoverage }).assessment_coverage
-                );
-                const available = state === 'ready';
-                return (
-                  <Card
-                    key={d.slug}
-                    className={cn(
-                      'p-6 transition-all group relative',
-                      available
-                        ? 'cursor-pointer hover:shadow-elevated hover:border-primary/50'
-                        : 'opacity-70'
-                    )}
-                    onClick={available ? () => startAssessment(d) : undefined}
-                  >
-                    <div
-                      className="h-12 w-12 rounded-2xl flex items-center justify-center text-2xl mb-4"
-                      style={{ backgroundColor: `${d.color}1a`, color: d.color }}
-                    >
-                      {d.icon}
-                    </div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100">{d.name}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-                      {d.description}
-                    </p>
-                    <div className="mt-4">
-                      {available ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary group-hover:gap-2.5 transition-all">
-                          Take the diagnostic <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      ) : (
-                        <Badge variant="secondary" className="text-[10px]">
-                          Coming soon
-                        </Badge>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-
-            {loadError && (
-              <p className="text-center text-sm text-red-500">
-                {loadError}
-                <span className="block text-xs text-slate-400 mt-1">
-                  Make sure migration 20260814000001 has been applied to your Supabase database.
-                </span>
-              </p>
-            )}
-
-            {submitError && (
-              <p className="text-center text-sm text-red-500">
-                {submitError}
-                <span className="block text-xs text-slate-400 mt-1">
-                  Pick the same subject to retry — your answers are safe and the
-                  diagnostic resumes where it left off.
-                </span>
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* ── Step 2: quiz ─────────────────────────────────────────────────── */}
-        {step === 'quiz' && q && (
-          <div className="space-y-6 pt-8">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge variant="secondary" className="text-[10px] min-w-0 max-w-full">
-                <span className="truncate">{domain?.name} • Question {index + 1} of {questions.length}</span>
-              </Badge>
-              <div className="flex items-center gap-3 min-w-0">
-                {q.scoring_metadata?.time_limit_seconds ? (
-                  <span
-                    className={`shrink-0 flex items-center gap-1 text-[11px] font-medium ${
-                      q.scoring_metadata.time_limit_seconds - elapsedSec <= 10
-                        ? 'text-red-500'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    <Clock className="h-3.5 w-3.5" />{' '}
-                    {Math.max(0, q.scoring_metadata.time_limit_seconds - elapsedSec)}s left
-                  </span>
-                ) : (
-                  <span className="shrink-0 flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-                    <Clock className="h-3.5 w-3.5" /> {elapsedSec}s
-                  </span>
-                )}
-                <div className="min-w-0 flex-1 max-w-[160px]">
-                  <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full bg-primary rounded-full transition-all duration-300"
-                      style={{ width: `${((index + (selected !== null ? 1 : 0)) / questions.length) * 100}%` }}
-                    />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><BookOpen className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">About you</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Name, education level, and (if applicable) your field and year.</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><Brain className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">AI-crafted questions</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">10 questions for your level — now up to 3 types: choose, order, and match — with 2 passages.</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><Target className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">Personal result</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Strengths, review areas, and a tailored starting point — based on your actual answers.</p>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            <div>
-              <h2 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                {q.prompt}
-              </h2>
-              <p className="text-xs text-slate-400 mt-1.5">
-                Difficulty {q.difficulty}/5 — your first answer is the one that counts.
-              </p>
-            </div>
-
-            {q.question_type === 'free_text' ? (
-              <div className="space-y-3">
-                <div>
-                  <textarea
-                    value={freeText}
-                    onChange={(e) => {
-                      setFreeText(e.target.value);
-                      freeTextRef.current = e.target.value;
-                    }}
-                    disabled={selected !== null}
-                    rows={6}
-                    maxLength={4000}
-                    placeholder="Write your answer — reasoning, design or proof. Your first submission is final."
-                    className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm leading-relaxed resize-y focus:outline-none focus:border-primary/60 disabled:opacity-60"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1.5">
-                    {q.grading_mode === 'human_review'
-                      ? 'IMPOSSIBLE tier — a teacher will review your answer against the rubric.'
-                      : 'Your answer is final — no retries.'}{' '}
-                    {freeText.length}/4000
-                  </p>
+                <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+                  <Button size="lg" className="px-8 w-full sm:w-auto" onClick={() => setStep('profile')}>Start <ArrowRight className="h-4 w-4 ml-1" /></Button>
+                  <span className="text-xs text-slate-500 flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" /> Takes about 5–8 minutes • progress is saved</span>
                 </div>
-                <Button
-                  className="w-full py-6 text-base font-semibold"
-                  disabled={selected !== null || !freeText.trim()}
-                  onClick={submitFreeText}
-                >
-                  {selected !== null ? (
-                    'Answer locked — moving on…'
-                  ) : (
-                    <>
-                      Submit answer <ArrowRight className="h-4 w-4 ml-1.5" />
-                    </>
-                  )}
-                </Button>
+              </CardContent>
+            </Card>
+            <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400"><Users className="h-3.5 w-3.5" /> Trusted by learners across disciplines — your data stays private.</div>
+          </div>
+        )}
+
+        {step === 'profile' && (
+          <Card className="overflow-hidden">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 2 of 5 • About you</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">How should we address you?</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Your name personalizes the assessment and appears on your R1 profile.</p>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {(q.options as string[]).map((opt, i) => {
-                  const picked = selected === i;
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor="firstName" className="text-xs font-semibold text-slate-700 dark:text-slate-300">First name <span className="text-red-500">*</span></label>
+                  <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="e.g. Alex" autoComplete="given-name" autoFocus className="h-11" />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="lastName" className="text-xs font-semibold text-slate-700 dark:text-slate-300">Last name <span className="text-red-500">*</span></label>
+                  <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="e.g. Rivera" autoComplete="family-name" className="h-11" />
+                </div>
+              </div>
+              {profileError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{profileError}</p>}
+              <div className="flex items-center justify-between pt-2">
+                <Button variant="ghost" onClick={() => setStep('intro')}><ArrowLeft className="h-4 w-4" /> Back</Button>
+                <Button onClick={() => { if (!canContinueProfile) { setProfileError('Please enter your first and last name.'); return; } setProfileError(''); setStep('education'); }} disabled={!canContinueProfile} className="px-6">Continue <ArrowRight className="h-4 w-4 ml-1" /></Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {step === 'education' && (
+          <Card className="overflow-hidden">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 3 of 5 • Education</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Your education level</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Pick the level that best describes you now. This shapes how R1 builds your questions — including ordering and matching exercises.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Education level">
+                {EDUCATION_LEVELS.map((lvl) => {
+                  const active = educationLevel === lvl.id;
                   return (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={selected !== null}
-                      onClick={() => pickOption(i)}
-                      className={cn(
-                        'text-left px-5 py-4 rounded-2xl border-2 font-medium text-sm transition-all',
-                        'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-primary/60',
-                        picked &&
-                          'border-primary bg-primary/5 text-slate-900 dark:text-slate-100',
-                        selected !== null && !picked && 'opacity-60'
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-3">
-                        <span
-                          className={cn(
-                            'h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
-                            picked
-                              ? 'bg-primary text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                          )}
-                        >
-                          {picked ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + i)}
-                        </span>
-                        {opt}
-                      </span>
+                    <button key={lvl.id} type="button" role="radio" aria-checked={active} onClick={() => { setEducationLevel(lvl.id); if (!lvl.isHigherEducation) { setSpecialization(null); setAcademicYear(null); } }} className={cn('text-left rounded-2xl border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/10', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700')}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className={cn('text-sm font-bold', active ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-slate-100')}>{lvl.label}</p>
+                          <p className={cn('mt-1 text-xs leading-relaxed', active ? 'text-white/70 dark:text-slate-600' : 'text-slate-600 dark:text-slate-400')}>{lvl.description}</p>
+                        </div>
+                        <div className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', active ? 'border-white bg-white text-slate-900 dark:border-slate-900 dark:bg-slate-900 dark:text-white' : 'border-slate-300 dark:border-slate-600')} aria-hidden>{active && <Check className="h-3 w-3" />}</div>
+                      </div>
                     </button>
                   );
                 })}
               </div>
-            )}
-
-            <div className="space-y-3">
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                How confident are you in your answer?
-              </p>
-              <div className="flex items-center gap-2">
-                {[1, 2, 3, 4, 5].map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setConfidence(c)}
-                    className={cn(
-                      'h-11 w-11 rounded-full text-sm font-bold border-2 transition-all',
-                      confidence >= c
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400'
-                    )}
-                  >
-                    {c}
-                  </button>
-                ))}
-                <span className="ml-2 text-xs text-slate-400">
-                  {confidence <= 2 ? 'Guessing' : confidence === 3 ? 'Unsure' : 'Confident'}
-                </span>
+              <div className="flex items-center justify-between pt-2">
+                <Button variant="ghost" onClick={() => setStep('profile')}><ArrowLeft className="h-4 w-4" /> Back</Button>
+                <Button onClick={() => { if (!educationLevel) return; if (requiresUni) setStep('university'); else generate(); }} disabled={!educationLevel} className="px-6">{requiresUni ? <>Continue <ChevronRight className="h-4 w-4 ml-1" /></> : <>Generate my assessment</>}</Button>
               </div>
-
-              {submitting ? (
-                <Button className="w-full py-6 text-base font-semibold" disabled>
-                  <span className="flex items-center gap-2">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Computing your R1 profile…
-                  </span>
-                </Button>
-              ) : (
-                <p className="text-center text-xs text-slate-400">
-                  {selected !== null
-                    ? isLast
-                      ? 'Locked — finalizing your diagnostic…'
-                      : 'Answer locked — moving on…'
-                    : q.question_type === 'free_text'
-                      ? 'Write your answer and submit — your first submission is final (no retries).'
-                      : 'Choose an option — your first answer is final (no retries).'}
-                </p>
-              )}
-              {submitError && (
-                <p className="text-center text-sm text-red-500">{submitError}</p>
-              )}
-            </div>
-          </div>
+              {genError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{genError}</p>}
+            </CardContent>
+          </Card>
         )}
 
-        {/* ── Step 3: deterministic analyzing screen (no LLM) ──────────────── */}
-        {step === 'analyzing' && (
-          <div className="pt-20 flex flex-col items-center text-center space-y-8">
-            <div className="relative">
-              <div className="h-24 w-24 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center">
-                <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center animate-pulse">
-                  {(() => {
-                    const Icon = ANALYSIS_STAGES[analysisStage].icon;
-                    return <Icon className="h-8 w-8 text-primary" />;
-                  })()}
-                </div>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {ANALYSIS_STAGES.map((s, i) => {
-                const Icon = s.icon;
-                return (
-                  <div
-                    key={s.label}
-                    className={cn(
-                      'flex items-center gap-2.5 text-sm transition-all duration-300',
-                      i < analysisStage
-                        ? 'text-green-500'
-                        : i === analysisStage
-                          ? 'text-slate-900 dark:text-slate-100 font-semibold'
-                          : 'text-slate-300 dark:text-slate-700'
-                    )}
-                  >
-                    {i < analysisStage ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <Icon className="h-4 w-4" />
-                    )}
-                    {s.label}
-                  </div>
-                );
-              })}
-            </div>
-            <p className="text-xs text-slate-400">
-              Deterministic R1 engine — every score is computed from your answers, not guessed.
-            </p>
-          </div>
-        )}
-
-        {/* ── Step 4: results ──────────────────────────────────────────────── */}
-        {step === 'results' && r1 && (
-          <div className="space-y-6 pt-6">
-            <div className="text-center space-y-2">
-              <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
-                <Sparkles className="h-3 w-3 mr-1" /> Your R1 Placement
-              </Badge>
-              <h1 className="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                {r1.domain?.name} — Stage {r1.placement?.stage_number} • Level{' '}
-                {r1.placement?.level_number}
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 text-sm">
-                Stage mastery {r1.placement?.mastery_pct}% — {r1.stage?.title ?? 'Your placement stage'}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="p-4 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Stage
-                </p>
-                <p className="text-3xl font-extrabold text-primary mt-1">
-                  {r1.placement?.stage_number}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  {r1.stage?.title}
-                </p>
-              </Card>
-              <Card className="p-4 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Level
-                </p>
-                <p className="text-3xl font-extrabold text-primary mt-1">
-                  {r1.placement?.level_number}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  within Stage {r1.placement?.stage_number}
-                </p>
-              </Card>
-            </div>
-
-            {declaredStage !== null && (
-              <Card className="p-4 border-dashed dark:bg-slate-900/60 dark:border-slate-700">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400 flex items-center justify-center">
-                    <Flag className="h-4 w-4" />
-                  </div>
-                  <div className="text-sm">
-                    <p className="text-slate-500 dark:text-slate-400">
-                      You chose to start at <span className="font-bold text-slate-900 dark:text-slate-100">Stage {declaredStage}</span>
-                      {' — '}R1 assessed you at{' '}
-                      <span className="font-bold text-primary">Stage {r1.placement?.stage_number}</span>.
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Your learning path follows the assessment. You can update your declared stage later in Settings.
-                    </p>
-                  </div>
-                </div>
-              </Card>
-            )}
-
-            {diagnostics?.classification && (
-              <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <Brain className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      R1 Learner Profile
-                    </p>
-                    {diagnostics.classification.status === 'classified' ? (
-                      <p className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        {diagnostics.classification.name}
-                        <span className="ml-2 text-[10px] font-semibold text-slate-400">
-                          match {Math.round(diagnostics.classification.match_score * 100)}%
-                        </span>
-                      </p>
-                    ) : (
-                      <p className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        Not enough evidence yet
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {diagnostics.classification.status === 'classified' ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5 leading-relaxed">
-                    {diagnostics.classification.profile === 'balanced_adaptive'
-                      ? 'No strong strength or weakness pattern stood out — R1 adapts your strategy to keep you balanced.'
-                      : `Determined from ${diagnostics.classification.measured_dimensions} measured dimensions — confidence ${Math.round(
-                          diagnostics.classification.confidence * 100
-                        )}%.`}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5 leading-relaxed">
-                    Your answers covered fewer than three learning dimensions, so R1 won&apos;t
-                    label you with a profile it cannot support. Your Stage and Level are still
-                    real — the profile refines itself as you study.
-                  </p>
-                )}
-                {diagnostics.classification.status === 'classified' &&
-                  diagnostics.classification.ambiguity &&
-                  diagnostics.classification.candidates.length > 1 && (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-2">
-                      {diagnostics.classification.candidates[1].name} is a close second match — R1
-                      will keep the approach flexible between them.
-                    </p>
-                  )}
-              {diagnostics.classification.candidates.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                      Candidate paths (weighted, deterministic)
-                    </p>
-                    <div className="space-y-1.5">
-                      {diagnostics.classification.candidates.slice(0, 3).map((c, i) => (
-                        <div
-                          key={c.profile}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                            <span
-                              className={cn(
-                                'h-4 w-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0',
-                                i === 0
-                                  ? 'bg-primary text-white'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                              )}
-                            >
-                              {i + 1}
-                            </span>
-                            {c.name}
-                          </span>
-                          <span className="text-slate-400 font-semibold">
-                            {Math.round(c.match_score * 100)}%
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </Card>
-            )}
-
-            <Card className="p-6 space-y-5 dark:bg-slate-900 dark:border-slate-800">
+        {step === 'university' && (
+          <Card className="overflow-hidden">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <CardContent className="p-6 sm:p-8 space-y-6">
               <div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 mb-3">
-                  Your R1 Profile
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2.5">
-                  {dimensionRows.map((row) => (
-                    <div key={row.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-600 dark:text-slate-300 font-medium">
-                          {row.label}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          {row.status === 'insufficient_evidence' ? (
-                            <Badge variant="secondary" className="text-[9px]">
-                              insufficient evidence
-                            </Badge>
-                          ) : (
-                            <span className="text-slate-400 font-semibold">
-                              {row.score}
-                              <span className="text-[9px] text-slate-400/70 ml-0.5">
-                                • {Math.round(row.confidence * 100)}% conf
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={cn(
-                            'h-full rounded-full',
-                            row.status === 'insufficient_evidence'
-                              ? 'bg-slate-300 dark:bg-slate-700'
-                              : 'bg-primary'
-                          )}
-                          style={{
-                            width:
-                              row.status === 'insufficient_evidence'
-                                ? '8%'
-                                : `${row.score}%`,
-                          }}
-                        />
-                      </div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 4 of 5 • Studies</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Your studies</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Choose your specialization and year so the assessment reflects your field and stage.</p>
+              </div>
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Specialization / Branch</p>
+                {!showAllSpecs ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Specialization">
+                      {getFeaturedSpecializations().map((spec) => {
+                        const active = specialization === spec.slug;
+                        return (
+                          <button key={spec.slug} type="button" role="radio" aria-checked={active} onClick={() => setSpecialization(spec.slug)} className={cn('text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition-colors', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700')}>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm" style={{ backgroundColor: active ? 'rgba(255,255,255,0.15)' : `${spec.color}18`, color: active ? 'white' : spec.color }} aria-hidden>{spec.icon}</span>
+                            <span className="min-w-0 flex-1"><span className={cn('block text-sm font-semibold leading-tight', active ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-slate-100')}>{spec.name}</span><span className={cn('block text-[11px] truncate', active ? 'text-white/70 dark:text-slate-600' : 'text-slate-500')}>{spec.category}</span></span>
+                            {active && <CheckCircle2 className="ml-auto h-4 w-4 shrink-0" />}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-                {dimensionRows.length === 0 && (
-                  <p className="text-xs text-slate-400">
-                    No measured dimensions yet — they appear as you complete lessons.
-                  </p>
+                    <button type="button" onClick={() => setShowAllSpecs(true)} className="text-xs font-medium text-slate-900 dark:text-white hover:underline underline-offset-4">Show all specializations ({SPECIALIZATIONS.length} total) — browse all</button>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-auto pr-1 border rounded-xl p-2 bg-slate-50 dark:bg-slate-900/50 dark:border-slate-800">
+                      {SPECIALIZATIONS.map((s) => (
+                        <button key={s.slug} type="button" onClick={() => setSpecialization(s.slug)} className={cn('text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-white dark:hover:bg-slate-800 border', specialization === s.slug ? 'bg-white dark:bg-slate-800 border-slate-900 font-medium text-slate-900 dark:text-white' : 'bg-transparent border-transparent text-slate-700 dark:text-slate-300')}>
+                          <span className="flex h-6 w-6 items-center justify-center rounded text-xs" style={{ backgroundColor: `${s.color}14`, color: s.color }}>{s.icon}</span><span className="flex-1 truncate">{s.name}</span><span className="text-[10px] text-slate-500">{s.category}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => setShowAllSpecs(false)} className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:underline">Show less</button>
+                  </div>
                 )}
               </div>
-
-              {r1.strategy.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 mb-3">
-                    Your Learning Strategy
-                  </h3>
-                  <ul className="space-y-2">
-                    {r1.strategy.map((s) => (
-                      <li
-                        key={s.code}
-                        className="flex gap-2.5 text-sm text-slate-600 dark:text-slate-300"
-                      >
-                        <Target className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                        <span>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {s.label}:
-                          </span>{' '}
-                          {s.description}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Academic year / Stage</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Academic year">
+                  {UNIVERSITY_YEARS.map((y) => {
+                    const active = academicYear === y.id;
+                    return (
+                      <button key={y.id} type="button" role="radio" aria-checked={active} onClick={() => setAcademicYear(y.id)} className={cn('rounded-full px-4 py-2 text-sm font-medium border transition-colors', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300')}>{y.label}</button>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                <Button variant="ghost" onClick={() => setStep('education')}><ArrowLeft className="h-4 w-4" /> Back</Button>
+                <Button onClick={generate} disabled={!canGenerate} className="px-6">Generate my assessment <Sparkles className="h-4 w-4 ml-1" /></Button>
+              </div>
+              {genError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{genError}</p>}
+            </CardContent>
+          </Card>
+        )}
 
-              {r1.path.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 mb-3">
-                    Your Personalized Path
-                  </h3>
-                  <ol className="space-y-1.5">
-                    {r1.path
-                      .filter((p) => p.status !== 'mastered')
-                      .slice(0, 6)
-                      .map((p, i) => (
-                        <li
-                          key={p.skill_code}
-                          className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-slate-300"
-                        >
-                          <span className="h-5 w-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center shrink-0">
-                            {i + 1}
-                          </span>
-                          {p.name}
-                          <span className="text-[10px] text-slate-400 ml-auto">
-                            Stage {p.stage_number} • Level {p.level_number}
-                          </span>
-                        </li>
-                      ))}
-                  </ol>
+        {step === 'generating' && (
+          <Card className="overflow-hidden text-center">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <CardContent className="p-8 sm:p-12 space-y-6">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900"><Loader2 className="h-7 w-7 animate-spin" aria-hidden /></div>
+              <div className="space-y-2">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{GENERATING_MESSAGES[genStage]}</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400">For {firstName} — {EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.label}{specialization ? ` • ${specialization}` : ''} — 10 questions, now with choose, order & match.</p>
+              </div>
+              <div className="mx-auto h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full w-1/3 rounded-full bg-slate-900 dark:bg-white animate-preparing" aria-hidden /></div>
+              <p className="text-xs text-slate-500">Using your validated Gemini key. Your quiz is almost ready.</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {step === 'quiz' && q && (
+          <div className="space-y-4">
+            {insufficientEvidence && assessmentWarning && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3 dark:border-amber-900/40 dark:bg-amber-950/30" role="alert">
+                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Offline general placement — not a diagnostic</p>
+                  <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">{assessmentWarning}</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={() => setStep(requiresUni ? 'university' : 'education')}><KeyRound className="h-3 w-3" /> Reconnect AI & regenerate</Button>
+                    <span className="text-[11px] text-amber-600 dark:text-amber-500 self-center">Your answers will still be saved, but not as high-confidence evidence.</span>
+                  </div>
                 </div>
-              )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge variant="secondary" className="text-[11px] font-medium"><span className="truncate">{q.subject} {q.topic ? `• ${q.topic}` : ''} • Question {qIndex + 1} of {questions.length} • {q.question_type === 'ordering' ? 'Order' : q.question_type === 'matching' ? 'Match' : 'Choose'}</span></Badge>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-500 dark:text-slate-400">{quizTime}s</span>
+                <div className="h-1.5 w-24 sm:w-32 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={Math.round(((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Quiz progress"><div className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-300" style={{ width: `${((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100}%` }} /></div>
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">{qIndex + 1} / {questions.length}</span>
+              </div>
+            </div>
+
+            <Card className="overflow-hidden">
+              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <CardContent className="p-6 sm:p-7 space-y-5">
+                <div className="space-y-3">
+                  <div dir={detectContentDir(q.prompt)} className="space-y-1">
+                    <h2 className="text-lg sm:text-xl font-bold leading-snug text-slate-900 dark:text-slate-100 break-words"><InlineExerciseText text={q.prompt} /></h2>
+                    <p className="text-xs text-slate-500">Difficulty {q.difficulty}/5 • {q.subject} {q.question_type !== 'multiple_choice' && q.question_type !== 'passage' ? `• ${q.question_type}` : ''}</p>
+                  </div>
+
+                  {q.question_type === 'passage' && (q as any).passage && (
+                    <div dir={detectContentDir((q as any).passage)} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Read the passage</p>
+                      <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 break-words"><LessonMarkdown content={(q as any).passage} /></div>
+                    </div>
+                  )}
+
+                  {(q.question_type === 'multiple_choice' || q.question_type === 'passage') && (
+                    <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Answer choices">
+                      {(q as any).options.map((opt: string, i: number) => {
+                        const picked = selected === i;
+                        const letter = String.fromCharCode(65 + i);
+                        const optDir = detectContentDir(opt);
+                        return (
+                          <button key={i} type="button" role="radio" aria-checked={picked} disabled={selected !== null || !!feedback} onClick={() => pickOption(i)} className={cn('text-left px-4 py-3.5 rounded-xl border-2 font-medium text-sm transition-all', picked ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700', selected !== null && !picked && 'opacity-60')}>
+                            <span className="flex items-center gap-3"><span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', picked ? 'bg-white text-slate-900 dark:bg-slate-900 dark:text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400')} aria-hidden>{picked ? <Check className="h-4 w-4" /> : letter}</span><span dir={optDir} className="flex-1 break-words"><InlineExerciseText text={opt} /></span></span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {q.question_type === 'ordering' && (
+                    <div className="space-y-4">
+                      <OrderingExercise items={(q as any).items} correctOrder={(q as any).correct_order} value={orderingValue ?? undefined} onChange={setOrderingValue} disabled={!!feedback} showFeedback={!!feedback} />
+                      {!feedback ? (
+                        <Button onClick={handleOrderingSubmit} disabled={!orderingValue || orderingValue.length === 0} className="w-full sm:w-auto">Submit order <ArrowRight className="h-4 w-4 ml-1" /></Button>
+                      ) : (
+                        <div className={cn('rounded-xl border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-300')}>
+                          {feedback.correct ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />}
+                          <div><p className="font-semibold">{feedback.correct ? 'Correct!' : 'Not quite.'}</p><div className="mt-1 text-xs leading-relaxed break-words"><LessonMarkdown content={feedback.explanation} /></div></div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {q.question_type === 'matching' && (
+                    <div className="space-y-4">
+                      <MatchingExercise leftItems={(q as any).left_items} rightItems={(q as any).right_items} correctPairs={(q as any).correct_pairs} value={matchingValue ?? undefined} onChange={setMatchingValue} disabled={!!feedback} showFeedback={!!feedback} />
+                      {!feedback ? (
+                        <Button onClick={handleMatchingSubmit} disabled={!matchingValue || matchingValue.length !== (q as any).left_items.length} className="w-full sm:w-auto">Submit pairs <ArrowRight className="h-4 w-4 ml-1" /></Button>
+                      ) : (
+                        <div className={cn('rounded-xl border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-300')}>
+                          {feedback.correct ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />}
+                          <div><p className="font-semibold">{feedback.correct ? 'Correct!' : 'Not quite.'}</p><div className="mt-1 text-xs leading-relaxed break-words"><LessonMarkdown content={feedback.explanation} /></div></div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* MC hint */}
+                  {(q.question_type === 'multiple_choice' || q.question_type === 'passage') && (
+                    <p className="text-center text-xs text-slate-500">{selected !== null ? (isLast ? 'Answer locked — computing your result…' : 'Answer locked — next question…') : 'Choose an option — your first answer is final.'}</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {step === 'result' && result && (
+          <div className="space-y-6">
+            {insufficientEvidence && assessmentWarning && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3 dark:border-amber-900/40 dark:bg-amber-950/30" role="alert">
+                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Offline placement — not a diagnostic</p>
+                  <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">{assessmentWarning}</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-500">Your result is saved but flagged as insufficient evidence. Adaptive paths will use a conservative start. Reconnect AI and regenerate to replace it.</p>
+                </div>
+              </div>
+            )}
+            <Card className="overflow-hidden text-center">
+              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <CardContent className="p-6 sm:p-8 space-y-4">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900"><CheckCircle2 className="h-7 w-7" /></div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Nice work, {firstName}!</h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400">You scored <span className="font-bold text-slate-900 dark:text-slate-100">{result.correct} / {result.total}</span> — {result.pct}%</p>
+                {insufficientEvidence && <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300">Offline • not diagnostic</Badge>}
+              </CardContent>
             </Card>
 
-            <Button className="w-full py-6 text-base font-semibold" onClick={finish}>
-              Start Learning <Rocket className="h-4 w-4 ml-1.5" />
-            </Button>
-            <p className="text-center text-[11px] text-slate-400">
-              Your Stage, Level and profile are stored and never re-guessed by the AI tutor.
-            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Score</p><p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{result.pct}%</p><p className="text-xs text-slate-500">{result.correct} of {result.total} correct</p></Card>
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strong areas</p><p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">{result.strongSubjects.slice(0, 2).join(', ') || '—'}</p><p className="text-xs text-slate-500">{result.strongSubjects.length ? 'Keep building here' : 'Emerging'}</p></Card>
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">To review</p><p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">{result.weakSubjects.slice(0, 2).join(', ') || 'All solid'}</p><p className="text-xs text-slate-500">{result.weakSubjects.length ? 'Focus for next steps' : 'Well rounded'}</p></Card>
+            </div>
+
+            <Card className="overflow-hidden">
+              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <CardContent className="p-6 space-y-4">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"><GraduationCap className="h-4 w-4 text-slate-900 dark:text-white" /> Your starting point</h3>
+                <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 break-words"><LessonMarkdown content={result.recommendation} /></div>
+                {result.breakdown.length > 0 && (
+                  <div className="space-y-2.5 pt-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">By subject</p>
+                    {result.breakdown.map((b) => (
+                      <div key={b.subject} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs"><span className="font-medium text-slate-700 dark:text-slate-300 break-words">{b.subject}</span><span className="text-slate-500">{b.correct}/{b.total} • {b.pct}%</span></div>
+                        <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div className={cn('h-full rounded-full', b.pct >= 70 ? 'bg-emerald-500' : b.pct >= 50 ? 'bg-amber-500' : 'bg-slate-400')} style={{ width: `${b.pct}%` }} /></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.isHigherEducation && specialization && (
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-sm">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">Specialized path: {specialization}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{academicYear ? `Year: ${UNIVERSITY_YEARS.find((y) => y.id === academicYear)?.label ?? academicYear}. ` : ''}R1 will adapt lessons in {specialization} to your stage and fill foundational gaps first.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {saveError && <p className="text-center text-sm text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
+            <Button className="w-full py-6 text-base font-semibold" onClick={finish} disabled={saving}>{saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <>Continue to R1 University <Rocket className="h-4 w-4 ml-1.5" /></>}</Button>
+            <p className="text-center text-xs text-slate-500">Saving your profile and assessment so R1 can personalize your path.</p>
           </div>
         )}
       </main>

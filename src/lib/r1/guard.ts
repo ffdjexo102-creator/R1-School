@@ -44,7 +44,6 @@ export const WELCOME_GATED_PREFIXES = [
   '/chat',
   '/ai-tutor',
   '/community',
-  '/work',
   '/profile',
   '/settings',
   '/gamification',
@@ -84,6 +83,19 @@ export function shouldRedirectCompletedAwayFromWelcome(
   onboarded: boolean | null
 ): boolean {
   return isWelcomeExperiencePath(pathname) && onboarded === true;
+}
+
+/**
+ * Welcome requires a validated Gemini API key before the assessment can be
+ * generated. When the user lands on /welcome without a key, they are sent
+ * to /connect-ai first (the middleware enforces this server-side; the welcome
+ * page re-checks client-side for soft navigations).
+ */
+export function shouldRedirectToConnectAi(
+  pathname: string,
+  aiConnected: boolean | null
+): boolean {
+  return isWelcomeExperiencePath(pathname) && aiConnected === false;
 }
 
 export type WelcomeGateDecision = 'loading' | 'login' | 'allowed' | 'blocked';

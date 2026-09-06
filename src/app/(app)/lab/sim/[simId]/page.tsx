@@ -10,9 +10,9 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: { params: { simId: string } }) {
   const sim = getSimulationById(params.simId);
-  if (!sim) return { title: 'Simulation not found — R1 Physics Lab' };
+  if (!sim) return { title: 'Simulation not found — R1 Simulation Library' };
   return {
-    title: `${sim.title} — R1 Physics Lab`,
+    title: `${sim.title} — R1 Simulation Library · ${sim.discipline} · PhET`,
     description: sim.description,
   };
 }

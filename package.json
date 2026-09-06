@@ -1,11 +1,13 @@
 {
   "name": "r1-school-app",
-  "version": "1.0.0",
+  "version": "0.9.3",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/r1-orchestrator.mjs dev",
+    "dev:next": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/r1-orchestrator.mjs start",
+    "start:next": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-e2e-audit.js",
@@ -14,6 +16,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",
+    "@opencode-ai/sdk": "^1.2.0",
     "@supabase/ssr": "^0.1.0",
     "@supabase/supabase-js": "^2.39.8",
     "@tanstack/react-query": "^5.28.4",
@@ -21,6 +24,7 @@
     "clsx": "^2.1.0",
     "firebase": "^10.9.0",
     "gsap": "^3.15.0",
+    "http-proxy": "^1.18.1",
     "idb": "^7.1.1",
     "katex": "^0.16.47",
     "lucide-react": "^0.359.0",
@@ -33,6 +37,7 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "tailwind-merge": "^2.2.2",
+    "ws": "^8.21.3",
     "zod": "^3.22.4"
   },
   "devDependencies": {
@@ -43,6 +48,7 @@
     "@types/react-dom": "^18.2.22",
     "autoprefixer": "^10.4.19",
     "jsdom": "^30.0.1",
+    "playwright": "^1.62.1",
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.4.3",

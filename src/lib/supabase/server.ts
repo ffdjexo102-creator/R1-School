@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 
 // Auth cookies are hardened at write time so they can never be created
@@ -59,4 +60,20 @@ export function createServerSupabaseClient() {
       },
     }
   );
+}
+
+/**
+ * Service-role client — bypasses RLS/column grants.
+ * Use ONLY server-side, scoped to the authenticated user's own row (auth.uid()).
+ * Never expose to the client bundle.
+ */
+export function createServiceSupabaseClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!serviceKey) {
+    // Fallback to anon client if service key not configured (dev); caller should handle gracefully.
+    return createServerSupabaseClient() as any;
+  }
+  // Service role does not need cookies — it has full DB access.
+  return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }

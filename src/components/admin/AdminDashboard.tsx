@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Users, Shield, Activity, CheckCircle2, FolderOpen,
   ClipboardCheck, Loader2, AlertCircle, RotateCw, GraduationCap, Star,
-  XCircle, Send, Search, PartyPopper, BookOpen, Flag, MessageSquare,
+  XCircle, Send, Search, PartyPopper, BookOpen, Flag, MessageSquare, Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import UserManagement from '@/components/admin/UserManagement';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
 import { AdminTowerConsole } from '@/components/admin/AdminTowerConsole';
 import AdminCommunityModeration from '@/components/admin/AdminCommunityModeration';
+import AdminAIProviders from '@/components/admin/AdminAIProviders';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -261,6 +262,9 @@ export default function AdminDashboard() {
             <TabsTrigger value="students">Students</TabsTrigger>
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
             <TabsTrigger value="tower">Infinite Tower</TabsTrigger>
+            <TabsTrigger value="ai-providers" className="gap-1.5">
+              <Sparkles className="h-3 w-3" /> AI Providers
+            </TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -624,6 +628,11 @@ export default function AdminDashboard() {
           {/* ── Infinite Tower console ───────────────────────────────────── */}
           <TabsContent value="tower" className="space-y-6">
             <AdminTowerConsole />
+          </TabsContent>
+
+          {/* ── AI Providers (admin-only) ────────────────────────────────── */}
+          <TabsContent value="ai-providers" className="space-y-6">
+            <AdminAIProviders />
           </TabsContent>
         </Tabs>
       )}

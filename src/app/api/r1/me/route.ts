@@ -18,9 +18,13 @@ export const runtime = 'nodejs';
 export async function GET() {
   try {
     const supabase = createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const result = await supabase.auth.getUser();
+    const err: any = (result as any).error;
+    if (err && err.name === 'AuthRetryableFetchError' && err.status === 0) {
+      console.warn('[api/r1/me] Supabase Auth endpoint temporarily unreachable — returning 503');
+      return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
+    }
+    const user = result.data.user;
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     if (!(await r1TablesAvailable())) {

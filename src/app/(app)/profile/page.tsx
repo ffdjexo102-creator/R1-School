@@ -7,7 +7,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessBeta } from '@/lib/beta/beta-access';
+import { canAccessCurriculum } from '@/lib/beta/beta-access';
 import { getProfileById } from '@/lib/supabase/social';
 import { getMyTowerProgress } from '@/lib/supabase/tower';
 import { towerStageLevel } from '@/lib/tower/xp';
@@ -49,7 +49,7 @@ function TowerProgressGrid({ userId }: { userId: string }) {
     return (
       <Card className="dark:bg-slate-900 dark:border-slate-800">
         <CardContent>
-          <div className="p-5 text-center space-y-2 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+          <div className="p-5 text-center space-y-2 rounded-md border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
             <TowerControl className="h-6 w-6 text-slate-400 mx-auto" />
             <p className="text-xs font-bold text-slate-900 dark:text-slate-100">No climbs yet</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -200,15 +200,16 @@ export default function ProfilePage() {
         </Card>
       </div>
 
-      {/* Faculty Towers (Infinite Tower progression) — beta: teachers+admins only */}
-      {canAccessBeta(user.roles ?? []) && (
+      {/* Faculty Towers (Curriculum — Admin-only Beta, under development) */}
+      {canAccessCurriculum(user.roles ?? []) && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <TowerControl className="h-5 w-5 text-primary" /> Faculty Towers
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" title="Curriculum is currently under development.">Beta</span>
             </h2>
             <Link href="/tower" className="text-xs font-semibold text-primary hover:underline">
-              Open the Infinite Tower
+              Open the Curriculum
             </Link>
           </div>
           <TowerProgressGrid userId={user.id} />
@@ -224,7 +225,7 @@ export default function ProfilePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="p-6 text-center space-y-2 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+            <div className="p-6 text-center space-y-2 rounded-md border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
               <Medal className="h-7 w-7 text-slate-400 mx-auto" />
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100">0 Achievements Unlocked</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">

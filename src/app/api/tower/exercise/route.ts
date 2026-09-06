@@ -3,8 +3,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { originGuard } from '@/lib/auth/origin';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
 import { rateLimit } from '@/lib/rate-limit';
-import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
-import { getMyGeminiKey } from '@/lib/ai/key-store';
+import { generateJson } from '@/lib/lessons/llm';
+import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { buildTowerExercisePrompt, type RecentQuestionRef } from '@/lib/tower/prompts';
 import { isTowerExerciseShape, type GeneratedTowerExercise } from '@/lib/tower/grading';
 import { builtinStarterExercise } from '@/lib/tower/fallback';
@@ -19,11 +19,15 @@ interface TowerExerciseView {
   title: string | null;
   question: string;
   options: string[] | null;
+  ordering_items?: { id: string; text: string }[] | null;
+  left_items?: { id: string; text: string }[] | null;
+  right_items?: { id: string; text: string }[] | null;
   hints: string[];
   source: 'ai' | 'builtin';
   topic?: string | null;
   learningObjective?: string | null;
   questionType?: string | null;
+  answer_type?: string | null;
 }
 
 interface TowerProgressSnapshot {
@@ -79,15 +83,24 @@ export async function POST(req: NextRequest) {
     }
 
     const tWave0 = Date.now();
-    const [welcome, planResult, storedKey] = await Promise.all([
+    const [welcome, planResult] = await Promise.all([
       resolveWelcomeCompleted(user.id, supabase),
       supabase.rpc('tower_next_exercise', { p_tower_id: towerId }),
-      process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY ? Promise.resolve('') : getMyGeminiKey(),
     ]);
     const tWave = Date.now() - tWave0;
 
     if (welcome === false) {
       return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
+    }
+
+    // Curriculum — Admin-only Beta (under development)
+    {
+      const { data: rolesData } = await supabase.rpc('get_my_roles');
+      const roles: string[] = Array.isArray(rolesData) ? rolesData.map(String) : [];
+      const isAdmin = roles.includes('admin') || roles.includes('super_admin');
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Curriculum is currently in beta — admin access only.' }, { status: 403 });
+      }
     }
 
     const { data: plan, error: planErr } = planResult;
@@ -101,11 +114,7 @@ export async function POST(req: NextRequest) {
       description: p.tower_description,
     };
 
-    const apiKey =
-      (process.env.GEMINI_API_KEY as string | undefined) ||
-      (process.env.GOOGLE_API_KEY as string | undefined) ||
-      storedKey ||
-      (body.apiKey as string | undefined);
+    const apiKey = await resolveAiKey({ clientKey: body.apiKey as string | undefined });
 
     // Generic length check — no Gemini prefix enforcement
     const hasValidKey = typeof apiKey === 'string' && apiKey.trim().length >= 15 && apiKey.trim().length <= 200;
@@ -245,18 +254,22 @@ async function generateAiExercise(
     title: prompt.title ?? null,
     question: prompt.question,
     options: prompt.options ?? null,
+    ordering_items: (prompt as any).ordering_items ?? null,
+    left_items: (prompt as any).left_items ?? null,
+    right_items: (prompt as any).right_items ?? null,
     hints: hints ?? [],
     source: 'ai',
     topic: floorPlan?.topic ?? null,
     learningObjective: floorPlan?.learningObjective ?? null,
     questionType: floorPlan?.questionType ?? null,
+    answer_type: answer_key.type ?? null,
   };
 }
 
 function enrichPrompt(
-  prompt: { title?: string; question: string; options?: string[] },
+  prompt: { title?: string; question: string; options?: string[]; ordering_items?: { id: string; text: string }[]; left_items?: { id: string; text: string }[]; right_items?: { id: string; text: string }[] },
   plan: ReturnType<typeof getFloorPlan>,
-): { title?: string; question: string; options?: string[] } & Record<string, unknown> {
+): { title?: string; question: string; options?: string[]; ordering_items?: { id: string; text: string }[]; left_items?: { id: string; text: string }[]; right_items?: { id: string; text: string }[] } & Record<string, unknown> {
   if (!plan) return prompt;
   return {
     ...prompt,
@@ -271,8 +284,8 @@ async function persistExercise(input: {
   towerId: string;
   floor: number;
   difficulty: string;
-  prompt: { title?: string; question: string; options?: string[] };
-  answerKey: { type: 'choice' | 'numeric' | 'text'; value: string };
+  prompt: { title?: string; question: string; options?: string[]; ordering_items?: { id: string; text: string }[]; left_items?: { id: string; text: string }[]; right_items?: { id: string; text: string }[] };
+  answerKey: { type: 'choice' | 'numeric' | 'text' | 'ordering' | 'matching'; value: string };
   hints: string[];
 }): Promise<string> {
   const supabase = createServerSupabaseClient();
@@ -321,7 +334,11 @@ async function builtinExercise(
     title: builtin.prompt.title ?? null,
     question: builtin.prompt.question,
     options: builtin.prompt.options ?? null,
+    ordering_items: null,
+    left_items: null,
+    right_items: null,
     hints: builtin.hints,
     source: 'builtin',
+    answer_type: builtin.answer_key.type ?? null,
   };
 }

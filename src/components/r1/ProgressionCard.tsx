@@ -111,7 +111,7 @@ export function ProgressionCard() {
       <CardContent className="space-y-4">
         {/* Academic vs declared vs XP level — explicitly distinguished. */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-center">
+          <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               <Target className="h-3 w-3 inline mr-1" /> Academic
             </p>
@@ -122,7 +122,7 @@ export function ProgressionCard() {
               Mastery {ac.mastery_pct}% — your learning path
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-center">
+          <div className="rounded-md border border-slate-200 dark:border-slate-700 p-3 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               <Flag className="h-3 w-3 inline mr-1" /> Declared
             </p>
@@ -133,7 +133,7 @@ export function ProgressionCard() {
               Where you chose to start
             </p>
           </div>
-          <div className="rounded-xl border border-amber-300/40 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 p-3 text-center">
+          <div className="rounded-md border border-amber-300/40 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 p-3 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
               <ShieldCheck className="h-3 w-3 inline mr-1" /> XP Level
             </p>
@@ -149,7 +149,7 @@ export function ProgressionCard() {
         {/* Assessment cycles */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {cycles.map((c) => (
-            <div key={c.cycle_type} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+            <div key={c.cycle_type} className="rounded-md border border-slate-200 dark:border-slate-700 p-3">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 {cycleLabel[c.cycle_type] ?? c.cycle_type}
               </p>
@@ -176,7 +176,7 @@ export function ProgressionCard() {
 
         {/* Next milestone */}
         {snap.next_milestone && (
-          <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3">
+          <div className="flex items-start gap-2.5 rounded-md bg-slate-50 dark:bg-slate-800/60 p-3">
             <Map className="h-4 w-4 text-primary mt-0.5 shrink-0" />
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               <span className="font-semibold text-slate-900 dark:text-slate-100">Next milestone:</span>{' '}

@@ -4,8 +4,8 @@ import { R1AuthService } from '../common/r1-auth-protocol';
 
 @injectable()
 export class R1AuthStatusContribution implements FrontendApplicationContribution {
-    @inject(R1AuthService) protected readonly auth: R1AuthService;
-    @inject(StatusBar) protected readonly statusBar: StatusBar;
+    @inject(R1AuthService) protected readonly auth!: R1AuthService;
+    @inject(StatusBar) protected readonly statusBar!: StatusBar;
 
     async onStart(): Promise<void> {
         const user = await this.auth.getCurrentUser().catch(() => null);

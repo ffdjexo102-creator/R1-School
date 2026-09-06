@@ -5,12 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>R1 Studio</title>
 <link rel="icon" href="/logo.png" />
-<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/loader.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs/loader.js"></script>
 <style>
-  *{box-sizing:border-box} html,body{margin:0;height:100%;background:#0b1120;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+  :root{
+    --r1-bg:#0b1120;--r1-bg2:#0f172a;--r1-bg3:#020617;--r1-border:#1e293b;--r1-text:#e2e8f0;--r1-muted:#94a3b8;--r1-dim:#64748b;--r1-accent:#2563eb;--r1-active:#1e3a5f;
+  }
+  .r1-light{
+    --r1-bg:#f8fafc;--r1-bg2:#ffffff;--r1-bg3:#f1f5f9;--r1-border:#e2e8f0;--r1-text:#0f172a;--r1-muted:#475569;--r1-dim:#94a3b8;--r1-accent:#2563eb;--r1-active:#dbeafe;
+  }
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--r1-bg);color:var(--r1-text);font-family:Inter,system-ui,sans-serif;overflow:hidden}
   #r1-app{display:flex;flex-direction:column;height:100vh}
   #r1-top{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#0f172a;border-bottom:1px solid #1e293b;font-size:12px}
   #r1-top b{letter-spacing:.04em}
@@ -118,6 +124,27 @@
 <div id="r1-palette"><input id="r1-palette-input" placeholder="Type a command or search files… (Ctrl+Shift+P, Ctrl+P)" /><div class="list" id="r1-palette-list"></div></div>
 
 <script type="module">
+(() => {
+  const params = new URLSearchParams(location.search);
+  const initialTheme = params.get('theme') || 'dark';
+  const applyTheme = (theme) => {
+    const isLight = theme === 'light';
+    document.documentElement.classList.toggle('r1-light', isLight);
+    document.documentElement.dataset.r1Theme = theme;
+    if (window.monaco && window.monaco.editor && window.monacoEditor) {
+      const monacoTheme = isLight ? 'vs' : 'vs-dark';
+      try { window.monaco.editor.setTheme(monacoTheme); } catch {}
+    }
+  };
+  applyTheme(initialTheme);
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.data && e.data.type === 'r1-theme') {
+      applyTheme(e.data.theme || 'dark');
+    }
+  });
+  window.r1SetTheme = applyTheme;
+})();
 const DB_NAME='r1-studio', DB_VERSION=1;
 async function getDb(){
   try{
@@ -127,6 +154,7 @@ async function getDb(){
 }
 let projects=[], activeProject=null, files=[], tabs=[], activePath=null, monacoEditor=null, monacoModelMap=new Map();
 let terminal=null, fitAddon=null;
+let currentTheme='dark';
 const $ = s=>document.querySelector(s);
 const explorer=$('#r1-explorer'), tabsEl=$('#r1-tabs'), breadcrumbs=$('#r1-breadcrumbs'), output=$('#r1-output');
 const statusLeft=$('#r1-status-left'), statusRight=$('#r1-status-right'), palette=$('#r1-palette'), paletteInput=$('#r1-palette-input'), paletteList=$('#r1-palette-list');
@@ -221,7 +249,7 @@ async function createStarter(){
     const tx=db.transaction(['projects','files'],'readwrite');
     await tx.objectStore('projects').put(proj);
     const starter=[
-      {path:'index.html',content:'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>R1 Studio</title><link rel="stylesheet" href="style.css"></head><body><h1>Hello from R1 Studio 👋</h1><p>Edit and publish.</p><script src="script.js"></script></body></html>'},
+      {path:'index.html',content:'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>R1 Studio</title><link rel="stylesheet" href="style.css"></head><body><h1>Hello from R1 Studio 👋</h1><p>Edit and publish.</p><script src="script.js"><\/script></body></html>'},
       {path:'style.css',content:'body{font-family:system-ui;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh}h1{color:#38bdf8}'},
       {path:'script.js',content:'console.log("R1 Studio starter"); document.body.addEventListener("click",()=>document.body.style.background="#1e293b")'}
     ];
@@ -354,16 +382,18 @@ function ensureMonaco(){
     if(window.monaco && window.monaco.editor){ resolve(); return; }
     require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs' }});
     require(['vs/editor/editor.main'], ()=>{
+      const monacoTheme = (document.documentElement.dataset.r1Theme === 'light') ? 'vs' : 'vs-dark';
       monacoEditor=monaco.editor.create(document.getElementById('r1-monaco'), {
         value:'// Open a file from the Explorer\n// R1 Studio — Eclipse Theia 1.55.0 · Monaco 0.50.0\nconsole.log("R1 Studio ready");',
         language:'plaintext',
-        theme:'vs-dark',
+        theme:monacoTheme,
         fontFamily:'JetBrains Mono, Cascadia Code, monospace',
         fontSize:13,
         minimap:{enabled:true},
         automaticLayout:true,
         scrollBeyondLastLine:false,
       });
+      window.monacoEditor = monacoEditor;
       monacoEditor.onDidChangeCursorPosition(e=>{
         statusRight.textContent='Ln '+e.position.lineNumber+', Col '+e.position.column+' · '+(monacoEditor.getModel()?.getLanguageId()||'')+' · UTF-8';
       });
@@ -519,7 +549,9 @@ replaceToggle.addEventListener('change', ()=> replaceInput.style.display=replace
 async function refreshScm(){
   try{
     const body=$('#r1-scm-body');
-    const r2=await fetch('http://localhost:3001/api/git/status').catch(()=>null);
+    const isProxied = location.pathname.startsWith('/api/studio/theia-proxy');
+    const gitPath = isProxied ? (location.pathname.replace(/\/$/, '') + '/api/git/status') : '/api/git/status';
+    const r2 = await fetch(gitPath).catch(()=>null);
     if(r2 && r2.ok){
       const j=await r2.json().catch(()=>({}));
       body.textContent=JSON.stringify(j,null,2);
@@ -617,7 +649,9 @@ function initTerminal(){
   terminal.writeln('');
   try{
     const proto=location.protocol==='https:'?'wss:':'ws:';
-    const wsUrl=proto+'//localhost:3001/terminal';
+    const isProxied = location.pathname.startsWith('/api/studio/theia-proxy');
+    const wsPath = isProxied ? '/api/studio/theia-proxy/terminal' : '/terminal';
+    const wsUrl = proto + '//' + location.host + wsPath;
     ws=new WebSocket(wsUrl);
     ws.onopen=()=>{ terminal.writeln('(connected to PTY)'); log('Terminal PTY connected'); };
     ws.onmessage=(ev)=> terminal.write(ev.data);

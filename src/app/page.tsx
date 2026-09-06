@@ -29,7 +29,7 @@ export default function LandingPage() {
             <nav className="mx-auto w-full max-w-6xl">
               <InteractiveGlass method="sheen" className={`${glassSurface} flex items-center justify-between gap-2 rounded-full px-4 py-2.5 sm:px-5`}>
                 <a href="/" className="flex items-center gap-2.5">
-                  <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-xl object-contain" />
+                  <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
                   <span className="hidden text-sm font-bold tracking-tight min-[420px]:inline">R1 University</span>
                 </a>
 

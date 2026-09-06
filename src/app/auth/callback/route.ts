@@ -6,8 +6,21 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 // Everything else (e.g. magiclink) fails closed to the login page.
 const CONSUMABLE_TYPES: EmailOtpType[] = ['recovery'];
 
+function getPublicOrigin(request: Request): string {
+  const url = new URL(request.url);
+  const host = url.host; // e.g. "0.0.0.0:3000" or "localhost:3000"
+  // Bind host (0.0.0.0 / ::) must never be exposed to the browser.
+  // Map it to localhost for the public-facing redirect origin.
+  if (host.startsWith('0.0.0.0') || host.startsWith('[::') || host === '::') {
+    const port = url.port ? `:${url.port}` : '';
+    return `${url.protocol}//localhost${port}`;
+  }
+  return url.origin;
+}
+
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = getPublicOrigin(request);
   const code = searchParams.get('code');
   // Open-redirect guard: only same-site relative paths are allowed. Anything
   // absolute, protocol-relative ('//…') or malformed falls back to /dashboard.

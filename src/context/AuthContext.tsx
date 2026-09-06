@@ -367,12 +367,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  function getPublicOrigin(): string {
+    if (typeof window === 'undefined') return 'http://localhost:3000';
+    const origin = window.location.origin;
+    if (origin.includes('0.0.0.0') || origin.includes('[::]')) {
+      try {
+        const u = new URL(origin);
+        u.hostname = 'localhost';
+        return u.origin;
+      } catch {
+        return 'http://localhost:3000';
+      }
+    }
+    return origin;
+  }
+
   // ── Google OAuth ───────────────────────────────────────────────────────────
   const signInWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${getPublicOrigin()}/auth/callback`,
         queryParams: {
           access_type: 'offline',
           prompt: 'consent',
@@ -422,7 +437,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) return invalidEmailError();
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/auth/update-password`,
+      redirectTo: `${getPublicOrigin()}/auth/callback?next=/auth/update-password`,
     });
     if (error) {
       if (isEmailRateLimitError(error.message)) {

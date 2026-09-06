@@ -240,7 +240,7 @@ export default function ConnectAiPage() {
         {/* Brand */}
         <div className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-lg object-contain" />
+          <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
           <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
             R1 University
           </span>
@@ -277,7 +277,7 @@ export default function ConnectAiPage() {
                     value={apiKey}
                     onChange={setApiKey}
                     disabled={testing}
-                    placeholder="Paste your Gemini API key (AIza...)"
+                    placeholder="Paste your Gemini API key"
                   />
                   {error && (
                     <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">

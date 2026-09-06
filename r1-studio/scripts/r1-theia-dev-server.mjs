@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.THEIA_PORT ?? process.env.PORT ?? 3001);
 const HOST = process.env.THEIA_HOST ?? '0.0.0.0';
+const DISPLAY_HOST = HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST;
 const WORKBENCH_PATH = path.join(__dirname, 'workbench.html');
 let WORKBENCH_HTML = '';
 try {
@@ -92,9 +93,9 @@ if (WebSocketServer) {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`[r1-theia-dev] R1 Studio dev server listening on http://${HOST}:${PORT} (Theia 1.55.0 dev, Monaco 0.50, xterm 5.3)`);
-  console.log(`[r1-theia-dev] Health: http://${HOST}:${PORT}/health`);
-  console.log(`[r1-theia-dev] Workbench: http://${HOST}:${PORT}/`);
+  console.log(`[r1-theia-dev] R1 Studio dev server listening on http://${DISPLAY_HOST}:${PORT} (Theia 1.55.0 dev, Monaco 0.50, xterm 5.3)`);
+  console.log(`[r1-theia-dev] Health: http://${DISPLAY_HOST}:${PORT}/health`);
+  console.log(`[r1-theia-dev] Workbench: http://${DISPLAY_HOST}:${PORT}/`);
 });
 
 server.on('error', (err) => {

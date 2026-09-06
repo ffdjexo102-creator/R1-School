@@ -7,13 +7,12 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   GraduationCap,
-  Trophy, 
-  Bot, 
+  Award, 
+  BookOpenCheck, 
   MessageSquare, 
   Users, 
   User, 
   Settings, 
-  Sparkles,
   ClipboardCheck,
   Shield,
   ChevronRight,
@@ -29,11 +28,11 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
-  { name: 'Infinite Tower', href: '/tower', icon: Building2 },
-  { name: 'Physics Lab', href: '/lab', icon: FlaskConical },
-  { name: 'R1 Studio', href: '/studio', icon: Code2 },
-  { name: 'Gamification', href: '/gamification', icon: Trophy },
-  { name: 'AI Tutor', href: '/ai-tutor', icon: Bot, isAI: true },
+  { name: 'Curriculum', href: '/tower', icon: Building2, allowed: ['admin', 'super_admin'], isBeta: true },
+  { name: 'Simulation Library', href: '/lab', icon: FlaskConical },
+  { name: 'R1 Studio', href: '/studio', icon: Code2, allowed: ['admin', 'super_admin'], isBeta: true },
+  { name: 'Progress', href: '/gamification', icon: Award },
+  { name: 'Study Assistant', href: '/ai-tutor', icon: BookOpenCheck, isAI: true },
   { name: 'Chat', href: '/chat', icon: MessageSquare },
   { name: 'Community', href: '/community', icon: Users },
 ];
@@ -114,6 +113,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       href: string;
       icon: React.ComponentType<{ className?: string }>;
       isAI?: boolean;
+      isBeta?: boolean;
     },
     variant: 'main' | 'account' | 'staff'
   ) => {
@@ -126,32 +126,28 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         href={item.href}
         aria-label={item.name}
         className={cn(
-          "flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all group",
-          collapsed && "h-11 w-11 justify-center rounded-lg px-0 py-0",
+          "flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium transition-colors group",
+          collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0",
           variant === 'main' &&
-            (item.isAI
-              ? isActive
-                ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold"
-                : "text-blue-600 dark:text-blue-400 hover:bg-blue-50/60 dark:hover:bg-blue-950/30"
-              : isActive
-              ? "bg-blue-50 dark:bg-blue-950/50 text-primary dark:text-blue-400 font-semibold"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
+            (isActive
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
           variant === 'account' &&
             (isActive
-              ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+              ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-medium"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
           variant === 'staff' &&
             (isActive
-              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold"
+              ? "bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 font-medium"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
-          // Collapsed (rail) refinements: stronger active tile + hover wash
+          // Collapsed (rail) refinements
           collapsed &&
             (variant === 'staff'
               ? isActive
-                ? "bg-amber-100 dark:bg-amber-900/40"
+                ? "bg-amber-100 dark:bg-amber-900/30"
                 : "hover:bg-slate-100 dark:hover:bg-slate-800"
               : isActive
-              ? "bg-blue-100 dark:bg-blue-900/50 text-primary dark:text-blue-300"
+              ? "bg-primary text-primary-foreground"
               : "hover:bg-slate-100 dark:hover:bg-slate-800")
         )}
       >
@@ -159,25 +155,23 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           <span className={cn("flex items-center justify-center shrink-0", collapsed ? "h-[22px] w-[22px]" : "h-4 w-4")}>
             <Icon
               className={cn(
-                "h-full w-full transition-transform group-hover:scale-110",
+                "h-full w-full",
                 variant === 'main' &&
-                (item.isAI
-                  ? "text-blue-600 dark:text-blue-400"
-                  : isActive
-                  ? "text-primary dark:text-blue-400"
+                (isActive
+                  ? "text-primary-foreground"
                   : collapsed
                   ? "text-slate-500 dark:text-slate-400"
-                  : "text-slate-400 dark:text-slate-500"),
+                  : "text-slate-500 dark:text-slate-400"),
               variant === 'account' &&
-                (collapsed && isActive
-                  ? "text-primary dark:text-blue-400"
+                (isActive
+                  ? "text-white dark:text-slate-900"
                   : collapsed
                   ? "text-slate-500 dark:text-slate-400"
                   : "text-slate-400 dark:text-slate-500"),
               variant === 'staff' &&
-                (collapsed && isActive
+                (isActive
                   ? "text-amber-600 dark:text-amber-300"
-                  : "text-amber-500 dark:text-amber-400")
+                  : "text-amber-600/70 dark:text-amber-400/70")
             )}
           />
           </span>
@@ -186,8 +180,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           </span>
         </div>
         {!collapsed && item.isAI && (
-          <Badge variant="ai" className="text-[10px] py-0 px-1.5 flex items-center gap-1">
-            <Sparkles className="h-2.5 w-2.5" /> AI
+          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal border">
+            Assist
+          </Badge>
+        )}
+        {!collapsed && (item as { isBeta?: boolean }).isBeta && (
+          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal border bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800">
+            Beta
           </Badge>
         )}
       </Link>
@@ -202,59 +201,61 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col h-screen sticky top-0 z-30 select-none transition-[width,background-color,border-color] duration-300 ease-in-out",
+      "hidden md:flex border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col h-screen sticky top-0 z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
       collapsed ? "w-[68px]" : "w-64"
     )}>
-      {/* Brand Logo */}
-      <div className={cn("h-16 flex items-center border-b border-slate-100 dark:border-slate-800 justify-between overflow-hidden", collapsed ? "px-2 justify-center" : "px-6")}>
-        <Link href="/dashboard" className={cn("flex items-center gap-2.5 overflow-hidden", collapsed && "justify-center gap-0")} title="R1 University">
-          <img src="/logo.png" alt="R1 University" className={cn("rounded-xl object-contain shrink-0 transition-all duration-300", collapsed ? "h-10 w-10" : "h-14 w-14")} />
+      {/* Brand — institutional lockup */}
+      <div className={cn("h-14 flex items-center border-b border-slate-200 dark:border-slate-800 justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-5")}>
+        <Link href="/dashboard" className={cn("flex items-center gap-3 overflow-hidden", collapsed && "justify-center gap-0")} title="R1 University">
+          <img src="/logo.png" alt="R1 University" className={cn("object-contain shrink-0 bg-transparent transition-all duration-300", collapsed ? "h-9 w-9" : "h-9 w-9")} />
           <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-lg tracking-tight block leading-none whitespace-nowrap">R1 University</span>
-            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-widest block mt-0.5 whitespace-nowrap">Educational Platform</span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100 text-[15px] tracking-tight block leading-none whitespace-nowrap">R1 University</span>
+            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-[0.14em] block mt-0.5 whitespace-nowrap">Academic Platform</span>
           </div>
         </Link>
       </div>
 
-      {/* Navigation — rail groups keep the same order, with separators */}
+      {/* Navigation */}
       <div className={cn(
-        "flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 space-y-8",
-        collapsed && "px-2.5 py-5 space-y-4"
+        "flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 space-y-7",
+        collapsed && "px-2 py-4 space-y-4"
       )}>
-        {/* Main Navigation */}
+        {/* Primary academic navigation */}
         <div>
           {!collapsed && (
-            <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Menu</p>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Academics</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-            {navigation.map((item) => renderNavLink(item, 'main'))}
+            {navigation
+              .filter((item) => !(item as { allowed?: string[] }).allowed || (item as { allowed?: string[] }).allowed!.some((r) => user?.roles?.includes(r)))
+              .map((item) => renderNavLink(item, 'main'))}
           </nav>
         </div>
 
         {/* Account */}
         <div>
           {collapsed && (
-            <div className="mx-2 mb-4 h-px bg-slate-200 dark:bg-slate-800" />
+            <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
           )}
           {!collapsed && (
-            <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Account</p>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Account</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
             {secondaryNavigation.map((item) => renderNavLink(item, 'account'))}
           </nav>
         </div>
 
-        {/* Staff navigation — role-gated (roles come from the DB, never the client) */}
+        {/* Staff navigation — role-gated */}
         {(() => {
           const visible = staffNavigation.filter((item) => item.allowed.some((r) => user?.roles?.includes(r)));
           if (visible.length === 0) return null;
           return (
             <div>
               {collapsed && (
-                <div className="mx-2 mb-4 h-px bg-slate-200 dark:bg-slate-800" />
+                <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
               )}
               {!collapsed && (
-                <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Staff</p>
+                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Faculty</p>
               )}
               <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
                 {visible.map((item) => renderNavLink(item, 'staff'))}
@@ -264,26 +265,26 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         })()}
       </div>
 
-      {/* User Quick Profile Footer */}
+      {/* User footer */}
       {user && (
         <div className={cn(
-          "border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50",
-          collapsed ? "px-2 py-3" : "p-4"
+          "border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50",
+          collapsed ? "px-2 py-3" : "p-3"
         )}>
           <Link href="/profile" className={cn(
-            "flex items-center gap-3 p-2 rounded-xl hover:bg-white dark:hover:bg-slate-800 hover:shadow-subtle transition-all",
+            "flex items-center gap-3 p-2 rounded-md hover:bg-white dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors",
             collapsed && "justify-center p-1.5 gap-0"
           )} title={collapsed ? user.displayName : undefined} aria-label={collapsed ? user.displayName : undefined}>
             <UserAvatar
               src={user.avatarUrl}
               name={user.displayName}
               size="sm"
-              className="h-9 w-9 rounded-full border border-blue-200 dark:border-blue-900"
-              fallbackClassName="bg-blue-100 text-primary dark:bg-blue-950 dark:text-blue-400"
+              className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700"
+              fallbackClassName="bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
             />
             <div className={cn("flex-1 min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{user.displayName}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate leading-none">{user.displayName}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">{user.email}</p>
             </div>
             {!collapsed && <ChevronRight className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />}
           </Link>

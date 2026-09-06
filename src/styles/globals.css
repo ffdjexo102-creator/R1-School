@@ -3,49 +3,56 @@
 @tailwind utilities;
 
 @layer base {
+  /*
+   * R1 University — Institutional design tokens.
+   *
+   * Deep navy/indigo foundation with a restrained warm (terracotta/amber)
+   * accent. Neutral stone/slate neutrals for surfaces and text. The accent is
+   * reserved for CTAs and meaningful status highlights — never decorative.
+   */
   :root {
-    --background: 216 33% 97%;
-    --foreground: 216 40% 14%;
+    --background: 220 20% 97%;
+    --foreground: 224 30% 15%;
     --card: 0 0% 100%;
-    --card-foreground: 216 40% 14%;
+    --card-foreground: 224 30% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 216 40% 14%;
-    --primary: 221.2 83.2% 53.3%;
+    --popover-foreground: 224 30% 15%;
+    --primary: 221 46% 24%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 216 22% 90%;
-    --secondary-foreground: 216 30% 20%;
-    --muted: 216 30% 94%;
-    --muted-foreground: 216 18% 45%;
-    --accent: 216 30% 94%;
-    --accent-foreground: 216 30% 20%;
-    --destructive: 0 72% 51%;
+    --secondary: 220 16% 93%;
+    --secondary-foreground: 224 24% 22%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 222 12% 46%;
+    --accent: 16 42% 93%;
+    --accent-foreground: 18 42% 28%;
+    --destructive: 0 66% 48%;
     --destructive-foreground: 210 40% 98%;
-    --border: 216 25% 88%;
-    --input: 216 25% 86%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.6rem;
+    --border: 220 16% 88%;
+    --input: 220 16% 86%;
+    --ring: 221 46% 34%;
+    --radius: 0.5rem;
   }
 
   .dark {
-    --background: 0 0% 6%;
-    --foreground: 0 0% 88%;
-    --card: 0 0% 9%;
-    --card-foreground: 0 0% 88%;
-    --popover: 0 0% 10%;
-    --popover-foreground: 0 0% 88%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 0 0% 16%;
-    --secondary-foreground: 0 0% 92%;
-    --muted: 0 0% 14%;
-    --muted-foreground: 0 0% 65%;
-    --accent: 0 0% 16%;
-    --accent-foreground: 0 0% 92%;
-    --destructive: 0 62.8% 50.6%;
+    --background: 224 24% 9%;
+    --foreground: 220 18% 90%;
+    --card: 224 22% 12%;
+    --card-foreground: 220 18% 90%;
+    --popover: 224 22% 12%;
+    --popover-foreground: 220 18% 90%;
+    --primary: 216 45% 68%;
+    --primary-foreground: 224 30% 12%;
+    --secondary: 224 18% 18%;
+    --secondary-foreground: 220 14% 88%;
+    --muted: 224 16% 16%;
+    --muted-foreground: 220 12% 62%;
+    --accent: 16 18% 19%;
+    --accent-foreground: 28 40% 76%;
+    --destructive: 0 58% 52%;
     --destructive-foreground: 210 40% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 18%;
-    --ring: 217.2 91.2% 59.8%;
+    --border: 224 16% 22%;
+    --input: 224 16% 20%;
+    --ring: 216 45% 56%;
   }
 
   body {
@@ -53,11 +60,18 @@
     color: hsl(var(--foreground));
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    text-rendering: optimizeLegibility;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   html {
     scroll-behavior: smooth;
+  }
+
+  /* Focus visibility for keyboard navigation (a11y). */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 
@@ -352,13 +366,28 @@
 .safe-pl { padding-left: env(safe-area-inset-left); }
 .safe-pr { padding-right: env(safe-area-inset-right); }
 
-/* KaTeX display math is white-space:nowrap by design — without a scroll
-   container a long equation would be clipped irrecoverably on narrow
-   screens. Scroll it horizontally instead (harmless on desktop). */
+/* KaTeX math — always LTR-isolated even inside RTL Arabic paragraphs.
+   Inline and display math must not be corrupted by surrounding RTL direction.
+   Code blocks and URLs are likewise forced LTR below. */
+.katex,
+.katex-display {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
 .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   padding: 2px 0;
+}
+/* Ensure code / pre stay LTR and scrollable; tables already isolate via wrapper */
+.lesson-markdown pre,
+.markdown-body pre,
+.lesson-markdown code,
+.markdown-body code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
 }
 
 /* Tower "Preparing Examination" — a single quiet sliding rule. Communicates
@@ -527,4 +556,19 @@
 .studio-scroll::-webkit-scrollbar-track,
 #studio-sidebar ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* ─── R1 Editorial System ──────────────────────────────────────────────── */
+/* Standardized page rhythm: header → identity → content → secondary.
+   Pages use `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8` with `space-y-6`.
+   Rules are thin double lines (2px + hairline) for register closure.
+   Typography: page title 28px/32px, section 13px uppercase, card title 14-15px. */
+.r1-rule {
+  height: 2px;
+  background: hsl(var(--foreground));
+}
+.r1-rule-sub {
+  height: 1px;
+  background: hsl(var(--border));
+  opacity: 0.6;
 }

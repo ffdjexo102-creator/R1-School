@@ -28,24 +28,24 @@ export function FacultyCrest({
   return (
     <span
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center bg-white dark:bg-slate-900',
+        'relative inline-flex shrink-0 items-center justify-center bg-white dark:bg-slate-900 rounded-lg shadow-sm',
         box,
         className,
       )}
-      style={{ border: `1px solid ${color}55` }}
+      style={{ border: `1px solid ${color}28`, boxShadow: `0 1px 2px ${color}12` }}
       aria-hidden="true"
     >
-      {/* Inner hairline frame — the "engraved" second rule of the emblem */}
+      {/* Inner hairline frame — the "engraved" second rule */}
       <span
-        className="absolute inset-[3px] rounded-[2px]"
-        style={{ border: `1px solid ${color}30` }}
+        className="absolute inset-[3px] rounded-[6px]"
+        style={{ border: `1px solid ${color}18` }}
       />
-      {/* Colour accent: a short baseline rule under the glyph */}
+      {/* Colour accent: short baseline rule under glyph */}
       <span
-        className="absolute bottom-[5px] left-1/2 h-[2px] w-5 -translate-x-1/2"
+        className="absolute bottom-[6px] left-1/2 h-[2px] w-5 -translate-x-1/2 rounded-full"
         style={{ backgroundColor: color }}
       />
-      <span style={{ color }} className="mb-1.5">
+      <span style={{ color }} className="mb-1">
         <TowerIcon name={name} className={glyph} />
       </span>
     </span>

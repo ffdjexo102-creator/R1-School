@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/rbac';
+import { requireAdmin } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
 import { rateLimit } from '@/lib/rate-limit';
@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
     const csrf = originGuard(req);
     if (csrf) return csrf;
 
-    const auth = await requireAuth();
+    // R1 Studio Admin-only Beta
+    const auth = await requireAdmin();
     if (!auth.ok) return auth.response;
     authUserId = auth.user.id;
 

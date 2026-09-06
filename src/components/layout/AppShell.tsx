@@ -8,6 +8,7 @@ import { MobileHeader } from '@/components/layout/MobileHeader';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ChatProvider } from '@/context/ChatContext';
 import { WelcomeGate } from '@/components/r1/WelcomeGate';
+import { GlobalQuickAI } from '@/components/ai/GlobalQuickAI';
 
 const SIDEBAR_STORAGE_KEY = 'r1-sidebar-collapsed';
 
@@ -40,7 +41,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (isStudioPage) {
-    return <div className="h-screen w-full overflow-hidden bg-[#11151d] text-slate-200">{children}</div>;
+    // R1 Studio is a first-class R1 University section — keep the university shell
+    // (sidebar, header, mobile nav) and render the IDE workbench in the main pane.
+    // The workbench itself manages its own full-viewport layout inside that pane.
+    return (
+      <ChatProvider>
+        <WelcomeGate>
+          <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+            <Sidebar collapsed={sidebarCollapsed} />
+            <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+              <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
+              <MobileHeader />
+              <div className="flex flex-1 min-h-0 flex-col overflow-hidden bg-[#0b1120]">{children}</div>
+            </div>
+            <MobileBottomNav />
+          </div>
+        </WelcomeGate>
+      </ChatProvider>
+    );
   }
 
   if (isLandingPage || isWelcomePage) {
@@ -59,6 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
           <MobileBottomNav />
+          <GlobalQuickAI />
         </div>
       </WelcomeGate>
     </ChatProvider>

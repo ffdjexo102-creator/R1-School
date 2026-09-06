@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils';
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 const SIZE_CLASSES: Record<AvatarSize, string> = {
-  xs: 'h-6 w-6 text-[9px] rounded-md',
-  sm: 'h-8 w-8 text-[10px] rounded-lg',
-  md: 'h-10 w-10 text-xs rounded-xl',
-  lg: 'h-14 w-14 text-base rounded-2xl',
-  xl: 'h-20 w-20 text-xl rounded-3xl',
+  xs: 'h-6 w-6 text-[9px] rounded',
+  sm: 'h-8 w-8 text-[10px] rounded-md',
+  md: 'h-10 w-10 text-xs rounded-lg',
+  lg: 'h-14 w-14 text-base rounded-lg',
+  xl: 'h-20 w-20 text-xl rounded-xl',
 };
 
 interface UserAvatarProps {

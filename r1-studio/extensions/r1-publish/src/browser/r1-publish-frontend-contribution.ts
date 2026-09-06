@@ -1,7 +1,7 @@
 import { injectable, inject } from '@theia/core/shared/inversify';
-import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { Command, CommandContribution, CommandRegistry } from '@theia/core/lib/common/command';
-import { MenuContribution, MenuModelRegistry, CommonMenus } from '@theia/core/lib/common/menu';
+import { MenuContribution, MenuModelRegistry } from '@theia/core/lib/common/menu';
+import { CommonMenus } from '@theia/core/lib/browser/common-frontend-contribution';
 import { MessageService } from '@theia/core/lib/common/message-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
@@ -12,12 +12,12 @@ export namespace R1PublishCommands {
 }
 
 @injectable()
-export class R1PublishFrontendContribution implements FrontendApplicationContribution, CommandContribution, MenuContribution {
+export class R1PublishFrontendContribution implements CommandContribution, MenuContribution {
 
-    @inject(R1PublishService) protected readonly publishService: R1PublishService;
-    @inject(MessageService) protected readonly messages: MessageService;
-    @inject(WorkspaceService) protected readonly workspaces: WorkspaceService;
-    @inject(FileService) protected readonly fileService: FileService;
+    @inject(R1PublishService) protected readonly publishService!: R1PublishService;
+    @inject(MessageService) protected readonly messages!: MessageService;
+    @inject(WorkspaceService) protected readonly workspaces!: WorkspaceService;
+    @inject(FileService) protected readonly fileService!: FileService;
 
     registerCommands(registry: CommandRegistry): void {
         registry.registerCommand(R1PublishCommands.PUBLISH, {

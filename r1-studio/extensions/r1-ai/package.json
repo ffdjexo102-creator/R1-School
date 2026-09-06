@@ -7,7 +7,7 @@
   "license": "EPL-2.0",
   "theiaExtensions": [
     {
-      "frontend": "lib/browser/r1-ai-frontend-module"
+      "frontend": "lib/frontend/bundle"
     }
   ],
   "scripts": {

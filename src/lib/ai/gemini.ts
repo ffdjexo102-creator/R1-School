@@ -75,38 +75,65 @@ export interface GeminiModelInfo {
 }
 
 /**
- * Centralized Gemini model configuration.
- * Primary and fallback are both CURRENTLY SUPPORTED Gemini models (verified
- * live 2026-06: gemini-2.0-flash is SHUT DOWN, migrate to 2.5 family).
- * Env overrides: GEMINI_MODEL / GEMINI_FALLBACK_MODEL (server only).
+ * Centralized Gemini model configuration — CURRENT official 3.x models ONLY.
+ * No obsolete 1.5 / 2.0 / 2.5 IDs. Env overrides: GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
  */
 export function getGeminiModel(): string {
   if (typeof process !== 'undefined' && process.env.GEMINI_MODEL?.trim()) {
     return process.env.GEMINI_MODEL.trim();
   }
-  return 'gemini-2.5-flash';
+  return 'gemini-3.5-flash-lite';
 }
 
 export function getGeminiFallbackModel(): string {
   if (typeof process !== 'undefined' && process.env.GEMINI_FALLBACK_MODEL?.trim()) {
     return process.env.GEMINI_FALLBACK_MODEL.trim();
   }
-  return 'gemini-2.5-flash-lite';
+  return 'gemini-3.1-flash-lite';
 }
 
 export const GEMINI_MODELS: GeminiModelInfo[] = [
   {
-    id: 'gemini-2.5-flash',
-    name: 'R1 Gemini Flash',
+    id: 'gemini-3.5-flash-lite',
+    name: 'R1 Gemini Flash Lite',
     provider: 'Google Gemini',
     contextWindow: 1048576,
-    description: 'R1 University flagship model. Google Gemini 2.5 Flash — fast, multimodal (text + image) with strong structured output and reasoning.',
-    recommendedFor: 'General Academic Tutoring, Explanations & Quiz Generation',
+    description: 'Primary low-cost model for normal chat, tutoring, summaries, document parsing, and PDF summarization.',
+    recommendedFor: 'Normal chat, tutoring, document processing, PDF summarization, high-volume requests',
+  },
+  {
+    id: 'gemini-3.1-flash-lite',
+    name: 'R1 Gemini 3.1 Flash Lite',
+    provider: 'Google Gemini',
+    contextWindow: 1048576,
+    description: 'Fallback low-cost model when primary is unavailable.',
+    recommendedFor: 'Fallback for transient failures',
+  },
+  {
+    id: 'gemini-3.1-pro',
+    name: 'R1 Gemini 3.1 Pro',
+    provider: 'Google Gemini',
+    contextWindow: 2097152,
+    description: 'Stronger reasoning/coding fallback for complex agentic execution and multi-step coding.',
+    recommendedFor: 'Complex coding, difficult reasoning, agentic tasks',
+  },
+  {
+    id: 'gemini-3.7-flash',
+    name: 'R1 Gemini 3.7 Flash',
+    provider: 'Google Gemini',
+    contextWindow: 1048576,
+    description: 'Heavy / maximum-quality fallback for genuinely difficult tasks.',
+    recommendedFor: 'Highest-quality reasoning, maximum quality when lower models fail',
   },
 ];
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const FALLBACK_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const FALLBACK_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.1-pro',
+  'gemini-3.7-flash',
+];
 
 // ── Chat types ──────────────────────────────────────────────────────────────
 
@@ -115,7 +142,8 @@ export const MAX_IMAGES_PER_MESSAGE = 4;
 
 export type ChatContentPart =
   | { type: 'text'; text: string }
-  | { type: 'image_url'; image_url: { url: string } };
+  | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'pdf_url'; pdf_url: { url: string } };
 
 export function createChatContentParts(text: string, imageDataUrls: string[]): ChatContentPart[] {
   const parts: ChatContentPart[] = [];
@@ -204,6 +232,13 @@ export function toGeminiParts(content: string | ChatContentPart[]): Array<Record
           parts.push({ inlineData: { mimeType: mime, data } });
         }
       }
+    } else if (p.type === 'pdf_url') {
+      const url = p.pdf_url?.url ?? '';
+      const parsed = parseDataUrl(url);
+      if (parsed && parsed.mimeType === 'application/pdf') {
+        // Native PDF input via inlineData — supported by gemini-3.5-flash-lite
+        parts.push({ inlineData: { mimeType: parsed.mimeType, data: parsed.data } });
+      }
     }
   }
   return parts;
@@ -268,6 +303,8 @@ function buildGeminiPayload(options: GeminiCallOptions): Record<string, unknown>
   const payload: Record<string, unknown> = {
     contents,
     generationConfig: {
+      // Verified current for gemini-3.5-flash-lite / 3.1-flash-lite / 3.1-pro / 3.7-flash.
+      // These parameters remain supported via generationConfig on current 3.x models.
       temperature: temperature ?? GEMINI_INFERENCE_DEFAULTS.temperature,
       topP: top_p ?? GEMINI_INFERENCE_DEFAULTS.top_p,
       maxOutputTokens: max_tokens ?? GEMINI_INFERENCE_DEFAULTS.max_tokens,
@@ -282,9 +319,20 @@ function buildGeminiPayload(options: GeminiCallOptions): Record<string, unknown>
 function geminiUrl(model: string, stream: boolean, apiKey: string): string {
   const method = stream ? 'streamGenerateContent' : 'generateContent';
   const base = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:${method}`;
+  // Support both Standard keys (AIza, key= query) and current Auth keys (AQ..., x-goog-api-key header).
+  // The fetch caller sends both query and header so neither format is rejected.
   const params = new URLSearchParams({ key: apiKey.trim() });
   if (stream) params.set('alt', 'sse');
   return `${base}?${params.toString()}`;
+}
+
+function geminiHeaders(apiKey: string): Record<string, string> {
+  const key = apiKey.trim();
+  // Include x-goog-api-key for new Auth-key format (AQ...), while keeping query param for Standard keys.
+  return {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': key,
+  };
 }
 
 export async function callGemini(options: GeminiCallOptions): Promise<GeminiNormalizedResponse> {
@@ -297,7 +345,7 @@ export async function callGemini(options: GeminiCallOptions): Promise<GeminiNorm
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: geminiHeaders(options.apiKey),
       body: JSON.stringify(payload),
       signal,
     });
@@ -381,7 +429,7 @@ export async function streamGemini(
   try {
     res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: geminiHeaders(options.apiKey),
       body: JSON.stringify(payload),
       signal,
     });

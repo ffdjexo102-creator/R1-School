@@ -11,10 +11,13 @@ service firebase.storage {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Public course resources (videos, PDFs, thumbnails)
+    // Public course resources (videos, PDFs, thumbnails) — legacy Firebase path.
+    // P2 F-09: Firebase custom claim `role` is not set by Supabase Auth (Supabase is authoritative).
+    // Supabase storage RLS (chat-images, community-images, avatars) enforces role via is_admin()/is_teacher() RPCs.
+    // Firebase public writes are therefore gated to authenticated only (legacy), not role-checked here.
     match /public/{allPaths=**} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && request.auth.token.role in ['teacher', 'admin', 'super_admin'];
+      allow write: if isAuthenticated();
     }
 
     // Private student submission files

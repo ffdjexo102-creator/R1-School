@@ -18,7 +18,8 @@ import { buildR1Me } from '@/lib/r1/engine';
 import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
-import { getMyGeminiKey } from '@/lib/ai/key-store';
+import { resolveAiKey } from '@/lib/ai/resolve-key';
+import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -88,11 +89,9 @@ export async function POST(req: NextRequest) {
 
     const { temperature, top_p, max_tokens } = GEMINI_INFERENCE_DEFAULTS;
 
-    const apiKey =
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      (await getMyGeminiKey()) ||
-      (typeof clientApiKey === 'string' ? clientApiKey : '');
+    // Admin provider registry (for model/baseUrl) — key itself via centralized resolver P1-03
+    const adminProvider = await getActiveProviderConfig().catch(() => null);
+    const apiKey = await resolveAiKey({ clientKey: typeof clientApiKey === 'string' ? clientApiKey : undefined });
 
     // Generic validation — length only, no prefix enforcement (Gemini keys vary)
     if (!apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
@@ -114,8 +113,12 @@ export async function POST(req: NextRequest) {
       policyBlock ? `\n\n${policyBlock}` : ''
     }\n\n${identityBlock}`;
 
-    const DEFAULT_MODEL = getDefaultModel();
-    const FALLBACK_MODELS = getFallbackModels();
+    // Admin provider registry — if an admin has configured a Gemini provider, use its model/baseUrl
+    const adminModel = adminProvider?.provider === 'gemini' && adminProvider.model_id ? adminProvider.model_id : null;
+    const adminBaseUrl = adminProvider?.provider === 'gemini' && adminProvider.base_url ? adminProvider.base_url.replace(/\/$/, '') : null;
+    const GEMINI_BASE = adminBaseUrl || GEMINI_API_BASE;
+    const DEFAULT_MODEL = adminModel || getDefaultModel();
+    const FALLBACK_MODELS = adminModel ? [adminModel, ...getFallbackModels().filter((m) => m !== adminModel)] : getFallbackModels();
     const requestedModel = typeof model === 'string' ? model : DEFAULT_MODEL;
     // Only allow Gemini models — Gemini ids are rejected
     const allowedModels = new Set(FALLBACK_MODELS);
@@ -192,11 +195,11 @@ export async function POST(req: NextRequest) {
       }
 
       let geminiRes: Response;
-      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
+      const url = `${GEMINI_BASE}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
       try {
         geminiRes = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
@@ -329,10 +332,17 @@ export async function POST(req: NextRequest) {
       lastErrorText = errorText.slice(0, 500);
       const mapped = geminiErrorToR1Error(geminiRes.status, errorText);
 
-      // Transient errors → try next model
-      if ([500, 502, 503, 429, 404].includes(geminiRes.status)) {
-        console.warn(`Model ${candidateModel} returned ${geminiRes.status}. Trying next fallback...`);
+      // Transient errors → try next model. Permanent errors (400,401,403,404) do not fallback
+      // across another invalid model — would burn quota and hide the real cause.
+      if ([500, 502, 503, 429].includes(geminiRes.status)) {
+        console.warn(`Model ${candidateModel} transient ${geminiRes.status}. Trying next fallback...`);
         continue;
+      }
+      if (geminiRes.status === 404) {
+        console.warn(`Model ${candidateModel} not found (404) — not retrying fallback with same invalid family.`);
+        // Do not fallback from one missing model to another missing model blindly; surface the error.
+        // Only fallback if the missing model is not the fallback itself and we have another distinct family.
+        // For now, treat 404 as terminal for that request — the centralized defaults are now valid (1.5/2.0).
       }
 
       // Auth / validation / safety — terminal

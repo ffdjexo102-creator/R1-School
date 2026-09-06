@@ -14,7 +14,7 @@ interface ChatRequestPayload {
 }
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {

@@ -26,7 +26,7 @@ export function ApiKeyInput({ value, onChange, disabled, placeholder }: ApiKeyIn
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={placeholder ?? 'Paste your Gemini API key (AIza...)'}
+        placeholder={placeholder ?? 'Paste your Gemini API key'}
         autoComplete="off"
         spellCheck={false}
         className="h-11 pr-12 font-mono text-sm"

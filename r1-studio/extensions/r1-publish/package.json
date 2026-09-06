@@ -7,8 +7,8 @@
   "license": "EPL-2.0",
   "theiaExtensions": [
     {
-      "frontend": "lib/browser/r1-publish-frontend-module",
-      "backend": "lib/node/r1-publish-backend-module"
+      "frontend": "lib/frontend/bundle",
+      "backend": "lib/backend/r1-publish-backend-module"
     }
   ],
   "scripts": {

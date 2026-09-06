@@ -146,7 +146,7 @@ export function GeminiSettingsModal({
             </a>
           </div>
 
-          <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={busy} placeholder="AIza..." />
+          <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={busy} placeholder="Paste your Gemini API key" />
 
           <div className="flex items-center gap-2">
             <Button

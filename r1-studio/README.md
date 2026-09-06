@@ -59,13 +59,18 @@ Do not reimplement these — configure Theia.
 ## Development
 
 ```bash
-# Inside r1-studio/
-yarn                  # install (Theia requires yarn, not npm)
-yarn build:extensions # build @r1/* extensions
-yarn build:browser    # assemble browser target (browser-app)
-yarn start:browser    # run Theia on :3001
-# Next.js dev (root) proxies /studio to :3001 when THEIA_URL is set
-THEIA_URL=http://localhost:3001 yarn --cwd .. dev
+# Normal R1 University workflow — Theia starts automatically (no second terminal)
+npm run dev          # orchestrator spawns internal Theia on :3001 then `next dev`
+# Open http://localhost:3000/studio  (same-origin via /api/studio/theia-proxy)
+
+npm run start        # same for production build (`next build` then `next start` + Theia)
+# Also automatic — `npm run build` does not need Theia; `npm run start` brings it.
+
+# Low-level / debugging (optional)
+npm run dev:next     # Next.js only, Theia must be running separately
+node r1-studio/scripts/r1-theia-dev-server.mjs  # standalone Theia on :3001
+# Inside r1-studio/ for full Theia build (requires yarn):
+yarn && yarn build:extensions && yarn build:browser && yarn --cwd browser-app start
 ```
 
 ### Docker
@@ -81,8 +86,9 @@ docker run -p 3001:3001 -e R1_UNIVERSITY_URL=http://host.docker.internal:3000 r1
 
 - When `THEIA_URL` is configured and reachable, it iframes the Theia browser app same-origin via `/api/studio/theia-proxy` (so cookies/auth flow).
 - When not configured (e.g. local dev without Theia running), it renders a setup guide and a link back to the dashboard — never a fake editor.
+- Local dev/prod via `scripts/r1-orchestrator.mjs` (wired to `npm run dev`/`npm run start`) spawns the internal dev Theia automatically and waits for `/health` — no second terminal. For external sidecars (Docker, `THEIA_URL=https://theia.internal`), the orchestrator detects the non-local host and does not spawn.
 
-See `src/app/api/studio/theia-proxy/route.ts` and `src/lib/studio/theia-config.ts`.
+See `src/app/api/studio/theia-proxy/route.ts`, `src/lib/studio/theia-config.ts`, `scripts/r1-orchestrator.mjs`.
 
 ## License
 

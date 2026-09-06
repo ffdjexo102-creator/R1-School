@@ -43,12 +43,23 @@ const FORBIDDEN = NextResponse.json(
 export async function getServerRoles(): Promise<RoleName[]> {
   try {
     const supabase = createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const result = await supabase.auth.getUser();
+    const err: any = (result as any).error;
+    if (err && err.name === 'AuthRetryableFetchError' && err.status === 0) {
+      console.warn('[rbac] Supabase Auth endpoint temporarily unreachable — treating as no roles');
+      return [];
+    }
+    const user = result.data.user;
     if (!user) return [];
 
-    const { data } = await supabase.rpc('get_my_roles');
+    const { data, error } = await supabase.rpc('get_my_roles');
+    if (error) {
+      const e: any = error;
+      if (e?.status === 0 || e?.message === 'fetch failed') {
+        console.warn('[rbac] get_my_roles temporarily unreachable — treating as no roles');
+        return [];
+      }
+    }
     const raw = Array.isArray(data) ? data : [];
     return raw
       .map((r) => (String(r) === 'super_admin' ? 'admin' : (r as RoleName)))
@@ -71,9 +82,13 @@ export function satisfiesRole(userRoles: RoleName[], required: RoleName): boolea
  */
 export async function requireAnyRole(required: RoleName[]): Promise<GuardResult> {
   const supabase = createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const result = await supabase.auth.getUser();
+  const err: any = (result as any).error;
+  if (err && err.name === 'AuthRetryableFetchError' && err.status === 0) {
+    console.warn('[rbac] Supabase Auth endpoint temporarily unreachable — returning 503');
+    return { ok: false, response: NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 }) };
+  }
+  const user = result.data.user;
   if (!user) return { ok: false, response: UNAUTHORIZED };
 
   const roles = await getServerRoles();
@@ -89,9 +104,13 @@ export async function requireAdmin(): Promise<GuardResult> {
 
 export async function requireAuth(): Promise<GuardResult> {
   const supabase = createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const result = await supabase.auth.getUser();
+  const err: any = (result as any).error;
+  if (err && err.name === 'AuthRetryableFetchError' && err.status === 0) {
+    console.warn('[rbac] Supabase Auth endpoint temporarily unreachable — returning 503');
+    return { ok: false, response: NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 }) };
+  }
+  const user = result.data.user;
   if (!user) return { ok: false, response: UNAUTHORIZED };
   return { ok: true, user, roles: await getServerRoles() };
 }

@@ -101,6 +101,78 @@ export const SIMULATION_CATEGORIES: SimulationCategory[] = [
     description: 'Vectors, calculus, trigonometry, probability and data analysis for physics.',
     subjects: ['Vectors', 'Calculus', 'Probability', 'Data analysis'],
   },
+  {
+    id: 'biology',
+    label: 'Biology',
+    description: 'Natural selection, genetics, neurobiology and cellular processes.',
+    subjects: ['Evolution', 'Genetics', 'Cells', 'Neuroscience'],
+  },
+  {
+    id: 'earth-space',
+    label: 'Earth & Space',
+    description: 'Earth systems, climate, geology and astronomy.',
+    subjects: ['Climate', 'Geology', 'Astronomy', 'Atmosphere'],
+  },
+  {
+    id: 'biology-genetics',
+    label: 'Genetics',
+    description: 'Genes, heredity and molecular biology.',
+    subjects: ['DNA', 'Genes', 'Inheritance'],
+  },
+  {
+    id: 'biology-evolution',
+    label: 'Evolution',
+    description: 'Natural selection and population dynamics.',
+    subjects: ['Selection', 'Fitness', 'Population'],
+  },
+  {
+    id: 'biology-neuro',
+    label: 'Neuroscience',
+    description: 'Neurons, signals and membrane transport.',
+    subjects: ['Neuron', 'Membrane', 'Signal'],
+  },
+  {
+    id: 'earth-climate',
+    label: 'Climate & Atmosphere',
+    description: 'Greenhouse effect, glaciers and atmospheric systems.',
+    subjects: ['Greenhouse', 'Glaciers', 'Atmosphere'],
+  },
+  {
+    id: 'earth-astronomy',
+    label: 'Astronomy',
+    description: 'Orbits, solar systems and celestial mechanics.',
+    subjects: ['Orbits', 'Planets', 'Solar system'],
+  },
+  {
+    id: 'math-algebra',
+    label: 'Algebra',
+    description: 'Expressions, functions and equations.',
+    subjects: ['Functions', 'Equations', 'Algebra tiles'],
+  },
+  {
+    id: 'math-geometry',
+    label: 'Geometry',
+    description: 'Shapes, area and geometric reasoning.',
+    subjects: ['Area', 'Quadrilaterals', 'Angles'],
+  },
+  {
+    id: 'math-probability',
+    label: 'Probability',
+    description: 'Chance, distributions and random processes.',
+    subjects: ['Probability', 'Distributions', 'Random'],
+  },
+  {
+    id: 'math-statistics',
+    label: 'Statistics',
+    description: 'Data analysis, regression and sampling.',
+    subjects: ['Statistics', 'Regression', 'Sampling'],
+  },
+  {
+    id: 'interdisciplinary',
+    label: 'Interdisciplinary',
+    description: 'Cross-cutting systems and models.',
+    subjects: ['Systems', 'Models', 'Energy'],
+  },
 ];
 
 
@@ -137,6 +209,17 @@ export const PHYSICS_GROUPS = [
   },
 ] as const;
 
+export const DISCIPLINE_GROUPS = [
+  { id: 'physics' as const, label: 'Physics', description: 'Mechanics, electromagnetism, waves, thermodynamics and modern physics.', categories: ['mechanics','electricity','magnetism','waves','optics','energy','thermodynamics','modern-physics','gravity','electrostatics','nuclear','fluids'] as const },
+  { id: 'chemistry' as const, label: 'Chemistry', description: 'Atoms, molecules, reactions, solutions and spectra.', categories: ['chemistry'] as const },
+  { id: 'biology' as const, label: 'Biology', description: 'Genetics, evolution, neurobiology and cellular systems.', categories: ['biology','biology-genetics','biology-evolution','biology-neuro'] as const },
+  { id: 'earth-space' as const, label: 'Earth & Space', description: 'Earth systems, climate, geology and astronomy.', categories: ['earth-space','earth-climate','earth-astronomy'] as const },
+  { id: 'mathematics' as const, label: 'Mathematics & Statistics', description: 'Algebra, geometry, probability, statistics and data tools.', categories: ['mathematics','math-algebra','math-geometry','math-probability','math-statistics'] as const },
+] as const;
+
+export type DisciplineId = typeof DISCIPLINE_GROUPS[number]['id'];
+
+
 export type PhysicsGroupId = typeof PHYSICS_GROUPS[number]['id'];
 
 function def(d: SimulationDefinition): SimulationDefinition {
@@ -149,6 +232,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'projectile-motion',
     title: 'Projectile Motion',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Projectiles', 'Kinematics', 'Vectors'],
     description:
@@ -186,6 +270,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'forces-and-motion-basics',
     title: 'Forces & Motion: Basics',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Force', 'Newton’s laws', 'Friction'],
     description:
@@ -220,6 +305,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'pendulum-lab',
     title: 'Pendulum Lab',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Oscillation', 'Period', 'Energy'],
     description:
@@ -255,6 +341,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'masses-and-springs',
     title: 'Masses & Springs',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Hooke’s law', 'Oscillation', 'Energy'],
     description:
@@ -291,6 +378,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'hookes-law',
     title: 'Hooke’s Law',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Elasticity', 'Springs', 'Force'],
     description:
@@ -327,6 +415,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'collision-lab',
     title: 'Collision Lab',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Momentum', 'Collisions', 'Conservation'],
     description:
@@ -363,6 +452,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'balancing-act',
     title: 'Balancing Act',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Torque', 'Equilibrium', 'Levers'],
     description:
@@ -398,6 +488,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'friction',
     title: 'Friction',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Friction', 'Forces', 'Motion'],
     description:
@@ -436,6 +527,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'circuit-construction-kit-dc',
     title: 'Circuit Construction Kit: DC',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Circuits', 'Ohm’s law', 'Kirchhoff'],
     description:
@@ -472,6 +564,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'circuit-construction-kit-dc-virtual-lab',
     title: 'Circuit Construction Kit: DC — Virtual Lab',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Circuits', 'Ohm’s law', 'Kirchhoff'],
     description:
@@ -507,6 +600,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'ohms-law',
     title: 'Ohm’s Law',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Ohm’s law', 'Resistance', 'Circuits'],
     description:
@@ -541,6 +635,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'capacitor-lab-basics',
     title: 'Capacitor Lab: Basics',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Capacitance', 'Charge', 'Electric fields'],
     description:
@@ -579,6 +674,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'faradays-law',
     title: 'Faraday’s Law',
     category: 'magnetism',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Induction', 'Magnetic flux', 'EMF'],
     description:
@@ -614,6 +710,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'magnets-and-electromagnets',
     title: 'Magnets & Electromagnets',
     category: 'magnetism',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Fields', 'Electromagnets', 'Polarity'],
     description:
@@ -648,6 +745,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'magnet-and-compass',
     title: 'Magnet and Compass',
     category: 'magnetism',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Fields', 'Compass', 'Polarity'],
     description:
@@ -682,6 +780,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'waves-intro',
     title: 'Waves: Intro',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Superposition', 'Interference', 'Sound'],
     description:
@@ -717,6 +816,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'wave-interference',
     title: 'Wave Interference',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Interference', 'Diffraction', 'Slits'],
     description:
@@ -753,6 +853,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'normal-modes',
     title: 'Normal Modes',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Standing waves', 'Resonance', 'Harmonics'],
     description:
@@ -789,6 +890,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'bending-light',
     title: 'Bending Light',
     category: 'optics',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Refraction', 'Snell’s law', 'Prisms'],
     description:
@@ -824,6 +926,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'geometric-optics',
     title: 'Geometric Optics',
     category: 'optics',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Lenses', 'Mirrors', 'Images'],
     description:
@@ -859,6 +962,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'color-vision',
     title: 'Color Vision',
     category: 'optics',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Color', 'RGB', 'Vision'],
     description:
@@ -893,6 +997,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'energy-skate-park-basics',
     title: 'Energy Skate Park: Basics',
     category: 'energy',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Conservation', 'Kinetic & potential energy'],
     description:
@@ -929,6 +1034,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'energy-skate-park',
     title: 'Energy Skate Park',
     category: 'energy',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Conservation', 'Work', 'Energy pie charts'],
     description:
@@ -965,6 +1071,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'energy-forms-and-changes',
     title: 'Energy Forms and Changes',
     category: 'energy',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Transfers', 'Transformation', 'Systems'],
     description:
@@ -1000,6 +1107,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'gas-properties',
     title: 'Gas Properties',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Ideal gas', 'Kinetic theory', 'Pressure'],
     description:
@@ -1036,6 +1144,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'states-of-matter',
     title: 'States of Matter',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Phase changes', 'Kinetic theory', 'Latent heat'],
     description:
@@ -1070,6 +1179,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'states-of-matter-basics',
     title: 'States of Matter: Basics',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Phase changes', 'Particles', 'Heat'],
     description:
@@ -1104,6 +1214,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'quantum-wave-interference',
     title: 'Quantum Wave Interference',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Quantum', 'Interference', 'Photons'],
     description:
@@ -1139,6 +1250,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'beta-decay',
     title: 'Beta Decay',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Radioactivity', 'Beta emission', 'Half-life'],
     description:
@@ -1173,6 +1285,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'isotopes-and-atomic-mass',
     title: 'Isotopes and Atomic Mass',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Isotopes', 'Atomic mass', 'Stability'],
     description:
@@ -1208,6 +1321,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'gravity-force-lab',
     title: 'Gravity Force Lab',
     category: 'gravity',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Gravity', 'Inverse-square law', 'Forces'],
     description:
@@ -1243,6 +1357,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'gravity-force-lab-basics',
     title: 'Gravity Force Lab: Basics',
     category: 'gravity',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Gravity', 'Mass', 'Force'],
     description:
@@ -1277,6 +1392,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'gravity-and-orbits',
     title: 'Gravity and Orbits',
     category: 'gravity',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Orbits', 'Kepler', 'Gravity'],
     description:
@@ -1311,6 +1427,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'keplers-laws',
     title: 'Kepler’s Laws',
     category: 'gravity',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Orbits', 'Kepler', 'Ellipses'],
     description:
@@ -1346,6 +1463,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'circuit-construction-kit-ac',
     title: 'Circuit Construction Kit: AC',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['AC circuits', 'Reactance', 'Capacitors'],
     description:
@@ -1381,6 +1499,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'circuit-construction-kit-ac-virtual-lab',
     title: 'Circuit Construction Kit: AC — Virtual Lab',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['AC circuits', 'Reactance', 'Measurement'],
     description:
@@ -1415,6 +1534,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'resistance-in-a-wire',
     title: 'Resistance in a Wire',
     category: 'electricity',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Resistance', 'Geometry', 'Ohm’s law'],
     description:
@@ -1451,6 +1571,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'generator',
     title: 'Generator',
     category: 'magnetism',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Induction', 'Generators', 'Energy'],
     description:
@@ -1485,6 +1606,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'faradays-electromagnetic-lab',
     title: 'Faraday’s Electromagnetic Lab',
     category: 'magnetism',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Induction', 'Flux', 'Transformers'],
     description:
@@ -1521,6 +1643,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'charges-and-fields',
     title: 'Charges and Fields',
     category: 'electrostatics',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Electric field', 'Charge', 'Field lines'],
     description:
@@ -1556,6 +1679,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'balloons-and-static-electricity',
     title: 'Balloons and Static Electricity',
     category: 'electrostatics',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Static charge', 'Polarization', 'Electrons'],
     description:
@@ -1589,6 +1713,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'build-an-atom',
     title: 'Build an Atom',
     category: 'nuclear',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Atoms', 'Isotopes', 'Ions'],
     description:
@@ -1624,6 +1749,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'alpha-decay',
     title: 'Alpha Decay',
     category: 'nuclear',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Radioactivity', 'Alpha decay', 'Half-life'],
     description:
@@ -1659,6 +1785,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'under-pressure',
     title: 'Under Pressure',
     category: 'fluids',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Fluid pressure', 'Buoyancy', 'Atmosphere'],
     description:
@@ -1694,6 +1821,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'density',
     title: 'Density',
     category: 'fluids',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Density', 'Buoyancy', 'Mass & volume'],
     description:
@@ -1729,6 +1857,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'beers-law-lab',
     title: 'Beer’s Law Lab',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Absorbance', 'Concentration', 'Solutions'],
     description:
       'Shine light through cuvettes of drink mix and measure transmittance and absorbance — the quantitative link between concentration and light absorption.',
@@ -1763,6 +1892,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'blackbody-spectrum',
     title: 'Blackbody Spectrum',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Thermal radiation', 'Spectra', 'Planck'],
     description:
       'Heat the lamp from 3 000 K to 10 000 K and watch the blackbody spectrum shift — the Planck curve, Wien’s law and thermal radiation made visible.',
@@ -1796,6 +1926,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'atomic-interactions',
     title: 'Atomic Interactions',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Intermolecular forces', 'Potential energy', 'Bonding'],
     description:
       'Drag two atoms together and trace the potential-energy curve — watch attraction and repulsion balance into a stable bond, then compare interaction types.',
@@ -1831,6 +1962,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'projectile-data-lab',
     title: 'Projectile Data Lab',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Projectiles', 'Data analysis', 'Kinematics'],
     description:
@@ -1866,6 +1998,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'masses-and-springs-basics',
     title: 'Masses & Springs: Basics',
     category: 'mechanics',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Hooke’s law', 'Springs', 'Oscillation'],
     description:
@@ -1902,6 +2035,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'buoyancy',
     title: 'Buoyancy',
     category: 'fluids',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Buoyancy', 'Archimedes', 'Density'],
     description:
@@ -1937,6 +2071,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'buoyancy-basics',
     title: 'Buoyancy: Basics',
     category: 'fluids',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Buoyancy', 'Floating', 'Density'],
     description:
@@ -1971,6 +2106,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'gases-intro',
     title: 'Gases Intro',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Ideal gas', 'Gas laws', 'Measurement'],
     description:
@@ -2006,6 +2142,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'greenhouse-effect',
     title: 'Greenhouse Effect',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Radiation', 'Absorption', 'Climate'],
     description:
@@ -2040,6 +2177,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'diffusion',
     title: 'Diffusion',
     category: 'thermodynamics',
+    discipline: 'physics',
     physicsDomain: 'thermodynamics',
     subjects: ['Diffusion', 'Kinetic theory', 'Mixing'],
     description:
@@ -2076,6 +2214,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'coulombs-law',
     title: 'Coulomb’s Law',
     category: 'electrostatics',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Coulomb’s law', 'Charge', 'Force'],
     description:
@@ -2111,6 +2250,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'john-travoltage',
     title: 'John Travoltage',
     category: 'electrostatics',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Static charge', 'Discharge', 'Electrons'],
     description:
@@ -2143,6 +2283,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'molecule-polarity',
     title: 'Molecule Polarity',
     category: 'electrostatics',
+    discipline: 'physics',
     physicsDomain: 'electricity-magnetism',
     subjects: ['Dipoles', 'Electronegativity', 'Bond polarity'],
     description:
@@ -2178,6 +2319,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'wave-on-a-string',
     title: 'Wave on a String',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Transverse waves', 'Superposition', 'Reflection'],
     description:
@@ -2213,6 +2355,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'sound-waves',
     title: 'Sound Waves',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Sound', 'Standing waves', 'Resonance'],
     description:
@@ -2248,6 +2391,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'fourier-making-waves',
     title: 'Fourier: Making Waves',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Fourier series', 'Harmonics', 'Synthesis'],
     description:
@@ -2284,6 +2428,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'geometric-optics-basics',
     title: 'Geometric Optics: Basics',
     category: 'optics',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Lenses', 'Images', 'Refraction'],
     description:
@@ -2319,6 +2464,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'my-solar-system',
     title: 'My Solar System',
     category: 'gravity',
+    discipline: 'physics',
     physicsDomain: 'mechanics',
     subjects: ['Orbits', 'N-body gravity', 'Kepler'],
     description:
@@ -2356,6 +2502,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'rutherford-scattering',
     title: 'Rutherford Scattering',
     category: 'nuclear',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Atomic structure', 'Scattering', 'Nucleus'],
     description:
@@ -2390,6 +2537,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'build-a-nucleus',
     title: 'Build a Nucleus',
     category: 'nuclear',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Nucleus', 'Stability', 'Decay'],
     description:
@@ -2426,6 +2574,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'models-of-the-hydrogen-atom',
     title: 'Models of the Hydrogen Atom',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Energy levels', 'Spectra', 'Quantum model'],
     description:
@@ -2460,6 +2609,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'quantum-coin-toss',
     title: 'Quantum Coin Toss',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Quantum probability', 'Superposition', 'Measurement'],
     description:
@@ -2494,6 +2644,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'quantum-measurement',
     title: 'Quantum Measurement',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Spin', 'Measurement', 'Quantum states'],
     description:
@@ -2530,6 +2681,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'vector-addition',
     title: 'Vector Addition',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Vectors', 'Components', 'Resultants'],
     description:
       'Drag vectors onto a grid, arrange them tip-to-tail and read the resultant — graphical and component views of vector algebra side by side.',
@@ -2563,6 +2715,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'vector-addition-equations',
     title: 'Vector Addition: Equations',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Vectors', 'Components', 'Algebra'],
     description:
       'The analytical companion to Vector Addition: compute resultants from components, verify with the graphical view and practise the component method.',
@@ -2596,6 +2749,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'trig-tour',
     title: 'Trig Tour',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Trigonometry', 'Unit circle', 'Functions'],
     description:
       'Ride a point around the unit circle and trace sine, cosine and tangent — connecting angles, triangles and periodic functions in one continuous tour.',
@@ -2629,6 +2783,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'calculus-grapher',
     title: 'Calculus Grapher',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Derivatives', 'Integrals', 'Functions'],
     description:
       'Sketch any function and watch its derivative and integral appear — the visual heart of differential and integral calculus, from slopes to accumulated area.',
@@ -2662,6 +2817,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'plinko-probability',
     title: 'Plinko Probability',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Probability', 'Binomial distribution', 'Statistics'],
     description:
       'Drop balls through a Galton board of pegs and watch the binomial distribution emerge — then let the normal curve take over as trials accumulate.',
@@ -2695,6 +2851,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'curve-fitting',
     title: 'Curve Fitting',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Regression', 'Residuals', 'Data analysis'],
     description:
       'Drag data points and fit polynomial curves by least squares — residuals update live, showing exactly what “best fit” means.',
@@ -2728,6 +2885,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'least-squares-regression',
     title: 'Least-Squares Regression',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Linear regression', 'Correlation', 'Data analysis'],
     description:
       'Place your own data points and find the best straight line through them — the workhorse of experimental physics data reduction, with r and r² readouts.',
@@ -2761,6 +2919,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'molecules-and-light',
     title: 'Molecules and Light',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Photon absorption', 'Infrared', 'Molecular motion'],
     description:
@@ -2797,6 +2956,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'molarity',
     title: 'Molarity',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Concentration', 'Solutions', 'Moles'],
     description:
       'Dissolve drink mix or cobalt chloride in water, vary solute moles and solution volume, and watch the colour track concentration — a direct exploration of M = n/V.',
@@ -2831,6 +2991,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'concentration',
     title: 'Concentration',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Solutions', 'Mixtures', 'Saturation'],
     description:
       'Add concentrated stock or pure water to a beaker, evaporate solvent, and watch colour intensity reveal how much solute is dissolved per litre.',
@@ -2864,6 +3025,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'acid-base-solutions',
     title: 'Acid-Base Solutions',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Acids & bases', 'pH', 'Dissociation'],
     description:
       'Compare strong and weak acids at the particle level, insert probes to read pH and conductivity, and see why equal concentrations can give very different acidity.',
@@ -2898,6 +3060,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'balancing-chemical-equations',
     title: 'Balancing Chemical Equations',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Stoichiometry', 'Conservation', 'Reactions'],
     description:
       'Balance skeleton equations from simple combustion to challenging redox-style reactions while bar charts verify that no atom is created or destroyed.',
@@ -2930,6 +3093,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'build-a-molecule',
     title: 'Build a Molecule',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Molecules', 'Formulas', 'Bonding'],
     description:
       'Drag atoms together to assemble molecules from H₂ to caffeine-scale structures, then match formulas and collect the molecules you build.',
@@ -2962,6 +3126,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'reactants-products-and-leftovers',
     title: 'Reactants, Products and Leftovers',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['Reactions', 'Limiting reagent', 'Stoichiometry'],
     description:
       'Feed sandwiches and chemical reactions with fixed ingredient ratios, then count what reacts, what forms and what is left over — limiting reagents made concrete.',
@@ -2994,6 +3159,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'molecule-shapes',
     title: 'Molecule Shapes',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['VSEPR', 'Geometry', 'Bond angles'],
     description:
       'Build molecules with two to six electron groups and watch lone pairs squeeze bond angles — molecular geometry emerging from electron-pair repulsion.',
@@ -3026,6 +3192,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'molecule-shapes-basics',
     title: 'Molecule Shapes: Basics',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['VSEPR', 'Geometry', 'Shapes'],
     description:
       'The introductory version: add bonds and lone pairs to a central atom and discover why molecules take up flat, pyramidal and tetrahedral shapes.',
@@ -3058,6 +3225,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'ph-scale',
     title: 'pH Scale',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['pH', 'Acids & bases', 'Logarithms'],
     description:
       'Dip into everyday liquids from battery acid to drain cleaner, zoom from macro to molecular scale, and read how each pH step is a tenfold change in acidity.',
@@ -3092,6 +3260,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'ph-scale-basics',
     title: 'pH Scale: Basics',
     category: 'chemistry',
+    discipline: 'chemistry',
     subjects: ['pH', 'Everyday chemistry', 'Acids & bases'],
     description:
       'The introductory version: test common liquids, rank them from acidic to basic, and watch the colour of cabbage-juice style indicators change.',
@@ -3125,6 +3294,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'graphing-lines',
     title: 'Graphing Lines',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Linear graphs', 'Slope', 'Intercepts'],
     description:
       'Slide slope and intercept values and watch lines sweep the plane — slope–intercept, point–slope and line-game screens make linear functions visual.',
@@ -3158,6 +3328,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'graphing-slope-intercept',
     title: 'Graphing Slope-Intercept',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Linear graphs', 'Slope', 'Game'],
     description:
       'A focused challenge: build the line y = mx + b that passes through floating stars by tuning slope and intercept — linear-function intuition as a game.',
@@ -3190,6 +3361,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'graphing-quadratics',
     title: 'Graphing Quadratics',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Parabolas', 'Vertex form', 'Roots'],
     description:
       'Morph parabolas through vertex, standard and factored forms while watching roots, axis of symmetry and opening direction respond instantly.',
@@ -3223,6 +3395,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'mean-share-and-balance',
     title: 'Mean: Share and Balance',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Statistics', 'Mean', 'Data'],
     description:
       'Share candies equally or balance a seesaw of data points — two complementary models that turn the arithmetic mean into something you can see and feel.',
@@ -3255,6 +3428,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'center-and-spread',
     title: 'Center and Spread',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Statistics', 'Median', 'Variability'],
     description:
       'Drag data points and watch median, mean, interquartile range and mean absolute deviation respond — building judgement about what “typical” and “spread out” mean.',
@@ -3288,6 +3462,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'center-and-variability',
     title: 'Center and Variability',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Statistics', 'Data comparison', 'Variability'],
     description:
       'Compare datasets that share a center but differ wildly in spread — the essential statistical idea behind measurement uncertainty in every physics lab.',
@@ -3320,6 +3495,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'equality-explorer',
     title: 'Equality Explorer',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Equations', 'Algebra', 'Balance model'],
     description:
       'Solve linear equations by keeping a balance level: whatever you do to one side you must do to the other, with positive and negative tiles as manipulatives.',
@@ -3351,6 +3527,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'projectile-sampling-distributions',
     title: 'Projectile Sampling Distributions',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Sampling', 'Central limit theorem', 'Measurement'],
     description:
       'Fire samples of projectiles at fixed settings, collect their ranges, and watch the distribution of sample means tighten around μ — statistics inside a physics experiment.',
@@ -3387,6 +3564,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'quantum-bound-states',
     title: 'Quantum Bound States',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Energy levels', 'Wavefunctions', 'Potential wells'],
     description:
@@ -3422,6 +3600,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'xray-diffraction',
     title: 'X-Ray Diffraction',
     category: 'modern-physics',
+    discipline: 'physics',
     physicsDomain: 'modern-physics',
     subjects: ['Bragg’s law', 'Crystals', 'Waves'],
     description:
@@ -3458,6 +3637,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'sound',
     title: 'Sound',
     category: 'waves',
+    discipline: 'physics',
     physicsDomain: 'waves-optics',
     subjects: ['Sound waves', 'Frequency', 'Amplitude'],
     description:
@@ -3493,6 +3673,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'equality-explorer-basics',
     title: 'Equality Explorer: Basics',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Equations', 'Balance model', 'Algebra'],
     description:
       'A first balance scale for equations: add or remove positive tiles from each side until the unknown is isolated — the concrete foundation of solving equations.',
@@ -3524,6 +3705,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'equality-explorer-two-variables',
     title: 'Equality Explorer: Two Variables',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Equations', 'Linear systems', 'Algebra'],
     description:
       'Two unknowns on one balance: explore how x and y terms combine, why one equation cannot pin down both, and what it takes to constrain a solution.',
@@ -3555,6 +3737,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'function-builder',
     title: 'Function Builder',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Functions', 'Composition', 'Transformations'],
     description:
       'Stack function machines into pipelines and feed them numbers or shapes — composition, order of operations and inverse functions as tangible machinery.',
@@ -3587,6 +3770,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'function-builder-basics',
     title: 'Function Builder: Basics',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Functions', 'Machines', 'Patterns'],
     description:
       'The introductory version: guess the rule of a mystery machine from what comes out, then build your own with double-number inputs.',
@@ -3618,6 +3802,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'expression-exchange',
     title: 'Expression Exchange',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Algebra tiles', 'Expressions', 'Simplification'],
     description:
       'Build and simplify algebraic expressions with tiles, then match simplified forms — the game screens turn like-term collection into fluent practice.',
@@ -3649,6 +3834,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'number-line-distance',
     title: 'Number Line: Distance',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Number line', 'Absolute value', 'Distance'],
     description:
       'Explore distance on a number line: |a − b| as steps between points, distance from zero, and why order of subtraction does not change a distance.',
@@ -3680,6 +3866,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'number-line-integers',
     title: 'Number Line: Integers',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Integers', 'Ordering', 'Number sense'],
     description:
       'Place integers on an unlabelled number line using only neighbouring landmarks — estimation and ordering skills that anchor every later measurement.',
@@ -3711,6 +3898,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'number-line-operations',
     title: 'Number Line: Operations',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Arithmetic', 'Addition', 'Subtraction'],
     description:
       'Slide net-worth chips along a financial number line: addition and subtraction become directed movement, making signed-number arithmetic visible.',
@@ -3742,6 +3930,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'quadrilateral',
     title: 'Quadrilateral',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Geometry', 'Quadrilaterals', 'Classification'],
     description:
       'Drag the vertices of a quadrilateral and watch side lengths, angles and diagonals update live — discover what makes a shape a parallelogram, rhombus or kite.',
@@ -3774,6 +3963,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'ratio-and-proportion',
     title: 'Ratio and Proportion',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Ratios', 'Proportionality', 'Double number line'],
     description:
       'Mix paint recipes and race proportional runners: keep ratios constant while totals grow, and see unit rates emerge on a double number line.',
@@ -3806,6 +3996,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'proportion-playground',
     title: 'Proportion Playground',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Proportions', 'Scaling', 'Measurement'],
     description:
       'Scale rings, balloons and recipes to match a target proportion — direct and inverse proportional reasoning across playful, measurable scenes.',
@@ -3837,6 +4028,7 @@ export const SIMULATIONS: SimulationDefinition[] = [
     id: 'unit-rates',
     title: 'Unit Rates',
     category: 'mathematics',
+    discipline: 'mathematics',
     subjects: ['Rates', 'Price per unit', 'Best buy'],
     description:
       'Compare prices per pound across market stalls and race cars at different speeds — build the rate intuition behind every “per” in physics.',
@@ -3864,7 +4056,2151 @@ export const SIMULATIONS: SimulationDefinition[] = [
     keywords: ['unit rate', 'price', 'speed', 'comparison', 'best buy'],
     origin: 'phet',
   }),
+  def({
+    id: 'area-builder',
+    title: 'Area Builder',
+    category: 'math-geometry',
+    discipline: 'mathematics',
+    subjects: ['Area', 'Perimeter', 'Fractions'],
+    description:
+      'Create your own shapes using colorful blocks and explore the relationship between perimeter and area. Compare the area and perimeter of two shapes side-by-side. Challenge yourself in the game screen to build shapes or find the area of funky figures. Try to collect lots of stars!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compute area by counting unit squares',
+      'Relate factors to side lengths in the area model',
+      'Use the area model to visualize multiplication',
+    ],
+    variables: [
+      { symbol: 'A', name: 'Area', unit: 'units^2' },
+      { symbol: 'l', name: 'Length', unit: 'units' },
+      { symbol: 'w', name: 'Width', unit: 'units' }
+    ],
+    equations: [
+      { latex: 'A = l \times w', description: 'Area of a rectangle' },
+      { latex: 'P = 2(l+w)', description: 'Perimeter' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.2.0',
+    file: 'area-builder_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/area-builder',
+    launchUrl: '/phet/sims/area-builder/area-builder_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['area', 'perimeter', 'fractions', 'grid'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/area-builder/latest/area-builder-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'area-model-algebra',
+    title: 'Area Model Algebra',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Algebra', 'Area model', 'Polynomials'],
+    description:
+      'Build rectangles of various sizes and relate multiplication to area. Discover new strategies for multiplying algebraic expressions. Use the game screen to test your multiplication and factoring skills!',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Compute area by counting unit squares',
+      'Relate factors to side lengths in the area model',
+      'Use the area model to visualize multiplication',
+    ],
+    variables: [
+      { symbol: 'A', name: 'Area', unit: 'units^2' },
+      { symbol: 'l', name: 'Length', unit: 'units' },
+      { symbol: 'w', name: 'Width', unit: 'units' }
+    ],
+    equations: [
+      { latex: 'A = l \times w', description: 'Area of a rectangle' },
+      { latex: 'P = 2(l+w)', description: 'Perimeter' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.0.0',
+    file: 'area-model-algebra_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/area-model-algebra',
+    launchUrl: '/phet/sims/area-model-algebra/area-model-algebra_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['area model', 'algebra', 'polynomial'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/area-model-algebra/latest/area-model-algebra-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'area-model-decimals',
+    title: 'Area Model Decimals',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Decimals', 'Area model', 'Multiplication'],
+    description:
+      'Build rectangles of various sizes and relate multiplication to area. Partition a rectangle into smaller areas and discover new strategies for multiplying decimals!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compute area by counting unit squares',
+      'Relate factors to side lengths in the area model',
+      'Use the area model to visualize multiplication',
+    ],
+    variables: [
+      { symbol: 'A', name: 'Area', unit: 'units^2' },
+      { symbol: 'l', name: 'Length', unit: 'units' },
+      { symbol: 'w', name: 'Width', unit: 'units' }
+    ],
+    equations: [
+      { latex: 'A = l \times w', description: 'Area of a rectangle' },
+      { latex: 'P = 2(l+w)', description: 'Perimeter' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.0.0',
+    file: 'area-model-decimals_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/area-model-decimals',
+    launchUrl: '/phet/sims/area-model-decimals/area-model-decimals_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['decimals', 'area', 'multiplication'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/area-model-decimals/latest/area-model-decimals-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'area-model-introduction',
+    title: 'Area Model Introduction',
+    category: 'math-geometry',
+    discipline: 'mathematics',
+    subjects: ['Area', 'Multiplication', 'Geometry'],
+    description:
+      'Build rectangles of various sizes and relate multiplication to area. Partition a rectangle into two areas to discover the distributive property.',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compute area by counting unit squares',
+      'Relate factors to side lengths in the area model',
+      'Use the area model to visualize multiplication',
+    ],
+    variables: [
+      { symbol: 'A', name: 'Area', unit: 'units^2' },
+      { symbol: 'l', name: 'Length', unit: 'units' },
+      { symbol: 'w', name: 'Width', unit: 'units' }
+    ],
+    equations: [
+      { latex: 'A = l \times w', description: 'Area of a rectangle' },
+      { latex: 'P = 2(l+w)', description: 'Perimeter' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.0.0',
+    file: 'area-model-introduction_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/area-model-introduction',
+    launchUrl: '/phet/sims/area-model-introduction/area-model-introduction_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['area', 'multiplication', 'intro'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/area-model-introduction/latest/area-model-introduction-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'area-model-multiplication',
+    title: 'Area Model Multiplication',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Multiplication', 'Area model', 'Factors'],
+    description:
+      'Build rectangles of various sizes and relate multiplication to area. Discover new strategies for multiplying large numbers. Use the game screen to test your problem solving strategies!',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Compute area by counting unit squares',
+      'Relate factors to side lengths in the area model',
+      'Use the area model to visualize multiplication',
+    ],
+    variables: [
+      { symbol: 'A', name: 'Area', unit: 'units^2' },
+      { symbol: 'l', name: 'Length', unit: 'units' },
+      { symbol: 'w', name: 'Width', unit: 'units' }
+    ],
+    equations: [
+      { latex: 'A = l \times w', description: 'Area of a rectangle' },
+      { latex: 'P = 2(l+w)', description: 'Perimeter' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.0.0',
+    file: 'area-model-multiplication_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/area-model-multiplication',
+    launchUrl: '/phet/sims/area-model-multiplication/area-model-multiplication_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['multiplication', 'area', 'factors'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/area-model-multiplication/latest/area-model-multiplication-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'arithmetic',
+    title: 'Arithmetic',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Arithmetic', 'Multiplication', 'Division'],
+    description:
+      'Remember your multiplication tables? Practice your multiplication, division, and factoring skills with this exciting game. No calculators allowed!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Multiply', 'Factor', 'Divide'],
+    version: '1.2.0',
+    file: 'arithmetic_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/arithmetic',
+    launchUrl: '/phet/sims/arithmetic/arithmetic_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['arithmetic', 'multiplication', 'division'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/arithmetic/latest/arithmetic-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'build-a-fraction',
+    title: 'Build a Fraction',
+    category: 'math-geometry',
+    discipline: 'mathematics',
+    subjects: ['Fractions', 'Equivalence', 'Mixed numbers'],
+    description:
+      'Build fractions from shapes and numbers to earn stars in this fractions game or explore in the Fractions Lab. Challenge yourself on any level you like. Try to collect lots of stars!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Intro', 'Game', 'Lab'],
+    version: '1.1.0',
+    file: 'build-a-fraction_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/build-a-fraction',
+    launchUrl: '/phet/sims/build-a-fraction/build-a-fraction_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fraction', 'build', 'equivalence'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/build-a-fraction/latest/build-a-fraction-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'fraction-matcher',
+    title: 'Fraction Matcher',
+    category: 'math-geometry',
+    discipline: 'mathematics',
+    subjects: ['Fractions', 'Matching', 'Equivalence'],
+    description:
+      'Match shapes and numbers to earn stars in this fractions game. Challenge yourself on any level you like. Try to collect lots of stars!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Matching', 'Game'],
+    version: '1.0.0',
+    file: 'fraction-matcher_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fraction-matcher',
+    launchUrl: '/phet/sims/fraction-matcher/fraction-matcher_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fraction', 'matcher', 'equivalence'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/fraction-matcher/latest/fraction-matcher-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'fractions-equality',
+    title: 'Fractions: Equality',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Fractions', 'Equality', 'Number line'],
+    description:
+      'Build equivalent fractions with different denominators. Match shapes and numbers to earn stars in the game. Challenge yourself on any level you like. Try to collect lots of stars!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Intro', 'Game', 'Lab'],
+    version: '1.0.0',
+    file: 'fractions-equality_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fractions-equality',
+    launchUrl: '/phet/sims/fractions-equality/fractions-equality_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fractions', 'equality', 'number line'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/fractions-equality/latest/fractions-equality-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'fractions-intro',
+    title: 'Fractions: Intro',
+    category: 'math-geometry',
+    discipline: 'mathematics',
+    subjects: ['Fractions', 'Parts', 'Wholes'],
+    description:
+      'Explore fractions while you help yourself to 1/3 of a chocolate cake and wash it down with 1/2 a glass of water! Create your own fractions using fun interactive objects. Match shapes and numbers to earn stars in the fractions game. Challenge yourself on any level you like. Try to',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Intro', 'Game', 'Lab'],
+    version: '1.0.0',
+    file: 'fractions-intro_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fractions-intro',
+    launchUrl: '/phet/sims/fractions-intro/fractions-intro_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fractions', 'intro', 'parts'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/fractions-intro/latest/fractions-intro-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'fractions-mixed-numbers',
+    title: 'Fractions: Mixed Numbers',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Fractions', 'Mixed numbers', 'Number line'],
+    description:
+      'Explore fractions while you help yourself to 1 and 1/2 chocolate cakes and wash it down with 1/3 a glass of water! Create your own fractions using fun interactive objects. Match shapes and numbers to earn stars in the mixed number game. Challenge yourself on any level you like. T',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Build fractions from parts',
+      'Identify equivalent fractions',
+      'Compare fractions on a number line',
+    ],
+    variables: [
+      { symbol: 'a/b', name: 'Fraction', unit: '—' },
+      { symbol: 'n', name: 'Numerator', unit: '—' },
+      { symbol: 'd', name: 'Denominator', unit: '—' }
+    ],
+    equations: [
+      { latex: '\frac{a}{b} = a \div b', description: 'Fraction as division' },
+      { latex: '\frac{a}{b} = \frac{c}{d} \iff ad = bc', description: 'Equivalence condition' }
+    ],
+    screens: ['Intro', 'Game', 'Lab'],
+    version: '1.0.0',
+    file: 'fractions-mixed-numbers_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fractions-mixed-numbers',
+    launchUrl: '/phet/sims/fractions-mixed-numbers/fractions-mixed-numbers_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['mixed numbers', 'fractions', 'conversion'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/fractions-mixed-numbers/latest/fractions-mixed-numbers-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'gene-expression-essentials',
+    title: 'Gene Expression Essentials',
+    category: 'biology-genetics',
+    discipline: 'biology',
+    subjects: ['Gene expression', 'Transcription', 'Translation'],
+    description:
+      'Express yourself through your genes! See if you can generate and collect three types of protein, then move on to explore the factors that affect protein synthesis in a cell.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Describe transcription and translation steps',
+      'Explain regulation via transcription factors',
+      'Predict protein level after changing transcription rate',
+    ],
+    variables: [
+      { symbol: '[mRNA]', name: 'mRNA concentration', unit: 'nM' },
+      { symbol: '[Protein]', name: 'Protein concentration', unit: 'nM' }
+    ],
+    equations: [
+      { latex: '\frac{d[mRNA]}{dt} = k_{tx} - \gamma [mRNA]', description: 'mRNA dynamics' }
+    ],
+    screens: ['Expression', 'mRNA', 'Protein'],
+    version: '1.0.0',
+    file: 'gene-expression-essentials_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/gene-expression-essentials',
+    launchUrl: '/phet/sims/gene-expression-essentials/gene-expression-essentials_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['gene', 'expression', 'protein', 'cell'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/gene-expression-essentials/latest/gene-expression-essentials-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'make-a-ten',
+    title: 'Make a Ten',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Addition', 'Number sense', 'Ten frame'],
+    description:
+      'Add numbers by making tens. Break apart and combine numbers while focusing on place value. Use the adding screen to add any two numbers. Use the game screen to apply your make-a-ten strategies!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Explore the concept through interactive manipulation',
+      'Predict outcomes before testing',
+      'Connect visual and symbolic representations',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Variable', unit: '—' },
+      { symbol: 'y', name: 'Function', unit: '—' }
+    ],
+    equations: [
+      { latex: 'y = f(x)', description: 'Function mapping' }
+    ],
+    screens: ['Explore', 'Game'],
+    version: '1.0.0',
+    file: 'make-a-ten_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/make-a-ten',
+    launchUrl: '/phet/sims/make-a-ten/make-a-ten_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['make ten', 'addition', 'number sense'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/make-a-ten/latest/make-a-ten-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'membrane-transport',
+    title: 'Membrane Transport',
+    category: 'biology-neuro',
+    discipline: 'biology',
+    subjects: ['Membranes', 'Diffusion', 'Active transport'],
+    description:
+      'Add different biological solutes to either side of a cell membrane and observe their behavior based on solute properties and concentrations. Add transport proteins and uncover some of the common mechanisms for transporting solutes across a cell membrane.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Relate ion gradients to membrane potential',
+      'Explain action potential threshold and propagation',
+      'Predict effect of blocking a channel',
+    ],
+    variables: [
+      { symbol: 'V_m', name: 'Membrane potential', unit: 'mV' },
+      { symbol: 'g', name: 'Conductance', unit: 'nS' },
+      { symbol: '[ion]', name: 'Ion concentration', unit: 'mM' }
+    ],
+    equations: [
+      { latex: 'I = g (V_m - E_{ion})', description: 'Ionic current' },
+      { latex: 'V_m = \frac{RT}{zF} \ln\frac{[ion]_{out}}{[ion]_{in}}', description: 'Nernst potential' }
+    ],
+    screens: ['Simple Diffusion', 'Facilitated', 'Active'],
+    version: '1.0.0',
+    file: 'membrane-transport_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/membrane-transport',
+    launchUrl: '/phet/sims/membrane-transport/membrane-transport_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['membrane', 'transport', 'diffusion'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/membrane-transport/latest/membrane-transport-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'natural-selection',
+    title: 'Natural Selection',
+    category: 'biology-evolution',
+    discipline: 'biology',
+    subjects: ['Natural selection', 'Mutation', 'Inheritance'],
+    description:
+      'Explore how organisms with different traits survive various selection agents within the environment.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Explain how mutation and selection interact',
+      'Predict allele frequency after selection',
+      'Distinguish drift from selection by observing replicates',
+    ],
+    variables: [
+      { symbol: 'p', name: 'Allele frequency', unit: '—' },
+      { symbol: 'w', name: 'Fitness', unit: '—' },
+      { symbol: 'μ', name: 'Mutation rate', unit: 'per generation' }
+    ],
+    equations: [
+      { latex: 'p\' = \\frac{p w}{\\bar w}', description: 'Selection changes allele frequency' },
+      { latex: '\\Delta p = \\frac{p q (w1 - w2)}{\\bar w}', description: 'Change under selection' }
+    ],
+    screens: ['Intro', 'Lab'],
+    version: '1.0.0',
+    file: 'natural-selection_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/natural-selection',
+    launchUrl: '/phet/sims/natural-selection/natural-selection_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['natural selection', 'mutation', 'evolution'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/natural-selection/latest/natural-selection-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'neuron',
+    title: 'Neuron',
+    category: 'biology-neuro',
+    discipline: 'biology',
+    subjects: ['Neurons', 'Action potential', 'Synapses'],
+    description:
+      'Stimulate a neuron and monitor what happens. Pause, rewind, and move forward in time in order to observe the ions as they move across the neuron membrane.',
+    difficulty: 3,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Relate ion gradients to membrane potential',
+      'Explain action potential threshold and propagation',
+      'Predict effect of blocking a channel',
+    ],
+    variables: [
+      { symbol: 'V_m', name: 'Membrane potential', unit: 'mV' },
+      { symbol: 'g', name: 'Conductance', unit: 'nS' },
+      { symbol: '[ion]', name: 'Ion concentration', unit: 'mM' }
+    ],
+    equations: [
+      { latex: 'I = g (V_m - E_{ion})', description: 'Ionic current' },
+      { latex: 'V_m = \frac{RT}{zF} \ln\frac{[ion]_{out}}{[ion]_{in}}', description: 'Nernst potential' }
+    ],
+    screens: ['Neuron', 'Nerve signal'],
+    version: '1.0.0',
+    file: 'neuron_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/neuron',
+    launchUrl: '/phet/sims/neuron/neuron_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['neuron', 'action potential', 'synapse'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/neuron/latest/neuron-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'number-compare',
+    title: 'Number Compare',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Numbers', 'Comparison', 'Place value'],
+    description:
+      'Compare numbers represented as numerals, objects, groups, and ten frames. Use a sentence, number line, or stacked units to determine the larger group. Hear the comparison spoken aloud in two different languages.',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compare numbers by place value',
+      'Decompose numbers into tens and ones',
+      'Build number sense with ten frames',
+    ],
+    variables: [
+      { symbol: 'n', name: 'Number', unit: '—' },
+      { symbol: 'c', name: 'Count', unit: '—' }
+    ],
+    equations: [
+      { latex: 'n = 10a + b', description: 'Decomposition into tens and ones' }
+    ],
+    screens: ['Compare'],
+    version: '1.0.0',
+    file: 'number-compare_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/number-compare',
+    launchUrl: '/phet/sims/number-compare/number-compare_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['compare', 'numbers', 'place value'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/number-compare/latest/number-compare-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'number-pairs',
+    title: 'Number Pairs',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Pairs', 'Decomposition', 'Addition'],
+    description:
+      'Create number pairs to compose, decompose, and add numbers from 0-20 in multiple contexts. Play with magic beads and kittens that can change color! Add numbers on a number line!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compare numbers by place value',
+      'Decompose numbers into tens and ones',
+      'Build number sense with ten frames',
+    ],
+    variables: [
+      { symbol: 'n', name: 'Number', unit: '—' },
+      { symbol: 'c', name: 'Count', unit: '—' }
+    ],
+    equations: [
+      { latex: 'n = 10a + b', description: 'Decomposition into tens and ones' }
+    ],
+    screens: ['Number Pairs'],
+    version: '1.0.0',
+    file: 'number-pairs_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/number-pairs',
+    launchUrl: '/phet/sims/number-pairs/number-pairs_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['pairs', 'addition', 'decomposition'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/number-pairs/latest/number-pairs-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'number-play',
+    title: 'Number Play',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Counting', 'Subitizing', 'Numbers'],
+    description:
+      'Play with counting and cardinality. Compare representations, including word, numeral, ten frame, and objects. Hear the number spoken aloud in two different languages. Challenge yourself to subitize numbers up to ten!',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Compare numbers by place value',
+      'Decompose numbers into tens and ones',
+      'Build number sense with ten frames',
+    ],
+    variables: [
+      { symbol: 'n', name: 'Number', unit: '—' },
+      { symbol: 'c', name: 'Count', unit: '—' }
+    ],
+    equations: [
+      { latex: 'n = 10a + b', description: 'Decomposition into tens and ones' }
+    ],
+    screens: ['Play'],
+    version: '1.0.0',
+    file: 'number-play_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/number-play',
+    launchUrl: '/phet/sims/number-play/number-play_en_phet.html',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['number', 'play', 'counting'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/html/number-play/latest/number-play-600.png',
+    languages: ['en'],
+    status: 'published',
+  }),
+  def({
+    id: 'battery-resistor-circuit',
+    title: 'Battery-Resistor Circuit',
+    category: 'electricity',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Circuits', 'Resistance', 'Ohm’s law'],
+    description:
+      'Look inside a resistor to see how it works. Increase the battery voltage to make more electrons flow though the resistor. Increase the resistance to block the flow of electrons. Watch the current and resistor temperature change.',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Verify Ohm’s law with meters',
+      'Predict current for given voltage and resistance',
+      'Distinguish series and parallel behavior',
+    ],
+    variables: [
+      { symbol: 'V', name: 'Voltage', unit: 'V' },
+      { symbol: 'I', name: 'Current', unit: 'A' },
+      { symbol: 'R', name: 'Resistance', unit: 'Ω' }
+    ],
+    equations: [
+      { latex: 'V = I R', description: 'Ohm\'s law' },
+      { latex: 'P = V I', description: 'Power' }
+    ],
+    screens: ['Circuit'],
+    version: '1.0.0',
+    file: 'battery-resistor-circuit_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/battery-resistor-circuit',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/battery-resistor-circuit/latest/battery-resistor-circuit.html?simulation=battery-resistor-circuit',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['battery', 'resistor', 'circuit'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/battery-resistor-circuit/battery-resistor-circuit-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'battery-voltage',
+    title: 'Battery Voltage',
+    category: 'electricity',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Voltage', 'Batteries', 'Circuits'],
+    description:
+      'Look inside a battery to see how it works. Select the battery voltage and little stick figures move charges from one end of the battery to the other. A voltmeter tells you the resulting battery voltage.',
+    difficulty: 1,
+    educationalLevel: 'Middle school',
+    objectives: [
+      'Verify Ohm’s law with meters',
+      'Predict current for given voltage and resistance',
+      'Distinguish series and parallel behavior',
+    ],
+    variables: [
+      { symbol: 'V', name: 'Voltage', unit: 'V' },
+      { symbol: 'I', name: 'Current', unit: 'A' },
+      { symbol: 'R', name: 'Resistance', unit: 'Ω' }
+    ],
+    equations: [
+      { latex: 'V = I R', description: 'Ohm\'s law' },
+      { latex: 'P = V I', description: 'Power' }
+    ],
+    screens: ['Battery Voltage'],
+    version: '1.0.0',
+    file: 'battery-voltage_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/battery-voltage',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/battery-voltage/latest/battery-voltage.html?simulation=battery-voltage',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['battery', 'voltage', 'circuit'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/battery-voltage/battery-voltage-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'bound-states',
+    title: 'Band Structure',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Bound states', 'Wavefunctions', 'Potential'],
+    description:
+      'Explore the origin of energy bands in crystals of atoms. The structure of these bands determines how materials conduct electricity.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Bound States'],
+    version: '1.0.0',
+    file: 'bound-states_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/bound-states',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/bound-states/latest/bound-states.html?simulation=bound-states',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['bound states', 'wavefunction', 'potential'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/bound-states/bound-states-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'capacitor-lab',
+    title: 'Capacitor Lab',
+    category: 'electricity',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Capacitance', 'Dielectrics', 'Circuits'],
+    description:
+      'Explore how a capacitor works! Change the size of the plates and add a dielectric to see how it affects capacitance. Change the voltage and see charges built up on the plates. Shows the electric field in the capacitor. Measure voltage and electric field.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Verify Ohm’s law with meters',
+      'Predict current for given voltage and resistance',
+      'Distinguish series and parallel behavior',
+    ],
+    variables: [
+      { symbol: 'V', name: 'Voltage', unit: 'V' },
+      { symbol: 'I', name: 'Current', unit: 'A' },
+      { symbol: 'R', name: 'Resistance', unit: 'Ω' }
+    ],
+    equations: [
+      { latex: 'V = I R', description: 'Ohm\'s law' },
+      { latex: 'P = V I', description: 'Power' }
+    ],
+    screens: ['Intro', 'Capacitance'],
+    version: '1.0.0',
+    file: 'capacitor-lab_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/capacitor-lab',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/capacitor-lab/latest/capacitor-lab.html?simulation=capacitor-lab',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['capacitor', 'dielectric', 'capacitance'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/capacitor-lab/capacitor-lab-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'conductivity',
+    title: 'Conductivity',
+    category: 'chemistry',
+    discipline: 'chemistry',
+    subjects: ['Conductivity', 'Solutions', 'Ions'],
+    description:
+      'Experiment with conductivity in metals, plastics and photoconductors. See why metals conduct and plastics don\'t, and why some materials conduct only when you shine a flashlight on them.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Distinguish strong and weak electrolytes',
+      'Relate ion concentration to conductivity',
+      'Predict brightness of bulb from concentration',
+    ],
+    variables: [
+      { symbol: 'κ', name: 'Conductivity', unit: 'S/m' },
+      { symbol: 'c', name: 'Concentration', unit: 'mol/L' }
+    ],
+    equations: [
+      { latex: '\kappa = \Lambda_m c', description: 'Conductivity from molar conductivity' },
+      { latex: 'Λ_m = κ / c', description: 'Molar conductivity' }
+    ],
+    screens: ['Conductivity'],
+    version: '1.0.0',
+    file: 'conductivity_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/conductivity',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/conductivity/latest/conductivity.html?simulation=conductivity',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['conductivity', 'ions', 'solution'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/conductivity/conductivity-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'density-and-buoyancy',
+    title: 'Buoyancy',
+    category: 'fluids',
+    discipline: 'physics',
+    physicsDomain: 'thermodynamics',
+    subjects: ['Density', 'Buoyancy', 'Archimedes'],
+    description:
+      'When will objects float, and when will they sink? Learn how buoyancy works and the forces involved by experimenting with objects, like blocks, materials with different shapes, a bottle with substances inside, and blocks in a boat, in a pool with a fluid that can be modified.',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Measure pressure vs depth',
+      'Explain floating vs sinking from density',
+      'Apply Bernoulli where applicable',
+    ],
+    variables: [
+      { symbol: 'P', name: 'Pressure', unit: 'Pa' },
+      { symbol: 'ρ', name: 'Density', unit: 'kg/m³' }
+    ],
+    equations: [
+      { latex: 'P = ρ g h', description: 'Hydrostatic pressure' },
+      { latex: 'F_B = ρ g V', description: 'Buoyancy' }
+    ],
+    screens: ['Density', 'Buoyancy'],
+    version: '1.0.0',
+    file: 'density-and-buoyancy_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/density-and-buoyancy',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/density-and-buoyancy/latest/density-and-buoyancy.html?simulation=density-and-buoyancy',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['density', 'buoyancy', 'fluid'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/density-and-buoyancy/density-and-buoyancy-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'discharge-lamps',
+    title: 'Neon Lights & Other Discharge Lamps',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Spectra', 'Discharge', 'Energy levels'],
+    description:
+      'Produce light by bombarding atoms with electrons. See how the characteristic spectra of different elements are produced, and configure your own element\'s energy states to produce light of different colors.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Discharge Lamps'],
+    version: '1.0.0',
+    file: 'discharge-lamps_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/discharge-lamps',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/discharge-lamps/latest/discharge-lamps.html?simulation=discharge-lamps',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['discharge', 'spectra', 'lamp'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/discharge-lamps/discharge-lamps-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'eating-and-exercise',
+    title: 'Eating & Exercise',
+    category: 'biology',
+    discipline: 'biology',
+    subjects: ['Nutrition', 'Metabolism', 'Energy balance'],
+    description:
+      'How many calories are in your favorite foods? How much exercise would you have to do to burn off these calories? What is the relationship between calories and weight? Explore these issues by choosing diet and exercise and keeping an eye on your weight.',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Balance calories in vs calories out',
+      'Relate exercise intensity to energy expenditure',
+      'Predict weight change from energy imbalance',
+    ],
+    variables: [
+      { symbol: 'E_{in}', name: 'Energy intake', unit: 'kcal' },
+      { symbol: 'E_{out}', name: 'Energy expenditure', unit: 'kcal' }
+    ],
+    equations: [
+      { latex: '\Delta E = E_{in} - E_{out}', description: 'Energy balance' },
+      { latex: 'BMR \propto m^{0.75}', description: 'Basal metabolic scaling' }
+    ],
+    screens: ['Eating & Exercise'],
+    version: '1.0.0',
+    file: 'eating-and-exercise_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/eating-and-exercise',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/eating-and-exercise/latest/eating-and-exercise.html?simulation=eating-and-exercise',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['eating', 'exercise', 'calories'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/eating-and-exercise/eating-and-exercise-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'efield',
+    title: 'Electric Field of Dreams',
+    category: 'electrostatics',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Electric field', 'Hockey', 'Charge'],
+    description:
+      'Play ball! Add charges to the Field of Dreams and see how they react to the electric field. Turn on a background electric field and adjust the direction and magnitude. (Kevin Costner not included).',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Map electric field direction with sensors',
+      'Relate field strength to distance',
+      'Predict trajectory of a test charge',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Electric field', unit: 'N/C' },
+      { symbol: 'q', name: 'Charge', unit: 'C' },
+      { symbol: 'F', name: 'Force', unit: 'N' }
+    ],
+    equations: [
+      { latex: 'F = qE', description: 'Force on charge in field' },
+      { latex: 'E = k q / r^2', description: 'Field of point charge' }
+    ],
+    screens: ['E-field Hockey'],
+    version: '1.0.0',
+    file: 'efield_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/efield',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/efield/latest/efield.html?simulation=efield',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['efield', 'hockey', 'charge'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/efield/efield-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'electric-hockey',
+    title: 'Electric Field Hockey',
+    category: 'electrostatics',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Fields', 'Charge', 'Forces'],
+    description:
+      'Play hockey with electric charges. Place charges on the ice, then hit start to try to get the puck in the goal. View the electric field. Trace the puck\'s motion. Make the game harder by placing walls in front of the goal. This is a clone of the popular simulation of the same name',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Map electric field direction with sensors',
+      'Relate field strength to distance',
+      'Predict trajectory of a test charge',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Electric field', unit: 'N/C' },
+      { symbol: 'q', name: 'Charge', unit: 'C' },
+      { symbol: 'F', name: 'Force', unit: 'N' }
+    ],
+    equations: [
+      { latex: 'F = qE', description: 'Force on charge in field' },
+      { latex: 'E = k q / r^2', description: 'Field of point charge' }
+    ],
+    screens: ['Electric Hockey'],
+    version: '1.0.0',
+    file: 'electric-hockey_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/electric-hockey',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/electric-hockey/latest/electric-hockey.html?simulation=electric-hockey',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['electric', 'hockey', 'field'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/electric-hockey/electric-hockey-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'equation-grapher',
+    title: 'Equation Grapher',
+    category: 'math-algebra',
+    discipline: 'mathematics',
+    subjects: ['Graphing', 'Equations', 'Polynomials'],
+    description:
+      'Learn about graphing polynomials. The shape of the curve changes as the constants are adjusted. View the curves for the individual terms (e.g. y=bx ) to see how they add to generate the polynomial curve.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Relate coefficients to graph shape',
+      'Predict how parameter changes move the curve',
+      'Distinguish linear, quadratic and absolute value graphs',
+    ],
+    variables: [
+      { symbol: 'y', name: 'Output', unit: '—' },
+      { symbol: 'x', name: 'Input', unit: '—' },
+      { symbol: 'a,b,c', name: 'Coefficients', unit: '—' }
+    ],
+    equations: [
+      { latex: 'y = ax^2 + bx + c', description: 'Quadratic form' },
+      { latex: 'y = m x + b', description: 'Linear form' }
+    ],
+    screens: ['Equation Grapher'],
+    version: '1.0.0',
+    file: 'equation-grapher_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/equation-grapher',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/equation-grapher/latest/equation-grapher.html?simulation=equation-grapher',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['equation', 'grapher', 'polynomial'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/equation-grapher/equation-grapher-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'faraday',
+    title: 'Faraday\'s Electromagnetic Lab',
+    category: 'magnetism',
+    discipline: 'physics',
+    physicsDomain: 'electricity-magnetism',
+    subjects: ['Faraday', 'Induction', 'Electromagnet'],
+    description:
+      'Play with a bar magnet and coils to learn about Faraday\'s law. Move a bar magnet near one or two coils to make a light bulb glow. View the magnetic field lines. A meter shows the direction and magnitude of the current. View the magnetic field lines or use a meter to show the dire',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Explain induction from changing flux',
+      'Predict direction via Lenz’s law',
+      'Relate coil turns to induced EMF',
+    ],
+    variables: [
+      { symbol: 'B', name: 'Magnetic field', unit: 'T' },
+      { symbol: 'Φ', name: 'Flux', unit: 'Wb' }
+    ],
+    equations: [
+      { latex: '\mathcal{E} = -dΦ/dt', description: 'Faraday\'s law' }
+    ],
+    screens: ['Faraday'],
+    version: '1.0.0',
+    file: 'faraday_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/faraday',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/faraday/latest/faraday.html?simulation=faraday',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['faraday', 'induction', 'magnet'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/faraday/faraday-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'fluid-pressure-and-flow',
+    title: 'Fluid Pressure and Flow',
+    category: 'fluids',
+    discipline: 'physics',
+    physicsDomain: 'thermodynamics',
+    subjects: ['Pressure', 'Flow', 'Bernoulli'],
+    description:
+      'Explore pressure in the atmosphere and underwater. Reshape a pipe to see how it changes fluid flow speed. Experiment with a leaky water tower to see how the height and water level determine the water trajectory.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Measure pressure vs depth',
+      'Explain floating vs sinking from density',
+      'Apply Bernoulli where applicable',
+    ],
+    variables: [
+      { symbol: 'P', name: 'Pressure', unit: 'Pa' },
+      { symbol: 'ρ', name: 'Density', unit: 'kg/m³' }
+    ],
+    equations: [
+      { latex: 'P = ρ g h', description: 'Hydrostatic pressure' },
+      { latex: 'F_B = ρ g V', description: 'Buoyancy' }
+    ],
+    screens: ['Pressure', 'Flow'],
+    version: '1.0.0',
+    file: 'fluid-pressure-and-flow_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fluid-pressure-and-flow',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/fluid-pressure-and-flow/latest/fluid-pressure-and-flow.html?simulation=fluid-pressure-and-flow',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fluid', 'pressure', 'flow'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/fluid-pressure-and-flow/fluid-pressure-and-flow-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'forces-1d',
+    title: 'Forces in 1 Dimension',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Forces', '1D motion', 'Newton'],
+    description:
+      'Explore the forces at work when you try to push a filing cabinet. Create an applied force and see the resulting friction force and total force acting on the cabinet. Charts show the forces, position, velocity, and acceleration vs. time. View a Free Body Diagram of all the forces',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Forces 1D'],
+    version: '1.0.0',
+    file: 'forces-1d_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/forces-1d',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/forces-1d/latest/forces-1d.html?simulation=forces-1d',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['forces', '1d', 'newton'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/forces-1d/forces-1d-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'fourier',
+    title: 'Fourier: Making Waves',
+    category: 'waves',
+    discipline: 'physics',
+    physicsDomain: 'waves-optics',
+    subjects: ['Fourier', 'Harmonics', 'Synthesis'],
+    description:
+      'Learn how to make waves of all different shapes by adding up sines or cosines. Make waves in space and time and measure their wavelengths and periods. See how changing the amplitudes of different harmonics changes the waves. Compare different mathematical expressions for your wav',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Relate frequency to pitch and wavelength',
+      'Observe interference and standing waves',
+      'Predict harmonic frequencies',
+    ],
+    variables: [
+      { symbol: 'f', name: 'Frequency', unit: 'Hz' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'm' },
+      { symbol: 'v', name: 'Wave speed', unit: 'm/s' }
+    ],
+    equations: [
+      { latex: 'v = f λ', description: 'Wave speed' },
+      { latex: 'f_n = n v / 2L', description: 'Harmonics' }
+    ],
+    screens: ['Fourier'],
+    version: '1.0.0',
+    file: 'fourier_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/fourier',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/fourier/latest/fourier.html?simulation=fourier',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['fourier', 'harmonics', 'waves'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/fourier/fourier-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'gene-network',
+    title: 'Gene Machine: The Lac Operon',
+    category: 'biology-genetics',
+    discipline: 'biology',
+    subjects: ['Gene networks', 'Regulation', 'Feedback'],
+    description:
+      'Build a gene network! The lac operon is a set of genes which are responsible for the metabolism of lactose in some bacterial cells. Explore the effects of mutations within the lac operon by adding or removing genes from the DNA.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Describe transcription and translation steps',
+      'Explain regulation via transcription factors',
+      'Predict protein level after changing transcription rate',
+    ],
+    variables: [
+      { symbol: '[mRNA]', name: 'mRNA concentration', unit: 'nM' },
+      { symbol: '[Protein]', name: 'Protein concentration', unit: 'nM' }
+    ],
+    equations: [
+      { latex: '\frac{d[mRNA]}{dt} = k_{tx} - \gamma [mRNA]', description: 'mRNA dynamics' }
+    ],
+    screens: ['Gene Network'],
+    version: '1.0.0',
+    file: 'gene-network_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/gene-network',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/gene-network/latest/gene-network.html?simulation=gene-network',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['gene', 'network', 'regulation'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/gene-network/gene-network-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'glaciers',
+    title: 'Glaciers',
+    category: 'earth-climate',
+    discipline: 'earth-space',
+    subjects: ['Glaciers', 'Climate', 'Ice'],
+    description:
+      'Adjust mountain snowfall and temperature to see the glacier grow and shrink. Use scientific tools to measure thickness, velocity and glacial budget.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Explain how snowfall and temperature control glacier length',
+      'Relate equilibrium line altitude to climate',
+      'Predict glacier advance/retreat under warming',
+    ],
+    variables: [
+      { symbol: 'B', name: 'Mass balance', unit: 'm w.e./yr' },
+      { symbol: 'T', name: 'Temperature', unit: '°C' },
+      { symbol: 'P', name: 'Precipitation', unit: 'cm/yr' }
+    ],
+    equations: [
+      { latex: 'B = c - a', description: 'Net balance: accumulation minus ablation' },
+      { latex: 'Q = A \cdot B', description: 'Ice discharge' }
+    ],
+    screens: ['Glaciers'],
+    version: '1.0.0',
+    file: 'glaciers_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/glaciers',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/glaciers/latest/glaciers.html?simulation=glaciers',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['glaciers', 'climate', 'ice'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/glaciers/glaciers-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'greenhouse',
+    title: 'The Greenhouse Effect',
+    category: 'earth-climate',
+    discipline: 'earth-space',
+    subjects: ['Greenhouse', 'Radiation', 'Climate'],
+    description:
+      'How do greenhouse gases affect the climate? Explore the atmosphere during the ice age and today. What happens when you add clouds? Change the greenhouse gas concentration and see how the temperature changes. Then compare to the effect of glass panes. Zoom in and see how light int',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Distinguish incoming solar and outgoing infrared',
+      'Explain how greenhouse gases absorb IR',
+      'Compare ice age and modern forcings',
+    ],
+    variables: [
+      { symbol: 'T_s', name: 'Surface temperature', unit: 'K' },
+      { symbol: '[GHG]', name: 'Greenhouse gas concentration', unit: 'ppm' }
+    ],
+    equations: [
+      { latex: 'S(1-\alpha)/4 = \sigma T_e^4', description: 'Planetary energy balance' },
+      { latex: '\Delta F = 5.35 \ln(C/C0)', description: 'Radiative forcing from CO₂' }
+    ],
+    screens: ['Greenhouse'],
+    version: '1.0.0',
+    file: 'greenhouse_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/greenhouse',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/greenhouse/latest/greenhouse.html?simulation=greenhouse',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['greenhouse', 'radiation', 'climate'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/greenhouse/greenhouse-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'hydrogen-atom',
+    title: 'Models of the Hydrogen Atom',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Hydrogen', 'Energy levels', 'Orbitals'],
+    description:
+      'How did scientists figure out the structure of atoms without looking at them? Try out different models by shooting light at the atom. Check how the prediction of the model matches the experimental results.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Hydrogen Atom'],
+    version: '1.0.0',
+    file: 'hydrogen-atom_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/hydrogen-atom',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/hydrogen-atom/latest/hydrogen-atom.html?simulation=hydrogen-atom',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['hydrogen', 'atom', 'orbitals'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/hydrogen-atom/hydrogen-atom-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'ideal-gas',
+    title: 'Balloons & Buoyancy',
+    category: 'thermodynamics',
+    discipline: 'physics',
+    physicsDomain: 'thermodynamics',
+    subjects: ['Ideal gas', 'Pressure', 'Temperature'],
+    description:
+      'Experiment with a helium balloon, a hot air balloon, or a rigid sphere filled with different gases. Discover what makes some balloons float and others sink.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Verify gas laws under controlled conditions',
+      'Relate temperature to molecular kinetic energy',
+      'Predict pressure change with temperature',
+    ],
+    variables: [
+      { symbol: 'P', name: 'Pressure', unit: 'Pa' },
+      { symbol: 'T', name: 'Temperature', unit: 'K' },
+      { symbol: 'V', name: 'Volume', unit: 'm³' }
+    ],
+    equations: [
+      { latex: 'PV = nRT', description: 'Ideal gas law' }
+    ],
+    screens: ['Ideal Gas'],
+    version: '1.0.0',
+    file: 'ideal-gas_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/ideal-gas',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/ideal-gas/latest/ideal-gas.html?simulation=ideal-gas',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['ideal gas', 'pressure', 'temperature'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/ideal-gas/ideal-gas-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'ladybug-motion-2d',
+    title: 'Ladybug Motion 2D',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['2D motion', 'Vectors', 'Kinematics'],
+    description:
+      'Learn about position, velocity and acceleration vectors. Move the ladybug by setting the position, velocity or acceleration, and see how the vectors change. Choose linear, circular or elliptical motion, and record and playback the motion to analyze the behavior.',
+    difficulty: 1,
+    educationalLevel: 'High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Ladybug Motion'],
+    version: '1.0.0',
+    file: 'ladybug-motion-2d_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/ladybug-motion-2d',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/ladybug-motion-2d/latest/ladybug-motion-2d.html?simulation=ladybug-motion-2d',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['ladybug', 'motion', '2d'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/ladybug-motion-2d/ladybug-motion-2d-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'lasers',
+    title: 'Lasers',
+    category: 'optics',
+    discipline: 'physics',
+    physicsDomain: 'waves-optics',
+    subjects: ['Lasers', 'Photons', 'Stimulated emission'],
+    description:
+      'Create a laser by pumping the chamber with a photon beam. Manage the energy states of the laser\'s atoms to control its output.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explore system behavior',
+      'Vary parameters and observe outcome',
+      'Connect simulation to real-world phenomena',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'J' },
+      { symbol: 't', name: 'Time', unit: 's' }
+    ],
+    equations: [
+      { latex: 'E = P t', description: 'Energy' }
+    ],
+    screens: ['Lasers'],
+    version: '1.0.0',
+    file: 'lasers_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/lasers',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/lasers/latest/lasers.html?simulation=lasers',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['laser', 'photon', 'emission'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/lasers/lasers-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'lunar-lander',
+    title: 'Lunar Lander',
+    category: 'gravity',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Gravity', 'Lander', 'Thrusters'],
+    description:
+      'Can you avoid the boulder field and land safely, just before your fuel runs out, as Neil Armstrong did in 1969? Our version of this classic video game accurately simulates the real motion of the lunar lander with the correct mass, thrust, fuel consumption rate, and lunar gravity.',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Explore system behavior',
+      'Vary parameters and observe outcome',
+      'Connect simulation to real-world phenomena',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'J' },
+      { symbol: 't', name: 'Time', unit: 's' }
+    ],
+    equations: [
+      { latex: 'E = P t', description: 'Energy' }
+    ],
+    screens: ['Lunar Lander'],
+    version: '1.0.0',
+    file: 'lunar-lander_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/lunar-lander',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/lunar-lander/latest/lunar-lander.html?simulation=lunar-lander',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['lunar', 'lander', 'gravity'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/lunar-lander/lunar-lander-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'mass-spring-lab',
+    title: 'Masses & Springs',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Mass-spring', 'Oscillation', 'Hooke'],
+    description:
+      'A realistic mass and spring laboratory. Hang masses from springs and adjust the spring stiffness and damping. You can even slow time. Transport the lab to different planets. A chart shows the kinetic, potential, and thermal energy for each spring.',
+    difficulty: 1,
+    educationalLevel: 'High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Mass Spring'],
+    version: '1.0.0',
+    file: 'mass-spring-lab_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/mass-spring-lab',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/mass-spring-lab/latest/mass-spring-lab.html?simulation=mass-spring-lab',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['mass', 'spring', 'lab'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/mass-spring-lab/mass-spring-lab-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'membrane-channels',
+    title: 'Membrane Channels',
+    category: 'biology-neuro',
+    discipline: 'biology',
+    subjects: ['Membrane channels', 'Ions', 'Potential'],
+    description:
+      'Insert channels in a membrane and see what happens. See how different types of channels allow particles to move through the membrane.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Relate ion gradients to membrane potential',
+      'Explain action potential threshold and propagation',
+      'Predict effect of blocking a channel',
+    ],
+    variables: [
+      { symbol: 'V_m', name: 'Membrane potential', unit: 'mV' },
+      { symbol: 'g', name: 'Conductance', unit: 'nS' },
+      { symbol: '[ion]', name: 'Ion concentration', unit: 'mM' }
+    ],
+    equations: [
+      { latex: 'I = g (V_m - E_{ion})', description: 'Ionic current' },
+      { latex: 'V_m = \frac{RT}{zF} \ln\frac{[ion]_{out}}{[ion]_{in}}', description: 'Nernst potential' }
+    ],
+    screens: ['Membrane Channels'],
+    version: '1.0.0',
+    file: 'membrane-channels_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/membrane-channels',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/membrane-channels/latest/membrane-channels.html?simulation=membrane-channels',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['membrane', 'channels', 'ions'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/membrane-channels/membrane-channels-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'microwaves',
+    title: 'Microwaves',
+    category: 'waves',
+    discipline: 'physics',
+    physicsDomain: 'waves-optics',
+    subjects: ['Microwaves', 'Interference', 'Waves'],
+    description:
+      'How do microwaves heat up your coffee? Adjust the frequency and amplitude of microwaves. Watch water molecules rotating and bouncing around. View the microwave field as a wave, a single line of vectors, or the entire field.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Relate frequency to pitch and wavelength',
+      'Observe interference and standing waves',
+      'Predict harmonic frequencies',
+    ],
+    variables: [
+      { symbol: 'f', name: 'Frequency', unit: 'Hz' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'm' },
+      { symbol: 'v', name: 'Wave speed', unit: 'm/s' }
+    ],
+    equations: [
+      { latex: 'v = f λ', description: 'Wave speed' },
+      { latex: 'f_n = n v / 2L', description: 'Harmonics' }
+    ],
+    screens: ['Microwaves'],
+    version: '1.0.0',
+    file: 'microwaves_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/microwaves',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/microwaves/latest/microwaves.html?simulation=microwaves',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['microwaves', 'waves', 'interference'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/microwaves/microwaves-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'motion-2d',
+    title: 'Motion in 2D',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Motion', '2D', 'Vectors'],
+    description:
+      'Try the new \'Ladybug Motion 2D\' simulation for the latest updated version. Learn about position, velocity, and acceleration vectors. Move the ball with the mouse or let the simulation move the ball in four types of motion (2 types of linear, simple harmonic, circle).',
+    difficulty: 1,
+    educationalLevel: 'High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Motion 2D'],
+    version: '1.0.0',
+    file: 'motion-2d_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/motion-2d',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/motion-2d/latest/motion-2d.html?simulation=motion-2d',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['motion', '2d', 'vectors'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/motion-2d/motion-2d-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'motion-series',
+    title: 'Forces and Motion',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Motion', 'Series', 'Kinematics'],
+    description:
+      'Explore the forces at work when you try to push a filing cabinet. Create an applied force and see the resulting friction force and total force acting on the cabinet. Charts show the forces, position, velocity, and acceleration vs. time. View a Free Body Diagram of all the forces',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Motion'],
+    version: '1.0.0',
+    file: 'motion-series_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/motion-series',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/motion-series/latest/motion-series.html?simulation=motion-series',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['motion', 'series', 'kinematics'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/motion-series/motion-series-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'moving-man',
+    title: 'The Moving Man',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Position', 'Velocity', 'Acceleration'],
+    description:
+      'Learn about position, velocity, and acceleration graphs. Move the little man back and forth with the mouse and plot his motion. Set the position, velocity, or acceleration and let the simulation move the man for you.',
+    difficulty: 1,
+    educationalLevel: 'Middle school / High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Moving Man'],
+    version: '1.0.0',
+    file: 'moving-man_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/moving-man',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/moving-man/latest/moving-man.html?simulation=moving-man',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['moving', 'man', 'motion'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/moving-man/moving-man-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'mri',
+    title: 'Simplified MRI',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['MRI', 'Spin', 'Resonance'],
+    description:
+      'Is it a tumor? Magnetic Resonance Imaging (MRI) can tell. Your head is full of tiny radio transmitters (the nuclear spins of the hydrogen nuclei of your water molecules). In an MRI unit, these little radios can be made to broadcast their positions, giving a detailed picture of th',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['MRI'],
+    version: '1.0.0',
+    file: 'mri_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/mri',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/mri/latest/mri.html?simulation=mri',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['mri', 'spin', 'resonance'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/mri/mri-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'nuclear-physics',
+    title: 'Alpha Decay',
+    category: 'nuclear',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Nucleus', 'Decay', 'Half-life'],
+    description:
+      'Watch alpha particles escape from a polonium nucleus, causing radioactive alpha decay. See how random decay times relate to the half life.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Explore system behavior',
+      'Vary parameters and observe outcome',
+      'Connect simulation to real-world phenomena',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'J' },
+      { symbol: 't', name: 'Time', unit: 's' }
+    ],
+    equations: [
+      { latex: 'E = P t', description: 'Energy' }
+    ],
+    screens: ['Alpha Decay', 'Nuclear'],
+    version: '1.0.0',
+    file: 'nuclear-physics_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/nuclear-physics',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/nuclear-physics/latest/nuclear-physics.html?simulation=nuclear-physics',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['nuclear', 'decay', 'physics'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/nuclear-physics/nuclear-physics-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'optical-quantum-control',
+    title: 'Optical Quantum Control',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Quantum control', 'Optics', 'Coherence'],
+    description:
+      'Explore an active area of research in optical physics: producing designer pulse shapes to achieve specific purposes, such as breaking apart a molecule. Carefully create the perfect shaped pulse to break apart a molecule by individually manipulating the colors of light that make u',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Optical Tweezers'],
+    version: '1.0.0',
+    file: 'optical-quantum-control_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/optical-quantum-control',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/optical-quantum-control/latest/optical-quantum-control.html?simulation=optical-quantum-control',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['optical', 'quantum', 'control'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/optical-quantum-control/optical-quantum-control-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'optical-tweezers',
+    title: 'Molecular Motors',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Optical tweezers', 'Trapping', 'Forces'],
+    description:
+      'Discover what controls how fast tiny molecular motors in our body pull through a single strand of DNA. How hard can the motor pull in a tug of war with the optical tweezers? Discover what helps it pull harder. Do all molecular motors behave the same?',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Optical Tweezers'],
+    version: '1.0.0',
+    file: 'optical-tweezers_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/optical-tweezers',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/optical-tweezers/latest/optical-tweezers.html?simulation=optical-tweezers',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['optical', 'tweezers', 'trapping'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/optical-tweezers/optical-tweezers-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'photoelectric',
+    title: 'Photoelectric Effect',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Photoelectric', 'Photons', 'Work function'],
+    description:
+      'See how light knocks electrons off a metal target, and recreate the experiment that spawned the field of quantum mechanics.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Photoelectric'],
+    version: '1.0.0',
+    file: 'photoelectric_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/photoelectric',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/photoelectric/latest/photoelectric.html?simulation=photoelectric',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['photoelectric', 'photon', 'electrons'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/photoelectric/photoelectric-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'quantum-tunneling',
+    title: 'Quantum Tunneling and Wave Packets',
+    category: 'modern-physics',
+    discipline: 'physics',
+    physicsDomain: 'modern-physics',
+    subjects: ['Tunneling', 'Barriers', 'Wavepackets'],
+    description:
+      'Watch quantum \'particles\' tunnel through barriers. Explore the properties of the wave functions that describe these particles.',
+    difficulty: 3,
+    educationalLevel: 'University',
+    objectives: [
+      'Explain quantized energy levels',
+      'Predict spectral lines',
+      'Relate wave-particle duality to observations',
+    ],
+    variables: [
+      { symbol: 'E', name: 'Energy', unit: 'eV' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'nm' }
+    ],
+    equations: [
+      { latex: 'E = h c / λ', description: 'Photon energy' },
+      { latex: 'λ = h / p', description: 'de Broglie' }
+    ],
+    screens: ['Quantum Tunneling'],
+    version: '1.0.0',
+    file: 'quantum-tunneling_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/quantum-tunneling',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/quantum-tunneling/latest/quantum-tunneling.html?simulation=quantum-tunneling',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['quantum', 'tunneling', 'barrier'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/quantum-tunneling/quantum-tunneling-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'radio-waves',
+    title: 'Radio Waves & Electromagnetic Fields',
+    category: 'waves',
+    discipline: 'physics',
+    physicsDomain: 'waves-optics',
+    subjects: ['Radio waves', 'Antenna', 'EM'],
+    description:
+      'Broadcast radio waves from KPhET. Wiggle the transmitter electron manually or have it oscillate automatically. Display the field as a curve or vectors. The strip chart shows the electron positions at the transmitter and at the receiver.',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Relate frequency to pitch and wavelength',
+      'Observe interference and standing waves',
+      'Predict harmonic frequencies',
+    ],
+    variables: [
+      { symbol: 'f', name: 'Frequency', unit: 'Hz' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'm' },
+      { symbol: 'v', name: 'Wave speed', unit: 'm/s' }
+    ],
+    equations: [
+      { latex: 'v = f λ', description: 'Wave speed' },
+      { latex: 'f_n = n v / 2L', description: 'Harmonics' }
+    ],
+    screens: ['Radio Waves'],
+    version: '1.0.0',
+    file: 'radio-waves_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/radio-waves',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/radio-waves/latest/radio-waves.html?simulation=radio-waves',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['radio', 'waves', 'antenna'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/radio-waves/radio-waves-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'reactions-and-rates',
+    title: 'Reactions & Rates',
+    category: 'chemistry',
+    discipline: 'chemistry',
+    subjects: ['Reactions', 'Rates', 'Concentration'],
+    description:
+      'Explore what makes a reaction happen by colliding atoms and molecules. Design experiments with different reactions, concentrations, and temperatures. When are reactions reversible? What affects the rate of a reaction?',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Explain how temperature and concentration affect rates',
+      'Predict rate change after doubling concentration',
+      'Relate activation energy to temperature sensitivity',
+    ],
+    variables: [
+      { symbol: 'k', name: 'Rate constant', unit: '1/s' },
+      { symbol: '[A]', name: 'Reactant concentration', unit: 'M' },
+      { symbol: 'T', name: 'Temperature', unit: 'K' }
+    ],
+    equations: [
+      { latex: 'rate = k [A]^m [B]^n', description: 'Rate law' },
+      { latex: 'k = A e^{-Ea/RT}', description: 'Arrhenius' }
+    ],
+    screens: ['Reactions & Rates'],
+    version: '1.0.0',
+    file: 'reactions-and-rates_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/reactions-and-rates',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/reactions-and-rates/latest/reactions-and-rates.html?simulation=reactions-and-rates',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['reactions', 'rates', 'concentration'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/reactions-and-rates/reactions-and-rates-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'resonance',
+    title: 'Resonance',
+    category: 'waves',
+    discipline: 'physics',
+    physicsDomain: 'waves-optics',
+    subjects: ['Resonance', 'Oscillation', 'Driving'],
+    description:
+      'For advanced undergraduate students: Observe resonance in a collection of driven, damped harmonic oscillators. Vary the driving frequency and amplitude, the damping constant, and the mass and spring constant of each resonator. Notice the long-lived transients when damping is smal',
+    difficulty: 2,
+    educationalLevel: 'High school / University',
+    objectives: [
+      'Relate frequency to pitch and wavelength',
+      'Observe interference and standing waves',
+      'Predict harmonic frequencies',
+    ],
+    variables: [
+      { symbol: 'f', name: 'Frequency', unit: 'Hz' },
+      { symbol: 'λ', name: 'Wavelength', unit: 'm' },
+      { symbol: 'v', name: 'Wave speed', unit: 'm/s' }
+    ],
+    equations: [
+      { latex: 'v = f λ', description: 'Wave speed' },
+      { latex: 'f_n = n v / 2L', description: 'Harmonics' }
+    ],
+    screens: ['Resonance'],
+    version: '1.0.0',
+    file: 'resonance_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/resonance',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/resonance/latest/resonance.html?simulation=resonance',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['resonance', 'oscillation', 'frequency'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/resonance/resonance-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
+  def({
+    id: 'rotation',
+    title: 'Ladybug Revolution',
+    category: 'mechanics',
+    discipline: 'physics',
+    physicsDomain: 'mechanics',
+    subjects: ['Rotation', 'Torque', 'Angular momentum'],
+    description:
+      'Join the ladybug in an exploration of rotational motion. Rotate the merry-go-round to change its angle, or choose a constant angular velocity or angular acceleration. Explore how circular motion relates to the bug\'s x,y position, velocity, and acceleration using vectors or graphs',
+    difficulty: 2,
+    educationalLevel: 'High school',
+    objectives: [
+      'Relate force to acceleration',
+      'Distinguish position, velocity and acceleration graphs',
+      'Predict motion under constant force',
+    ],
+    variables: [
+      { symbol: 'x', name: 'Position', unit: 'm' },
+      { symbol: 'v', name: 'Velocity', unit: 'm/s' },
+      { symbol: 'a', name: 'Acceleration', unit: 'm/s²' }
+    ],
+    equations: [
+      { latex: 'F = m a', description: 'Newton\'s second law' },
+      { latex: 'x = x0 + v0 t + ½ a t²', description: 'Kinematics' }
+    ],
+    screens: ['Rotation'],
+    version: '1.0.0',
+    file: 'rotation_en_phet.html',
+    verified: true,
+    phetUrl: 'https://phet.colorado.edu/en/simulations/rotation',
+    launchUrl: 'https://phet.colorado.edu/sims/cheerpj/rotation/latest/rotation.html?simulation=rotation',
+    isInteractive: true,
+    isAvailable: true,
+    keywords: ['rotation', 'torque', 'angular'],
+    thumbnailUrl: 'https://phet.colorado.edu/sims/rotation/rotation-600.png',
+    languages: ['en'],
+    status: 'prototype',
+  }),
 ];
+
 const byId = new Map(SIMULATIONS.map((s) => [s.id, s]));
 
 export function getSimulationById(id: string): SimulationDefinition | undefined {
@@ -3922,4 +6258,40 @@ export function getVerifiedSimulations(): import('./types').SimulationDefinition
 
 export function getPhysicsDomainLabel(domain: import('./types').PhysicsDomain): string {
   return PHYSICS_GROUPS.find((g) => g.id === domain)?.label ?? domain;
+}
+
+export function getSimulationsByDiscipline(discipline: import('./types').Discipline): import('./types').SimulationDefinition[] {
+  return SIMULATIONS.filter((s) => s.discipline === discipline);
+}
+
+export function getDisciplineLabel(discipline: import('./types').Discipline): string {
+  return DISCIPLINE_GROUPS.find((g) => g.id === discipline)?.label ?? discipline;
+}
+
+export function getSimulationsByCategoryAndDiscipline(category: import('./types').SimulationCategoryId, discipline: import('./types').Discipline): import('./types').SimulationDefinition[] {
+  return SIMULATIONS.filter((s) => s.category === category && s.discipline === discipline);
+}
+
+export type RegistryStats = {
+  total: number;
+  verified: number;
+  byDiscipline: Record<string, number>;
+  byCategory: Record<string, number>;
+  totalActivities: number;
+};
+
+export function getRegistryStats(): RegistryStats {
+  const byDiscipline: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  for (const s of SIMULATIONS) {
+    byDiscipline[s.discipline] = (byDiscipline[s.discipline] ?? 0) + 1;
+    byCategory[s.category] = (byCategory[s.category] ?? 0) + 1;
+  }
+  return {
+    total: SIMULATIONS.length,
+    verified: SIMULATIONS.filter(s=>s.verified).length,
+    byDiscipline,
+    byCategory,
+    totalActivities: SIMULATIONS.length * 6,
+  };
 }

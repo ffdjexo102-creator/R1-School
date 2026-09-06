@@ -3,42 +3,69 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Sparkles, BookOpen, FolderPlus, FolderOpen, Trophy, Clock,
-  Loader2, AlertCircle, RotateCw, Plus, PenLine, Trash2, Send, CheckCircle2,
-  ListChecks, Users, MessageSquare, User as UserIcon,
+  ArrowRight,
+  BookOpen,
+  FlaskConical,
+  GraduationCap,
+  Clock,
+  Loader2,
+  AlertCircle,
+  Beaker,
+  Sparkles,
+  Target,
+  ChevronRight,
+  Award,
+  MessageSquare,
+  Users,
+  Lightbulb,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
-import { R1PlacementCard } from '@/components/r1/R1PlacementCard';
-import { ProgressionCard } from '@/components/r1/ProgressionCard';
 import {
-  getMyProjects, createProject, updateProjectDraft, deleteProjectDraft,
-  submitProject, getMyXpActivity, getLeaderboardPreview, getMyLessons,
-  getProfileById, type ProjectRow, type ProjectStatus, type XpActivity,
-  type LeaderboardEntry, type LessonProgressRow, type SocialProfile,
+  getMyLessons,
+  getMyProjects,
+  getMyXpActivity,
+  getProfileById,
+  getLeaderboardPreview,
+  type LessonProgressRow,
+  type ProjectRow,
+  type XpActivity,
+  type LeaderboardEntry,
+  type SocialProfile,
 } from '@/lib/supabase/social';
+import { EDUCATION_LEVELS, getSpecialization } from '@/lib/r1/education';
 
-const PROFILE_URL = '/profile';
-const STATUS_VARIANT: Record<ProjectStatus, 'secondary' | 'warning' | 'ai' | 'success' | 'destructive'> = {
-  draft: 'secondary',
-  submitted: 'warning',
-  under_review: 'ai',
-  published: 'success',
-  rejected: 'destructive',
-};
+// ── Types for welcome & R1 ─────────────────────────────────────────────
+interface WelcomeStatus {
+  firstName: string | null;
+  lastName: string | null;
+  displayName: string | null;
+  educationLevel: string | null;
+  specialization: string | null;
+  academicYear: string | null;
+  assessment: null | {
+    score: { total: number; correct: number; pct: number; breakdown: { subject: string; total: number; correct: number; pct: number }[] };
+    strongSubjects: string[];
+    weakSubjects: string[];
+    recommendation: string;
+    scoredAt: string;
+  };
+  onboarded: boolean;
+}
 
-const STATUS_LABEL: Record<ProjectStatus, string> = {
-  draft: 'Draft',
-  submitted: 'Submitted',
-  under_review: 'Under Review',
-  published: 'Published',
-  rejected: 'Rejected',
-};
+interface R1Me {
+  onboarded: boolean;
+  domain: { name: string; color: string; icon: string; slug: string } | null;
+  stage: { title: string } | null;
+  placement: { stage_number: number; level_number: number; mastery_pct: number } | null;
+  profile: Record<string, number> | null;
+  strategy: { label: string }[];
+  path: { skill_code: string; name: string; stage_number: number; level_number: number; status: string }[];
+}
 
 function formatRelative(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -52,42 +79,65 @@ function formatRelative(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function StudentDashboardPage() {
+function levelLabel(id: string | null): string {
+  if (!id) return '';
+  return EDUCATION_LEVELS.find((l) => l.id === id)?.label ?? id;
+}
+
+export default function DashboardPage() {
   const { user } = useAuth();
 
+  const [welcome, setWelcome] = useState<WelcomeStatus | null>(null);
+  const [r1, setR1] = useState<R1Me | null>(null);
+  const [r1Configured, setR1Configured] = useState(true);
+  const [lessons, setLessons] = useState<LessonProgressRow[]>([]);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [xpActivity, setXpActivity] = useState<XpActivity[]>([]);
   const [leaderboard, setLeaderboard] = useState<{ top: LeaderboardEntry[]; me: LeaderboardEntry | null }>({ top: [], me: null });
-  const [lessons, setLessons] = useState<LessonProgressRow[]>([]);
   const [dbProfile, setDbProfile] = useState<SocialProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const [projectFormOpen, setProjectFormOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<ProjectRow | null>(null);
-  const [formTitle, setFormTitle] = useState('');
-  const [formDesc, setFormDesc] = useState('');
-  const [formBusy, setFormBusy] = useState(false);
-  const [actionBusy, setActionBusy] = useState('');
+  const [r1Error, setR1Error] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     setError('');
+    setR1Error(false);
     try {
-      const [p, xp, lb, ls, prof] = await Promise.all([
-        getMyProjects(user.id),
-        getMyXpActivity(user.id, 8),
-        getLeaderboardPreview(user.id),
+      const [welcomeRes, r1Res, lessonsRes, projectsRes, xpRes, lbRes, profRes] = await Promise.allSettled([
+        fetch('/api/r1/welcome/status').then((r) => (r.ok ? r.json() : { welcome: null })),
+        fetch('/api/r1/me').then((r) => (r.ok ? r.json() : { configured: false })),
         getMyLessons(user.id),
+        getMyProjects(user.id),
+        getMyXpActivity(user.id, 6),
+        getLeaderboardPreview(user.id),
         getProfileById(user.id),
       ]);
-      setProjects(p);
-      setXpActivity(xp);
-      setLeaderboard(lb);
-      setLessons(ls);
-      setDbProfile(prof);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load your dashboard data.');
+
+      if (welcomeRes.status === 'fulfilled' && (welcomeRes.value as any)?.welcome) {
+        setWelcome((welcomeRes.value as any).welcome as WelcomeStatus);
+      }
+      if (r1Res.status === 'fulfilled') {
+        const data = r1Res.value as any;
+        if (data?.configured === false) setR1Configured(false);
+        else if (data?.r1) setR1(data.r1 as R1Me);
+        else setR1Configured(false);
+      } else {
+        setR1Error(true);
+      }
+      if (lessonsRes.status === 'fulfilled') setLessons(lessonsRes.value as LessonProgressRow[]);
+      if (projectsRes.status === 'fulfilled') setProjects(projectsRes.value as ProjectRow[]);
+      if (xpRes.status === 'fulfilled') setXpActivity(xpRes.value as XpActivity[]);
+      if (lbRes.status === 'fulfilled') setLeaderboard(lbRes.value as { top: LeaderboardEntry[]; me: LeaderboardEntry | null });
+      if (profRes.status === 'fulfilled') setDbProfile(profRes.value as SocialProfile | null);
+
+      // If any critical fetch rejected, surface a soft error but keep dashboard usable
+      const anyRejected = [lessonsRes, projectsRes, xpRes].some((r) => r.status === 'rejected');
+      if (anyRejected) {
+        // non-blocking: keep data that succeeded
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load dashboard');
     } finally {
       setLoading(false);
     }
@@ -97,8 +147,21 @@ export default function StudentDashboardPage() {
     if (user) load();
   }, [user, load]);
 
-  // ── XP / level math (Level = floor(sqrt(xp/100)) + 1) — DB profile is the
-  //    source of truth for XP/level; JWT metadata only as fallback.
+  const greetingName = useMemo(() => {
+    if (welcome?.firstName) return welcome.firstName;
+    if (user?.displayName) return user.displayName.split(' ')[0];
+    return 'there';
+  }, [welcome, user]);
+
+  const educationPath = useMemo(() => {
+    if (!welcome?.educationLevel) return null;
+    const lvl = levelLabel(welcome.educationLevel);
+    const spec = welcome.specialization ? getSpecialization(welcome.specialization)?.name ?? welcome.specialization : null;
+    const year = welcome.academicYear ? welcome.academicYear.replace('master', "Master's").replace('phd', 'PhD') : null;
+    const parts = [lvl, spec, year ? `Year ${year}` : null].filter(Boolean);
+    return parts.join(' • ');
+  }, [welcome]);
+
   const levelStats = useMemo(() => {
     const xp = dbProfile?.xp_total ?? user?.xp ?? 0;
     const level = dbProfile?.current_level ?? user?.level ?? 1;
@@ -109,460 +172,526 @@ export default function StudentDashboardPage() {
     return { xp, level, into, needed: Math.max(0, end - xp), pct: Math.min(100, Math.round((into / span) * 100)) };
   }, [dbProfile, user]);
 
-  const xpLast7 = useMemo(() => {
-    const cutoff = Date.now() - 7 * 86400000;
-    return xpActivity.filter((a) => new Date(a.created_at).getTime() >= cutoff).reduce((s, a) => s + a.amount, 0);
-  }, [xpActivity]);
-
-  // ── Learning overview ─────────────────────────────────────────────────────
-  const lessonStats = useMemo(() => {
-    const created = lessons.length;
-    const inProgress = lessons.filter((l) => l.parts_ready > 0).length;
-    const completed = lessons.filter(
-      (l) => l.status === 'ready' && l.blueprint.length > 0 && l.parts_ready >= l.blueprint.length
-    ).length;
-    return { created, inProgress, completed };
+  const mostRecentLesson = useMemo(() => {
+    if (lessons.length === 0) return null;
+    return [...lessons].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())[0];
   }, [lessons]);
 
-  const projectStats = useMemo(() => {
-    const total = projects.length;
-    const published = projects.filter((p) => p.status === 'published').length;
-    const inReview = projects.filter((p) => p.status === 'submitted' || p.status === 'under_review').length;
-    return { total, published, inReview };
-  }, [projects]);
+  const hero = useMemo(() => {
+    if (mostRecentLesson) {
+      const pct = mostRecentLesson.blueprint.length > 0
+        ? Math.min(100, Math.round((mostRecentLesson.parts_ready / mostRecentLesson.blueprint.length) * 100))
+        : mostRecentLesson.parts_ready > 0 ? 100 : 0;
+      const isReady = mostRecentLesson.status === 'ready';
+      return {
+        title: mostRecentLesson.title,
+        subtitle: `${mostRecentLesson.subject} • ${mostRecentLesson.stage}`,
+        progress: pct,
+        progressLabel: `${mostRecentLesson.parts_ready}/${mostRecentLesson.blueprint.length || '?'} parts`,
+        cta: isReady ? 'Continue lesson' : 'View lesson',
+        href: `/lessons/${mostRecentLesson.id}`,
+        meta: `Updated ${formatRelative(mostRecentLesson.updated_at)}`,
+      };
+    }
+    if (r1?.onboarded && r1.domain && r1.placement && r1.path.length > 0) {
+      const next = r1.path.find((p) => p.status !== 'mastered');
+      if (next) {
+        return {
+          title: next.name,
+          subtitle: `${r1.domain.name} • Stage ${next.stage_number} • Level ${next.level_number}`,
+          progress: Math.round(r1.placement.mastery_pct),
+          progressLabel: `Stage mastery`,
+          cta: 'Continue path',
+          href: '/assessments',
+          meta: `${r1.domain.name} — Stage ${r1.placement.stage_number}`,
+        };
+      }
+    }
+    if (welcome?.assessment) {
+      const weak = welcome.assessment.weakSubjects.slice(0, 2).join(', ') || 'foundations';
+      return {
+        title: `Start with ${weak}`,
+        subtitle: welcome.assessment.recommendation.slice(0, 90) + (welcome.assessment.recommendation.length > 90 ? '…' : ''),
+        progress: welcome.assessment.score.pct,
+        progressLabel: `Welcome score`,
+        cta: 'Generate first lesson',
+        href: '/lessons',
+        meta: `Welcome • ${welcome.assessment.score.correct}/${welcome.assessment.score.total} correct`,
+      };
+    }
+    if (!r1Configured || !r1?.onboarded) {
+      return {
+        title: 'Welcome to R1',
+        subtitle: 'Complete your short welcome to unlock your personalized path.',
+        progress: null as number | null,
+        progressLabel: '',
+        cta: 'Start welcome',
+        href: '/welcome',
+        meta: 'Takes about 5 minutes',
+      };
+    }
+    return {
+      title: 'Explore your curriculum',
+      subtitle: 'Generate a lesson tailored to your stage and interests.',
+      progress: null as number | null,
+      progressLabel: '',
+      cta: 'Explore lessons',
+      href: '/lessons',
+      meta: 'Lessons adapt to your level',
+    };
+  }, [mostRecentLesson, r1, r1Configured, welcome]);
 
   const recentActivity = useMemo(() => {
-    const events: { id: string; at: string; kind: string; label: string }[] = [];
-    xpActivity.forEach((a) =>
-      events.push({
-        id: `xp_${a.id}`,
-        at: a.created_at,
-        kind: 'xp',
-        label: a.amount > 0 ? `+${a.amount} XP — ${a.description || a.source_type.replace(/_/g, ' ')}` : `${a.amount} XP — ${a.description || a.source_type.replace(/_/g, ' ')}`,
-      })
+    const events: { id: string; at: string; label: string; kind: string }[] = [];
+    xpActivity.slice(0, 4).forEach((a) =>
+      events.push({ id: `xp_${a.id}`, at: a.created_at, label: `${a.amount > 0 ? '+' : ''}${a.amount} ${a.description || a.source_type.replace(/_/g, ' ')}`, kind: 'xp' })
     );
-    projects.forEach((p) => {
-      events.push({ id: `created_${p.id}`, at: p.created_at, kind: 'project', label: `Project created — ${p.title}` });
-      if (p.submitted_at) events.push({ id: `submitted_${p.id}`, at: p.submitted_at, kind: 'project', label: `Project submitted for review — ${p.title}` });
-      if (p.evaluated_at) events.push({ id: `evaluated_${p.id}`, at: p.evaluated_at, kind: 'eval', label: `Project evaluated (${p.evaluation_score}/100, +${p.xp_awarded} XP) — ${p.title}` });
-      if (p.published_at) events.push({ id: `published_${p.id}`, at: p.published_at, kind: 'project', label: `Project published — ${p.title}` });
+    projects.slice(0, 2).forEach((p) => {
+      if (p.evaluated_at) events.push({ id: `eval_${p.id}`, at: p.evaluated_at, label: `Evaluated ${p.title} — ${p.evaluation_score}/100`, kind: 'project' });
+      else if (p.submitted_at) events.push({ id: `sub_${p.id}`, at: p.submitted_at, label: `Submitted ${p.title}`, kind: 'project' });
     });
-    return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
-  }, [xpActivity, projects]);
-
-  // ── Project actions (all server-enforced via RLS + RPCs) ─────────────────
-  const openCreate = () => {
-    setEditingProject(null);
-    setFormTitle('');
-    setFormDesc('');
-    setProjectFormOpen(true);
-  };
-  const openEdit = (p: ProjectRow) => {
-    setEditingProject(p);
-    setFormTitle(p.title);
-    setFormDesc(p.description);
-    setProjectFormOpen(true);
-  };
-  const saveProject = async () => {
-    if (!user || !formTitle.trim()) return;
-    setFormBusy(true);
-    setError('');
-    try {
-      if (editingProject) {
-        await updateProjectDraft(editingProject.id, formTitle.trim(), formDesc.trim());
-      } else {
-        await createProject(user.id, formTitle.trim(), formDesc.trim());
-      }
-      setProjectFormOpen(false);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the project.');
-    } finally {
-      setFormBusy(false);
-    }
-  };
-  const doDelete = async (p: ProjectRow) => {
-    setActionBusy(`del_${p.id}`);
-    setError('');
-    try {
-      await deleteProjectDraft(p.id);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete the project.');
-    } finally {
-      setActionBusy('');
-    }
-  };
-  const doSubmit = async (p: ProjectRow) => {
-    setActionBusy(`sub_${p.id}`);
-    setError('');
-    try {
-      const ok = await submitProject(p.id);
-      if (!ok) throw new Error('Submission rejected — only your drafts can be submitted.');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit the project.');
-    } finally {
-      setActionBusy('');
-    }
-  };
+    lessons.slice(0, 1).forEach((l) => events.push({ id: `lesson_${l.id}`, at: l.updated_at, label: `Lesson ${l.title}`, kind: 'lesson' }));
+    return events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 4);
+  }, [xpActivity, projects, lessons]);
 
   if (!user) {
     return (
-      <div className="p-8 text-center space-y-4">
-        <p className="text-slate-500 dark:text-slate-400">Please sign in to view your dashboard.</p>
-        <Link href="/auth/login"><Button>Sign In</Button></Link>
+      <div className="flex min-h-[60vh] items-center justify-center p-8 text-center">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-slate-400">Please sign in to view your dashboard.</p>
+          <Link href="/auth/login"><Button>Sign in</Button></Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-8">
-      {/* 1. Welcome / Student Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <UserAvatar
-            src={user.avatarUrl}
-            name={user.displayName}
-            size="lg"
-            className="border-2 border-slate-200 dark:border-slate-700 shadow-sm"
-          />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Welcome, {user.displayName.split(' ')[0]}</h1>
-              <Badge variant="default" className="text-[10px] capitalize">{(user.role || 'student')} Account</Badge>
-            </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Level {dbProfile?.current_level ?? user.level} • {(dbProfile?.xp_total ?? user.xp).toLocaleString()} XP • Joined {user.joinedAt}
+    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+      {/* ── Header: greeting + path ───────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <UserAvatar src={user.avatarUrl} name={user.displayName} size="lg" className="h-11 w-11 shrink-0 border border-slate-200 dark:border-slate-800" />
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100 truncate">
+              Good to see you, {greetingName}
+            </h1>
+            <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-400 truncate">
+              {educationPath ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <GraduationCap className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden />
+                  {educationPath}
+                </span>
+              ) : (
+                <span>Level {levelStats.level} • {levelStats.xp.toLocaleString()} XP • Joined {user.joinedAt}</span>
+              )}
             </p>
           </div>
         </div>
-        <Link href={PROFILE_URL}><Button variant="outline" className="text-xs font-semibold">View Profile</Button></Link>
+        <Link href="/profile" className="hidden sm:inline-flex">
+          <Button variant="outline" size="sm" className="text-xs font-medium">View profile</Button>
+        </Link>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-          <button onClick={() => { setLoading(true); load(); }} className="ml-auto inline-flex items-center gap-1 font-semibold hover:underline"><RotateCw className="h-3 w-3" /> Retry</button>
+        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-300">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="flex-1">{error}</span>
+          <button onClick={() => { setLoading(true); load(); }} className="font-semibold underline underline-offset-2 hover:no-underline">Retry</button>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading your dashboard…
+        <div className="space-y-4">
+          <div className="h-36 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="h-32 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+            <div className="h-32 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          </div>
         </div>
       ) : (
         <>
-          {/* 2. XP & Level Progress */}
-          <Card className="p-6 dark:bg-slate-900 dark:border-slate-800">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <Trophy className="h-4 w-4 text-amber-500" /> Level {levelStats.level}
-                </div>
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{levelStats.xp.toLocaleString()} <span className="text-sm font-medium text-slate-500">XP</span></p>
-                <p className="text-xs text-slate-500 mt-1">
-                  {levelStats.into.toLocaleString()} XP into Level {levelStats.level} • {levelStats.needed.toLocaleString()} XP to Level {levelStats.level + 1}
-                </p>
-              </div>
-              <div className="md:col-span-2">
-                <div className="flex justify-between text-xs text-slate-500 mb-1.5">
-                  <span>Level {levelStats.level}</span>
-                  <span>{levelStats.pct}%</span>
-                </div>
-                <Progress value={levelStats.pct} className="h-2.5 bg-slate-100 dark:bg-slate-800" indicatorClassName="bg-primary" />
-                <div className="flex justify-between text-xs text-slate-500 mt-1.5">
-                  <span>Level progress</span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">+{xpLast7.toLocaleString()} XP this week</span>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* 2b. R1 Placement (deterministic snapshot from /api/r1/me) */}
-          <R1PlacementCard />
-
-          {/* 2c. R1 Progression (unified stage/level + XP + assessments + milestone) */}
-          <ProgressionCard />
-
-          {/* 3. Learning Overview */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-              <BookOpen className="h-5 w-5 text-primary" />
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{lessonStats.completed}</p>
-              <p className="text-xs text-slate-500 font-medium">Lessons completed</p>
-            </Card>
-            <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-              <ListChecks className="h-5 w-5 text-indigo-500" />
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{lessonStats.inProgress}</p>
-              <p className="text-xs text-slate-500 font-medium">Lessons in progress</p>
-            </Card>
-            <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-              <FolderOpen className="h-5 w-5 text-amber-500" />
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{projectStats.total}</p>
-              <p className="text-xs text-slate-500 font-medium">Projects created</p>
-            </Card>
-            <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{projectStats.published}</p>
-              <p className="text-xs text-slate-500 font-medium">Projects published</p>
-            </Card>
-          </div>
-
-          {/* 4. Continue Learning */}
-          <Card className="dark:bg-slate-900 dark:border-slate-800">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <BookOpen className="h-5 w-5 text-primary" /> Continue Learning
-                </CardTitle>
-                <CardDescription className="dark:text-slate-400">Your recent AI-generated lessons.</CardDescription>
-              </div>
-              <Link href="/lessons"><Button variant="outline" size="sm" className="text-xs font-semibold">All Lessons</Button></Link>
-            </CardHeader>
-            <CardContent>
-              {lessons.length === 0 ? (
-                <div className="text-center py-10 space-y-3">
-                  <BookOpen className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No lessons yet</p>
-                  <p className="text-xs text-slate-500 max-w-sm mx-auto">Create your first AI-powered lesson and continue your learning journey.</p>
-                  <Link href="/lessons"><Button size="sm" className="text-xs font-semibold gap-1.5"><Plus className="h-3.5 w-3.5" /> Start a Lesson</Button></Link>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {lessons.slice(0, 4).map((l) => {
-                    const pct = l.blueprint.length > 0
-                      ? Math.min(100, Math.round((l.parts_ready / l.blueprint.length) * 100))
-                      : l.parts_ready > 0 ? 100 : 0;
-                    return (
-                      <div key={l.id} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-semibold text-primary uppercase tracking-wider">{l.subject}</p>
-                            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm mt-0.5">{l.title}</p>
-                          </div>
-                          <Badge variant={l.status === 'ready' ? 'success' : 'warning'} className="text-[10px]">{l.status === 'ready' ? 'Ready' : 'Preparing'}</Badge>
-                        </div>
-                        <div>
-                          <div className="flex justify-between text-[10px] text-slate-500 mb-1">
-                            <span>{l.parts_ready} parts ready</span><span>{pct}%</span>
-                          </div>
-                          <Progress value={pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400">Last activity {formatRelative(l.updated_at)}</span>
-                          <Link href={`/lessons/${l.id}`}><Button size="sm" variant="secondary" className="text-[11px] font-semibold">Continue</Button></Link>
-                        </div>
+          {/* ── Level 1: What should I do now? (Hero) ─────────────────── */}
+          <Card className="overflow-hidden border-slate-200 dark:border-slate-800">
+            <CardContent className="p-0">
+              <div className="flex flex-col sm:flex-row">
+                <div className="flex-1 p-6 sm:p-7 space-y-4">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+                    Continue learning
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-primary">{hero.subtitle}</p>
+                    <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+                      {hero.title}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{hero.meta}</p>
+                  </div>
+                  {hero.progress !== null && (
+                    <div className="space-y-1.5 max-w-sm">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <span>{hero.progressLabel}</span>
+                        <span>{hero.progress}%</span>
                       </div>
-                    );
-                  })}
+                      <Progress value={hero.progress} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                  )}
+                  <Link href={hero.href}>
+                    <Button className="mt-1 gap-1.5 px-5 font-semibold">
+                      {hero.cta} <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </Link>
                 </div>
-              )}
+                <div className="hidden sm:flex w-56 shrink-0 items-center justify-center border-l border-slate-100 bg-slate-50/60 p-6 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="text-center space-y-2">
+                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white text-primary shadow-sm border border-slate-200 dark:bg-slate-900 dark:border-slate-700">
+                      <BookOpen className="h-5 w-5" aria-hidden />
+                    </div>
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Your next step is ready</p>
+                    <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">R1 keeps this focused on one clear action.</p>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* 5. My Projects */}
-            <Card className="lg:col-span-2 dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <FolderOpen className="h-5 w-5 text-primary" /> My Projects
-                  </CardTitle>
-                  <CardDescription className="dark:text-slate-400">Create, refine and submit your projects.</CardDescription>
-                </div>
-                {!projectFormOpen && (
-                  <Button size="sm" className="text-xs font-semibold gap-1.5" onClick={openCreate}>
-                    <Plus className="h-3.5 w-3.5" /> New Project
-                  </Button>
+          {/* ── Level 2: Where am I? ─────────────────────────────────── */}
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* R1 Placement — authoritative learning state */}
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                  <Target className="h-4 w-4 text-primary" aria-hidden />
+                  Your stage
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {r1Configured && r1?.onboarded && r1.domain ? `${r1.domain.name} • deterministic placement` : 'Your learning placement'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {!r1Configured ? (
+                  <p className="text-sm text-slate-600 dark:text-slate-400">R1 engine not configured yet.</p>
+                ) : !r1?.onboarded ? (
+                  <div className="space-y-3">
+                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      Complete the welcome to unlock your Stage, Level and personalized path.
+                    </p>
+                    <Link href="/welcome"><Button size="sm" className="gap-1.5">Start welcome <ChevronRight className="h-3.5 w-3.5" /></Button></Link>
+                  </div>
+                ) : r1.domain && r1.placement ? (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
+                        style={{ backgroundColor: `${r1.domain.color}14`, color: r1.domain.color }}
+                        aria-hidden
+                      >
+                        {r1.domain.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{r1.domain.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{r1.stage?.title ?? `Stage ${r1.placement.stage_number}`}</p>
+                      </div>
+                      <Badge variant="secondary" className="ml-auto text-[10px]">Stage {r1.placement.stage_number} • Level {r1.placement.level_number}</Badge>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <span>Stage mastery</span><span>{r1.placement.mastery_pct}%</span>
+                      </div>
+                      <Progress value={r1.placement.mastery_pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                    {r1.path.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Next up</p>
+                        <ol className="space-y-1.5">
+                          {r1.path.filter((p) => p.status !== 'mastered').slice(0, 3).map((p, i) => (
+                            <li key={p.skill_code} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{i + 1}</span>
+                              <span className="truncate">{p.name}</span>
+                              <span className="ml-auto text-[10px] text-slate-400">St {p.stage_number} • Lv {p.level_number}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    <Link href="/assessments"><Button variant="outline" size="sm" className="w-full text-xs font-medium">View learning path</Button></Link>
+                  </>
+                ) : (
+                  <p className="text-sm text-slate-600 dark:text-slate-400">Placement pending — generate a lesson or revisit the welcome.</p>
                 )}
+                {r1Error && <p className="text-xs text-slate-500">Placement unavailable right now.</p>}
+              </CardContent>
+            </Card>
+
+            {/* Progress — XP is engagement, not academic; plus lesson pulse */}
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                  <Award className="h-4 w-4 text-slate-500" aria-hidden />
+                  Your progress
+                </CardTitle>
+                <CardDescription className="text-xs">Engagement and lesson momentum.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {projectFormOpen && (
-                  <div className="rounded-xl border border-primary/30 bg-primary/5 dark:bg-primary/10 p-4 space-y-3">
-                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{editingProject ? 'Edit Project' : 'Create a Project'}</p>
-                    <Input
-                      placeholder="Project title"
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      className="h-9 text-xs bg-white dark:bg-slate-800"
-                    />
-                    <textarea
-                      placeholder="Describe your project…"
-                      value={formDesc}
-                      onChange={(e) => setFormDesc(e.target.value)}
-                      rows={3}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                    <div className="flex gap-2">
-                      <Button size="sm" className="text-xs font-semibold" disabled={formBusy || !formTitle.trim()} onClick={saveProject}>
-                        {formBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
-                        {editingProject ? 'Save Changes' : 'Create Draft'}
-                      </Button>
-                      <Button size="sm" variant="ghost" className="text-xs font-semibold" onClick={() => setProjectFormOpen(false)}>Cancel</Button>
-                    </div>
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Level {levelStats.level}</p>
+                    <p className="text-xs text-slate-500">{levelStats.xp.toLocaleString()} XP • {levelStats.needed.toLocaleString()} to next</p>
                   </div>
-                )}
+                  <Progress value={levelStats.pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+                  <p className="text-[11px] text-slate-500">{levelStats.into.toLocaleString()} XP into this level — {levelStats.pct}%</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{lessons.length}</p>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Lessons</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{projects.length}</p>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Projects</p>
+                  </div>
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-2.5 dark:border-amber-900/30 dark:bg-amber-950/20">
+                    <p className="text-sm font-bold text-amber-700 dark:text-amber-300">{levelStats.level}</p>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-amber-700/70 dark:text-amber-300/70">Level</p>
+                  </div>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">XP reflects engagement — your Stage and Level above are the academic placement.</p>
+              </CardContent>
+            </Card>
+          </div>
 
-                {projects.length === 0 && !projectFormOpen ? (
-                  <div className="text-center py-10 space-y-3">
-                    <FolderPlus className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No projects yet</p>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">Create your first project, refine it as a draft, then submit it for review.</p>
+          {/* ── Level 3: Where to improve + Recent work ────────────────── */}
+          <div className="grid gap-4 lg:grid-cols-5">
+            {/* Focus areas from Welcome */}
+            <Card className="lg:col-span-3 border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                  <Lightbulb className="h-4 w-4 text-amber-500" aria-hidden />
+                  Focus areas
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {welcome?.assessment ? `From your welcome assessment • ${welcome.assessment.score.pct}% overall` : r1?.profile ? 'From your R1 profile' : 'Personalized once you complete the welcome'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {welcome?.assessment ? (
+                  <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {welcome.assessment.strongSubjects.slice(0, 3).map((s) => (
+                        <Badge key={s} variant="success" className="text-[11px]">{s} • strong</Badge>
+                      ))}
+                      {welcome.assessment.weakSubjects.slice(0, 3).map((s) => (
+                        <Badge key={s} variant="warning" className="text-[11px]">{s} • to review</Badge>
+                      ))}
+                      {welcome.assessment.strongSubjects.length === 0 && welcome.assessment.weakSubjects.length === 0 && (
+                        <span className="text-xs text-slate-500">Well rounded — no strong skew detected.</span>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      {welcome.assessment.score.breakdown.slice(0, 4).map((b) => (
+                        <div key={b.subject} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{b.subject}</span>
+                            <span className="text-slate-500">{b.correct}/{b.total} • {b.pct}%</span>
+                          </div>
+                          <Progress value={b.pct} className="h-1.5 bg-slate-100 dark:bg-slate-800" indicatorClassName={b.pct >= 70 ? 'bg-emerald-500' : b.pct >= 50 ? 'bg-amber-500' : 'bg-slate-400'} />
+                        </div>
+                      ))}
+                    </div>
+                    <p className="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+                      {welcome.assessment.recommendation}
+                    </p>
+                  </>
+                ) : r1?.profile && Object.keys(r1.profile).length > 0 ? (
+                  <div className="space-y-2">
+                    {Object.entries(r1.profile).slice(0, 4).map(([dim, val]) => (
+                      <div key={dim} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium capitalize text-slate-700 dark:text-slate-300">{dim.replace('_', ' ')}</span>
+                          <span className="text-slate-500">{val}</span>
+                        </div>
+                        <Progress value={val as number} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+                      </div>
+                    ))}
+                    <Link href="/assessments"><Button variant="outline" size="sm" className="mt-1 text-xs">View full profile</Button></Link>
                   </div>
                 ) : (
-                  projects.map((p) => (
-                    <div key={p.id} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate">{p.title}</p>
-                          {p.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{p.description}</p>}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant={STATUS_VARIANT[p.status]} className="text-[10px]">{STATUS_LABEL[p.status]}</Badge>
-                          {p.rejection_reason && p.status === 'rejected' && (
-                            <span className="text-[10px] text-red-500" title={p.rejection_reason}>Rejected</span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-y-2 text-[11px] text-slate-400">
-                        <span>Updated {formatRelative(p.updated_at)}</span>
-                        <div className="flex items-center gap-1">
-                          {p.status === 'draft' && (
-                            <>
-                              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-[11px]" onClick={() => openEdit(p)}><PenLine className="h-3 w-3" /> Edit</Button>
-                              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-[11px] text-red-500" disabled={actionBusy === `del_${p.id}`} onClick={() => doDelete(p)}>
-                                {actionBusy === `del_${p.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />} Delete
-                              </Button>
-                              <Button size="sm" className="h-8 px-2.5 text-[11px] font-semibold gap-1" disabled={actionBusy === `sub_${p.id}`} onClick={() => doSubmit(p)}>
-                                {actionBusy === `sub_${p.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />} Submit
-                              </Button>
-                            </>
-                          )}
-                          {p.status === 'submitted' && <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">Waiting for admin review</span>}
-                          {p.status === 'under_review' && <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">Under review</span>}
-                          {p.evaluated_at && p.status !== 'draft' && (
-                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Evaluated {p.evaluation_score}/100 • +{p.xp_awarded} XP</span>
-                          )}
-                          {p.status === 'rejected' && p.rejection_reason && (
-                            <span className="text-[11px] text-red-500 max-w-[220px] truncate" title={p.rejection_reason}>{p.rejection_reason}</span>
-                          )}
-                          {p.status === 'published' && (
-                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">+{p.xp_awarded} XP from evaluation</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No focus areas yet</p>
+                    <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">Complete the welcome to get a subject breakdown and a tailored starting point.</p>
+                    <Link href="/welcome" className="mt-3 inline-flex"><Button size="sm" variant="outline" className="text-xs">Open welcome</Button></Link>
+                  </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* 6. Quick Actions */}
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">Quick Actions</CardTitle>
-                <CardDescription className="dark:text-slate-400">Jump straight into learning.</CardDescription>
+            {/* Recent lessons — compact */}
+            <Card className="lg:col-span-2 border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                    <BookOpen className="h-4 w-4 text-primary" aria-hidden />
+                    Recent lessons
+                  </CardTitle>
+                  <Link href="/lessons"><Button variant="ghost" size="sm" className="h-7 px-2.5 text-xs font-medium">All</Button></Link>
+                </div>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="space-y-2.5">
+                {lessons.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
+                    <Beaker className="mx-auto h-6 w-6 text-slate-300 dark:text-slate-600" aria-hidden />
+                    <p className="mt-2 text-xs font-medium text-slate-700 dark:text-slate-300">No lessons yet</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">Generate your first lesson — R1 adapts it to your Stage and Level.</p>
+                    <Link href="/lessons" className="mt-3 inline-flex"><Button size="sm" className="text-xs">Generate lesson</Button></Link>
+                  </div>
+                ) : (
+                  lessons.slice(0, 3).map((l) => {
+                    const pct = l.blueprint.length > 0 ? Math.min(100, Math.round((l.parts_ready / l.blueprint.length) * 100)) : 0;
+                    return (
+                      <Link key={l.id} href={`/lessons/${l.id}`} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <FlaskConical className="h-4 w-4" aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{l.title}</span>
+                          <span className="block truncate text-[11px] text-slate-500">{l.subject} • {pct}% • {formatRelative(l.updated_at)}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                      </Link>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* ── Level 4: Quick actions + Recent activity ───────────────── */}
+          <div className="grid gap-4 lg:grid-cols-5">
+            <Card className="lg:col-span-2 border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">Quick actions</CardTitle>
+                <CardDescription className="text-xs">Jump to what matters.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2">
                 {[
-                  { href: '/ai-tutor', icon: Sparkles, label: 'AI Tutor', desc: 'Ask anything, any subject' },
-                  { href: '/lessons', icon: BookOpen, label: 'Lessons', desc: 'Browse your lessons' },
-                  { href: '/gamification', icon: Trophy, label: 'Gamification', desc: 'Leaderboard & rewards' },
-                  { href: '/community', icon: Users, label: 'Community', desc: 'Posts, likes and comments' },
-                  { href: '/chat', icon: MessageSquare, label: 'Messages', desc: 'Chat with friends' },
-                  { href: PROFILE_URL, icon: UserIcon, label: 'Profile', desc: 'Your stats and settings' },
+                  { href: '/lessons', icon: Beaker, label: 'Generate lesson', desc: 'Create a tailored lesson' },
+                  { href: '/ai-tutor', icon: Sparkles, label: 'AI Tutor', desc: 'Ask for help on any topic' },
+                  { href: '/lab', icon: FlaskConical, label: 'Lab', desc: 'Hands-on simulations' },
+                  ...((user?.roles?.includes('admin') || user?.roles?.includes('super_admin'))
+                    ? [{ href: '/tower', icon: Target, label: 'Curriculum', desc: 'Faculty Towers — under development', isBeta: true } as const]
+                    : []),
                 ].map((a) => (
-                  <Link key={a.href} href={a.href} className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-slate-800 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><a.icon className="h-4 w-4" /></div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{a.label}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{a.desc}</p>
-                    </div>
+                  <Link key={a.href} href={a.href} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-800">
+                      <a.icon className="h-4 w-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        {a.label}
+                        {(a as any).isBeta && (
+                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" title="Curriculum is currently under development.">Beta</span>
+                        )}
+                      </span>
+                      <span className="block text-[11px] text-slate-500">{a.desc}</span>
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
                   </Link>
                 ))}
               </CardContent>
             </Card>
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* 7. Recent Activity */}
-            <Card className="lg:col-span-2 dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" /> Recent Activity
-                </CardTitle>
-                <CardDescription className="dark:text-slate-400">Everything you did recently, straight from the database.</CardDescription>
+            <Card className="lg:col-span-3 border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                    <Clock className="h-4 w-4 text-slate-500" aria-hidden />
+                    Recent activity
+                  </CardTitle>
+                  <span className="text-[11px] text-slate-400">Latest 4 events</span>
+                </div>
               </CardHeader>
               <CardContent>
                 {recentActivity.length === 0 ? (
-                  <div className="text-center py-10">
-                    <Clock className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-2">No activity yet</p>
-                    <p className="text-xs text-slate-500 mt-1">Your XP, lessons and projects will appear here.</p>
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
+                    <Clock className="mx-auto h-6 w-6 text-slate-300 dark:text-slate-600" aria-hidden />
+                    <p className="mt-2 text-xs font-medium text-slate-700 dark:text-slate-300">No recent activity</p>
+                    <p className="mt-1 text-[11px] text-slate-500">Lessons, projects and XP will appear here.</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {recentActivity.map((e) => (
-                      <div key={e.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                        <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${e.kind === 'xp' ? 'bg-amber-500/10 text-amber-500' : e.kind === 'eval' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-primary/10 text-primary'}`}>
-                          {e.kind === 'xp' ? <Sparkles className="h-3.5 w-3.5" /> : <FolderOpen className="h-3.5 w-3.5" />}
-                        </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 flex-1 min-w-0">{e.label}</p>
-                        <span className="text-[10px] text-slate-400 shrink-0">{formatRelative(e.at)}</span>
+                      <div key={e.id} className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+                        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${e.kind === 'xp' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-slate-900 text-white dark:bg-slate-700'}`}>
+                          {e.kind === 'xp' ? <Award className="h-3.5 w-3.5" aria-hidden /> : <BookOpen className="h-3.5 w-3.5" aria-hidden />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700 dark:text-slate-300">{e.label}</span>
+                        <span className="shrink-0 text-[11px] text-slate-400">{formatRelative(e.at)}</span>
                       </div>
                     ))}
                   </div>
                 )}
               </CardContent>
             </Card>
+          </div>
 
-            {/* 8. Gamification Preview */}
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Trophy className="h-5 w-5 text-amber-500" /> Rankings
-                  </CardTitle>
-                  <CardDescription className="dark:text-slate-400">Top students this platform.</CardDescription>
-                </div>
-                <Link href="/gamification"><Button variant="ghost" size="sm" className="text-xs font-semibold">Open</Button></Link>
-              </CardHeader>
-              <CardContent className="space-y-3">
+          {/* ── Rankings — compact secondary ───────────────────────────── */}
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                  <Users className="h-4 w-4 text-slate-500" aria-hidden />
+                  Community pulse
+                </CardTitle>
+                <Link href="/community"><Button variant="ghost" size="sm" className="h-7 px-2.5 text-xs">Community</Button></Link>
+              </div>
+              <CardDescription className="text-xs">Top learners and your standing.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {leaderboard.me && (
-                  <div className="rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/20 p-3 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">Your rank</p>
-                      <p className="text-[11px] text-slate-500">Level {leaderboard.me.current_level} • {leaderboard.me.xp_total.toLocaleString()} XP</p>
-                    </div>
-                    <Badge variant="ai" className="text-sm px-2.5 py-1">#{leaderboard.me.global_rank}</Badge>
+                  <div className="flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2.5 dark:border-primary/30 dark:bg-primary/10">
+                    <span className="text-xs font-bold text-primary">You</span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">#{leaderboard.me.global_rank}</span>
+                    <span className="text-xs text-slate-600 dark:text-slate-400">{leaderboard.me.xp_total.toLocaleString()} XP • Lv {leaderboard.me.current_level}</span>
                   </div>
                 )}
-                <div className="space-y-1.5">
+                <div className="flex flex-1 items-center gap-2 overflow-x-auto">
                   {leaderboard.top.slice(0, 5).map((e, i) => (
-                    <div key={e.user_id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <span className={`w-6 text-center text-xs font-bold ${i === 0 ? 'text-amber-500' : i === 1 ? 'text-slate-400' : i === 2 ? 'text-amber-700 dark:text-amber-500' : 'text-slate-400'}`}>{i + 1}</span>
-                      <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
-                        {e.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{e.display_name}</p>
-                      </div>
-                      <span className="text-[11px] font-semibold text-slate-500">{e.xp_total.toLocaleString()} XP</span>
+                    <div key={e.user_id} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900 shrink-0">
+                      <span className="text-[11px] font-bold text-slate-500">#{i + 1}</span>
+                      <span className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate max-w-[90px]">{e.display_name}</span>
+                      <span className="text-[11px] text-slate-500">{e.xp_total.toLocaleString()}</span>
                     </div>
                   ))}
-                  {leaderboard.top.length === 0 && (
-                    <p className="text-xs text-slate-400 text-center py-6">The leaderboard is waiting for its first XP.</p>
-                  )}
+                  {leaderboard.top.length === 0 && <span className="text-xs text-slate-500">Leaderboard warming up — earn XP to appear.</span>}
                 </div>
-                {leaderboard.me && leaderboard.me.global_rank > 5 && (
-                  <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400 pt-1">
-                    <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" /> you're #{leaderboard.me.global_rank} <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                <Link href="/gamification" className="shrink-0"><Button variant="outline" size="sm" className="text-xs">Rankings</Button></Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* ── Projects — compact summary (not full CRUD) ─────────────── */}
+          {projects.length > 0 && (
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">My projects</CardTitle>
+                  <span className="text-[11px] text-slate-500">{projects.length} total • {projects.filter((p) => p.status === 'published').length} published</span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {projects.slice(0, 2).map((p) => (
+                  <div key={p.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{p.title}</span>
+                      <span className="block text-[11px] text-slate-500 capitalize">{p.status.replace('_', ' ')} • {formatRelative(p.updated_at)}</span>
+                    </span>
+                    <Badge variant={p.status === 'published' ? 'success' : p.status === 'draft' ? 'secondary' : 'warning'} className="text-[10px] shrink-0">{p.status.replace('_', ' ')}</Badge>
                   </div>
-                )}
+                ))}
+                <Link href="/community" className="block"><Button variant="ghost" size="sm" className="w-full text-xs">View all projects</Button></Link>
               </CardContent>
             </Card>
-          </div>
+          )}
         </>
       )}
     </div>

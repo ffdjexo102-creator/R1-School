@@ -15,7 +15,7 @@ import { rateLimit } from '@/lib/rate-limit';
 export const runtime = 'nodejs';
 
 const LESSON_SELECT =
-  'id, creator_id, title, subject, stage, level, language, blueprint, status, created_at, updated_at';
+  'id, creator_id, title, subject, stage, level, language, blueprint, status, created_at, updated_at, education_level, specialization, academic_year';
 
 /**
  * POST /api/lessons/blueprint — generate the lesson blueprint for an
@@ -56,12 +56,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing lesson id.' }, { status: 400 });
     }
 
-    const { data: lessonRow, error: lessonErr } = await supabase
-      .from('ai_lessons')
-      .select(LESSON_SELECT)
-      .eq('id', lessonId)
-      .maybeSingle();
-    if (lessonErr) throw lessonErr;
+    let lessonRow: any = null;
+    {
+      const { data, error } = await supabase.from('ai_lessons').select(LESSON_SELECT).eq('id', lessonId).maybeSingle();
+      if (error && ['42703','PGRST204','PGRST205'].includes(String((error as any).code))) {
+        const fallback = await supabase.from('ai_lessons').select('id, creator_id, title, subject, stage, level, language, blueprint, status, created_at, updated_at').eq('id', lessonId).maybeSingle();
+        if (fallback.error) throw fallback.error;
+        lessonRow = fallback.data;
+      } else {
+        if (error) throw error;
+        lessonRow = data;
+      }
+    }
     if (!lessonRow) {
       return NextResponse.json({ error: 'Lesson not found.' }, { status: 404 });
     }
@@ -83,6 +89,16 @@ export async function POST(req: NextRequest) {
     // lesson generation if unavailable — the block is simply omitted).
     const policy = await buildLessonPolicyContext(user.id);
 
+    // Enrich with personalization from the lesson row and Welcome profile
+    let welcomeFocus: { strong: string[]; weak: string[] } | undefined;
+    try {
+      const { data: prof } = await supabase.from('profiles').select('welcome_assessment').eq('id', user.id).maybeSingle();
+      const wa: any = (prof as any)?.welcome_assessment;
+      if (wa && wa.strongSubjects && wa.weakSubjects) {
+        welcomeFocus = { strong: (wa.strongSubjects as string[]).slice(0, 3), weak: (wa.weakSubjects as string[]).slice(0, 3) };
+      }
+    } catch {}
+
     const ctx = {
       topic: lessonRow.title,
       subject: lessonRow.subject && lessonRow.subject !== 'General' ? lessonRow.subject : undefined,
@@ -90,6 +106,11 @@ export async function POST(req: NextRequest) {
       level: lessonRow.level,
       language: lessonRow.language,
       policy: policy ?? undefined,
+      educationLevel: (lessonRow as any).education_level ?? undefined,
+      specialization: (lessonRow as any).specialization ?? undefined,
+      academicYear: (lessonRow as any).academic_year ?? undefined,
+      r1DomainSlug: lessonRow.subject ? lessonRow.subject.toLowerCase().replace(/\s+/g, '-') : undefined,
+      welcomeFocus,
     };
 
     const { systemPrompt, userPrompt } = buildBlueprintPrompt(ctx);

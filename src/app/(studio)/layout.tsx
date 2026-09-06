@@ -1,13 +1,15 @@
 /**
- * R1 Studio route group — full-viewport IDE chrome.
+ * R1 Studio route group — IDE workbench inside the R1 University shell.
  *
- * Unlike the (app) group, this layout provides no padding and no scrolling
- * container: the workbench manages its own internal layout end to end.
+ * The university shell (AppShell) already provides the h-screen layout,
+ * sidebar and header. This group only ensures the workbench fills the
+ * remaining main pane without the padded scrolling container used by
+ * normal (app) pages.
  */
 export default function StudioGroupLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="h-screen w-full overflow-hidden">{children}</div>;
+  return <div className="flex flex-1 min-h-0 flex-col overflow-hidden">{children}</div>;
 }

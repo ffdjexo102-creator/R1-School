@@ -722,14 +722,32 @@ export async function uploadChatAudio(
   roomId: string,
   blob: Blob,
 ): Promise<string> {
-  const ext = blob.type === 'audio/mp4' ? 'm4a' : 'webm';
+  // Validate roomId is a UUID to prevent path traversal and satisfy RLS `is_room_participant` check
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRe.test(roomId)) throw new Error('Invalid room id');
+  // Validate audio blob
+  if (!blob || blob.size === 0) throw new Error('Empty audio recording');
+  // 10 MB limit — ~5 minutes of opus at 128k, prevents abuse
+  const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+  if (blob.size > MAX_AUDIO_BYTES) throw new Error('Audio too large (max 10 MB)');
+  const type = blob.type || 'audio/webm';
+  if (!type.startsWith('audio/')) throw new Error('Invalid audio type');
+  // Map MIME to extension — handle variants like `audio/webm;codecs=opus` and `audio/mp4;codecs=mp4a.40.2`
+  const lower = type.toLowerCase();
+  let ext = 'webm';
+  if (lower.includes('mp4') || lower.includes('m4a') || lower.includes('aac')) ext = 'm4a';
+  else if (lower.includes('ogg')) ext = 'ogg';
+  else if (lower.includes('webm')) ext = 'webm';
+  else if (lower.includes('wav')) ext = 'wav';
   const path =
     `${roomId}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${ext}`;
   const supabase = getSupabase();
   const { error } = await supabase.storage
     .from(AUDIO_BUCKET)
     .upload(path, blob, {
-      contentType: blob.type || 'audio/webm',
+      contentType: type,
+      cacheControl: '3600',
+      upsert: false,
     });
   if (error) throw error;
   return path;

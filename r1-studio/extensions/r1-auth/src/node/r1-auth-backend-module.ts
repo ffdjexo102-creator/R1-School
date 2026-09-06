@@ -1,5 +1,6 @@
 import { ContainerModule } from '@theia/core/shared/inversify';
-import { ConnectionHandler, RpcConnectionHandler } from '@theia/core/lib/common/messaging/handler';
+import { ConnectionHandler } from '@theia/core/lib/common/messaging/handler';
+import { RpcConnectionHandler } from '@theia/core/lib/common/messaging/proxy-factory';
 import { R1AuthService, R1AuthServicePath } from '../common/r1-auth-protocol';
 import { R1AuthServiceImpl } from './r1-auth-service';
 

@@ -29,7 +29,7 @@ export async function saveMyGeminiKey(apiKey: string): Promise<boolean> {
   try {
     const client = createServerSupabaseClient();
     const { data, error } = await client.rpc('save_my_gemini_key' as any, {
-      p_gemini_api_key: apiKey,
+      p_api_key: apiKey,
     } as any);
     if (error) {
       // Try legacy name as fallback during transition

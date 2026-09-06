@@ -62,20 +62,58 @@ export async function POST(req: NextRequest) {
       ? String(body.language)
       : 'en';
 
-    const { data: lesson, error: insertError } = await supabase
-      .from('ai_lessons')
-      .insert({
-        creator_id: user.id,
-        title,
-        subject,
-        stage,
-        level,
-        language,
-        blueprint: [],
-        status: 'planning',
-      })
-      .select()
-      .single();
+    // Personalization: prefer explicit request fields, otherwise fall back to
+    // the learner's Welcome profile (education_level etc.) if available.
+    let education_level: string | null = null;
+    let specialization: string | null = null;
+    let academic_year: string | null = null;
+    const eduRaw = String(body.educationLevel || body.education_level || '').trim();
+    if (['primary','middle','secondary','baccalaureate','university','other'].includes(eduRaw)) education_level = eduRaw;
+    const specRaw = String(body.specialization || '').trim().slice(0, 80);
+    if (specRaw) specialization = specRaw;
+    const yearRaw = String(body.academicYear || body.academic_year || '').trim();
+    if (['1','2','3','4','5','6','master','phd'].includes(yearRaw)) academic_year = yearRaw;
+
+    // If not provided, try to enrich from Welcome snapshot (best-effort, no failure)
+    if (!education_level || !specialization || !academic_year) {
+      try {
+        const { data: prof } = await supabase.from('profiles').select('education_level, education_specialization, academic_year').eq('id', user.id).maybeSingle();
+        if (prof) {
+          if (!education_level && prof.education_level) education_level = prof.education_level as string;
+          if (!specialization && (prof as any).education_specialization) specialization = (prof as any).education_specialization as string;
+          if (!academic_year && (prof as any).academic_year) academic_year = (prof as any).academic_year as string;
+        }
+      } catch {}
+    }
+
+    const baseRow: Record<string, unknown> = {
+      creator_id: user.id,
+      title,
+      subject,
+      stage,
+      level,
+      language,
+      blueprint: [],
+      status: 'planning',
+    };
+    // Only include new columns if we have values (keeps old DBs compatible)
+    if (education_level) (baseRow as any).education_level = education_level;
+    if (specialization) (baseRow as any).specialization = specialization;
+    if (academic_year) (baseRow as any).academic_year = academic_year;
+
+    let lesson: any = null;
+    let insertError: any = null;
+    {
+      const res = await supabase.from('ai_lessons').insert(baseRow as any).select().single();
+      lesson = res.data; insertError = res.error;
+      // Graceful fallback if columns not yet migrated (42703 / PGRST204)
+      if (insertError && ['42703','PGRST204','PGRST205'].includes(String(insertError.code))) {
+        const fallback = await supabase.from('ai_lessons').insert({
+          creator_id: user.id, title, subject, stage, level, language, blueprint: [], status: 'planning',
+        } as any).select().single();
+        lesson = fallback.data; insertError = fallback.error;
+      }
+    }
     if (insertError) throw insertError;
 
     return NextResponse.json({ lesson: lesson as AiLesson });

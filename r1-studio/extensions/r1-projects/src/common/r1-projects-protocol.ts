@@ -6,6 +6,7 @@
 
 export const R1ProjectsServicePath = '/services/r1-projects';
 export const R1ProjectsService = Symbol('R1ProjectsService');
+export interface R1ProjectsService extends R1ProjectsServiceAPI {}
 
 export interface R1ProjectMeta {
     id: string;

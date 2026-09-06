@@ -10,14 +10,14 @@
   "license": "EPL-2.0",
   "workspaces": [
     "browser-app",
-    "electron-app",
     "extensions/*"
   ],
   "scripts": {
-    "prepare": "yarn build:extensions && yarn build:browser && yarn build:electron",
-    "build:extensions": "lerna run build --scope \"@r1/*\" --include-dependencies",
+    "prepare": "yarn build:extensions && yarn build:browser",
+    "build": "yarn build:extensions && yarn build:browser",
+    "build:extensions": "lerna run build --scope \"@r1/ai\" --scope \"@r1/auth\" --scope \"@r1/branding\" --scope \"@r1/faat\" --scope \"@r1/projects\" --scope \"@r1/publish\" --include-dependencies",
     "build:browser": "theia build --app-target browser --project browser-app",
-    "build:electron": "theia build --app-target electron --project electron-app",
+    "build:electron": "yarn --cwd electron-app install && theia build --app-target electron --project electron-app",
     "start:browser": "yarn --cwd browser-app start",
     "start:electron": "yarn --cwd electron-app start",
     "watch:browser": "theia build --watch --app-target browser --project browser-app",
@@ -30,13 +30,17 @@
     "@theia/cli": "1.55.0",
     "lerna": "^8.1.8",
     "rimraf": "^5.0.5",
+    "terser-webpack-plugin": "5.3.9",
     "typescript": "~5.4.5"
+  },
+  "resolutions": {
+    "node-pty": "^1.1.0"
   },
   "theia": {
     "target": "browser"
   },
   "engines": {
-    "node": ">=18.17.0",
+    "node": ">=22.12.0",
     "yarn": ">=1.7.0 <2.0.0 || >=3.0.0"
   }
 }

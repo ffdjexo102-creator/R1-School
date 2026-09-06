@@ -15,14 +15,14 @@
 // ONLY when NODE_ENV === 'development'. Production builds emit the strict
 // baseline above unchanged (no unsafe-eval ever ships).
 const scriptSrc = process.env.NODE_ENV === 'development'
-  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-  : "script-src 'self' 'unsafe-inline'";
+  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net"
+  : "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
   scriptSrc,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co https://phet.colorado.edu https://phet-direct.colorado.edu",
   "font-src 'self' data:",
   "media-src 'self' blob:",
   // Workers: Theia (Monaco) uses blob: workers for language services. Outer page
@@ -30,12 +30,14 @@ const contentSecurityPolicy = [
   // proxied Theia iframe would be blocked from spawning workers in some browsers.
   "worker-src 'self' blob:",
   // Supabase REST + Realtime, Firebase storage. R1 Studio Theia is served
-  // same-origin via /api/studio/theia-proxy (no extra host needed); in dev
-  // the direct THEIA_URL (localhost:3001) may be used with ws.
-  "connect-src 'self' https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com ws://localhost:3001 wss://localhost:3001 http://localhost:3001 https://localhost:3001",
-  // PhET simulations + R1 Studio (Theia) are served same-origin.
-  // Theia iframe is same-origin via proxy → 'self' suffices.
-  "frame-src 'self'",
+  // same-origin via /api/studio/theia-proxy (HTTP) and /api/studio/theia-proxy/terminal (WS)
+  // — no direct browser access to the internal Theia port is required.
+  // R1 Studio workbench dev assets (Monaco, xterm) are served from cdn.jsdelivr.net via the same-origin proxy.
+  "connect-src 'self' https://cdn.jsdelivr.net https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com https://phet.colorado.edu https://phet-direct.colorado.edu",
+  // PhET simulations: primary HTML5 are same-origin under /phet/sims/,
+  // prototype/cheerpj simulations are served from phet.colorado.edu (and phet-direct).
+  // R1 Studio (Theia) is same-origin via proxy. Allow all trusted PhET origins.
+  "frame-src 'self' https://phet.colorado.edu https://phet-direct.colorado.edu",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -101,6 +103,21 @@ const nextConfig = {
         hostname: '*.supabase.co',
       },
     ],
+  },
+  // P2 F-13: /progress is the product name, /gamification is the file route (keep canonical, add alias)
+  async redirects() {
+    return [
+      {
+        source: '/progress',
+        destination: '/gamification',
+        permanent: false,
+      },
+      {
+        source: '/progress/:path*',
+        destination: '/gamification/:path*',
+        permanent: false,
+      },
+    ];
   },
 };
 

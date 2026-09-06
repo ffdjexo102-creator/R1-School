@@ -152,7 +152,7 @@ describe('single card-state model', () => {
   });
 });
 
-// ─── Get Started wiring contract (real assessment flow) ──────────────────────
+// ─── Welcome Experience — upgraded AI-driven assessment wiring ─────────────
 
 describe('Get Started → real assessment wiring', () => {
   const welcomeSource = readFileSync(
@@ -163,35 +163,61 @@ describe('Get Started → real assessment wiring', () => {
     path.join(process.cwd(), 'src', 'app', 'api', 'r1', 'domains', 'route.ts'),
     'utf8'
   );
+  const welcomeGenerateSource = readFileSync(
+    path.join(process.cwd(), 'src', 'app', 'api', 'r1', 'welcome', 'generate', 'route.ts'),
+    'utf8'
+  );
 
-  it('the ready card click starts the EXISTING assessment API with the canonical domain id', () => {
-    expect(welcomeSource).toMatch(/fetch\('\/api\/r1\/assessment'/);
-    expect(welcomeSource).toMatch(/JSON\.stringify\(\{ domain_id: d\.id \}\)/);
-    expect(welcomeSource).toContain('startAssessment');
+  it('the welcome flow generates the assessment via the AI batch API with structured context', () => {
+    expect(welcomeSource).toMatch(/fetch\('\/api\/r1\/welcome\/generate'/);
+    expect(welcomeSource).toContain('educationLevel');
+    expect(welcomeGenerateSource).toContain('callGemini');
+    expect(welcomeGenerateSource).toContain('firstName');
   });
 
-  it('the card state derives from the backend-computed coverage, not a static UI flag', () => {
-    expect(welcomeSource).toContain('deriveDomainCardState');
-    expect(welcomeSource).not.toMatch(/comingSoon/);
-    expect(welcomeSource).not.toMatch(/isAvailable/);
-    expect(welcomeSource).not.toMatch(/canStart/);
-    expect(welcomeSource).not.toMatch(/assessmentReady/);
+  it('the welcome page gates on Gemini API key before the assessment can begin', () => {
+    expect(welcomeSource).toContain('aiConnected');
+    expect(welcomeSource).toContain('ApiKeyInput');
+    expect(welcomeSource).toMatch(/\/api\/ai\/connect/);
   });
 
-  it('the domains API enforces one entry per canonical slug before responding', () => {
+  it('the welcome education taxonomy reuses the R1 domain registry for specializations', () => {
+    const eduSource = readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'r1', 'education.ts'),
+      'utf8'
+    );
+    expect(eduSource).toContain('R1_DOMAIN_REGISTRY');
+    expect(eduSource).toContain('SPECIALIZATIONS');
+    expect(welcomeSource).toContain('EDUCATION_LEVELS');
+    expect(welcomeSource).toContain('getFeaturedSpecializations');
+  });
+
+  it('the quiz supports passage-based questions alongside multiple choice', () => {
+    expect(welcomeSource).toContain('passage');
+    expect(welcomeSource).toMatch(/question_type.*passage|passage.*question_type/);
+    expect(welcomeGenerateSource).toContain('passage');
+  });
+
+  it('the welcome flow persists the assessment result and marks onboarding complete', () => {
+    expect(welcomeSource).toMatch(/fetch\('\/api\/r1\/welcome\/complete'/);
+    const completeSource = readFileSync(
+      path.join(process.cwd(), 'src', 'app', 'api', 'r1', 'welcome', 'complete', 'route.ts'),
+      'utf8'
+    );
+    expect(completeSource).toContain('r1_onboarded');
+    expect(completeSource).toContain('welcome_assessment');
+  });
+
+  it('the domains API still enforces one entry per canonical slug before responding', () => {
     expect(domainsRouteSource).toContain('pickCanonicalDomainRows');
   });
 
-  it('the client dedupes defensively before rendering (never two cards per slug)', () => {
-    expect(welcomeSource).toContain('pickCanonicalDomainRows');
-    expect(welcomeSource).toMatch(/key=\{d\.slug\}/);
-  });
-
-  it('non-ready domains render no start action at all (cannot enter an empty assessment)', () => {
-    // The card only wires onClick when the state is ready; otherwise it shows
-    // the coming-soon badge and nothing is clickable.
-    expect(welcomeSource).toMatch(/onClick=\{available \? \(\) => startAssessment\(d\) : undefined\}/);
-    expect(welcomeSource).toContain('Coming soon');
+  it('domain identity helpers remain correct (canonical dedup + coverage state)', () => {
+    // The welcome no longer renders domain cards, but the domain identity layer
+    // is still used by the education taxonomy and other features. Ensure helpers
+    // are present and well-tested elsewhere.
+    expect(readFileSync(path.join(process.cwd(), 'src', 'lib', 'r1', 'domains', 'identity.ts'), 'utf8')).toContain('pickCanonicalDomainRows');
+    expect(readFileSync(path.join(process.cwd(), 'src', 'lib', 'r1', 'domains', 'coverage.ts'), 'utf8')).toContain('coverageIsAvailable');
   });
 });
 

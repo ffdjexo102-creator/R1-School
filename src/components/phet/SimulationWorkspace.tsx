@@ -96,9 +96,16 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
     setCompletion(getCompletionPercent(sim.id));
   }, [sim.id]);
 
+  const isExternal = sim.launchUrl?.startsWith('https://') ?? false;
+
   const connectBridge = useCallback(() => {
     const frame = iframeRef.current;
     if (!frame) return;
+    // External (cheerpj/cdn) sims are cross-origin — no bridge, but still interactive via direct iframe interaction
+    if (isExternal) {
+      setBridgeStatus('unsupported');
+      return;
+    }
     stopWaitRef.current?.();
     stopWaitRef.current = waitForSimBridge(frame, (status) => {
       setBridgeStatus(status);
@@ -107,7 +114,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
         setIsPlaying(bridgeRef.current.isPlaying);
       }
     });
-  }, []);
+  }, [isExternal]);
 
   useEffect(() => {
     connectBridge();
@@ -199,7 +206,8 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   };
 
   const simSrc = sim.launchUrl ?? (sim.origin === 'r1' ? `/r1sims/${sim.id}/${sim.file}` : `/phet/sims/${sim.id}/${sim.file}`);
-  const bridgeUnavailable = bridgeStatus === 'unavailable' || bridgeStatus === 'unsupported';
+  const bridgeUnavailable = !isExternal && (bridgeStatus === 'unavailable' || bridgeStatus === 'unsupported');
+  const controlsDisabled = isExternal || bridgeStatus !== 'ready';
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -208,7 +216,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/lab"
-            aria-label="Back to Physics Lab"
+            aria-label="Back to Simulation Library"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -234,16 +242,17 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
               <div className="h-full bg-emerald-500 transition-all" style={{ width: `${completion}%` }} />
             </div>
           </div>
-          <Button variant={isPlaying ? 'secondary' : 'default'} size="sm" onClick={togglePlay} disabled={bridgeUnavailable}>
+          <Button variant={isPlaying ? 'secondary' : 'default'} size="sm" onClick={togglePlay} disabled={controlsDisabled}>
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {isPlaying ? 'Pause' : 'Play'}
           </Button>
-          <Button variant="outline" size="sm" onClick={stepOnce} disabled={bridgeUnavailable}>
+          <Button variant="outline" size="sm" onClick={stepOnce} disabled={controlsDisabled}>
             <StepForward className="h-3.5 w-3.5" /> Step
           </Button>
-          <Button variant="outline" size="sm" onClick={resetSim} disabled={bridgeUnavailable}>
+          <Button variant="outline" size="sm" onClick={resetSim} disabled={controlsDisabled}>
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </Button>
+          {isExternal && <span className="hidden sm:inline text-xs text-slate-400">External · use sim controls</span>}
           <Button variant="outline" size="icon" onClick={toggleFullscreen}>
             {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </Button>
@@ -260,7 +269,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
             <div className="relative aspect-[834/504] w-full max-h-full">
               <iframe ref={iframeRef} src={simSrc} title={sim.title} onLoad={connectBridge} className="h-full w-full" allow="fullscreen" loading="eager" />
             </div>
-            {bridgeStatus === 'loading' && (
+            {!isExternal && bridgeStatus === 'loading' && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/80 text-slate-100">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-600 border-t-white" />
                 <p className="text-sm font-medium">Starting simulation…</p>

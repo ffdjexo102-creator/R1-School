@@ -161,7 +161,7 @@ export function RecordsPanel({ towerId }: { towerId: string }) {
           <Card key={r.record_id}>
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-amber-500/10 text-amber-500">
                   <Crown className="h-5 w-5" />
                 </span>
                 <div className="flex-1 min-w-0">
@@ -306,15 +306,15 @@ export function ImpossibleArchivePanel() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-rose-500/5 border border-rose-500/20 p-3">
+        <div className="rounded-md bg-rose-500/5 border border-rose-500/20 p-3">
           <p className="text-xl font-black text-rose-500">{rows.length}</p>
           <p className="text-[10px] uppercase tracking-wider text-slate-400">Challenges</p>
         </div>
-        <div className="rounded-xl bg-emerald-500/5 border border-emerald-500/20 p-3">
+        <div className="rounded-md bg-emerald-500/5 border border-emerald-500/20 p-3">
           <p className="text-xl font-black text-emerald-500">{solved.length}</p>
           <p className="text-[10px] uppercase tracking-wider text-slate-400">Solved</p>
         </div>
-        <div className="rounded-xl bg-slate-500/5 border border-slate-500/20 p-3">
+        <div className="rounded-md bg-slate-500/5 border border-slate-500/20 p-3">
           <p className="text-xl font-black text-slate-500">
             {rows.length ? Math.round((solved.length / rows.length) * 100) : 0}%
           </p>
@@ -333,7 +333,7 @@ export function ImpossibleArchivePanel() {
       {rows.map((r, i) => (
         <Card key={r.id} className={cn(r.solved && 'border-emerald-200 dark:border-emerald-900')}>
           <CardContent className="p-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500 font-black text-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-rose-500/10 text-rose-500 font-black text-sm">
               {i + 1}
             </span>
             <div className="flex-1 min-w-0">

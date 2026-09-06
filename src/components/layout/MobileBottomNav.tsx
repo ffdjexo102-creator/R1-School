@@ -6,10 +6,10 @@ import { usePathname } from 'next/navigation';
 import {
   Home,
   BookOpen,
-  Sparkles,
+  BookOpenCheck,
   MessageSquare,
   MoreHorizontal,
-  Trophy,
+  Award,
   Users,
   User,
   Settings as SettingsIcon,
@@ -25,7 +25,7 @@ import { useAuth } from '@/context/AuthContext';
 const PRIMARY_ITEMS = [
   { href: '/dashboard', label: 'Home', icon: Home },
   { href: '/lessons', label: 'Learn', icon: BookOpen },
-  { href: '/ai-tutor', label: 'AI', icon: Sparkles },
+  { href: '/ai-tutor', label: 'Assist', icon: BookOpenCheck },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
 ];
 
@@ -45,15 +45,23 @@ export function MobileBottomNav() {
   const isActive = (href: string) =>
     pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
 
-  const moreItems: { href: string; label: string; icon: typeof Home }[] = [
-    { href: '/tower', label: 'Infinite Tower', icon: Building2 },
-    { href: '/lab', label: 'Physics Lab', icon: FlaskConical },
-    { href: '/studio', label: 'R1 Studio', icon: Code2 },
-    { href: '/gamification', label: 'Leaderboard', icon: Trophy },
+  const moreItems: { href: string; label: string; icon: typeof Home; isBeta?: boolean }[] = [
+    { href: '/lab', label: 'Simulation Library', icon: FlaskConical },
+    { href: '/gamification', label: 'Progress', icon: Award },
     { href: '/community', label: 'Community', icon: Users },
     { href: '/profile', label: 'My Profile', icon: User },
     { href: '/settings', label: 'Settings', icon: SettingsIcon },
   ];
+  // Curriculum — Admin-only Beta (under development)
+  if (roles.includes('admin') || roles.includes('super_admin')) {
+    moreItems.unshift({ href: '/tower', label: 'Curriculum', icon: Building2, isBeta: true });
+  }
+  // R1 Studio — Admin-only Beta
+  if (roles.includes('admin') || roles.includes('super_admin')) {
+    // Insert after Curriculum if present, otherwise after Simulation Library
+    const studioIndex = moreItems.findIndex((i) => i.href === '/tower') >= 0 ? 2 : 1;
+    moreItems.splice(studioIndex, 0, { href: '/studio', label: 'R1 Studio', icon: Code2, isBeta: true });
+  }
   if (roles.includes('teacher') || roles.includes('admin') || roles.includes('super_admin')) {
     moreItems.push({ href: '/teacher', label: 'Teacher Panel', icon: GraduationCap });
   }
@@ -65,7 +73,7 @@ export function MobileBottomNav() {
     <>
       <nav
         aria-label="Primary"
-        className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md"
+        className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
       >
         <div className="flex items-stretch justify-around h-16 pb-[env(safe-area-inset-bottom)]">
           {PRIMARY_ITEMS.map((item) => {
@@ -101,7 +109,7 @@ export function MobileBottomNav() {
         </div>
 
         {moreOpen && (
-          <div className="absolute bottom-full inset-x-0 mb-1 mx-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-elevated pb-[env(safe-area-inset-bottom)]">
+          <div className="absolute bottom-full inset-x-0 mb-1 mx-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-elevated pb-[env(safe-area-inset-bottom)]">
             <div className="grid grid-cols-2 gap-1">
               {moreItems.map((item) => {
                 const active = isActive(item.href);
@@ -111,14 +119,19 @@ export function MobileBottomNav() {
                     href={item.href}
                     onClick={() => setMoreOpen(false)}
                     className={cn(
-                      'flex items-center gap-2.5 px-3 py-3 rounded-xl text-xs font-semibold transition-colors',
+                      'flex items-center gap-2.5 px-3 py-3 rounded-md text-xs font-medium transition-colors',
                       active
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
                     )}
                   >
                     <item.icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate flex items-center gap-1.5">
+                      {item.label}
+                      {(item as { isBeta?: boolean }).isBeta && (
+                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Beta</span>
+                      )}
+                    </span>
                   </Link>
                 );
               })}

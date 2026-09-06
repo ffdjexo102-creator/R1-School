@@ -17,10 +17,10 @@ export function MobileHeader() {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className="md:hidden h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20 px-4 flex items-center justify-between transition-colors duration-200">
-      <Link href="/dashboard" className="flex items-center gap-2" aria-label="R1 University home">
-        <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-lg object-contain" />
-        <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+    <header className="md:hidden h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20 px-4 flex items-center justify-between">
+      <Link href="/dashboard" className="flex items-center gap-2.5" aria-label="R1 University home">
+        <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
+        <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
           R1 University
         </span>
       </Link>
@@ -30,12 +30,12 @@ export function MobileHeader() {
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          className="h-10 w-10 text-slate-600 dark:text-slate-300"
+          className="h-9 w-9 text-slate-500 dark:text-slate-400"
           title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           aria-label="Toggle theme"
         >
           {theme === 'dark' ? (
-            <Sun className="h-5 w-5 text-amber-400" />
+            <Sun className="h-5 w-5 text-slate-400" />
           ) : (
             <Moon className="h-5 w-5 text-slate-600" />
           )}
@@ -43,7 +43,7 @@ export function MobileHeader() {
 
         {isAuthenticated && user ? (
           <Link href="/profile" aria-label="My Profile" className="ml-0.5">
-            <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-9 w-9 rounded-full border border-slate-200 dark:border-slate-700" />
+            <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700" />
           </Link>
         ) : null}
       </div>

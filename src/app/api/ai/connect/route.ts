@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit({
     request: req,
     namespace: 'ai-connect',
-    limit: 5,
+    limit: 12,
     windowMs: 60_000,
     userId: auth.user.id,
   });
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     if (body?.clear === true) {
       const cleared = await clearMyGeminiKey();
       if (!cleared) {
-        return NextResponse.json({ error: CONNECT_ERROR }, { status: 500 });
+        return NextResponse.json({ error: 'Server-side connection problem. Please try again shortly.', code: 'DATABASE_RPC_ERROR' }, { status: 500 });
       }
       return NextResponse.json({ connected: false, cleared: true });
     }
@@ -57,16 +57,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
     }
 
-    // Probe Gemini (sanitized — upstream detail never reaches client)
-    const { ok } = await probeGeminiKey(apiKey);
+    // Probe Gemini — distinguish permanent vs transient for accurate UI
+    const { ok, status } = await probeGeminiKey(apiKey);
     if (!ok) {
-      return NextResponse.json({ error: CONNECT_ERROR }, { status: 400 });
+      if (status === 401 || status === 403) {
+        return NextResponse.json({ error: 'Invalid Gemini API key. Please check your key and try again.', code: 'unauthorized' }, { status: 401 });
+      }
+      if (status === 404) {
+        return NextResponse.json({ error: 'Gemini model unavailable. Please try again or contact support.', code: 'model_not_found' }, { status: 404 });
+      }
+      if (status === 429) {
+        return NextResponse.json({ error: 'AI rate limit exceeded. Please wait a moment and try again.', code: 'rate_limited' }, { status: 429 });
+      }
+      return NextResponse.json({ error: CONNECT_ERROR, code: 'probe_failed', probeStatus: status }, { status: 400 });
     }
 
     const saved = await saveMyGeminiKey(apiKey);
     if (!saved) {
-      console.error('[ai-connect] saveMyGeminiKey failed — connect rejected.');
-      return NextResponse.json({ error: CONNECT_ERROR }, { status: 500 });
+      console.error('[ai-connect] saveMyGeminiKey failed — database RPC error (PGRST202 or connection issue).');
+      return NextResponse.json({ error: 'Server-side connection problem. Please try again shortly.', code: 'DATABASE_RPC_ERROR' }, { status: 500 });
     }
     console.log(`[ai-connect] Gemini key saved for user ${auth.user.id} (no key material logged).`);
 

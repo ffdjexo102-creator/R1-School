@@ -40,6 +40,7 @@ import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
 import Lightbox from '@/components/ui/Lightbox';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
+import { detectContentDir } from '@/lib/i18n/direction';
 
 interface ImageAttachment {
   id: string;
@@ -545,6 +546,7 @@ function VoiceMessagePlayer({
     el.preload = 'metadata';
     const onMeta = () => {
       if (Number.isFinite(el.duration)) setDuration(el.duration);
+      setStatus('ready');
     };
     const onTime = () => setCurrent(el.currentTime);
     const onPlay = () => setPlaying(true);
@@ -553,20 +555,30 @@ function VoiceMessagePlayer({
       setPlaying(false);
       setCurrent(0);
     };
+    const onError = () => {
+      console.error('[chat:audio] playback error', el.error);
+      setStatus('error');
+      setPlaying(false);
+    };
     el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('canplay', onMeta);
     el.addEventListener('timeupdate', onTime);
     el.addEventListener('play', onPlay);
     el.addEventListener('pause', onPause);
     el.addEventListener('ended', onEnded);
+    el.addEventListener('error', onError);
     audioRef.current = el;
-    setStatus('ready');
+    // keep 'loading' until metadata/error arrives
     el.src = src;
+    el.load();
     return () => {
       el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('canplay', onMeta);
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('play', onPlay);
       el.removeEventListener('pause', onPause);
       el.removeEventListener('ended', onEnded);
+      el.removeEventListener('error', onError);
       el.pause();
       el.removeAttribute('src');
       el.load();
@@ -1076,25 +1088,81 @@ function ChatPageInner() {
   };
 
   // Voice message recording: mic → MediaRecorder → stop → upload → send
+  // Select the first MIME type the browser can actually record. Safari needs
+  // mp4/aac, Chrome/Firefox prefer webm/opus. Hard-coding `audio/webm` breaks
+  // Safari and causes empty blobs or NotSupportedError.
+  const pickSupportedMimeType = (): string => {
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
+      'audio/wav',
+    ];
+    for (const t of candidates) {
+      try {
+        if (MediaRecorder.isTypeSupported(t)) return t;
+      } catch {
+        // ignore
+      }
+    }
+    return '';
+  };
+
   const handleMicClick = async () => {
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       discardRef.current = false;
-      recorderRef.current.stop();
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // ignore if already stopped
+      }
       return;
     }
     if (!activeRoomId || audioSending) return;
     setRecordingError('');
+    // Secure-context and API availability checks (getUserMedia requires HTTPS)
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setRecordingError('Audio recording not supported in this browser.');
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      setRecordingError('MediaRecorder not supported in this browser.');
+      return;
+    }
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickSupportedMimeType();
+      let recorder: MediaRecorder;
+      try {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      } catch (e) {
+        // Fallback without mimeType if the selected one still throws (e.g. Safari quirk)
+        try {
+          recorder = new MediaRecorder(stream);
+        } catch (inner) {
+          stream.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+          throw inner;
+        }
+      }
       recorderRef.current = recorder;
       audioChunksRef.current = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+      recorder.onerror = (ev: Event) => {
+        console.error('[chat:audio] recorder error', ev);
+        setRecordingError('Recording failed. Try again.');
       };
       recorder.onstop = async () => {
-        const stoppedRecorder = recorderRef.current;
+        // Capture mimeType before clearing the ref — recorderRef is nulled below
+        const mime = recorder.mimeType || mimeType || 'audio/webm';
         recorderRef.current = null;
         mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
         mediaStreamRef.current = null;
@@ -1103,21 +1171,45 @@ function ChatPageInner() {
         audioChunksRef.current = [];
         const discarded = discardRef.current;
         discardRef.current = false;
-        const blob = new Blob(parts, {
-          type: stoppedRecorder?.mimeType || 'audio/webm',
-        });
-        if (discarded || blob.size === 0) return;
+        const blob = new Blob(parts, { type: mime });
+        if (discarded) return;
+        if (blob.size === 0) {
+          setRecordingError('Recording too short or empty. Hold the mic and try again.');
+          return;
+        }
+        // 10 MB client-side guard mirrors uploadChatAudio
+        if (blob.size > 10 * 1024 * 1024) {
+          setRecordingError('Recording too large (max 10 MB). Try a shorter message.');
+          return;
+        }
         // Local blob URL → the bubble renders instantly; the storage upload +
         // commit continue in the background and the player transparently swaps
         // to the persisted audio once the optimistic message is committed.
         const previewUrl = URL.createObjectURL(blob);
         setAudioSending(true);
+        let uploadedPath: string | null = null;
         try {
-          const path = await uploadChatAudio(activeRoomId, blob);
-          await sendMessage(activeRoomId, '', path, previewUrl);
+          uploadedPath = await uploadChatAudio(activeRoomId, blob);
+          await sendMessage(activeRoomId, '', uploadedPath, previewUrl);
         } catch (err) {
           console.error('[chat:audio] upload/send failed', err);
-          setRecordingError('Voice message failed to send. Try again.');
+          // Orphan cleanup: if upload succeeded but send failed, remove the object
+          if (uploadedPath) {
+            try {
+              const { deleteChatAudio } = await import('@/lib/supabase/social');
+              await deleteChatAudio(uploadedPath);
+            } catch {
+              // ignore cleanup failure
+            }
+          }
+          const msg = (err as Error)?.message || '';
+          if (/permission|not allowed/i.test(msg)) {
+            setRecordingError('Microphone permission denied. Allow access in browser settings.');
+          } else if (/too large/i.test(msg)) {
+            setRecordingError(msg);
+          } else {
+            setRecordingError('Voice message failed to send. Try again.');
+          }
         } finally {
           setAudioSending(false);
           setTimeout(() => URL.revokeObjectURL(previewUrl), 120000);
@@ -1125,8 +1217,27 @@ function ChatPageInner() {
       };
       recorder.start();
       setIsRecording(true);
-    } catch {
-      setRecordingError('Microphone unavailable. Check browser permissions.');
+    } catch (err) {
+      // Cleanup stream if we acquired it but failed to start recorder
+      if (stream) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        mediaStreamRef.current = null;
+      }
+      recorderRef.current = null;
+      setIsRecording(false);
+      const e = err as Error & { name?: string };
+      const name = e?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setRecordingError('Microphone permission denied. Allow access in browser settings and try again.');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setRecordingError('No microphone found. Connect a microphone and try again.');
+      } else if (name === 'NotSupportedError' || name === 'TypeError') {
+        setRecordingError('Audio recording not supported in this browser.');
+      } else if (name === 'NotReadableError' || name === 'AbortError') {
+        setRecordingError('Microphone busy or unavailable. Close other apps using the mic.');
+      } else {
+        setRecordingError('Microphone unavailable. Check browser permissions.');
+      }
     }
   };
 
@@ -1389,7 +1500,9 @@ function ChatPageInner() {
                               )
                             )}
                             {msg.text && (
-                              <p className="whitespace-pre-line">{msg.text}</p>
+                              <p dir={detectContentDir(msg.text)} className="whitespace-pre-line break-words">
+                                {msg.text}
+                              </p>
                             )}
                           </div>
                         <div

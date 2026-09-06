@@ -14,6 +14,19 @@ export type PhysicsDomain =
   | 'thermodynamics'
   | 'modern-physics';
 
+export type Discipline =
+  | 'physics'
+  | 'chemistry'
+  | 'biology'
+  | 'earth-space'
+  | 'mathematics'
+  | 'interdisciplinary';
+
+export type BiologySubcategory = 'general-biology' | 'genetics' | 'evolution' | 'neuro' | 'ecology';
+export type EarthSpaceSubcategory = 'earth-systems' | 'astronomy' | 'climate' | 'geology';
+export type ChemistrySubcategory = 'general-chemistry' | 'physical-chemistry' | 'solutions' | 'reactions';
+export type MathematicsSubcategory = 'algebra' | 'geometry' | 'probability' | 'statistics' | 'calculus';
+
 export type SimulationCategoryId =
   | 'mechanics'
   | 'electricity'
@@ -28,7 +41,19 @@ export type SimulationCategoryId =
   | 'nuclear'
   | 'fluids'
   | 'chemistry'
-  | 'mathematics';
+  | 'mathematics'
+  | 'biology'
+  | 'earth-space'
+  | 'biology-genetics'
+  | 'biology-evolution'
+  | 'biology-neuro'
+  | 'earth-climate'
+  | 'earth-astronomy'
+  | 'math-algebra'
+  | 'math-geometry'
+  | 'math-probability'
+  | 'math-statistics'
+  | 'interdisciplinary';
 
 export type SimulationDifficulty = 1 | 2 | 3;
 
@@ -71,6 +96,10 @@ export interface SimulationDefinition {
   category: SimulationCategoryId;
   /** Clean physics domain grouping for top-level filtering. */
   physicsDomain?: PhysicsDomain;
+  /** Primary academic discipline — used for subject filters and library sections. */
+  discipline: Discipline;
+  /** Optional finer subcategory within discipline. */
+  subcategory?: string;
   subjects: string[];
   subdomain?: string;
   description: string;
@@ -105,6 +134,16 @@ export interface SimulationDefinition {
   isInteractive?: boolean;
   isAvailable?: boolean;
   concepts?: string[];
+  /** Thumbnail/preview URL where permitted */
+  thumbnailUrl?: string;
+  /** Language availability */
+  languages?: string[];
+  /** Official PhET status */
+  status?: 'published' | 'prototype' | 'legacy';
+  /** Related R1 lessons/projects etc. */
+  relatedLessons?: string[];
+  /** Attribution */
+  attribution?: string;
 }
 
 export type ActivityKind =

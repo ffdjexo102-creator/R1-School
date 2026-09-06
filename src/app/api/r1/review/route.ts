@@ -62,12 +62,12 @@ export async function GET(req: NextRequest) {
       .select(
         `id, user_answer, response_time_ms, attempts_count, confidence, timed_out, review_status, review_note, reviewed_at,
          attempt_id,
-         questions!inner(id, domain_id, difficulty, question_type, grading_mode, prompt, skill_code, scoring_metadata,
-           domain!inner(slug)),
-         attempts!inner(user_id)`
+         r1_assessment_questions!inner(id, domain_id, difficulty, question_type, grading_mode, prompt, skill_code, scoring_metadata,
+           r1_domains!inner(slug)),
+         r1_assessment_attempts!inner(user_id)`
       )
-      .eq('questions.grading_mode', 'human_review')
-      .eq('questions.is_active', true)
+      .eq('r1_assessment_questions.grading_mode', 'human_review')
+      .eq('r1_assessment_questions.is_active', true)
       .order('answered_at', { ascending: true })
       .limit(200);
 
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
       query = query.eq('review_status', status);
     }
     if (domainSlug) {
-      query = query.eq('questions.domain.slug', domainSlug);
+      query = query.eq('r1_assessment_questions.r1_domains.slug', domainSlug);
     }
 
     const { data, error } = await query;
@@ -84,10 +84,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to load review queue' }, { status: 500 });
     }
 
-    const rows = (data ?? []).map((r) => {
-      const q = Array.isArray(r.questions) ? r.questions[0] : r.questions;
-      const a = Array.isArray(r.attempts) ? r.attempts[0] : r.attempts;
-      const d = q?.domain ? (Array.isArray(q.domain) ? q.domain[0] : q.domain) : undefined;
+    const rows = (data ?? []).map((r: Record<string, unknown>) => {
+      const qRaw = (r.r1_assessment_questions ?? r.questions) as unknown;
+      const q = Array.isArray(qRaw) ? qRaw[0] : qRaw as Record<string, unknown> | undefined;
+      const aRaw = (r.r1_assessment_attempts ?? r.attempts) as unknown;
+      const a = Array.isArray(aRaw) ? aRaw[0] : aRaw as Record<string, unknown> | undefined;
+      const dRaw = (q as Record<string, unknown> | undefined)?.r1_domains ?? (q as Record<string, unknown> | undefined)?.domain;
+      const d = Array.isArray(dRaw) ? dRaw[0] : dRaw as Record<string, unknown> | undefined;
       return {
         id: r.id,
         response: {

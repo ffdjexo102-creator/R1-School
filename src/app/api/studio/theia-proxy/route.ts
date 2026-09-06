@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/rbac';
+import { requireAdmin } from '@/lib/auth/rbac';
 
 /**
  * R1 Studio — Theia proxy (same-origin).
@@ -69,6 +69,12 @@ export async function HEAD(req: NextRequest) {
 }
 
 async function proxy(req: NextRequest): Promise<NextResponse> {
+  // R1 Studio Admin-only Beta: every proxy request (including HEAD probe and
+  // WS upgrade HTTP) must be from an authenticated admin. The page layer is
+  // also protected by middleware, but API-level enforcement is the real gate.
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   const base = theiaBase();
   if (!base) {
     return NextResponse.json(
@@ -76,10 +82,6 @@ async function proxy(req: NextRequest): Promise<NextResponse> {
       { status: 503 }
     );
   }
-
-  // Require R1 authentication — Theia is welcome-gated just like /studio itself.
-  const auth = await requireAuth();
-  if (!auth.ok) return auth.response;
 
   const url = new URL(req.url);
   // Strip the proxy prefix, forward the remainder to Theia
@@ -107,37 +109,52 @@ async function proxy(req: NextRequest): Promise<NextResponse> {
 
   const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer().catch(() => undefined);
 
-  try {
-    const upstream = await fetch(target, {
-      method: req.method,
-      headers,
-      body: body as BodyInit | undefined,
-      // @ts-expect-error — Node 18 fetch supports duplex for streaming
-      duplex: body ? 'half' : undefined,
-      redirect: 'manual',
-    });
+  // Retry with backoff while the orchestrator warms Theia (covers cold-start race).
+  // The host component already polls, but proxy-level retry avoids a flash of 502 during startup.
+  const maxAttempts = 3;
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const upstream = await fetch(target, {
+        method: req.method,
+        headers,
+        body: body as BodyInit | undefined,
+        // @ts-expect-error — Node 18 fetch supports duplex for streaming
+        duplex: body ? 'half' : undefined,
+        redirect: 'manual',
+      });
 
-    const resHeaders = new Headers();
-    upstream.headers.forEach((value, key) => {
-      const lk = key.toLowerCase();
-      if (['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(lk)) return;
-      resHeaders.set(key, value);
-    });
+      const resHeaders = new Headers();
+      upstream.headers.forEach((value, key) => {
+        const lk = key.toLowerCase();
+        if (['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(lk)) return;
+        resHeaders.set(key, value);
+      });
 
-    // CSP: allow Theia's workers/scripts (they are same-origin through proxy)
-    // The global CSP from next.config.mjs already allows 'self'.
-
-    const buf = await upstream.arrayBuffer();
-    return new NextResponse(buf, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers: resHeaders,
-    });
-  } catch (err) {
-    console.error('[theia-proxy] upstream fetch failed:', err instanceof Error ? err.message : String(err));
-    return NextResponse.json(
-      { error: 'R1 Studio backend is unreachable. Is the Theia server running? See r1-studio/README.md.', stage: 'upstream' },
-      { status: 502 }
-    );
+      const buf = await upstream.arrayBuffer();
+      return new NextResponse(buf, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: resHeaders,
+      });
+    } catch (err) {
+      lastErr = err;
+      const isLast = attempt === maxAttempts - 1;
+      if (!isLast) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      console.error('[theia-proxy] upstream fetch failed after retries:', err instanceof Error ? err.message : String(err));
+      return NextResponse.json(
+        { error: 'R1 Studio backend is unreachable. Is the Theia server running? See r1-studio/README.md.', stage: 'upstream' },
+        { status: 502 }
+      );
+    }
   }
+  // Should not reach — fallback
+  console.error('[theia-proxy] upstream fetch failed:', lastErr instanceof Error ? (lastErr as Error).message : String(lastErr));
+  return NextResponse.json(
+    { error: 'R1 Studio backend is unreachable. Is the Theia server running? See r1-studio/README.md.', stage: 'upstream' },
+    { status: 502 }
+  );
 }

@@ -1,7 +1,8 @@
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { CommandRegistry, Command } from '@theia/core/lib/common/command';
-import { MenuModelRegistry, CommonMenus } from '@theia/core/lib/common/menu';
+import { MenuModelRegistry } from '@theia/core/lib/common/menu';
+import { CommonMenus } from '@theia/core/lib/browser/common-frontend-contribution';
 import { MessageService } from '@theia/core/lib/common/message-service';
 import { R1ProjectSyncService } from './r1-project-sync';
 import { R1ProjectsService } from '../common/r1-projects-protocol';
@@ -15,9 +16,9 @@ export namespace R1ProjectCommands {
 @injectable()
 export class R1ProjectsFrontendContribution implements FrontendApplicationContribution {
 
-    @inject(R1ProjectSyncService) protected readonly sync: R1ProjectSyncService;
-    @inject(R1ProjectsService) protected readonly projects: R1ProjectsService;
-    @inject(MessageService) protected readonly messages: MessageService;
+    @inject(R1ProjectSyncService) protected readonly sync!: R1ProjectSyncService;
+    @inject(R1ProjectsService) protected readonly projects!: R1ProjectsService;
+    @inject(MessageService) protected readonly messages!: MessageService;
 
     async onStart(): Promise<void> {
         await this.sync.syncOnStartup();

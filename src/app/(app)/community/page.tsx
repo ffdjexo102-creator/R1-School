@@ -50,7 +50,7 @@ function EmptyState({
   body: string;
 }) {
   return (
-    <div className="text-center py-16 space-y-2 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+    <div className="text-center py-16 space-y-2 border border-dashed border-slate-200 dark:border-slate-800 rounded-md">
       <Icon className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" aria-hidden />
       <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{title}</p>
       <p className="text-xs text-slate-400 max-w-sm mx-auto">{body}</p>
@@ -251,7 +251,7 @@ export default function CommunityPage() {
                   id="subject-filter"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="h-10 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="">All subjects</option>
                   {subjects.map((s) => (

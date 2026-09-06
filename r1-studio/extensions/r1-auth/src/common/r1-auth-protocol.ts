@@ -5,7 +5,7 @@
 
 export const R1AuthServicePath = '/services/r1-auth';
 export const R1AuthService = Symbol('R1AuthService');
-
+export interface R1AuthService extends R1AuthServiceAPI {}
 export interface R1User {
     id: string;
     email: string | null;

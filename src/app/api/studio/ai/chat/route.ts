@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/rbac';
+import { requireAdmin } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
 import { rateLimit } from '@/lib/rate-limit';
-import { getMyGeminiKey } from '@/lib/ai/key-store';
+import { resolveAiKey } from '@/lib/ai/resolve-key';
+import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import {
   studioAllowedModelIds,
   fallbackChainFor,
@@ -44,7 +45,8 @@ export async function POST(req: NextRequest) {
     const csrf = originGuard(req);
     if (csrf) return csrf;
 
-    const auth = await requireAuth();
+    // R1 Studio Admin-only Beta
+    const auth = await requireAdmin();
     if (!auth.ok) return auth.response;
 
     const limited = await rateLimit({
@@ -87,10 +89,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Conversation exceeds the size budget.' }, { status: 413 });
     }
 
-    const apiKey =
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      (await getMyGeminiKey());
+    const adminProvider = await getActiveProviderConfig().catch(() => null);
+    const apiKey = await resolveAiKey();
     if (!apiKey || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
       return NextResponse.json(
         { error: 'Gemini API key is missing or invalid. Connect your AI in Settings to use R1 Studio.', code: 'no-key' },
@@ -99,9 +99,11 @@ export async function POST(req: NextRequest) {
     }
 
     const allowed = studioAllowedModelIds();
+    if (adminProvider?.model_id) allowed.add(adminProvider.model_id);
     const requested = typeof body.model === 'string' ? body.model : '';
     const primary = allowed.has(requested) ? requested : [...allowed][0];
     const candidateModels = fallbackChainFor(primary).filter((id) => allowed.has(id));
+    const effectiveBase = adminProvider?.base_url ? adminProvider.base_url.replace(/\/$/, '') : GEMINI_API_BASE;
 
     const stream = Boolean(body.stream);
     let lastStatus = 502;
@@ -132,12 +134,12 @@ export async function POST(req: NextRequest) {
         payload.systemInstruction = { parts: [{ text: systemInstructionParts.join('\n\n') }] };
       }
 
-      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
+      const url = `${effectiveBase}/models/${encodeURIComponent(candidateModel)}:${stream ? 'streamGenerateContent' : 'generateContent'}?key=${encodeURIComponent(apiKey.trim())}${stream ? '&alt=sse' : ''}`;
 
       try {
         geminiRes = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
           body: JSON.stringify(payload),
           signal: controller.signal,
         });
@@ -234,7 +236,11 @@ export async function POST(req: NextRequest) {
       lastStatus = geminiRes.status;
       lastErrorText = (await geminiRes.text()).slice(0, 500);
 
-      if ([429, 404, 500, 502, 503].includes(geminiRes.status)) continue;
+      // Only transient errors warrant fallback — 404/401/403 are permanent for that model/key
+      if ([429, 500, 502, 503].includes(geminiRes.status)) continue;
+      if (geminiRes.status === 404) {
+        console.warn(`[studio-ai-chat] Model ${candidateModel} not found (404) — centralized defaults are now 3.5-flash-lite / 3.1-flash-lite / 3.1-pro / 3.7-flash.`);
+      }
 
       const mapped = geminiErrorToR1Error(geminiRes.status, lastErrorText);
       return NextResponse.json(

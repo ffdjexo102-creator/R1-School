@@ -98,7 +98,7 @@ export default function FinalSection() {
 
       <footer className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-6 pb-8 text-xs text-white/35 md:flex-row md:justify-between md:px-16">
         <div className="flex items-center gap-2.5">
-          <img src="/logo.png" alt="R1 University" className="h-8 w-8 rounded-lg object-contain" />
+          <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
           <span className="font-semibold text-white/60">R1 University</span>
         </div>
         <p>© 2026 R1 University Educational Platform. Powered by Supabase & Firebase.</p>

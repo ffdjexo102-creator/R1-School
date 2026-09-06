@@ -14,7 +14,7 @@
   },
   "theiaExtensions": [
     {
-      "frontend": "lib/browser/r1-branding-frontend-module",
+      "frontend": "lib/frontend/bundle",
       "frontendElectron": "lib/electron-browser/r1-branding-frontend-module"
     }
   ],

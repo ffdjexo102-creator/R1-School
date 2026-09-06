@@ -36,7 +36,6 @@ const GATED_EXAMPLES = [
   '/chat',
   '/ai-tutor',
   '/community',
-  '/work',
   '/profile',
   '/settings',
   '/gamification',
@@ -91,6 +90,18 @@ describe('welcome gate — route protection', () => {
     expect(WELCOME_GATED_PREFIXES).toContain('/lab');
     expect(WELCOME_GATED_PREFIXES).toContain('/teacher');
     expect(WELCOME_GATED_PREFIXES).toContain('/admin');
+  });
+
+  it('P1-05 regression — phantom /work is NOT gated (no page, would 404)', () => {
+    expect(WELCOME_GATED_PREFIXES).not.toContain('/work');
+    expect(isWelcomeGatedPath('/work')).toBe(false);
+    expect(isWelcomeGatedPath('/work/anything')).toBe(false);
+  });
+
+  it('nonexistent routes are not gated — welcome gate does not mask 404s', () => {
+    expect(isWelcomeGatedPath('/nonexistent')).toBe(false);
+    expect(isWelcomeGatedPath('/work')).toBe(false);
+    expect(isWelcomeGatedPath('/api/work')).toBe(false);
   });
 });
 

@@ -89,8 +89,8 @@ describe('POST /api/tower/join', () => {
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
-  it('rejects a missing tower id', async () => {
-    const { supabase, rpc } = mockRouteDeps();
+  it('rejects a missing tower id (admin)', async () => {
+    const { supabase, rpc } = mockRouteDeps({ roles: ['admin'] });
     vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
     vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
     vi.doMock('@/lib/r1/guard', () => ({
@@ -111,8 +111,52 @@ describe('POST /api/tower/join', () => {
     expect(rpc).not.toHaveBeenCalledWith('tower_join_faculty', expect.anything());
   });
 
-  it('allows any authenticated user (students included) to join — tower is core', async () => {
+  it('blocks students from joining — Curriculum is admin-only beta', async () => {
     const { supabase, rpc } = mockRouteDeps({ roles: ['student'], rpcResult: true });
+    vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
+    vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
+    vi.doMock('@/lib/r1/guard', () => ({
+      resolveWelcomeCompleted: async () => true,
+      WELCOME_REQUIRED_MESSAGE: 'Complete the welcome first.',
+    }));
+    vi.doMock('@/lib/rate-limit', () => ({
+      rateLimit: async () => ({ response: null }),
+    }));
+
+    const { POST } = await import('@/app/api/tower/join/route');
+    const req = new NextRequest('http://localhost/api/tower/join', {
+      method: 'POST',
+      body: JSON.stringify({ towerId: 't1' }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/beta.*admin/i) });
+    expect(rpc).not.toHaveBeenCalledWith('tower_join_faculty', expect.anything());
+  });
+
+  it('blocks teachers from joining — Curriculum is admin-only beta', async () => {
+    const { supabase } = mockRouteDeps({ roles: ['teacher'], rpcResult: true });
+    vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
+    vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
+    vi.doMock('@/lib/r1/guard', () => ({
+      resolveWelcomeCompleted: async () => true,
+      WELCOME_REQUIRED_MESSAGE: 'Complete the welcome first.',
+    }));
+    vi.doMock('@/lib/rate-limit', () => ({
+      rateLimit: async () => ({ response: null }),
+    }));
+
+    const { POST } = await import('@/app/api/tower/join/route');
+    const req = new NextRequest('http://localhost/api/tower/join', {
+      method: 'POST',
+      body: JSON.stringify({ towerId: 't1' }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+  });
+
+  it('allows admins to join the Curriculum tower', async () => {
+    const { supabase, rpc } = mockRouteDeps({ roles: ['admin'], rpcResult: true });
     vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
     vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
     vi.doMock('@/lib/r1/guard', () => ({
@@ -133,8 +177,8 @@ describe('POST /api/tower/join', () => {
     expect(rpc).toHaveBeenCalledWith('tower_join_faculty', { p_tower_id: 't1' });
   });
 
-  it('joins via the RPC when authorized', async () => {
-    const { supabase, rpc } = mockRouteDeps({ rpcResult: true });
+  it('joins via the RPC when authorized (admin)', async () => {
+    const { supabase, rpc } = mockRouteDeps({ roles: ['admin'], rpcResult: true });
     vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
     vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
     vi.doMock('@/lib/r1/guard', () => ({
@@ -165,10 +209,10 @@ describe('POST /api/tower/submit', () => {
     vi.resetModules();
   });
 
-  it('forwards only safe fields to the grading RPC', async () => {
+  it('forwards only safe fields to the grading RPC (admin)', async () => {
     const rpc = vi.fn().mockImplementation((fn: string) =>
       fn === 'get_my_roles'
-        ? Promise.resolve({ data: ['teacher'], error: null })
+        ? Promise.resolve({ data: ['admin'], error: null })
         : Promise.resolve({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null }),
     );
     const supabase = {
@@ -201,8 +245,12 @@ describe('POST /api/tower/submit', () => {
     });
   });
 
-  it('allows students to submit — the tower is a core student feature', async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null });
+  it('blocks students from submitting — Curriculum is admin-only beta', async () => {
+    const rpc = vi.fn().mockImplementation((fn: string) =>
+      fn === 'get_my_roles'
+        ? Promise.resolve({ data: ['student'], error: null })
+        : Promise.resolve({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null }),
+    );
     const supabase = {
       auth: { getUser: vi.fn().mockResolvedValue({ data: { user: mockUser }, error: null }) },
       from: vi.fn(),
@@ -224,18 +272,43 @@ describe('POST /api/tower/submit', () => {
       body: JSON.stringify({ exerciseId: 'e1', answer: '42', timeMs: 5000, hintsUsed: 1 }),
     });
     const res = await POST(req);
-    expect(res.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('tower_submit_answer', {
-      p_exercise_id: 'e1',
-      p_answer: { value: '42' },
-      p_time_ms: 5000,
-      p_hints_used: 1,
-    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/beta.*admin/i) });
   });
 
-  it('rejects invalid payloads without calling the RPC', async () => {
+  it('blocks teachers from submitting — Curriculum is admin-only beta', async () => {
     const rpc = vi.fn().mockImplementation((fn: string) =>
-      fn === 'get_my_roles' ? Promise.resolve({ data: ['teacher'], error: null }) : Promise.resolve({ data: null, error: null }),
+      fn === 'get_my_roles'
+        ? Promise.resolve({ data: ['teacher'], error: null })
+        : Promise.resolve({ data: [{ result: { correct: true, xp_awarded: 8 } }], error: null }),
+    );
+    const supabase = {
+      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: mockUser }, error: null }) },
+      from: vi.fn(),
+      rpc,
+    };
+    vi.doMock('@/lib/supabase/server', () => ({ createServerSupabaseClient: () => supabase }));
+    vi.doMock('@/lib/auth/origin', () => ({ originGuard: () => null }));
+    vi.doMock('@/lib/r1/guard', () => ({
+      resolveWelcomeCompleted: async () => true,
+      WELCOME_REQUIRED_MESSAGE: 'Complete the welcome first.',
+    }));
+    vi.doMock('@/lib/rate-limit', () => ({
+      rateLimit: async () => ({ response: null }),
+    }));
+
+    const { POST } = await import('@/app/api/tower/submit/route');
+    const req = new NextRequest('http://localhost/api/tower/submit', {
+      method: 'POST',
+      body: JSON.stringify({ exerciseId: 'e1', answer: '42', timeMs: 5000, hintsUsed: 1 }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects invalid payloads without calling the RPC (admin)', async () => {
+    const rpc = vi.fn().mockImplementation((fn: string) =>
+      fn === 'get_my_roles' ? Promise.resolve({ data: ['admin'], error: null }) : Promise.resolve({ data: null, error: null }),
     );
     const supabase = {
       auth: { getUser: vi.fn().mockResolvedValue({ data: { user: mockUser }, error: null }) },

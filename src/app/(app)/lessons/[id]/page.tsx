@@ -24,6 +24,7 @@ import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { LessonSectionRenderer } from '@/components/lessons/LessonSectionRenderer';
 import { useAuth } from '@/context/AuthContext';
+import { detectContentDir, isRtlLanguage } from '@/lib/i18n/direction';
 import {
   getLessonById,
   getLessonParts,
@@ -183,8 +184,8 @@ export default function LessonReaderPage() {
         <div className="h-5 w-40 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
         <div className="h-9 w-2/3 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
         <div className="h-4 w-1/3 bg-slate-100 dark:bg-slate-800 rounded animate-pulse mt-2" />
-        <div className="h-24 bg-slate-100 dark:bg-slate-800 rounded-2xl animate-pulse mt-4" />
-        <div className="h-64 bg-slate-100 dark:bg-slate-800 rounded-2xl animate-pulse" />
+        <div className="h-24 bg-slate-100 dark:bg-slate-800 rounded-md animate-pulse mt-4" />
+        <div className="h-64 bg-slate-100 dark:bg-slate-800 rounded-md animate-pulse" />
       </div>
     );
   }
@@ -206,29 +207,31 @@ export default function LessonReaderPage() {
 
   const blueprint = Array.isArray(lesson.blueprint) ? lesson.blueprint : [];
   const isGeneratingThis = (n: number) => generating === n;
+  const lessonDir = detectContentDir(`${lesson.title} ${lesson.subject}`, lesson.language);
 
   return (
-    <div className="space-y-5 max-w-5xl mx-auto">
-      {/* Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="space-y-6 max-w-6xl mx-auto">
+      {/* Breadcrumb — minimal editorial */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0"
+            className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
             onClick={() => router.push('/lessons')}
-            title="Back to Lessons"
+            aria-label="Back to lessons"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant="secondary" className="text-[10px]">{lesson.subject}</Badge>
-              <span className="text-[11px] text-slate-400 truncate">
-                {lesson.stage} • Level {lesson.level}
+              <span className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{lesson.subject}</span>
+              <span className="h-1 w-1 rounded-full bg-slate-300" aria-hidden />
+              <span className="text-[11px] text-slate-500">
+                {lesson.stage} · Level {lesson.level}
               </span>
             </div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+            <h1 dir={lessonDir} lang={lesson.language || undefined} className="text-[17px] sm:text-[19px] font-semibold text-slate-900 dark:text-slate-100 tracking-tight truncate break-words">
               {lesson.title}
             </h1>
           </div>
@@ -237,34 +240,32 @@ export default function LessonReaderPage() {
           href={`/ai-tutor?lesson=${encodeURIComponent(lesson.title)}&part=${encodeURIComponent(
             currentPart?.title || '',
           )}`}
-          className="shrink-0"
+          className="hidden sm:block shrink-0"
         >
-          <Button variant="ai" size="sm" className="gap-1.5 text-[11px] font-semibold">
-            <Bot className="h-3.5 w-3.5" /> Ask AI Tutor
+          <Button variant="outline" size="sm" className="gap-1.5 text-xs font-medium">
+            <Bot className="h-3.5 w-3.5" /> Ask tutor
           </Button>
         </Link>
       </div>
 
-      {/* Progress */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-        <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium mb-2">
-          <span className="flex items-center gap-1.5">
-            <BookOpen className="h-3.5 w-3.5 text-primary" />
-            {hasPlan
-              ? `${parts.length} of ${totalParts} parts generated`
-              : 'Planning the lesson outline…'}
-          </span>
-          <span>{hasPlan ? `${progressPct}%` : '—'}</span>
+      {/* Progress — subtle, not card-heavy */}
+      <div className="flex items-center gap-3 text-[11px] text-slate-500 font-medium">
+        <span className="flex items-center gap-1.5 shrink-0">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+          {hasPlan ? `${parts.length} of ${totalParts} parts` : 'Planning…'}
+        </span>
+        <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden max-w-[220px] ml-auto">
+          <div className="h-full bg-slate-900 dark:bg-white transition-all" style={{ width: `${progressPct}%` }} />
         </div>
-        <Progress value={progressPct} className="h-1.5" indicatorClassName="bg-primary" />
+        <span className="tabular-nums">{progressPct}%</span>
       </div>
 
-      {/* Body: outline + reader */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
-        {/* Outline / navigation */}
-        <aside className="lg:col-span-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 lg:sticky lg:top-6">
-          <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-            <ListChecks className="h-3 w-3" /> Lesson outline
+      {/* Body: outline + reader — editorial 1:3, outline as quiet index */}
+      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 lg:gap-8 items-start">
+        {/* Outline / navigation — paper index */}
+        <aside className="lg:sticky lg:top-6 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+          <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 flex items-center gap-1.5">
+            <ListChecks className="h-3 w-3" /> Contents
           </p>
           {!hasPlan ? (
             <div className="px-2 py-3 text-[11px] text-slate-400 flex items-center gap-2">
@@ -276,10 +277,12 @@ export default function LessonReaderPage() {
               const n = i + 1;
               const isActive = currentPart?.part_number === n;
               const isReady = parts.some((p) => p.part_number === n);
+              const bpDir = detectContentDir(bp.title || '', lesson.language);
               return (
                 <button
                   key={n}
                   type="button"
+                  dir={bpDir}
                   onClick={() => goToPart(n)}
                   disabled={isGeneratingThis(n) && !isReady}
                   className={cn(
@@ -303,7 +306,9 @@ export default function LessonReaderPage() {
                   >
                     {isReady ? '✓' : n}
                   </span>
-                  <span className="truncate">{bp.title}</span>
+                  <span dir={bpDir} className="truncate break-words">
+                    {bp.title}
+                  </span>
                   {isGeneratingThis(n) && (
                     <Sparkles className="h-3 w-3 text-primary animate-pulse ml-auto shrink-0" />
                   )}
@@ -314,37 +319,37 @@ export default function LessonReaderPage() {
           )}
         </aside>
 
-        {/* Reader — the paper page */}
-        <main className="lg:col-span-3 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-card">
-            {/* Reader header strip */}
-            <div className="px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                <GraduationCap className="h-3.5 w-3.5 text-primary" />
+        {/* Reader — the paper document */}
+        <main className="min-w-0 space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
+            <div className="h-[3px] w-full bg-slate-900 dark:bg-slate-100" />
+            {/* Reader header — quiet, editorial */}
+            <div className="px-6 sm:px-8 py-3 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-slate-500">
+                <span className="hidden sm:inline">Part</span>
                 {planning
-                  ? 'Planning your lesson…'
+                  ? 'Planning…'
                   : currentPart
-                    ? `Part ${currentPart.part_number} of ${totalParts || '…'} — ${currentPart.title}`
+                    ? `${currentPart.part_number} of ${totalParts || '…'} · ${currentPart.title}`
                     : generating
-                      ? `Part ${generating} of ${totalParts || '…'}`
+                      ? `${generating} of ${totalParts || '…'}`
                       : hasPlan
-                        ? `Part 1 of ${totalParts || '…'}`
-                        : 'Planning your lesson…'}
+                        ? `1 of ${totalParts || '…'}`
+                        : 'Planning…'}
               </div>
               {currentPart && (
-                <Badge variant="outline" className="text-[10px]">
-                  {currentPart.part_number}/{totalParts}
-                </Badge>
+                <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                  {currentPart.part_number} / {totalParts}
+                </span>
               )}
             </div>
 
-            {/* Content area — main already pads the shell on mobile; only
-                widen the gutters from sm up so the text column breathes. */}
-            <div className="px-4 py-6 sm:px-8">
+            {/* Content — editorial measure, breathing */}
+            <div className="px-5 py-7 sm:px-8 sm:py-8 lg:px-9">
               {planning && <PlanningState title={lesson.title} />}
 
               {planError && !planning && (
-                <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3">
+                <div className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3">
                   <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <p className="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -368,28 +373,31 @@ export default function LessonReaderPage() {
                   {generating !== null && !currentPart && (
                     <GeneratingState partNumber={generating} total={totalParts} />
                   )}
-                  {currentPart && (
-                    <div className="space-y-1 mb-6">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-primary mb-2">
-                        {lesson.title}
-                      </p>
-                      <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                        {currentPart.title}
-                      </h2>
-                      {currentPart.summary && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 italic mt-1">
-                          {currentPart.summary}
+                  {currentPart && (() => {
+                    const partDir = detectContentDir(`${currentPart.title} ${currentPart.summary || ''}`, lesson.language);
+                    return (
+                      <div dir={partDir} lang={lesson.language || undefined} className="mb-7 space-y-2.5 max-w-[66ch]">
+                        <p className="text-[11px] font-medium tracking-[0.12em] uppercase text-slate-400">
+                          {lesson.subject} · {lesson.title}
                         </p>
-                      )}
-                    </div>
-                  )}
+                        <h2 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-[1.2] break-words">
+                          {currentPart.title}
+                        </h2>
+                        {currentPart.summary && (
+                          <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-400 border-s-2 border-slate-200 dark:border-slate-700 ps-3 break-words">
+                            {currentPart.summary}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {currentPart?.content?.sections?.map((section, i) => (
-                    <LessonSectionRenderer key={i} section={section} />
+                    <LessonSectionRenderer key={i} section={section} language={lesson.language} />
                   ))}
 
                   {/* next-part generation stripping while keeping this part visible */}
                   {generating !== null && currentPart && (
-                    <div className="rounded-2xl border border-blue-100 dark:border-blue-950 bg-blue-50/50 dark:bg-blue-950/30 p-4 flex items-center gap-3 mt-2">
+                    <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 flex items-center gap-3 mt-2">
                       <Loader2 className="h-4 w-4 text-primary animate-spin shrink-0" />
                       <p className="text-xs text-slate-600 dark:text-slate-300">
                         Preparing Part {generating} of your lesson…
@@ -400,7 +408,7 @@ export default function LessonReaderPage() {
               ) : null}
 
               {genError && (
-                <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3">
+                <div className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3">
                   <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <p className="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -524,7 +532,7 @@ function GeneratingState({
         <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
         <div className="h-4 w-5/6 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
         <div className="h-4 w-4/6 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-24 bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 rounded-xl animate-pulse mt-4" />
+        <div className="h-24 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-blue-900 rounded-md animate-pulse mt-4" />
         <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded animate-pulse mt-2" />
       </div>
       <p className="text-[10px] text-slate-400 flex items-center gap-1.5">

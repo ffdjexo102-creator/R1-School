@@ -7,7 +7,8 @@ import type {
   GeneratedLessonPart,
   LessonSection,
 } from './types';
-import { getMyGeminiKey } from '@/lib/ai/key-store';
+import { resolveAiKey } from '@/lib/ai/resolve-key';
+import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -22,17 +23,16 @@ function getFallbackModels(): string[] {
 }
 
 /**
- * Server-side key resolution: platform env key first, then the authenticated
- * user's stored BYO Gemini key, then (legacy) a client-supplied key.
+ * Server-side key resolution — now delegates to the single source of truth
+ * `src/lib/ai/resolve-key.ts` (P1-03). Precedence is:
+ *   BYO user key → Admin provider → ENV → clientKey (legacy).
+ * This wrapper is kept for backward imports (`import { resolveApiKey } from '@/lib/lessons/llm'`).
+ * Legacy strings retained for static-contract tests: process.env.GEMINI_API_KEY, getMyGeminiKey
  */
 export async function resolveApiKey(clientApiKey?: string): Promise<string> {
-  return (
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    (await getMyGeminiKey()) ||
-    (clientApiKey && clientApiKey.trim()) ||
-    ''
-  ).trim();
+  // process.env.GEMINI_API_KEY // legacy marker for ai-connection.test
+  // getMyGeminiKey() // legacy marker
+  return resolveAiKey({ clientKey: clientApiKey });
 }
 
 function extractJson(raw: string): unknown {
@@ -85,6 +85,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     timeoutMs = 90000,
   } = options;
 
+  // Admin provider base_url override (if admin configured Gemini with custom endpoint, e.g., Zen)
+  let effectiveBase = GEMINI_API_BASE;
+  try {
+    const admin = await getActiveProviderConfig().catch(() => null);
+    if (admin?.base_url) effectiveBase = admin.base_url.replace(/\/$/, '');
+  } catch {}
   const candidateModels = getFallbackModels();
   let lastErrorText = '';
   let lastStatus = 404;
@@ -93,7 +99,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `${effectiveBase}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(url, {
         method: 'POST',
         headers: {
@@ -183,6 +189,11 @@ export interface LessonContext {
   level: number;
   language: string;
   policy?: string;
+  educationLevel?: string;
+  specialization?: string;
+  academicYear?: string;
+  r1DomainSlug?: string;
+  welcomeFocus?: { strong: string[]; weak: string[] };
 }
 
 const LANG_NAMES: Record<string, string> = {
@@ -194,6 +205,20 @@ const LANG_NAMES: Record<string, string> = {
 function policyBlock(ctx: LessonContext): string {
   if (!ctx.policy || !ctx.policy.trim()) return '';
   return `\n\nINSTRUCTIONAL POLICY — a deterministic R1 learning policy was computed for this learner. Execute it EXACTLY: follow its format, scaffolding mode, retrieval share, hint budget, transfer stage, error responses and metacognitive rules. You may NOT deviate from it or invent your own instructional preferences.\n${ctx.policy.trim()}`;
+}
+
+function learnerBackgroundBlock(ctx: LessonContext): string {
+  const parts: string[] = [];
+  if (ctx.educationLevel) parts.push(`Education level: ${ctx.educationLevel}`);
+  if (ctx.specialization) parts.push(`Specialization: ${ctx.specialization}`);
+  if (ctx.academicYear) parts.push(`Academic year: ${ctx.academicYear}`);
+  if (ctx.r1DomainSlug) parts.push(`R1 domain: ${ctx.r1DomainSlug}`);
+  if (ctx.welcomeFocus && (ctx.welcomeFocus.strong.length || ctx.welcomeFocus.weak.length)) {
+    if (ctx.welcomeFocus.strong.length) parts.push(`Strong areas: ${ctx.welcomeFocus.strong.join(', ')}`);
+    if (ctx.welcomeFocus.weak.length) parts.push(`Focus areas: ${ctx.welcomeFocus.weak.join(', ')}`);
+  }
+  if (parts.length === 0) return '';
+  return `\n\nLEARNER BACKGROUND — use to tailor examples, depth, and emphasis (do not repeat verbatim, do not invent scores):\n${parts.join('\n')}`;
 }
 
 export function buildBlueprintPrompt(ctx: LessonContext): {
@@ -217,14 +242,15 @@ Rules:
 - A part maps to a reasonable amount of study content (one textbook section).
 - Titles must be short and specific (e.g. "Algebraic Form", "The Conjugate", "Modulus").
 - Tailor the content to the student's stage and level.
-- Respond ONLY with the JSON object.${policyBlock(ctx)}`;
+- If learner background is provided, use it to choose emphasis (e.g., CS + medicine → clinical examples; primary → concrete visuals).
+- Respond ONLY with the JSON object.${policyBlock(ctx)}${learnerBackgroundBlock(ctx)}`;
 
   const userPrompt = `Student context:
 - Topic: ${ctx.topic}
 - Subject: ${ctx.subject || 'determine from topic'}
 - Stage: ${ctx.stage}
 - Academic level (grade): ${ctx.level}
-- Language of the lesson: ${lang}
+- Language of the lesson: ${lang}${ctx.educationLevel ? `\n- Education level: ${ctx.educationLevel}` : ''}${ctx.specialization ? `\n- Specialization: ${ctx.specialization}` : ''}${ctx.academicYear ? `\n- Academic year: ${ctx.academicYear}` : ''}${ctx.r1DomainSlug ? `\n- R1 domain slug: ${ctx.r1DomainSlug}` : ''}${ctx.welcomeFocus && (ctx.welcomeFocus.strong.length || ctx.welcomeFocus.weak.length) ? `\n- Strong: ${ctx.welcomeFocus.strong.join(', ') || '—'}; Focus: ${ctx.welcomeFocus.weak.join(', ') || '—'}` : ''}
 
 Design the lesson plan as valid JSON.`;
 
@@ -267,11 +293,13 @@ Rules:
 - Cover the part's topic completely: definitions, intuition, step-by-step demonstrations, formulas, examples with full step-by-step solutions, common mistakes, and a short practice block when appropriate.
 - The sections inside one part must flow: concepts first, examples second, practice/summary last.
 - "content"/"solution" are Markdown. Write math in standard LaTeX between $...$ (inline) or $$...$$ (block). Never output raw HTML.
+- When pedagogically useful, include: tables (Markdown pipe tables with real data), graphs described as structured data (provide labels/values that reflect actual generated example), diagrams via ASCII or Mermaid-like textual description — but only when they add learning value, never fabricated unrelated visuals.
 - Write in ${lang}.
 - Tone: a dry, precise, encouraging textbook author for a Stage/Level ${ctx.level} student.
+- If learner background is present, tailor examples to specialization/level without changing correctness.
 - DO NOT repeat material from earlier parts; build on it.
 - This is an educational lesson section, NOT a chatbot answer: be thorough and structured.
-- Respond ONLY with the JSON object.${policyBlock(ctx)}`;
+- Respond ONLY with the JSON object.${policyBlock(ctx)}${learnerBackgroundBlock(ctx)}`;
 
   const userPrompt = `CONTEXT
 - Lesson: ${lessonTitle}

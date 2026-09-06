@@ -17,8 +17,8 @@ export namespace R1AuthCommands {
 @injectable()
 export class R1AuthFrontendContribution implements FrontendApplicationContribution {
 
-    @inject(R1AuthService) protected readonly auth: R1AuthService;
-    @inject(MessageService) protected readonly messages: MessageService;
+    @inject(R1AuthService) protected readonly auth!: R1AuthService;
+    @inject(MessageService) protected readonly messages!: MessageService;
 
     async onStart(): Promise<void> {
         const user = await this.auth.getCurrentUser().catch(() => null);

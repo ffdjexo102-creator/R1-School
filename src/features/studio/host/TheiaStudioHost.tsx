@@ -15,40 +15,75 @@
  * Theia Blueprint branding is suppressed by the r1-branding extension.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useTheme } from '@/context/ThemeContext';
 
 const PROXY_PATH = '/api/studio/theia-proxy';
 
 type ProbeState = 'checking' | 'ready' | 'not-configured' | 'unreachable';
 
 export function TheiaStudioHost() {
+  const { theme } = useTheme();
   const [probe, setProbe] = useState<ProbeState>('checking');
   const [iframeKey, setIframeKey] = useState(0);
+  const [startingAttempt, setStartingAttempt] = useState(0);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const check = useCallback(async () => {
     setProbe('checking');
-    try {
-      // HEAD the proxy root: 503 = not configured, 502 = unreachable, 200/302 = ready
-      const res = await fetch(PROXY_PATH, { method: 'HEAD', cache: 'no-store' });
-      if (res.status === 503) { setProbe('not-configured'); return; }
-      if (res.status === 502) { setProbe('unreachable'); return; }
-      // 200, 302, 401 (auth) all mean the proxy is wired — ready to iframe
-      setProbe('ready');
-    } catch {
-      // fetch itself failed — likely proxy not built yet in dev
-      setProbe('unreachable');
+    setStartingAttempt(0);
+    // Poll up to ~20s while the orchestrator brings Theia up. 503 (not-configured) is terminal,
+    // 502 (unreachable) is retried — the orchestrator spawns Theia on `npm run dev`/`npm run start`.
+    const maxRetries = 15;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      setStartingAttempt(attempt);
+      try {
+        const res = await fetch(PROXY_PATH, { method: 'HEAD', cache: 'no-store' });
+        if (res.status === 503) { setProbe('not-configured'); return; }
+        if (res.status === 502) {
+          if (attempt < maxRetries) {
+            await new Promise((r) => setTimeout(r, attempt < 3 ? 600 : 1200));
+            continue;
+          }
+          setProbe('unreachable'); return;
+        }
+        setProbe('ready'); return;
+      } catch {
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        setProbe('unreachable'); return;
+      }
     }
   }, []);
 
   useEffect(() => { void check(); }, [check]);
 
+  // Sync R1 University theme to Studio iframe
+  useEffect(() => {
+    if (probe !== 'ready') return;
+    const iframe = iframeRef.current;
+    if (!iframe?.contentWindow) return;
+    // Pass theme; primary color sync could be added here if needed
+    iframe.contentWindow.postMessage({ type: 'r1-theme', theme }, window.location.origin);
+  }, [theme, probe]);
+
   if (probe === 'checking') {
+    const isStarting = startingAttempt > 0 && startingAttempt < 15;
     return (
       <div className="flex h-full w-full items-center justify-center bg-[#0b1120] text-slate-300">
         <div className="flex flex-col items-center gap-3">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-600 border-t-blue-500" aria-hidden />
-          <p className="text-[13px] text-slate-400">Opening R1 Studio…</p>
+          <p className="text-[13px] text-slate-400">
+            {isStarting ? `Starting R1 Studio… (${startingAttempt + 1}/15)` : 'Opening R1 Studio…'}
+          </p>
+          {isStarting && (
+            <p className="text-[11px] text-slate-500 max-w-sm text-center">
+              Internal IDE runtime is warming up. This is automatic — no second terminal needed.
+            </p>
+          )}
         </div>
       </div>
     );
@@ -61,6 +96,7 @@ export function TheiaStudioHost() {
         <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#1e293b] bg-[#0f172a] px-3">
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-semibold tracking-wide text-slate-200">R1 Studio</span>
+            <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300" title="R1 Studio is currently in Beta — admin-only access">Beta</span>
             <span className="hidden text-[11px] text-slate-500 sm:inline">— powered by Eclipse Theia</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -82,14 +118,16 @@ export function TheiaStudioHost() {
         </div>
 
         {/* Theia workbench — real IDE (not a fake Monaco shell) */}
-        {/* Same-origin via proxy → frame-src 'self' suffices; no external host. */}
+        {/* Same-origin via proxy → frame-src 'self' suffices; no external host.
+            No sandbox: Theia requires same-origin + scripts to access IndexedDB, cookies, and workers.
+            Security is provided by same-origin proxy, auth (requireAdmin — Admin-only Beta), CSP, and origin checks in server.mjs. */}
         <iframe
+          ref={iframeRef}
           key={iframeKey}
           title="R1 Studio IDE"
-          src={PROXY_PATH}
+          src={`${PROXY_PATH}?theme=${theme}`}
           className="h-full w-full flex-1 border-0 bg-white"
           allow="clipboard-read; clipboard-write; cross-origin-isolated"
-          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads"
         />
 
         {/* Fallback notice (hidden unless iframe fails to load) */}
@@ -114,8 +152,11 @@ function TheiaSetupGuide({ state, onRetry }: { state: 'not-configured' | 'unreac
             <span className="text-sm font-bold">R1</span>
           </div>
           <div>
-            <h1 className="text-[18px] font-semibold leading-none">R1 Studio</h1>
-            <p className="mt-1 text-[12px] text-slate-400">Professional IDE · Eclipse Theia · EPL-2.0</p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-[18px] font-semibold leading-none">R1 Studio</h1>
+              <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300" title="R1 Studio is currently in Beta — admin-only access">Beta</span>
+            </div>
+            <p className="mt-1 text-[12px] text-slate-400">Professional IDE · Eclipse Theia · EPL-2.0 · Beta — admin-only access during testing</p>
           </div>
           <span className="ml-auto rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300">
             {isNotConfigured ? 'Not configured' : 'Backend unreachable'}
@@ -138,20 +179,13 @@ function TheiaSetupGuide({ state, onRetry }: { state: 'not-configured' | 'unreac
             <div>
               <h3 className="text-[12px] font-semibold uppercase tracking-wider text-slate-300">Quick start (local)</h3>
               <pre className="mt-2 overflow-auto rounded-lg bg-[#020617] p-3 text-[12px] leading-relaxed text-slate-300">
-{`# 1. Install Theia app dependencies (yarn required — Theia does not support npm)
-cd r1-studio
-yarn
+{`# Normal workflow — Theia starts automatically (no second terminal)
+npm run dev
+# Open http://localhost:3000/studio
 
-# 2. Build R1 extensions + browser target
-yarn build:extensions
-yarn build:browser
-
-# 3. Start Theia on :3001
-yarn --cwd browser-app start
-
-# 4. In another terminal, start R1 University with proxy
-THEIA_URL=http://localhost:3001 yarn --cwd .. dev
-# Open http://localhost:3000/studio`}
+# Low-level / debugging (optional)
+# npm run dev:next          # Next.js only, Theia must be running separately
+# node r1-studio/scripts/r1-theia-dev-server.mjs  # standalone Theia on :3001`}
               </pre>
             </div>
 

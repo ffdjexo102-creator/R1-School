@@ -6,26 +6,46 @@ import {
   resolveWelcomeCompleted,
   resolveAiConnected,
 } from '@/lib/r1/guard';
-import { isBetaPath, canAccessBeta } from '@/lib/beta/beta-access';
+import { isBetaPath, canAccessBetaForPath } from '@/lib/beta/beta-access';
 
 // Role-protected route prefixes — Phase 1 RBAC.
 // /teacher/*  → requires teacher (admins implicitly pass)
 // /admin/*    → requires admin
+// /studio/*   → R1 Studio Admin-only Beta (see beta-access.ts note)
 const PROTECTED_ROUTES: { prefix: string; allowed: string[] }[] = [
   { prefix: '/admin', allowed: ['admin', 'super_admin'] },
   { prefix: '/teacher', allowed: ['teacher', 'admin', 'super_admin'] },
+  { prefix: '/studio', allowed: ['admin', 'super_admin'] },
 ];
 
+function newRequestId(): string {
+  try {
+    return (globalThis as any).crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
 export async function middleware(request: NextRequest) {
+  const requestId = request.headers.get('x-request-id') || newRequestId();
+  // Normalize bind host (0.0.0.0 / ::) to public origin (localhost) — never expose 0.0.0.0 to browser
+  const rawHost = request.headers.get('host') || '';
+  if (rawHost.startsWith('0.0.0.0') || rawHost.startsWith('[::') || rawHost === '::' || rawHost.startsWith('::')) {
+    const url = request.nextUrl.clone();
+    url.hostname = 'localhost';
+    const redirect = NextResponse.redirect(url);
+    redirect.headers.set('X-Request-Id', requestId);
+    return redirect;
+  }
   const { response, supabase } = await updateSession(request);
+  response.headers.set('X-Request-Id', requestId);
   const { pathname } = request.nextUrl;
 
   const gatedByWelcome = isWelcomeGatedPath(pathname);
   const onWelcomePage = isWelcomeExperiencePath(pathname);
   const protectedRoute = PROTECTED_ROUTES.find((r) => pathname.startsWith(r.prefix));
-  // Beta features are teachers+admins only — registered centrally in
-  // src/lib/beta/beta-access.ts. (The Infinite Tower graduated; it is now a
-  // core welcome-gated route for every authenticated learner.)
+  // Beta features — registered centrally in src/lib/beta/beta-access.ts.
+  // Curriculum (Infinite Tower) is now Admin-only Beta (under development).
   const betaRoute = isBetaPath(pathname);
 
   // Nothing to enforce for this path — short-circuit before any auth call.
@@ -37,9 +57,33 @@ export async function middleware(request: NextRequest) {
   // getUser() verifies the access token with the auth server instead of
   // trusting the (spoofable) contents of the session cookie. Called at most
   // once per request; results are cached by supabase-js.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Transient network/DNS failures (AuthRetryableFetchError status 0) are
+  // treated as "no verified user" without spamming the log — the request is
+  // then handled as unauthenticated (safe default: protected routes redirect
+  // to login, gated routes are decided as null). AuthSessionMissingError is
+  // the expected anonymous state and is also silent.
+  let user: import('@supabase/supabase-js').User | null = null;
+  try {
+    const result = await supabase.auth.getUser();
+    if (result.error) {
+      const err: any = result.error;
+      const isRetryable = err?.status === 0 && err?.name === 'AuthRetryableFetchError';
+      const isSessionMissing = err?.name === 'AuthSessionMissingError';
+      if (!isRetryable && !isSessionMissing) {
+        console.warn('[middleware] auth.getUser', err?.message || err);
+      } else if (isRetryable) {
+        console.warn('[middleware] Supabase Auth endpoint temporarily unreachable (DNS/network) — treating as unauthenticated');
+      }
+      user = null;
+    } else {
+      user = result.data.user;
+    }
+  } catch (e: any) {
+    const isRetryable = e?.status === 0 && e?.name === 'AuthRetryableFetchError';
+    if (!isRetryable) console.warn('[middleware] auth.getUser threw', e?.message || e);
+    else console.warn('[middleware] Supabase Auth endpoint temporarily unreachable (threw) — treating as unauthenticated');
+    user = null;
+  }
 
   // ── Mandatory Connect-AI + R1 Welcome gates ────────────────────────────
   // Authoritative, server-side: every request to a normal application route
@@ -57,17 +101,31 @@ export async function middleware(request: NextRequest) {
   if (gatedByWelcome && user) {
     const aiConnected = await resolveAiConnected(user.id, supabase);
     if (aiConnected === false) {
-      return NextResponse.redirect(new URL('/connect-ai', request.url));
+      const r = NextResponse.redirect(new URL('/connect-ai', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
     }
 
     const completed = await resolveWelcomeCompleted(user.id, supabase);
     if (completed === false) {
-      return NextResponse.redirect(new URL('/welcome', request.url));
+      const r = NextResponse.redirect(new URL('/welcome', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
     }
   } else if (onWelcomePage && user) {
     const completed = await resolveWelcomeCompleted(user.id, supabase);
     if (completed === true) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+      const r = NextResponse.redirect(new URL('/dashboard', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
+    }
+    // Welcome requires a validated Gemini key: no key → connect-ai first
+    // so the assessment can be AI-generated after validation.
+    const aiConnected = await resolveAiConnected(user.id, supabase);
+    if (aiConnected === false) {
+      const r = NextResponse.redirect(new URL('/connect-ai', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
     }
   }
 
@@ -76,23 +134,46 @@ export async function middleware(request: NextRequest) {
     if (!user) {
       const loginUrl = new URL('/auth/login', request.url);
       loginUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(loginUrl);
+      const r = NextResponse.redirect(loginUrl);
+      r.headers.set('X-Request-Id', requestId);
+      return r;
     }
 
     // Resolve TRUSTED roles from the database (user_roles via SECURITY
     // DEFINER RPC). Client state can never influence this decision.
-    const { data: roles } = await supabase.rpc('get_my_roles');
+    // Transient DNS/network failures are treated as "no roles" (safe deny)
+    // without spamming the log — the forbidden rewrite will apply.
+    let roles: unknown = null;
+    try {
+      const res = await supabase.rpc('get_my_roles');
+      if (res.error) {
+        const err: any = res.error;
+        const isRetryable = err?.status === 0 || err?.code === 'fetch failed' || err?.message === 'fetch failed';
+        if (!isRetryable) console.warn('[middleware] get_my_roles', err?.message || err);
+        else console.warn('[middleware] get_my_roles temporarily unreachable — treating as no roles');
+        roles = null;
+      } else {
+        roles = res.data;
+      }
+    } catch (e: any) {
+      console.warn('[middleware] get_my_roles threw', e?.message || e);
+      roles = null;
+    }
     const userRoles: string[] = Array.isArray(roles) ? roles.map(String) : [];
 
     if (protectedRoute) {
       const allowed = protectedRoute.allowed.some((r) => userRoles.includes(r));
       if (!allowed) {
         // Server-side forbidden response (rewrite keeps the original URL).
-        return NextResponse.rewrite(new URL('/forbidden', request.url));
+        const r = NextResponse.rewrite(new URL('/forbidden', request.url));
+        r.headers.set('X-Request-Id', requestId);
+        return r;
       }
-    } else if (!canAccessBeta(userRoles)) {
-      // Beta feature (Infinite Tower): teachers and admins only.
-      return NextResponse.rewrite(new URL('/forbidden', request.url));
+    } else if (!canAccessBetaForPath(pathname, userRoles)) {
+      // Beta feature — per-feature allowed roles (Curriculum is admin-only)
+      const r = NextResponse.rewrite(new URL('/forbidden', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
     }
   }
 

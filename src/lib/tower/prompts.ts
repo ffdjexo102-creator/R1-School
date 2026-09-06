@@ -86,22 +86,21 @@ It must be precise — exactly one defensible correct answer, no ambiguity, no t
 Context for the tower: ${truncate(ctx.facultyDescription, 160)}
 Respond with ONLY a JSON object, no prose, no code fences:
 {
-  "prompt": {
-    "title": "short display title",
-    "question": "the question text",
-    "options": ["exactly 4 options for choice questions; omit otherwise"]
+  "prompt": {"title":"...","question":"... ($inline$ / $$block$$ for math)","options":[...] // choice: 4
+  ,"ordering_items":[{"id":"1","text":"..."}] // ordering: 3-6 shuffled
+  ,"left_items":[...],"right_items":[...] // matching: 2-5 shuffled
   },
-  "answer_key": {
-    "type": "choice" | "numeric" | "text",
-    "value": "option_INDEX (0-based) for choice; exact numeric answer as a plain number for numeric; exact expected text for text"
-  },
+  "answer_key": {"type":"choice"|"numeric"|"text"|"ordering"|"matching","value":"option_2|numeric|text|JSON ids array|JSON pairs array"},
   "hints": ["${ctx.difficulty === 'GUIDED' ? 'leave empty' : ctx.difficulty === 'IMPOSSIBLE' ? '2' : '1'} hint(s), progressive, never revealing the answer"]
 }
 Rules:
-- Choice: exactly 4 options; the correct one included; answer_key.value MUST be its 0-based index.
-- Numeric: give the exact final value as a plain number (e.g. "12.5"), never an expression or units inside the value.
-- ${DISTRACTOR_RULES}
-- Use faculty-appropriate terminology and reasoning patterns throughout.`;
+- Choice: 4 options; value "option_i".
+- Numeric: plain number.
+- Ordering: shuffled steps; value = JSON correct order ids.
+- Matching: shuffled left/right; value = JSON pairs sorted by leftId.
+- Choose type by fit: ordering for sequences/procedures, matching for term→definition/formula→meaning; default choice.
+- Math: $inline$ / $$block$$ for $x^2$ $\\sqrt{x+1}$ etc.; Arabic math: "حل: $x^2+3x+2=0$" keep $...$ LTR.
+- ${DISTRACTOR_RULES}`;
 
   const userPrompt = `Floor ${ctx.floor} · difficulty ${ctx.difficulty} · tower: ${ctx.facultyName}.
 Generate the exercise now. JSON only.${antiRepetitionBlock(ctx.recentQuestions)}${weakAreaBlock(ctx.recentMisses)}`;

@@ -54,7 +54,7 @@ const securityHeaders = [
   // frameable by itself (PhET viewport uses same-origin iframes only).
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
 ];
 

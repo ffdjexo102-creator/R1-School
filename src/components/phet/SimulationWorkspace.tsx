@@ -206,8 +206,11 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   };
 
   const simSrc = sim.launchUrl ?? (sim.origin === 'r1' ? `/r1sims/${sim.id}/${sim.file}` : `/phet/sims/${sim.id}/${sim.file}`);
-  const bridgeUnavailable = !isExternal && (bridgeStatus === 'unavailable' || bridgeStatus === 'unsupported');
+  // Bridge is optional — PhET sim remains interactive via direct iframe even when R1's Play/Pause/Reset handle is not reachable.
+  // Only hard-block when phet global is definitively missing in first 5s; timeout (unsupported) still leaves iframe usable.
+  const bridgeUnavailable = !isExternal && bridgeStatus === 'unavailable';
   const controlsDisabled = isExternal || bridgeStatus !== 'ready';
+  const showBridgeNotice = !isExternal && bridgeStatus === 'unsupported';
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -279,10 +282,16 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 p-8 text-center text-slate-100">
                 <FlaskConical className="h-8 w-8 text-slate-400" />
                 <p className="text-sm font-medium">Simulation unavailable</p>
-                <p className="max-w-md text-xs text-slate-400">The PhET runtime handle is not reachable. Relaunch from the Physics Lab.</p>
+                <p className="max-w-md text-xs text-slate-400">The PhET build could not be loaded. Check that the simulation file exists in public/phet and that the production server serves it. Relaunch from the Lab.</p>
                 <Link href="/lab" className="mt-2 text-xs font-semibold text-blue-400 underline">
                   Back to Physics Lab
                 </Link>
+              </div>
+            )}
+            {showBridgeNotice && (
+              <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-center gap-2 rounded-lg bg-amber-500/95 px-3 py-2 text-xs font-medium text-white shadow">
+                <Info className="h-3.5 w-3.5" />
+                Direct simulation controls active — R1 Play/Pause is unavailable for this build.
               </div>
             )}
           </div>

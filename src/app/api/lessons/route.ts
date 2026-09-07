@@ -20,9 +20,13 @@ export async function POST(req: NextRequest) {
     if (csrf) return csrf;
 
     const supabase = createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const getUserResult = await supabase.auth.getUser();
+    const gErr: any = (getUserResult as any).error;
+    if (gErr && gErr.name === 'AuthRetryableFetchError' && gErr.status === 0) {
+      console.warn('[lessons] Supabase Auth endpoint temporarily unreachable — returning 503');
+      return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
+    }
+    const user = getUserResult.data.user;
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

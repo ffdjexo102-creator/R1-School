@@ -265,13 +265,30 @@ async function main() {
     else console.log('[r1-server] Theia not configured — /studio will show setup guide');
   });
 
+  // Production diagnostics — never expose secrets, but surface crash cause
+  process.on('uncaughtException', (err) => {
+    console.error('[r1-server] uncaughtException', err?.message || err, err?.stack?.slice(0,1200));
+    // Do not exit immediately — log and keep serving if possible; exit only if port issue
+    if (err?.code === 'EADDRINUSE') process.exit(1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[r1-server] unhandledRejection', reason?.message || reason);
+  });
+  process.on('warning', (w) => {
+    console.warn('[r1-server] warning', w?.message || w);
+  });
+
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
       console.error(`[r1-server] Port ${port} in use`);
       process.exit(1);
     }
-    console.error('[r1-server] error', err);
-    process.exit(1);
+    console.error('[r1-server] server error (non-fatal)', err?.message || err);
+    // Do not exit on transient errors — keep serving
+  });
+  server.on('clientError', (err, socket) => {
+    try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {}
+    console.warn('[r1-server] clientError', err?.message || err);
   });
 }
 

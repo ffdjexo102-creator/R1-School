@@ -101,7 +101,7 @@ export class SimBridge {
 export function waitForSimBridge(
   frame: HTMLIFrameElement,
   onStatus: (status: BridgeStatus) => void,
-  timeoutMs = 30000,
+  timeoutMs = 8000,
   intervalMs = 250,
 ): () => void {
   const bridge = new SimBridge(frame);

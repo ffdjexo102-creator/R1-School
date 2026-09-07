@@ -420,6 +420,17 @@ export default function WelcomePage() {
                 </Button>
                 {apiKeyError && <Button variant="ghost" size="lg" onClick={() => { setApiKeyError(''); setApiKeyValid(false); }} className="sm:w-auto">Retry</Button>}
               </div>
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-200 dark:border-slate-800" /></div>
+                <div className="relative flex justify-center"><span className="bg-white px-3 text-xs text-slate-500 dark:bg-slate-900">or</span></div>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-2">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Don’t have a key yet?</p>
+                <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">Continue with an offline general placement. It’s not an AI diagnostic — you’ll get a valid result, but flagged as low-confidence. You can connect your Gemini key later and regenerate for an accurate specialized placement.</p>
+                <Button variant="outline" size="sm" onClick={() => { setAiConnected(true); setStep('intro'); }} className="w-full sm:w-auto gap-1.5">
+                  <ArrowRight className="h-3.5 w-3.5" /> Continue with offline placement
+                </Button>
+              </div>
               <p className="text-xs text-slate-500">Your key is stored securely on R1 servers and never in your browser. Validating may take a few seconds.</p>
               {bootError && <p className="text-xs text-red-600 dark:text-red-400">{bootError}</p>}
             </CardContent>

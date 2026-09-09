@@ -19,6 +19,7 @@ import {
   FlaskConical,
   Building2,
   Code2,
+  CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +33,7 @@ const navigation = [
   { name: 'Simulation Library', href: '/lab', icon: FlaskConical },
   { name: 'R1 Studio', href: '/studio', icon: Code2, allowed: ['admin', 'super_admin'], isBeta: true },
   { name: 'Progress', href: '/gamification', icon: Award },
+  { name: 'Plans', href: '/plans', icon: CreditCard },
   { name: 'Study Assistant', href: '/ai-tutor', icon: BookOpenCheck, isAI: true },
   { name: 'Chat', href: '/chat', icon: MessageSquare },
   { name: 'Community', href: '/community', icon: Users },

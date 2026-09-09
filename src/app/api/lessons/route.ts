@@ -3,6 +3,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { originGuard } from '@/lib/auth/origin';
 import { AiLesson } from '@/lib/lessons/types';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
+import { getUserEntitlement } from '@/lib/plans/entitlements';
+import { PLANS } from '@/lib/plans/config';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +35,28 @@ export async function POST(req: NextRequest) {
     const welcome = await resolveWelcomeCompleted(user.id, supabase);
     if (welcome === false) {
       return NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 });
+    }
+
+    // Entitlement check — server-side source of truth, launch trial overlay included
+    const entitlement = await getUserEntitlement(user.id, supabase);
+    const planLimits = PLANS[entitlement.effectivePlan].limits;
+    if (planLimits.lessonsPerMonth !== null) {
+      try {
+        const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+        const { count, error } = await supabase
+          .from('ai_lessons')
+          .select('id', { count: 'exact', head: true })
+          .eq('creator_id', user.id)
+          .gte('created_at', monthStart);
+        if (!error && typeof count === 'number' && count >= planLimits.lessonsPerMonth) {
+          return NextResponse.json(
+            { error: `Plan limit reached: ${planLimits.lessonsPerMonth} lessons per month for ${entitlement.effectivePlan}. Upgrade to create more.` },
+            { status: 403 }
+          );
+        }
+      } catch {
+        // Non-blocking on count failure
+      }
     }
 
     const body = await req.json();

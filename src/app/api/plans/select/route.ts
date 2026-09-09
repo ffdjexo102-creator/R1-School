@@ -1,0 +1,165 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/supabase/server';
+import { originGuard } from '@/lib/auth/origin';
+import { rateLimit } from '@/lib/rate-limit';
+import { PLAN_IDS, type PlanId, type BillingPeriod } from '@/lib/plans/config';
+import { getLaunchTrialInfo, isLaunchTrialActive } from '@/lib/plans/launch';
+
+export const runtime = 'nodejs';
+
+const SelectSchema = z.object({
+  plan: z.enum(['FREE', 'MAX', 'X-MAX', 'ULTRA MAX'] as const),
+  billingPeriod: z.enum(['monthly', '3months', 'yearly'] as const).default('monthly'),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const csrf = originGuard(req);
+    if (csrf) return csrf;
+
+    const supabase = createServerSupabaseClient();
+    let getUserResult = await supabase.auth.getUser();
+    let gErr: any = (getUserResult as any).error;
+    if (gErr && gErr.name === 'AuthRetryableFetchError' && gErr.status === 0) {
+      console.warn('[plans/select] Supabase Auth unreachable — returning 503');
+      return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
+    }
+    let user = getUserResult.data.user;
+    if (!user) {
+      const auth = req.headers.get('authorization') || req.headers.get('Authorization');
+      const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null;
+      if (token) {
+        try {
+          const { createClient } = await import('@supabase/supabase-js');
+          const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
+          const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj';
+          const tmp = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+          const viaAuth = await tmp.auth.getUser(token);
+          if (viaAuth.data.user) user = viaAuth.data.user as any;
+        } catch {}
+      }
+    }
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const limited = await rateLimit({
+      request: req,
+      namespace: 'plans-select',
+      limit: 10,
+      windowMs: 60_000,
+      userId: user.id,
+    });
+    if (limited.response) return limited.response;
+
+    const body = await req.json().catch(() => ({}));
+    const parsed = SelectSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid plan selection', details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const { plan, billingPeriod } = parsed.data;
+
+    // During launch trial, selecting a paid plan does NOT create a paid subscription or charge.
+    // It is a free trial experience. We persist the selection as the user's plan, but
+    // do NOT set a paid status that would auto-charge. The launch trial overlay is what
+    // makes it free — after launch ends, they remain on their selected plan but normal pricing applies.
+    // For FREE, always allow.
+    // For paid during launch trial, allow without payment method.
+    const launchActive = isLaunchTrialActive();
+    const launch = getLaunchTrialInfo();
+
+    // Validate plan exists
+    if (!PLAN_IDS.includes(plan as PlanId)) {
+      return NextResponse.json({ error: 'Invalid plan' }, { status: 400 });
+    }
+
+    // Try to persist via user_subscriptions (service_role). If table doesn't exist (PGRST205), fallback to success without persistence
+    // — launch trial effective access is still granted via getUserEntitlement's launch overlay.
+    const service = createServiceSupabaseClient();
+    try {
+      const { error } = await (service as any)
+        .from('user_subscriptions')
+        .upsert(
+          {
+            user_id: user.id,
+            plan,
+            billing_period: billingPeriod,
+            status: 'active',
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+
+      if (error) {
+        const code = String((error as any).code || '');
+        if (code === 'PGRST205' || code === '42P01' || code === 'PGRST204') {
+          console.warn('[plans/select] user_subscriptions not available, falling back to profiles', code);
+          // Fallback: store plan inside profiles.welcome_assessment JSON (existing column, service_role bypasses RLS)
+          try {
+            const { data: prof } = await (service as any).from('profiles').select('welcome_assessment').eq('id', user.id).maybeSingle();
+            const wa: any = (prof as any)?.welcome_assessment || {};
+            const merged = { ...wa, plan, billingPeriod, planUpdatedAt: new Date().toISOString() };
+            const { error: profErr } = await (service as any).from('profiles').update({ welcome_assessment: merged }).eq('id', user.id);
+            if (!profErr) {
+              return NextResponse.json({
+                ok: true,
+                plan,
+                billingPeriod,
+                launchTrialActive: launchActive,
+                launch,
+                persisted: true,
+                via: 'profiles',
+                message: launchActive ? 'Plan selected — free during 7-day launch trial, no charge.' : 'Plan selected.',
+              });
+            }
+          } catch {}
+          return NextResponse.json({
+            ok: true,
+            plan,
+            billingPeriod,
+            launchTrialActive: launchActive,
+            launch,
+            persisted: false,
+            message: launchActive ? 'Plan selected — free during 7-day launch trial, no charge.' : 'Plan selected.',
+          });
+        }
+        console.error('[plans/select] upsert failed', error);
+        return NextResponse.json({ error: 'Failed to save plan selection' }, { status: 500 });
+      }
+    } catch (e: any) {
+      console.error('[plans/select] upsert threw', e?.message || e);
+      if (launchActive) {
+        try {
+          const { data: prof } = await (service as any).from('profiles').select('welcome_assessment').eq('id', user.id).maybeSingle();
+          const wa: any = (prof as any)?.welcome_assessment || {};
+          const merged = { ...wa, plan, billingPeriod, planUpdatedAt: new Date().toISOString() };
+          await (service as any).from('profiles').update({ welcome_assessment: merged }).eq('id', user.id);
+        } catch {}
+        return NextResponse.json({
+          ok: true,
+          plan,
+          billingPeriod,
+          launchTrialActive: true,
+          launch,
+          persisted: true,
+          via: 'profiles',
+          message: 'Plan selected — free during launch trial.',
+        });
+      }
+      return NextResponse.json({ error: 'Failed to save plan' }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      plan,
+      billingPeriod,
+      launchTrialActive: launchActive,
+      launch,
+      persisted: true,
+      message: launchActive && plan !== 'FREE' ? 'Plan selected — free during 7-day launch trial, no payment required.' : 'Plan selected.',
+    });
+  } catch (err) {
+    console.error('[plans/select] error', err);
+    return NextResponse.json({ error: 'Failed to select plan' }, { status: 500 });
+  }
+}

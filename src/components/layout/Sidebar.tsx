@@ -18,11 +18,9 @@ import {
   ChevronRight,
   FlaskConical,
   Building2,
-  Code2,
   CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 
@@ -31,7 +29,6 @@ const navigation = [
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
   { name: 'Curriculum', href: '/tower', icon: Building2, allowed: ['admin', 'super_admin'], isBeta: true },
   { name: 'Simulation Library', href: '/lab', icon: FlaskConical },
-  { name: 'R1 Studio', href: '/studio', icon: Code2, allowed: ['admin', 'super_admin'], isBeta: true },
   { name: 'Progress', href: '/gamification', icon: Award },
   { name: 'Plans', href: '/plans', icon: CreditCard },
   { name: 'Study Assistant', href: '/ai-tutor', icon: BookOpenCheck, isAI: true },
@@ -128,7 +125,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         href={item.href}
         aria-label={item.name}
         className={cn(
-          "flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium transition-colors group",
+          "flex items-center justify-between px-3 py-1.5 rounded-md text-sm font-medium transition-colors group",
           collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0",
           variant === 'main' &&
             (isActive
@@ -182,14 +179,14 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           </span>
         </div>
         {!collapsed && item.isAI && (
-          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal border">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
             Assist
-          </Badge>
+          </span>
         )}
         {!collapsed && (item as { isBeta?: boolean }).isBeta && (
-          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal border bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800">
-            Beta
-          </Badge>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            In dev
+          </span>
         )}
       </Link>
     );
@@ -203,7 +200,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col h-screen sticky top-0 z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
+      "hidden md:flex border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
       collapsed ? "w-[68px]" : "w-64"
     )}>
       {/* Brand — institutional lockup */}
@@ -219,13 +216,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
       {/* Navigation */}
       <div className={cn(
-        "flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 space-y-7",
+        "flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-3 py-4 space-y-6",
         collapsed && "px-2 py-4 space-y-4"
       )}>
         {/* Primary academic navigation */}
         <div>
           {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Academics</p>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Academics</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
             {navigation
@@ -240,7 +237,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
             <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
           )}
           {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Account</p>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Account</p>
           )}
           <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
             {secondaryNavigation.map((item) => renderNavLink(item, 'account'))}
@@ -257,7 +254,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
               )}
               {!collapsed && (
-                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Faculty</p>
+                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Faculty</p>
               )}
               <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
                 {visible.map((item) => renderNavLink(item, 'staff'))}
@@ -271,7 +268,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {user && (
         <div className={cn(
           "border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50",
-          collapsed ? "px-2 py-3" : "p-3"
+          collapsed ? "px-2 py-3" : "p-2"
         )}>
           <Link href="/profile" className={cn(
             "flex items-center gap-3 p-2 rounded-md hover:bg-white dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors",

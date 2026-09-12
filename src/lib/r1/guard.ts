@@ -48,7 +48,6 @@ export const WELCOME_GATED_PREFIXES = [
   '/settings',
   '/gamification',
   '/lab',
-  '/studio',
   '/teacher',
   '/admin',
   '/assessments',

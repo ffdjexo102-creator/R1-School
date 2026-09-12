@@ -1,39 +1,49 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Check, Sparkles, Crown, Zap, Star, Shield, ArrowRight, Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { PLANS, PLAN_IDS, formatPrice, getPriceForPeriod, getSavings, getOriginalPrice, type BillingPeriod, type PlanId } from '@/lib/plans/config';
+import { PLANS, PLAN_IDS, type BillingPeriod, type PlanId } from '@/lib/plans/config';
 import { isLaunchTrialActive, getLaunchTrialInfo } from '@/lib/plans/launch';
-import { cn } from '@/lib/utils';
+import BillingToggle from './BillingToggle';
+import CurrentPlanBanner from './CurrentPlanBanner';
+import PlanCard from './PlanCard';
+import FeatureComparison from './FeatureComparison';
 
-const ICONS: Record<PlanId, React.ReactNode> = {
-  FREE: <Star className="h-5 w-5" />,
-  MAX: <Zap className="h-5 w-5" />,
-  'X-MAX': <Crown className="h-5 w-5" />,
-  'ULTRA MAX': <Sparkles className="h-5 w-5" />,
-};
+const DEFAULT_MOBILE_PLAN: PlanId =
+  PLAN_IDS.find((id) => PLANS[id].recommended) ?? 'X-MAX';
+
+function isBillingPeriod(value: unknown): value is BillingPeriod {
+  return value === 'monthly' || value === '3months' || value === 'yearly';
+}
 
 export default function PlansPage() {
   const [period, setPeriod] = useState<BillingPeriod>('monthly');
+  const [mobilePlan, setMobilePlan] = useState<PlanId>(DEFAULT_MOBILE_PLAN);
   const [currentPlan, setCurrentPlan] = useState<PlanId | null>(null);
+  const [userBilling, setUserBilling] = useState<BillingPeriod>('monthly');
+  const [isGuest, setIsGuest] = useState(false);
   const [launchActive, setLaunchActive] = useState(false);
-  const [launchInfo, setLaunchInfo] = useState<ReturnType<typeof getLaunchTrialInfo> | null>(null);
   const [selecting, setSelecting] = useState<PlanId | null>(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
     setLaunchActive(isLaunchTrialActive());
-    setLaunchInfo(getLaunchTrialInfo());
     // Fetch current entitlement if authed
     fetch('/api/plans/me')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (r.status === 401) {
+          setIsGuest(true);
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
       .then((data) => {
-        if (data?.entitlement?.plan) setCurrentPlan(data.entitlement.plan as PlanId);
-        if (data?.launch) setLaunchInfo(data.launch);
+        if (data?.entitlement?.plan) {
+          setCurrentPlan(data.entitlement.plan as PlanId);
+          setMobilePlan(data.entitlement.plan as PlanId);
+        }
+        if (isBillingPeriod(data?.entitlement?.billingPeriod)) {
+          setUserBilling(data.entitlement.billingPeriod);
+        }
         setLaunchActive(data?.entitlement?.launchTrialActive ?? isLaunchTrialActive());
       })
       .catch(() => {});
@@ -110,201 +120,154 @@ export default function PlansPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />
-            <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">R1 University</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/dashboard" className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400">
-              Dashboard
-            </Link>
-            <Badge variant="secondary" className="hidden sm:inline-flex text-[11px]">
-              Plans
-            </Badge>
-          </div>
-        </div>
-      </header>
+  const cardProps = (planId: PlanId) => ({
+    planId,
+    period,
+    launchActive,
+    isCurrent: currentPlan === planId,
+    selecting: selecting === planId,
+    onSelect: handleSelect,
+  });
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-            <Shield className="h-3.5 w-3.5" />
-            Transparent pricing — no hidden fees
-          </div>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-            Choose your plan
+  return (
+    <div className="mx-auto w-full max-w-6xl pb-10">
+        {/* NOTE: header, page padding, scroll container, and mobile clearance
+            all come from the shared shell ((app)/layout main). This component
+            renders content only — no viewport, header, or scroll of its own. */}
+        {/* 01 — Intro */}
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            Plans
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+            Choose the right R1 University plan.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            Start free, upgrade when you need more. All plans include core learning, community, and lab access. Upgrade anytime.
+            Start free. Upgrade when you need more lessons, unlimited AI Tutor,
+            and full lab access. Change or cancel anytime — Free is always available.
           </p>
           {launchActive && (
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              7-Day Launch Trial — all paid plans free during launch (Sept 7–14, 2026). No payment required.
-            </div>
+            <p className="mt-4 border-l-2 border-amber-400 pl-3 text-[13px] font-medium leading-relaxed text-slate-700 dark:text-slate-300">
+              7-Day Launch Trial — all paid plans free during launch (Sept 7–14, 2026).
+              No payment required.
+            </p>
           )}
         </div>
 
-        {/* Billing selector */}
-        <div className="mt-8 flex justify-center">
-          <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-            {(
-              [
-                { id: 'monthly', label: 'Monthly' },
-                { id: '3months', label: '3 Months' },
-                { id: 'yearly', label: 'Yearly' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                onClick={() => setPeriod(opt.id)}
-                className={cn(
-                  'rounded-full px-4 py-2 text-sm font-medium transition',
-                  period === opt.id
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-                )}
-              >
-                {opt.label}
-                {opt.id === '3months' && <span className="ml-1.5 text-xs font-semibold text-emerald-600">Save 3%</span>}
-                {opt.id === 'yearly' && <span className="ml-1.5 text-xs font-semibold text-emerald-600">Save 5%</span>}
-              </button>
-            ))}
+        {/* 02 — Current plan */}
+        {currentPlan && (
+          <div className="mt-8">
+            <CurrentPlanBanner
+              plan={currentPlan}
+              billingPeriod={userBilling}
+              launchActive={launchActive}
+            />
+          </div>
+        )}
+
+        {/* 03 — Billing period */}
+        <div className="mt-8">
+          <BillingToggle period={period} onChange={setPeriod} />
+        </div>
+
+        {/* 04 — Plan grid (desktop / tablet) */}
+        <div
+          data-testid="plan-grid"
+          className="mt-6 hidden grid-cols-2 items-stretch gap-4 md:grid lg:grid-cols-4"
+        >
+          {PLAN_IDS.map((planId) => (
+            <PlanCard key={planId} {...cardProps(planId)} />
+          ))}
+        </div>
+
+        {/* 04b — Plan selector (mobile) */}
+        <div data-testid="plan-mobile" className="mt-6 md:hidden">
+          <fieldset>
+            <legend className="sr-only">Choose a plan to preview</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose a plan to preview">
+              {PLAN_IDS.map((planId) => {
+                const checked = mobilePlan === planId;
+                return (
+                  <label
+                    key={planId}
+                    className={
+                      checked
+                        ? 'cursor-pointer rounded-lg border border-slate-900 bg-white px-3 py-2 text-center text-[13px] font-semibold text-slate-900 dark:border-slate-100 dark:bg-slate-900 dark:text-white'
+                        : 'cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-[13px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="mobile-plan"
+                      value={planId}
+                      checked={checked}
+                      onChange={() => setMobilePlan(planId)}
+                      className="sr-only"
+                    />
+                    {PLANS[planId].displayName}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <div className="mt-4">
+            <PlanCard {...cardProps(mobilePlan)} />
           </div>
         </div>
 
-        {/* Cards */}
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {PLAN_IDS.map((planId) => {
-            const plan = PLANS[planId];
-            const price = getPriceForPeriod(plan, period);
-            const savings = getSavings(plan, period);
-            const original = getOriginalPrice(plan, period);
-            const isCurrent = currentPlan === planId;
-            const isRecommended = plan.recommended;
-            const isPaid = plan.monthlyCents > 0;
+        {isGuest && !currentPlan && (
+          <p className="mt-4 text-[13px] text-slate-500 dark:text-slate-400">
+            Sign in to choose a plan — your selection is saved to your account.
+          </p>
+        )}
 
-            return (
-              <Card
-                key={planId}
-                className={cn(
-                  'relative overflow-hidden flex flex-col',
-                  isRecommended && 'border-slate-900 dark:border-white shadow-lg',
-                  isCurrent && 'ring-2 ring-primary'
-                )}
-              >
-                {isRecommended && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-slate-900 dark:bg-white" />
-                )}
-                {isRecommended && (
-                  <div className="absolute right-3 top-3">
-                    <Badge className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[11px]">Recommended</Badge>
-                  </div>
-                )}
-                {launchActive && isPaid && (
-                  <div className="absolute left-3 top-3">
-                    <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 text-[11px]">
-                      7-Day Launch Trial
-                    </Badge>
-                  </div>
-                )}
-                <CardHeader className="pb-4">
-                  <div className="flex items-center gap-2">
-                    <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg', isRecommended ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300')}>
-                      {ICONS[planId]}
-                    </span>
-                    <CardTitle className="text-base font-bold">{plan.displayName}</CardTitle>
-                  </div>
-                  <div className="mt-3">
-                    {isPaid && launchActive ? (
-                      <>
-                        <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Free</p>
-                        <p className="text-xs text-amber-700 dark:text-amber-300">Free during launch • then {formatPrice(price)}</p>
-                        <p className="text-xs text-slate-500 line-through">{formatPrice(original || 0)} → {formatPrice(price)}</p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                          {formatPrice(price)}
-                          {isPaid && <span className="text-sm font-medium text-slate-500"> / {period === 'monthly' ? 'month' : period === '3months' ? '3 months' : 'year'}</span>}
-                        </p>
-                        {savings && <p className="text-xs font-medium text-emerald-600">Save {savings.percent}% • Save {formatPrice(savings.amountCents)}</p>}
-                        {original && price !== original && <p className="text-xs text-slate-500 line-through">{formatPrice(original)} → {formatPrice(price)}</p>}
-                        {planId === 'ULTRA MAX' && period === 'yearly' && <p className="text-xs text-slate-500">1,200 DH/year → 1,140 DH/year • Save 60 DH/year</p>}
-                      </>
-                    )}
-                  </div>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                    {planId === 'FREE' && 'Entry-level plan.'}
-                    {planId === 'MAX' && 'Affordable powerful plan. 20 DH/month.'}
-                    {planId === 'X-MAX' && 'Higher-power plan. 50 DH/month.'}
-                    {planId === 'ULTRA MAX' && 'Highest tier. 100 DH/month.'}
-                  </p>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col gap-4">
-                  <ul className="space-y-2">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-auto">
-                    {isCurrent ? (
-                      <Button variant="outline" className="w-full" disabled>
-                        Current plan
-                      </Button>
-                    ) : (
-                      <Button
-                        variant={isRecommended ? 'default' : 'outline'}
-                        className="w-full gap-1.5"
-                        onClick={() => handleSelect(planId)}
-                        disabled={selecting === planId}
-                      >
-                        {selecting === planId ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" /> Selecting...
-                          </>
-                        ) : launchActive && isPaid ? (
-                          <>
-                            Start free trial <ArrowRight className="h-4 w-4" />
-                          </>
-                        ) : planId === 'FREE' ? (
-                          <>Continue Free</>
-                        ) : (
-                          <>Choose {plan.displayName}</>
-                        )}
-                      </Button>
-                    )}
-                    {launchActive && isPaid && !isCurrent && (
-                      <p className="mt-2 text-center text-[11px] text-amber-700 dark:text-amber-400">No payment required during launch. No auto-charge after 7 days.</p>
-                    )}
-                    {!launchActive && isPaid && <p className="mt-2 text-center text-[11px] text-slate-500">Billed {period === 'monthly' ? 'monthly' : period === '3months' ? 'every 3 months' : 'yearly'}.</p>}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+        {message && (
+          <p role="status" className="mt-6 text-sm font-medium text-slate-700 dark:text-slate-300">
+            {message}
+          </p>
+        )}
 
-        {message && <p className="mt-6 text-center text-sm font-medium text-slate-700 dark:text-slate-300">{message}</p>}
+        {/* 05 — Comparison */}
+        <section id="compare" aria-labelledby="compare-heading" className="mt-16 scroll-mt-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+              Comparison
+            </p>
+            <h2
+              id="compare-heading"
+              className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
+            >
+              Compare plans
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              Every plan side by side — price, usage limits, and included features
+              for the selected billing period.
+            </p>
+          </div>
+          <div className="mt-6">
+            <FeatureComparison period={period} />
+          </div>
+        </section>
 
-        <div className="mt-10 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Billing details</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-            <li>3 Months: monthly × 3 with 3% discount.</li>
-            <li>Yearly: monthly × 12 with 5% discount.</li>
-            <li>All prices in DH, secure integer billing, no floating-point errors.</li>
+        {/* 06 — Billing transparency */}
+        <section aria-labelledby="billing-heading" className="mt-16 max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            Billing
+          </p>
+          <h2
+            id="billing-heading"
+            className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
+          >
+            How billing works
+          </h2>
+          <ul className="mt-4 space-y-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <li>3 Months: monthly price × 3 with a 3% discount.</li>
+            <li>Yearly: monthly price × 12 with a 5% discount.</li>
+            <li>All prices in DH, billed as whole cents — no rounding surprises.</li>
             <li>Launch trial: Sept 7–14, 2026 — all paid plans free to try, no payment method required, no auto-charge.</li>
-            <li>After launch: normal pricing active, explicit upgrade required. Free remains available.</li>
+            <li>After launch: standard pricing applies. Upgrading is explicit, and Free remains available.</li>
           </ul>
-        </div>
-      </main>
+        </section>
     </div>
   );
 }

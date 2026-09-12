@@ -84,6 +84,7 @@ module.exports = {
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
+        display: ["Charter", "Bitstream Charter", "Sitka Text", "Cambria", "Georgia", "serif"],
       },
     },
   },

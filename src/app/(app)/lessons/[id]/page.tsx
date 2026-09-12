@@ -6,13 +6,10 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
-  BookOpen,
-  Sparkles,
   Loader2,
   Bot,
   ListChecks,
   FileText,
-  GraduationCap,
   BookMarked,
   AlertCircle,
   RotateCw,
@@ -310,7 +307,7 @@ export default function LessonReaderPage() {
                     {bp.title}
                   </span>
                   {isGeneratingThis(n) && (
-                    <Sparkles className="h-3 w-3 text-primary animate-pulse ml-auto shrink-0" />
+                    <Loader2 className="h-3 w-3 text-slate-400 animate-spin ml-auto shrink-0" aria-hidden="true" />
                   )}
                 </button>
               );
@@ -470,39 +467,27 @@ export default function LessonReaderPage() {
   );
 }
 
-/** Polished "planning the lesson" state — no raw technical messages. */
+/** Quiet "planning the lesson" state — a calm preparing rule, no theatrics. */
 function PlanningState({ title }: { title: string }) {
   return (
-    <div className="space-y-5 py-6">
-      <div className="flex items-center gap-3.5">
-        <div className="relative flex h-9 w-9 shrink-0">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/30" />
-          <span className="relative inline-flex rounded-full h-9 w-9 bg-primary/10 border border-primary/40 items-center justify-center">
-            <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-          </span>
-        </div>
-        <div>
-          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Planning “{title}”…
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Designing the outline of your lesson — the first page will be written right after.
-          </p>
-        </div>
+    <div className="space-y-4 py-6" aria-live="polite">
+      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+        Planning the lesson
+      </p>
+      <p className="r1-display max-w-[40ch] text-[20px] leading-snug text-slate-900 dark:text-white">
+        {title}
+      </p>
+      <div className="h-0.5 max-w-md overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+        <div className="animate-preparing h-full w-1/3 rounded-full bg-slate-400 dark:bg-slate-600" />
       </div>
-      <div className="space-y-2.5">
-        <div className="h-4 w-3/4 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-4 w-1/2 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-4 w-2/3 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-      </div>
-      <p className="text-[10px] text-slate-400 flex items-center gap-1.5">
-        <BookOpen className="h-3 w-3" /> Your lesson is only planned once — never again.
+      <p className="max-w-md text-xs leading-relaxed text-slate-400">
+        Designing the outline — the first part will be written right after. This happens once.
       </p>
     </div>
   );
 }
 
-/** Polished "preparing the next page" state — never raw technical messages. */
+/** Quiet "preparing the next part" state — never raw technical messages. */
 function GeneratingState({
   partNumber,
   total,
@@ -511,32 +496,15 @@ function GeneratingState({
   total: number;
 }) {
   return (
-    <div className="space-y-5 py-6">
-      <div className="flex items-center gap-3.5">
-        <div className="relative flex h-9 w-9 shrink-0">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/30" />
-          <span className="relative inline-flex rounded-full h-9 w-9 bg-primary/10 border border-primary/40 items-center justify-center">
-            <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-          </span>
-        </div>
-        <div>
-          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Writing Part {partNumber} of {total || '?'}
-          </p>
-          <p className="text-xs text-slate-400 mt-0.5">
-            The next page of your textbook is being prepared…
-          </p>
-        </div>
+    <div className="space-y-4 py-6" aria-live="polite">
+      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+        Preparing Part {partNumber} of {total || '?'}
+      </p>
+      <div className="h-0.5 max-w-md overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+        <div className="animate-preparing h-full w-1/3 rounded-full bg-slate-400 dark:bg-slate-600" />
       </div>
-      <div className="space-y-2.5">
-        <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-4 w-5/6 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-4 w-4/6 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
-        <div className="h-24 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-blue-900 rounded-md animate-pulse mt-4" />
-        <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded animate-pulse mt-2" />
-      </div>
-      <p className="text-[10px] text-slate-400 flex items-center gap-1.5">
-        <BookOpen className="h-3 w-3" /> Already-written pages are never rewritten.
+      <p className="max-w-md text-xs leading-relaxed text-slate-400">
+        The next part is being written. Already-written parts are never rewritten.
       </p>
     </div>
   );

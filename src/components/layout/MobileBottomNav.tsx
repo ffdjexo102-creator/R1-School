@@ -17,7 +17,7 @@ import {
   GraduationCap,
   FlaskConical,
   Building2,
-  Code2,
+  CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -48,6 +48,7 @@ export function MobileBottomNav() {
   const moreItems: { href: string; label: string; icon: typeof Home; isBeta?: boolean }[] = [
     { href: '/lab', label: 'Simulation Library', icon: FlaskConical },
     { href: '/gamification', label: 'Progress', icon: Award },
+    { href: '/plans', label: 'Plans', icon: CreditCard },
     { href: '/community', label: 'Community', icon: Users },
     { href: '/profile', label: 'My Profile', icon: User },
     { href: '/settings', label: 'Settings', icon: SettingsIcon },
@@ -55,12 +56,6 @@ export function MobileBottomNav() {
   // Curriculum — Admin-only Beta (under development)
   if (roles.includes('admin') || roles.includes('super_admin')) {
     moreItems.unshift({ href: '/tower', label: 'Curriculum', icon: Building2, isBeta: true });
-  }
-  // R1 Studio — Admin-only Beta
-  if (roles.includes('admin') || roles.includes('super_admin')) {
-    // Insert after Curriculum if present, otherwise after Simulation Library
-    const studioIndex = moreItems.findIndex((i) => i.href === '/tower') >= 0 ? 2 : 1;
-    moreItems.splice(studioIndex, 0, { href: '/studio', label: 'R1 Studio', icon: Code2, isBeta: true });
   }
   if (roles.includes('teacher') || roles.includes('admin') || roles.includes('super_admin')) {
     moreItems.push({ href: '/teacher', label: 'Teacher Panel', icon: GraduationCap });

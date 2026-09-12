@@ -12,6 +12,7 @@ import {
   Download,
   Calculator,
   Code2,
+  Hammer,
   HelpCircle,
   Globe2,
   Zap,
@@ -49,6 +50,7 @@ import { useAuth } from '@/context/AuthContext';
 import { detectContentDir } from '@/lib/i18n/direction';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
+import { WorkMode } from '@/features/work/WorkMode';
 import {
   TutorConversation,
   listAiConversations,
@@ -127,6 +129,32 @@ function AITutorPageInner() {
   const currentPower = POWER_PRESETS.find((p) => p.id === selectedPower) || POWER_PRESETS[POWER_PRESETS.length - 1];
 
   const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
+
+  // ── Work Mode — project work inside the Assistant (chat stays default) ────
+  const [workMode, setWorkMode] = useState(false);
+  useEffect(() => {
+    try {
+      if (searchParams.get('mode') === 'work' || window.localStorage.getItem('r1-assistant-mode') === 'work') {
+        setWorkMode(true);
+      }
+    } catch {
+      if (searchParams.get('mode') === 'work') setWorkMode(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const setMode = (work: boolean) => {
+    setWorkMode(work);
+    try {
+      window.localStorage.setItem('r1-assistant-mode', work ? 'work' : 'chat');
+    } catch {
+      // Preference only.
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    if (work) params.set('mode', 'work');
+    else params.delete('mode');
+    const qs = params.toString();
+    router.push(`/ai-tutor${qs ? `?${qs}` : ''}`, { scroll: false });
+  };
 
   // ── R1 Learning Engine context (deterministic snapshot injected into the
   // system prompt — the LLM teaches, it never re-assesses the learner) ───────
@@ -587,6 +615,20 @@ function AITutorPageInner() {
 
   const currentModelObj = GEMINI_MODELS.find((m) => m.id === selectedModel) || GEMINI_MODELS[0];
 
+  // Work Mode replaces the chat column (same Assistant page, same shell).
+  if (workMode) {
+    return (
+      <div
+        className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom"
+        style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
+      >
+        <div className="flex min-w-0 flex-1 flex-col">
+          <WorkMode onExit={() => setMode(false)} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
   className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom"
@@ -620,6 +662,14 @@ function AITutorPageInner() {
           <span className="min-w-0 truncate text-sm font-bold text-slate-800 dark:text-slate-100">
             {activeConversation ? activeConversation.title : 'Study Assistant'}
           </span>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={() => setMode(true)}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
+          >
+            <Hammer className="h-3.5 w-3.5" /> Work
+          </button>
         </div>
 
       {/* ══════════ CONVERSATION — edge-to-edge workspace ══════════ */}
@@ -925,6 +975,17 @@ function AITutorPageInner() {
 
               {/* Desktop spacer — pushes the right-hand controls to the far side */}
               <div className="hidden min-w-0 flex-1 md:block" />
+
+              {/* Work Mode — project work inside the Assistant */}
+              <button
+                type="button"
+                onClick={() => setMode(true)}
+                className="order-0 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 md:order-none dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                title="Enter Work Mode — build web projects with the agent"
+              >
+                <Hammer className="h-3.5 w-3.5" />
+                Work
+              </button>
 
               {/* API Key control */}
               <button

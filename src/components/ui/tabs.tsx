@@ -32,7 +32,7 @@ function TabsList({ className, children, ...props }: React.HTMLAttributes<HTMLDi
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1',
+        'flex items-center gap-6 border-b border-slate-200 dark:border-slate-800',
         className
       )}
       role="tablist"
@@ -57,10 +57,10 @@ function TabsTrigger({ value, className, children, ...props }: TabsTriggerProps)
       aria-selected={isActive}
       onClick={() => context.onValueChange(value)}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'relative -mb-px inline-flex items-center justify-center whitespace-nowrap px-0.5 pb-2.5 pt-1 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         isActive
-          ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
-          : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
+          ? 'text-slate-900 dark:text-slate-100 after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-slate-900 dark:after:bg-slate-100'
+          : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300',
         className
       )}
       {...props}

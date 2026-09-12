@@ -9,8 +9,8 @@ import { TowerIcon } from './TowerIcon';
  *
  * Structure: a fixed square plate with a double frame (outer rule + inset
  * hairline), the faculty glyph centred, and the faculty colour used ONLY as
- * a thin inner accent line. Consistent dimensions everywhere the crest
- * appears so faculties read like departments of one university.
+ * a thin baseline accent. Flat surface, no elevation or glow — faculties
+ * read like departments of one university.
  */
 export function FacultyCrest({
   name,
@@ -28,18 +28,14 @@ export function FacultyCrest({
   return (
     <span
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center bg-white dark:bg-slate-900 rounded-lg shadow-sm',
+        'relative inline-flex shrink-0 items-center justify-center border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 rounded-[5px]',
         box,
         className,
       )}
-      style={{ border: `1px solid ${color}28`, boxShadow: `0 1px 2px ${color}12` }}
       aria-hidden="true"
     >
       {/* Inner hairline frame — the "engraved" second rule */}
-      <span
-        className="absolute inset-[3px] rounded-[6px]"
-        style={{ border: `1px solid ${color}18` }}
-      />
+      <span className="absolute inset-[3px] rounded-[3px] border border-slate-200/70 dark:border-slate-800/70" />
       {/* Colour accent: short baseline rule under glyph */}
       <span
         className="absolute bottom-[6px] left-1/2 h-[2px] w-5 -translate-x-1/2 rounded-full"

@@ -19,7 +19,7 @@ const { data: s, error: se } = await client.auth.signInWithPassword({ email, pas
 console.log('signIn', se?.message||'ok', s.session ? 'session' : 'no session');
 if (!s.session) { console.error('no session'); process.exit(1); }
 
-// Build SSR cookie as Theia test did (chunked JSON)
+// Build SSR cookie (chunked JSON)
 function makeCookie(session){
   const ref='pdioqpxvgiotuhkvbchj';
   const name=`sb-${ref}-auth-token`;

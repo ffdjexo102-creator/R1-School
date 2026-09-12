@@ -3,8 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, Lock, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { type MyTowerProgress } from '@/lib/supabase/tower';
 import { attemptScore } from '@/lib/tower/xp';
@@ -321,31 +319,29 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
 
   return (
     <div className="space-y-4">
-      {/* ── Floor worksheet header — more editorial, with faculty accent ── */}
-      <Card className="overflow-hidden">
-        <div className="h-1" style={{ backgroundColor: accent }} aria-hidden />
-        <CardContent className="p-5 sm:p-6 space-y-5">
+      {/* ── Floor worksheet header — flat register entry ── */}
+      <section aria-label={`Floor ${floor} worksheet`} className="border-t-2 pt-5" style={{ borderColor: accent }}>
+        <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500 flex items-center gap-2">
-                <span className="h-px w-6 bg-slate-300 dark:bg-slate-600 hidden sm:block" aria-hidden />
+              <p className="r1-kicker text-slate-400 dark:text-slate-500">
                 {towerName} · Examination
               </p>
-              <p className="text-[26px] font-black tracking-[-0.02em] text-slate-900 dark:text-white mt-1 leading-none">
-                FLOOR {floor}
+              <p className="r1-display mt-2 text-[28px] leading-none text-slate-900 dark:text-white">
+                Floor {floor}
                 <span
-                  className={cn('ml-2.5 align-middle rounded-full border px-2.5 py-1 text-[11px] font-bold', difficultyClasses(difficulty))}
+                  className={cn('ml-3 align-middle rounded-full border px-2.5 py-1 font-sans text-[11px] font-bold', difficultyClasses(difficulty))}
                 >
                   {difficultyLabel(difficulty)}
                 </span>
               </p>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-2">
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 Floor {floor} of the infinite climb · {difficultyLabel(difficulty)} paper
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 px-3.5 py-2.5 sm:text-right">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">To advance</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+            <div className="sm:text-right sm:pt-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">To advance</p>
+              <p className="mt-1 text-xs tabular-nums text-slate-600 dark:text-slate-300">
                 Solve <span className="font-bold text-slate-900 dark:text-white">{perFloor}</span> · Score 1000 → hints −100 / min −60
               </p>
             </div>
@@ -362,8 +358,8 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                 <span
                   key={i}
                   className={cn(
-                    'h-2 flex-1 rounded-full transition-colors duration-500',
-                    i < solved ? 'shadow-sm' : 'bg-slate-200 dark:bg-slate-700',
+                    'h-1 flex-1 rounded-full transition-colors duration-500',
+                    i < solved ? '' : 'bg-slate-200 dark:bg-slate-700',
                   )}
                   style={i < solved ? { backgroundColor: accent } : undefined}
                 />
@@ -375,7 +371,7 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             <Button
               onClick={generate}
               disabled={loading || submitting}
-              className="w-full sm:w-auto shadow-sm"
+              className="w-full sm:w-auto"
               size="lg"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -391,67 +387,55 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             )}
           </div>
           {floor >= 1000 && (
-            <p className="text-[11px] leading-relaxed text-rose-600 dark:text-rose-400 flex items-start gap-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 px-3 py-2">
-              <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" aria-hidden />
+            <p className="border-s-2 border-rose-400 ps-3 text-[11px] leading-relaxed text-rose-700 dark:text-rose-300">
               IMPOSSIBLE floors are archived permanently and can only be attempted at IMPOSSIBLE difficulty.
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {error && (
-        <Card>
-          <CardContent className="py-3 flex items-center gap-2 text-rose-500 text-sm" role="alert">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {error}
-          </CardContent>
-        </Card>
+        <div className="flex items-center gap-2 border-t border-slate-200 py-4 text-[13px] text-red-700 dark:border-slate-800 dark:text-red-300" role="alert">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {error}
+        </div>
       )}
 
       {/* ── Preparing-examination state (calm, academic — no blank spinner) ── */}
       {loading && (
-        <Card aria-live="polite">
-          <CardContent className="p-6 space-y-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
-              Preparing Examination
-            </p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
-              <dt className="text-slate-400">Faculty</dt>
-              <dd className="font-semibold text-slate-800 dark:text-slate-200">{towerName}</dd>
-              <dt className="text-slate-400">Floor</dt>
-              <dd className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{floor}</dd>
-              <dt className="text-slate-400">Difficulty</dt>
-              <dd className="font-semibold text-slate-800 dark:text-slate-200">{difficultyLabel(difficulty)}</dd>
-            </dl>
-            <div className="h-0.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div className="h-full w-1/3 rounded-full bg-slate-400 dark:bg-slate-600 animate-preparing" />
-            </div>
-            <p className="text-xs text-slate-400">
-              The Faculty examiner is setting your paper. This usually takes a few seconds.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="border-t border-slate-200 pt-5 dark:border-slate-800" aria-live="polite">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+            Preparing Examination
+          </p>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
+            <dt className="text-slate-400">Faculty</dt>
+            <dd className="font-semibold text-slate-800 dark:text-slate-200">{towerName}</dd>
+            <dt className="text-slate-400">Floor</dt>
+            <dd className="font-semibold tabular-nums text-slate-800 dark:text-slate-200">{floor}</dd>
+            <dt className="text-slate-400">Difficulty</dt>
+            <dd className="font-semibold text-slate-800 dark:text-slate-200">{difficultyLabel(difficulty)}</dd>
+          </dl>
+          <div className="mt-4 h-0.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div className="animate-preparing h-full w-1/3 rounded-full bg-slate-400 dark:bg-slate-600" />
+          </div>
+          <p className="mt-3 text-xs text-slate-400">
+            The Faculty examiner is setting your paper. This usually takes a few seconds.
+          </p>
+        </div>
       )}
 
-      {/* ── The examination sheet — academic paper, more air ── */}
+      {/* ── The examination sheet — ruled paper, flat ── */}
       {exercise && !loading && (
-        <Card className="overflow-hidden">
-          <div className="h-px bg-slate-100 dark:bg-slate-800" aria-hidden />
-          <CardContent className="p-5 sm:p-6 space-y-5" aria-live="polite">
+        <div className="border-t border-slate-200 pt-5 dark:border-slate-800">
+          <div className="space-y-5" aria-live="polite">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500 flex items-center gap-2">
                 <span className="h-px w-4 bg-slate-200 dark:bg-slate-700 hidden sm:block" aria-hidden />
                 Challenge · Floor {exercise.floor} · {difficultyLabel(exercise.difficulty)}
               </p>
-              {exercise.source === 'ai' ? (
-                <Badge variant="secondary" className="text-[10px] border-slate-200 dark:border-slate-700">
-                  Set by the Faculty examiner
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="text-[10px] border-slate-200 dark:border-slate-700">
-                  Foundation paper
-                </Badge>
-              )}
+              <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                {exercise.source === 'ai' ? 'Set by the Faculty examiner' : 'Foundation paper'}
+              </p>
             </div>
             {exercise.title && (
               <h3 dir={detectContentDir(exercise.title)} className="text-base font-bold text-slate-900 dark:text-white break-words">
@@ -499,19 +483,19 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                       aria-label={`${String.fromCharCode(65 + i)}. ${opt}`}
                       onClick={() => setAnswer(keyId)}
                       className={cn(
-                        'group w-full flex items-start gap-3 rounded-xl border px-3.5 py-3 text-left text-[13.5px] leading-relaxed font-[450] transition-all',
+                        'group w-full flex items-start gap-3 rounded-md border px-3.5 py-3 text-left text-[13.5px] leading-relaxed font-[450] transition-colors',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900',
                         selected
-                          ? 'border-primary bg-primary/[0.07] text-primary shadow-sm ring-1 ring-primary/20'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50/60 dark:hover:bg-slate-800/40',
+                          ? 'border-primary bg-primary/[0.06] text-primary'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500',
                       )}
                     >
                       <span
                         className={cn(
-                          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-black tabular-nums transition-colors',
+                          'flex h-7 w-7 shrink-0 items-center justify-center rounded text-[11px] font-bold tabular-nums transition-colors',
                           selected
-                            ? 'bg-primary text-white shadow-sm'
-                            : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 group-hover:border-slate-300',
+                            ? 'bg-primary text-white'
+                            : 'text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 group-hover:border-slate-400',
                         )}
                       >
                         {String.fromCharCode(65 + i)}
@@ -535,7 +519,7 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                 placeholder="Type your answer…"
                 rows={3}
                 aria-label="Your answer"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3 text-[13.5px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-colors"
+                className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3 text-[13.5px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-colors"
               />
             )}
 
@@ -566,59 +550,56 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
                   (exercise.ordering_items ? !orderingAnswer || orderingAnswer.length === 0 : exercise.left_items ? !matchingAnswer || matchingAnswer.length !== exercise.left_items.length : !answer.trim())
                 }
                 size="lg"
-                className="shadow-sm"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Submit answer
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {/* ── Result ledger ──────────────────────────────────────────────────── */}
       {result && (
-        <Card
+        <div
           className={cn(
+            'border-t-2 pt-5',
             result.correct
-              ? 'border-emerald-300 dark:border-emerald-800'
-              : 'border-rose-300 dark:border-rose-800',
+              ? 'border-emerald-600 dark:border-emerald-500'
+              : 'border-rose-400 dark:border-rose-500',
           )}
+          aria-live="polite"
         >
-          <CardContent className="p-5 space-y-3" aria-live="polite">
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
               {result.correct ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               ) : (
-                <XCircle className="h-5 w-5 text-rose-500" />
+                <XCircle className="h-5 w-5 text-rose-500" aria-hidden="true" />
               )}
-              <h3 className="font-bold text-slate-900 dark:text-white">
-                {result.correct ? 'Correct!' : 'Not this time.'}
+              <h3 className="r1-display text-[20px] text-slate-900 dark:text-white">
+                {result.correct ? 'Correct.' : 'Not this time.'}
               </h3>
             </div>
             {result.correct && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-emerald-500 tabular-nums">+{result.xp_awarded}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Floor XP</p>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="border-t-2 border-emerald-500 pt-2">
+                  <dt className="text-[10px] uppercase tracking-wider text-slate-400">Floor XP</dt>
+                  <dd className="mt-0.5 font-display text-[20px] tabular-nums text-emerald-600 dark:text-emerald-400">+{result.xp_awarded}</dd>
                 </div>
-                <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">
-                    {result.stage}·{result.level}
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                    {result.leveled_up ? 'Leveled up!' : 'Stage · Level'}
-                  </p>
+                <div className="border-t border-slate-200 pt-2 dark:border-slate-700">
+                  <dt className="text-[10px] uppercase tracking-wider text-slate-400">{result.leveled_up ? 'Leveled up!' : 'Stage · Level'}</dt>
+                  <dd className="mt-0.5 font-display text-[20px] tabular-nums text-slate-900 dark:text-white">{result.stage}·{result.level}</dd>
                 </div>
-                <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">{result.highest_floor}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Highest floor</p>
+                <div className="border-t border-slate-200 pt-2 dark:border-slate-700">
+                  <dt className="text-[10px] uppercase tracking-wider text-slate-400">Highest floor</dt>
+                  <dd className="mt-0.5 font-display text-[20px] tabular-nums text-slate-900 dark:text-white">{result.highest_floor}</dd>
                 </div>
-                <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2">
-                  <p className="text-lg font-black text-slate-900 dark:text-white tabular-nums">{result.score}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Score</p>
+                <div className="border-t border-slate-200 pt-2 dark:border-slate-700">
+                  <dt className="text-[10px] uppercase tracking-wider text-slate-400">Score</dt>
+                  <dd className="mt-0.5 font-display text-[20px] tabular-nums text-slate-900 dark:text-white">{result.score}</dd>
                 </div>
-              </div>
+              </dl>
             )}
             {result.floor_complete && result.unlocked_next && (
               <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">
@@ -641,20 +622,20 @@ export function ExercisePanel({ towerId, towerName, progress, onProgressChange }
             <Button variant="outline" size="sm" onClick={() => { setExercise(null); setResult(null); }}>
               Climb again
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
-      {!exercise && !loading && (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
+      {!exercise && !loading && !result && (
+        <div className="border-t border-slate-200 py-8 dark:border-slate-800">
+          <p className="max-w-md text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
             You are on Floor {floor}. Generate an exercise and solve{' '}
             {(progress?.exercises_per_floor ?? 5) - solved > 0
               ? `${(progress?.exercises_per_floor ?? 5) - solved} more`
               : 'the remaining challenges'}{' '}
             to advance to Floor {floor + 1}.
-          </CardContent>
-        </Card>
+          </p>
+        </div>
       )}
     </div>
   );

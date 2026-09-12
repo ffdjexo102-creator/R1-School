@@ -53,8 +53,10 @@ function mockExerciseResponse(over: Record<string, unknown> = {}) {
 describe('ExercisePanel — progression contract (no manual floor/difficulty)', () => {
   it('renders the server-derived floor + progress, NO floor selector and NO difficulty selector', () => {
     render(<ExercisePanel {...TOWER} progress={progress({ current_floor: 1, solved_on_current_floor: 2 })} onProgressChange={() => {}} />);
-    // Progression display (read-only).
-    expect(screen.getByText('FLOOR 1')).toBeTruthy();
+    // Progression display (read-only). The worksheet section carries the
+    // floor in its accessible name ("Floor 1 worksheet"); the visible
+    // "Floor 1" title is split across text nodes so match by function.
+    expect(screen.getByRole('region', { name: 'Floor 1 worksheet' })).toBeTruthy();
     expect(screen.getByText('2 / 5 exercises')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Generate exercise/ })).toBeTruthy();
 
@@ -123,7 +125,7 @@ describe('ExercisePanel — progression contract (no manual floor/difficulty)', 
     fireEvent.click(screen.getByRole('button', { name: /Submit answer/ }));
 
     await waitFor(() => {
-      expect(screen.getByText('Correct!')).toBeTruthy();
+      expect(screen.getByText('Correct.')).toBeTruthy();
     });
     const submitCall = fetchMock.mock.calls[1];
     expect(submitCall[0]).toBe('/api/tower/submit');
@@ -174,7 +176,7 @@ describe('ExercisePanel — progression contract (no manual floor/difficulty)', 
 
     fireEvent.click(screen.getByRole('radio', { name: 'A. 4' }));
     fireEvent.click(screen.getByRole('button', { name: /Submit answer/ }));
-    await waitFor(() => expect(screen.getByText('Correct!')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Correct.')).toBeTruthy());
 
     // Exactly one bounded background prefetch fired after the correct submit.
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
@@ -236,7 +238,7 @@ describe('ExercisePanel — progression contract (no manual floor/difficulty)', 
 
     fireEvent.click(screen.getByRole('radio', { name: 'A. 4' }));
     fireEvent.click(screen.getByRole('button', { name: /Submit answer/ }));
-    await waitFor(() => expect(screen.getByText('Correct!')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Correct.')).toBeTruthy());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
 
     // Authoritative progress advanced to floor 2 → the floor-1 prefetch is stale.

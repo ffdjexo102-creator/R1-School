@@ -1,9 +1,0 @@
-node_modules
-lib
-src-gen
-plugins
-dist
-.yarn-integrity
-.pnp.*
-(browser-app|electron-app)/lib
-(browser-app|electron-app)/src-gen

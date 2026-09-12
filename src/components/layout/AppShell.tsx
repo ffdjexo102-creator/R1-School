@@ -17,8 +17,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname?.startsWith('/auth');
   const isLandingPage = pathname === '/';
   const isWelcomePage = pathname === '/welcome' || pathname === '/connect-ai';
-  // R1 Studio is a full-viewport IDE — it renders without the app chrome.
-  const isStudioPage = pathname?.startsWith('/studio') ?? false;
+  // Standalone public pages with their own full-bleed design (no app chrome,
+  // no sidebar, body-level scroll). Same branch as the landing page.
+  const isStandalonePage = pathname === '/portfolio';
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -40,28 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
   }
 
-  if (isStudioPage) {
-    // R1 Studio is a first-class R1 University section — keep the university shell
-    // (sidebar, header, mobile nav) and render the IDE workbench in the main pane.
-    // The workbench itself manages its own full-viewport layout inside that pane.
-    return (
-      <ChatProvider>
-        <WelcomeGate>
-          <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-            <Sidebar collapsed={sidebarCollapsed} />
-            <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
-              <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
-              <MobileHeader />
-              <div className="flex flex-1 min-h-0 flex-col overflow-hidden bg-[#0b1120]">{children}</div>
-            </div>
-            <MobileBottomNav />
-          </div>
-        </WelcomeGate>
-      </ChatProvider>
-    );
-  }
-
-  if (isLandingPage || isWelcomePage) {
+  if (isLandingPage || isWelcomePage || isStandalonePage) {
     return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
   }
 

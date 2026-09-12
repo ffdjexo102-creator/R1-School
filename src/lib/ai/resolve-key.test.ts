@@ -92,7 +92,6 @@ describe('resolveAiKey — centralized precedence (P1-03)', () => {
     const path = await import('node:path');
     const consumers = [
       'src/app/api/ai/chat/route.ts',
-      'src/app/api/studio/ai/chat/route.ts',
       'src/app/api/r1/welcome/generate/route.ts',
       'src/app/api/tower/exercise/route.ts',
       'src/lib/lessons/llm.ts',
@@ -110,7 +109,6 @@ describe('resolveAiKey — centralized precedence (P1-03)', () => {
     const path = await import('node:path');
     const consumers = [
       'src/app/api/ai/chat/route.ts',
-      'src/app/api/studio/ai/chat/route.ts',
       'src/app/api/tower/exercise/route.ts',
     ];
     for (const rel of consumers) {

@@ -11,11 +11,9 @@ import { isBetaPath, canAccessBetaForPath } from '@/lib/beta/beta-access';
 // Role-protected route prefixes — Phase 1 RBAC.
 // /teacher/*  → requires teacher (admins implicitly pass)
 // /admin/*    → requires admin
-// /studio/*   → R1 Studio Admin-only Beta (see beta-access.ts note)
 const PROTECTED_ROUTES: { prefix: string; allowed: string[] }[] = [
   { prefix: '/admin', allowed: ['admin', 'super_admin'] },
   { prefix: '/teacher', allowed: ['teacher', 'admin', 'super_admin'] },
-  { prefix: '/studio', allowed: ['admin', 'super_admin'] },
 ];
 
 function newRequestId(): string {

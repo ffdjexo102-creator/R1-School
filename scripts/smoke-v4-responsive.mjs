@@ -17,7 +17,7 @@ const paths = [
   '/profile',
   '/gamification',
   '/tower',
-  '/studio',
+  '/ai-tutor',
   '/forbidden'
 ];
 

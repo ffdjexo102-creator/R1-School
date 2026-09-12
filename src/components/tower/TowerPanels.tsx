@@ -1,15 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Crown, Loader2, Lock, Medal, Swords } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { AlertCircle, Loader2, Lock, Swords } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { TowerIcon } from '@/components/tower/TowerIcon';
 import {
-  getFacultyLeaderboard,
   getFacultyScores,
   getImpossibleArchive,
   getTowerLeaderboard,
@@ -19,6 +16,13 @@ import {
   type TowerLeaderboardRow,
   type TowerRecord,
 } from '@/lib/supabase/tower';
+
+/**
+ * Curriculum panels — register ledgers, not card collections.
+ * Flat rows on hairlines, tabular numerals, small-caps metadata.
+ * Faculty colour appears only as a thin meter accent where it denotes
+ * identity (Faculty War). Data fetching and states are unchanged.
+ */
 
 function errText(reason: unknown): string {
   if (reason instanceof Error) return reason.message;
@@ -44,11 +48,15 @@ function formatUntil(iso: string | null): string {
   return `${h}h ${m}m`;
 }
 
-function RankMedal({ rank }: { rank: number }) {
-  if (rank === 1) return <Medal className="h-4 w-4 text-amber-400" />;
-  if (rank === 2) return <Medal className="h-4 w-4 text-slate-300" />;
-  if (rank === 3) return <Medal className="h-4 w-4 text-orange-300" />;
-  return <span className="text-xs font-semibold text-slate-400 w-4 text-center">{rank}</span>;
+function RankNumeral({ rank }: { rank: number }) {
+  return (
+    <span
+      className="w-7 shrink-0 font-display text-[13px] tabular-nums text-slate-300 dark:text-slate-600"
+      aria-hidden="true"
+    >
+      {String(rank).padStart(2, '0')}
+    </span>
+  );
 }
 
 // ─── Leaderboard ──────────────────────────────────────────────────────────────
@@ -77,45 +85,54 @@ export function LeaderboardPanel({ towerId }: { towerId: string }) {
   }, [towerId]);
 
   if (loading) return <CenteredLoader />;
-  if (error) return <ErrorCard message={error} />;
+  if (error) return <ErrorRow message={error} />;
 
   return (
-    <Card>
-      <CardContent className="p-4 space-y-1">
-        {rows.length === 0 && (
-          <p className="text-center text-sm text-slate-400 py-8">No climbers yet — be the first.</p>
-        )}
-        {rows.map((r) => (
-          <div
-            key={r.user_id}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5',
-              r.user_id === user?.id && 'bg-primary/5 ring-1 ring-primary/20',
-            )}
-          >
-            <RankMedal rank={r.tower_rank} />
-            <UserAvatar src={r.avatar_url} name={r.display_name} size="sm" className="h-8 w-8 rounded-full" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
-                {r.display_name}
-                {r.user_id === user?.id && (
-                  <span className="ml-1.5 text-[10px] font-bold text-primary">YOU</span>
-                )}
-              </p>
-              <p className="text-[11px] text-slate-400 truncate">
-                {r.faculty_name ?? 'No faculty'} · {r.exercises_solved} solved
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">{r.tower_xp} XP</p>
-              <p className="text-[11px] text-slate-400">
-                Stage {r.stage ?? 1} · L{r.level ?? 1} · F{r.highest_floor}
-              </p>
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <div>
+      {rows.length === 0 && (
+        <p className="border-t border-slate-200 py-8 text-center text-[13px] text-slate-500 dark:border-slate-800">
+          No climbers yet — be the first.
+        </p>
+      )}
+      <ol>
+        {rows.map((r) => {
+          const isMe = r.user_id === user?.id;
+          return (
+            <li
+              key={r.user_id}
+              className={cn(
+                'flex items-center gap-3 border-t border-slate-200 py-3 last:border-b dark:border-slate-800',
+                isMe && 'border-l-2 border-l-slate-900 pl-3 dark:border-l-slate-100',
+              )}
+            >
+              <RankNumeral rank={r.tower_rank} />
+              <UserAvatar src={r.avatar_url} name={r.display_name} size="sm" className="h-8 w-8 rounded-full" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                  {r.display_name}
+                  {isMe && (
+                    <span className="ml-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                      You
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {r.faculty_name ?? 'No faculty'} · {r.exercises_solved} solved
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[14px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {r.tower_xp.toLocaleString()} XP
+                </p>
+                <p className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                  S{r.stage ?? 1} · L{r.level ?? 1} · F{r.highest_floor}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -144,57 +161,57 @@ export function RecordsPanel({ towerId }: { towerId: string }) {
   }, [towerId]);
 
   if (loading) return <CenteredLoader />;
-  if (error) return <ErrorCard message={error} />;
+  if (error) return <ErrorRow message={error} />;
 
   return (
-    <div className="space-y-2">
+    <div>
       {rows.length === 0 && (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-slate-400">
-            No records yet. A record requires an in-order climb of the next floor.
-          </CardContent>
-        </Card>
+        <p className="border-t border-slate-200 py-8 text-center text-[13px] text-slate-500 dark:border-slate-800">
+          No records yet. A record requires an in-order climb of the next floor.
+        </p>
       )}
-      {rows.map((r) => {
-        const lockLeft = formatUntil(r.locked_until);
-        return (
-          <Card key={r.record_id}>
-            <CardContent className="p-4 space-y-2">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-amber-500/10 text-amber-500">
-                  <Crown className="h-5 w-5" />
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+      <ol>
+        {rows.map((r, i) => {
+          const lockLeft = formatUntil(r.locked_until);
+          return (
+            <li
+              key={r.record_id}
+              className="border-t border-slate-200 py-3.5 last:border-b dark:border-slate-800"
+            >
+              <div className="flex items-baseline gap-3">
+                <RankNumeral rank={i + 1} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold tabular-nums text-slate-900 dark:text-white">
                     Floor {r.floor} · Score {r.score}
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
                     {r.holder_name}
-                    {r.holder_faculty_name ? ` · ${r.holder_faculty_name}` : ''} · {formatDate(r.achieved_at)}
+                    {r.holder_faculty_name ? ` · ${r.holder_faculty_name}` : ''} ·{' '}
+                    {formatDate(r.achieved_at)}
                   </p>
                 </div>
-                <Badge variant="secondary" className="text-[10px]">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
                   {r.difficulty}
-                </Badge>
+                </span>
               </div>
               {r.is_cross_faculty && (
-                <p className="text-[11px] text-rose-500 flex items-center gap-1">
-                  <Swords className="h-3 w-3" /> Cross-faculty takeover
-                  {r.previous_floor != null &&
-                    ` — beat ${r.previous_floor} @ ${r.previous_score}`}
+                <p className="mt-1.5 flex items-center gap-1.5 pl-10 text-[11px] text-slate-500">
+                  <Swords className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  Cross-faculty takeover
+                  {r.previous_floor != null && ` — beat ${r.previous_floor} @ ${r.previous_score}`}
                 </p>
               )}
               {r.lock_blocks_faculty_name && (
-                <p className="text-[11px] text-amber-500 flex items-center gap-1">
-                  <Lock className="h-3 w-3" />
+                <p className="mt-1.5 flex items-center gap-1.5 pl-10 text-[11px] text-slate-500">
+                  <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                   {r.lock_blocks_faculty_name} is locked
                   {lockLeft ? ` for ${lockLeft}` : ''} — learning stays open
                 </p>
               )}
-            </CardContent>
-          </Card>
-        );
-      })}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -224,50 +241,50 @@ export function FacultyWarPanel() {
   }, []);
 
   if (loading) return <CenteredLoader />;
-  if (error) return <ErrorCard message={error} />;
+  if (error) return <ErrorRow message={error} />;
 
   const max = Math.max(1, ...rows.map((r) => r.faculty_score));
 
   return (
-    <div className="space-y-2">
-      {rows.map((r) => (
-        <Card key={r.tower_id}>
-          <CardContent className="p-4 space-y-2">
+    <div>
+      <ol>
+        {rows.map((r) => (
+          <li
+            key={r.tower_id}
+            className="border-t border-slate-200 py-3.5 last:border-b dark:border-slate-800"
+          >
             <div className="flex items-center gap-3">
-              <RankMedal rank={r.faculty_rank} />
-              <span
-                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center bg-white dark:bg-slate-900"
-                style={{ border: `1px solid ${r.color}55` }}
-                aria-hidden="true"
-              >
-                <span className="absolute inset-[3px]" style={{ border: `1px solid ${r.color}30` }} />
-                <span style={{ color: r.color }}>
-                  <TowerIcon name={r.icon} className="h-4 w-4" />
-                </span>
+              <RankNumeral rank={r.faculty_rank} />
+              <span style={{ color: r.color }} aria-hidden="true" className="shrink-0">
+                <TowerIcon name={r.icon} className="h-4 w-4" />
               </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-white">
                   {r.name}
                 </p>
-                <p className="text-[11px] text-slate-400">
-                  {r.records_held} records · {r.impossible_solved} impossible · {r.cross_faculty_records} takeovers
+                <p className="mt-0.5 truncate text-xs tabular-nums text-slate-500">
+                  {r.records_held} records · {r.impossible_solved} impossible ·{' '}
+                  {r.cross_faculty_records} takeovers
                 </p>
               </div>
-              <p className="text-sm font-bold text-slate-900 dark:text-white">
+              <p className="shrink-0 text-[14px] font-semibold tabular-nums text-slate-900 dark:text-white">
                 {r.faculty_score.toLocaleString()}
               </p>
             </div>
-            <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{ width: `${(r.faculty_score / max) * 100}%`, backgroundColor: r.color }}
+            <div className="r1-meter ml-10 mt-2.5" aria-hidden="true">
+              <span
+                style={{
+                  width: `${(r.faculty_score / max) * 100}%`,
+                  backgroundColor: r.color,
+                }}
               />
             </div>
-          </CardContent>
-        </Card>
-      ))}
-      <p className="text-xs text-slate-400 px-1">
-        Faculty score = member XP + 2500/record + 5000/impossible solve + 1000/cross-faculty takeover.
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
+        Faculty score = member XP + 2500/record + 5000/impossible solve + 1000/cross-faculty
+        takeover.
       </p>
     </div>
   );
@@ -276,7 +293,6 @@ export function FacultyWarPanel() {
 // ─── Impossible Archive ───────────────────────────────────────────────────────
 
 export function ImpossibleArchivePanel() {
-  const { user } = useAuth();
   const [rows, setRows] = useState<ImpossibleEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -299,67 +315,71 @@ export function ImpossibleArchivePanel() {
   }, []);
 
   if (loading) return <CenteredLoader />;
-  if (error) return <ErrorCard message={error} />;
+  if (error) return <ErrorRow message={error} />;
 
   const solved = rows.filter((r) => r.solved);
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-md bg-rose-500/5 border border-rose-500/20 p-3">
-          <p className="text-xl font-black text-rose-500">{rows.length}</p>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Challenges</p>
-        </div>
-        <div className="rounded-md bg-emerald-500/5 border border-emerald-500/20 p-3">
-          <p className="text-xl font-black text-emerald-500">{solved.length}</p>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Solved</p>
-        </div>
-        <div className="rounded-md bg-slate-500/5 border border-slate-500/20 p-3">
-          <p className="text-xl font-black text-slate-500">
-            {rows.length ? Math.round((solved.length / rows.length) * 100) : 0}%
-          </p>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Solve rate</p>
-        </div>
-      </div>
+    <div>
+      <dl className="grid grid-cols-3 gap-6">
+        {[
+          { v: String(rows.length), l: 'Challenges' },
+          { v: String(solved.length), l: 'Solved' },
+          { v: `${rows.length ? Math.round((solved.length / rows.length) * 100) : 0}%`, l: 'Solve rate' },
+        ].map((s) => (
+          <div key={s.l} className="border-t-2 border-slate-900 pt-2.5 dark:border-slate-100">
+            <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              {s.l}
+            </dt>
+            <dd className="mt-1 font-display text-[26px] tabular-nums leading-none text-slate-900 dark:text-white">
+              {s.v}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       {rows.length === 0 && (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-slate-400">
-            No IMPOSSIBLE challenges yet. Floors 1000+ create them permanently.
-          </CardContent>
-        </Card>
+        <p className="mt-6 border-t border-slate-200 py-8 text-center text-[13px] text-slate-500 dark:border-slate-800">
+          No IMPOSSIBLE challenges yet. Floors 1000+ create them permanently.
+        </p>
       )}
 
-      {rows.map((r, i) => (
-        <Card key={r.id} className={cn(r.solved && 'border-emerald-200 dark:border-emerald-900')}>
-          <CardContent className="p-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-rose-500/10 text-rose-500 font-black text-sm">
-              {i + 1}
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{r.title}</p>
-              <p className="text-[11px] text-slate-400">
-                {r.tower_name} · Floor {r.floor} · {formatDate(r.created_at)}
-              </p>
-            </div>
-            {r.solved ? (
-              <div className="text-right shrink-0">
-                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px]">
-                  SOLVED
-                </Badge>
-                <p className="text-[10px] text-slate-400 mt-1">
-                  {r.first_solver_name}
-                  {r.solver_faculty_name ? ` (${r.solver_faculty_name})` : ''}
+      {rows.length > 0 && (
+        <ol className="mt-6">
+          {rows.map((r, i) => (
+            <li
+              key={r.id}
+              className="flex items-baseline gap-3 border-t border-slate-200 py-3 last:border-b dark:border-slate-800"
+            >
+              <RankNumeral rank={i + 1} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-white">
+                  {r.title}
                 </p>
+                <p className="mt-0.5 truncate text-xs tabular-nums text-slate-500">
+                  {r.tower_name} · Floor {r.floor} · {formatDate(r.created_at)}
+                </p>
+                {r.solved && (
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                    Solved by {r.first_solver_name}
+                    {r.solver_faculty_name ? ` · ${r.solver_faculty_name}` : ''}
+                  </p>
+                )}
               </div>
-            ) : (
-              <Badge variant="secondary" className="text-[10px] shrink-0">
-                UNSOLVED
-              </Badge>
-            )}
-          </CardContent>
-        </Card>
-      ))}
+              <span
+                className={cn(
+                  'shrink-0 text-[10px] font-bold uppercase tracking-[0.12em]',
+                  r.solved
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-slate-400 dark:text-slate-500',
+                )}
+              >
+                {r.solved ? 'Solved' : 'Open'}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -374,13 +394,14 @@ function CenteredLoader() {
   );
 }
 
-function ErrorCard({ message }: { message: string }) {
+function ErrorRow({ message }: { message: string }) {
   return (
-    <Card>
-      <CardContent className="py-6 flex items-center justify-center gap-2 text-rose-500 text-sm">
-        <AlertCircle className="h-4 w-4" />
-        {message}
-      </CardContent>
-    </Card>
+    <div
+      className="flex items-center gap-2 border-t border-slate-200 py-6 text-[13px] text-red-700 dark:border-slate-800 dark:text-red-300"
+      role="alert"
+    >
+      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {message}
+    </div>
   );
 }

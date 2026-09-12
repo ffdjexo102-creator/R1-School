@@ -40,7 +40,7 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
   const otherAccounts = allAccounts.filter((a) => a.email.toLowerCase() !== user?.email.toLowerCase());
 
   return (
-    <header className="hidden md:flex h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20 px-6 items-center justify-between">
+    <header className="hidden md:flex h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-20 px-6 items-center justify-between">
       {/* Left Controls */}
       <div className="flex items-center gap-3">
         <Button

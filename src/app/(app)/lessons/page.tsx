@@ -5,20 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Search,
-  BookOpenCheck,
-  BookOpen,
-  ChevronRight,
+  ArrowRight,
+  ArrowUpRight,
   Loader2,
-  Clock,
-  GraduationCap,
   AlertCircle,
   Trash2,
-  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -29,6 +23,7 @@ import {
 import { AiLesson } from '@/lib/lessons/types';
 import type { R1Me } from '@/lib/r1/types';
 import { getSpecialization } from '@/lib/r1/education';
+import { R1Index, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
 
 const SUBJECT_OPTIONS = [
   'Any subject',
@@ -51,10 +46,17 @@ const LANG_OPTIONS = [
   { value: 'fr', label: 'Français (French)' },
 ];
 
-function LessonPreview({ lesson, onDeleted }: { lesson: AiLesson; onDeleted: () => void }) {
-  const [deleting, setDeleting] = useState(false);
+function lessonState(lesson: AiLesson): { label: string; ready: boolean } {
   const parts = Array.isArray(lesson.blueprint) ? lesson.blueprint : [];
-  const isPlanning = lesson.status === 'planning' || parts.length === 0;
+  if (lesson.status === 'planning' || parts.length === 0) {
+    return { label: 'Not planned yet', ready: false };
+  }
+  return { label: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ready: true };
+}
+
+function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: number; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const state = lessonState(lesson);
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -70,60 +72,47 @@ function LessonPreview({ lesson, onDeleted }: { lesson: AiLesson; onDeleted: () 
   };
 
   return (
-    <Link href={`/lessons/${lesson.id}`} className="block group">
-      <Card className="p-5 h-full flex flex-col gap-3.5 rounded-xl border-slate-200/70 dark:border-slate-800 hover:shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-        <div className="flex items-start justify-between gap-3">
-          <div className="h-8 w-8 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 flex items-center justify-center shrink-0 text-[11px] font-bold">
-            {lesson.subject.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-medium text-slate-500">{lesson.stage} · Level {lesson.level}</span>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="h-7 w-7 rounded-md flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-              title="Delete lesson"
-              aria-label="Delete lesson"
-            >
-              {deleting ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Trash2 className="h-3 w-3" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="min-w-0 space-y-1">
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-[15px] leading-tight line-clamp-2 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+    <li className="border-t border-slate-200 last:border-b dark:border-slate-800">
+      <div className="group flex items-center gap-4 py-4">
+        <R1Index n={index + 1} />
+        <Link
+          href={`/lessons/${lesson.id}`}
+          className="min-w-0 flex-1"
+          aria-label={`${lesson.title} — ${state.label}`}
+        >
+          <span className="block truncate text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
             {lesson.title}
-          </h3>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{lesson.subject}</p>
-        </div>
-
-        <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-            {isPlanning ? (
-              <>
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Not planned yet
-              </>
-            ) : (
-              <>
-                <BookOpen className="h-3 w-3 text-slate-400" /> {parts.length} parts
-              </>
-            )}
           </span>
-          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {new Date(lesson.created_at).toLocaleDateString([], {
-              month: 'short',
-              day: 'numeric',
-            })}
+          <span className="mt-0.5 block truncate text-xs text-slate-500">
+            {lesson.subject} · {lesson.stage} · Level {lesson.level} · {state.label}
+            {' · '}
+            {new Date(lesson.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
           </span>
-        </div>
-      </Card>
-    </Link>
+        </Link>
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-red-500 disabled:opacity-50"
+          title="Delete lesson"
+          aria-label={`Delete ${lesson.title}`}
+        >
+          {deleting ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="h-3.5 w-3.5" />
+          )}
+        </button>
+        <Link
+          href={`/lessons/${lesson.id}`}
+          className="hidden shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 sm:block"
+          aria-hidden="true"
+          tabIndex={-1}
+        >
+          <ArrowUpRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </li>
   );
 }
 
@@ -182,13 +171,6 @@ export default function LessonsPage() {
               specialization: wData.welcome.specialization ?? null,
               academicYear: wData.welcome.academicYear ?? null,
             });
-            // Auto-suggest subject from specialization if user hasn't picked one
-            if (wData.welcome.specialization && subject === 'Any subject') {
-              const specName = getSpecialization(wData.welcome.specialization)?.name;
-              if (specName && SUBJECT_OPTIONS.includes(specName)) {
-                // keep 'Any subject' to avoid surprise, but hint via placeholder
-              }
-            }
           }
         }
       } catch {}
@@ -248,66 +230,59 @@ export default function LessonsPage() {
     }
   };
 
-  return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Hero / Course Generator — premium editorial, single clear action */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <div className="h-[3px] w-full bg-slate-900 dark:bg-slate-100" />
-        <div className="p-7 sm:p-8 lg:p-9">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-900 shrink-0">
-            <BookOpenCheck className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-            R1 Course Generator
-          </span>
-          {welcomeInfo?.specialization && (
-            <Badge variant="secondary" className="ml-auto text-[10px] hidden sm:inline-flex font-medium rounded-full">
-              {getSpecialization(welcomeInfo.specialization)?.name ?? welcomeInfo.specialization}
-              {welcomeInfo.educationLevel ? ` • ${welcomeInfo.educationLevel}` : ''}
-            </Badge>
-          )}
-        </div>
-        <h1 className="text-[22px] sm:text-[26px] font-bold text-slate-900 dark:text-slate-100 tracking-[-0.02em] leading-[1.15] mb-3 max-w-[22ch]">
-          Create a structured course — <span className="font-normal text-slate-400 dark:text-slate-400">tailored to you</span>
-        </h1>
-        <p className="text-[13px] leading-[1.6] text-slate-500 dark:text-slate-400 mb-7 max-w-[58ch]">
-          Enter a topic or learning objective. R1 builds a coherent digital textbook — sections, examples, tables and practice — shaped by your education level and stage.
-        </p>
+  const specName = welcomeInfo?.specialization
+    ? (getSpecialization(welcomeInfo.specialization)?.name ?? welcomeInfo.specialization)
+    : null;
 
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center">
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+  return (
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Study library"
+        title="Lessons"
+        lede="A structured course on any topic — planned to your education level, stage and language. Enter a topic below; R1 writes it as a textbook you can read part by part."
+        meta={
+          specName
+            ? `${specName}${welcomeInfo?.educationLevel ? ` · ${welcomeInfo.educationLevel}` : ''} · ${stage} · Level ${level}`
+            : `${stage} · Level ${level}`
+        }
+      />
+
+      {/* ── New lesson — the single primary action, flat register entry ── */}
+      <R1Section label="New lesson">
+        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <Input
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 placeholder="What do you want to learn — e.g. “Complex Numbers”"
-                className="pl-10 h-[46px] sm:h-12 bg-white dark:bg-slate-900 text-[13.5px] font-[450] placeholder:text-slate-400 placeholder:font-normal border-slate-200 dark:border-slate-700 shadow-sm focus-visible:ring-2 focus-visible:ring-slate-900/10 focus-visible:border-slate-300 dark:focus-visible:ring-white/10 dark:focus-visible:border-slate-600 transition-[border-color,box-shadow]"
+                aria-label="Lesson topic"
+                className="h-12 bg-white pl-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
               />
             </div>
             <Button
               onClick={handleSearch}
               disabled={!topic.trim() || creating}
-              className="h-11 sm:h-12 px-6 font-semibold text-[13px] gap-2 shadow-sm shrink-0 w-full sm:w-auto justify-center disabled:bg-slate-100 disabled:text-slate-400 disabled:border disabled:border-slate-200 disabled:shadow-none disabled:opacity-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 dark:disabled:border-slate-700"
+              className="h-11 shrink-0 justify-center px-6 text-[13px] font-semibold sm:h-12 sm:w-auto"
             >
               {creating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <BookOpenCheck className="h-3.5 w-3.5" />
-              )}
-              {creating ? 'Creating…' : 'Create course'}
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : null}
+              {creating ? 'Creating…' : 'Create lesson'}
             </Button>
           </div>
 
-          {/* Academic context — compact editorial control group */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500 shrink-0">Context</span>
+          {/* Academic context — quiet control row on a hairline */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Context
+            </span>
             <div className="flex flex-wrap items-center gap-1.5">
               <Select
                 size="sm"
-                className="min-w-[128px] sm:min-w-[136px]"
+                className="min-w-[128px]"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 aria-label="Subject"
@@ -318,7 +293,7 @@ export default function LessonsPage() {
               </Select>
               <Select
                 size="sm"
-                className="min-w-[104px] sm:min-w-[112px]"
+                className="min-w-[104px]"
                 value={stage}
                 onChange={(e) => setStage(e.target.value)}
                 aria-label="Stage"
@@ -329,7 +304,7 @@ export default function LessonsPage() {
               </Select>
               <Select
                 size="sm"
-                className="min-w-[124px] sm:min-w-[132px]"
+                className="min-w-[124px]"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 aria-label="Language"
@@ -341,118 +316,89 @@ export default function LessonsPage() {
                 ))}
               </Select>
             </div>
-            <span className="hidden sm:inline-flex ml-auto items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
               {r1MatchesSubject && r1Snapshot ? (
-                <span className="inline-flex items-center gap-1.5 text-primary dark:text-blue-400 font-semibold">
-                  <BookOpenCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  R1 placement: {r1Snapshot.domain.name} — Stage {r1Snapshot.placement.stage_number}
-                  <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
-                  Level {r1Snapshot.placement.level_number}
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  R1 placement: {r1Snapshot.domain.name} — Stage {r1Snapshot.placement.stage_number} · Level {r1Snapshot.placement.level_number}
                 </span>
               ) : (
-                <>
-                  Level {level}
-                  <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
-                  {stage}
-                </>
-              )}
-            </span>
-            <span className="inline-flex sm:hidden w-full items-center gap-1.5 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400 pt-1">
-              {r1MatchesSubject && r1Snapshot ? (
-                <span className="inline-flex items-center gap-1.5 text-primary dark:text-blue-400 font-semibold">
-                  <BookOpenCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  R1 placement: {r1Snapshot.domain.name} — Stage {r1Snapshot.placement.stage_number} • Level {r1Snapshot.placement.level_number}
-                </span>
-              ) : (
-                <>
-                  Level {level} <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" /> {stage}
-                </>
+                <>Level {level} · {stage}</>
               )}
             </span>
           </div>
-        </div>
 
-        {createError && (
-          <div className="mt-5 rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3">
-            <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p className="text-xs font-semibold text-red-600 dark:text-red-400">Lesson creation failed</p>
-              <p className="text-[11px] text-red-500/80 mt-0.5">{createError}</p>
+          {createError && (
+            <div className="mt-4 flex items-start gap-2 border-t border-slate-200 pt-4 text-[13px] text-red-700 dark:border-slate-800 dark:text-red-300" role="alert">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p className="flex-1">{createError}</p>
+              <button onClick={handleSearch} className="shrink-0 text-xs font-semibold underline underline-offset-4 hover:no-underline">
+                Retry
+              </button>
             </div>
-            <Button size="sm" variant="outline" className="text-[11px]" onClick={handleSearch}>
-              Retry
-            </Button>
-          </div>
-        )}
+          )}
 
-        {result && (
-          <div className="mt-5 rounded-md border border-primary/20 bg-primary/5 dark:bg-primary/10 p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="h-11 w-11 rounded-md bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
+          {result && (
+            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="flex items-center gap-4">
+                <R1Index n={myLessons.length + 1} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
                     {result.title}
-                  </h3>
-                  <Badge className="text-[10px]">{result.subject}</Badge>
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {result.subject} · {result.stage} · Level {result.level} — planned when you open it.
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  {result.stage} • Level {result.level} • R1 University will plan this lesson and start
-                  writing Part 1 when you open it.
-                </p>
+                <Button
+                  onClick={() => router.push(`/lessons/${result.id}`)}
+                  size="sm"
+                  className="shrink-0 gap-1.5 text-xs"
+                >
+                  Open <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
               </div>
-              <Button
-                onClick={() => router.push(`/lessons/${result.id}`)}
-                className="gap-1.5 font-semibold text-xs shrink-0"
-              >
-                Open Lesson <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
             </div>
-          </div>
-        )}
+          )}
         </div>
-      </div>
+      </R1Section>
 
-      {/* My lessons */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <GraduationCap className="h-4 w-4 text-primary" /> My Lessons
-          </h2>
-          <span className="text-[11px] text-slate-400">{myLessons.length} lesson(s)</span>
-        </div>
-
+      {/* ── My lessons — register ledger, not a card grid ── */}
+      <R1Section
+        label="My lessons"
+        hint={loadingLessons ? undefined : `${myLessons.length} lesson${myLessons.length === 1 ? '' : 's'}`}
+      >
         {loadingLessons ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <ol className="mt-1" aria-live="polite" aria-label="Loading lessons">
             {[0, 1, 2].map((i) => (
-              <Card key={i} className="p-4 h-32 animate-pulse">
-                <div className="h-9 w-9 rounded-md bg-slate-100 dark:bg-slate-800" />
-                <div className="h-3.5 w-3/4 bg-slate-100 dark:bg-slate-800 rounded mt-3" />
-                <div className="h-2.5 w-1/2 bg-slate-100 dark:bg-slate-800 rounded mt-2" />
-              </Card>
+              <li key={i} className="flex items-center gap-4 border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                <span className="h-3 w-7 bg-slate-100 dark:bg-slate-800" aria-hidden="true" />
+                <span className="flex-1 space-y-2" aria-hidden="true">
+                  <span className="block h-3.5 w-2/3 bg-slate-100 dark:bg-slate-800" />
+                  <span className="block h-2.5 w-1/3 bg-slate-100 dark:bg-slate-800" />
+                </span>
+              </li>
             ))}
-          </div>
+          </ol>
         ) : myLessons.length === 0 ? (
-          <div className="rounded-md border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center">
-            <FileText className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-            <p className="text-xs text-slate-400">
-              No lessons yet. Search a topic above and R1 University will write your first lesson.
+          <div className="border-t border-slate-200 py-8 dark:border-slate-800">
+            <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">No lessons yet.</p>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+              Search a topic above and R1 will write your first lesson, set to your stage and level.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {myLessons.map((lesson) => (
-              <LessonPreview
-                key={lesson.id}
-                lesson={lesson}
-                onDeleted={refreshLessons}
-              />
+          <ol className="mt-1">
+            {myLessons.map((lesson, i) => (
+              <LessonRow key={lesson.id} lesson={lesson} index={i} onDeleted={refreshLessons} />
             ))}
-          </div>
+          </ol>
         )}
-      </div>
+        {myLessons.length > 0 && (
+          <R1Note className="mt-3">
+            Lessons are planned once and written part by part — opening a lesson resumes where you left off.
+          </R1Note>
+        )}
+      </R1Section>
     </div>
   );
 }

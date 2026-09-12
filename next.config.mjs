@@ -25,18 +25,14 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co https://phet.colorado.edu https://phet-direct.colorado.edu",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  // Workers: Theia (Monaco) uses blob: workers for language services. Outer page
-  // allows them; the iframe's own CSP is served by Theia. Without this, the
-  // proxied Theia iframe would be blocked from spawning workers in some browsers.
+  // Workers: RStudio code views use blob: workers for syntax highlighting.
+  // Keep blob: allowed so editor workers are not blocked in some browsers.
   "worker-src 'self' blob:",
-  // Supabase REST + Realtime, Firebase storage. R1 Studio Theia is served
-  // same-origin via /api/studio/theia-proxy (HTTP) and /api/studio/theia-proxy/terminal (WS)
-  // — no direct browser access to the internal Theia port is required.
-  // R1 Studio workbench dev assets (Monaco, xterm) are served from cdn.jsdelivr.net via the same-origin proxy.
+  // Supabase REST + Realtime, Firebase storage.
   "connect-src 'self' https://cdn.jsdelivr.net https://pdioqpxvgiotuhkvbchj.supabase.co wss://pdioqpxvgiotuhkvbchj.supabase.co https://firebasestorage.googleapis.com https://phet.colorado.edu https://phet-direct.colorado.edu",
   // PhET simulations: primary HTML5 are same-origin under /phet/sims/,
   // prototype/cheerpj simulations are served from phet.colorado.edu (and phet-direct).
-  // R1 Studio (Theia) is same-origin via proxy. Allow all trusted PhET origins.
+  // RStudio is rendered natively same-origin. Allow all trusted PhET origins.
   "frame-src 'self' https://phet.colorado.edu https://phet-direct.colorado.edu",
   "object-src 'none'",
   "base-uri 'self'",
@@ -105,8 +101,19 @@ const nextConfig = {
     ],
   },
   // P2 F-13: /progress is the product name, /gamification is the file route (keep canonical, add alias)
+  // Retired products redirect to their replacement: /studio → /ai-tutor (Work Mode).
   async redirects() {
     return [
+      {
+        source: '/studio',
+        destination: '/ai-tutor?mode=work',
+        permanent: false,
+      },
+      {
+        source: '/studio/:path*',
+        destination: '/ai-tutor?mode=work',
+        permanent: false,
+      },
       {
         source: '/progress',
         destination: '/gamification',

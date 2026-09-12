@@ -9,7 +9,6 @@ import { stageCompletionXp, towerStageLevel } from '@/lib/tower/xp';
 import { FacultyCrest } from '@/components/tower/FacultyCrest';
 import { FloorTrack } from '@/components/tower/FloorTrack';
 import { ExercisePanel } from '@/components/tower/ExercisePanel';
-import { towerAssetForSlug } from '@/lib/tower/assets';
 import {
   FacultyWarPanel,
   ImpossibleArchivePanel,
@@ -94,100 +93,64 @@ export default function TowerDetailPage({ params }: { params: { slug: string } }
       )
     : 0;
 
-  const towerAsset = towerAssetForSlug(tower.slug);
-
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* ── Faculty header — editorial, with asset as restrained identity ── */}
-      <header className="relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          {towerAsset ? (
-            <img
-              src={towerAsset}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="absolute right-0 top-0 h-full w-[340px] object-cover object-top opacity-[0.07] dark:opacity-[0.09] hidden lg:block"
-            />
-          ) : null}
-          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-transparent dark:from-slate-900 dark:via-slate-900/80 lg:from-white lg:via-white/90" />
-        </div>
-        <div className="h-[3px] relative" style={{ backgroundColor: tower.color }} />
-        <div className="relative p-5 sm:p-7 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4 min-w-0 flex-1">
-            <span className="rounded-xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-black/5 p-1 hidden sm:block">
-              <FacultyCrest name={tower.icon} color={tower.color} size="lg" className="mt-0" />
-            </span>
-            <span className="sm:hidden rounded-lg bg-white dark:bg-slate-900 shadow-sm ring-1 ring-black/5 p-1">
-              <FacultyCrest name={tower.icon} color={tower.color} size="md" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500 flex items-center gap-2">
-                <span className="h-px w-6 bg-slate-300 dark:bg-slate-600 hidden sm:inline-block" aria-hidden />
-                Faculty Tower
-              </p>
-              <div className="flex items-center gap-2 mt-1">
-                <h1 className="text-[26px] sm:text-[28px] font-black tracking-[-0.02em] text-slate-900 dark:text-white leading-none">
-                  {tower.name}
-                </h1>
-                <span
-                  className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-800"
-                  title="Curriculum is currently under development."
-                >
-                  Beta
-                </span>
-              </div>
-              <p className="text-[13px] leading-relaxed text-slate-500 dark:text-slate-400 mt-2 max-w-xl">
-                {tower.description}
-              </p>
-              {progress?.faculty_name && (
-                <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1 text-[11px] font-semibold">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tower.color }} aria-hidden />
-                  <span className="text-slate-500 dark:text-slate-400">Sworn faculty</span>
-                  <span style={{ color: tower.color }}>{progress.faculty_name}</span>
-                </p>
-              )}
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      {/* ── Faculty header — register entry, flat with hairline hierarchy ── */}
+      <header>
+        <div className="flex items-start gap-4">
+          <span className="hidden sm:block">
+            <FacultyCrest name={tower.icon} color={tower.color} size="lg" />
+          </span>
+          <span className="sm:hidden">
+            <FacultyCrest name={tower.icon} color={tower.color} size="md" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="r1-kicker text-slate-400 dark:text-slate-500">Faculty tower · In development</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="r1-display text-[30px] leading-none text-slate-900 dark:text-white">
+                {tower.name}
+              </h1>
             </div>
+            <p className="mt-3 max-w-xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+              {tower.description}
+            </p>
+            {progress?.faculty_name && (
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Sworn faculty · <span className="font-semibold" style={{ color: tower.color }}>{progress.faculty_name}</span>
+              </p>
+            )}
           </div>
-
-          {/* Standing ledger — more hierarchical */}
-          <div className="grid grid-cols-3 gap-3 lg:w-[380px] shrink-0 relative">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-3 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Highest</p>
-              <p className="text-[22px] font-black tracking-[-0.02em] text-slate-900 dark:text-white tabular-nums leading-none mt-1">
-                {highest}
-              </p>
-              <p className="text-[10px] font-medium text-slate-400 mt-0.5">Floor</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-3 text-center shadow-sm">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Position</p>
-              <p className="text-[18px] font-black tracking-[-0.02em] tabular-nums leading-none mt-1" style={{ color: tower.color }}>
-                {sl ? `S${sl.stage}·L${sl.level}` : '—'}
-              </p>
-              <p className="text-[10px] font-medium text-slate-400 mt-0.5">Stage · Level</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-3 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">XP</p>
-              <p className="text-[15px] font-black tracking-tight text-slate-900 dark:text-white tabular-nums leading-none mt-1.5">
-                {(progress?.tower_xp ?? 0).toLocaleString()}
-              </p>
-              <p className="text-[10px] font-medium text-slate-400 mt-0.5">Tower</p>
-            </div>
-            {/* Stage completion meter */}
-            <div className="col-span-3 rounded-lg border border-slate-200/60 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5">
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 mb-1.5">
-                <span>Stage {sl?.stage ?? 1} progress</span>
-                <span className="tabular-nums normal-case font-semibold" style={{ color: tower.color }}>
-                  {stagePct}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{ width: `${stagePct}%`, backgroundColor: tower.color }}
-                />
-              </div>
-            </div>
+        </div>
+        <div className="mt-4 space-y-[3px]" aria-hidden="true">
+          <div className="r1-rule" />
+          <div className="r1-rule-sub" />
+        </div>
+        {/* Standing ledger — plain figures on hairlines */}
+        <dl className="mt-4 grid grid-cols-3 gap-6 sm:max-w-xl">
+          <div className="border-t-2 border-slate-900 pt-2.5 dark:border-slate-100">
+            <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Highest floor</dt>
+            <dd className="mt-1 font-display text-[26px] tabular-nums leading-none text-slate-900 dark:text-white">{highest}</dd>
+          </div>
+          <div className="border-t-2 pt-2.5" style={{ borderColor: tower.color }}>
+            <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Position</dt>
+            <dd className="mt-1 font-display text-[26px] tabular-nums leading-none" style={{ color: tower.color }}>
+              {sl ? `S${sl.stage}·L${sl.level}` : '—'}
+            </dd>
+          </div>
+          <div className="border-t border-slate-200 pt-2.5 dark:border-slate-800">
+            <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Tower XP</dt>
+            <dd className="mt-1 font-display text-[26px] tabular-nums leading-none text-slate-900 dark:text-white">
+              {(progress?.tower_xp ?? 0).toLocaleString()}
+            </dd>
+          </div>
+        </dl>
+        <div className="mt-4 sm:max-w-xl">
+          <div className="flex items-baseline justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span>Stage {sl?.stage ?? 1} progress</span>
+            <span className="tabular-nums">{stagePct}%</span>
+          </div>
+          <div className="r1-meter mt-1.5" role="progressbar" aria-valuenow={stagePct} aria-valuemin={0} aria-valuemax={100} aria-label={`Stage ${sl?.stage ?? 1} progress`}>
+            <span style={{ width: `${stagePct}%`, backgroundColor: tower.color }} />
           </div>
         </div>
       </header>

@@ -1,0 +1,345 @@
+// ─── R1 Presentation Agent: op → command translation (M3) ───────────────────
+// Resolves batch refs, enforces capability gates per target kind, and maps
+// every agent op onto exactly one M1/M2 command. Unknown/unsupported usage
+// throws — the pipeline aborts the whole transaction on any failure.
+
+import type { Command } from '../commands';
+import type { Capability } from '../registry';
+import { getComponentDef } from '../registry';
+import { R1_THEMES } from '../themes';
+import type { Presentation } from '../schema';
+import { newId } from '../schema';
+import type { AgentOp } from './ops-schema';
+import { assertNoDangerousMarkup } from './ops-schema';
+
+export interface RefScope {
+  slides: Map<string, string>;
+  elements: Map<string, string>;
+}
+
+export function createRefScope(): RefScope {
+  return { slides: new Map(), elements: new Map() };
+}
+
+function capsOf(kind: string): Set<Capability> {
+  return new Set(getComponentDef(kind as Parameters<typeof getComponentDef>[0]).capabilities);
+}
+
+function requireCaps(kind: string, elementId: string, needed: Capability[], what: string): void {
+  const caps = capsOf(kind);
+  for (const c of needed) {
+    if (!caps.has(c)) {
+      throw new Error(`Op ${what} needs capability '${c}' — ${kind} (${elementId}) lacks it`);
+    }
+  }
+}
+
+function findElement(doc: Presentation, slideId: string, elementId: string) {
+  const slide = doc.slides.find((s) => s.id === slideId);
+  if (!slide) throw new Error(`Unknown slide ${slideId}`);
+  const el = slide.elements.find((e) => e.id === elementId);
+  if (!el) throw new Error(`Unknown element ${elementId} on slide ${slideId}`);
+  return el;
+}
+
+/**
+ * Locate an element by ref-or-id. With an explicit slide the scope is that
+ * slide; otherwise every slide is searched (element ids are globally unique
+ * and stable, so this is unambiguous). Returns the owning slide id + real id.
+ */
+function locateElement(
+  doc: Presentation,
+  scope: RefScope,
+  rawId: string,
+  explicitSlideId: string | null,
+  defaultSlideId: string,
+): { slideId: string; id: string } {
+  const id = resolveElement(scope, rawId);
+  if (explicitSlideId) {
+    findElement(doc, explicitSlideId, id);
+    return { slideId: explicitSlideId, id };
+  }
+  for (const s of doc.slides) {
+    if (s.elements.some((e) => e.id === id)) return { slideId: s.id, id };
+  }
+  // Fall back to the default slide for a precise error.
+  findElement(doc, defaultSlideId, id);
+  return { slideId: defaultSlideId, id };
+}
+
+/** Explicit slide for an op: slideId/slideRef, else null (global search). */
+function opSlide(op: { slideId?: string; slideRef?: string }, scope: RefScope): string | null {
+  if (op.slideRef) return resolveSlide(scope, op.slideRef);
+  if (op.slideId) return resolveSlide(scope, op.slideId);
+  return null;
+}
+
+function locateOne(
+  doc: Presentation,
+  scope: RefScope,
+  rawId: string,
+  opScope: { slideId?: string; slideRef?: string },
+  defaultSlideId: string,
+): { slideId: string; id: string } {
+  return locateElement(doc, scope, rawId, opSlide(opScope, scope), defaultSlideId);
+}
+
+/** Multi-element ops must share one slide (commands are single-slide). */
+function locateAll(
+  doc: Presentation,
+  scope: RefScope,
+  rawIds: string[],
+  opScope: { slideId?: string; slideRef?: string },
+  defaultSlideId: string,
+  what: string,
+): { slideId: string; ids: string[] } {
+  const explicit = opSlide(opScope, scope);
+  if (explicit) return { slideId: explicit, ids: requireElements(doc, explicit, rawIds.map((r) => resolveElement(scope, r)), what) };
+  const first = locateElement(doc, scope, rawIds[0], null, defaultSlideId);
+  const ids = [first.id];
+  for (const r of rawIds.slice(1)) {
+    const id = resolveElement(scope, r);
+    try {
+      findElement(doc, first.slideId, id);
+    } catch {
+      throw new Error(`Op ${what}: elements span multiple slides — scope them per slide`);
+    }
+    ids.push(id);
+  }
+  return { slideId: first.slideId, ids };
+}
+
+/** Resolve an element ref-or-id to a real id (refs from this batch first). */
+function resolveElement(scope: RefScope, raw: string): string {
+  return scope.elements.get(raw) ?? raw;
+}
+
+/** Every referenced element must exist on the target slide — no silent no-ops. */
+function requireElements(doc: Presentation, slideId: string, ids: string[], what: string): string[] {
+  for (const id of ids) findElement(doc, slideId, id);
+  void what;
+  return ids;
+}
+
+function resolveSlide(scope: RefScope, raw: string): string {
+  return scope.slides.get(raw) ?? raw;
+}
+
+function appearanceNeeds(appearance: Record<string, unknown>): Capability[] {
+  const out: Capability[] = [];
+  if (appearance.fill !== undefined) out.push('fill');
+  if (appearance.stroke !== undefined || appearance.strokeWidth !== undefined) out.push('stroke');
+  if (appearance.radius !== undefined || appearance.opacity !== undefined) out.push('color');
+  return [...new Set(out)];
+}
+
+/**
+ * Translate one agent op to one command, mutating the ref scope for creates.
+ * `defaultSlideId` scopes ops that omit slideId (current slide).
+ */
+export function translateOp(
+  doc: Presentation,
+  op: AgentOp,
+  scope: RefScope,
+  defaultSlideId: string,
+): Command {
+  switch (op.op) {
+    case 'create_slide': {
+      // NOTE: the real slide id is generated by applyCommand; the pipeline
+      // registers op.ref by diffing AFTER apply. Pre-registering here would
+      // bind a fake id, so only guard duplicates.
+      if (op.ref && scope.slides.has(op.ref)) throw new Error(`Duplicate slide ref ${op.ref}`);
+      return { type: 'create_slide', label: 'AI: create slide', payload: { ...(op.name ? { name: op.name } : {}), ...(op.afterSlideId ? { afterSlideId: resolveSlide(scope, op.afterSlideId) } : {}) } };
+    }
+    case 'duplicate_slide':
+      return { type: 'duplicate_slide', label: 'AI: duplicate slide', payload: { slideId: resolveSlide(scope, op.slideId) } };
+    case 'delete_slide':
+      return { type: 'delete_slide', label: 'AI: delete slide', payload: { slideId: resolveSlide(scope, op.slideId) } };
+    case 'reorder_slide':
+      return { type: 'reorder_slide', label: 'AI: reorder slide', payload: { slideId: resolveSlide(scope, op.slideId), toIndex: op.toIndex } };
+    case 'rename_slide':
+      return { type: 'rename_slide', label: 'AI: rename slide', payload: { slideId: resolveSlide(scope, op.slideId), name: op.name } };
+    case 'set_slide_background':
+      return { type: 'set_slide_background', label: 'AI: slide background', payload: { slideId: resolveSlide(scope, op.slideId), fill: op.fill } };
+    case 'set_slide_notes':
+      return { type: 'set_slide_notes', label: 'AI: slide notes', payload: { slideId: resolveSlide(scope, op.slideId), notes: op.notes } };
+    case 'toggle_slide_hidden':
+      return { type: 'toggle_slide_hidden', label: 'AI: slide visibility', payload: { slideId: resolveSlide(scope, op.slideId), hidden: op.hidden } };
+    case 'set_slide_transition':
+      return { type: 'set_slide_transition', label: 'AI: slide transition', payload: { slideId: resolveSlide(scope, op.slideId), transition: op.transition, ...(op.duration !== undefined ? { duration: op.duration } : {}) } };
+    case 'add_element': {
+      const requestedSlide = op.slideRef ? resolveSlide(scope, op.slideRef) : op.slideId ? resolveSlide(scope, op.slideId) : defaultSlideId;
+      const slide = doc.slides.find((s) => s.id === requestedSlide);
+      if (!slide) throw new Error(`Unknown slide ${requestedSlide}`);
+      assertNoDangerousMarkup(op.props ?? {}, `add_element.${op.kind}`);
+      const id = newId('el');
+      if (op.ref) {
+        if (scope.elements.has(op.ref)) throw new Error(`Duplicate element ref ${op.ref}`);
+        scope.elements.set(op.ref, id);
+      }
+      // Merge partial image-slot payloads over safe defaults (status/fit/focal).
+      const baseProps = { ...(op.props ?? {}) } as Record<string, unknown>;
+      if (op.kind === 'image-slot') {
+        baseProps.imageSlot = {
+          status: 'missing', fit: 'fill', focalX: 0.5, focalY: 0.5, aspect: '16:9',
+          ...((op.props as { imageSlot?: Record<string, unknown> } | undefined)?.imageSlot ?? {}),
+        };
+      }
+      return {
+        type: 'add_element', label: `AI: add ${op.kind}`,
+        payload: {
+          slideId: requestedSlide, kind: op.kind,
+          ...(op.x !== undefined ? { x: op.x } : {}),
+          ...(op.y !== undefined ? { y: op.y } : {}),
+          ...(op.w !== undefined ? { w: op.w } : {}),
+          ...(op.h !== undefined ? { h: op.h } : {}),
+          props: { ...baseProps, id },
+        },
+      };
+    }
+    case 'duplicate_element': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'duplicate_element');
+      return { type: 'duplicate_element', label: 'AI: duplicate', payload: { slideId, elementIds: ids } };
+    }
+    case 'remove_element': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'remove_element');
+      return { type: 'remove_element', label: 'AI: delete', payload: { slideId, elementIds: ids } };
+    }
+    case 'move_element': {
+      const keys = Object.keys(op.moves);
+      const { slideId } = locateAll(doc, scope, keys, op, defaultSlideId, 'move_element');
+      const moves: Record<string, { x: number; y: number }> = {};
+      for (const [k, v] of Object.entries(op.moves)) moves[resolveElement(scope, k)] = v;
+      for (const id of Object.keys(moves)) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, ['move'], 'move_element');
+      }
+      return { type: 'move_element', label: 'AI: move', payload: { slideId, moves } };
+    }
+    case 'resize_element': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['resize'], 'resize_element');
+      return { type: 'resize_element', label: 'AI: resize', payload: { slideId, elementId: id, w: op.w, h: op.h, ...(op.x !== undefined ? { x: op.x } : {}), ...(op.y !== undefined ? { y: op.y } : {}) } };
+    }
+    case 'rotate_element': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['rotate'], 'rotate_element');
+      return { type: 'rotate_element', label: 'AI: rotate', payload: { slideId, elementId: id, rotation: op.rotation } };
+    }
+    case 'update_text': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['typography'], 'update_text');
+      assertNoDangerousMarkup(op.text, 'update_text');
+      return { type: 'update_text', label: 'AI: edit text', payload: { slideId, elementId: id, text: op.text } };
+    }
+    case 'update_run': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['typography'], 'update_run');
+      assertNoDangerousMarkup(op.patch, 'update_run');
+      return { type: 'update_run', label: 'AI: format run', payload: { slideId, elementId: id, paragraph: op.paragraph, run: op.run, patch: op.patch } };
+    }
+    case 'update_appearance': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'update_appearance');
+      assertNoDangerousMarkup(op.appearance, 'update_appearance');
+      for (const id of ids) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, appearanceNeeds(op.appearance as Record<string, unknown>), 'update_appearance');
+      }
+      return { type: 'update_appearance', label: 'AI: restyle', payload: { slideId, elementIds: ids, appearance: op.appearance } };
+    }
+    case 'set_layer': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['layer'], 'set_layer');
+      return { type: 'set_layer', label: 'AI: reorder layer', payload: { slideId, elementId: id, op: op.layerOp } };
+    }
+    case 'set_lock': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'set_lock');
+      return { type: 'set_lock', label: 'AI: lock', payload: { slideId, elementIds: ids, locked: op.locked } };
+    }
+    case 'set_hidden': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'set_hidden');
+      return { type: 'set_hidden', label: 'AI: visibility', payload: { slideId, elementIds: ids, hidden: op.hidden } };
+    }
+    case 'update_slot': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      if (el.kind !== 'image-slot') throw new Error(`update_slot needs an image-slot — ${id} is ${el.kind}`);
+      assertNoDangerousMarkup({ subject: op.subject }, 'update_slot');
+      return { type: 'update_slot', label: 'AI: image slot', payload: { slideId, elementId: id, ...(op.subject ? { subject: op.subject } : {}), ...(op.aspect ? { aspect: op.aspect } : {}) } };
+    }
+    case 'set_crop': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['crop'], 'set_crop');
+      return { type: 'set_crop', label: 'AI: crop', payload: { slideId, elementId: id, crop: op.crop, ...(op.fit ? { fit: op.fit } : {}), ...(op.focalX !== undefined ? { focalX: op.focalX } : {}), ...(op.focalY !== undefined ? { focalY: op.focalY } : {}) } };
+    }
+    case 'group': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'group');
+      for (const id of ids) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, ['groupable'], 'group');
+      }
+      return { type: 'group', label: 'AI: group', payload: { slideId, elementIds: ids } };
+    }
+    case 'ungroup': {
+      const groupId = resolveElement(scope, op.groupId);
+      const explicit = opSlide(op, scope);
+      const slide = explicit
+        ? doc.slides.find((s) => s.id === explicit)
+        : doc.slides.find((s) => (s.groups ?? []).some((g) => g.id === groupId));
+      if (!slide || !slide.groups.some((g) => g.id === groupId)) throw new Error(`Unknown group ${groupId}`);
+      return { type: 'ungroup', label: 'AI: ungroup', payload: { slideId: slide.id, groupId } };
+    }
+    case 'align': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'align');
+      for (const id of ids) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, ['move'], 'align');
+      }
+      return { type: 'align', label: 'AI: align', payload: { slideId, elementIds: ids, op: op.alignOp } };
+    }
+    case 'distribute': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'distribute');
+      for (const id of ids) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, ['move'], 'distribute');
+      }
+      return { type: 'distribute', label: 'AI: distribute', payload: { slideId, elementIds: ids, orientation: op.orientation } };
+    }
+    case 'stack': {
+      const { slideId, ids } = locateAll(doc, scope, op.elementIds, op, defaultSlideId, 'stack');
+      for (const id of ids) {
+        const el = findElement(doc, slideId, id);
+        requireCaps(el.kind, id, ['move'], 'stack');
+      }
+      return { type: 'stack', label: 'AI: stack', payload: { slideId, elementIds: ids, direction: op.direction, ...(op.gap !== undefined ? { gap: op.gap } : {}), ...(op.align ? { align: op.align } : {}) } };
+    }
+    case 'update_data': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      const need: Capability[] =
+        op.field === 'tableData' ? ['table-data']
+        : op.field === 'chartData' ? ['chart-data']
+        : op.field === 'timelineData' ? ['timeline-data']
+        : ['diagram-data'];
+      requireCaps(el.kind, id, need, 'update_data');
+      assertNoDangerousMarkup(op.value, 'update_data');
+      return { type: 'update_data', label: 'AI: edit data', payload: { slideId, elementId: id, field: op.field, value: op.value } };
+    }
+    case 'apply_theme': {
+      if (!R1_THEMES.some((t) => t.name === op.theme)) throw new Error(`Unknown theme ${op.theme}`);
+      return { type: 'apply_theme', label: `AI: theme ${op.theme}`, payload: { theme: op.theme } };
+    }
+    case 'update_title': {
+      assertNoDangerousMarkup({ title: op.title }, 'update_title');
+      return { type: 'update_title', label: 'AI: rename', payload: { title: op.title } };
+    }
+    default:
+      throw new Error(`Unknown operation ${(op as { op: string }).op}`);
+  }
+}

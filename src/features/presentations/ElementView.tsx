@@ -1,0 +1,284 @@
+// ─── R1 Presentation Studio: canvas element renderer (M1) ────────────────────
+'use client';
+
+import React, { memo } from 'react';
+import type { PresentationElement, TextContent } from '@/lib/presentations/schema';
+import { textToPlain } from '@/lib/presentations/schema';
+import { renderChartSvg } from '@/lib/presentations/html-mapping';
+import { layoutFlowchart, layoutTimeline } from '@/lib/presentations/compose';
+
+function cssAppearance(el: PresentationElement): React.CSSProperties {
+  const a = el.appearance ?? {};
+  const out: React.CSSProperties = {};
+  if (a.fill) out.background = String(a.fill);
+  if (a.stroke && (a.strokeWidth ?? 0) > 0) out.border = `${a.strokeWidth}px solid ${String(a.stroke)}`;
+  if (a.radius) out.borderRadius = a.radius;
+  if (a.opacity !== undefined) out.opacity = a.opacity;
+  if (a.shadow?.enabled) {
+    out.boxShadow = `${a.shadow.offsetX ?? 0}px ${a.shadow.offsetY ?? 2}px ${a.shadow.blur ?? 8}px ${String(a.shadow.color ?? 'rgba(0,0,0,0.18)')}`;
+  }
+  return out;
+}
+
+export function TextView({ content, kind }: { content: TextContent; kind: string }) {
+  const align = content.alignment === 'start' ? 'left' : content.alignment === 'end' ? 'right' : content.alignment;
+  const style: React.CSSProperties = {
+    textAlign: align as React.CSSProperties['textAlign'],
+    lineHeight: content.lineHeight,
+    letterSpacing: content.letterSpacing,
+    width: '100%',
+    height: '100%',
+    overflow: content.overflow === 'hidden' ? 'hidden' : 'visible',
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word',
+  };
+  const paras = content.paragraphs.map((p, i) => (
+    <span key={i} style={{ display: 'block', marginBottom: p.spaceAfter ?? 0 }}>
+      {p.runs.map((r, j) => (
+        <span
+          key={j}
+          style={{
+            fontFamily: r.fontFamily,
+            fontSize: r.fontSize,
+            fontWeight: r.weight === 'bold' ? 700 : 400,
+            fontStyle: r.italic ? 'italic' : 'normal',
+            textDecoration: r.underline ? 'underline' : 'none',
+            color: r.color,
+          }}
+        >
+          {r.text}
+        </span>
+      ))}
+      {p.runs.every((r) => r.text === '') ? '\u00a0' : null}
+    </span>
+  ));
+  if (kind === 'heading') return <h1 style={style}>{paras}</h1>;
+  if (kind === 'subheading') return <h2 style={style}>{paras}</h2>;
+  if (kind === 'quote') return <blockquote style={style}>{paras}</blockquote>;
+  if (kind === 'list') {
+    return (
+      <ul style={{ ...style, paddingLeft: 24, margin: 0 }}>
+        {content.paragraphs.map((p, i) => (
+          <li key={i}>
+            {p.runs.map((r, j) => (
+              <span key={j} style={{ fontSize: r.fontSize, fontWeight: r.weight === 'bold' ? 700 : 400, color: r.color }}>{r.text}</span>
+            ))}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (kind === 'numbered-list') {
+    return (
+      <ol style={{ ...style, paddingLeft: 24, margin: 0 }}>
+        {content.paragraphs.map((p, i) => (
+          <li key={i}>
+            {p.runs.map((r, j) => (
+              <span key={j} style={{ fontSize: r.fontSize, fontWeight: r.weight === 'bold' ? 700 : 400, color: r.color }}>{r.text}</span>
+            ))}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return <div style={style}>{paras}</div>;
+}
+
+/**
+ * Non-destructive image renderer: the source URL is never rewritten.
+ * fit/fill + focal point + fractional crop window + zoom reproduce the edit.
+ */
+export function CroppedImage({ el, src, alt }: { el: PresentationElement; src: string; alt: string }) {
+  const fit = el.fit ?? el.imageSlot?.fit ?? 'fill';
+  const focalX = el.focalX ?? el.imageSlot?.focalX ?? 0.5;
+  const focalY = el.focalY ?? el.imageSlot?.focalY ?? 0.5;
+  const slotCrop = el.imageSlot?.crop;
+  const crop = el.crop ?? (slotCrop ? { ...slotCrop, zoom: 1 } : undefined);
+  const radius = el.appearance?.radius;
+  if (!crop) {
+    return (
+      <img
+        src={src} alt={alt} draggable={false}
+        style={{
+          width: '100%', height: '100%',
+          objectFit: fit === 'fit' ? 'contain' : 'cover',
+          objectPosition: `${focalX * 100}% ${focalY * 100}%`,
+          borderRadius: radius,
+        }}
+      />
+    );
+  }
+  // Fractional crop window + centered zoom, reproduced exactly with
+  // background sizing (browser-safe, no source rewrite).
+  const zoom = crop.zoom ?? 1;
+  const ew = Math.min(1, crop.w / zoom);
+  const eh = Math.min(1, crop.h / zoom);
+  const ecx = crop.x + (crop.w - ew) / 2;
+  const ecy = crop.y + (crop.h - eh) / 2;
+  const px = ew >= 1 ? 50 : (ecx / (1 - ew)) * 100;
+  const py = eh >= 1 ? 50 : (ecy / (1 - eh)) * 100;
+  return (
+    <span
+      role="img" aria-label={alt}
+      style={{
+        display: 'block', width: '100%', height: '100%', borderRadius: radius,
+        backgroundImage: `url("${src.replace(/"/g, '%22')}")`,
+        backgroundSize: `${100 / ew}% ${100 / eh}%`,
+        backgroundPosition: `${px}% ${py}%`,
+        backgroundRepeat: 'no-repeat',
+        backgroundColor: '#f3f4f6',
+      }}
+    />
+  );
+}
+
+/** Deterministic timeline rendering from structured events. */
+export function TimelineView({ el }: { el: PresentationElement }) {
+  const t = el.timelineData ?? { title: '', events: [] };
+  const horizontal = el.w >= el.h;
+  const laid = layoutTimeline(t, { x: 0, y: 0, w: el.w, h: el.h }, horizontal ? 'horizontal' : 'vertical');
+  const sx = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
+  const sy = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{t.title}</div> : null}
+      {/* axis */}
+      <div style={{
+        position: 'absolute',
+        left: sx(Math.min(laid.axis.x1, laid.axis.x2)), top: sy(Math.min(laid.axis.y1, laid.axis.y2)),
+        ...(horizontal
+          ? { width: `${(Math.abs(laid.axis.x2 - laid.axis.x1) / Math.max(1, el.w)) * 100}%`, height: 3 }
+          : { height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`, width: 3 }),
+        background: '#047857', borderRadius: 2,
+      }} />
+      {laid.nodes.map((n) => (
+        <div key={n.id} style={{ position: 'absolute', left: sx(n.x), top: sy(n.y), transform: 'translate(-50%,-50%)', textAlign: 'center', maxWidth: horizontal ? `${90 / Math.max(1, laid.nodes.length)}%` : '70%' }}>
+          <div style={{ width: 14, height: 14, borderRadius: '50%', background: '#047857', border: '3px solid #fff', boxShadow: '0 0 0 2px #047857', margin: '0 auto 4px' }} />
+          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.2 }}>{n.label}</div>
+          {n.date ? <div style={{ fontSize: 11, color: '#78716C' }}>{n.date}</div> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Deterministic flowchart rendering from structured nodes/edges. */
+export function FlowchartView({ el }: { el: PresentationElement }) {
+  const d = el.diagramData ?? { title: '', nodes: [], edges: [] };
+  const laid = layoutFlowchart(d, { x: 0, y: 0, w: el.w, h: el.h });
+  const px = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
+  const py = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+      {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{d.title}</div> : null}
+      <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
+        <defs>
+          <marker id={`fl-${el.id}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6" fill="none" stroke="#047857" strokeWidth={1.5} />
+          </marker>
+        </defs>
+        {laid.edges.map((e) => (
+          <line key={e.id} x1={px(e.x1)} y1={py(e.y1)} x2={px(e.x2)} y2={py(e.y2)} stroke="#047857" strokeWidth={2} markerEnd={`url(#fl-${el.id})`} />
+        ))}
+      </svg>
+      {laid.nodes.map((n) => (
+        <div key={n.id} style={{
+          position: 'absolute', left: px(n.x), top: py(n.y),
+          width: `${(n.w / Math.max(1, el.w)) * 100}%`, height: `${(n.h / Math.max(1, el.h)) * 100}%`,
+          background: '#fff', border: '2px solid #047857', borderRadius: 10,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 13, fontWeight: 600, padding: 4, textAlign: 'center',
+        }}>
+          {n.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ElementViewInner({ el }: { el: PresentationElement }) {
+  if (el.hidden) return null;
+  switch (el.kind) {
+    case 'heading': case 'subheading': case 'paragraph': case 'caption':
+    case 'quote': case 'label': case 'list': case 'numbered-list':
+    case 'slide-title': case 'header': case 'footer': case 'page-number':
+    case 'citation': case 'metric':
+      return el.text ? <TextView content={el.text} kind={el.kind} /> : null;
+    case 'callout': case 'stat-card':
+      return (
+        <div style={{ ...cssAppearance(el), width: '100%', height: '100%', padding: 16 }}>
+          {el.text ? <TextView content={el.text} kind={el.kind} /> : null}
+        </div>
+      );
+    case 'rect': case 'rounded-rect': case 'circle': case 'ellipse':
+    case 'polygon': case 'divider': case 'media-frame':
+      return <div style={{ ...cssAppearance(el), width: '100%', height: '100%' }} />;
+    case 'line': case 'arrow': case 'diagram-connector': {
+      const stroke = String(el.appearance?.stroke ?? '#374151');
+      const sw = el.appearance?.strokeWidth ?? 2;
+      const marker = el.kind === 'line' ? null : (
+        <defs>
+          <marker id={`ah-${el.id}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6" fill="none" stroke={stroke} strokeWidth={1.5} />
+          </marker>
+        </defs>
+      );
+      return (
+        <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
+          {marker}
+          <line x1={0} y1="50%" x2="100%" y2="50%" stroke={stroke} strokeWidth={sw} markerEnd={el.kind === 'line' ? undefined : `url(#ah-${el.id})`} />
+        </svg>
+      );
+    }
+    case 'image':
+      return el.imageUrl ? (
+        <CroppedImage el={el} src={el.imageUrl} alt="" />
+      ) : (
+        <div style={{ width: '100%', height: '100%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af', fontSize: 14 }}>No image</div>
+      );
+    case 'image-slot': {
+      const subject = el.imageSlot?.subject ?? 'Image needed';
+      return el.imageSlot?.status === 'filled' && el.imageSlot?.imageUrl ? (
+        <CroppedImage el={el} src={el.imageSlot.imageUrl} alt={subject} />
+      ) : (
+        <div style={{ width: '100%', height: '100%', border: '2px dashed #9ca3af', background: '#f9fafb', color: '#4b5563', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 12, fontSize: 15 }}>
+          Image needed: {subject}
+        </div>
+      );
+    }
+    case 'table': {
+      const t = el.tableData ?? { headers: [], rows: [] };
+      return (
+        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
+          <thead>
+            <tr>{t.headers.map((h, i) => <th key={i} style={{ border: '1px solid #d1d5db', padding: '6px 10px', background: '#f9fafb' }}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {t.rows.map((r, i) => (
+              <tr key={i}>{r.map((c, j) => <td key={j} style={{ border: '1px solid #d1d5db', padding: '6px 10px' }}>{c}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+    case 'bar-chart': case 'line-chart': case 'pie-chart': case 'donut-chart': case 'area-chart':
+      return <div style={{ width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: renderChartSvg(el) }} />;
+    case 'timeline': {
+      return <TimelineView el={el} />;
+    }
+    case 'flowchart': {
+      return <FlowchartView el={el} />;
+    }
+    case 'diagram-node':
+      return (
+        <div style={{ ...cssAppearance(el), width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+          {el.text ? <TextView content={el.text} kind="paragraph" /> : null}
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Memoized: canvas re-renders only the elements whose object identity changed. */
+export const ElementView = memo(ElementViewInner);

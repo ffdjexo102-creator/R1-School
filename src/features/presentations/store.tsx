@@ -1,0 +1,132 @@
+// ─── R1 Presentation Studio: normalized editor store (M1) ────────────────────
+'use client';
+
+import React, { createContext, useCallback, useContext, useMemo, useReducer } from 'react';
+import type { Command } from '@/lib/presentations/commands';
+import { canRedo, canUndo, createHistory, pushHistory, redo, undo } from '@/lib/presentations/commands';
+import type { HistoryState } from '@/lib/presentations/commands';
+import { applyCommand } from '@/lib/presentations/ops';
+import { validatePresentation } from '@/lib/presentations/validator';
+import { validatedDoc } from '@/lib/presentations/commands';
+import type { Presentation } from '@/lib/presentations/schema';
+
+export interface EditorSelection {
+  slideId: string | null;
+  elementIds: string[];
+}
+
+interface EditorState {
+  history: HistoryState;
+  selection: EditorSelection;
+  clipboard: { slideId: string; elements: unknown[] } | null;
+  guidesVisible: boolean;
+}
+
+type Action =
+  | { type: 'dispatch'; cmd: Command }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'select'; selection: EditorSelection }
+  | { type: 'set_clipboard'; clipboard: EditorState['clipboard'] }
+  | { type: 'load'; doc: Presentation }
+  | { type: 'commit_external'; doc: Presentation; label: string };
+
+function reducer(state: EditorState, action: Action): EditorState {
+  switch (action.type) {
+    case 'dispatch': {
+      let next: Presentation;
+      try {
+        next = applyCommand(state.history.present, action.cmd);
+      } catch (e) {
+        console.warn('[presentations] command rejected', action.cmd.type, e instanceof Error ? e.message : e);
+        return state;
+      }
+      const check = validatePresentation(next);
+      if (!check.valid) {
+        console.warn('[presentations] command produced invalid state', check.issues[0]);
+        return state;
+      }
+      return { ...state, history: pushHistory(state.history, next, action.cmd.label || action.cmd.type) };
+    }
+    case 'undo':
+      return { ...state, history: undo(state.history) };
+    case 'redo':
+      return { ...state, history: redo(state.history) };
+    case 'select':
+      return { ...state, selection: action.selection };
+    case 'set_clipboard':
+      return { ...state, clipboard: action.clipboard };
+    case 'load':
+      return { ...state, history: createHistory(action.doc), selection: { slideId: action.doc.slides[0]?.id ?? null, elementIds: [] }, clipboard: null };
+    case 'commit_external': {
+      // Server-committed results (AI agent): exactly ONE undo entry, and the
+      // document is re-validated before it touches history.
+      let next: Presentation;
+      try {
+        next = validatedDoc(action.doc);
+      } catch (e) {
+        console.warn('[presentations] external commit rejected', e instanceof Error ? e.message : e);
+        return state;
+      }
+      const check = validatePresentation(next);
+      if (!check.valid) {
+        console.warn('[presentations] external commit invalid', check.issues[0]);
+        return state;
+      }
+      return { ...state, history: pushHistory(state.history, next, action.label) };
+    }
+    default:
+      return state;
+  }
+}
+
+interface StoreApi {
+  doc: Presentation;
+  selection: EditorSelection;
+  clipboard: EditorState['clipboard'];
+  dispatch: (cmd: Command) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  select: (s: EditorSelection) => void;
+  setClipboard: (c: EditorState['clipboard']) => void;
+  load: (doc: Presentation) => void;
+  commitExternal: (doc: Presentation, label: string) => void;
+}
+
+const Ctx = createContext<StoreApi | null>(null);
+
+export function PresentationStoreProvider({ initial, children }: { initial: Presentation; children: React.ReactNode }) {
+  const [state, send] = useReducer(reducer, undefined, () => ({
+    history: createHistory(initial),
+    selection: { slideId: initial.slides[0]?.id ?? null, elementIds: [] },
+    clipboard: null,
+    guidesVisible: true,
+  }));
+  const dispatch = useCallback((cmd: Command) => send({ type: 'dispatch', cmd }), []);
+  const doUndo = useCallback(() => send({ type: 'undo' }), []);
+  const doRedo = useCallback(() => send({ type: 'redo' }), []);
+  const select = useCallback((selection: EditorSelection) => send({ type: 'select', selection }), []);
+  const setClipboard = useCallback((clipboard: EditorState['clipboard']) => send({ type: 'set_clipboard', clipboard }), []);
+  const load = useCallback((doc: Presentation) => send({ type: 'load', doc }), []);
+  const commitExternal = useCallback((doc: Presentation, label: string) => send({ type: 'commit_external', doc, label }), []);
+  const api = useMemo<StoreApi>(
+    () => ({
+      doc: state.history.present,
+      selection: state.selection,
+      clipboard: state.clipboard,
+      dispatch, undo: doUndo, redo: doRedo,
+      canUndo: canUndo(state.history), canRedo: canRedo(state.history),
+      select, setClipboard, load, commitExternal,
+    }),
+    [state, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal],
+  );
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function usePresentationStore(): StoreApi {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('usePresentationStore must be used inside PresentationStoreProvider');
+  return v;
+}

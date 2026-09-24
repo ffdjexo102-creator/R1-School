@@ -1,0 +1,564 @@
+// ─── R1 Presentation Studio: canonical document schema (Milestone 1) ────────
+// Presentation State is the authoritative editable representation.
+// HTML is a deterministic derived representation (see html-mapping.ts).
+// AI operates on this state via validated operations only — never raw HTML.
+//
+// Versioning: SCHEMA_VERSION bumps on breaking changes; migratePresentation()
+// upgrades older documents forward. Unknown component kinds are rejected by
+// validation; unknown *style keys* are tolerated (forward-compatible).
+
+import { z } from 'zod';
+
+export const PRESENTATION_SCHEMA_VERSION = 1;
+
+export const SLIDE_WIDTH = 1280;
+export const SLIDE_HEIGHT = 720;
+
+// ─── Identity ────────────────────────────────────────────────────────────────
+
+export const stableId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[A-Za-z0-9_-]+$/, 'id must be alphanumeric with -/_');
+
+export function newId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${rand}`;
+}
+
+// ─── Geometry ────────────────────────────────────────────────────────────────
+
+export const GeometrySchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  w: z.number().finite().positive('width must be positive'),
+  h: z.number().finite().positive('height must be positive'),
+  rotation: z.number().finite().min(-180).max(180).default(0),
+});
+export type Geometry = z.infer<typeof GeometrySchema>;
+
+// ─── Constraints / anchors (Amendment 6: primitives only) ────────────────────
+
+export const ANCHORS = [
+  'top-left',
+  'top-center',
+  'top-right',
+  'middle-left',
+  'center',
+  'middle-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+] as const;
+export type Anchor = (typeof ANCHORS)[number];
+
+export const ConstraintsSchema = z
+  .object({
+    anchor: z.enum(ANCHORS).optional(),
+    minWidth: z.number().finite().positive().optional(),
+    maxWidth: z.number().finite().positive().optional(),
+    minHeight: z.number().finite().positive().optional(),
+    maxHeight: z.number().finite().positive().optional(),
+    aspectRatio: z.number().finite().positive().optional(),
+  })
+  .optional()
+  .default({});
+export type ElementConstraints = z.infer<typeof ConstraintsSchema>;
+
+// ─── Rich text model (Amendment 3: runs now, full rich-text later) ───────────
+
+export const TextRunSchema = z.object({
+  text: z.string().max(5000),
+  fontFamily: z.string().trim().max(120).optional(),
+  fontSize: z.number().finite().min(1).max(800).optional(),
+  weight: z.enum(['normal', 'bold']).optional().default('normal'),
+  italic: z.boolean().optional().default(false),
+  underline: z.boolean().optional().default(false),
+  color: z.string().trim().max(40).optional(),
+});
+export type TextRun = z.infer<typeof TextRunSchema>;
+
+export const TextParagraphSchema = z.object({
+  id: z.string().trim().max(80).optional().default(''),
+  runs: z.array(TextRunSchema).min(1).max(200),
+  /** Space after this paragraph in px (additive M2 field, optional). */
+  spaceAfter: z.number().finite().min(0).max(200).optional(),
+});
+export type TextParagraph = z.infer<typeof TextParagraphSchema>;
+
+export const TextContentSchema = z.object({
+  paragraphs: z.array(TextParagraphSchema).min(1).max(100),
+  alignment: z.enum(['start', 'center', 'end', 'justify']).optional().default('start'),
+  lineHeight: z.number().finite().min(0.5).max(2.5).optional().default(1.2),
+  letterSpacing: z.number().finite().min(-5).max(20).optional().default(0),
+  overflow: z.enum(['visible', 'hidden', 'auto-fit']).optional().default('visible'),
+  autoFit: z.boolean().optional().default(false),
+});
+export type TextContent = z.infer<typeof TextContentSchema>;
+
+/** Migrate a legacy plain string into the rich-text model (lossless). */
+export function textFromString(s: string): TextContent {
+  return {
+    paragraphs: [{ id: '', runs: [{ text: s, weight: 'normal', italic: false, underline: false }] }],
+    alignment: 'start',
+    lineHeight: 1.2,
+    letterSpacing: 0,
+    overflow: 'visible',
+    autoFit: false,
+  };
+}
+
+/** Plain-text extraction for HTML export, AI digests, thumbnails. */
+export function textToPlain(content: TextContent): string {
+  return content.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
+}
+
+// ─── Appearance ──────────────────────────────────────────────────────────────
+
+export const ShadowSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    blur: z.number().finite().min(0).max(100).optional(),
+    offsetX: z.number().finite().min(-100).max(100).optional(),
+    offsetY: z.number().finite().min(-100).max(100).optional(),
+    color: z.string().trim().max(40).optional(),
+  })
+  .optional();
+
+export const AppearanceSchema = z
+  .object({
+    fill: z.string().trim().max(40).optional(),
+    stroke: z.string().trim().max(40).optional(),
+    strokeWidth: z.number().finite().min(0).max(40).optional(),
+    radius: z.number().finite().min(0).max(400).optional(),
+    opacity: z.number().finite().min(0).max(1).optional(),
+    shadow: ShadowSchema,
+  })
+  .catchall(z.unknown())
+  .optional()
+  .default({});
+export type Appearance = z.infer<typeof AppearanceSchema>;
+
+// ─── Component kinds (closed enum — AI cannot invent kinds) ──────────────────
+
+export const COMPONENT_KINDS = [
+  // text
+  'heading',
+  'subheading',
+  'paragraph',
+  'caption',
+  'quote',
+  'label',
+  'list',
+  'numbered-list',
+  // shapes
+  'rect',
+  'rounded-rect',
+  'circle',
+  'ellipse',
+  'line',
+  'arrow',
+  'polygon',
+  'divider',
+  // media
+  'image',
+  'image-slot',
+  'media-frame',
+  // data (structured payloads; full engines in M2)
+  'table',
+  'bar-chart',
+  'line-chart',
+  'pie-chart',
+  'donut-chart',
+  'area-chart',
+  'stat-card',
+  'metric',
+  'timeline',
+  // presentation chrome
+  'slide-title',
+  'header',
+  'footer',
+  'page-number',
+  'citation',
+  'callout',
+  'diagram-node',
+  'diagram-connector',
+  'flowchart',
+] as const;
+export type ComponentKind = (typeof COMPONENT_KINDS)[number];
+
+// ─── Structured data payloads (M1: schema + validation; engines in M2) ───────
+
+export const ImageSlotSchema = z.object({
+  subject: z.string().trim().min(1).max(300),
+  aspect: z.string().trim().max(20).optional().default('16:9'),
+  status: z.enum(['missing', 'filled']).optional().default('missing'),
+  assetId: z.string().trim().max(200).optional(),
+  imageUrl: z.string().trim().max(2000).optional(),
+  fit: z.enum(['fit', 'fill']).optional().default('fill'),
+  focalX: z.number().finite().min(0).max(1).optional().default(0.5),
+  focalY: z.number().finite().min(0).max(1).optional().default(0.5),
+  crop: z
+    .object({
+      x: z.number().finite().min(0).max(1),
+      y: z.number().finite().min(0).max(1),
+      w: z.number().finite().positive().max(1),
+      h: z.number().finite().positive().max(1),
+    })
+    .optional(),
+});
+export type ImageSlot = z.infer<typeof ImageSlotSchema>;
+
+export const TableDataSchema = z.object({
+  headers: z.array(z.string().trim().max(200)).max(12).default([]),
+  rows: z.array(z.array(z.string().max(500))).max(30).default([]),
+});
+export type TableData = z.infer<typeof TableDataSchema>;
+
+export const ChartDataSchema = z.object({
+  labels: z.array(z.string().trim().max(120)).max(24).default([]),
+  series: z
+    .array(
+      z.object({
+        name: z.string().trim().max(120),
+        values: z.array(z.number().finite()).max(24),
+        color: z.string().trim().max(40).optional(),
+      }),
+    )
+    .max(8)
+    .default([]),
+});
+export type ChartData = z.infer<typeof ChartDataSchema>;
+
+export const TimelineDataSchema = z.object({
+  title: z.string().trim().max(200).default(''),
+  events: z
+    .array(
+      z.object({
+        id: z.string().trim().max(80),
+        label: z.string().trim().max(200),
+        date: z.string().trim().max(80).default(''),
+        description: z.string().trim().max(2000).default(''),
+      }),
+    )
+    .max(40)
+    .default([]),
+});
+export type TimelineData = z.infer<typeof TimelineDataSchema>;
+
+export const DiagramDataSchema = z.object({
+  title: z.string().trim().max(200).default(''),
+  nodes: z
+    .array(
+      z.object({
+        id: z.string().trim().max(80),
+        label: z.string().trim().max(200),
+      }),
+    )
+    .max(30)
+    .default([]),
+  edges: z
+    .array(
+      z.object({
+        id: z.string().trim().max(80),
+        from: z.string().trim().max(80),
+        to: z.string().trim().max(80),
+        label: z.string().trim().max(120).default(''),
+      }),
+    )
+    .max(60)
+    .default([]),
+});
+export type DiagramData = z.infer<typeof DiagramDataSchema>;
+
+// ─── Motion foundation (M2: schema + validation only, no animation engine) ──
+// Elements may declare entrance/emphasis/exit animations; slides declare
+// transitions. Renderers (present mode, HTML export) may honor them later
+// without requiring a document rewrite.
+
+export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const;
+
+export const MotionStepSchema = z.object({
+  type: z.string().trim().max(40),
+  duration: z.number().finite().min(0).max(10).optional(),
+  delay: z.number().finite().min(0).max(30).optional(),
+  easing: z.enum(EASINGS).optional(),
+});
+export type MotionStep = z.infer<typeof MotionStepSchema>;
+
+export const MotionSchema = z
+  .object({
+    entrance: MotionStepSchema.optional(),
+    emphasis: MotionStepSchema.optional(),
+    exit: MotionStepSchema.optional(),
+  })
+  .optional();
+export type ElementMotion = z.infer<typeof MotionSchema>;
+
+// ─── Non-destructive image geometry (M2) ─────────────────────────────────────
+// The source URL is never rewritten by crop/zoom/focal edits; renderers
+// reproduce the visual result from these parameters.
+
+export const ImageCropSchema = z
+  .object({
+    x: z.number().finite().min(0).max(1),
+    y: z.number().finite().min(0).max(1),
+    w: z.number().finite().positive().max(1),
+    h: z.number().finite().positive().max(1),
+    zoom: z.number().finite().min(1).max(8).optional(),
+  })
+  .optional();
+export type ImageCrop = z.infer<typeof ImageCropSchema>;
+
+// ─── Element ─────────────────────────────────────────────────────────────────
+
+export const ElementSchema = z.object({
+  id: stableId,
+  kind: z.enum(COMPONENT_KINDS),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  w: z.number().finite().positive('width must be positive'),
+  h: z.number().finite().positive('height must be positive'),
+  rotation: z.number().finite().min(-180).max(180).optional().default(0),
+  scale: z.number().finite().positive().optional(),
+  layerIndex: z.number().int(),
+  locked: z.boolean().optional().default(false),
+  hidden: z.boolean().optional().default(false),
+  groupId: z.string().trim().max(80).optional(),
+  constraints: ConstraintsSchema,
+  appearance: AppearanceSchema,
+  text: TextContentSchema.optional(),
+  imageSlot: ImageSlotSchema.optional(),
+  imageUrl: z.string().trim().max(2000).optional(),
+  fit: z.enum(['fit', 'fill']).optional(),
+  focalX: z.number().finite().min(0).max(1).optional(),
+  focalY: z.number().finite().min(0).max(1).optional(),
+  crop: ImageCropSchema,
+  animation: MotionSchema,
+  tableData: TableDataSchema.optional(),
+  chartData: ChartDataSchema.optional(),
+  timelineData: TimelineDataSchema.optional(),
+  diagramData: DiagramDataSchema.optional(),
+  metadata: z.record(z.unknown()).optional().default({}),
+});
+export type PresentationElement = z.infer<typeof ElementSchema>;
+
+// ─── Group (Amendment 4: real entity; nesting reserved, disabled in M1) ──────
+
+export const GroupSchema = z.object({
+  id: stableId,
+  slideId: stableId,
+  children: z.array(stableId).min(1).max(200),
+  transform: z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    rotation: z.number().finite().min(-180).max(180).optional().default(0),
+  }),
+  bounds: z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    w: z.number().finite().positive(),
+    h: z.number().finite().positive(),
+  }),
+  locked: z.boolean().optional().default(false),
+  hidden: z.boolean().optional().default(false),
+  /** Stack layout for predictable composition (M2). Children are still
+   *  absolutely positioned; this records the arrangement intent so a
+   *  re-flow can reproduce it. */
+  layout: z
+    .object({
+      direction: z.enum(['row', 'column']).optional(),
+      gap: z.number().finite().min(0).max(400).optional(),
+      padding: z.number().finite().min(0).max(400).optional(),
+      align: z.enum(['start', 'center', 'end']).optional(),
+    })
+    .optional(),
+  metadata: z.record(z.unknown()).optional().default({}),
+});
+export type ElementGroup = z.infer<typeof GroupSchema>;
+
+// ─── Slide ───────────────────────────────────────────────────────────────────
+
+export const SlideBackgroundSchema = z
+  .object({
+    fill: z.string().trim().max(40).optional().default('#ffffff'),
+    imageUrl: z.string().trim().max(2000).optional(),
+  })
+  .optional()
+  .default({ fill: '#ffffff' });
+
+export const SlideSchema = z.object({
+  id: stableId,
+  name: z.string().trim().max(200).optional().default(''),
+  background: SlideBackgroundSchema,
+  transition: z.enum(['none', 'fade', 'slide']).optional().default('fade'),
+  transitionDuration: z.number().finite().min(0).max(10).optional(),
+  transitionEasing: z.enum(EASINGS).optional(),
+  notes: z.string().max(5000).optional().default(''),
+  hidden: z.boolean().optional().default(false),
+  elements: z.array(ElementSchema).max(300),
+  groups: z.array(GroupSchema).max(100).optional().default([]),
+});
+export type Slide = z.infer<typeof SlideSchema>;
+
+// ─── Theme ───────────────────────────────────────────────────────────────────
+
+export const ThemeSchema = z
+  .object({
+    name: z.string().trim().max(120).optional(),
+    variant: z
+      .enum(['hero', 'editorial', 'minimal', 'two-column', 'data', 'quote', 'divider'])
+      .optional(),
+    tokens: z.record(z.string().trim().max(80)).optional(),
+    fontPair: z
+      .object({
+        display: z.string().trim().max(120).optional(),
+        body: z.string().trim().max(120).optional(),
+      })
+      .optional(),
+  })
+  .optional()
+  .default({});
+export type PresentationTheme = z.infer<typeof ThemeSchema>;
+
+// ─── Presentation ────────────────────────────────────────────────────────────
+
+export const PresentationSchema = z.object({
+  schemaVersion: z.number().int().min(1).optional().default(PRESENTATION_SCHEMA_VERSION),
+  id: stableId,
+  title: z.string().trim().min(1).max(300),
+  ownerId: z.string().trim().max(120).optional().default(''),
+  metadata: z
+    .object({
+      createdAt: z.string().optional().default(''),
+      updatedAt: z.string().optional().default(''),
+      version: z.number().int().min(1).optional().default(1),
+    })
+    .optional()
+    .default({}),
+  theme: ThemeSchema,
+  settings: z
+    .object({
+      size: z
+        .object({ w: z.number().default(SLIDE_WIDTH), h: z.number().default(SLIDE_HEIGHT) })
+        .optional()
+        .default({ w: SLIDE_WIDTH, h: SLIDE_HEIGHT }),
+      snap: z
+        .object({ grid: z.boolean().optional().default(true), guides: z.boolean().optional().default(true) })
+        .optional()
+        .default({}),
+    })
+    .optional()
+    .default({}),
+  slides: z.array(SlideSchema).max(200),
+});
+export type Presentation = z.infer<typeof PresentationSchema>;
+
+// ─── Forbidden-markup guard (AI must emit ops/data, never markup) ────────────
+// Mirrors the lessons visual-objects boundary: any payload carrying raw
+// markup / coordinates keys is rejected before schema validation.
+
+// Note: `transform` is intentionally allowed — ElementGroup.transform is part
+// of the schema (group origin + rotation). Raw CSS/DOM transforms from AI are
+// still blocked because AI payloads never contain group objects directly;
+// they go through validated operation schemas.
+const FORBIDDEN_KEY_RE =
+  /^(svg|html|css|dom|canvas|markup|code|script|styleAttr|pixels?|coordinates?|absolutePosition|cx|cy|top|left|right|bottom|viewBox|innerHTML|outerHTML|on\w+)$/i;
+
+const MARKUP_SNIPPET_RE =
+  /<\s*(svg|html|body|div|span|canvas|script|style|iframe|path|polygon|circle|rect|foreignObject)\b/i;
+
+function containsForbiddenKeys(value: unknown, path = '$'): string | null {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      const hit = containsForbiddenKeys(value[i], `${path}[${i}]`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (FORBIDDEN_KEY_RE.test(k)) return `${path}.${k}`;
+      if (MARKUP_SNIPPET_RE.test(k)) return `${path}.${k}`;
+      const hit = containsForbiddenKeys(v, `${path}.${k}`);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function containsMarkupSnippet(value: unknown): boolean {
+  if (typeof value === 'string') return MARKUP_SNIPPET_RE.test(value);
+  if (Array.isArray(value)) return value.some(containsMarkupSnippet);
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some(containsMarkupSnippet);
+  }
+  return false;
+}
+
+/** Rejects raw visual markup before schema validation. */
+export function assertNoRawMarkup(payload: unknown): void {
+  const badKey = containsForbiddenKeys(payload);
+  if (badKey) {
+    throw new Error(`Structured presentation data only — forbidden rendering key at ${badKey}`);
+  }
+  if (containsMarkupSnippet(payload)) {
+    throw new Error('Structured presentation data only — markup snippets are not allowed');
+  }
+}
+
+/** Strict document parse: throws on any violation. */
+export function parsePresentation(raw: unknown): Presentation {
+  assertNoRawMarkup(raw);
+  const parsed = PresentationSchema.safeParse(raw);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    throw new Error(
+      `Invalid presentation${first ? `: ${first.path.join('.')} — ${first.message}` : ''}`,
+    );
+  }
+  return parsed.data;
+}
+
+/** Create a new empty presentation document. */
+export function createPresentation(title: string, ownerId = ''): Presentation {
+  const now = new Date().toISOString();
+  return {
+    schemaVersion: PRESENTATION_SCHEMA_VERSION,
+    id: newId('pres'),
+    title: title.trim().slice(0, 300) || 'Untitled presentation',
+    ownerId,
+    metadata: { createdAt: now, updatedAt: now, version: 1 },
+    theme: { name: 'R1 Editorial', variant: 'editorial', tokens: {}, fontPair: {} },
+    settings: {
+      size: { w: SLIDE_WIDTH, h: SLIDE_HEIGHT },
+      snap: { grid: true, guides: true },
+    },
+    slides: [],
+  };
+}
+
+/** Create a new empty slide. */
+export function createSlide(name = ''): Slide {
+  return {
+    id: newId('slide'),
+    name,
+    background: { fill: '#ffffff' },
+    transition: 'fade',
+    notes: '',
+    hidden: false,
+    elements: [],
+    groups: [],
+  };
+}
+
+/** Forward migration hook for future schema versions. M1: identity for v1. */
+export function migratePresentation(raw: unknown): Presentation {
+  const doc = parsePresentation(raw);
+  return { ...doc, schemaVersion: PRESENTATION_SCHEMA_VERSION };
+}

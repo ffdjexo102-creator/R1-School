@@ -1,0 +1,38 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { requireAuth } from '@/lib/auth/rbac';
+import { originGuard } from '@/lib/auth/origin';
+import { parsePresentation } from '@/lib/presentations/schema';
+import { exportStandaloneHtml } from '@/lib/presentations/export-html';
+
+export const runtime = 'nodejs';
+
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const csrf = originGuard(req);
+  if (csrf) return csrf;
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const supabase = createServerSupabaseClient();
+  const { data } = await supabase
+    .from('presentations')
+    .select('title,document')
+    .eq('id', params.id)
+    .eq('creator_id', auth.user.id)
+    .maybeSingle();
+  if (!data) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+
+  let doc;
+  try {
+    doc = parsePresentation(data.document);
+  } catch {
+    return NextResponse.json({ error: 'Stored document is invalid.' }, { status: 500 });
+  }
+  const html = exportStandaloneHtml(doc, { title: data.title });
+  return new NextResponse(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${String(data.title || 'presentation').slice(0, 80)}.html"`,
+    },
+  });
+}

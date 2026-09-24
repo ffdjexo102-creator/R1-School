@@ -1,0 +1,505 @@
+// ─── R1 Presentation Studio: pure state operations (M1) ──────────────────────
+// Every op takes a Presentation and returns a new one. The store wraps these
+// with history + validation. (M3) AI transactions compose these too.
+
+import type { Command } from './commands';
+import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
+import { createSlide, newId } from './schema';
+import { createElement, getComponentDef } from './registry';
+import { alignElements, applyGroupMove, childOffsets, clampGeometry, distributeElements, rotateGroupChildren, scaleGroupChildren, unionBounds } from './geometry';
+import type { AlignOp } from './geometry';
+import { stackLayout } from './layout';
+import { applyTheme, getTheme } from './themes';
+
+function clone<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T;
+}
+
+function getSlide(doc: Presentation, slideId: string): Slide {
+  const s = doc.slides.find((x) => x.id === slideId);
+  if (!s) throw new Error(`Unknown slide ${slideId}`);
+  return s;
+}
+
+function renumberLayers(slide: Slide): void {
+  const sorted = [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex);
+  sorted.forEach((e, i) => { e.layerIndex = i; });
+}
+
+export function applyCommand(doc: Presentation, cmd: Command): Presentation {
+  const next: Presentation = clone(doc);
+  const p = cmd.payload as Record<string, any>;
+  next.metadata = { ...next.metadata, updatedAt: new Date().toISOString() };
+
+  switch (cmd.type) {
+    case 'create_slide': {
+      const slide = createSlide(typeof p.name === 'string' ? p.name : '');
+      if (typeof p.afterSlideId === 'string') {
+        const idx = next.slides.findIndex((s) => s.id === p.afterSlideId);
+        next.slides.splice(idx < 0 ? next.slides.length : idx + 1, 0, slide);
+      } else next.slides.push(slide);
+      return next;
+    }
+    case 'duplicate_slide': {
+      const src = getSlide(next, String(p.slideId));
+      const copy: Slide = clone(src);
+      copy.id = newId('slide');
+      copy.name = `${src.name || 'Slide'} copy`;
+      const idMap = new Map<string, string>();
+      copy.elements.forEach((e) => {
+        const nid = newId('el');
+        idMap.set(e.id, nid);
+        e.id = nid;
+        delete e.groupId;
+      });
+      copy.groups = src.groups.map((g) => ({
+        ...clone(g),
+        id: newId('grp'),
+        slideId: copy.id,
+        children: g.children.map((c) => idMap.get(c) ?? c),
+      }));
+      copy.groups.forEach((g) => {
+        g.children.forEach((c) => {
+          const el = copy.elements.find((e) => e.id === c);
+          if (el) el.groupId = g.id;
+        });
+      });
+      renumberLayers(copy);
+      const idx = next.slides.findIndex((s) => s.id === src.id);
+      next.slides.splice(idx + 1, 0, copy);
+      return next;
+    }
+    case 'delete_slide': {
+      next.slides = next.slides.filter((s) => s.id !== String(p.slideId));
+      return next;
+    }
+    case 'reorder_slide': {
+      const from = next.slides.findIndex((s) => s.id === String(p.slideId));
+      if (from < 0) throw new Error('Unknown slide');
+      const [moved] = next.slides.splice(from, 1);
+      const to = Math.max(0, Math.min(next.slides.length, Number(p.toIndex ?? next.slides.length)));
+      next.slides.splice(to, 0, moved);
+      return next;
+    }
+    case 'rename_slide': {
+      getSlide(next, String(p.slideId)).name = String(p.name ?? '').slice(0, 200);
+      return next;
+    }
+    case 'set_slide_background': {
+      getSlide(next, String(p.slideId)).background = {
+        fill: typeof p.fill === 'string' ? p.fill : '#ffffff',
+        ...(typeof p.imageUrl === 'string' ? { imageUrl: p.imageUrl } : {}),
+      };
+      return next;
+    }
+    case 'set_slide_notes': {
+      getSlide(next, String(p.slideId)).notes = String(p.notes ?? '').slice(0, 5000);
+      return next;
+    }
+    case 'toggle_slide_hidden': {
+      const s = getSlide(next, String(p.slideId));
+      s.hidden = typeof p.hidden === 'boolean' ? p.hidden : !s.hidden;
+      return next;
+    }
+    case 'add_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const kind = p.kind as PresentationElement['kind'];
+      const def = getComponentDef(kind);
+      void def;
+      const el = createElement(kind, {
+        x: Number(p.x ?? 96), y: Number(p.y ?? 96),
+        w: Number(p.w ?? 0) || undefined, h: Number(p.h ?? 0) || undefined,
+        layerIndex: slide.elements.length,
+      });
+      if (p.props && typeof p.props === 'object') Object.assign(el, clone(p.props));
+      el.layerIndex = slide.elements.length;
+      slide.elements.push(el);
+      return next;
+    }
+    case 'remove_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      slide.elements = slide.elements.filter((e) => !ids.has(e.id));
+      // Drop groups left empty; detach removed children.
+      slide.groups = slide.groups
+        .map((g) => ({ ...g, children: g.children.filter((c) => !ids.has(c)) }))
+        .filter((g) => g.children.length > 0);
+      slide.elements.forEach((e) => {
+        if (e.groupId && !slide.groups.some((g) => g.id === e.groupId)) delete e.groupId;
+      });
+      renumberLayers(slide);
+      return next;
+    }
+    case 'duplicate_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      const copies: PresentationElement[] = [];
+      for (const e of slide.elements) {
+        if (!ids.has(e.id)) continue;
+        const c = clone(e);
+        c.id = newId('el');
+        c.x += 24; c.y += 24;
+        c.layerIndex = slide.elements.length + copies.length;
+        delete c.groupId;
+        copies.push(c);
+      }
+      slide.elements.push(...copies);
+      return next;
+    }
+    case 'move_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const moves = p.moves as Record<string, { x: number; y: number }>;
+      for (const el of slide.elements) {
+        const m = moves[el.id];
+        if (m && !el.locked) {
+          el.x = Math.round(Number(m.x));
+          el.y = Math.round(Number(m.y));
+        }
+      }
+      // Keep group bounds in sync.
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'resize_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      const clamped = clampGeometry(el, Number(p.w), Number(p.h));
+      el.w = clamped.w; el.h = clamped.h;
+      if (p.x !== undefined) el.x = Math.round(Number(p.x));
+      if (p.y !== undefined) el.y = Math.round(Number(p.y));
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'rotate_element': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      let d = Number(p.rotation);
+      if (!Number.isFinite(d)) throw new Error('Invalid rotation');
+      d = ((d % 360) + 360) % 360;
+      if (d > 180) d -= 360;
+      el.rotation = Math.round(d);
+      return next;
+    }
+    case 'update_text': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      el.text = clone(p.text);
+      markTouched(el);
+      return next;
+    }
+    case 'update_appearance': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[] ?? [String(p.elementId)]).map(String));
+      for (const el of slide.elements) {
+        if (!ids.has(el.id) || el.locked) continue;
+        el.appearance = { ...(el.appearance ?? {}), ...(clone(p.appearance ?? {})) };
+        markTouched(el);
+      }
+      return next;
+    }
+    case 'update_constraints': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      const patch = clone(p.constraints ?? {}) as Record<string, unknown>;
+      const merged: Record<string, unknown> = { ...(el.constraints ?? {}) };
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) delete merged[k];
+        else merged[k] = v;
+      }
+      el.constraints = merged as typeof el.constraints;
+      return next;
+    }
+    case 'set_layer': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      const max = slide.elements.length - 1;
+      const op = String(p.op);
+      if (op === 'front') el.layerIndex = max + 1;
+      else if (op === 'back') el.layerIndex = -1;
+      else if (op === 'forward') el.layerIndex += 1.5;
+      else if (op === 'backward') el.layerIndex -= 1.5;
+      renumberLayers(slide);
+      return next;
+    }
+    case 'set_lock': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      for (const el of slide.elements) if (ids.has(el.id)) el.locked = Boolean(p.locked);
+      return next;
+    }
+    case 'set_hidden': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      for (const el of slide.elements) if (ids.has(el.id)) el.hidden = Boolean(p.hidden);
+      return next;
+    }
+    case 'group': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = (p.elementIds as string[]).map(String);
+      if (ids.length < 2) throw new Error('Grouping requires at least 2 elements');
+      const members = ids.map((id) => {
+        const e = slide.elements.find((x) => x.id === id);
+        if (!e) throw new Error(`Unknown element ${id}`);
+        if (e.groupId) throw new Error('Nesting is disabled in M1');
+        return e;
+      });
+      const bounds = unionBounds(members.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h })));
+      const g: ElementGroup = {
+        id: newId('grp'), slideId: slide.id,
+        children: ids,
+        transform: { x: bounds.x, y: bounds.y, rotation: 0 },
+        bounds, locked: false, hidden: false, metadata: {},
+      };
+      slide.groups.push(g);
+      members.forEach((m) => { m.groupId = g.id; });
+      void childOffsets;
+      void applyGroupMove;
+      return next;
+    }
+    case 'ungroup': {
+      const slide = getSlide(next, String(p.slideId));
+      const gid = String(p.groupId);
+      slide.groups = slide.groups.filter((g) => g.id !== gid);
+      slide.elements.forEach((e) => { if (e.groupId === gid) delete e.groupId; });
+      return next;
+    }
+    case 'align': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      const members = slide.elements.filter((e) => ids.has(e.id) && !e.locked);
+      const moves = alignElements(members, String(p.op) as AlignOp);
+      for (const el of members) {
+        const m = moves[el.id];
+        if (m) { el.x = m.x; el.y = m.y; }
+      }
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'distribute': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      const members = slide.elements.filter((e) => ids.has(e.id) && !e.locked);
+      const moves = distributeElements(members, p.orientation === 'vertical' ? 'vertical' : 'horizontal');
+      for (const el of members) {
+        const m = moves[el.id];
+        if (m) { el.x = m.x; el.y = m.y; }
+      }
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'fill_image_slot': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (el.kind !== 'image-slot') throw new Error('Element is not an image slot');
+      el.imageSlot = {
+        ...(el.imageSlot ?? { subject: 'Image needed', aspect: '16:9', status: 'missing' as const, fit: 'fill' as const, focalX: 0.5, focalY: 0.5 }),
+        status: 'filled',
+        imageUrl: String(p.imageUrl ?? ''),
+      };
+      return next;
+    }
+    case 'set_image_url': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (el.kind !== 'image') throw new Error('Element is not an image');
+      el.imageUrl = String(p.imageUrl ?? '');
+      return next;
+    }
+    case 'update_theme': {
+      next.theme = { ...(next.theme ?? {}), ...(clone(p.theme ?? {})) };
+      return next;
+    }
+    case 'apply_theme': {
+      const applied = applyTheme(next, getTheme(String(p.theme ?? '')));
+      // Preserve the outer updatedAt stamp.
+      applied.metadata = { ...applied.metadata, updatedAt: next.metadata?.updatedAt ?? '' };
+      return applied;
+    }
+    case 'stack': {
+      const slide = getSlide(next, String(p.slideId));
+      const ids = new Set((p.elementIds as string[]).map(String));
+      const members = slide.elements.filter((e) => ids.has(e.id) && !e.locked);
+      if (members.length < 2) throw new Error('Stack requires at least 2 unlocked elements');
+      const moves = stackLayout(members, {
+        direction: p.direction === 'row' ? 'row' : 'column',
+        gap: Math.max(0, Math.min(400, Number(p.gap ?? 16))),
+        align: p.align === 'center' || p.align === 'end' ? p.align : 'start',
+      });
+      for (const el of members) {
+        const m = moves[el.id];
+        if (m) { el.x = m.x; el.y = m.y; }
+      }
+      // Record intent when the selection is exactly one group's children.
+      const group = slide.groups.find((g) => g.children.length === members.length && g.children.every((c) => ids.has(c)));
+      if (group) {
+        group.layout = {
+          direction: p.direction === 'row' ? 'row' : 'column',
+          gap: Math.max(0, Math.min(400, Number(p.gap ?? 16))),
+          align: p.align === 'center' || p.align === 'end' ? p.align : 'start',
+        };
+      }
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'set_crop': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (el.kind !== 'image' && el.kind !== 'image-slot') throw new Error('Only images can be cropped');
+      if (p.crop === null || p.crop === undefined) {
+        delete el.crop;
+      } else {
+        const c = p.crop as { x: number; y: number; w: number; h: number; zoom?: number };
+        if (!(c.w > 0 && c.h > 0 && c.x >= 0 && c.y >= 0 && c.x + c.w <= 1 + 1e-9 && c.y + c.h <= 1 + 1e-9)) {
+          throw new Error('Crop rectangle exceeds source bounds');
+        }
+        el.crop = {
+          x: c.x, y: c.y, w: Math.min(1, c.w), h: Math.min(1, c.h),
+          ...(c.zoom ? { zoom: Math.max(1, Math.min(8, c.zoom)) } : {}),
+        };
+      }
+      if (p.fit === 'fit' || p.fit === 'fill') el.fit = p.fit;
+      if (p.focalX !== undefined) el.focalX = Math.max(0, Math.min(1, Number(p.focalX)));
+      if (p.focalY !== undefined) el.focalY = Math.max(0, Math.min(1, Number(p.focalY)));
+      return next;
+    }
+    case 'update_run': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (!el.text) throw new Error('Element has no text');
+      const para = el.text.paragraphs[Number(p.paragraph ?? 0)];
+      if (!para) throw new Error('Unknown paragraph');
+      const run = para.runs[Number(p.run ?? 0)];
+      if (!run) throw new Error('Unknown run');
+      const patch = clone(p.patch ?? {}) as Record<string, unknown>;
+      delete (patch as Record<string, unknown>).text; // text edits go through update_text
+      Object.assign(run, patch);
+      markTouched(el);
+      return next;
+    }
+    case 'update_data': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      const field = String(p.field ?? '');
+      if (field !== 'tableData' && field !== 'chartData' && field !== 'timelineData' && field !== 'diagramData') {
+        throw new Error('Unknown data field');
+      }
+      (el as Record<string, unknown>)[field] = clone(p.value ?? {});
+      markTouched(el);
+      return next;
+    }
+    case 'update_slot': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (el.kind !== 'image-slot') throw new Error('Element is not an image slot');
+      el.imageSlot = {
+        ...(el.imageSlot ?? { subject: '', aspect: '16:9', status: 'missing' as const, fit: 'fill' as const, focalX: 0.5, focalY: 0.5 }),
+        ...(typeof p.subject === 'string' ? { subject: p.subject.slice(0, 300) } : {}),
+        ...(typeof p.aspect === 'string' ? { aspect: p.aspect.slice(0, 20) } : {}),
+      };
+      return next;
+    }
+    case 'resize_group': {
+      const slide = getSlide(next, String(p.slideId));
+      const g = slide.groups.find((x) => x.id === String(p.groupId));
+      if (!g) throw new Error('Unknown group');
+      if (g.locked) return next;
+      const kids = g.children
+        .map((id) => slide.elements.find((e) => e.id === id))
+        .filter((e): e is PresentationElement => e !== undefined && !e.locked);
+      const to = p.bounds as { x: number; y: number; w: number; h: number };
+      if (!(to.w > 0 && to.h > 0)) throw new Error('Invalid group bounds');
+      const scaled = scaleGroupChildren(g.bounds, to, kids);
+      for (const el of kids) {
+        const s = scaled[el.id];
+        if (s) { el.x = s.x; el.y = s.y; el.w = s.w; el.h = s.h; }
+      }
+      g.bounds = { ...to };
+      g.transform = { x: to.x, y: to.y, rotation: g.transform?.rotation ?? 0 };
+      return next;
+    }
+    case 'rotate_group': {
+      const slide = getSlide(next, String(p.slideId));
+      const g = slide.groups.find((x) => x.id === String(p.groupId));
+      if (!g) throw new Error('Unknown group');
+      if (g.locked) return next;
+      const kids = g.children
+        .map((id) => slide.elements.find((e) => e.id === id))
+        .filter((e): e is PresentationElement => e !== undefined && !e.locked);
+      const center = { x: g.bounds.x + g.bounds.w / 2, y: g.bounds.y + g.bounds.h / 2 };
+      const rotated = rotateGroupChildren(center, Number(p.delta ?? 0), kids.map((k) => ({ id: k.id, x: k.x, y: k.y, w: k.w, h: k.h, rotation: k.rotation ?? 0 })));
+      for (const el of kids) {
+        const r = rotated[el.id];
+        if (r) { el.x = r.x; el.y = r.y; el.rotation = r.rotation; }
+      }
+      syncGroupBounds(slide);
+      return next;
+    }
+    case 'set_slide_transition': {
+      const slide = getSlide(next, String(p.slideId));
+      if (p.transition === 'none' || p.transition === 'fade' || p.transition === 'slide') {
+        slide.transition = p.transition;
+      }
+      if (p.duration !== undefined) slide.transitionDuration = Math.max(0, Math.min(10, Number(p.duration)));
+      if (p.easing !== undefined) slide.transitionEasing = p.easing;
+      return next;
+    }
+    case 'set_animation': {
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (p.animation === null || p.animation === undefined) delete el.animation;
+      else el.animation = clone(p.animation);
+      return next;
+    }
+    case 'update_title': {
+      next.title = String(p.title ?? next.title).slice(0, 300);
+      return next;
+    }
+    case 'apply_transaction': {
+      // Atomic batch: apply sub-commands in order; throw aborts whole txn.
+      const ops = (p.ops as Command[]) ?? [];
+      let acc = next;
+      for (const op of ops) acc = applyCommand(acc, { ...op, label: op.label || cmd.label });
+      return acc;
+    }
+    default:
+      throw new Error(`Unknown command ${(cmd as Command).type}`);
+  }
+}
+
+/** Flag explicit user styling so applyTheme() never overwrites it. */
+function markTouched(el: PresentationElement): void {
+  el.metadata = { ...(el.metadata ?? {}), styleTouched: true };
+}
+
+function syncGroupBounds(slide: Slide): void {
+  for (const g of slide.groups) {
+    const kids = g.children
+      .map((id) => slide.elements.find((e) => e.id === id))
+      .filter((e): e is PresentationElement => Boolean(e));
+    if (kids.length === 0) continue;
+    const b = unionBounds(kids.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h })));
+    g.bounds = b;
+    g.transform = { x: b.x, y: b.y, rotation: g.transform?.rotation ?? 0 };
+  }
+}

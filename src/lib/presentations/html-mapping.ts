@@ -6,6 +6,7 @@
 
 import type { Presentation, PresentationElement, Slide, TextContent } from './schema';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
+import { entranceCss } from './motion';
 
 /** Escape all user/AI text for HTML output. No raw injection, ever. */
 export function escapeHtml(s: string): string {
@@ -72,7 +73,9 @@ function positioned(el: PresentationElement, inner: string, tag: string, extraCs
   const height = ((el.h / SLIDE_HEIGHT) * 100).toFixed(3);
   const rot = el.rotation ? `transform:rotate(${el.rotation}deg);` : '';
   const app = appearanceCss(el);
-  const style = ` style="left:${left}%;top:${top}%;width:${width}%;height:${height}%;${rot}${app ? `${app};` : ''}${extraCss}"`;
+  const mo = entranceCss(el.animation).animation;
+  const motion = mo ? `animation:${mo};` : '';
+  const style = ` style="left:${left}%;top:${top}%;width:${width}%;height:${height}%;${rot}${app ? `${app};` : ''}${motion}${extraCss}"`;
   return (
     `<${tag} data-element-id="${escapeHtml(el.id)}" data-element-kind="${escapeHtml(el.kind)}"` +
     ` data-x="${el.x}" data-y="${el.y}" data-w="${el.w}" data-h="${el.h}"` +

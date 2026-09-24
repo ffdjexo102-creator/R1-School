@@ -339,6 +339,13 @@ export function translateOp(
       assertNoDangerousMarkup({ title: op.title }, 'update_title');
       return { type: 'update_title', label: 'AI: rename', payload: { title: op.title } };
     }
+    case 'set_animation': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['move'], 'set_animation');
+      assertNoDangerousMarkup(op.animation, 'set_animation');
+      return { type: 'set_animation', label: 'AI: animate', payload: { slideId, elementId: id, animation: op.animation } };
+    }
     default:
       throw new Error(`Unknown operation ${(op as { op: string }).op}`);
   }

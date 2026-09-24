@@ -41,6 +41,7 @@ const VALID_OPS = [
   'rotate_element', 'update_text', 'update_run', 'update_appearance', 'set_layer',
   'set_lock', 'set_hidden', 'update_slot', 'set_crop', 'group', 'ungroup', 'align',
   'distribute', 'stack', 'update_data', 'apply_theme', 'update_title',
+  'set_animation',
 ].join(', ');
 
 export async function runAgentTurn(

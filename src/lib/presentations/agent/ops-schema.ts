@@ -98,6 +98,14 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   // ── presentation ──
   z.object({ op: z.literal('apply_theme'), theme: z.string().trim().min(1).max(120) }).strict(),
   z.object({ op: z.literal('update_title'), title: z.string().trim().min(1).max(300) }).strict(),
+  z.object({
+    op: z.literal('set_animation'), ...slideScope, elementId: idRef,
+    animation: z.object({
+      entrance: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
+      emphasis: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
+      exit: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
+    }).strict().nullable(),
+  }).strict(),
 ]);
 
 export type AgentOp = z.infer<typeof AgentOpSchema>;

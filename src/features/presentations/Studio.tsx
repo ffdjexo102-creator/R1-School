@@ -12,6 +12,8 @@ import { AgentPanel } from './AgentPanel';
 import { Toolbar } from './Toolbar';
 import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { ElementView } from './ElementView';
+import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
+import { validatePresentation } from '@/lib/presentations/validator';
 import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 
@@ -38,8 +40,16 @@ export function useStudio(): StudioContextValue {
 function PresentOverlay({ onExit }: { onExit: () => void }) {
   const { doc } = usePresentationStore();
   const [idx, setIdx] = useState(0);
+  const [reduced, setReduced] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const slides = doc.slides.filter((s) => !s.hidden);
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    setReduced(!!mq?.matches);
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    mq?.addEventListener?.('change', onChange);
+    return () => mq?.removeEventListener?.('change', onChange);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onExit();
@@ -52,7 +62,7 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onExit, slides.length]);
   const slide = slides[idx];
-  const transition = slide?.transition ?? 'fade';
+  const transition = reduced ? null : slideTransitionCss(slide ?? { transition: 'fade' });
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex items-center justify-between px-4 py-2 text-sm">
@@ -84,13 +94,12 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
             className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded bg-white text-black"
             style={{
               background: slide.background?.fill ?? '#fff',
-              ...(transition === 'fade' ? { animation: 'r1-present-fade 0.35s ease-out' } : {}),
-              ...(transition === 'slide' ? { animation: 'r1-present-slide 0.35s ease-out' } : {}),
+              ...(transition ? { animation: transition } : {}),
             }}
           >
-            <style>{`@keyframes r1-present-fade{from{opacity:0}to{opacity:1}}@keyframes r1-present-slide{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}`}</style>
+            <style>{MOTION_KEYFRAMES_CSS}</style>
             {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex).filter((e) => !e.hidden).map((e) => (
-              <PresentElement key={e.id} id={e.id} slideId={slide.id} />
+              <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
             ))}
           </div>
         ) : <p>No visible slides.</p>}
@@ -99,13 +108,14 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   );
 }
 
-function PresentElement({ id, slideId }: { id: string; slideId: string }) {
+function PresentElement({ id, slideId, reduced }: { id: string; slideId: string; reduced: boolean }) {
   const { doc } = usePresentationStore();
   const slide = doc.slides.find((s) => s.id === slideId);
   const el = slide?.elements.find((e) => e.id === id);
   if (!el) return null;
+  const entrance = reduced ? null : entranceCss(el.animation).animation;
   return (
-    <div style={{ position: 'absolute', left: `${(el.x / 1280) * 100}%`, top: `${(el.y / 720) * 100}%`, width: `${(el.w / 1280) * 100}%`, height: `${(el.h / 720) * 100}%`, transform: `rotate(${el.rotation ?? 0}deg)` }}>
+    <div style={{ position: 'absolute', left: `${(el.x / 1280) * 100}%`, top: `${(el.y / 720) * 100}%`, width: `${(el.w / 1280) * 100}%`, height: `${(el.h / 720) * 100}%`, transform: `rotate(${el.rotation ?? 0}deg)`, ...(entrance ? { animation: entrance } : {}) }}>
       <ElementView el={el} />
     </div>
   );
@@ -139,6 +149,27 @@ function Shell({ presentationId }: { presentationId: string }) {
       setExporting(false);
     }
   }, [presentationId, doc.title]);
+
+  // M4: canonical .r1presentation download — the exact Presentation State
+  // document (validated before download so the file always re-imports cleanly).
+  const downloadR1File = useCallback(() => {
+    try {
+      const check = validatePresentation(doc);
+      if (!check.valid) {
+        alert(`Cannot export: ${check.issues[0]?.message ?? 'invalid document'}`);
+        return;
+      }
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${doc.title || 'presentation'}.r1presentation.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Export failed');
+    }
+  }, [doc]);
 
   // ── global shortcuts ──
   useEffect(() => {
@@ -345,6 +376,7 @@ function Shell({ presentationId }: { presentationId: string }) {
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }} />
         <button onClick={() => setPresenting(true)} className="shrink-0 rounded bg-slate-900 px-3 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Present</button>
         <button onClick={doExport} disabled={exporting} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{exporting ? 'Exporting…' : 'Export HTML'}</button>
+        <button onClick={downloadR1File} title="Download canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">.r1p</button>
       </div>
       <Toolbar />
       <div className="grid min-h-0 flex-1 grid-cols-[220px_1fr_280px]">

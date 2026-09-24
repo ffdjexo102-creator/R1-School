@@ -605,11 +605,45 @@ export function Inspector() {
           onChange={(v) => {
             const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
             if (v === 'none') delete animation.entrance;
-            else animation.entrance = { type: v, duration: 0.4, easing: 'ease-out' };
+            else animation.entrance = { type: v, duration: (el.animation?.entrance?.duration ?? 0.4), delay: (el.animation?.entrance?.delay ?? 0), easing: 'ease-out' };
             dispatch({ type: 'set_animation', label: 'Entrance animation', payload: { slideId: slide.id, elementId: el.id, animation } });
           }}
         />
-        <p className="text-[11px] text-slate-400">Schema foundation — rendering arrives with the motion milestone.</p>
+        <Sel
+          label="Emphasis" value={el.animation?.emphasis?.type ?? 'none'}
+          options={['none', 'pulse', 'highlight']}
+          onChange={(v) => {
+            const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
+            if (v === 'none') delete animation.emphasis;
+            else animation.emphasis = { type: v, duration: 0.6, easing: 'ease-in-out' };
+            dispatch({ type: 'set_animation', label: 'Emphasis animation', payload: { slideId: slide.id, elementId: el.id, animation } });
+          }}
+        />
+        <Sel
+          label="Exit" value={el.animation?.exit?.type ?? 'none'}
+          options={['none', 'fade']}
+          onChange={(v) => {
+            const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
+            if (v === 'none') delete animation.exit;
+            else animation.exit = { type: v, duration: 0.3, easing: 'ease-in' };
+            dispatch({ type: 'set_animation', label: 'Exit animation', payload: { slideId: slide.id, elementId: el.id, animation } });
+          }}
+        />
+        {(el.animation?.entrance || el.animation?.emphasis || el.animation?.exit) && (
+          <>
+            <Num label="Duration" value={el.animation?.entrance?.duration ?? el.animation?.emphasis?.duration ?? 0.4} min={0} max={10} step={0.1} onChange={(v) => {
+              const animation = { ...(el.animation ?? {}) } as Record<string, { duration?: number }>;
+              if (animation.entrance) animation.entrance.duration = v;
+              if (animation.emphasis) animation.emphasis.duration = v;
+              dispatch({ type: 'set_animation', label: 'Animation duration', payload: { slideId: slide.id, elementId: el.id, animation } });
+            }} />
+            <Num label="Delay" value={el.animation?.entrance?.delay ?? 0} min={0} max={30} step={0.1} onChange={(v) => {
+              const animation = { ...(el.animation ?? {}) } as Record<string, { delay?: number }>;
+              if (animation.entrance) animation.entrance.delay = v;
+              dispatch({ type: 'set_animation', label: 'Animation delay', payload: { slideId: slide.id, elementId: el.id, animation } });
+            }} />
+          </>
+        )}
       </Section>
 
       <Section title="Layer">

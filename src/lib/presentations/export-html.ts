@@ -6,6 +6,7 @@
 import type { Presentation } from './schema';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from './schema';
 import { escapeHtml, renderSlidesHtml } from './html-mapping';
+import { MOTION_KEYFRAMES_CSS } from './motion';
 
 export interface ExportOptions {
   title?: string;
@@ -53,6 +54,10 @@ p, ul, ol, blockquote { margin: 0 0 .5em; }
 figure { margin: 0; } img { max-width: 100%; height: auto; display: block; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
 @media print { body { background: #fff; } .r1-nav, .r1-enhance { display: none; } section[data-slide-id] { box-shadow: none; border: 1px solid #e5e7eb; break-inside: avoid; } }
+/* M4 motion (CSS-only; disabled for print + reduced-motion) */
+${MOTION_KEYFRAMES_CSS}
+@media print { section[data-slide-id] [data-element-id] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { section[data-slide-id] [data-element-id] { animation: none !important; } }
 </style>
 </head>
 <body>

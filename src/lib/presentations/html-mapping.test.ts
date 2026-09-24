@@ -72,6 +72,28 @@ describe('HTML mapping + exporter', () => {
     expect(fromHtml[0].elements.map((e) => e.kind).sort()).toEqual(fromState[0].elements.map((e) => e.kind).sort());
   });
 
+  it('embeds entrance motion deterministically with reduced-motion guards', () => {
+    let doc = createPresentation('Motion export');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId, kind: 'heading' } });
+    const id = doc.slides[0].elements[0].id;
+    doc = applyCommand(doc, { type: 'set_animation', label: 'mo', payload: { slideId, elementId: id, animation: { entrance: { type: 'slide-up', duration: 0.5 } } } });
+    const html = exportStandaloneHtml(doc);
+    expect(html).toContain('animation:r1-mo-slide-up 0.5s');
+    expect(html).toContain('@keyframes r1-mo-slide-up');
+    expect(html).toContain('prefers-reduced-motion');
+    // Deterministic: same state, same bytes.
+    expect(exportStandaloneHtml(doc)).toBe(html);
+  });
+
+  it('exports no motion CSS for static elements', () => {
+    let doc = createPresentation('Static export');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId: doc.slides[0].id, kind: 'rect' } });
+    expect(exportStandaloneHtml(doc)).not.toContain('animation:r1-mo-');
+  });
+
   it('applies the confirmed AI preview threshold', () => {
     expect(requiresAiPreview({ elementsAffected: 2, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(false);
     expect(requiresAiPreview({ elementsAffected: 4, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(true);

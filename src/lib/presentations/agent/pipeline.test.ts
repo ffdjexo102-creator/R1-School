@@ -123,4 +123,20 @@ describe('agent pipeline', () => {
     const [a, b] = res.document.slides[0].elements;
     expect(a.x).toBe(b.x);
   });
+
+  it('sets and clears animation through the agent op', () => {
+    const { doc, slideId, titleId } = seeded();
+    const set = runPipeline(doc, [
+      { op: 'set_animation', slideId, elementId: titleId, animation: { entrance: { type: 'slide-up', duration: 0.6 } } },
+    ], slideId, false);
+    expect(set.ok).toBe(true);
+    if (!set.ok) return;
+    expect(set.document.slides[0].elements[0].animation?.entrance?.type).toBe('slide-up');
+    const clear = runPipeline(set.document, [
+      { op: 'set_animation', slideId, elementId: titleId, animation: null },
+    ], slideId, false);
+    expect(clear.ok).toBe(true);
+    if (!clear.ok) return;
+    expect(clear.document.slides[0].elements[0].animation).toBeUndefined();
+  });
 });

@@ -11,12 +11,19 @@ import { MOTION_KEYFRAMES_CSS } from './motion';
 export interface ExportOptions {
   title?: string;
   startIndex?: number;
+  /**
+   * M9: hidden slides are author-private scaffolding. Present Mode, the
+   * presenter and the exported deck therefore agree: they are excluded unless
+   * a caller explicitly asks for them.
+   */
+  includeHidden?: boolean;
 }
 
 export function exportStandaloneHtml(doc: Presentation, opts: ExportOptions = {}): string {
   const title = escapeHtml(opts.title ?? doc.title ?? 'Presentation');
-  const slides = renderSlidesHtml(doc);
-  const theme = doc.theme ?? {};
+  const deck: Presentation = opts.includeHidden ? doc : { ...doc, slides: doc.slides.filter((s) => !s.hidden) };
+  const slides = renderSlidesHtml(deck);
+  const theme = deck.theme ?? {};
   const tokens = theme.tokens ?? {};
   const fontBody = String(theme.fontPair?.body ?? 'Inter, system-ui, sans-serif');
   const fontDisplay = String(theme.fontPair?.display ?? 'Charter, Georgia, serif');
@@ -25,7 +32,7 @@ export function exportStandaloneHtml(doc: Presentation, opts: ExportOptions = {}
     .join('\n');
   // M6: speaker notes travel with the deck as escaped, non-visual presenter
   // metadata (print + reduced-motion never show them).
-  const notesBlocks = doc.slides
+  const notesBlocks = deck.slides
     .map((s, i) => `<aside class="r1-notes" data-notes-for="${i + 1}" hidden>${escapeHtml(s.notes ?? '')}</aside>`)
     .join('\n');
 
@@ -44,6 +51,7 @@ ${cssVars}
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--r1-font-body); background: #0a0a0a; color: #111; }
 .r1-deck { max-width: ${SLIDE_WIDTH}px; margin: 0 auto; padding: 24px; }
+.r1-print-hint { color: #94a3b8; font-size: 12px; text-align: center; }
 section[data-slide-id] {
   position: relative; width: 100%; aspect-ratio: ${SLIDE_WIDTH} / ${SLIDE_HEIGHT};
   background: #fff; border-radius: 12px; overflow: hidden; margin: 0 0 24px;
@@ -58,7 +66,24 @@ h1, h2, h3 { font-family: var(--r1-font-display); margin: 0 0 .4em; }
 p, ul, ol, blockquote { margin: 0 0 .5em; }
 figure { margin: 0; } img { max-width: 100%; height: auto; display: block; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
-@media print { body { background: #fff; } .r1-nav, .r1-enhance, .r1-notes { display: none; } section[data-slide-id] { box-shadow: none; border: 1px solid #e5e7eb; break-inside: avoid; } section[data-slide-id] [data-element-id] { display: block !important; } }
+/* M9 production print pass: one slide per page at the exact slide size, no
+   chrome, every build step in its final visual state, and themes/backgrounds/
+   charts printed as authored. The browser's own print engine produces the PDF. */
+@page { size: ${SLIDE_WIDTH}px ${SLIDE_HEIGHT}px; margin: 0; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  .r1-deck { max-width: none; margin: 0; padding: 0; }
+  .r1-nav, .r1-enhance, .r1-notes { display: none !important; }
+  section[data-slide-id] {
+    width: ${SLIDE_WIDTH}px; height: ${SLIDE_HEIGHT}px; max-width: none; aspect-ratio: auto;
+    margin: 0; border: 0; border-radius: 0; box-shadow: none;
+    break-after: page; page-break-after: always; break-inside: avoid;
+  }
+  section[data-slide-id]:last-child { break-after: auto; page-break-after: auto; }
+  section[data-slide-id] [data-element-id] { display: block !important; animation: none !important; }
+}
+@media screen { .r1-print-hint { display: none; } }
 /* M4 motion (CSS-only; disabled for print + reduced-motion) */
 ${MOTION_KEYFRAMES_CSS}
 @media print { section[data-slide-id] [data-element-id] { animation: none !important; } }
@@ -75,9 +100,11 @@ ${MOTION_KEYFRAMES_CSS}
 ${slides}
 </main>
 ${notesBlocks}
+${deck.slides.length === 0 ? '<p class="r1-print-hint">This deck has no visible slides.</p>' : ''}
 <nav class="r1-nav" aria-label="Slides">
-${doc.slides.map((s, i) => `<a href="#slide-${i + 1}">${i + 1}</a>`).join('')}
+${deck.slides.map((_, i) => `<a href="#slide-${i + 1}">${i + 1}</a>`).join('')}
 </nav>
+<p class="r1-print-hint">Printing this deck produces one page per slide. Press <kbd>N</kbd> for speaker notes, <kbd>→</kbd> to advance.</p>
 <script class="r1-enhance">
 (function(){var i=${opts.startIndex ?? 1}-1;var secs=Array.prototype.slice.call(document.querySelectorAll('section[data-slide-id]'));
 var noteEls=Array.prototype.slice.call(document.querySelectorAll('.r1-notes'));var notesOn=false;

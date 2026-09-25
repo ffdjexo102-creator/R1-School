@@ -8,8 +8,8 @@
 // (layerIndex, then id) is the author's build order, and only elements that
 // actually have an entrance take part.
 
-import type { PresentationElement, Slide } from './schema';
-import { motionStepEnabled } from './motion';
+import type { ElementMotion, PresentationElement, Slide } from './schema';
+import { emphasisCss, entranceCss, exitCss, motionStepEnabled } from './motion';
 
 export type BuildMode = 'auto' | 'manual';
 
@@ -72,6 +72,35 @@ export function buildLabel(plan: BuildPlan, step: number): string {
 
 export function hasBuildElements(slide: Slide): boolean {
   return buildOrder(slide).length > 0;
+}
+
+/**
+ * M9: when an element appears, its entrance plays and its emphasis — if the
+ * author set one — plays immediately after it, as one deterministic CSS list.
+ * Returns null when there is nothing to animate (or motion is reduced).
+ */
+export function revealCss(motion: ElementMotion | undefined, _position: number, reduced: boolean): string | null {
+  if (reduced) return null;
+  const entrance = entranceCss(motion).animation;
+  const emphasis = emphasisCss(motion).animation;
+  if (entrance && emphasis) return `${entrance}, ${emphasis}`;
+  return entrance ?? emphasis;
+}
+
+/**
+ * M9: elements leaving a built slide exit with their exit animation, if any.
+ * Returns a CSS `animation` value per element id; elements without an exit
+ * animation are absent from the map (they simply disappear).
+ */
+export function exitMap(slide: Slide, reduced: boolean): Map<string, string> {
+  const out = new Map<string, string>();
+  if (reduced) return out;
+  for (const el of slide.elements) {
+    if (el.hidden) continue;
+    const css = exitCss(el.animation).animation;
+    if (css) out.set(el.id, css);
+  }
+  return out;
 }
 
 export type { PresentationElement };

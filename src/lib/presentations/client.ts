@@ -124,3 +124,24 @@ export async function restoreVersion(id: string, versionId: string): Promise<{ d
   if (!res.ok) throw new Error(data.error || 'Could not restore version.');
   return { document: data.document as Presentation, fromVersion: Number(data.restored?.fromVersion ?? 0) };
 }
+
+/** M9: rename a saved checkpoint. */
+export async function renameVersion(id: string, versionId: string, label: string): Promise<VersionRow> {
+  const res = await fetch(`/api/presentations/${id}/versions/${versionId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not rename version.');
+  return data.version as VersionRow;
+}
+
+/** M9: delete a saved checkpoint. */
+export async function deleteVersion(id: string, versionId: string): Promise<void> {
+  const res = await fetch(`/api/presentations/${id}/versions/${versionId}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Could not delete version.');
+  }
+}

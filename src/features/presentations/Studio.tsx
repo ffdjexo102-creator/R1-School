@@ -15,7 +15,7 @@ import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { ElementView } from './ElementView';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
-import { buildPlan, clampStep, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
+import { buildOrder, buildPlan, clampStep, exitMap, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
@@ -44,12 +44,13 @@ export function useStudio(): StudioContextValue {
   return React.useContext(StudioContext);
 }
 
-function SlideStage({ slideId, reduced, muted, step }: { slideId: string; reduced: boolean; muted?: boolean; step?: number }) {
+function SlideStage({ slideId, reduced, muted, step, leaving }: { slideId: string; reduced: boolean; muted?: boolean; step?: number; leaving?: boolean }) {
   const { doc } = usePresentationStore();
   const slide = doc.slides.find((s) => s.id === slideId);
   if (!slide) return null;
   const transition = reduced ? null : slideTransitionCss(slide);
   const revealed = step === undefined ? null : visibleElementIds(slide, step);
+  const exits = leaving ? exitMap(slide, reduced) : null;
   return (
     <div
       key={slide.id}
@@ -64,7 +65,7 @@ function SlideStage({ slideId, reduced, muted, step }: { slideId: string; reduce
       {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex)
         .filter((e) => !e.hidden && (revealed === null || revealed.has(e.id)))
         .map((e) => (
-          <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
+          <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} leave={exits?.get(e.id)} />
         ))}
     </div>
   );
@@ -78,6 +79,8 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   const [view, setView] = useState<'stage' | 'presenter'>('stage');
   const [showNotes, setShowNotes] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedAt = useRef(Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
   const slides = visibleSlides(doc);
@@ -90,13 +93,24 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   stepRef.current = step;
   // M8: advancing reveals the next build element of a manual slide before the
   // next slide is shown; going back un-reveals in reverse.
+  const hasExits = useMemo(() => (model.slide ? exitMap(model.slide, false).size > 0 : false), [model.slide]);
   const advance = useCallback(() => {
     setStep((s) => {
       if (revealsNextStep(plan, s)) return clampStep(plan, s + 1);
+      // M9: leaving a slide plays any exit animations before the next one.
+      if (!reduced && hasExits) {
+        setLeaving(true);
+        if (leaveTimer.current) clearTimeout(leaveTimer.current);
+        leaveTimer.current = setTimeout(() => {
+          setLeaving(false);
+          setIdx((i) => Math.min(slides.length - 1, i + 1));
+        }, 260);
+        return s;
+      }
       setIdx((i) => Math.min(slides.length - 1, i + 1));
       return 0;
     });
-  }, [plan, slides.length]);
+  }, [plan, reduced, hasExits, slides.length]);
   const retreat = useCallback(() => {
     if (stepRef.current > 0) {
       setStep((s) => Math.max(0, s - 1));
@@ -113,7 +127,10 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   }, []);
   useEffect(() => {
     const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 1000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    };
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -134,7 +151,10 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
     </span>
   );
   return (
-    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
+    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={`Presenting ${doc.title}`}>
+      <p className="sr-only" role="status" aria-live="polite" data-testid="present-announcement">
+        {`Slide ${model.position} of ${model.total}${model.buildLabel ? `, ${model.buildLabel}` : ''}`}
+      </p>
       <div className="flex items-center justify-between px-4 py-2 text-sm">
         <span>
           {doc.title} · Slide {model.position} of {model.total}{model.hiddenCount > 0 ? ` (${model.hiddenCount} hidden)` : ''}
@@ -175,7 +195,7 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
       {view === 'presenter' ? (
         <div className="grid min-h-0 flex-1 grid-cols-[2fr_1fr] gap-4 p-4" data-testid="presenter-view">
           <div className="flex min-h-0 items-center justify-center overflow-hidden rounded bg-white/5">
-            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} /> : <p className="text-slate-400">No visible slides.</p>}
+            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p className="text-slate-400">No visible slides.</p>}
           </div>
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
             <section className="rounded bg-white/5 p-3" aria-label="Build steps">
@@ -208,7 +228,7 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={advance}>
-          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} /> : <p>No visible slides.</p>}
+          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p>No visible slides.</p>}
         </div>
       )}
       {showNotes && (
@@ -217,18 +237,32 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
           {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-slate-400">No notes for this slide.</p>}
         </div>
       )}
+      <p className="px-4 py-1 text-[11px] text-slate-500" aria-hidden="true">
+        {revealsNextStep(plan, model.buildStep) ? '→ reveal next step' : '→ next slide'} · ← back · N notes · P presenter view · F fullscreen · Esc exit
+      </p>
     </div>
   );
 }
 
-function PresentElement({ id, slideId, reduced }: { id: string; slideId: string; reduced: boolean }) {
+/**
+ * M9: an element revealed by a build step plays its entrance and then its
+ * emphasis in one deterministic CSS list; a leaving slide plays exits. The
+ * element works out its own build position, so call sites stay unchanged.
+ */
+function PresentElement({ id, slideId, reduced, leave }: {
+  id: string;
+  slideId: string;
+  reduced: boolean;
+  leave?: string;
+}) {
   const { doc } = usePresentationStore();
   const slide = doc.slides.find((s) => s.id === slideId);
   const el = slide?.elements.find((e) => e.id === id);
-  if (!el) return null;
-  const entrance = reduced ? null : entranceCss(el.animation).animation;
+  if (!el || !slide) return null;
+  const position = Math.max(buildOrder(slide).indexOf(id), 0);
+  const animation = leave ?? revealCss(el.animation, position, reduced);
   return (
-    <div style={{ position: 'absolute', left: `${(el.x / 1280) * 100}%`, top: `${(el.y / 720) * 100}%`, width: `${(el.w / 1280) * 100}%`, height: `${(el.h / 720) * 100}%`, transform: `rotate(${el.rotation ?? 0}deg)`, ...(entrance ? { animation: entrance } : {}) }}>
+    <div style={{ position: 'absolute', left: `${(el.x / 1280) * 100}%`, top: `${(el.y / 720) * 100}%`, width: `${(el.w / 1280) * 100}%`, height: `${(el.h / 720) * 100}%`, transform: `rotate(${el.rotation ?? 0}deg)`, ...(animation ? { animation } : {}) }}>
       <ElementView el={el} />
     </div>
   );
@@ -239,6 +273,7 @@ function Shell({ presentationId }: { presentationId: string }) {
   const { status, saveNow, lastSaved } = useAutosave(presentationId);
   const [presenting, setPresenting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<'inspect' | 'agent' | 'history'>('inspect');
   const [importError, setImportError] = useState<string | null>(null);
@@ -285,6 +320,39 @@ function Shell({ presentationId }: { presentationId: string }) {
       alert(e instanceof Error ? e.message : 'Export failed');
     }
   }, [doc]);
+
+  // M9: production PDF/print output via the browser's own print engine — the
+  // deterministic export is loaded in a hidden same-origin frame and printed,
+  // so no new dependency and no server-side rendering is introduced.
+  const doPrint = useCallback(async () => {
+    setPrinting(true);
+    try {
+      const res = await fetch(`/api/presentations/${presentationId}/export`);
+      if (!res.ok) throw new Error('Export failed');
+      const url = URL.createObjectURL(await res.blob());
+      const frame = document.createElement('iframe');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1280px;height:720px;opacity:0;pointer-events:none;border:0';
+      const cleanup = () => { URL.revokeObjectURL(url); frame.remove(); };
+      frame.onload = () => {
+        try {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+        } catch {
+          cleanup();
+          alert('Printing was blocked. Use Export HTML and print from the file.');
+          return;
+        }
+        setTimeout(cleanup, 60_000);
+      };
+      frame.src = url;
+      document.body.appendChild(frame);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Print failed');
+    } finally {
+      setPrinting(false);
+    }
+  }, [presentationId]);
 
   // M5: import a canonical .r1presentation file. The file is re-validated with
   // the same parse + presentation gates as server state, then committed as ONE
@@ -505,6 +573,7 @@ function Shell({ presentationId }: { presentationId: string }) {
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }} />
         <button onClick={() => setPresenting(true)} className="shrink-0 rounded bg-slate-900 px-3 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Present</button>
         <button onClick={doExport} disabled={exporting} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{exporting ? 'Exporting…' : 'Export HTML'}</button>
+        <button onClick={doPrint} disabled={printing} title="Print or save as PDF (one page per slide)" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{printing ? 'Preparing…' : 'Print / PDF'}</button>
         <button onClick={downloadR1File} title="Download canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">.r1p</button>
         <button onClick={() => importRef.current?.click()} title="Import a canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Import .r1p</button>
         <input ref={importRef} type="file" accept=".r1presentation.json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }} />

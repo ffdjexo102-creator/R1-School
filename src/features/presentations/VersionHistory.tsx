@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { usePresentationStore } from './store';
-import { listVersions, restoreVersion } from '@/lib/presentations/client';
+import { deleteVersion, listVersions, renameVersion, restoreVersion } from '@/lib/presentations/client';
 import type { VersionRow } from '@/lib/presentations/client';
 import { useStudio } from './Studio';
 import { PRESENTATION_SCHEMA_VERSION } from '@/lib/presentations/schema';
@@ -51,6 +51,36 @@ export function VersionHistory() {
     }
   }, [presentationId, commitExternal, refresh]);
 
+  // M9: checkpoints are manageable, not just restorable.
+  const rename = useCallback(async (v: VersionRow) => {
+    const label = window.prompt('Checkpoint name', v.label || `Checkpoint ${v.version}`);
+    if (label === null) return;
+    setBusy(v.id);
+    setError(null);
+    try {
+      await renameVersion(presentationId, v.id, label);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not rename version.');
+    } finally {
+      setBusy(null);
+    }
+  }, [presentationId, refresh]);
+
+  const remove = useCallback(async (v: VersionRow) => {
+    if (!window.confirm(`Delete checkpoint v${v.version}? This cannot be undone.`)) return;
+    setBusy(v.id);
+    setError(null);
+    try {
+      await deleteVersion(presentationId, v.id);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete version.');
+    } finally {
+      setBusy(null);
+    }
+  }, [presentationId, refresh]);
+
   return (
     <div className="space-y-2 p-3 text-xs" aria-label="Version history">
       <div className="flex items-center justify-between gap-2">
@@ -78,15 +108,29 @@ export function VersionHistory() {
       <ul className="space-y-1.5">
         {versions.map((v) => (
           <li key={v.id} className="rounded border border-slate-200 p-2 dark:border-slate-800">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-1">
               <span className="font-medium">v{v.version}</span>
-              <button
-                onClick={() => void restore(v)}
-                disabled={busy !== null}
-                className="rounded border border-slate-300 px-2 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
-              >
-                {busy === v.id ? 'Restoring…' : 'Restore'}
-              </button>
+              <span className="flex items-center gap-1">
+                <button
+                  onClick={() => void restore(v)}
+                  disabled={busy !== null}
+                  className="rounded border border-slate-300 px-2 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
+                >
+                  {busy === v.id ? 'Working…' : 'Restore'}
+                </button>
+                <button
+                  onClick={() => void rename(v)}
+                  disabled={busy !== null}
+                  aria-label={`Rename checkpoint ${v.version}`}
+                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
+                >Rename</button>
+                <button
+                  onClick={() => void remove(v)}
+                  disabled={busy !== null}
+                  aria-label={`Delete checkpoint ${v.version}`}
+                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-rose-600 disabled:opacity-50 dark:border-slate-700"
+                >Delete</button>
+              </span>
             </div>
             <p className="mt-0.5 truncate text-slate-500">{v.label || 'Untitled checkpoint'}</p>
             <p className="text-slate-400">{new Date(v.created_at).toLocaleString()}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLabel, buildOrder, buildPlan, clampStep, hasBuildElements, revealsNextStep, visibleElementIds } from './build';
+import { buildLabel, buildOrder, buildPlan, clampStep, exitMap, hasBuildElements, revealCss, revealsNextStep, visibleElementIds } from './build';
 import { applyCommand } from './ops';
 import { createPresentation } from './schema';
 import type { Slide } from './schema';
@@ -29,6 +29,30 @@ describe('build steps', () => {
     ]);
     expect(buildOrder(slide)).toEqual(['b1', 'b2']);
     expect(hasBuildElements(slide)).toBe(true);
+  });
+
+  it('plays emphasis whenever an element is revealed (M9)', () => {
+    const motion = { entrance: { type: 'fade' as const, duration: 0.4 }, emphasis: { type: 'pulse' as const, duration: 0.6 } };
+    // Entrance and emphasis land together on every reveal.
+    expect(revealCss(motion, 0, false)).toBe('r1-mo-fade 0.4s ease-out 0s both, r1-mo-pulse 0.6s ease-out 0s both');
+    expect(revealCss(motion, 2, false)).toBe(revealCss(motion, 0, false));
+    // No entrance: emphasis alone still plays.
+    expect(revealCss({ emphasis: { type: 'highlight' as const } }, 3, false)).toBe('r1-mo-highlight 0.4s ease-out 0s both');
+    // Reduced motion: nothing animates.
+    expect(revealCss(motion, 2, true)).toBeNull();
+    expect(revealCss(undefined, 0, false)).toBeNull();
+  });
+
+  it('maps exits for elements leaving a slide (M9)', () => {
+    const slide = slideWith([
+      { id: 'x1', layerIndex: 0, animation: { exit: { type: 'fade' } } },
+      { id: 'x2', layerIndex: 1 },
+      { id: 'x3', layerIndex: 2, hidden: true, animation: { exit: { type: 'fade' } } },
+    ]);
+    const exits = exitMap(slide, false);
+    expect([...exits.keys()]).toEqual(['x1']);
+    expect(exits.get('x1')).toBe('r1-mo-fade-out 0.4s ease-out 0s both');
+    expect(exitMap(slide, true).size).toBe(0);
   });
 
   it('orders by stacking, then by id (deterministic, no hidden elements)', () => {

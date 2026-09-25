@@ -114,6 +114,40 @@ describe('HTML mapping + exporter', () => {
     expect(exportStandaloneHtml(doc)).toBe(exportStandaloneHtml(doc));
   });
 
+  it('excludes hidden slides from the exported deck by default (M9 parity)', () => {
+    let doc = createPresentation('Hidden parity');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'Shown' } });
+    const shown = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'Hidden' } });
+    const hidden = doc.slides[1].id;
+    doc = applyCommand(doc, { type: 'set_slide_notes', label: 'n', payload: { slideId: hidden, notes: 'Private scaffolding note' } });
+    doc = applyCommand(doc, { type: 'toggle_slide_hidden', label: 'h', payload: { slideId: hidden, hidden: true } });
+
+    const deck = exportStandaloneHtml(doc);
+    expect(deck).toContain(`data-slide-id="${shown}"`);
+    expect(deck).not.toContain(`data-slide-id="${hidden}"`);
+    expect(deck).not.toContain('Private scaffolding note');
+    expect(deck.match(/<section/g) ?? []).toHaveLength(1);
+    // Deterministic, and the opt-in path still works.
+    expect(exportStandaloneHtml(doc)).toBe(deck);
+    const withHidden = exportStandaloneHtml(doc, { includeHidden: true });
+    expect(withHidden).toContain(`data-slide-id="${hidden}"`);
+    expect(withHidden).toContain('Private scaffolding note');
+  });
+
+  it('produces a print-ready page per slide (M9)', () => {
+    let doc = createPresentation('Print pass');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'One' } });
+    const html = exportStandaloneHtml(doc);
+    expect(html).toContain('@page { size: 1280px 720px; margin: 0; }');
+    expect(html).toContain('width: 1280px; height: 720px;');
+    expect(html).toContain('break-after: page; page-break-after: always;');
+    expect(html).toContain('print-color-adjust: exact');
+    // Motion resolves to its final visual state on paper; notes never print.
+    expect(html).toContain('section[data-slide-id] [data-element-id] { display: block !important; animation: none !important; }');
+    expect(html).toContain('.r1-notes { display: none !important; }');
+  });
+
   it('emits build metadata only for manual-build slides (deterministic)', () => {
     let doc = createPresentation('Build export');
     doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
@@ -136,8 +170,8 @@ describe('HTML mapping + exporter', () => {
     expect(manual).toContain(`data-build="[&quot;${first}&quot;,&quot;${second}&quot;]"`);
     expect(manual).toContain('data-build-steps="2"');
     expect(exportStandaloneHtml(doc)).toBe(manual);
-    // Print always shows every step.
-    expect(manual).toContain('section[data-slide-id] [data-element-id] { display: block !important; }');
+    // Print always shows every step (M9 print pass).
+    expect(manual).toContain('section[data-slide-id] [data-element-id] { display: block !important; animation: none !important; }');
   });
 
   it('refuses an unknown build mode through the command layer', () => {

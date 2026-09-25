@@ -19,10 +19,14 @@ function Probe() {
 beforeEach(() => {
   calls = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    calls.push(`${init?.method ?? 'GET'} ${url}`);
-    if (String(url).endsWith('/restore')) {
-      return new Response(JSON.stringify({ document: restored, restored: { fromVersion: 2 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
+    calls.push(`${init?.method ?? 'GET'} ${url} ${typeof init?.body === 'string' ? init.body : ''}`);
+      if (String(url).endsWith('/restore')) {
+        return new Response(JSON.stringify({ document: restored, restored: { fromVersion: 2 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (init?.method === 'DELETE') return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      if (init?.method === 'PATCH') {
+        return new Response(JSON.stringify({ version: { id: 'v1', version: 2, label: 'Final outline', created_at: new Date().toISOString() } }), { status: 200 });
+      }
     return new Response(JSON.stringify({ versions: [{ id: 'v1', version: 2, label: 'Outline', created_at: new Date('2026-01-01T10:00:00Z').toISOString() }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }));
 });
@@ -63,6 +67,22 @@ describe('VersionHistory panel', () => {
     expect(calls.filter((c) => c.startsWith('POST') && c.includes('/restore'))).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'probe-undo' }));
     await waitFor(() => expect(screen.getByTestId('probe').dataset.title).toBe('Live deck'));
+  });
+
+  it('renames and deletes checkpoints (M9)', async () => {
+    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Final outline');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPanel();
+    await waitFor(() => screen.getByRole('button', { name: /Rename checkpoint/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Rename checkpoint 2/ }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith('PATCH'))).toBe(true));
+    expect(calls.some((c) => c.includes('Final outline'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Delete checkpoint 2/ }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith('DELETE'))).toBe(true));
+    expect(screen.getByTestId('probe').dataset.title).toBe('Live deck');
+    promptSpy.mockRestore();
+    confirmSpy.mockRestore();
   });
 
   it('surfaces server errors without changing the document', async () => {

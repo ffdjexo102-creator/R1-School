@@ -23,6 +23,11 @@ export function exportStandaloneHtml(doc: Presentation, opts: ExportOptions = {}
   const cssVars = Object.entries(tokens)
     .map(([k, v]) => `  --r1-${k.replace(/[^a-z0-9-]/gi, '')}: ${escapeHtml(String(v))};`)
     .join('\n');
+  // M6: speaker notes travel with the deck as escaped, non-visual presenter
+  // metadata (print + reduced-motion never show them).
+  const notesBlocks = doc.slides
+    .map((s, i) => `<aside class="r1-notes" data-notes-for="${i + 1}" hidden>${escapeHtml(s.notes ?? '')}</aside>`)
+    .join('\n');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -53,24 +58,33 @@ h1, h2, h3 { font-family: var(--r1-font-display); margin: 0 0 .4em; }
 p, ul, ol, blockquote { margin: 0 0 .5em; }
 figure { margin: 0; } img { max-width: 100%; height: auto; display: block; }
 table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
-@media print { body { background: #fff; } .r1-nav, .r1-enhance { display: none; } section[data-slide-id] { box-shadow: none; border: 1px solid #e5e7eb; break-inside: avoid; } }
+@media print { body { background: #fff; } .r1-nav, .r1-enhance, .r1-notes { display: none; } section[data-slide-id] { box-shadow: none; border: 1px solid #e5e7eb; break-inside: avoid; } }
 /* M4 motion (CSS-only; disabled for print + reduced-motion) */
 ${MOTION_KEYFRAMES_CSS}
 @media print { section[data-slide-id] [data-element-id] { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { section[data-slide-id] [data-element-id] { animation: none !important; } }
+/* M6 presenter notes */
+.r1-notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto; margin: 0;
+  padding: 12px 16px; background: #0a0a0a; color: #f8fafc; font-size: 14px; line-height: 1.5; white-space: pre-wrap; z-index: 10; }
+.r1-notes[hidden] { display: none; }
+@media print { .r1-notes { display: none !important; } }
 </style>
 </head>
 <body>
 <main class="r1-deck" aria-label="${title}">
 ${slides}
 </main>
+${notesBlocks}
 <nav class="r1-nav" aria-label="Slides">
 ${doc.slides.map((s, i) => `<a href="#slide-${i + 1}">${i + 1}</a>`).join('')}
 </nav>
 <script class="r1-enhance">
 (function(){var i=${opts.startIndex ?? 1}-1;var secs=Array.prototype.slice.call(document.querySelectorAll('section[data-slide-id]'));
-function show(n){i=(n+secs.length)%secs.length;secs.forEach(function(s,k){s.style.display=k===i?'block':'none';});location.hash='slide-'+(i+1);}
-addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){show(i+1);}if(e.key==='ArrowLeft'||e.key==='PageUp'){show(i-1);}});
+var noteEls=Array.prototype.slice.call(document.querySelectorAll('.r1-notes'));var notesOn=false;
+function show(n){i=(n+secs.length)%secs.length;secs.forEach(function(s,k){s.style.display=k===i?'block':'none';});
+noteEls.forEach(function(el,k){el.hidden=!(notesOn&&k===i);});location.hash='slide-'+(i+1);}
+addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){show(i+1);}if(e.key==='ArrowLeft'||e.key==='PageUp'){show(i-1);}
+if(e.key==='n'||e.key==='N'){notesOn=!notesOn;show(i);}});
 if(location.hash){var m=location.hash.match(/slide-(\\d+)/);if(m){i=Math.min(secs.length-1,Math.max(0,parseInt(m[1],10)-1));}}
 show(i);})();
 </script>

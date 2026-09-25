@@ -94,6 +94,26 @@ describe('HTML mapping + exporter', () => {
     expect(exportStandaloneHtml(doc)).not.toContain('animation:r1-mo-');
   });
 
+  it('embeds speaker notes as escaped, non-visual presenter metadata', () => {
+    let doc = createPresentation('Notes deck');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'set_slide_notes', label: 'n', payload: { slideId, notes: 'Ask: why <script>alert(1)</script>?' } });
+    const html = exportStandaloneHtml(doc);
+    expect(html).toContain('<aside class="r1-notes" data-notes-for="1" hidden>');
+    expect(html).toContain('Ask: why &lt;script&gt;alert(1)&lt;/script&gt;?');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('.r1-notes[hidden] { display: none; }');
+    expect(html).toContain("@media print { .r1-notes { display: none !important; } }");
+  });
+
+  it('keeps the exported deck deterministic with notes', () => {
+    let doc = createPresentation('Determinism');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    doc = applyCommand(doc, { type: 'set_slide_notes', label: 'n', payload: { slideId: doc.slides[0].id, notes: 'Same every time.' } });
+    expect(exportStandaloneHtml(doc)).toBe(exportStandaloneHtml(doc));
+  });
+
   it('applies the confirmed AI preview threshold', () => {
     expect(requiresAiPreview({ elementsAffected: 2, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(false);
     expect(requiresAiPreview({ elementsAffected: 4, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(true);

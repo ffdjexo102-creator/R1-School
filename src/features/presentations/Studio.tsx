@@ -14,6 +14,7 @@ import { Toolbar } from './Toolbar';
 import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { ElementView } from './ElementView';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
+import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
@@ -39,12 +40,40 @@ export function useStudio(): StudioContextValue {
   return React.useContext(StudioContext);
 }
 
+function SlideStage({ slideId, reduced, muted }: { slideId: string; reduced: boolean; muted?: boolean }) {
+  const { doc } = usePresentationStore();
+  const slide = doc.slides.find((s) => s.id === slideId);
+  if (!slide) return null;
+  const transition = reduced ? null : slideTransitionCss(slide);
+  return (
+    <div
+      key={slide.id}
+      className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded bg-white text-black"
+      style={{
+        background: slide.background?.fill ?? '#fff',
+        ...(transition ? { animation: transition } : {}),
+        ...(muted ? { opacity: 0.55 } : {}),
+      }}
+    >
+      <style>{MOTION_KEYFRAMES_CSS}</style>
+      {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex).filter((e) => !e.hidden).map((e) => (
+        <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
+      ))}
+    </div>
+  );
+}
+
 function PresentOverlay({ onExit }: { onExit: () => void }) {
   const { doc } = usePresentationStore();
   const [idx, setIdx] = useState(0);
   const [reduced, setReduced] = useState(false);
+  const [view, setView] = useState<'stage' | 'presenter'>('stage');
+  const [showNotes, setShowNotes] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAt = useRef(Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
-  const slides = doc.slides.filter((s) => !s.hidden);
+  const slides = visibleSlides(doc);
+  const model = buildPresenterModel(doc, idx);
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     setReduced(!!mq?.matches);
@@ -53,32 +82,53 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
     return () => mq?.removeEventListener?.('change', onChange);
   }, []);
   useEffect(() => {
+    const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onExit();
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') setIdx((i) => Math.min(slides.length - 1, i + 1));
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') setIdx((i) => Math.max(0, i - 1));
       if (e.key === 'Home') setIdx(0);
       if (e.key === 'End') setIdx(slides.length - 1);
+      if (e.key === 'n' || e.key === 'N') setShowNotes((v) => !v);
+      if (e.key === 'p' || e.key === 'P') setView((v) => (v === 'stage' ? 'presenter' : 'stage'));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onExit, slides.length]);
-  const slide = slides[idx];
-  const transition = reduced ? null : slideTransitionCss(slide ?? { transition: 'fade' });
+  const timer = (
+    <span className="tabular-nums" data-testid="present-timer" aria-label="Elapsed time">
+      {formatElapsed(elapsed)}
+    </span>
+  );
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex items-center justify-between px-4 py-2 text-sm">
-        <span>{doc.title} · Slide {idx + 1} of {slides.length}{doc.slides.length !== slides.length ? ` (${doc.slides.length - slides.length} hidden)` : ''}</span>
-        <span className="flex gap-2">
+        <span>{doc.title} · Slide {model.position} of {model.total}{model.hiddenCount > 0 ? ` (${model.hiddenCount} hidden)` : ''}</span>
+        <span className="flex items-center gap-2">
+          {timer}
+          <button
+            onClick={() => setView((v) => (v === 'stage' ? 'presenter' : 'stage'))}
+            className={`rounded px-3 py-1 text-xs ${view === 'presenter' ? 'bg-white text-black' : 'bg-white/10'}`}
+            aria-label="Toggle presenter view"
+          >{view === 'presenter' ? 'Stage view' : 'Presenter view'}</button>
+          <button
+            onClick={() => setShowNotes((v) => !v)}
+            aria-pressed={showNotes}
+            className={`rounded px-3 py-1 text-xs ${showNotes ? 'bg-white text-black' : 'bg-white/10'}`}
+            aria-label="Toggle speaker notes"
+          >Notes (N)</button>
           <button
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
-            disabled={idx === 0}
+            disabled={model.position <= 1}
             className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
             aria-label="Previous slide"
           >← Prev</button>
           <button
             onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}
-            disabled={idx >= slides.length - 1}
+            disabled={model.position >= model.total}
             className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
             aria-label="Next slide"
           >Next →</button>
@@ -89,23 +139,43 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
           <button onClick={onExit} className="rounded bg-white px-3 py-1 text-xs text-black">Exit (Esc)</button>
         </span>
       </div>
-      <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}>
-        {slide ? (
-          <div
-            key={slide.id}
-            className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded bg-white text-black"
-            style={{
-              background: slide.background?.fill ?? '#fff',
-              ...(transition ? { animation: transition } : {}),
-            }}
-          >
-            <style>{MOTION_KEYFRAMES_CSS}</style>
-            {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex).filter((e) => !e.hidden).map((e) => (
-              <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
-            ))}
+      {view === 'presenter' ? (
+        <div className="grid min-h-0 flex-1 grid-cols-[2fr_1fr] gap-4 p-4" data-testid="presenter-view">
+          <div className="flex min-h-0 items-center justify-center overflow-hidden rounded bg-white/5">
+            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} /> : <p className="text-slate-400">No visible slides.</p>}
           </div>
-        ) : <p>No visible slides.</p>}
-      </div>
+          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+            <section className="rounded bg-white/5 p-3" aria-label="Speaker notes">
+              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Speaker notes</h2>
+              {model.hasNotes ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{model.notes}</p>
+              ) : (
+                <p className="text-sm text-slate-400">No notes for this slide.</p>
+              )}
+            </section>
+            <section className="rounded bg-white/5 p-3" aria-label="Next slide">
+              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Up next</h2>
+              {model.next ? (
+                <div className="overflow-hidden rounded bg-white">
+                  <SlideStage slideId={model.next.id} reduced={reduced} muted />
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400">End of deck.</p>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}>
+          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} /> : <p>No visible slides.</p>}
+        </div>
+      )}
+      {showNotes && (
+        <div className="max-h-[30vh] overflow-y-auto border-t border-white/10 bg-black/90 px-4 py-3 text-sm" data-testid="notes-overlay" aria-label="Speaker notes overlay">
+          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Speaker notes · {model.slide?.name || `Slide ${model.position}`}</h2>
+          {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-slate-400">No notes for this slide.</p>}
+        </div>
+      )}
     </div>
   );
 }

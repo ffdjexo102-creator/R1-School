@@ -9,11 +9,13 @@ import { SlideCanvas } from './SlideCanvas';
 import { SlideNavigator } from './SlideNavigator';
 import { Inspector } from './Inspector';
 import { AgentPanel } from './AgentPanel';
+import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
 import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { ElementView } from './ElementView';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { validatePresentation } from '@/lib/presentations/validator';
+import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 
@@ -122,13 +124,15 @@ function PresentElement({ id, slideId, reduced }: { id: string; slideId: string;
 }
 
 function Shell({ presentationId }: { presentationId: string }) {
-  const { doc, selection, dispatch, undo, redo, select } = usePresentationStore();
+  const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
   const { status, saveNow, lastSaved } = useAutosave(presentationId);
   const [presenting, setPresenting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
-  const [rightTab, setRightTab] = useState<'inspect' | 'agent'>('inspect');
+  const [rightTab, setRightTab] = useState<'inspect' | 'agent' | 'history'>('inspect');
+  const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<{ elementId: string } | null>(null);
 
   const doExport = useCallback(async () => {
@@ -163,13 +167,26 @@ function Shell({ presentationId }: { presentationId: string }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${doc.title || 'presentation'}.r1presentation.json`;
+      a.download = portableFilename(doc.title);
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Export failed');
     }
   }, [doc]);
+
+  // M5: import a canonical .r1presentation file. The file is re-validated with
+  // the same parse + presentation gates as server state, then committed as ONE
+  // undo step (Ctrl+Z returns to the deck that was open).
+  const onImportFile = useCallback(async (f: File) => {
+    setImportError(null);
+    const res = await loadPortableFile(f);
+    if (!res.ok) { setImportError(res.error); return; }
+    if (!window.confirm(`Replace the current deck with "${res.title}"? You can undo this.`)) return;
+    commitExternal(res.doc, 'Import .r1presentation');
+    select({ slideId: res.doc.slides[0]?.id ?? null, elementIds: [] });
+    saveNow();
+  }, [commitExternal, select, saveNow]);
 
   // ── global shortcuts ──
   useEffect(() => {
@@ -377,6 +394,9 @@ function Shell({ presentationId }: { presentationId: string }) {
         <button onClick={() => setPresenting(true)} className="shrink-0 rounded bg-slate-900 px-3 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Present</button>
         <button onClick={doExport} disabled={exporting} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{exporting ? 'Exporting…' : 'Export HTML'}</button>
         <button onClick={downloadR1File} title="Download canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">.r1p</button>
+        <button onClick={() => importRef.current?.click()} title="Import a canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Import .r1p</button>
+        <input ref={importRef} type="file" accept=".r1presentation.json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }} />
+        {importError && <span className="shrink-0 text-xs text-rose-600" role="alert">{importError}</span>}
       </div>
       <Toolbar />
       <div className="grid min-h-0 flex-1 grid-cols-[220px_1fr_280px]">
@@ -388,18 +408,18 @@ function Shell({ presentationId }: { presentationId: string }) {
         </main>
         <aside className="min-h-0 overflow-y-auto border-l border-slate-200 dark:border-slate-800">
           <div className="sticky top-0 flex gap-1 border-b border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-950">
-            {(['inspect', 'agent'] as const).map((t) => (
+            {(['inspect', 'agent', 'history'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setRightTab(t)}
                 aria-pressed={rightTab === t}
                 className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold ${rightTab === t ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
               >
-                {t === 'inspect' ? 'Inspector' : '✨ Agent'}
+                {t === 'inspect' ? 'Inspector' : t === 'agent' ? '✨ Agent' : 'History'}
               </button>
             ))}
           </div>
-          {rightTab === 'inspect' ? <Inspector /> : <AgentPanel />}
+          {rightTab === 'inspect' ? <Inspector /> : rightTab === 'agent' ? <AgentPanel /> : <VersionHistory />}
         </aside>
       </div>
       {presenting && <PresentOverlay onExit={() => setPresenting(false)} />}

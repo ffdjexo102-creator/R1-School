@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { VersionHistory } from './VersionHistory';
+import { PresentationStoreProvider, usePresentationStore } from './store';
+import { StudioContext } from './Studio';
+import { createPresentation } from '@/lib/presentations/schema';
+
+const PID = 'p-1';
+const restored = createPresentation('Restored deck');
+let calls: string[] = [];
+
+function Probe() {
+  const { doc, canUndo, undo } = usePresentationStore();
+  return <div data-testid="probe" data-title={doc.title} data-canundo={String(canUndo)}><button onClick={undo}>probe-undo</button></div>;
+}
+
+beforeEach(() => {
+  calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`);
+    if (String(url).endsWith('/restore')) {
+      return new Response(JSON.stringify({ document: restored, restored: { fromVersion: 2 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ versions: [{ id: 'v1', version: 2, label: 'Outline', created_at: new Date('2026-01-01T10:00:00Z').toISOString() }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }));
+});
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function renderPanel() {
+  return render(
+    <PresentationStoreProvider initial={createPresentation('Live deck')}>
+      <StudioContext.Provider value={{ presentationId: PID, cropId: null, setCropId: () => {}, uploadFor: async () => {} }}>
+        <Probe />
+        <VersionHistory />
+      </StudioContext.Provider>
+    </PresentationStoreProvider>,
+  );
+}
+
+describe('VersionHistory panel', () => {
+  it('lists stored checkpoints', async () => {
+    renderPanel();
+    await waitFor(() => expect(screen.getByText(/v2/)).toBeTruthy());
+    expect(screen.getByText('Outline')).toBeTruthy();
+    expect(calls.some((c) => c.includes(`/api/presentations/${PID}/versions`))).toBe(true);
+  });
+
+  it('restores a version as exactly one undo step', async () => {
+    renderPanel();
+    await waitFor(() => screen.getByRole('button', { name: 'Restore' }));
+    expect(screen.getByTestId('probe').dataset.canundo).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(screen.getByTestId('probe').dataset.title).toBe('Restored deck'));
+    expect(screen.getByTestId('probe').dataset.canundo).toBe('true');
+    expect(calls.filter((c) => c.startsWith('POST') && c.includes('/restore'))).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'probe-undo' }));
+    await waitFor(() => expect(screen.getByTestId('probe').dataset.title).toBe('Live deck'));
+  });
+
+  it('surfaces server errors without changing the document', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).endsWith('/restore')) return new Response(JSON.stringify({ error: 'Version not found.' }), { status: 404 });
+      return new Response(JSON.stringify({ versions: [{ id: 'v1', version: 2, label: 'Outline', created_at: new Date().toISOString() }] }), { status: 200 });
+    }));
+    renderPanel();
+    await waitFor(() => screen.getByRole('button', { name: 'Restore' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Version not found.'));
+    expect(screen.getByTestId('probe').dataset.title).toBe('Live deck');
+  });
+});

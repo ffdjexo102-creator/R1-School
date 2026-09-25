@@ -99,3 +99,28 @@ export async function snapshotVersion(id: string, label: string): Promise<void> 
     body: JSON.stringify({ label }),
   }).catch(() => {});
 }
+
+export interface VersionRow {
+  id: string;
+  version: number;
+  label: string;
+  created_at: string;
+}
+
+export async function listVersions(id: string): Promise<VersionRow[]> {
+  const res = await fetch(`/api/presentations/${id}/versions`);
+  if (!res.ok) throw new Error('Could not load version history.');
+  const data = await res.json();
+  return data.versions ?? [];
+}
+
+export async function restoreVersion(id: string, versionId: string): Promise<{ document: Presentation; fromVersion: number }> {
+  const res = await fetch(`/api/presentations/${id}/versions/${versionId}/restore`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not restore version.');
+  return { document: data.document as Presentation, fromVersion: Number(data.restored?.fromVersion ?? 0) };
+}

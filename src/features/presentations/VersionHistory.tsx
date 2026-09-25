@@ -1,0 +1,98 @@
+// ─── R1 Presentation Studio: version history panel (M5) ─────────────────────
+// Lists the checkpoints M1 already stored server-side and restores one as a
+// single undo step. The server re-validates the snapshot before it is written
+// back, so this panel only decides *when*, never *what*.
+
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { usePresentationStore } from './store';
+import { listVersions, restoreVersion } from '@/lib/presentations/client';
+import type { VersionRow } from '@/lib/presentations/client';
+import { useStudio } from './Studio';
+
+export function VersionHistory() {
+  const { presentationId } = useStudio();
+  const { commitExternal, undo, canUndo } = usePresentationStore();
+  const [versions, setVersions] = useState<VersionRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setVersions(await listVersions(presentationId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load version history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [presentationId]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const restore = useCallback(async (v: VersionRow) => {
+    setBusy(v.id);
+    setError(null);
+    setRestored(null);
+    try {
+      const res = await restoreVersion(presentationId, v.id);
+      commitExternal(res.document, `Restore version ${v.version}`);
+      setRestored(`Restored v${v.version}.`);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not restore version.');
+    } finally {
+      setBusy(null);
+    }
+  }, [presentationId, commitExternal, refresh]);
+
+  return (
+    <div className="space-y-2 p-3 text-xs" aria-label="Version history">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Version history</h2>
+        <button
+          onClick={() => void refresh()}
+          className="rounded border border-slate-300 px-2 py-0.5 text-[11px] dark:border-slate-700"
+        >
+          Refresh
+        </button>
+      </div>
+      {loading && <p className="text-slate-500">Loading history…</p>}
+      {!loading && versions.length === 0 && (
+        <p className="text-slate-500">No checkpoints yet. Use Snapshot in the toolbar before risky edits.</p>
+      )}
+      <ul className="space-y-1.5">
+        {versions.map((v) => (
+          <li key={v.id} className="rounded border border-slate-200 p-2 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">v{v.version}</span>
+              <button
+                onClick={() => void restore(v)}
+                disabled={busy !== null}
+                className="rounded border border-slate-300 px-2 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
+              >
+                {busy === v.id ? 'Restoring…' : 'Restore'}
+              </button>
+            </div>
+            <p className="mt-0.5 truncate text-slate-500">{v.label || 'Untitled checkpoint'}</p>
+            <p className="text-slate-400">{new Date(v.created_at).toLocaleString()}</p>
+          </li>
+        ))}
+      </ul>
+      {restored && (
+        <p className="rounded bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" role="status">
+          {restored} {canUndo && <button onClick={undo} className="ml-2 underline">Undo</button>}
+        </p>
+      )}
+      {error && (
+        <p className="rounded bg-rose-50 p-2 text-rose-700 dark:bg-rose-950 dark:text-rose-300" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

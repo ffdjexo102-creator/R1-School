@@ -18,6 +18,7 @@ import {
   FlaskConical,
   Building2,
   CreditCard,
+  Presentation,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -47,6 +48,7 @@ export function MobileBottomNav() {
 
   const moreItems: { href: string; label: string; icon: typeof Home; isBeta?: boolean }[] = [
     { href: '/lab', label: 'Simulation Library', icon: FlaskConical },
+    { href: '/presentations', label: 'Presentation Studio', icon: Presentation },
     { href: '/gamification', label: 'Progress', icon: Award },
     { href: '/plans', label: 'Plans', icon: CreditCard },
     { href: '/community', label: 'Community', icon: Users },

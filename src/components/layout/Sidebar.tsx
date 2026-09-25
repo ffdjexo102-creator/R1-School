@@ -19,6 +19,7 @@ import {
   FlaskConical,
   Building2,
   CreditCard,
+  Presentation,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -29,6 +30,7 @@ const navigation = [
   { name: 'Lessons', href: '/lessons', icon: GraduationCap },
   { name: 'Curriculum', href: '/tower', icon: Building2, allowed: ['admin', 'super_admin'], isBeta: true },
   { name: 'Simulation Library', href: '/lab', icon: FlaskConical },
+  { name: 'Presentation Studio', href: '/presentations', icon: Presentation },
   { name: 'Progress', href: '/gamification', icon: Award },
   { name: 'Plans', href: '/plans', icon: CreditCard },
   { name: 'Study Assistant', href: '/ai-tutor', icon: BookOpenCheck, isAI: true },

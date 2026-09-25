@@ -5,7 +5,7 @@
 // so a file can only replace the document if it would have been accepted as
 // live state. Nothing here executes, fetches, or renders file content.
 
-import { parsePresentation } from './schema';
+import { migratePresentation, readSchemaVersion } from './schema';
 import type { Presentation } from './schema';
 import { validatePresentation } from './validator';
 
@@ -29,12 +29,18 @@ export function parsePortableDocument(raw: unknown): PortableResult {
   const candidate = raw as Record<string, unknown>;
   // A .r1presentation file is a PresentationState dump. Anything without the
   // marker keys is a different JSON file that happens to share the extension.
-  if (typeof candidate.schemaVersion !== 'number' || !Array.isArray(candidate.slides)) {
+  try {
+    readSchemaVersion(raw);
+  } catch (e) {
+    return { ok: false, error: `Invalid document: ${e instanceof Error ? e.message : 'unreadable'}`.slice(0, 300) };
+  }
+  if (!Array.isArray(candidate.slides)) {
     return { ok: false, error: 'Not an R1 presentation document.' };
   }
   let doc: Presentation;
   try {
-    doc = parsePresentation(raw);
+    // M7: older formats are migrated forward; newer formats are refused.
+    doc = migratePresentation(raw);
   } catch (e) {
     const reason = e instanceof Error ? e.message : 'unreadable';
     return { ok: false, error: `Invalid document: ${reason}`.slice(0, 300) };
@@ -45,6 +51,15 @@ export function parsePortableDocument(raw: unknown): PortableResult {
     return { ok: false, error: `Invalid document: ${first ? `${first.path} ${first.message}` : 'unknown'}` };
   }
   return { ok: true, doc, title: doc.title || 'Presentation' };
+}
+
+/** Format version an imported file claims, for UI messaging. */
+export function portableFormatVersion(file: unknown): number | null {
+  try {
+    return readSchemaVersion(file);
+  } catch {
+    return null;
+  }
 }
 
 /** Reads a user-picked file and applies the same gates. Browser only. */

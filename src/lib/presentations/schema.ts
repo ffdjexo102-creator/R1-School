@@ -3,9 +3,12 @@
 // HTML is a deterministic derived representation (see html-mapping.ts).
 // AI operates on this state via validated operations only — never raw HTML.
 //
-// Versioning: SCHEMA_VERSION bumps on breaking changes; migratePresentation()
-// upgrades older documents forward. Unknown component kinds are rejected by
-// validation; unknown *style keys* are tolerated (forward-compatible).
+// Versioning: PRESENTATION_SCHEMA_VERSION bumps on breaking changes;
+// migratePresentation() upgrades older documents forward one step at a time and
+// refuses documents newer than this build (fail closed — a future document must
+// never be silently reinterpreted with today's schema). Unknown component kinds
+// are rejected by validation; unknown *style keys* are tolerated
+// (forward-compatible).
 
 import { z } from 'zod';
 
@@ -512,10 +515,35 @@ export function assertNoRawMarkup(payload: unknown): void {
   }
 }
 
-/** Strict document parse: throws on any violation. */
-export function parsePresentation(raw: unknown): Presentation {
-  assertNoRawMarkup(raw);
-  const parsed = PresentationSchema.safeParse(raw);
+/**
+ * Document format version as claimed by an untrusted payload.
+ * Legacy documents written before the field existed are format v1.
+ * Anything that is not a positive integer is rejected outright.
+ */
+export function readSchemaVersion(raw: unknown): number {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Invalid presentation: not a document');
+  }
+  const claimed = (raw as Record<string, unknown>).schemaVersion;
+  if (claimed === undefined || claimed === null) return 1;
+  if (typeof claimed !== 'number' || !Number.isInteger(claimed) || claimed < 1) {
+    throw new Error('Invalid presentation: schemaVersion must be a positive integer');
+  }
+  return claimed;
+}
+
+function assertSupportedVersion(version: number): void {
+  if (version > PRESENTATION_SCHEMA_VERSION) {
+    throw new Error(
+      `This presentation uses format v${version}, which is newer than this R1 build supports (v${PRESENTATION_SCHEMA_VERSION}). Update R1 to open it.`,
+    );
+  }
+}
+
+function parseWithSchema(raw: unknown, schemaVersion: number): Presentation {
+  const schema = VERSION_SCHEMAS[schemaVersion];
+  if (!schema) throw new Error(`No parser registered for presentation format v${schemaVersion}.`);
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     throw new Error(
@@ -523,6 +551,14 @@ export function parsePresentation(raw: unknown): Presentation {
     );
   }
   return parsed.data;
+}
+
+/** Strict document parse: throws on any violation. */
+export function parsePresentation(raw: unknown): Presentation {
+  assertNoRawMarkup(raw);
+  const version = readSchemaVersion(raw);
+  assertSupportedVersion(version);
+  return parseWithSchema(raw, version);
 }
 
 /** Create a new empty presentation document. */
@@ -557,8 +593,48 @@ export function createSlide(name = ''): Slide {
   };
 }
 
-/** Forward migration hook for future schema versions. M1: identity for v1. */
+/** Parser for each format version this build understands. */
+const VERSION_SCHEMAS: Record<number, typeof PresentationSchema> = {
+  1: PresentationSchema,
+};
+
+/**
+ * One entry per format version bump: upgrades a document FROM that version to
+ * the next. Migrations are pure structural transforms — no ids are regenerated,
+ * no content is dropped, no rendering happens here. PresentationState stays the
+ * only representation; this only moves a document between format revisions.
+ */
+export const SCHEMA_MIGRATIONS: Record<number, (doc: Presentation) => Presentation> = {
+  // 1: (doc) => ({ ...doc, schemaVersion: 2, newField: … }) — M1 shipped v1
+  // directly, so there are no historical steps to replay yet.
+};
+
+/** Oldest document format this build can still open. */
+export const OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
+
+/**
+ * Migrate an untrusted document to the current format, then parse it.
+ * Older documents walk the migration chain forward one version at a time;
+ * newer documents are refused rather than reinterpreted.
+ */
 export function migratePresentation(raw: unknown): Presentation {
-  const doc = parsePresentation(raw);
+  assertNoRawMarkup(raw);
+  let version = readSchemaVersion(raw);
+  assertSupportedVersion(version);
+  if (version < OLDEST_SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `This presentation uses format v${version}, which is older than this R1 build supports (v${OLDEST_SUPPORTED_SCHEMA_VERSION}).`,
+    );
+  }
+  let doc = parseWithSchema(raw, version);
+  while (version < PRESENTATION_SCHEMA_VERSION) {
+    const step = SCHEMA_MIGRATIONS[version];
+    if (!step) {
+      throw new Error(`No migration registered for presentation format v${version}.`);
+    }
+    doc = step(doc);
+    version += 1;
+    doc = { ...doc, schemaVersion: version };
+  }
   return { ...doc, schemaVersion: PRESENTATION_SCHEMA_VERSION };
 }

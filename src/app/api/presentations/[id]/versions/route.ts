@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
-import { parsePresentation } from '@/lib/presentations/schema';
+import { migratePresentation } from '@/lib/presentations/schema';
 
 export const runtime = 'nodejs';
 
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     snapshot = pres.document;
   }
   try {
-    parsePresentation(snapshot);
+    migratePresentation(snapshot);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid snapshot.' }, { status: 422 });
   }

@@ -10,9 +10,10 @@ import { usePresentationStore } from './store';
 import { listVersions, restoreVersion } from '@/lib/presentations/client';
 import type { VersionRow } from '@/lib/presentations/client';
 import { useStudio } from './Studio';
+import { PRESENTATION_SCHEMA_VERSION } from '@/lib/presentations/schema';
 
 export function VersionHistory() {
-  const { presentationId } = useStudio();
+  const { presentationId, formatVersion } = useStudio();
   const { commitExternal, undo, canUndo } = usePresentationStore();
   const [versions, setVersions] = useState<VersionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,14 +53,23 @@ export function VersionHistory() {
 
   return (
     <div className="space-y-2 p-3 text-xs" aria-label="Version history">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Version history</h2>
-        <button
-          onClick={() => void refresh()}
-          className="rounded border border-slate-300 px-2 py-0.5 text-[11px] dark:border-slate-700"
-        >
-          Refresh
-        </button>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700"
+            title={`Document format v${formatVersion ?? PRESENTATION_SCHEMA_VERSION} (this build writes v${PRESENTATION_SCHEMA_VERSION})`}
+            data-testid="format-version"
+          >
+            format v{formatVersion ?? PRESENTATION_SCHEMA_VERSION}
+          </span>
+          <button
+            onClick={() => void refresh()}
+            className="rounded border border-slate-300 px-2 py-0.5 text-[11px] dark:border-slate-700"
+          >
+            Refresh
+          </button>
+        </span>
       </div>
       {loading && <p className="text-slate-500">Loading history…</p>}
       {!loading && versions.length === 0 && (

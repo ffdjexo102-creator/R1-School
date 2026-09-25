@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
-import { parsePresentation } from '@/lib/presentations/schema';
+import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
 
     let doc: Presentation;
     try {
-      doc = parsePresentation(row.document);
+      doc = migratePresentation(row.document);
     } catch {
       return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Stored document is invalid.' }] }, { status: 500 });
     }

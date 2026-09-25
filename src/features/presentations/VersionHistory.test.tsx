@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function renderPanel() {
   return render(
     <PresentationStoreProvider initial={createPresentation('Live deck')}>
-      <StudioContext.Provider value={{ presentationId: PID, cropId: null, setCropId: () => {}, uploadFor: async () => {} }}>
+      <StudioContext.Provider value={{ presentationId: PID, formatVersion: 1, cropId: null, setCropId: () => {}, uploadFor: async () => {} }}>
         <Probe />
         <VersionHistory />
       </StudioContext.Provider>
@@ -46,6 +46,11 @@ describe('VersionHistory panel', () => {
     await waitFor(() => expect(screen.getByText(/v2/)).toBeTruthy());
     expect(screen.getByText('Outline')).toBeTruthy();
     expect(calls.some((c) => c.includes(`/api/presentations/${PID}/versions`))).toBe(true);
+  });
+
+  it('shows the open document format version', async () => {
+    renderPanel();
+    await waitFor(() => expect(screen.getByTestId('format-version').textContent).toBe('format v1'));
   });
 
   it('restores a version as exactly one undo step', async () => {

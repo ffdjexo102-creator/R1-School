@@ -22,6 +22,8 @@ import { snapshotVersion } from '@/lib/presentations/client';
 
 export interface StudioContextValue {
   presentationId: string;
+  /** Format version of the open document (M7 fail-closed versioning). */
+  formatVersion: number | null;
   /** Element currently in crop mode (viewport-local, not history). */
   cropId: string | null;
   setCropId: (id: string | null) => void;
@@ -31,6 +33,7 @@ export interface StudioContextValue {
 
 export const StudioContext = React.createContext<StudioContextValue>({
   presentationId: '',
+  formatVersion: null,
   cropId: null,
   setCropId: () => {},
   uploadFor: async () => {},
@@ -430,10 +433,11 @@ function Shell({ presentationId }: { presentationId: string }) {
 
   const studioCtx = useMemo<StudioContextValue>(() => ({
     presentationId,
+    formatVersion: doc.schemaVersion ?? null,
     cropId,
     setCropId,
     uploadFor: (target, file) => uploadFor(target, file),
-  }), [presentationId, cropId, uploadFor]);
+  }), [presentationId, doc.schemaVersion, cropId, uploadFor]);
 
   const doSnapshot = useCallback(async () => {
     try {

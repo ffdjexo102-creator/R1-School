@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PORTABLE_BYTES, parsePortableDocument, portableFilename } from './portable';
+import { MAX_PORTABLE_BYTES, parsePortableDocument, portableFilename, portableFormatVersion } from './portable';
 import { createPresentation, newId } from './schema';
 import { applyCommand } from './ops';
 
@@ -48,6 +48,28 @@ describe('portable document format', () => {
       expect((res.doc as unknown as Record<string, unknown>).polluted).toBeUndefined();
       expect(JSON.stringify(res.doc)).not.toContain('polluted');
     }
+  });
+
+  it('opens current-format and pre-versioning files (v1 compatibility)', () => {
+    const current = seeded() as unknown as Record<string, unknown>;
+    expect(parsePortableDocument(current).ok).toBe(true);
+
+    const legacy = seeded() as unknown as Record<string, unknown>;
+    delete legacy.schemaVersion;
+    const res = parsePortableDocument(legacy);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.doc.schemaVersion).toBe(1);
+    expect(res.doc.slides[0].elements).toHaveLength(1);
+  });
+
+  it('refuses a file authored by a newer R1 build', () => {
+    const future = { ...(seeded() as unknown as Record<string, unknown>), schemaVersion: 2 };
+    const res = parsePortableDocument(future);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error).toMatch(/newer than this R1 build/);
+    expect(portableFormatVersion(future)).toBe(2);
   });
 
   it('caps payload size and normalizes filenames', () => {

@@ -60,6 +60,7 @@ export default function PresentationEditorPage({ params }: { params: { id: strin
               name: 'Title slide',
               background: { fill: '#ffffff' },
               transition: 'fade',
+              buildMode: 'auto',
               notes: '',
               hidden: false,
               elements: [

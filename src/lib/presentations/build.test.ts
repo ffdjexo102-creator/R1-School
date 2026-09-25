@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { buildLabel, buildOrder, buildPlan, clampStep, hasBuildElements, revealsNextStep, visibleElementIds } from './build';
+import { applyCommand } from './ops';
+import { createPresentation } from './schema';
+import type { Slide } from './schema';
+
+function slideWith(elements: Array<Partial<Slide['elements'][number]> & { id: string }>): Slide {
+  let doc = createPresentation('Build');
+  doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S' } });
+  const slideId = doc.slides[0].id;
+  for (const el of elements) {
+    doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId, kind: 'heading' } });
+    const last = doc.slides[0].elements[doc.slides[0].elements.length - 1];
+    const merged = { ...last, ...el, id: el.id, kind: el.kind ?? 'heading' } as Slide['elements'][number];
+    doc.slides[0].elements[doc.slides[0].elements.length - 1] = merged;
+  }
+  return doc.slides[0];
+}
+
+const entrance = (type: string, duration = 0.4) => ({ entrance: { type, duration } });
+
+describe('build steps', () => {
+  it('only elements with an enabled entrance take part', () => {
+    const slide = slideWith([
+      { id: 'b1', layerIndex: 0, animation: entrance('fade') },
+      { id: 'a1', layerIndex: 1 },
+      { id: 'b2', layerIndex: 2, animation: entrance('zoom') },
+      { id: 'z1', layerIndex: 3, animation: { entrance: { type: 'fade', duration: 0 } } },
+    ]);
+    expect(buildOrder(slide)).toEqual(['b1', 'b2']);
+    expect(hasBuildElements(slide)).toBe(true);
+  });
+
+  it('orders by stacking, then by id (deterministic, no hidden elements)', () => {
+    const slide = slideWith([
+      { id: 'zz', layerIndex: 5, animation: entrance('fade') },
+      { id: 'aa', layerIndex: 5, animation: entrance('fade') },
+      { id: 'mm', layerIndex: 1, animation: entrance('fade') },
+      { id: 'hidden-build', layerIndex: 0, hidden: true, animation: entrance('fade') },
+    ]);
+    expect(buildOrder(slide)).toEqual(['mm', 'aa', 'zz']);
+    expect(buildOrder(slide)).toEqual(buildOrder(slide));
+  });
+
+  it('auto mode never builds steps (M4 behaviour preserved)', () => {
+    const slide = slideWith([{ id: 'b1', layerIndex: 0, animation: entrance('fade') }]);
+    const plan = buildPlan(slide);
+    expect(plan.mode).toBe('auto');
+    expect(plan.total).toBe(0);
+    expect(revealsNextStep(plan, 0)).toBe(false);
+    expect(buildLabel(plan, 0)).toBe('');
+    // Everything is visible immediately, exactly as before M8.
+    expect([...visibleElementIds(slide, 0)]).toEqual(['b1']);
+  });
+
+  it('manual mode reveals one element per step', () => {
+    const slide = slideWith([
+      { id: 'b1', layerIndex: 0, animation: entrance('fade') },
+      { id: 'plain', layerIndex: 1 },
+      { id: 'b2', layerIndex: 2, animation: entrance('slide-up') },
+    ]);
+    slide.buildMode = 'manual';
+    const plan = buildPlan(slide);
+    expect(plan.total).toBe(2);
+
+    expect([...visibleElementIds(slide, 0)].sort()).toEqual(['plain']);
+    expect(revealsNextStep(plan, 0)).toBe(true);
+    expect([...visibleElementIds(slide, 1)].sort()).toEqual(['b1', 'plain']);
+    expect([...visibleElementIds(slide, 2)].sort()).toEqual(['b1', 'b2', 'plain']);
+    expect(revealsNextStep(plan, 2)).toBe(false);
+    expect(buildLabel(plan, 1)).toBe('Step 1 of 2');
+  });
+
+  it('clamps out-of-range and fractional steps', () => {
+    const slide = slideWith([{ id: 'b1', layerIndex: 0, animation: entrance('fade') }]);
+    slide.buildMode = 'manual';
+    const plan = buildPlan(slide);
+    expect(clampStep(plan, -3)).toBe(0);
+    expect(clampStep(plan, 99)).toBe(1);
+    expect(clampStep(plan, 1.7)).toBe(1);
+    expect(clampStep(buildPlan(slideWith([{ id: 'x' }])), 5)).toBe(0);
+  });
+
+  it('a manual slide without entrance animations behaves like an auto slide', () => {
+    const slide = slideWith([{ id: 'p1', layerIndex: 0 }]);
+    slide.buildMode = 'manual';
+    const plan = buildPlan(slide);
+    expect(plan.total).toBe(0);
+    expect(buildLabel(plan, 0)).toBe('');
+    expect([...visibleElementIds(slide, 0)]).toEqual(['p1']);
+  });
+});

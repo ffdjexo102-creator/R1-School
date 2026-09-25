@@ -65,6 +65,30 @@ describe('presenter model', () => {
     expect(hidden.hiddenCount).toBe(1);
   });
 
+  it('exposes build state for the presenter', () => {
+    let doc = createPresentation('Build deck');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'One' } });
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId, kind: 'heading' } });
+    const elId = doc.slides[0].elements[0].id;
+    doc = applyCommand(doc, { type: 'set_animation', label: 'm', payload: { slideId, elementId: elId, animation: { entrance: { type: 'fade' } } } });
+
+    const auto = buildPresenterModel(doc, 0);
+    expect(auto.build.mode).toBe('auto');
+    expect(auto.build.total).toBe(0);
+    expect(auto.buildLabel).toBe('');
+
+    doc = applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'manual' } });
+    const manual = buildPresenterModel(doc, 0, 5);
+    expect(manual.build.mode).toBe('manual');
+    expect(manual.build.total).toBe(1);
+    expect(manual.buildStep).toBe(1);
+    expect(manual.buildLabel).toBe('Step 1 of 1');
+    // Out-of-range steps clamp instead of throwing.
+    expect(buildPresenterModel(doc, 0, -4).buildStep).toBe(0);
+    expect(buildPresenterModel(doc, 0, -4).buildLabel).toBe('Step 0 of 1');
+  });
+
   it('formats elapsed time and never goes negative', () => {
     expect(formatElapsed(0)).toBe('0:00');
     expect(formatElapsed(9_000)).toBe('0:09');

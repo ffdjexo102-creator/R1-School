@@ -390,6 +390,17 @@ export function Inspector() {
             onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v } })}
           />
           <Num label="Duration" value={slide.transitionDuration ?? 0.4} min={0} max={10} step={0.1} onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition duration', payload: { slideId: slide.id, transition: slide.transition ?? 'fade', duration: v } })} />
+          <Sel
+            label="Build"
+            value={slide.buildMode ?? 'auto'}
+            options={['auto', 'manual']}
+            onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
+          />
+          <p className="text-[11px] leading-snug text-slate-500">
+            {slide.buildMode === 'manual'
+              ? 'Entrance animations are revealed one per click while presenting.'
+              : 'Entrance animations play together when the slide appears.'}
+          </p>
           <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <span className="w-16 shrink-0 font-medium">Notes</span>
             <textarea value={slide.notes} onChange={(e) => dispatch({ type: 'set_slide_notes', label: 'Slide notes', payload: { slideId: slide.id, notes: e.target.value } })} rows={3} className="w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" />

@@ -15,6 +15,7 @@ import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { ElementView } from './ElementView';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
+import { buildPlan, clampStep, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
@@ -43,11 +44,12 @@ export function useStudio(): StudioContextValue {
   return React.useContext(StudioContext);
 }
 
-function SlideStage({ slideId, reduced, muted }: { slideId: string; reduced: boolean; muted?: boolean }) {
+function SlideStage({ slideId, reduced, muted, step }: { slideId: string; reduced: boolean; muted?: boolean; step?: number }) {
   const { doc } = usePresentationStore();
   const slide = doc.slides.find((s) => s.id === slideId);
   if (!slide) return null;
   const transition = reduced ? null : slideTransitionCss(slide);
+  const revealed = step === undefined ? null : visibleElementIds(slide, step);
   return (
     <div
       key={slide.id}
@@ -59,9 +61,11 @@ function SlideStage({ slideId, reduced, muted }: { slideId: string; reduced: boo
       }}
     >
       <style>{MOTION_KEYFRAMES_CSS}</style>
-      {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex).filter((e) => !e.hidden).map((e) => (
-        <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
-      ))}
+      {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex)
+        .filter((e) => !e.hidden && (revealed === null || revealed.has(e.id)))
+        .map((e) => (
+          <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} />
+        ))}
     </div>
   );
 }
@@ -69,6 +73,7 @@ function SlideStage({ slideId, reduced, muted }: { slideId: string; reduced: boo
 function PresentOverlay({ onExit }: { onExit: () => void }) {
   const { doc } = usePresentationStore();
   const [idx, setIdx] = useState(0);
+  const [step, setStep] = useState(0);
   const [reduced, setReduced] = useState(false);
   const [view, setView] = useState<'stage' | 'presenter'>('stage');
   const [showNotes, setShowNotes] = useState(false);
@@ -76,7 +81,29 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   const startedAt = useRef(Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
   const slides = visibleSlides(doc);
-  const model = buildPresenterModel(doc, idx);
+  const model = buildPresenterModel(doc, idx, step);
+  const plan = useMemo(
+    () => (model.slide ? buildPlan(model.slide) : { mode: 'auto' as const, order: [], total: 0 }),
+    [model.slide],
+  );
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  // M8: advancing reveals the next build element of a manual slide before the
+  // next slide is shown; going back un-reveals in reverse.
+  const advance = useCallback(() => {
+    setStep((s) => {
+      if (revealsNextStep(plan, s)) return clampStep(plan, s + 1);
+      setIdx((i) => Math.min(slides.length - 1, i + 1));
+      return 0;
+    });
+  }, [plan, slides.length]);
+  const retreat = useCallback(() => {
+    if (stepRef.current > 0) {
+      setStep((s) => Math.max(0, s - 1));
+      return;
+    }
+    setIdx((i) => Math.max(0, i - 1));
+  }, []);
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     setReduced(!!mq?.matches);
@@ -91,16 +118,16 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onExit();
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') setIdx((i) => Math.min(slides.length - 1, i + 1));
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') setIdx((i) => Math.max(0, i - 1));
-      if (e.key === 'Home') setIdx(0);
-      if (e.key === 'End') setIdx(slides.length - 1);
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') advance();
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') retreat();
+      if (e.key === 'Home') { setIdx(0); setStep(0); }
+      if (e.key === 'End') { setIdx(slides.length - 1); setStep(clampStep(plan, plan.total)); }
       if (e.key === 'n' || e.key === 'N') setShowNotes((v) => !v);
       if (e.key === 'p' || e.key === 'P') setView((v) => (v === 'stage' ? 'presenter' : 'stage'));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onExit, slides.length]);
+  }, [onExit, slides.length, advance, retreat, plan]);
   const timer = (
     <span className="tabular-nums" data-testid="present-timer" aria-label="Elapsed time">
       {formatElapsed(elapsed)}
@@ -109,7 +136,10 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex items-center justify-between px-4 py-2 text-sm">
-        <span>{doc.title} · Slide {model.position} of {model.total}{model.hiddenCount > 0 ? ` (${model.hiddenCount} hidden)` : ''}</span>
+        <span>
+          {doc.title} · Slide {model.position} of {model.total}{model.hiddenCount > 0 ? ` (${model.hiddenCount} hidden)` : ''}
+          {model.buildLabel ? ` · ${model.buildLabel}` : ''}
+        </span>
         <span className="flex items-center gap-2">
           {timer}
           <button
@@ -124,17 +154,17 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
             aria-label="Toggle speaker notes"
           >Notes (N)</button>
           <button
-            onClick={() => setIdx((i) => Math.max(0, i - 1))}
-            disabled={model.position <= 1}
+            onClick={retreat}
+            disabled={model.position <= 1 && model.buildStep <= 0}
             className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
             aria-label="Previous slide"
           >← Prev</button>
           <button
-            onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}
-            disabled={model.position >= model.total}
+            onClick={advance}
+            disabled={model.position >= model.total && model.buildStep >= plan.total}
             className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
             aria-label="Next slide"
-          >Next →</button>
+          >{revealsNextStep(plan, model.buildStep) ? 'Reveal →' : 'Next →'}</button>
           <button
             onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void rootRef.current?.requestFullscreen?.().catch(() => {}); }}
             className="rounded bg-white/10 px-3 py-1 text-xs"
@@ -145,9 +175,17 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
       {view === 'presenter' ? (
         <div className="grid min-h-0 flex-1 grid-cols-[2fr_1fr] gap-4 p-4" data-testid="presenter-view">
           <div className="flex min-h-0 items-center justify-center overflow-hidden rounded bg-white/5">
-            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} /> : <p className="text-slate-400">No visible slides.</p>}
+            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} /> : <p className="text-slate-400">No visible slides.</p>}
           </div>
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+            <section className="rounded bg-white/5 p-3" aria-label="Build steps">
+              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Build</h2>
+              {plan.total > 0 ? (
+                <p className="text-sm" data-testid="build-progress">{model.buildLabel || 'Step 0 of 0'}</p>
+              ) : (
+                <p className="text-sm text-slate-400">No build steps on this slide.</p>
+              )}
+            </section>
             <section className="rounded bg-white/5 p-3" aria-label="Speaker notes">
               <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Speaker notes</h2>
               {model.hasNotes ? (
@@ -160,7 +198,7 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
               <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Up next</h2>
               {model.next ? (
                 <div className="overflow-hidden rounded bg-white">
-                  <SlideStage slideId={model.next.id} reduced={reduced} muted />
+                  <SlideStage slideId={model.next.id} reduced={reduced} muted step={buildPlan(model.next).total} />
                 </div>
               ) : (
                 <p className="text-sm text-slate-400">End of deck.</p>
@@ -169,8 +207,8 @@ function PresentOverlay({ onExit }: { onExit: () => void }) {
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}>
-          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} /> : <p>No visible slides.</p>}
+        <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={advance}>
+          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} /> : <p>No visible slides.</p>}
         </div>
       )}
       {showNotes && (

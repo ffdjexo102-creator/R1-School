@@ -5,8 +5,9 @@
 // data-slide-id / data-element-id / data-element-kind.
 
 import type { Presentation, PresentationElement, Slide, TextContent } from './schema';
-import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
+import { buildPlan } from './build';
 import { entranceCss } from './motion';
+import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
 
 /** Escape all user/AI text for HTML output. No raw injection, ever. */
 export function escapeHtml(s: string): string {
@@ -262,6 +263,14 @@ export function renderSlide(slide: Slide, index: number): string {
   const groupById = new Map(slide.groups.map((g) => [g.id, g]));
   const grouped = new Set<string>();
   for (const g of slide.groups) for (const c of g.children) grouped.add(c);
+  // M8: build metadata is derived from state (never stored twice) and emitted
+  // only for manual-build slides, so auto decks stay byte-identical to M1–M7.
+  // The reveal order travels as one escaped JSON list of stable element ids.
+  const plan = buildPlan(slide);
+  const buildAttrs =
+    plan.mode === 'manual' && plan.total > 0
+      ? ` data-build="${escapeHtml(JSON.stringify(plan.order))}" data-build-steps="${plan.total}"`
+      : '';
   const parts: string[] = [];
   for (const el of sorted) {
     if (grouped.has(el.id)) continue; // rendered inside its group below
@@ -280,7 +289,7 @@ export function renderSlide(slide: Slide, index: number): string {
   void groupById;
   return (
     `<section data-slide-id="${escapeHtml(slide.id)}" data-slide-index="${index + 1}"` +
-    ` aria-label="${escapeHtml(slide.name || `Slide ${index + 1}`)}"${bg}>${parts.join('')}</section>`
+    `${buildAttrs} aria-label="${escapeHtml(slide.name || `Slide ${index + 1}`)}"${bg}>${parts.join('')}</section>`
   );
 }
 

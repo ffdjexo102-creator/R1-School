@@ -6,6 +6,8 @@
 // document stays the single source of truth.
 
 import type { Presentation, Slide } from './schema';
+import { buildLabel, buildPlan, clampStep } from './build';
+import type { BuildPlan } from './build';
 
 /** Slides the audience actually sees: hidden slides are never delivered. */
 export function visibleSlides(doc: Presentation): Slide[] {
@@ -21,13 +23,19 @@ export interface PresenterModel {
   total: number;
   hiddenCount: number;
   hasNotes: boolean;
+  /** M8: build state of the current slide. */
+  build: BuildPlan;
+  buildStep: number;
+  buildLabel: string;
 }
 
-export function buildPresenterModel(doc: Presentation, index: number): PresenterModel {
+export function buildPresenterModel(doc: Presentation, index: number, step = 0): PresenterModel {
   const slides = visibleSlides(doc);
   const clamped = slides.length === 0 ? 0 : Math.min(Math.max(index, 0), slides.length - 1);
   const slide = slides[clamped] ?? null;
   const notes = (slide?.notes ?? '').trim();
+  const build = slide ? buildPlan(slide) : { mode: 'auto' as const, order: [], total: 0 };
+  const buildStep = clampStep(build, step);
   return {
     slide,
     next: slides[clamped + 1] ?? null,
@@ -36,6 +44,9 @@ export function buildPresenterModel(doc: Presentation, index: number): Presenter
     total: slides.length,
     hiddenCount: doc.slides.length - slides.length,
     hasNotes: notes.length > 0,
+    build,
+    buildStep,
+    buildLabel: buildLabel(build, buildStep),
   };
 }
 

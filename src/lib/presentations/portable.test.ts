@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_PORTABLE_BYTES, parsePortableDocument, portableFilename, portableFormatVersion } from './portable';
-import { createPresentation, newId } from './schema';
+import { PRESENTATION_SCHEMA_VERSION, createPresentation, newId } from './schema';
 import { applyCommand } from './ops';
 
 function seeded() {
@@ -59,17 +59,17 @@ describe('portable document format', () => {
     const res = parsePortableDocument(legacy);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.doc.schemaVersion).toBe(1);
+    expect(res.doc.schemaVersion).toBe(PRESENTATION_SCHEMA_VERSION);
     expect(res.doc.slides[0].elements).toHaveLength(1);
   });
 
   it('refuses a file authored by a newer R1 build', () => {
-    const future = { ...(seeded() as unknown as Record<string, unknown>), schemaVersion: 2 };
+    const future = { ...(seeded() as unknown as Record<string, unknown>), schemaVersion: PRESENTATION_SCHEMA_VERSION + 1 };
     const res = parsePortableDocument(future);
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toMatch(/newer than this R1 build/);
-    expect(portableFormatVersion(future)).toBe(2);
+    expect(portableFormatVersion(future)).toBe(PRESENTATION_SCHEMA_VERSION + 1);
   });
 
   it('caps payload size and normalizes filenames', () => {

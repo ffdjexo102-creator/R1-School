@@ -12,7 +12,7 @@
 
 import { z } from 'zod';
 
-export const PRESENTATION_SCHEMA_VERSION = 1;
+export const PRESENTATION_SCHEMA_VERSION = 2;
 
 export const SLIDE_WIDTH = 1280;
 export const SLIDE_HEIGHT = 720;
@@ -402,6 +402,8 @@ export const SlideSchema = z.object({
   transition: z.enum(['none', 'fade', 'slide']).optional().default('fade'),
   transitionDuration: z.number().finite().min(0).max(10).optional(),
   transitionEasing: z.enum(EASINGS).optional(),
+  /** M8: 'auto' plays entrances on slide entry (M4 behaviour); 'manual' reveals them step by step. */
+  buildMode: z.enum(['auto', 'manual']).optional().default('auto'),
   notes: z.string().max(5000).optional().default(''),
   hidden: z.boolean().optional().default(false),
   elements: z.array(ElementSchema).max(300),
@@ -553,12 +555,39 @@ function parseWithSchema(raw: unknown, schemaVersion: number): Presentation {
   return parsed.data;
 }
 
-/** Strict document parse: throws on any violation. */
+/** Walk an untrusted document up to the current format. */
+function migrateToCurrent(raw: unknown, version: number): Presentation {
+  let doc = parseWithSchema(raw, version);
+  let v = version;
+  while (v < PRESENTATION_SCHEMA_VERSION) {
+    const step = SCHEMA_MIGRATIONS[v];
+    if (!step) {
+      throw new Error(`No migration registered for presentation format v${v}.`);
+    }
+    doc = step(doc as unknown as PresentationV1);
+    v += 1;
+  }
+  // Final parse through the current schema materialises defaults introduced by
+  // newer formats (e.g. v2 `buildMode`) without inventing content.
+  const current = parseWithSchema({ ...doc, schemaVersion: PRESENTATION_SCHEMA_VERSION }, PRESENTATION_SCHEMA_VERSION);
+  return { ...current, schemaVersion: PRESENTATION_SCHEMA_VERSION };
+}
+
+/**
+ * Strict document parse: throws on any violation. Always returns the CURRENT
+ * format — older documents are migrated forward, newer ones are refused — so
+ * exactly one document shape exists in memory.
+ */
 export function parsePresentation(raw: unknown): Presentation {
   assertNoRawMarkup(raw);
   const version = readSchemaVersion(raw);
   assertSupportedVersion(version);
-  return parseWithSchema(raw, version);
+  if (version < OLDEST_SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `This presentation uses format v${version}, which is older than this R1 build supports (v${OLDEST_SUPPORTED_SCHEMA_VERSION}).`,
+    );
+  }
+  return migrateToCurrent(raw, version);
 }
 
 /** Create a new empty presentation document. */
@@ -586,6 +615,7 @@ export function createSlide(name = ''): Slide {
     name,
     background: { fill: '#ffffff' },
     transition: 'fade',
+    buildMode: 'auto',
     notes: '',
     hidden: false,
     elements: [],
@@ -593,9 +623,20 @@ export function createSlide(name = ''): Slide {
   };
 }
 
+/**
+ * Format v1 document shape — kept so v1 documents keep parsing exactly as they
+ * did before the v2 bump (v2 only added `buildMode`, which defaults to 'auto').
+ */
+export const SlideSchemaV1 = SlideSchema.omit({ buildMode: true });
+export const PresentationSchemaV1 = PresentationSchema.extend({
+  slides: z.array(SlideSchemaV1).max(200),
+});
+export type PresentationV1 = z.infer<typeof PresentationSchemaV1>;
+
 /** Parser for each format version this build understands. */
 const VERSION_SCHEMAS: Record<number, typeof PresentationSchema> = {
-  1: PresentationSchema,
+  1: PresentationSchemaV1 as unknown as typeof PresentationSchema,
+  2: PresentationSchema,
 };
 
 /**
@@ -604,9 +645,11 @@ const VERSION_SCHEMAS: Record<number, typeof PresentationSchema> = {
  * no content is dropped, no rendering happens here. PresentationState stays the
  * only representation; this only moves a document between format revisions.
  */
-export const SCHEMA_MIGRATIONS: Record<number, (doc: Presentation) => Presentation> = {
-  // 1: (doc) => ({ ...doc, schemaVersion: 2, newField: … }) — M1 shipped v1
-  // directly, so there are no historical steps to replay yet.
+export const SCHEMA_MIGRATIONS: Record<number, (doc: PresentationV1) => Presentation> = {
+  // M8 (v1 → v2): build steps. The field itself is a defaulted schema addition,
+  // so the migration only has to carry the document across; the final parse in
+  // migratePresentation materialises `buildMode: 'auto'` on every slide.
+  1: (doc) => doc as unknown as Presentation,
 };
 
 /** Oldest document format this build can still open. */
@@ -619,22 +662,12 @@ export const OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
  */
 export function migratePresentation(raw: unknown): Presentation {
   assertNoRawMarkup(raw);
-  let version = readSchemaVersion(raw);
+  const version = readSchemaVersion(raw);
   assertSupportedVersion(version);
   if (version < OLDEST_SUPPORTED_SCHEMA_VERSION) {
     throw new Error(
       `This presentation uses format v${version}, which is older than this R1 build supports (v${OLDEST_SUPPORTED_SCHEMA_VERSION}).`,
     );
   }
-  let doc = parseWithSchema(raw, version);
-  while (version < PRESENTATION_SCHEMA_VERSION) {
-    const step = SCHEMA_MIGRATIONS[version];
-    if (!step) {
-      throw new Error(`No migration registered for presentation format v${version}.`);
-    }
-    doc = step(doc);
-    version += 1;
-    doc = { ...doc, schemaVersion: version };
-  }
-  return { ...doc, schemaVersion: PRESENTATION_SCHEMA_VERSION };
+  return migrateToCurrent(raw, version);
 }

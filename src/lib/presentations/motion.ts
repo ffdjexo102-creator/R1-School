@@ -69,6 +69,11 @@ export function exitCss(motion: ElementMotion | undefined): MotionCss {
   return stepToCss(motion?.exit, EXIT_KEYFRAMES, 'r1-mo-fade-out');
 }
 
+/** True when a step would actually produce animation (usable for build steps). */
+export function motionStepEnabled(step: MotionStep | undefined): boolean {
+  return stepToCss(step, ENTRANCE_KEYFRAMES, ENTRANCE_KEYFRAMES.fade).animation !== null;
+}
+
 /** Slide transition CSS for present mode. */
 export function slideTransitionCss(slide: Pick<Slide, 'transition' | 'transitionDuration' | 'transitionEasing'>): string | null {
   const keyframe = SLIDE_TRANSITIONS[slide.transition ?? 'fade'] ?? 'r1-present-fade';

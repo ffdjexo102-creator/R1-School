@@ -36,6 +36,48 @@ describe('document format versioning', () => {
     expect(() => readSchemaVersion('doc')).toThrow(/not a document/);
   });
 
+  it('migrates v1 documents to v2 with build steps defaulted to auto', () => {
+    const raw = v1Deck();
+    raw.schemaVersion = 1;
+    const migrated = migratePresentation(raw);
+    expect(PRESENTATION_SCHEMA_VERSION).toBe(2);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.slides[0].buildMode).toBe('auto');
+    expect(validatePresentation(migrated).valid).toBe(true);
+    // Content and ids survive the bump untouched.
+    expect(migrated.slides[0].id).toBe((raw as { slides: Array<{ id: string }> }).slides[0].id);
+    expect(migrated.slides[0].elements).toHaveLength(1);
+  });
+
+  it('keeps an explicit build mode on current-format documents', () => {
+    const doc = v1Deck() as unknown as { schemaVersion: number; slides: Array<Record<string, unknown>> };
+    doc.schemaVersion = 2;
+    (doc.slides[0] as Record<string, unknown>).buildMode = 'manual';
+    expect(migratePresentation(doc).slides[0].buildMode).toBe('manual');
+  });
+
+  it('ignores a build mode smuggled into a v1 document', () => {
+    // v1 has no buildMode: the v1 parser strips it, so v1 semantics (auto) apply.
+    const raw = v1Deck() as unknown as { schemaVersion: number; slides: Array<Record<string, unknown>> };
+    raw.schemaVersion = 1;
+    (raw.slides[0] as Record<string, unknown>).buildMode = 'manual';
+    expect(migratePresentation(raw).slides[0].buildMode).toBe('auto');
+  });
+
+  it('parses any supported format into the current shape', () => {
+    const v1 = v1Deck();
+    v1.schemaVersion = 1;
+    expect(parsePresentation(v1).slides[0].buildMode).toBe('auto');
+    expect(parsePresentation(v1Deck()).schemaVersion).toBe(PRESENTATION_SCHEMA_VERSION);
+  });
+
+  it('rejects an unknown build mode rather than coercing it', () => {
+    const bad = v1Deck() as unknown as { schemaVersion: number; slides: Array<Record<string, unknown>> };
+    bad.schemaVersion = 2;
+    (bad.slides[0] as Record<string, unknown>).buildMode = 'stepwise-ish';
+    expect(() => parsePresentation(bad)).toThrow(/Invalid presentation/);
+  });
+
   it('refuses documents from a newer R1 instead of mangling them', () => {
     const future = { ...v1Deck(), schemaVersion: PRESENTATION_SCHEMA_VERSION + 1 };
     expect(() => parsePresentation(future)).toThrow(/newer than this R1 build/);
@@ -88,7 +130,7 @@ describe('document format versioning', () => {
     for (let v = OLDEST_SUPPORTED_SCHEMA_VERSION; v < PRESENTATION_SCHEMA_VERSION; v += 1) {
       expect(typeof SCHEMA_MIGRATIONS[v]).toBe('function');
     }
-    expect(PRESENTATION_SCHEMA_VERSION).toBe(1);
+    expect(PRESENTATION_SCHEMA_VERSION).toBe(2);
   });
 
   it('produces a document that the normal parse path accepts', () => {

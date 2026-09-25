@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { PRESENTATION_SCHEMA_VERSION } from '@/lib/presentations/schema';
 
 // Save-path boundaries for document format versioning (M7): a document authored
 // by a newer R1 must be refused (422) without touching stored state, while
@@ -85,17 +86,17 @@ describe('PATCH /api/presentations/[id] — format versioning', () => {
   it('stores a current-format document unchanged', async () => {
     const res = await PATCH(patch(doc(1)), { params });
     expect(res.status).toBe(200);
-    expect((mocks.updates[0].document as Record<string, unknown>).schemaVersion).toBe(1);
+    expect((mocks.updates[0].document as Record<string, unknown>).schemaVersion).toBe(PRESENTATION_SCHEMA_VERSION);
   });
 
   it('accepts pre-versioning documents and stamps the current format', async () => {
     const res = await PATCH(patch(doc()), { params });
     expect(res.status).toBe(200);
-    expect((mocks.updates[0].document as Record<string, unknown>).schemaVersion).toBe(1);
+    expect((mocks.updates[0].document as Record<string, unknown>).schemaVersion).toBe(PRESENTATION_SCHEMA_VERSION);
   });
 
   it('refuses a document from a newer R1 without writing anything', async () => {
-    const res = await PATCH(patch(doc(2)), { params });
+    const res = await PATCH(patch(doc(PRESENTATION_SCHEMA_VERSION + 1)), { params });
     expect(res.status).toBe(422);
     expect((await res.json()).error).toMatch(/newer than this R1 build/);
     expect(mocks.updates).toHaveLength(0);

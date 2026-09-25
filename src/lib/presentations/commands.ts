@@ -19,7 +19,7 @@ export type CommandType =
   | 'fill_image_slot' | 'set_image_url'
   | 'apply_theme' | 'stack' | 'set_crop' | 'update_run' | 'update_data' | 'update_slot'
   | 'resize_group' | 'rotate_group'
-  | 'set_slide_transition' | 'set_animation'
+  | 'set_slide_transition' | 'set_animation' | 'set_slide_build_mode'
   | 'apply_transaction';
 
 export interface Command {

@@ -101,6 +101,15 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       s.hidden = typeof p.hidden === 'boolean' ? p.hidden : !s.hidden;
       return next;
     }
+    case 'set_slide_build_mode': {
+      // M8: how a slide's entrance animations are delivered. Closed enum only —
+      // an unknown request is rejected, never coerced.
+      const s = getSlide(next, String(p.slideId));
+      const mode = String(p.mode ?? '');
+      if (mode !== 'auto' && mode !== 'manual') throw new Error('Unknown build mode');
+      s.buildMode = mode;
+      return next;
+    }
     case 'add_element': {
       const slide = getSlide(next, String(p.slideId));
       const kind = p.kind as PresentationElement['kind'];

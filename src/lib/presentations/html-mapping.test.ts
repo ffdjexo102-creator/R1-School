@@ -114,6 +114,41 @@ describe('HTML mapping + exporter', () => {
     expect(exportStandaloneHtml(doc)).toBe(exportStandaloneHtml(doc));
   });
 
+  it('emits build metadata only for manual-build slides (deterministic)', () => {
+    let doc = createPresentation('Build export');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId, kind: 'heading' } });
+    const first = doc.slides[0].elements[0].id;
+    doc = applyCommand(doc, { type: 'add_element', label: 'b', payload: { slideId, kind: 'subheading' } });
+    const second = doc.slides[0].elements[1].id;
+    doc = applyCommand(doc, { type: 'set_animation', label: 'm1', payload: { slideId, elementId: first, animation: { entrance: { type: 'fade' } } } });
+    doc = applyCommand(doc, { type: 'set_animation', label: 'm2', payload: { slideId, elementId: second, animation: { entrance: { type: 'zoom' } } } });
+
+    // Auto (default): no build attributes at all — M1–M7 output is unchanged.
+    const auto = exportStandaloneHtml(doc);
+    expect(auto).not.toContain('data-build-steps=');
+    expect(auto).not.toContain('data-build="[');
+    expect(auto).toContain('function advance()');
+
+    doc = applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'manual' } });
+    const manual = exportStandaloneHtml(doc);
+    expect(manual).toContain(`data-build="[&quot;${first}&quot;,&quot;${second}&quot;]"`);
+    expect(manual).toContain('data-build-steps="2"');
+    expect(exportStandaloneHtml(doc)).toBe(manual);
+    // Print always shows every step.
+    expect(manual).toContain('section[data-slide-id] [data-element-id] { display: block !important; }');
+  });
+
+  it('refuses an unknown build mode through the command layer', () => {
+    let doc = createPresentation('Bad build');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    const slideId = doc.slides[0].id;
+    expect(() => applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'stepwise' } })).toThrow(/Unknown build mode/);
+    doc = applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'manual' } });
+    expect(doc.slides[0].buildMode).toBe('manual');
+  });
+
   it('applies the confirmed AI preview threshold', () => {
     expect(requiresAiPreview({ elementsAffected: 2, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(false);
     expect(requiresAiPreview({ elementsAffected: 4, elementsDeleted: 0, slidesDeleted: 0, themeChanged: false, layoutRestructured: false, explicitDestructive: false })).toBe(true);

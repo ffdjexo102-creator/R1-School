@@ -7,7 +7,7 @@ import { newId } from '@/lib/presentations/schema';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { SlideCanvas } from './SlideCanvas';
 import { SlideNavigator } from './SlideNavigator';
-import { Inspector } from './Inspector';
+import { Inspector, PropertiesBar } from './Inspector';
 import { AgentPanel } from './AgentPanel';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
@@ -272,33 +272,13 @@ function Shell({ presentationId }: { presentationId: string }) {
   const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
   const { status, saveNow, lastSaved } = useAutosave(presentationId);
   const [presenting, setPresenting] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
-  const [rightTab, setRightTab] = useState<'inspect' | 'agent' | 'history'>('inspect');
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<{ elementId: string } | null>(null);
-
-  const doExport = useCallback(async () => {
-    setExporting(true);
-    try {
-      const res = await fetch(`/api/presentations/${presentationId}/export`);
-      if (!res.ok) throw new Error('Export failed');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${doc.title || 'presentation'}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Export failed');
-    } finally {
-      setExporting(false);
-    }
-  }, [presentationId, doc.title]);
 
   // M4: canonical .r1presentation download — the exact Presentation State
   // document (validated before download so the file always re-imports cleanly).
@@ -320,39 +300,6 @@ function Shell({ presentationId }: { presentationId: string }) {
       alert(e instanceof Error ? e.message : 'Export failed');
     }
   }, [doc]);
-
-  // M9: production PDF/print output via the browser's own print engine — the
-  // deterministic export is loaded in a hidden same-origin frame and printed,
-  // so no new dependency and no server-side rendering is introduced.
-  const doPrint = useCallback(async () => {
-    setPrinting(true);
-    try {
-      const res = await fetch(`/api/presentations/${presentationId}/export`);
-      if (!res.ok) throw new Error('Export failed');
-      const url = URL.createObjectURL(await res.blob());
-      const frame = document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1280px;height:720px;opacity:0;pointer-events:none;border:0';
-      const cleanup = () => { URL.revokeObjectURL(url); frame.remove(); };
-      frame.onload = () => {
-        try {
-          frame.contentWindow?.focus();
-          frame.contentWindow?.print();
-        } catch {
-          cleanup();
-          alert('Printing was blocked. Use Export HTML and print from the file.');
-          return;
-        }
-        setTimeout(cleanup, 60_000);
-      };
-      frame.src = url;
-      document.body.appendChild(frame);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Print failed');
-    } finally {
-      setPrinting(false);
-    }
-  }, [presentationId]);
 
   // M5: import a canonical .r1presentation file. The file is re-validated with
   // the same parse + presentation gates as server state, then committed as ONE
@@ -556,7 +503,11 @@ function Shell({ presentationId }: { presentationId: string }) {
 
   return (
     <StudioContext.Provider value={studioCtx}>
-    <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+    <div
+      className="flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
+      style={{ height: 'calc(100vh - 120px)', minHeight: 0 }}
+      data-testid="studio-shell"
+    >
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
         <input
           value={doc.title}
@@ -569,40 +520,67 @@ function Shell({ presentationId }: { presentationId: string }) {
         </span>
         <button onClick={saveNow} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Save</button>
         <button onClick={doSnapshot} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700" title="Save a version checkpoint">Snapshot</button>
+        <button onClick={() => setHistoryOpen(true)} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700" title="Version history">History</button>
         <button onClick={() => fileRef.current?.click()} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Upload image</button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }} />
         <button onClick={() => setPresenting(true)} className="shrink-0 rounded bg-slate-900 px-3 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Present</button>
-        <button onClick={doExport} disabled={exporting} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{exporting ? 'Exporting…' : 'Export HTML'}</button>
-        <button onClick={doPrint} disabled={printing} title="Print or save as PDF (one page per slide)" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 disabled:opacity-50">{printing ? 'Preparing…' : 'Print / PDF'}</button>
         <button onClick={downloadR1File} title="Download canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">.r1p</button>
         <button onClick={() => importRef.current?.click()} title="Import a canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Import .r1p</button>
         <input ref={importRef} type="file" accept=".r1presentation.json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }} />
         {importError && <span className="shrink-0 text-xs text-rose-600" role="alert">{importError}</span>}
       </div>
-      <Toolbar />
-      <div className="grid min-h-0 flex-1 grid-cols-[220px_1fr_280px]">
-        <aside className="min-h-0 overflow-hidden border-r border-slate-200 dark:border-slate-800">
+      <div className="flex items-stretch border-b border-slate-200 dark:border-slate-800">
+        <div className="min-w-0 flex-1"><Toolbar /></div>
+        <button
+          onClick={() => setPropertiesOpen((v) => !v)}
+          aria-pressed={propertiesOpen}
+          aria-expanded={propertiesOpen}
+          aria-controls="studio-properties"
+          data-testid="properties-toggle"
+          className="shrink-0 border-l border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          {propertiesOpen ? '▾ Hide properties' : '▸ Properties'}
+        </button>
+      </div>
+      {propertiesOpen && (
+        <div
+          id="studio-properties"
+          className="shrink-0 border-b border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950"
+          style={{ maxHeight: '30vh', overflowY: 'auto' }}
+        >
+          <PropertiesBar />
+        </div>
+      )}
+      <div
+        className="grid min-h-0 flex-1"
+        style={{ gridTemplateColumns: '180px minmax(0, 1fr) 320px' }}
+      >
+        <aside
+          className="min-h-0 border-r border-slate-200 dark:border-slate-800"
+          style={{ overflow: 'hidden' }}
+          data-testid="workspace-left"
+        >
           <SlideNavigator />
         </aside>
-        <main className="min-h-0 min-w-0">
+        <main className="min-h-0 min-w-0" data-testid="workspace-canvas" style={{ overflow: 'hidden' }}>
           <SlideCanvas />
         </main>
-        <aside className="min-h-0 overflow-y-auto border-l border-slate-200 dark:border-slate-800">
-          <div className="sticky top-0 flex gap-1 border-b border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-950">
-            {(['inspect', 'agent', 'history'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setRightTab(t)}
-                aria-pressed={rightTab === t}
-                className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold ${rightTab === t ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-              >
-                {t === 'inspect' ? 'Inspector' : t === 'agent' ? '✨ Agent' : 'History'}
-              </button>
-            ))}
-          </div>
-          {rightTab === 'inspect' ? <Inspector /> : rightTab === 'agent' ? <AgentPanel /> : <VersionHistory />}
+        <aside
+          className="min-h-0 border-l border-slate-200 dark:border-slate-800"
+          style={{ overflowY: 'auto' }}
+          data-testid="workspace-agent"
+          aria-label="AI Agent"
+        >
+          <AgentPanel />
         </aside>
       </div>
+      {historyOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" role="dialog" aria-modal="true" aria-label="Version history" onClick={() => setHistoryOpen(false)}>
+          <div className="h-full w-80 overflow-y-auto border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950" onClick={(e) => e.stopPropagation()}>
+            <VersionHistory />
+          </div>
+        </div>
+      )}
       {presenting && <PresentOverlay onExit={() => setPresenting(false)} />}
     </div>
     </StudioContext.Provider>

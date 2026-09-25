@@ -71,6 +71,17 @@ function Sel({ label, value, options, onChange }: { label: string; value: string
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const layout = React.useContext(InspectorLayout);
+  if (layout === 'bar') {
+    // Top contextual bar: each group is a fixed-width column, scrolled
+    // horizontally so the canvas keeps its own vertical space.
+    return (
+      <div className="w-72 shrink-0 border-r border-slate-200 px-3 py-2.5 dark:border-slate-800">
+        <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{title}</h3>
+        <div className="space-y-2">{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="border-b border-slate-200 px-3 py-3 dark:border-slate-800">
       <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{title}</h3>
@@ -78,6 +89,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </div>
   );
 }
+
+// ─── Property surface ─────────────────────────────────────────────────────────
+// One property component set, two presentations. `InspectorLayout` only changes
+// how the existing groups are arranged (right panel vs top contextual bar), so
+// no property logic is duplicated when the workspace moves the properties to
+// the top of the editor.
+
+export type InspectorLayout = 'panel' | 'bar';
+const InspectorLayout = React.createContext<InspectorLayout>('panel');
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
@@ -341,10 +361,15 @@ export function Inspector() {
   const { doc, selection, dispatch } = usePresentationStore();
   const studio = useStudio();
   const replaceInput = useRef<HTMLInputElement>(null);
+  const layout = React.useContext(InspectorLayout);
   const slide = doc.slides.find((s) => s.id === selection.slideId) ?? null;
   const els = (slide?.elements ?? []).filter((e) => selection.elementIds.includes(e.id));
 
-  if (!slide) return <div className="p-4 text-sm text-slate-500">No slide selected.</div>;
+  if (!slide) {
+    return layout === 'bar'
+      ? <div className="w-72 shrink-0 border-r border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800">No slide selected.</div>
+      : <div className="p-4 text-sm text-slate-500">No slide selected.</div>;
+  }
 
   if (els.length > 1) {
     const groupable = els.filter((e) => !e.groupId);
@@ -677,5 +702,24 @@ export function Inspector() {
         )}
       </Section>
     </div>
+  );
+}
+
+/**
+ * Top contextual properties surface (PowerPoint-style). It renders the exact
+ * same Inspector — same controls, same commands, same store — arranged as a
+ * horizontally scrollable row of property groups beneath the toolbar.
+ */
+export function PropertiesBar() {
+  return (
+    <InspectorLayout.Provider value="bar">
+      <div
+        data-testid="properties-bar"
+        className="flex h-full w-full items-stretch"
+        style={{ overflowX: 'auto', overflowY: 'hidden' }}
+      >
+        <Inspector />
+      </div>
+    </InspectorLayout.Provider>
   );
 }

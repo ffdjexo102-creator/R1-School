@@ -357,7 +357,11 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
 
 // ─── Main inspector ──────────────────────────────────────────────────────────
 
-export function Inspector() {
+/**
+ * The property groups themselves, with no wrapper element, so the same groups
+ * can be laid out either as a vertical panel or as a horizontal ribbon.
+ */
+function InspectorPanels() {
   const { doc, selection, dispatch } = usePresentationStore();
   const studio = useStudio();
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -374,7 +378,7 @@ export function Inspector() {
   if (els.length > 1) {
     const groupable = els.filter((e) => !e.groupId);
     return (
-      <div>
+      <>
         <Section title={`${els.length} elements`}>
           <div className="flex flex-wrap gap-1.5">
             {(['left', 'center-h', 'right', 'top', 'center-v', 'bottom'] as const).map((op) => (
@@ -398,13 +402,13 @@ export function Inspector() {
             <button title="Delete" onClick={() => dispatch({ type: 'remove_element', label: `Delete ${els.length} elements`, payload: { slideId: slide.id, elementIds: els.map((e) => e.id) } })} className="rounded border border-red-300 px-2 py-1 text-xs text-red-600">Delete</button>
           </div>
         </Section>
-      </div>
+      </>
     );
   }
 
   if (els.length === 0) {
     return (
-      <div>
+      <>
         <Section title="Slide">
           <Str label="Name" value={slide.name} onChange={(v) => dispatch({ type: 'rename_slide', label: 'Rename slide', payload: { slideId: slide.id, name: v } })} />
           <Color label="Fill" value={slide.background?.fill ?? '#ffffff'} onChange={(v) => dispatch({ type: 'set_slide_background', label: 'Slide background', payload: { slideId: slide.id, fill: v } })} />
@@ -458,7 +462,7 @@ export function Inspector() {
           <Str label="Title" value={doc.title} onChange={(v) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: v } })} />
           <p className="text-xs text-slate-500">{doc.slides.length} slide(s) · {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements</p>
         </Section>
-      </div>
+      </>
     );
   }
 
@@ -471,7 +475,7 @@ export function Inspector() {
   const aspectLocked = (el.constraints?.aspectRatio ?? 0) > 0;
 
   return (
-    <div>
+    <>
       <Section title={`${def.label} · ${el.id.slice(0, 12)}`}>
         <Num label="X" value={el.x} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (inspector)', payload: { slideId: slide.id, moves: { [el.id]: { x: v, y: el.y } } } })} />
         <Num label="Y" value={el.y} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (inspector)', payload: { slideId: slide.id, moves: { [el.id]: { x: el.x, y: v } } } })} />
@@ -701,14 +705,14 @@ export function Inspector() {
           <button onClick={() => dispatch({ type: 'ungroup', label: 'Ungroup', payload: { slideId: slide.id, groupId: el.groupId } })} className="mt-2 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Ungroup</button>
         )}
       </Section>
-    </div>
+    </>
   );
 }
 
 /**
- * Top contextual properties surface (PowerPoint-style). It renders the exact
- * same Inspector — same controls, same commands, same store — arranged as a
- * horizontally scrollable row of property groups beneath the toolbar.
+ * Top contextual properties surface (PowerPoint-style): the same property groups
+ * laid out as one horizontally scrollable ribbon beneath the toolbar, so each
+ * group reads as a column of controls instead of a tall side panel.
  */
 export function PropertiesBar() {
   return (
@@ -716,9 +720,20 @@ export function PropertiesBar() {
       <div
         data-testid="properties-bar"
         className="flex h-full w-full items-stretch"
-        style={{ overflowX: 'auto', overflowY: 'hidden' }}
+        style={{ overflowX: 'auto', overflowY: 'auto' }}
       >
-        <Inspector />
+        <InspectorPanels />
+      </div>
+    </InspectorLayout.Provider>
+  );
+}
+
+/** Properties as a vertical column (kept for any non-ribbon surface). */
+export function Inspector() {
+  return (
+    <InspectorLayout.Provider value="panel">
+      <div className="flex h-full w-full flex-col" data-testid="inspector-panel">
+        <InspectorPanels />
       </div>
     </InspectorLayout.Provider>
   );

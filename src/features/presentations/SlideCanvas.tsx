@@ -556,8 +556,8 @@ export function SlideCanvas() {
           >Exit</button>
         </div>
       )}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-slate-200 dark:bg-slate-900">
-      <div ref={wrapRef} className="flex min-h-full w-full items-center justify-center p-6">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-slate-200 dark:bg-slate-900" style={{ minHeight: 0 }}>
+      <div ref={wrapRef} className="flex min-h-full w-full items-center justify-center p-6" style={{ minHeight: '100%' }}>
       <div
         data-surface
         onPointerDown={onSurfacePointerDown}

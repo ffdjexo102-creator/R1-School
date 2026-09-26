@@ -90,9 +90,15 @@ export default function PresentationEditorPage({ params }: { params: { id: strin
       : doc;
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-3 pb-10">
-      <Link href="/presentations" className="text-xs text-slate-500 underline underline-offset-4">← All presentations</Link>
-      <Studio presentationId={params.id} initial={seeded} />
+    // No centered card, no page padding, no page scroll: the editor owns the
+    // whole workspace area and only a slim back link sits above it.
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 px-3 py-1">
+        <Link href="/presentations" className="text-xs text-slate-500 underline underline-offset-4">← All presentations</Link>
+      </div>
+      <div className="min-h-0 flex-1">
+        <Studio presentationId={params.id} initial={seeded} />
+      </div>
     </div>
   );
 }

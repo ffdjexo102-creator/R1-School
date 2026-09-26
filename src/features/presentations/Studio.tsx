@@ -7,7 +7,7 @@ import { newId } from '@/lib/presentations/schema';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { SlideCanvas } from './SlideCanvas';
 import { SlideNavigator } from './SlideNavigator';
-import { Inspector, PropertiesBar } from './Inspector';
+import { PropertiesBar } from './Inspector';
 import { AgentPanel } from './AgentPanel';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
@@ -504,8 +504,7 @@ function Shell({ presentationId }: { presentationId: string }) {
   return (
     <StudioContext.Provider value={studioCtx}>
     <div
-      className="flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
-      style={{ height: 'calc(100vh - 120px)', minHeight: 0 }}
+      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       data-testid="studio-shell"
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
@@ -546,14 +545,16 @@ function Shell({ presentationId }: { presentationId: string }) {
         <div
           id="studio-properties"
           className="shrink-0 border-b border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950"
-          style={{ maxHeight: '30vh', overflowY: 'auto' }}
+          // Compact ribbon: a fixed ceiling keeps the canvas dominant, and the
+          // bar is unmounted entirely when collapsed so no height is reserved.
+          style={{ maxHeight: 'min(210px, 26vh)', overflowY: 'auto' }}
         >
           <PropertiesBar />
         </div>
       )}
       <div
         className="grid min-h-0 flex-1"
-        style={{ gridTemplateColumns: '180px minmax(0, 1fr) 320px' }}
+        style={{ gridTemplateColumns: 'minmax(150px, 190px) minmax(0, 1fr) minmax(320px, 380px)' }}
       >
         <aside
           className="min-h-0 border-r border-slate-200 dark:border-slate-800"

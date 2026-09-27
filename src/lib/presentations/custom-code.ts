@@ -1,0 +1,552 @@
+// ─── R1 Presentation Studio: custom HTML/CSS/JS blocks (M10) ─────────────────
+// The presentation system is HTML-first: a custom block is the deliberate
+// extension mechanism for anything the closed component registry does not
+// cover. A block owns three authored strings (markup, styles, behaviour) and is
+// stored — sanitized — in the canonical document, so it stays editable, moves
+// and layers like any other element.
+//
+// Security model (deliberate, fail-closed):
+//   • Markup is rebuilt from a tag/attribute allowlist. Executable or
+//     embedding elements are dropped together with their content, so a block
+//     can never introduce a script, frame, form or stylesheet link.
+//   • Styles are rewritten so every selector is scoped to the block, and
+//     remote/executable CSS (@import, remote url(), expression()) is removed.
+//     A block therefore cannot restyle the editor or fetch anything.
+//   • Behaviour is stored verbatim but is NEVER executed in the application
+//     origin. It only ever runs in a sandboxed runtime (no same-origin access)
+//     or in the author's own exported file. Storage therefore rejects the APIs
+//     that would let a block reach the network or the host page, so a block
+//     behaves the same everywhere it is allowed to run.
+//
+// Nothing here executes authored code: sanitizing is pure string work, and the
+// syntax check compiles without running.
+
+export interface CustomCode {
+  html: string;
+  css: string;
+  js: string;
+}
+
+export const CUSTOM_CODE_LIMITS = {
+  html: 40_000,
+  css: 30_000,
+  js: 30_000,
+} as const;
+
+export type CustomCodeResult =
+  | { ok: true; value: CustomCode; notes: string[] }
+  | { ok: false; errors: string[] };
+
+/** Stable per-element scope class, so authored CSS cannot leak out. */
+export function customCodeScope(elementId: string): string {
+  return `r1cc-${String(elementId).replace(/[^A-Za-z0-9_-]/g, '')}`;
+}
+
+// ─── Markup allowlist ────────────────────────────────────────────────────────
+
+/** Dropped together with everything they contain. */
+const DROP_WITH_CONTENT = new Set([
+  'script', 'style', 'link', 'meta', 'base', 'iframe', 'object', 'embed',
+  'form', 'noscript', 'template', 'applet', 'frame', 'frameset', 'audio',
+  'video', 'source', 'track', 'portal', 'dialog', 'marquee', 'xmp', 'plaintext',
+]);
+
+const ALLOWED_TAGS = new Set([
+  // structure
+  'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'small', 'strong', 'em',
+  'b', 'i', 'u', 's', 'sub', 'sup', 'mark', 'abbr', 'cite', 'q', 'code', 'pre',
+  'kbd', 'time', 'label', 'legend', 'details', 'summary', 'picture',
+  // lists
+  'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'hr', 'br',
+  // tables
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+  // media (no external sources: src is validated separately)
+  'img', 'figure', 'figcaption', 'picture',
+  // svg subset — enough for diagrams/charts/visuals without scripting vectors
+  'svg', 'g', 'defs', 'symbol', 'use', 'title', 'desc', 'path', 'rect', 'circle',
+  'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'marker', 'mask',
+  'clippath', 'pattern', 'lineargradient', 'radialgradient', 'stop', 'filter',
+  'fegaussianblur', 'feoffset', 'femerge', 'femergenode', 'fecolormatrix',
+  'image',
+]);
+
+/** Attributes allowed on any allowed element. */
+const ALLOWED_ATTRS = new Set([
+  'class', 'id', 'title', 'lang', 'dir', 'role', 'alt', 'width', 'height',
+  'viewbox', 'preserveaspectratio', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy',
+  'r', 'rx', 'ry', 'd', 'points', 'transform', 'fill', 'fill-opacity', 'fill-rule',
+  'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray',
+  'stroke-dashoffset', 'stroke-opacity', 'opacity', 'offset', 'stop-color',
+  'stop-opacity', 'gradientunits', 'gradienttransform', 'patternunits', 'maskunits',
+  'clip-path', 'clip-rule', 'marker-end', 'marker-start', 'marker-mid', 'refx',
+  'refy', 'orient', 'markerwidth', 'markerheight', 'markerunits', 'text-anchor',
+  'dominant-baseline', 'font-size', 'font-family', 'font-weight', 'font-style',
+  'letter-spacing', 'word-spacing', 'dx', 'dy', 'rotate', 'textlength',
+  'lengthadjust', 'vector-effect', 'shape-rendering', 'spreadmethod', 'in',
+  'in2', 'stddeviation', 'mode', 'type', 'values', 'colspan', 'rowspan',
+  'headers', 'scope', 'datetime', 'start', 'reversed', 'open', 'media',
+  'colspan', 'cellpadding', 'cellspacing', 'border', 'summary', 'aria-label',
+  'aria-hidden', 'aria-describedby', 'aria-labelledby', 'data-value', 'data-label',
+  'data-key', 'data-state', 'align', 'valign', 'role', 'tabindex',
+]);
+
+/** Attributes whose value is a URL and must therefore be validated. */
+const URL_ATTRS = new Set(['src', 'href', 'xlink:href', 'poster', 'data']);
+
+const VOID_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
+  'param', 'source', 'track', 'wbr', 'use', 'path', 'rect', 'circle', 'ellipse',
+  'line', 'polyline', 'polygon', 'stop', 'image',
+]);
+
+/** Only inline, non-executable image data may be embedded. */
+const SAFE_DATA_URL = /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+/=\s]+$/i;
+
+function isSafeUrl(value: string): boolean {
+  const v = value.trim();
+  if (v.length === 0) return false;
+  if (/[\u0000-\u001F\u007F]/.test(v)) return false; // control characters are used to smuggle schemes
+  if (v.startsWith('#')) return true;
+  if (SAFE_DATA_URL.test(v)) return true;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return false; // any explicit scheme (http, javascript, data:text/html…)
+  return true; // relative path or fragment
+}
+
+const ATTR_RE = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+function sanitizeAttributes(raw: string, notes: string[]): string {
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  ATTR_RE.lastIndex = 0;
+  while ((m = ATTR_RE.exec(raw)) !== null) {
+    const name = m[1].toLowerCase();
+    const value = m[2] ?? m[3] ?? m[4] ?? '';
+    if (name.startsWith('on')) {
+      notes.push(`dropped event handler ${name}`);
+      continue;
+    }
+    if (name === 'style') {
+      const decls = filterDeclarations(value, notes);
+      if (decls) out.push(`style="${escapeAttr(decls)}"`);
+      continue;
+    }
+    if (URL_ATTRS.has(name)) {
+      if (!isSafeUrl(value)) {
+        notes.push(`dropped external/executable ${name}`);
+        continue;
+      }
+      out.push(`${name}="${escapeAttr(value)}"`);
+      continue;
+    }
+    if (!ALLOWED_ATTRS.has(name)) {
+      notes.push(`dropped attribute ${name}`);
+      continue;
+    }
+    out.push(value.length > 0 ? `${name}="${escapeAttr(value)}"` : name);
+  }
+  return out.join(' ');
+}
+
+export function escapeAttr(value: string): string {
+  // Idempotent: entities this function emits are left alone, so re-sanitizing a
+  // stored attribute value cannot turn `&amp;` into `&amp;amp;`.
+  return value
+    .replace(/&(?!(?:amp|quot|lt|gt|apos|#\d+|#x[0-9a-f]+);)/gi, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Rebuild authored markup from the allowlist. Disallowed elements are dropped
+ * with their content; unknown/disallowed attributes are dropped. The result is
+ * stable: sanitizing it again is a no-op, which is what lets the validator
+ * treat stored code as canonical.
+ */
+export function sanitizeCustomHtml(input: string): { html: string; notes: string[] } {
+  const notes: string[] = [];
+  const src = String(input ?? '');
+  const out: string[] = [];
+  const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>])*)>/g;
+  let skipTag: string | null = null;
+  let skipDepth = 0;
+  let cursor = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = tagRe.exec(src)) !== null) {
+    const text = src.slice(cursor, m.index);
+    if (skipTag === null && text.trim().length > 0) out.push(text);
+    cursor = m.index + m[0].length;
+
+    const closing = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    const attrsRaw = m[3] ?? '';
+
+    if (skipTag !== null) {
+      if (tag === skipTag) skipDepth += closing ? -1 : 1;
+      if (skipDepth <= 0) {
+        skipTag = null;
+        skipDepth = 0;
+      }
+      continue;
+    }
+    if (DROP_WITH_CONTENT.has(tag)) {
+      notes.push(`dropped <${tag}> element`);
+      if (!closing) {
+        skipTag = tag;
+        skipDepth = 1;
+      }
+      continue;
+    }
+    if (closing) {
+      out.push(`</${tag}>`);
+      continue;
+    }
+    if (!ALLOWED_TAGS.has(tag)) {
+      notes.push(`dropped <${tag}> tag`);
+      continue;
+    }
+    const attrs = sanitizeAttributes(attrsRaw, notes);
+    const selfClose = VOID_TAGS.has(tag) || /\/\s*$/.test(attrsRaw) ? ' /' : '';
+    out.push(`<${tag}${attrs ? ` ${attrs}` : ''}${selfClose}>`);
+  }
+  const tail = src.slice(cursor);
+  if (skipTag === null && tail.trim().length > 0) out.push(tail);
+  return { html: out.join(''), notes };
+}
+
+// ─── Stylesheet scoping ──────────────────────────────────────────────────────
+
+const NESTED_AT_RULES = new Set(['media', 'supports', 'container', 'layer', 'scope']);
+const KEYFRAME_AT_RULES = new Set(['keyframes', '-webkit-keyframes', '-moz-keyframes']);
+
+/** Remove declarations that fetch or execute. Returns '' when nothing is safe. */
+export function filterDeclarations(body: string, notes: string[]): string {
+  const kept: string[] = [];
+  for (const part of body.split(';')) {
+    const decl = part.trim();
+    if (!decl) continue;
+    if (/expression\s*\(|behaviou?r\s*:|-moz-binding|javascript\s*:|@import/i.test(decl)) {
+      notes.push('dropped executable css declaration');
+      continue;
+    }
+    kept.push(decl);
+  }
+  return kept.join('; ');
+}
+
+function readBlock(src: string, start: number): { body: string; end: number } {
+  let depth = 1;
+  let i = start;
+  let quote = '';
+  while (i < src.length) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return { body: src.slice(start, i), end: i + 1 };
+    }
+    i += 1;
+  }
+  return { body: src.slice(start), end: src.length };
+}
+
+/** Rewrite one selector so it only ever matches inside the block. */
+export function scopeSelector(selector: string, scope: string): string {
+  const trimmed = selector.trim();
+  if (trimmed.length === 0) return '';
+  // Root-ish selectors have no meaning inside a block: retarget them.
+  const rewritten = trimmed
+    .replace(/^:root\b/i, '')
+    .replace(/^html\b/i, '')
+    .replace(/^body\b/i, '')
+    .trim();
+  const bare = rewritten.length === 0 ? '*' : rewritten;
+  // Idempotent: a selector that already carries the scope (a stored, previously
+  // scoped stylesheet) is left alone, so re-saving a block can never stack
+  // prefixes. Without this the canonical form check would reject every block
+  // that has any CSS at all.
+  if (bare === scope || bare.startsWith(`${scope} `) || bare.startsWith(`${scope}>`) || bare.startsWith(`${scope}.`) || bare.startsWith(`${scope}[`) || bare.startsWith(`${scope}:`)) {
+    return bare.replace(/\s+/g, ' ').trim();
+  }
+  const scoped = bare.startsWith('&') ? `${scope} ${bare.slice(1)}`.trim() : `${scope} ${bare}`;
+  return scoped.replace(/\s+/g, ' ').trim();
+}
+
+function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframes: boolean): string {
+  let out = '';
+  let prelude = '';
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '{') {
+      const block = readBlock(src, i + 1);
+      const head = prelude.trim();
+      prelude = '';
+      i = block.end;
+      if (head.startsWith('@')) {
+        const name = (head.match(/^@([a-z-]+)/i)?.[1] ?? '').toLowerCase();
+        if (KEYFRAME_AT_RULES.has(name)) {
+          out += `${head}{${block.body}}`;
+        } else if (NESTED_AT_RULES.has(name)) {
+          out += `${head}{${scopeStylesheet(block.body, scope, notes, inKeyframes)}}`;
+        } else {
+          notes.push(`dropped @${name}`);
+        }
+        continue;
+      }
+      const selectors = head
+        .split(',')
+        .map((s) => (inKeyframes ? s.trim() : scopeSelector(s, scope)))
+        .filter((s) => s.length > 0);
+      if (selectors.length === 0) continue;
+      const decls = filterDeclarations(block.body, notes);
+      out += `${selectors.join(',')}{${decls}}`;
+      continue;
+    }
+    if (ch === ';' && prelude.trim().startsWith('@')) {
+      notes.push(`dropped @${prelude.trim().slice(1).split(/\s/)[0] ?? ''}`);
+      prelude = '';
+      i += 1;
+      continue;
+    }
+    prelude += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/** Scope authored CSS to one block and strip remote/executable rules. */
+export function sanitizeCustomCss(input: string, scope: string): { css: string; notes: string[] } {
+  const notes: string[] = [];
+  const css = scopeStylesheet(String(input ?? ''), scope, notes, false)
+    .replace(/url\(\s*['"]?(?!data:image\/)[^)]*\)/gi, (m) => {
+      notes.push('dropped remote url()');
+      return 'none';
+    })
+    .trim();
+  return { css, notes };
+}
+
+// ─── Behaviour policy ────────────────────────────────────────────────────────
+
+/** Globals a stored block may not reach. Scripts only ever run in a sandboxed
+ *  runtime, so these bans are about keeping a block portable and inert rather
+ *  than about defending the host page: a block that behaves differently in the
+ *  editor than in the exported file is a bug, not a feature. */
+const BANNED_CALLS = [
+  'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon',
+  'importScripts', 'eval', 'Function', 'Worker', 'SharedWorker',
+  'BroadcastChannel', 'import',
+];
+
+/** Storage and host-frame escape hatches, matched as property accesses so
+ *  ordinary prose ("the parent slide") is not a false positive. */
+const BANNED_PROPS_RE = /\.\s*(top|parent|opener|frames)\b|\b(?:local|session)Storage\b|\bindexedDB\b|\bserviceWorker\b|\bdocument\s*\.\s*cookie\b/g;
+
+const BANNED_CALL_RE = new RegExp(
+  `(?<![.\\w$])(${BANNED_CALLS.join('|')})\\s*\\(`,
+  'g',
+);
+
+export interface JsCheck {
+  ok: boolean;
+  errors: string[];
+}
+
+/**
+ * Storage policy + syntax check for authored behaviour. Compilation only —
+ * the body is never executed here.
+ */
+export function checkCustomJs(input: string): JsCheck {
+  const src = String(input ?? '');
+  const errors: string[] = [];
+  if (src.length > CUSTOM_CODE_LIMITS.js) {
+    errors.push(`js exceeds ${CUSTOM_CODE_LIMITS.js} characters`);
+  }
+  const hits = new Set<string>();
+  let m: RegExpExecArray | null;
+  BANNED_CALL_RE.lastIndex = 0;
+  while ((m = BANNED_CALL_RE.exec(src)) !== null) hits.add(m[1]);
+  BANNED_PROPS_RE.lastIndex = 0;
+  while ((m = BANNED_PROPS_RE.exec(src)) !== null) hits.add(m[0].trim());
+  if (hits.size > 0) {
+    errors.push(
+      `js may not use: ${[...hits].sort().join(', ')} — a block stays offline and inert (drop the call, or express the data inline)`,
+    );
+  }
+  if (/<\/script/i.test(src)) errors.push('js may not contain a closing script tag');
+  if (src.trim().length > 0) {
+    try {
+      // Compiling never runs the body; a SyntaxError here is a real defect the
+      // agent can fix, so it is worth failing the write.
+      // eslint-disable-next-line no-new-func
+      new Function(src);
+    } catch (e) {
+      errors.push(`js syntax error: ${e instanceof Error ? e.message.slice(0, 160) : 'invalid'}`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+// ─── Entry point ─────────────────────────────────────────────────────────────
+
+function readField(value: unknown, key: keyof CustomCode, max: number): string {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('code must be an object with html/css/js string fields');
+  }
+  // Closed shape: an unknown key is a mistake worth reporting, never a silent
+  // pass-through.
+  for (const k of Object.keys(value as Record<string, unknown>)) {
+    if (!['html', 'css', 'js'].includes(k)) throw new Error(`code.${k} is not an authored-code field`);
+  }
+  const raw = (value as Record<string, unknown>)[key];
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw !== 'string') throw new Error(`code.${key} must be a string`);
+  if (raw.length > max) throw new Error(`code.${key} exceeds ${max} characters`);
+  return raw;
+}
+
+/**
+ * Sanitize an authored block. Markup is rebuilt from the allowlist and styles
+ * are rewritten into block scope; behaviour passes the policy check. The
+ * returned value is what gets stored, so a stored document never contains
+ * unsanitized authored code.
+ */
+export function sanitizeCustomCode(raw: unknown, scope: string): CustomCodeResult {
+  let html = '';
+  let css = '';
+  let js = '';
+  try {
+    html = readField(raw, 'html', CUSTOM_CODE_LIMITS.html);
+    css = readField(raw, 'css', CUSTOM_CODE_LIMITS.css);
+    js = readField(raw, 'js', CUSTOM_CODE_LIMITS.js);
+  } catch (e) {
+    return { ok: false, errors: [e instanceof Error ? e.message : 'invalid code payload'] };
+  }
+
+  const notes: string[] = [];
+  const safeHtml = sanitizeCustomHtml(html);
+  notes.push(...safeHtml.notes);
+  const safeCss = sanitizeCustomCss(css, scope);
+  notes.push(...safeCss.notes);
+  const jsCheck = checkCustomJs(js);
+  if (!jsCheck.ok) return { ok: false, errors: jsCheck.errors };
+
+  return {
+    ok: true,
+    value: { html: safeHtml.html, css: safeCss.css, js },
+    notes,
+  };
+}
+
+/** True when stored code is already canonical (sanitizing changes nothing). */
+export function isCanonicalCustomCode(code: CustomCode, scope: string): boolean {
+  const result = sanitizeCustomCode(code, scope);
+  if (!result.ok) return false;
+  return (
+    result.value.html === code.html &&
+    result.value.css === code.css &&
+    result.value.js === code.js
+  );
+}
+
+/**
+ * Canonicalize every custom block in a document, in place.
+ *
+ * The command layer already sanitizes authored code on the way in, but a
+ * document can also arrive from outside that layer — an API PATCH, a `.r1p`
+ * import, a restored version. Those payloads are untrusted too, so the same
+ * sanitizing step is applied here rather than leaving the validator to reject
+ * the whole write with "not in sanitized form". Unscoped CSS and unsanitized
+ * markup are repaired, not refused: the author's content is preserved, only the
+ * unsafe parts are removed.
+ *
+ * Returns the number of blocks that were changed, and throws if a block's
+ * script violates the behaviour policy (that is a hard error, not a fixable
+ * formatting difference).
+ */
+export function canonicalizeDocumentCode<T extends { slides: Array<{ elements: Array<{ id: string; kind: string; code?: unknown }> }> }>(
+  doc: T,
+): number {
+  let changed = 0;
+  for (const slide of doc.slides) {
+    for (const el of slide.elements) {
+      if (el.code === undefined) continue;
+      const scope = customCodeScope(el.id);
+      const result = sanitizeCustomCode(el.code, scope);
+      if (!result.ok) {
+        throw new Error(`Custom block ${el.id}: ${result.errors[0] ?? 'invalid custom code'}`);
+      }
+      if (result.value.html.trim().length === 0 && result.value.js.trim().length === 0) {
+        // An empty block would fail validation anyway; drop the content.
+        delete el.code;
+        changed += 1;
+        continue;
+      }
+      if (!isCanonicalCustomCode(el.code as CustomCode, scope)) changed += 1;
+      el.code = result.value;
+    }
+  }
+  return changed;
+}
+
+const RUNTIME_API = `window.r1cc = {
+  slideIndex: 0,
+  total: 0,
+  ready: function (fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); },
+  goTo: function (i) { send({ type: 'r1cc:goto', index: i }); },
+  next: function () { this.goTo(window.r1cc.slideIndex + 1); },
+  prev: function () { this.goTo(window.r1cc.slideIndex - 1); }
+};
+// Navigation is a message, never a direct frame reference: a sandboxed runtime
+// has no same-origin access, so the host (or the exported deck's own script)
+// performs the jump when it receives it.
+function send(msg) { try { window.parent.postMessage(msg, '*'); } catch (e) { /* standalone export handles it locally */ } }`;
+
+/**
+ * The document a block's script runs inside: a sandboxed, offline,
+ * same-origin-free runtime. Used for the editor's "Run interactions" preview and
+ * for present mode, so authored behaviour is never executed in the app origin.
+ */
+export function buildCustomCodeSandbox(options: {
+  code: CustomCode;
+  scope: string;
+  slideIndex: number;
+  total: number;
+  title: string;
+}): string {
+  const { code, scope, slideIndex, total, title } = options;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>${escapeAttr(title)}</title>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; background: transparent; }
+body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+#r1cc-root { width: 100%; height: 100%; }
+${code.css}
+</style>
+</head>
+<body>
+<div id="r1cc-root" class="${scope}">${code.html}</div>
+<script>
+${RUNTIME_API}
+window.r1cc.slideIndex = ${slideIndex};
+window.r1cc.total = ${total};
+try {
+${code.js}
+} catch (err) {
+  document.getElementById('r1cc-root').setAttribute('data-r1cc-error', String(err && err.message || err));
+}
+</script>
+</body>
+</html>`;
+}

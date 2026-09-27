@@ -1,0 +1,366 @@
+// ─── R1 Presentation Agent: quality loop (M10) ───────────────────────────────
+// PLAN → BUILD → INSPECT → REFINE → VALIDATE → FINAL
+//
+// The loop is bounded and fail-safe by construction:
+//   • inspection is deterministic and local (no model call) — it measures the
+//     document that was actually built;
+//   • refinement only ever runs a fixed number of passes, each one asked to fix
+//     the specific weaknesses inspection found;
+//   • a refinement is applied to a CLONE, validated, and adopted only if it is
+//     still a valid document. Any failure keeps the previous valid result, so
+//     the deck can never get worse because a refinement went wrong.
+
+import type { Presentation, PresentationElement } from '../schema';
+import { textToPlain } from '../schema';
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
+import { customCodeScope, sanitizeCustomCode } from '../custom-code';
+import type { AgentOp } from './ops-schema';
+
+export type WeaknessKind =
+  | 'overflow'
+  | 'off-canvas'
+  | 'overlap'
+  | 'empty-space'
+  | 'crowded'
+  | 'low-contrast'
+  | 'tiny-text'
+  | 'thin-content'
+  | 'inconsistent-name'
+  | 'broken-code'
+  | 'uncaptioned-image';
+
+export interface Weakness {
+  kind: WeaknessKind;
+  slideId: string;
+  message: string;
+  /** Sort key: higher runs first. */
+  severity: number;
+}
+
+export interface Inspection {
+  weaknesses: Weakness[];
+  /** Compact, model-readable report. Empty when there is nothing to fix. */
+  report: string;
+}
+
+const CONTENT_AREA = { x: 32, y: 32, w: SLIDE_WIDTH - 64, h: SLIDE_HEIGHT - 64 };
+
+function overlapRatio(a: PresentationElement, b: PresentationElement): number {
+  const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const oy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  if (ox <= 0 || oy <= 0) return 0;
+  return (ox * oy) / Math.min(a.w * a.h, b.w * b.h);
+}
+
+function parseColor(value: unknown): { r: number; g: number; b: number } | null {
+  if (typeof value !== 'string') return null;
+  const hex = value.trim();
+  const m3 = /^#([0-9a-f]{3})$/i.exec(hex);
+  if (m3) {
+    const [r, g, b] = m3[1].split('').map((c) => parseInt(c + c, 16));
+    return { r, g, b };
+  }
+  const m6 = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (m6) {
+    const n = parseInt(m6[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  return null;
+}
+
+/** WCAG relative luminance. */
+function luminance(c: { r: number; g: number; b: number }): number {
+  const f = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+}
+
+function contrastRatio(a: string, b: string): number | null {
+  const ca = parseColor(a);
+  const cb = parseColor(b);
+  if (!ca || !cb) return null;
+  const la = luminance(ca);
+  const lb = luminance(cb);
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Deterministic inspection of a built deck. Finds the mechanical defects that
+ * are objectively checkable from state: geometry that leaves the canvas,
+ * elements that collide, regions left unintentionally empty, unreadable text,
+ * low contrast, and authored code that did not survive sanitization.
+ */
+export function inspectPresentation(doc: Presentation): Inspection {
+  const weaknesses: Weakness[] = [];
+
+  for (const slide of doc.slides) {
+    const visible = slide.elements.filter((e) => !e.hidden);
+    const bg = slide.background?.fill ?? '#ffffff';
+
+    for (const el of visible) {
+      if (el.x < -8 || el.y < -8 || el.x + el.w > SLIDE_WIDTH + 8 || el.y + el.h > SLIDE_HEIGHT + 8) {
+        weaknesses.push({
+          kind: 'off-canvas',
+          slideId: slide.id,
+          message: `element ${el.id} (${el.kind}) extends outside the ${SLIDE_WIDTH}x${SLIDE_HEIGHT} canvas`,
+          severity: 90,
+        });
+      }
+      if (el.w > SLIDE_WIDTH + 1 || el.h > SLIDE_HEIGHT + 1) {
+        weaknesses.push({
+          kind: 'overflow',
+          slideId: slide.id,
+          message: `element ${el.id} (${el.kind}) is larger than the slide (${Math.round(el.w)}x${Math.round(el.h)})`,
+          severity: 95,
+        });
+      }
+
+      if (el.code) {
+        const clean = sanitizeCustomCode(el.code, customCodeScope(el.id));
+        if (!clean.ok) {
+          weaknesses.push({
+            kind: 'broken-code',
+            slideId: slide.id,
+            message: `custom block ${el.id} is invalid: ${clean.errors[0]}`,
+            severity: 99,
+          });
+        } else if (clean.value.html.trim().length === 0 && clean.value.js.trim().length === 0) {
+          weaknesses.push({
+            kind: 'broken-code',
+            slideId: slide.id,
+            message: `custom block ${el.id} renders nothing (no markup and no script)`,
+            severity: 88,
+          });
+        }
+      }
+
+      if (el.text) {
+        const sizes = el.text.paragraphs.flatMap((p) => p.runs.map((r) => r.fontSize ?? 0)).filter((s) => s > 0);
+        if (sizes.length > 0) {
+          const min = Math.min(...sizes);
+          if (min < 11) {
+            weaknesses.push({
+              kind: 'tiny-text',
+              slideId: slide.id,
+              message: `element ${el.id} has ${min}px text, unreadable when projected`,
+              severity: 70,
+            });
+          }
+        }
+        const colors = el.text.paragraphs.flatMap((p) => p.runs.map((r) => r.color)).filter((c): c is string => !!c);
+        for (const c of colors) {
+          const ratio = contrastRatio(c, bg);
+          if (ratio !== null && ratio < 3) {
+            weaknesses.push({
+              kind: 'low-contrast',
+              slideId: slide.id,
+              message: `element ${el.id} text ${c} on ${bg} has a contrast ratio of ${ratio.toFixed(2)}:1`,
+              severity: 75,
+            });
+          }
+        }
+        const chars = textToPlain(el.text).trim().length;
+        if (chars > 0 && el.h > 40) {
+          // Rough fit check: ~0.55em average advance width at the run size.
+          const lineH = Math.max(...sizes, 16) * (el.text.lineHeight ?? 1.2);
+          const capacity = Math.floor((el.h / lineH) * Math.max(1, Math.floor(el.w / (Math.max(...sizes, 16) * 0.5))));
+          if (capacity > 0 && chars > capacity * 1.6) {
+            weaknesses.push({
+              kind: 'overflow',
+              slideId: slide.id,
+              message: `element ${el.id} holds ~${chars} characters, likely more than fits in ${Math.round(el.w)}x${Math.round(el.h)}`,
+              severity: 80,
+            });
+          }
+        }
+      }
+
+      if (el.kind === 'image-slot' && el.imageSlot?.status !== 'filled') {
+        weaknesses.push({
+          kind: 'uncaptioned-image',
+          slideId: slide.id,
+          message: `image slot ${el.id} ("${el.imageSlot?.subject ?? ''}") is still empty`,
+          severity: 40,
+        });
+      }
+    }
+
+    // Pairwise collisions, ignoring background-ish shapes that are meant to sit
+    // behind other content.
+    for (let i = 0; i < visible.length; i += 1) {
+      for (let j = i + 1; j < visible.length; j += 1) {
+        const a = visible[i];
+        const b = visible[j];
+        if (a.groupId && a.groupId === b.groupId) continue;
+        const decorative = (e: PresentationElement) => e.kind === 'rect' || e.kind === 'rounded-rect' || e.kind === 'ellipse' || e.kind === 'circle';
+        if (decorative(a) || decorative(b)) continue;
+        const ratio = overlapRatio(a, b);
+        if (ratio > 0.45) {
+          weaknesses.push({
+            kind: 'overlap',
+            slideId: slide.id,
+            message: `elements ${a.id} and ${b.id} overlap by ${Math.round(ratio * 100)}%`,
+            severity: 60,
+          });
+        }
+      }
+    }
+
+    // Space usage: a large untouched region usually means an unfinished slide.
+    if (visible.length > 0) {
+      const grid = 8;
+      const cells = new Set<string>();
+      for (const el of visible) {
+        const x0 = Math.max(CONTENT_AREA.x, Math.floor(el.x / grid));
+        const x1 = Math.min(CONTENT_AREA.x + CONTENT_AREA.w, Math.ceil((el.x + el.w) / grid));
+        const y0 = Math.max(CONTENT_AREA.y, Math.floor(el.y / grid));
+        const y1 = Math.min(CONTENT_AREA.y + CONTENT_AREA.h, Math.ceil((el.y + el.h) / grid));
+        for (let gx = x0; gx < x1; gx += 1) for (let gy = y0; gy < y1; gy += 1) cells.add(`${gx}:${gy}`);
+      }
+      const total = (CONTENT_AREA.w / grid) * (CONTENT_AREA.h / grid);
+      const used = cells.size / total;
+      if (visible.length >= 2 && used < 0.12) {
+        weaknesses.push({
+          kind: 'empty-space',
+          slideId: slide.id,
+          message: `content covers only ${Math.round(used * 100)}% of the usable area — the slide reads as unfinished`,
+          severity: 55,
+        });
+      } else if (used > 0.93 && visible.length >= 5) {
+        weaknesses.push({
+          kind: 'crowded',
+          slideId: slide.id,
+          message: `content covers ${Math.round(used * 100)}% of the usable area with no breathing room`,
+          severity: 50,
+        });
+      }
+    }
+
+    if (visible.length === 0) {
+      weaknesses.push({
+        kind: 'thin-content',
+        slideId: slide.id,
+        message: 'slide has no content',
+        severity: 65,
+      });
+    }
+    if (!slide.name || slide.name.trim().length === 0) {
+      weaknesses.push({
+        kind: 'inconsistent-name',
+        slideId: slide.id,
+        message: 'slide has no name',
+        severity: 20,
+      });
+    }
+  }
+
+  weaknesses.sort((a, b) => b.severity - a.severity);
+  const bySlide = new Map<string, Weakness[]>();
+  for (const w of weaknesses) {
+    const list = bySlide.get(w.slideId) ?? [];
+    list.push(w);
+    bySlide.set(w.slideId, list);
+  }
+  const report = [...bySlide.entries()]
+    .map(([slideId, list]) => {
+      const slide = doc.slides.find((s) => s.id === slideId);
+      const label = slide ? `slide ${doc.slides.indexOf(slide) + 1} (${slide.name || 'untitled'})` : slideId;
+      return `${label}:\n${list.slice(0, 6).map((w) => `  - ${w.message}`).join('\n')}`;
+    })
+    .join('\n');
+  return { weaknesses, report };
+}
+
+export interface RefinementResult {
+  document: Presentation;
+  /** How many refinement passes were actually adopted. */
+  passes: number;
+  /** Weaknesses the loop fixed. */
+  resolved: number;
+  /** Weaknesses still present in the final document. */
+  remaining: number;
+  notes: string[];
+}
+
+export type Refiner = (input: {
+  document: Presentation;
+  report: string;
+  weaknesses: Weakness[];
+  round: number;
+}) => Promise<AgentOp[] | null>;
+
+export interface RefineOptions {
+  maxPasses?: number;
+  /** Stop refining below this many outstanding weaknesses. */
+  targetWeaknesses?: number;
+  refiner: Refiner;
+}
+
+/**
+ * Bounded refine pass. `apply` runs the candidate operations and returns the
+ * resulting document, or null when the operations could not be applied — the
+ * loop then keeps the document it already had.
+ */
+export async function runRefineLoop(
+  seed: Presentation,
+  apply: (ops: AgentOp[]) => Presentation | null,
+  options: RefineOptions,
+): Promise<RefinementResult> {
+  const maxPasses = Math.max(0, Math.min(3, options.maxPasses ?? 2));
+  const target = options.targetWeaknesses ?? 0;
+  let current = seed;
+  let passes = 0;
+  let resolved = 0;
+  const notes: string[] = [];
+
+  let inspection = inspectPresentation(current);
+  const baseline = inspection.weaknesses.length;
+
+  for (let round = 1; round <= maxPasses; round += 1) {
+    if (inspection.weaknesses.length <= target) break;
+    let ops: AgentOp[] | null = null;
+    try {
+      ops = await options.refiner({ document: current, report: inspection.report, weaknesses: inspection.weaknesses, round });
+    } catch (e) {
+      notes.push(`refinement pass ${round} failed: ${e instanceof Error ? e.message : 'unknown error'}`);
+      break;
+    }
+    if (!ops || ops.length === 0) {
+      notes.push(`refinement pass ${round} produced no operations`);
+      break;
+    }
+    let candidate: Presentation | null = null;
+    try {
+      candidate = apply(ops);
+    } catch (e) {
+      notes.push(`refinement pass ${round} could not be applied: ${e instanceof Error ? e.message : 'unknown error'}`);
+      break;
+    }
+    if (!candidate) {
+      // Validation rejected it: keep the valid document we already have.
+      notes.push(`refinement pass ${round} produced an invalid document and was discarded`);
+      break;
+    }
+    const after = inspectPresentation(candidate);
+    // Adopt only if it is genuinely no worse; a regression is discarded.
+    if (after.weaknesses.length > inspection.weaknesses.length) {
+      notes.push(`refinement pass ${round} made things worse and was discarded`);
+      break;
+    }
+    resolved += Math.max(0, inspection.weaknesses.length - after.weaknesses.length);
+    current = candidate;
+    passes += 1;
+    inspection = after;
+  }
+
+  return {
+    document: current,
+    passes,
+    resolved,
+    remaining: inspection.weaknesses.length,
+    notes: [...notes, ...(baseline > 0 && inspection.weaknesses.length === 0 ? ['inspection clean'] : [])],
+  };
+}

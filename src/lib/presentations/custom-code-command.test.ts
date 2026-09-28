@@ -45,7 +45,7 @@ describe('set_custom_code command', () => {
     });
     const el = next.slides[0].elements[0];
     expect(el.code?.html).toBe('<div class="card">ok</div>');
-    expect(el.code?.css).toBe(`${customCodeScope(id)} .card{color:#111}`);
+    expect(el.code?.css).toBe(`.${customCodeScope(id)} .card{color:#111}`);
     expect(validatePresentation(next).valid).toBe(true);
   });
 

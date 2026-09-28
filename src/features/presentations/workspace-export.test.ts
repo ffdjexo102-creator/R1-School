@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The workspace reorganization moved properties to a collapsible top bar and
-// required that no user-facing Export action survives anywhere in the editor.
-// Autosave, persistence, version history and `.r1presentation` document
-// portability are internal workflows and must remain.
+// The workspace is a three-region editor: filmstrip │ canvas │ dock. The dock
+// holds Properties and the Agent side by side as tabs, and its visibility is a
+// COLUMN width, so toggling it can never push the canvas down.
+//
+// What must NOT come back: a user-facing Export/print action, and a properties
+// ribbon that reflows the editor. Autosave, persistence, version history and
+// `.r1presentation` portability are internal workflows and must remain.
 
 const SRC = readFileSync('src/features/presentations/Studio.tsx', 'utf8');
 
-describe('no user-facing export action in the editor', () => {
+describe('editor workspace architecture', () => {
   it('has no Export or print/pdf control in the editor shell', () => {
     expect(SRC).not.toMatch(/Export HTML|Print \/ PDF|Exporting…|doExport|doPrint/);
     expect(SRC).not.toMatch(/api\/presentations\/\$\{presentationId\}\/export/);
@@ -22,21 +25,36 @@ describe('no user-facing export action in the editor', () => {
     expect(SRC).toContain('loadPortableFile');
   });
 
-  it('places the three workspace regions left / canvas / right', () => {
+  it('places the three workspace regions left / canvas / dock, in that order', () => {
     const left = SRC.indexOf('data-testid="workspace-left"');
     const canvas = SRC.indexOf('data-testid="workspace-canvas"');
-    const agent = SRC.indexOf('data-testid="workspace-agent"');
+    const dock = SRC.indexOf('data-testid="workspace-dock"');
     expect(left).toBeGreaterThan(-1);
     expect(canvas).toBeGreaterThan(left);
-    expect(agent).toBeGreaterThan(canvas);
-    // The agent region renders the agent, not the properties panel.
-    expect(SRC).toMatch(/data-testid="workspace-agent"[\s\S]{0,400}<AgentPanel \/>/);
+    expect(dock).toBeGreaterThan(canvas);
   });
 
-  it('renders properties in a collapsible top bar, not a permanent right panel', () => {
-    expect(SRC).toContain('data-testid="properties-toggle"');
-    expect(SRC).toContain('aria-controls="studio-properties"');
-    expect(SRC).toMatch(/propertiesOpen && \([\s\S]{0,600}<PropertiesBar \/>/);
-    expect(SRC).not.toMatch(/rightTab/);
+  it('docks Properties and the Agent in the right region, not a top ribbon', () => {
+    expect(SRC).toContain('<PropertiesBar />');
+    expect(SRC).toMatch(/<AgentPanel \/>/);
+    // Properties is docked beside the canvas, never between the toolbar and
+    // the canvas: no properties bar may be rendered as a sibling row.
+    expect(SRC).not.toMatch(/id="studio-properties"/);
+    expect(SRC).not.toMatch(/propertiesOpen && \(\s*<div[^>]*PropertiesBar/);
+  });
+
+  it('keeps the shell geometry stable: fixed rows, dock toggles width only', () => {
+    // Three fixed rows, the third one taking the remaining height.
+    expect(SRC).toContain('grid-rows-[auto_auto_minmax(0,1fr)]');
+    // The dock is a grid column whose width collapses — never a row height.
+    expect(SRC).toContain("style={{ width: dockOpen ? dockWidth : 0 }}");
+    expect(SRC).toMatch(/gridTemplateColumns: dockOpen \? 'minmax\(0,1fr\) auto' : 'minmax\(0,1fr\) 0'/);
+  });
+
+  it('exposes presentation mode from the editor chrome', () => {
+    expect(SRC).toContain('<PresentationMode onExit=');
+    expect(SRC).toContain('onPresent={');
+    expect(SRC).toContain('setPresenting(true)');
+    expect(SRC).toMatch(/label="Present"/);
   });
 });

@@ -47,6 +47,23 @@ describe('markup allowlist', () => {
     expect(inline.html).toContain('data:image/png');
   });
 
+  it('preserves data-r1-id semantic identities and rejects malformed ones', () => {
+    // Phase 2: stable cross-slide element identity must survive sanitization.
+    expect(sanitizeCustomHtml('<h1 data-r1-id="title-main">Hi</h1>').html)
+      .toBe('<h1 data-r1-id="title-main">Hi</h1>');
+    expect(sanitizeCustomHtml('<div data-r1-id="javascript:alert(1)">x</div>').html).toBe('<div>x</div>');
+    expect(sanitizeCustomHtml('<div data-r1-id="">x</div>').html).toBe('<div>x</div>');
+    expect(sanitizeCustomHtml('<div data-r1-idx="title-main">x</div>').html).toBe('<div>x</div>');
+  });
+
+  it('drops the closing tag when the element itself is disallowed', () => {    // Regression (live QA): <button>Go</button> sanitized to `Go</button>` —
+    // a stray closer with no opener. Unwrapping keeps the content only.
+    expect(sanitizeCustomHtml('<button id="b">Go</button>').html).toBe('Go');
+    const again = sanitizeCustomHtml('Go');
+    expect(again.html).toBe('Go');
+    expect(again.notes).toHaveLength(0);
+  });
+
   it('is stable: sanitizing twice changes nothing', () => {
     const first = sanitizeCustomHtml('<DIV class="a"><br><span>hi &amp; bye</span></DIV>');
     const second = sanitizeCustomHtml(first.html);
@@ -56,8 +73,18 @@ describe('markup allowlist', () => {
 });
 
 describe('css scoping', () => {
-  it('scopes ordinary selectors to the block', () => {
-    expect(sanitizeCustomCss('.bar{color:red}', scope).css).toBe(`${scope} .bar{color:red}`);
+  it('scopes ordinary selectors to the block as a CLASS selector', () => {
+    // Live QA regression: the scope was emitted as a type selector
+    // (`r1cc-el-1 .bar`), which matches nothing — the renderers put the scope
+    // on a className. Authored CSS was silently inert.
+    expect(sanitizeCustomCss('.bar{color:red}', scope).css).toBe(`.${scope} .bar{color:red}`);
+  });
+
+  it('upgrades a legacy dotless scoped selector in place', () => {
+    const legacy = `${scope} .bar{color:red}`;
+    expect(sanitizeCustomCss(legacy, scope).css).toBe(`.${scope} .bar{color:red}`);
+    // Still idempotent afterwards.
+    expect(sanitizeCustomCss(`.${scope} .bar{color:red}`, scope).css).toBe(`.${scope} .bar{color:red}`);
   });
 
   it('is idempotent, so a stored stylesheet is never re-prefixed', () => {
@@ -68,14 +95,14 @@ describe('css scoping', () => {
   });
 
   it('retargets root-ish selectors that have no meaning inside a block', () => {
-    expect(scopeSelector(':root', scope)).toBe(`${scope} *`);
-    expect(scopeSelector('body', scope)).toBe(`${scope} *`);
+    expect(scopeSelector(':root', scope)).toBe(`.${scope} *`);
+    expect(scopeSelector('body', scope)).toBe(`.${scope} *`);
   });
 
   it('removes remote and executable css', () => {
     expect(sanitizeCustomCss('@import url("https://x.test/a.css");', scope).css).toBe('');
     expect(sanitizeCustomCss('.a{background:url(https://x.test/i.png)}', scope).css).toContain('none');
-    expect(sanitizeCustomCss('.a{width:expression(alert(1))}', scope).css).toBe(`${scope} .a{}`);
+    expect(sanitizeCustomCss('.a{width:expression(alert(1))}', scope).css).toBe(`.${scope} .a{}`);
   });
 });
 
@@ -119,7 +146,7 @@ describe('sanitizeCustomCode', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.html).toBe('<div class="bar"></div>');
-    expect(res.value.css).toBe(`${scope} .bar{color:red}`);
+    expect(res.value.css).toBe(`.${scope} .bar{color:red}`);
     expect(res.value.js).toBe('var a=1;');
     expect(isCanonicalCustomCode(res.value, scope)).toBe(true);
   });

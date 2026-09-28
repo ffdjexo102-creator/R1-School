@@ -6,6 +6,7 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH, parsePresentation } from './schema';
 import type { Presentation } from './schema';
 import { COMPONENT_KINDS } from './schema';
 import { getComponentDef } from './registry';
+import { customCodeScope, isCanonicalCustomCode, sanitizeCustomCode, sanitizeSlideSource, slideSourceScope } from './custom-code';
 
 export interface ValidationIssue {
   path: string;
@@ -35,6 +36,26 @@ export function validatePresentation(raw: unknown): ValidationResult {
     if (slideIds.has(slide.id)) issues.push({ path: spath, message: `duplicate slide id ${slide.id}` });
     slideIds.add(slide.id);
 
+    // Phase 2: slide-level source must be sanitized + canonical, exactly like
+    // element custom code. A blank layer is normalized away by the command
+    // layer, so anything stored here must be a real scene.
+    if (slide.source !== undefined) {
+      const res = sanitizeSlideSource(slide.source, slideSourceScope(slide.id));
+      if (!res.ok) {
+        issues.push({ path: `${spath}.source`, message: `slide source rejected: ${res.errors[0]}` });
+      } else {
+        const s = slide.source;
+        if (
+          res.value.html !== s.html || res.value.css !== s.css || res.value.js !== s.js ||
+          (!s.html.trim() && !s.js.trim())
+        ) {
+          issues.push({ path: `${spath}.source`, message: 'slide source is not in sanitized form' });
+        }
+      }
+    }
+
+    const slideWidth = doc.settings?.size?.w ?? SLIDE_WIDTH;
+    const slideHeight = doc.settings?.size?.h ?? SLIDE_HEIGHT;
     const elIds = new Set<string>();
     const layerSet = new Set<number>();
     slide.elements.forEach((el, ei) => {
@@ -99,7 +120,49 @@ export function validatePresentation(raw: unknown): ValidationResult {
       if (el.groupId && !slide.groups.some((g) => g.id === el.groupId)) {
         issues.push({ path: epath, message: `broken group reference ${el.groupId}` });
       }
+
+      // M10 custom code: only `html` elements may carry authored code, it must
+      // already be sanitized/canonical, and a block with nothing in it is a
+      // defect (it would render as an empty frame that still catches clicks).
+      if (el.code !== undefined) {
+        if (el.kind !== 'html') {
+          issues.push({ path: `${epath}.code`, message: `only html elements may carry custom code (this is ${el.kind})` });
+        } else {
+          const scope = customCodeScope(el.id);
+          const clean = sanitizeCustomCode(el.code, scope);
+          if (!clean.ok) {
+            for (const err of clean.errors) issues.push({ path: `${epath}.code`, message: err });
+          } else if (!isCanonicalCustomCode(el.code, scope)) {
+            issues.push({ path: `${epath}.code`, message: 'custom code is not in sanitized form' });
+          } else if (clean.value.html.trim().length === 0 && clean.value.js.trim().length === 0) {
+            issues.push({ path: `${epath}.code`, message: 'custom block has no markup or script' });
+          }
+        }
+      } else if (el.kind === 'html') {
+        issues.push({ path: epath, message: 'html element has no custom code' });
+      }
+
+      // M11 generated design: the artifact IS the slide, so it must actually
+      // cover the canvas. A "design" smaller than the slide would render as a
+      // card inside a slide, which is the exact failure this mode exists to
+      // avoid. At most one design per slide, or a redesign would stack.
+      if (el.metadata?.r1Design === true) {
+        if (el.x !== 0 || el.y !== 0) {
+          issues.push({ path: epath, message: 'generated design must start at the slide origin' });
+        }
+        if (el.w < slideWidth - 1 || el.h < slideHeight - 1) {
+          issues.push({
+            path: epath,
+            message: `generated design must fill the slide (is ${Math.round(el.w)}x${Math.round(el.h)}, slide is ${slideWidth}x${slideHeight})`,
+          });
+        }
+      }
     });
+
+    const designCount = slide.elements.filter((e) => e.metadata?.r1Design === true).length;
+    if (designCount > 1) {
+      issues.push({ path: `${spath}.elements`, message: `slide has ${designCount} generated designs (expected at most 1)` });
+    }
 
     // Group integrity: children exist, no nesting in M1, bounds sane.
     for (const g of slide.groups) {

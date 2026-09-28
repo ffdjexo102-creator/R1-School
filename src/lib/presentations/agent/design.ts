@@ -1,0 +1,366 @@
+// ─── R1 Presentation Agent: design generation mode (M11) ─────────────────────
+// A second way for the agent to work.
+//
+// Structured mode stays the reliable editing path: precise text, position,
+// colour and typography changes land as validated operations on canonical
+// state, and everything stays individually selectable.
+//
+// Design mode exists for the other kind of request — "make a premium dark
+// title slide", "build a sophisticated timeline", "redesign this slide so it
+// looks like a keynote" — where the quality of the finished visual is the goal
+// and assembling rectangles is the wrong tool. In design mode the agent plans
+// the composition, then writes the slide's HTML/CSS directly.
+//
+// Two rules shape this module:
+//
+//  1. Design quality outranks editability. The artifact is allowed to be rich,
+//     layered, gradient-heavy and hand-composed. It is NOT reduced to registry
+//     primitives, and it is NOT minimised for the sake of individual element
+//     selection.
+//
+//  2. Generated markup is never a loophole in the security boundary. A design
+//     artifact is the same kind of object as a custom code block: it goes
+//     through the one canonical sanitizer, its CSS is scoped, and its script
+//     obeys the offline policy. Design mode has no privileged path.
+
+import { z } from 'zod';
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
+import { sanitizeCustomCode } from '../custom-code';
+import type { CustomCode } from '../custom-code';
+import { assertNoDangerousMarkup } from './ops-schema';
+
+// ─── Visual direction catalogue ──────────────────────────────────────────────
+// Not a fixed house style: a menu the model chooses from, so the user's words
+// decide the direction. Each entry states what the direction actually means so
+// the model can apply it rather than imitate a vague adjective.
+
+export interface VisualDirection {
+  id: string;
+  label: string;
+  guidance: string;
+}
+
+export const VISUAL_DIRECTIONS: VisualDirection[] = [
+  { id: 'editorial', label: 'Premium editorial', guidance: 'generous margins, a strong type scale, a serif or high-contrast display face, restrained accent colour, rules and whitespace doing the work' },
+  { id: 'apple-minimal', label: 'Apple-inspired minimalism', guidance: 'one idea per slide, very large type, near-black on near-white or vice versa, almost no decoration, precise optical spacing' },
+  { id: 'cinematic', label: 'Cinematic', guidance: 'dark cinematic base, dramatic scale contrast, a single luminous focal element, vignette and depth, generous negative space' },
+  { id: 'saas', label: 'Modern SaaS', guidance: 'clean neutral surface, one confident brand accent, soft depth, crisp grid, product-style feature blocks' },
+  { id: 'luxury', label: 'Luxury', guidance: 'restrained palette with one metallic or deep accent, fine letter-spacing on small caps, thin dividers, high contrast, slow confidence' },
+  { id: 'academic', label: 'Academic', guidance: 'clear structure, legible body size, a conventional type pairing, visible hierarchy, a sense of citation and rigour' },
+  { id: 'futuristic', label: 'Futuristic', guidance: 'deep base, luminous accent, layered gradients and glow, technical grid texture, monospaced data accents' },
+  { id: 'corporate', label: 'Corporate', guidance: 'professional neutral palette, structured header/content/footer zones, data shown clearly, unembellished but polished' },
+  { id: 'magazine', label: 'Magazine', guidance: 'asymmetric editorial grid, oversized headline, pull-quote or stat interruptions, strong image-or-type rhythm' },
+  { id: 'data-heavy', label: 'Data-heavy analytical', guidance: 'dense but ordered, a real grid, tabular alignment, charts drawn with CSS/SVG, legends and units, colour used to encode meaning' },
+  { id: 'dark-technical', label: 'Dark technical', guidance: 'dark neutral base, hairline borders, mono labels, dense data surfaces, restrained glow only where it carries meaning' },
+  { id: 'educational', label: 'Clean educational', guidance: 'high legibility, generous leading, a calm palette, diagrams that explain, one concept per visual' },
+];
+
+// ─── Design brief ────────────────────────────────────────────────────────────
+// The planning stage. Deliberately short and concrete: a brief full of
+// abstract adjectives produces abstract output, so every field asks for a
+// decision the model must actually make.
+
+export const DesignPlanSchema = z.object({
+  purpose: z.string().trim().min(1).max(300),
+  slidePurpose: z.string().trim().min(1).max(300),
+  visualDirection: z.enum(VISUAL_DIRECTIONS.map((d) => d.id) as [string, ...string[]]),
+  /** 2-5 colours, named, with their role. */
+  palette: z.array(z.string().trim().min(1).max(40)).min(2).max(5),
+  /** The type scale as concrete sizes in px, e.g. "72 / 28 / 18". */
+  typeScale: z.string().trim().min(1).max(200),
+  /** The layout regions, in reading order. */
+  layoutStructure: z.array(z.string().trim().min(1).max(200)).min(1).max(6),
+  hierarchy: z.string().trim().min(1).max(300),
+  spacingSystem: z.string().trim().min(1).max(200),
+  backgroundTreatment: z.string().trim().min(1).max(300),
+  alignmentSystem: z.string().trim().min(1).max(200),
+  dominantVisual: z.string().trim().min(1).max(300),
+  informationDensity: z.string().trim().min(1).max(200),
+  compositionStrategy: z.string().trim().min(1).max(300),
+}).strict();
+export type DesignPlan = z.infer<typeof DesignPlanSchema>;
+
+// ─── Generated artifact ──────────────────────────────────────────────────────
+
+export const DesignArtifactSchema = z.object({
+  plan: DesignPlanSchema,
+  design: z.object({
+    html: z.string().min(1),
+    css: z.string().optional().default(''),
+    js: z.string().optional().default(''),
+  }).strict(),
+  summary: z.array(z.string().trim().max(200)).max(10).default([]),
+}).strict();
+export type DesignArtifact = z.infer<typeof DesignArtifactSchema>;
+
+/** Strict parse; throws with a precise reason so the correction turn can use it. */
+export function parseDesignArtifact(raw: unknown): DesignArtifact {
+  const parsed = DesignArtifactSchema.safeParse(raw);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    throw new Error(
+      `Invalid design response${first ? `: ${first.path.join('.')} — ${first.message}` : ''}`,
+    );
+  }
+  return parsed.data;
+}
+
+// ─── Intent routing ──────────────────────────────────────────────────────────
+// The user should not have to know which mode runs. This is a cheap, local
+// first opinion: design-heavy verbs and nouns route to design mode, precise
+// edit verbs stay structured, and anything ambiguous is resolved by the model
+// itself (see the generation prompt, which may also choose structured mode).
+
+const DESIGN_STRONG = /\b(design|redesign|revamp|rethink|restyle|recompose|create|generate|build|make|produce|compose)\b[^.!?]{0,40}\b(slide|deck|presentation|keynote|look|feel|style|layout|hero|title|cover|infographic|timeline|comparison|visual)\b/i;
+const DESIGN_NOUNS = /\b(premium|beautiful|gorgeous|stunning|elegant|modern|futuristic|cinematic|luxury|minimal|editorial|professional|high[- ]quality|beautiful looking|apple[- ]like|keynote[- ]like|visually|gradient|glassmorphism|aesthetic|look and feel)\b/i;
+const DESIGN_ARTIFACTS = /\b(infographic|timeline|visual(isation|ization)?|diagram|comparison|matrix|hero section|cover slide|title slide|section divider|data story|dashboard|process graphic|animated)\b/i;
+// "make it dark blue", "make this bigger": a property tweak, not a redesign.
+const STRUCTURED_EDIT = /\b(change|set|move|resize|recolour|recolor|rename|duplicate|delete|remove|reorder|align|swap|centre|center)\b|\bmake (it|this|that)\b|\bfont (size|colour|color)\b/i;
+// These words only ever mean "make a new visual", whatever they are applied
+// to, so they route to design mode on their own.
+const DESIGN_ONLY_VERB = /\b(redesign|revamp|restyle|recompose|rethink|beautify|elevate)\b/i;
+const PRECISE_TARGET = /\b(this|that|the (title|heading|text|box|shape|image|element|paragraph|list))\b/i;
+
+export interface DesignIntent {
+  /** 'design' = generate visual design, 'structured' = precise edits, 'auto' = ask the model. */
+  route: 'design' | 'structured' | 'auto';
+  reason: string;
+}
+
+/**
+ * Local first opinion on which mode fits. Deliberately conservative: a wrong
+ * 'structured' guess on a design request is recoverable (the user asks
+ * again), whereas forcing design mode onto a one-word colour change would be
+ * destructive and slow.
+ */
+export function detectDesignIntent(intent: string, hasSelection = false): DesignIntent {
+  const text = intent.trim();
+  if (text.length === 0) return { route: 'auto', reason: 'empty request' };
+
+  // A precise edit of an existing selection is structured even if it says
+  // "design" — the user is pointing at something specific.
+  if (hasSelection && PRECISE_TARGET.test(text) && STRUCTURED_EDIT.test(text)) {
+    return { route: 'structured', reason: 'precise edit of a selected element' };
+  }
+  // A one-line change with no design language is structured.
+  if (STRUCTURED_EDIT.test(text) && !DESIGN_NOUNS.test(text) && !DESIGN_ARTIFACTS.test(text)) {
+    return { route: 'structured', reason: 'precise edit verbs without design intent' };
+  }
+  if (DESIGN_ARTIFACTS.test(text) || DESIGN_NOUNS.test(text) || DESIGN_STRONG.test(text) || DESIGN_ONLY_VERB.test(text)) {
+    return { route: 'design', reason: 'design-heavy request' };
+  }
+  return { route: 'auto', reason: 'no clear signal — model decides' };
+}
+
+// ─── Sanitization: the security boundary ─────────────────────────────────────
+
+export interface PreparedDesign {
+  code: CustomCode;
+  /** Selector the design must fill; the canvas, not a card. */
+  scope: string;
+  notes: string[];
+}
+
+/**
+ * Run a generated design through the ONE canonical sanitizer. Design mode has
+ * no privileged path: the same allowlisted markup, the same block-scoped CSS
+ * and the same offline script policy that protect a hand-written custom block
+ * also protect generated work. Returns an error rather than a half-trusted
+ * artifact.
+ */
+export function prepareDesign(
+  design: { html: string; css?: string; js?: string },
+  scope: string,
+): { ok: true; value: PreparedDesign } | { ok: false; errors: string[] } {
+  assertNoDangerousMarkup({ code: { html: design.html, css: design.css ?? '', js: design.js ?? '' } }, 'design.code');
+  const result = sanitizeCustomCode(
+    { html: design.html, css: design.css ?? '', js: design.js ?? '' },
+    scope,
+  );
+  if (!result.ok) return { ok: false, errors: result.errors };
+  if (result.value.html.trim().length === 0) {
+    return { ok: false, errors: ['design produced no markup'] };
+  }
+  return { ok: true, value: { code: result.value, scope, notes: result.notes } };
+}
+
+// ─── Deterministic design inspection ─────────────────────────────────────────
+
+export interface DesignCheck {
+  ok: boolean;
+  problems: string[];
+}
+
+/**
+ * Static checks on generated HTML/CSS that are decidable without a browser.
+ * These run before the artifact is allowed anywhere near a document, and again
+ * after each refinement.
+ */
+export function inspectDesign(design: { html: string; css?: string; js?: string } | undefined | null): DesignCheck {
+  const problems: string[] = [];
+  // A reply that is not a design at all is a recoverable answer problem, not a
+  // crash: the refinement turn gets told, and the slide keeps what it had.
+  if (!design || typeof design.html !== 'string' || design.html.trim().length === 0) {
+    return { ok: false, problems: ['the reply contained no design markup'] };
+  }
+  const html = design.html ?? '';
+  const css = design.css ?? '';
+
+  // External resources: the deck must survive being opened offline.
+  if (/<(img|video|audio|source|iframe|embed|object)\b[^>]*\bsrc\s*=\s*["']https?:/i.test(html)) {
+    problems.push('references an external media URL — inline the artwork as CSS/SVG or use an R1 image asset');
+  }
+  if (/(?:src|href)\s*=\s*["']\/\//i.test(html)) {
+    problems.push('references a protocol-relative URL');
+  }
+  if (/@import\b/i.test(css)) problems.push('uses @import — the deck must not fetch external styles');
+  if (/url\(\s*["']?(?!data:)[^)]*\)/i.test(css)) {
+    problems.push('uses url() to an external resource');
+  }
+  if (/<(script|iframe|object|embed|form)\b/i.test(html)) {
+    problems.push('contains an executable or embedding element');
+  }
+  if (/\son[a-z]+\s*=/i.test(html)) problems.push('contains an inline event handler');
+
+  // Composition: a design that only paints a corner is not a slide. The root
+  // region may be any block element — designs naturally reach for <section> or
+  // <main> rather than a stack of <div>s.
+  const hasRootBlock = /<(div|section|main|article)\b[^>]*\bclass\s*=\s*["'][^"']*\b(slide|scene|canvas|root|deck|design|hero|frame)\b/i.test(html);
+  if (!hasRootBlock && !/(position|inset|flex|grid)\s*:/i.test(css)) {
+    problems.push('no full-bleed root region — the design must occupy the whole slide');
+  }
+  if (html.replace(/<[^>]+>/g, ' ').trim().length === 0) {
+    problems.push('has no visible content');
+  }
+
+  // Balance: unbalanced markup is a broken layout, not a style choice.
+  for (const tag of ['div', 'section', 'span', 'ul', 'li', 'p', 'h1', 'h2', 'h3']) {
+    const open = (html.match(new RegExp(`<${tag}\\b`, 'gi')) ?? []).length;
+    const close = (html.match(new RegExp(`</${tag}>`, 'gi')) ?? []).length;
+    if (open !== close) {
+      problems.push(`unbalanced <${tag}> markup (${open} open, ${close} close)`);
+    }
+  }
+  if (/{[^}]*$/.test(css.trim())) problems.push('CSS ends inside an unclosed block');
+
+  return { ok: problems.length === 0, problems };
+}
+
+// ─── Prompt construction ─────────────────────────────────────────────────────
+
+const CANVAS = `${SLIDE_WIDTH}x${SLIDE_HEIGHT}`;
+
+const DIRECTION_MENU = VISUAL_DIRECTIONS
+  .map((d) => `  - ${d.id}: ${d.label} — ${d.guidance}`)
+  .join('\n');
+
+const PLAN_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
+{"plan":{"purpose":"...","slidePurpose":"...","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
+
+const GENERATION_RULES = `DESIGN RULES — these decide the quality of the finished slide:
+
+1. You are designing a slide, not assembling widgets. Build a composed layout with real regions, type, and space. Do NOT emit a list of absolutely-positioned rectangles, and do NOT try to fake a design out of text + box + line primitives.
+2. The canvas is exactly ${CANVAS}. Compose for that viewport: the design fills the slide edge to edge. Use CSS positioning, flexbox or grid; the whole design is contained by the slide, so \`position:fixed\` is never right and \`100vw/100vh\` are wrong (use % or the slide's px dimensions).
+3. Use the whole canvas deliberately. Do not leave a large empty region unless the whitespace is doing real work for hierarchy.
+4. Establish a real type scale. One dominant size, one supporting size, one small label size. Tighten line-height on large type, open it on body copy.
+5. Choose a small, deliberate palette (2-5 colours) and give each colour a job. Do not use colour decorationally at random.
+6. Use real visual depth: layered gradients, soft shadows, borders, glass/backdrop effects, subtle decorative shapes, and inline SVG where it earns its place. Decoration must support the composition, never fight the text.
+7. Write semantic HTML: \`<section>\`, \`<header>\`, \`<h1>\`, \`<p>\`, \`<ul>\`, \`<figure>\` — not a wall of \`<div>\`. Class names describe meaning (\`.hero-title\`), not appearance (\`.big-red\`).
+8. Write real CSS: custom properties for the palette, a spacing scale, no repetition of near-identical blocks. Prefer one coherent system over ad-hoc rules.
+9. Content must be the real content of the slide, written out. No "Lorem ipsum", no placeholder text, no "Title goes here".
+10. Security and portability, both hard requirements:
+   - no <script>, no iframe, no object/embed/form, no inline event handlers (onclick=…);
+   - no external images, fonts, stylesheets or scripts — no URL may be fetched. Draw imagery with CSS and inline SVG instead, or leave the space elegantly empty;
+   - \`js\` is normally empty. If interaction is genuinely requested, it may use only DOM inside the design plus the tiny \`r1cc\` helper (slideIndex/total/goTo/next/prev/ready), and it still cannot touch storage, the network, or the host page.
+11. Be decisive. A strong, committed composition beats a safe, generic one. This slide should look designed by someone who knows what good looks like.`;
+
+/** System prompt for a design-generation turn. */
+export function buildDesignSystemPrompt(): string {
+  return `You are the R1 Design Agent: a senior presentation and visual designer who designs single slides and whole decks by writing the slide's own HTML and CSS.
+
+The R1 Presentation Studio renders your HTML as the slide itself — not inside a frame, not as a card on a slide. What you write IS the slide, at ${CANVAS}, presented to an audience. Design accordingly.
+
+VISUAL DIRECTIONS (choose ONE per slide; the user's words should decide which):
+${DIRECTION_MENU}
+
+${GENERATION_RULES}
+
+${PLAN_CONTRACT}
+
+Plan first, then write the code: the "plan" object is your design brief, and the HTML/CSS must visibly obey it.`;
+}
+
+/** User prompt for a design-generation turn. */
+export function buildDesignUserPrompt(args: {
+  intent: string;
+  /** The brief produced by the planning stage, when one exists. */
+  brief?: string;
+  /** Existing design being replaced, summarised. */
+  previous?: string;
+  /** Deterministic findings from a previous attempt. */
+  problems?: string[];
+  slideIndex?: number;
+  totalSlides?: number;
+}): string {
+  const parts: string[] = [];
+  parts.push(`DESIGN REQUEST: ${args.intent.slice(0, 2000)}`);
+  if (args.slideIndex) {
+    parts.push(`This is slide ${args.slideIndex}${args.totalSlides ? ` of ${args.totalSlides}` : ''}.`);
+  }
+  if (args.brief) parts.push(`DESIGN BRIEF (from the planning stage — design to this brief):\n${args.brief}`);
+  if (args.previous) {
+    parts.push(`You are REPLACING an existing design on this slide. The new design must fully replace it: do not keep, restyle or layer on top of the old one, and do not leave any of the previous composition visible.\nPrevious design: ${args.previous.slice(0, 600)}`);
+  }
+  if (args.problems && args.problems.length > 0) {
+    parts.push(`A previous attempt was generated and REJECTED by inspection. Fix exactly these problems and keep everything that was already good:\n${args.problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
+  parts.push(`Write the design brief and the HTML/CSS now. Reply with the JSON object only.`);
+  return parts.join('\n\n');
+}
+
+/** Render a brief as the compact instruction the planning stage produces. */
+export function renderDesignBrief(plan: DesignPlan): string {
+  const direction = VISUAL_DIRECTIONS.find((d) => d.id === plan.visualDirection);
+  return [
+    `PURPOSE: ${plan.purpose}`,
+    `THIS SLIDE: ${plan.slidePurpose}`,
+    `VISUAL DIRECTION: ${plan.visualDirection} (${direction?.label ?? plan.visualDirection}) — ${direction?.guidance ?? ''}`,
+    `PALETTE: ${plan.palette.join(', ')}`,
+    `TYPE SCALE: ${plan.typeScale}`,
+    `LAYOUT (in reading order): ${plan.layoutStructure.join(' → ')}`,
+    `HIERARCHY: ${plan.hierarchy}`,
+    `SPACING: ${plan.spacingSystem}`,
+    `BACKGROUND: ${plan.backgroundTreatment}`,
+    `ALIGNMENT: ${plan.alignmentSystem}`,
+    `DOMINANT VISUAL: ${plan.dominantVisual}`,
+    `DENSITY: ${plan.informationDensity}`,
+    `COMPOSITION: ${plan.compositionStrategy}`,
+  ].join('\n');
+}
+
+/**
+ * Planning stage. Produces the brief the generator then designs to, so the
+ * composition is decided before any markup is written.
+ *
+ * `run` is the caller's model turn (the same broker + correction-retry path
+ * the rest of the agent uses), so planning has no privileged transport.
+ */
+export async function planDesign(
+  intent: string,
+  run: (args: { systemPrompt: string; userPrompt: string }) => Promise<unknown>,
+  slideIndex?: number,
+  totalSlides?: number,
+): Promise<DesignPlan> {
+  const raw = await run({
+    systemPrompt: `You are the planning stage of a presentation design agent. Produce a concrete design brief — no HTML, no CSS. Be specific and decisive: vague briefs produce generic slides. Reply with ONLY this JSON object:
+${PLAN_CONTRACT}`,
+    userPrompt: `REQUEST: ${intent.slice(0, 2000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}
+
+Decide the design brief now.`,
+  });
+  // A brief is guidance, not authority: if the plan cannot be read, the
+  // generator still runs with the raw intent rather than failing the request.
+  const plan = DesignPlanSchema.safeParse((raw as { plan?: unknown })?.plan ?? raw);
+  if (!plan.success) throw new Error('design planning did not return a usable brief');
+  return plan.data;
+}

@@ -8,22 +8,42 @@ import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
-import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildAgentUserPrompt } from '@/lib/presentations/agent/prompts';
+import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildAgentUserPrompt, buildRefinementUserPrompt } from '@/lib/presentations/agent/prompts';
 import { runAgentTurn, AgentError } from '@/lib/presentations/agent/model';
 import { runPipeline } from '@/lib/presentations/agent/pipeline';
 import type { PipelineSuccess } from '@/lib/presentations/agent/pipeline';
 import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agent/ops-schema';
+import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
+import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
+import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 
+/** What the quality loop did, surfaced to the client so the result is legible. */
+interface QualityReport {
+  inspected: number;
+  passes: number;
+  resolved: number;
+  remaining: number;
+  notes: string[];
+}
 export const runtime = 'nodejs';
+
+const TalkTurnSchema = z.object({
+  role: z.enum(['user', 'agent']),
+  text: z.string().trim().min(1).max(2000),
+}).strict();
 
 const RequestSchema = z.object({
   presentationId: z.string().trim().min(1).max(80),
-  action: z.enum(['plan', 'apply']),
+  action: z.enum(['discuss', 'plan', 'design', 'apply']),
   intent: z.string().trim().min(1).max(2000).optional(),
   slideId: z.string().trim().min(1).max(80).optional(),
   selection: z.object({ elementIds: z.array(z.string().trim().min(1).max(80)).max(50).optional() }).optional(),
   operations: z.array(z.unknown()).max(120).optional(),
   label: z.string().trim().max(120).optional(),
+  /** Prior turns, so a discussion answer can build on what was already said. */
+  history: z.array(TalkTurnSchema).max(12).optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -40,6 +60,15 @@ function acquireLock(id: string): boolean {
 
 function releaseLock(id: string): void {
   LOCKS.delete(id);
+}
+
+/**
+ * A stale-revision source write is a conflict (409), not a validation failure
+ * (422): nothing was written, the writer just needs to re-read the slide and
+ * retry. The client surfaces this as "changed underneath you", not as an error.
+ */
+function conflictStatus(errors: { message?: string }[]): 422 | 409 {
+  return errors.some((e) => (e?.message ?? '').includes('SOURCE_VERSION_CONFLICT')) ? 409 : 422;
 }
 
 async function loadOwned(supabase: ReturnType<typeof createServerSupabaseClient>, id: string, userId: string) {
@@ -94,7 +123,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
   }
-  const { presentationId, action, intent, slideId, selection, operations, label } = parsed.data;
+  const { presentationId, action, intent, slideId, selection, operations, label, history } = parsed.data;
 
   if (!acquireLock(presentationId)) {
     return NextResponse.json(
@@ -117,37 +146,158 @@ export async function POST(req: NextRequest) {
     const defaultSlideId = slideId ?? doc.slides[0]?.id ?? '';
     const elementIds = selection?.elementIds ?? [];
 
-    if (action === 'plan') {
+    // ── discuss: the agent talks. No operations, no persistence, no history.
+    // Execution always goes back through `plan`, so nothing can mutate here.
+    if (action === 'discuss') {
+      if (!intent) {
+        return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Say what you would like to change.' }] }, { status: 400 });
+      }
+      const ctx = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
+      try {
+        const { response } = await runAgentTurn(
+          buildDiscussionSystemPrompt(buildAgentSystemPrompt()),
+          buildDiscussionUserPrompt(intent, ctx, history ?? []),
+          undefined,
+          undefined,
+          2000,
+          { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.' },
+        );
+        // Re-parse at the boundary: the discussion envelope is what reaches the
+        // client, so it is validated here even if a transport skipped it.
+        return NextResponse.json({ status: 'discuss' as const, ...parseAgentDiscussion(response) });
+      } catch (e) {
+        if (e instanceof AgentError) {
+          const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : 502;
+          return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
+        }
+        if (e instanceof Error && /Invalid agent discussion/.test(e.message)) {
+          return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status: 502 });
+        }
+        throw e;
+      }
+    }
+
+    if (action === 'plan' || action === 'design') {
       if (!intent) {
         return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Describe what you want the agent to do.' }] }, { status: 400 });
       }
-      const ctx = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
+
+      // ── mode routing (M11) ──────────────────────────────────────────────
+      // The user never chooses a mode. A design-heavy request ("make a premium
+      // dark title slide", "build a sophisticated timeline") is generated as
+      // real HTML/CSS; a precise edit stays on the structured operation path.
+      // `action:'design'` forces design mode without adding any UI.
+      const ctx0 = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
+      const routing = action === 'design'
+        ? { route: 'design' as const, reason: 'design mode requested explicitly' }
+        : detectDesignIntent(intent, elementIds.length > 0);
+
+      if (routing.route === 'design') {
+        return generateDesign({
+          supabase, presentationId, userId: auth.user.id, doc, intent,
+          slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120),
+        });
+      }
+
+      // ── prompt enhancement layer ────────────────────────────────────────
+      // Every request is first turned into an execution specification. It can
+      // only improve the request, never replace it (the original intent is kept
+      // verbatim in the spec), and it degrades to a deterministic spec when the
+      // enhancement model is unavailable, so it is never a point of failure.
+      const enhanced = await enhancePrompt(intent, { doc });
+      const ctx = ctx0;
+
+      // Token budget scales with requested slide count (generation needs room
+      // for complete JSON; truncation otherwise fails extraction).
+      const slideAsk = intent.match(/(\d+)\s*-?\s*slides?/i);
+      const requested = slideAsk ? Math.max(1, Math.min(20, parseInt(slideAsk[1], 10))) : 0;
+      const budget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
+
       let modelOps;
       let modelDestructive = false;
       try {
-        // Token budget scales with requested slide count (generation needs
-        // room for complete JSON; truncation otherwise fails extraction).
-        const slideAsk = intent.match(/(\d+)\s*-?\s*slides?/i);
-        const requested = slideAsk ? Math.max(1, Math.min(20, parseInt(slideAsk[1], 10))) : 0;
-        const budget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
-        const { response } = await runAgentTurn(buildAgentSystemPrompt(), buildAgentUserPrompt(intent, ctx), undefined, AGENT_FIELD_GUIDE, budget);
+        const { response } = await runAgentTurn(
+          buildAgentSystemPrompt(),
+          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec)),
+          undefined,
+          AGENT_FIELD_GUIDE,
+          budget,
+        );
         modelOps = response.operations;
         modelDestructive = response.destructive;
       } catch (e) {
         if (e instanceof AgentError) {
-          const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : 502;
+          const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : e.code === 'bad_response' ? 422 : 502;
           return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
         }
         throw e;
       }
       const result = runPipeline(doc, modelOps, defaultSlideId, modelDestructive);
       if (!result.ok) {
-        return NextResponse.json({ status: 'error', errors: result.errors }, { status: 422 });
+        return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
       }
-      if (result.needsPreview) {
-        return NextResponse.json({ status: 'preview' as const, operations: modelOps, summary: result.summary });
+
+      // ── quality loop ────────────────────────────────────────────────────
+      // INSPECT is deterministic (no model call). REFINE is bounded, and a
+      // refinement is adopted only when it applies cleanly AND leaves the deck
+      // no worse, so the first valid build can never be replaced by a worse or
+      // broken one. A refinement is a second transaction against the built
+      // document; its operations travel back to the client with the preview so
+      // 'apply' re-validates the whole batch exactly as before.
+      const inspection = inspectPresentation(result.document);
+      let finalOps = modelOps;
+      let finalResult = result;
+      let quality: QualityReport = { inspected: inspection.weaknesses.length, passes: 0, resolved: 0, remaining: inspection.weaknesses.length, notes: [] };
+
+      if (inspection.weaknesses.length > 0 && process.env.NODE_ENV !== 'test') {
+        // Element ids are derived from the op's own ref (see stableElementId),
+        // so a refinement written against the built document resolves when the
+        // whole batch is replayed from the original document.
+        const refineOps: AgentOp[] = [];
+        const loop = await runRefineLoop(result.document, (ops) => {
+          const refined = runPipeline(result.document, ops, defaultSlideId, false);
+          if (!refined.ok) return null;
+          refineOps.push(...ops);
+          return refined.document;
+        }, {
+          maxPasses: 2,
+          refiner: async ({ report, weaknesses }) => {
+            const { response } = await runAgentTurn(
+              buildAgentSystemPrompt(),
+              buildRefinementUserPrompt(report, weaknesses.slice(0, 12)),
+              undefined,
+              AGENT_FIELD_GUIDE,
+              4000,
+            );
+            return response.operations;
+          },
+        });
+        quality = {
+          inspected: inspection.weaknesses.length,
+          passes: loop.passes,
+          resolved: loop.resolved,
+          remaining: loop.remaining,
+          notes: loop.notes,
+        };
+        if (loop.passes > 0 && refineOps.length > 0) {
+          // Replay the whole transaction (build + refinements) from the original
+          // document so the committed document and the operations the client
+          // will re-validate stay in lockstep.
+          const combined = [...modelOps, ...refineOps];
+          const replay = runPipeline(doc, combined, defaultSlideId, modelDestructive);
+          if (replay.ok) {
+            finalOps = combined;
+            finalResult = replay;
+          }
+        }
       }
-      return commitResult(supabase, presentationId, auth.user.id, result, label ?? intent.slice(0, 120));
+
+      if (finalResult.needsPreview) {
+        return NextResponse.json(
+          { status: 'preview' as const, operations: finalOps, summary: finalResult.summary, quality, enhanced: enhanced.enhanced },
+        );
+      }
+      return commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), { quality, enhanced: enhanced.enhanced });
     }
 
     // action === 'apply': client sends back preview ops; NEVER trust them —
@@ -176,7 +326,7 @@ export async function POST(req: NextRequest) {
     }
     const result = runPipeline(doc, clean, defaultSlideId, false);
     if (!result.ok) {
-      return NextResponse.json({ status: 'error', errors: result.errors }, { status: 422 });
+      return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
     }
     return commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit');
   } finally {
@@ -184,12 +334,134 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/**
+ * Design generation mode (M11).
+ *
+ * PLAN → GENERATE → INSPECT → (REFINE) → COMMIT
+ *
+ * The whole path is bounded and fail-safe: one planning call, one generation
+ * call per attempt, at most MAX_DESIGN_REFINE extra attempts, and every
+ * artifact is sanitized + inspected before it can touch the document. A failed
+ * attempt never destroys the previous design — the deck simply keeps what it
+ * had, which is also the "first valid design is preserved" rule.
+ */
+const MAX_DESIGN_REFINE = 2;
+const MAX_DESIGN_ATTEMPTS = 1 + MAX_DESIGN_REFINE;
+
+async function generateDesign(args: {
+  supabase: ReturnType<typeof createServerSupabaseClient>;
+  presentationId: string;
+  userId: string;
+  doc: Presentation;
+  intent: string;
+  slideId: string;
+  ctx: ReturnType<typeof buildAgentContext>;
+  label: string;
+}) {
+  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label } = args;
+  const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
+  const previous = doc.slides.find((s) => s.id === slideId)?.elements.find((e) => e.metadata?.r1Design === true);
+
+  let brief = '';
+  try {
+    // Same broker, same correction retry — planning adds no new transport.
+    const plan = await planDesign(
+      intent,
+      async ({ systemPrompt, userPrompt }) => {
+        const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 1600, {
+          parse: (raw) => (raw as { plan?: unknown })?.plan ?? raw,
+        });
+        return response;
+      },
+      slideIndex,
+      doc.slides.length,
+    );
+    brief = renderDesignBrief(plan);
+  } catch {
+    // Planning is guidance: if it fails, the generator still designs from the
+    // request itself rather than the request failing.
+    brief = '';
+  }
+
+  let problems: string[] = [];
+  let previousDesign = previous ? `html ${String(previous.code?.html ?? '').slice(0, 400)}` : '';
+  let lastError = 'The design could not be generated.';
+
+  for (let attempt = 0; attempt < MAX_DESIGN_ATTEMPTS; attempt += 1) {
+    let artifact;
+    try {
+      const { response } = await runAgentTurn(
+        buildDesignSystemPrompt(),
+        buildDesignUserPrompt({
+          intent,
+          brief,
+          previous: attempt > 0 ? '' : previousDesign,
+          problems,
+          slideIndex: slideIndex || undefined,
+          totalSlides: doc.slides.length,
+        }),
+        undefined,
+        undefined,
+        16000,
+        {
+          parse: parseDesignArtifact,
+          retryHint: `DESIGN MODE: reply with {"plan":{...},"design":{"html","css","js"},"summary":[...]}. The design must fill the ${1280}x${720} slide and use no external resources.`,
+        },
+      );
+      artifact = response;
+    } catch (e) {
+      lastError = e instanceof AgentError ? e.message : String(e).slice(0, 200);
+      // A malformed reply is worth one more try with the reason attached; a
+      // safety block or a missing key is not.
+      if (e instanceof AgentError && (e.code === 'safety' || e.code === 'no_key')) break;
+      problems = [`The previous reply was unusable: ${lastError}`];
+      continue;
+    }
+
+    const check = inspectDesign(artifact.design);
+    if (!check.ok) {
+      problems = check.problems;
+      lastError = `Design inspection: ${check.problems[0]}`;
+      continue;
+    }
+
+    const ops: AgentOp[] = [
+      {
+        op: 'set_slide_design',
+        slideId,
+        design: artifact.design,
+        ...(artifact.plan.palette[0] ? { backgroundFill: artifact.plan.palette[0] } : {}),
+      },
+    ];
+    const result = runPipeline(doc, ops, slideId, true);
+    if (!result.ok) {
+      problems = [`The design could not be applied: ${result.errors[0]?.message ?? 'unknown'}`];
+      lastError = problems[0];
+      continue;
+    }
+    return commitResult(supabase, presentationId, userId, result, label, {
+      mode: 'design',
+      designSummary: artifact.summary,
+      designPlan: artifact.plan,
+      attempts: attempt + 1,
+    });
+  }
+
+  return NextResponse.json(
+    {
+      status: 'error' as const,
+      errors: [{ index: -1, op: 'set_slide_design', message: `${lastError} Your existing slide was left unchanged.` }],
+    },
+    { status: 422 },
+  );
+}
 async function commitResult(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   presentationId: string,
   userId: string,
   result: PipelineSuccess,
   label: string,
+  extra?: Record<string, unknown>,
 ) {
   // Final whole-document gate before persistence.
   const check = validatePresentation(result.document);
@@ -200,5 +472,5 @@ async function commitResult(
     );
   }
   const { version } = await saveDocument(supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200));
-  return NextResponse.json({ status: 'applied' as const, document: result.document, summary: result.summary, version });
+  return NextResponse.json({ status: 'applied' as const, document: result.document, summary: result.summary, version, ...(extra ?? {}) });
 }

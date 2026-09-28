@@ -6,6 +6,7 @@
 
 import type { Presentation, PresentationElement, Slide, TextContent } from './schema';
 import { buildPlan } from './build';
+import { customCodeScope, slideSourceScope } from './custom-code';
 import { entranceCss } from './motion';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
 
@@ -175,6 +176,19 @@ export function renderElement(el: PresentationElement): string {
         'div',
       );
     }
+    case 'html': {
+      // M10: authored markup renders in place (no frame, no flattening) with
+      // its CSS scoped to the block. Scripts are emitted by the standalone
+      // exporter, which owns the runtime the deck is presented in.
+      const scope = customCodeScope(el.id);
+      const code = el.code ?? { html: '', css: '', js: '' };
+      return positioned(
+        el,
+        `<style>${code.css}</style><div class="${scope}" data-r1cc>${code.html}</div>`,
+        'div',
+        'overflow:hidden;',
+      );
+    }
     default:
       // Shapes + divider + polygon → div (no fake semantics).
       return positioned(el, `<div class="r1-shape r1-${escapeHtml(el.kind)}"></div>`, 'div');
@@ -272,6 +286,15 @@ export function renderSlide(slide: Slide, index: number): string {
       ? ` data-build="${escapeHtml(JSON.stringify(plan.order))}" data-build-steps="${plan.total}"`
       : '';
   const parts: string[] = [];
+  // Phase 2: the slide-level scene renders first, beneath native elements —
+  // the same composition order as the canvas and present mode.
+  if (slide.source && (slide.source.html.trim() || slide.source.js.trim())) {
+    const scope = slideSourceScope(slide.id);
+    parts.push(
+      `<div data-r1-slide-source="${escapeHtml(slide.id)}"><style>${slide.source.css}</style>` +
+      `<div class="${escapeHtml(scope)}" data-r1-slide-root>${slide.source.html}</div></div>`,
+    );
+  }
   for (const el of sorted) {
     if (grouped.has(el.id)) continue; // rendered inside its group below
     parts.push(renderElement(el));

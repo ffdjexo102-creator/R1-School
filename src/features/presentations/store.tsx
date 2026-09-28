@@ -1,7 +1,11 @@
 // ─── R1 Presentation Studio: normalized editor store (M1) ────────────────────
+// One document model, one history, one selection. The AI agent, the canvas, the
+// filmstrip and the properties panel all read from here — there is no second
+// slide model anywhere in the editor.
+
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useReducer } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { Command } from '@/lib/presentations/commands';
 import { canRedo, canUndo, createHistory, pushHistory, redo, undo } from '@/lib/presentations/commands';
 import type { HistoryState } from '@/lib/presentations/commands';
@@ -20,6 +24,8 @@ interface EditorState {
   selection: EditorSelection;
   clipboard: { slideId: string; elements: unknown[] } | null;
   guidesVisible: boolean;
+  /** Slide the agent just changed — the filmstrip marks it, transiently. */
+  flashSlideId: string | null;
 }
 
 type Action =
@@ -29,7 +35,9 @@ type Action =
   | { type: 'select'; selection: EditorSelection }
   | { type: 'set_clipboard'; clipboard: EditorState['clipboard'] }
   | { type: 'load'; doc: Presentation }
-  | { type: 'commit_external'; doc: Presentation; label: string };
+  | { type: 'commit_external'; doc: Presentation; label: string }
+  | { type: 'flash_slide'; slideId: string | null }
+  | { type: 'set_guides'; visible: boolean };
 
 function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
@@ -75,6 +83,10 @@ function reducer(state: EditorState, action: Action): EditorState {
       }
       return { ...state, history: pushHistory(state.history, next, action.label) };
     }
+    case 'flash_slide':
+      return state.flashSlideId === action.slideId ? state : { ...state, flashSlideId: action.slideId };
+    case 'set_guides':
+      return state.guidesVisible === action.visible ? state : { ...state, guidesVisible: action.visible };
     default:
       return state;
   }
@@ -93,9 +105,16 @@ interface StoreApi {
   setClipboard: (c: EditorState['clipboard']) => void;
   load: (doc: Presentation) => void;
   commitExternal: (doc: Presentation, label: string) => void;
+  guidesVisible: boolean;
+  setGuidesVisible: (v: boolean) => void;
+  flashSlideId: string | null;
+  /** Mark a slide as freshly changed (agent work). Clears itself. */
+  flashSlide: (slideId: string | null) => void;
 }
 
 const Ctx = createContext<StoreApi | null>(null);
+
+const FLASH_MS = 2600;
 
 export function PresentationStoreProvider({ initial, children }: { initial: Presentation; children: React.ReactNode }) {
   const [state, send] = useReducer(reducer, undefined, () => ({
@@ -103,6 +122,7 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
     selection: { slideId: initial.slides[0]?.id ?? null, elementIds: [] },
     clipboard: null,
     guidesVisible: true,
+    flashSlideId: null as string | null,
   }));
   const dispatch = useCallback((cmd: Command) => send({ type: 'dispatch', cmd }), []);
   const doUndo = useCallback(() => send({ type: 'undo' }), []);
@@ -111,6 +131,21 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
   const setClipboard = useCallback((clipboard: EditorState['clipboard']) => send({ type: 'set_clipboard', clipboard }), []);
   const load = useCallback((doc: Presentation) => send({ type: 'load', doc }), []);
   const commitExternal = useCallback((doc: Presentation, label: string) => send({ type: 'commit_external', doc, label }), []);
+  const setGuidesVisible = useCallback((visible: boolean) => send({ type: 'set_guides', visible }), []);
+  const flashSlide = useCallback((slideId: string | null) => send({ type: 'flash_slide', slideId }), []);
+
+  // The flash is a visual acknowledgement, not state: it expires on its own so
+  // a stale highlight can never be left behind in the filmstrip.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!state.flashSlideId) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => send({ type: 'flash_slide', slideId: null }), FLASH_MS);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [state.flashSlideId]);
+
   const api = useMemo<StoreApi>(
     () => ({
       doc: state.history.present,
@@ -119,8 +154,12 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
       dispatch, undo: doUndo, redo: doRedo,
       canUndo: canUndo(state.history), canRedo: canRedo(state.history),
       select, setClipboard, load, commitExternal,
+      guidesVisible: state.guidesVisible,
+      setGuidesVisible,
+      flashSlideId: state.flashSlideId,
+      flashSlide,
     }),
-    [state, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal],
+    [state, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal, setGuidesVisible, flashSlide],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

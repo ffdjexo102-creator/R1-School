@@ -36,17 +36,43 @@ describe('document format versioning', () => {
     expect(() => readSchemaVersion('doc')).toThrow(/not a document/);
   });
 
-  it('migrates v1 documents to v2 with build steps defaulted to auto', () => {
+  it('migrates v1 documents to v3 with build steps defaulted to auto and no source', () => {
     const raw = v1Deck();
     raw.schemaVersion = 1;
     const migrated = migratePresentation(raw);
-    expect(PRESENTATION_SCHEMA_VERSION).toBe(2);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(PRESENTATION_SCHEMA_VERSION).toBe(3);
+    expect(migrated.schemaVersion).toBe(3);
     expect(migrated.slides[0].buildMode).toBe('auto');
+    // Legacy slides stay sourceless: they render native-only, exactly as before.
+    expect(migrated.slides[0].source).toBeUndefined();
+    expect(migrated.slides[0].narrative).toBeUndefined();
     expect(validatePresentation(migrated).valid).toBe(true);
     // Content and ids survive the bump untouched.
     expect(migrated.slides[0].id).toBe((raw as { slides: Array<{ id: string }> }).slides[0].id);
     expect(migrated.slides[0].elements).toHaveLength(1);
+  });
+
+  it('migrates v2 documents to v3 losslessly', () => {
+    const raw = v1Deck();
+    raw.schemaVersion = 2;
+    const migrated = migratePresentation(raw);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.slides[0].source).toBeUndefined();
+    expect(validatePresentation(migrated).valid).toBe(true);
+  });
+
+  it('keeps slide source through the migration path', () => {
+    const doc = createPresentation('Sourced deck');
+    const withSlide = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'One' } });
+    const sourced = applyCommand(withSlide, {
+      type: 'set_slide_source', label: 's',
+      payload: { slideId: withSlide.slides[0].id, source: { html: '<h1 data-r1-id="title-main">Hi</h1>', css: '', js: '' } },
+    });
+    const raw = JSON.parse(JSON.stringify(sourced)) as Record<string, unknown>;
+    const migrated = migratePresentation(raw);
+    expect(migrated.slides[0].source?.html).toContain('title-main');
+    expect(migrated.slides[0].source?.sourceVersion).toBe(1);
+    expect(validatePresentation(migrated).valid).toBe(true);
   });
 
   it('keeps an explicit build mode on current-format documents', () => {
@@ -130,7 +156,7 @@ describe('document format versioning', () => {
     for (let v = OLDEST_SUPPORTED_SCHEMA_VERSION; v < PRESENTATION_SCHEMA_VERSION; v += 1) {
       expect(typeof SCHEMA_MIGRATIONS[v]).toBe('function');
     }
-    expect(PRESENTATION_SCHEMA_VERSION).toBe(2);
+    expect(PRESENTATION_SCHEMA_VERSION).toBe(3);
   });
 
   it('produces a document that the normal parse path accepts', () => {

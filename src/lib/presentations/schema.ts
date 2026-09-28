@@ -11,8 +11,9 @@
 // (forward-compatible).
 
 import { z } from 'zod';
+import { CUSTOM_CODE_LIMITS, SLIDE_SOURCE_LIMITS } from './custom-code';
 
-export const PRESENTATION_SCHEMA_VERSION = 2;
+export const PRESENTATION_SCHEMA_VERSION = 3;
 
 export const SLIDE_WIDTH = 1280;
 export const SLIDE_HEIGHT = 720;
@@ -192,6 +193,8 @@ export const COMPONENT_KINDS = [
   'diagram-node',
   'diagram-connector',
   'flowchart',
+  // extension: authored HTML/CSS/JS for anything the registry does not cover
+  'html',
 ] as const;
 export type ComponentKind = (typeof COMPONENT_KINDS)[number];
 
@@ -320,6 +323,13 @@ export type ImageCrop = z.infer<typeof ImageCropSchema>;
 
 // ─── Element ─────────────────────────────────────────────────────────────────
 
+export const CustomCodeSchema = z.object({
+  html: z.string().max(CUSTOM_CODE_LIMITS.html).optional().default(''),
+  css: z.string().max(CUSTOM_CODE_LIMITS.css).optional().default(''),
+  js: z.string().max(CUSTOM_CODE_LIMITS.js).optional().default(''),
+}).strict();
+export type CustomCodePayload = z.infer<typeof CustomCodeSchema>;
+
 export const ElementSchema = z.object({
   id: stableId,
   kind: z.enum(COMPONENT_KINDS),
@@ -347,6 +357,7 @@ export const ElementSchema = z.object({
   chartData: ChartDataSchema.optional(),
   timelineData: TimelineDataSchema.optional(),
   diagramData: DiagramDataSchema.optional(),
+  code: CustomCodeSchema.optional(),
   metadata: z.record(z.unknown()).optional().default({}),
 });
 export type PresentationElement = z.infer<typeof ElementSchema>;
@@ -395,10 +406,44 @@ export const SlideBackgroundSchema = z
   .optional()
   .default({ fill: '#ffffff' });
 
+// ─── Slide-level canonical source (Phase 2: the slide itself is HTML-first) ─
+// A slide MAY carry its own HTML/CSS/JS scene. When present, the visual
+// canvas, HTML Mode, present mode and export all consume this source; native
+// structured elements keep rendering above it (compatibility layer). Absent
+// source means a legacy native-only slide — old documents parse unchanged.
+export const SlideSourceSchema = z
+  .object({
+    html: z.string().max(100_000).optional().default(''),
+    css: z.string().max(60_000).optional().default(''),
+    js: z.string().max(30_000).optional().default(''),
+    /** Increments on every successful source commit; AI edits check it. */
+    sourceVersion: z.number().int().min(1).optional().default(1),
+  })
+  .optional();
+
+/** Agent-facing payload: same bounds as storage, strict, no version inside. */
+export const SlideSourcePayloadSchema = z.object({
+  html: z.string().max(SLIDE_SOURCE_LIMITS.html).optional().default(''),
+  css: z.string().max(SLIDE_SOURCE_LIMITS.css).optional().default(''),
+  js: z.string().max(SLIDE_SOURCE_LIMITS.js).optional().default(''),
+}).strict();
+
+export const SlideNarrativeSchema = z
+  .object({
+    purpose: z.string().trim().max(500).optional(),
+    keyMessage: z.string().trim().max(500).optional(),
+    role: z.string().trim().max(120).optional(),
+    visualFocus: z.string().trim().max(300).optional(),
+    transitionIntent: z.string().trim().max(300).optional(),
+  })
+  .optional();
+
 export const SlideSchema = z.object({
   id: stableId,
   name: z.string().trim().max(200).optional().default(''),
   background: SlideBackgroundSchema,
+  source: SlideSourceSchema,
+  narrative: SlideNarrativeSchema,
   transition: z.enum(['none', 'fade', 'slide']).optional().default('fade'),
   transitionDuration: z.number().finite().min(0).max(10).optional(),
   transitionEasing: z.enum(EASINGS).optional(),
@@ -433,6 +478,17 @@ export type PresentationTheme = z.infer<typeof ThemeSchema>;
 
 // ─── Presentation ────────────────────────────────────────────────────────────
 
+export const DeckStorySchema = z
+  .object({
+    topic: z.string().trim().max(300).optional(),
+    audience: z.string().trim().max(300).optional(),
+    goal: z.string().trim().max(500).optional(),
+    tone: z.string().trim().max(120).optional(),
+    narrativeArc: z.string().trim().max(500).optional(),
+    visualLanguage: z.string().trim().max(500).optional(),
+  })
+  .optional();
+
 export const PresentationSchema = z.object({
   schemaVersion: z.number().int().min(1).optional().default(PRESENTATION_SCHEMA_VERSION),
   id: stableId,
@@ -447,6 +503,7 @@ export const PresentationSchema = z.object({
     .optional()
     .default({}),
   theme: ThemeSchema,
+  story: DeckStorySchema,
   settings: z
     .object({
       size: z
@@ -478,16 +535,28 @@ const FORBIDDEN_KEY_RE =
 const MARKUP_SNIPPET_RE =
   /<\s*(svg|html|body|div|span|canvas|script|style|iframe|path|polygon|circle|rect|foreignObject)\b/i;
 
-function containsForbiddenKeys(value: unknown, path = '$'): string | null {
+function containsForbiddenKeys(value: unknown, path = '$', inCustomCode = false): string | null {
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i += 1) {
-      const hit = containsForbiddenKeys(value[i], `${path}[${i}]`);
+      const hit = containsForbiddenKeys(value[i], `${path}[${i}]`, inCustomCode);
       if (hit) return hit;
     }
     return null;
   }
   if (value !== null && typeof value === 'object') {
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      // M10: the ONE sanctioned home for authored markup. A custom block is
+      // allowlisted + block-scoped by custom-code.ts before it is stored, and
+      // the element schema bounds its size — so the blanket markup ban does
+      // not apply inside it, and only inside it.
+      // Phase 2: `source` is the second sanctioned home — slide-level HTML is
+      // allowlisted + slide-scoped by the same module before it is stored.
+      if ((k === 'code' || k === 'source') && !inCustomCode) {
+        const hit = containsForbiddenKeys(v, `${path}.${k}`, true);
+        if (hit) return hit;
+        continue;
+      }
+      if (inCustomCode) continue;
       if (FORBIDDEN_KEY_RE.test(k)) return `${path}.${k}`;
       if (MARKUP_SNIPPET_RE.test(k)) return `${path}.${k}`;
       const hit = containsForbiddenKeys(v, `${path}.${k}`);
@@ -497,11 +566,15 @@ function containsForbiddenKeys(value: unknown, path = '$'): string | null {
   return null;
 }
 
-function containsMarkupSnippet(value: unknown): boolean {
+function containsMarkupSnippet(value: unknown, inCustomCode = false): boolean {
+  if (inCustomCode) return false;
   if (typeof value === 'string') return MARKUP_SNIPPET_RE.test(value);
-  if (Array.isArray(value)) return value.some(containsMarkupSnippet);
+  if (Array.isArray(value)) return value.some((v) => containsMarkupSnippet(v, inCustomCode));
   if (value !== null && typeof value === 'object') {
-    return Object.values(value as Record<string, unknown>).some(containsMarkupSnippet);
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'code' || k === 'source') continue;
+      if (containsMarkupSnippet(v, false)) return true;
+    }
   }
   return false;
 }
@@ -624,10 +697,22 @@ export function createSlide(name = ''): Slide {
 }
 
 /**
+ * Format v2 document shape — frozen before the v3 bump (v3 adds optional
+ * slide `source`/`narrative` and deck `story`; all defaulted/absent, so the
+ * migration only carries the document across and the final parse materialises
+ * defaults).
+ */
+export const SlideSchemaV2 = SlideSchema.omit({ source: true, narrative: true });
+export const PresentationSchemaV2 = PresentationSchema.extend({
+  slides: z.array(SlideSchemaV2).max(200),
+}).omit({ story: true });
+export type PresentationV2 = z.infer<typeof PresentationSchemaV2>;
+
+/**
  * Format v1 document shape — kept so v1 documents keep parsing exactly as they
  * did before the v2 bump (v2 only added `buildMode`, which defaults to 'auto').
  */
-export const SlideSchemaV1 = SlideSchema.omit({ buildMode: true });
+export const SlideSchemaV1 = SlideSchemaV2.omit({ buildMode: true });
 export const PresentationSchemaV1 = PresentationSchema.extend({
   slides: z.array(SlideSchemaV1).max(200),
 });
@@ -636,7 +721,8 @@ export type PresentationV1 = z.infer<typeof PresentationSchemaV1>;
 /** Parser for each format version this build understands. */
 const VERSION_SCHEMAS: Record<number, typeof PresentationSchema> = {
   1: PresentationSchemaV1 as unknown as typeof PresentationSchema,
-  2: PresentationSchema,
+  2: PresentationSchemaV2 as unknown as typeof PresentationSchema,
+  3: PresentationSchema,
 };
 
 /**
@@ -650,6 +736,10 @@ export const SCHEMA_MIGRATIONS: Record<number, (doc: PresentationV1) => Presenta
   // so the migration only has to carry the document across; the final parse in
   // migratePresentation materialises `buildMode: 'auto'` on every slide.
   1: (doc) => doc as unknown as Presentation,
+  // Phase 2 (v2 → v3): slide-level source/narrative + deck story are all
+  // optional, so the migration carries the document across; the final parse
+  // leaves legacy slides sourceless (native-only rendering, unchanged).
+  2: (doc) => doc as unknown as Presentation,
 };
 
 /** Oldest document format this build can still open. */

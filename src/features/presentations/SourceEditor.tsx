@@ -1,0 +1,431 @@
+// ─── R1 Presentation Studio: source editors ──────────────────────────────────
+// Developer-native views of authored HTML/CSS/JS. Markup and styles render
+// inline wherever they live (never a frame); behaviour NEVER executes in the
+// editor origin — the Run preview mounts the script in a sandboxed,
+// same-origin-free iframe (sandbox="allow-scripts" only: opaque origin, no
+// tokens, storage or app-DOM access). Applying writes through normal commands:
+// sanitized, validated, exactly one undo step.
+
+'use client';
+
+import React, { useState } from 'react';
+import { usePresentationStore } from './store';
+import { ToolButton } from './editor-ui';
+import {
+  buildCustomCodeSandbox,
+  customCodeScope,
+  extractSemanticIds,
+  sanitizeCustomCode,
+  sanitizeSlideSource,
+  slideSourceScope,
+  type CustomCode,
+} from '@/lib/presentations/custom-code';
+
+const FIELD_CLASS =
+  'w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 font-mono text-[11px] leading-relaxed dark:border-neutral-800 dark:bg-neutral-950';
+const LABEL_CLASS =
+  'text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400';
+
+/** Minimal safe formatter: trims line ends, collapses blank runs, ends cleanly. */
+export function formatSourceText(value: string): string {
+  const out = String(value ?? '')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t\n]+$/g, '');
+  return out.length > 0 ? `${out}\n` : '';
+}
+
+export function SourceFields({
+  idPrefix,
+  html,
+  css,
+  js,
+  cssHint,
+  onHtml,
+  onCss,
+  onJs,
+}: {
+  idPrefix: string;
+  html: string;
+  css: string;
+  js: string;
+  cssHint: string;
+  onHtml: (v: string) => void;
+  onCss: (v: string) => void;
+  onJs: (v: string) => void;
+}) {
+  const htmlId = `${idPrefix}-html`;
+  const cssId = `${idPrefix}-css`;
+  const jsId = `${idPrefix}-js`;
+  return (
+    <>
+      <label className="flex flex-col gap-1" htmlFor={htmlId}>
+        <span className={LABEL_CLASS}>HTML</span>
+        <textarea
+          id={htmlId}
+          name={htmlId}
+          value={html}
+          rows={7}
+          spellCheck={false}
+          onChange={(e) => onHtml(e.target.value)}
+          className={FIELD_CLASS}
+        />
+      </label>
+      <label className="flex flex-col gap-1" htmlFor={cssId}>
+        <span className={LABEL_CLASS}>{cssHint}</span>
+        <textarea
+          id={cssId}
+          name={cssId}
+          value={css}
+          rows={5}
+          spellCheck={false}
+          onChange={(e) => onCss(e.target.value)}
+          className={FIELD_CLASS}
+        />
+      </label>
+      <label className="flex flex-col gap-1" htmlFor={jsId}>
+        <span className={LABEL_CLASS}>JS (sandboxed — no network, storage, eval)</span>
+        <textarea
+          id={jsId}
+          name={jsId}
+          value={js}
+          rows={5}
+          spellCheck={false}
+          onChange={(e) => onJs(e.target.value)}
+          className={FIELD_CLASS}
+        />
+      </label>
+    </>
+  );
+}
+
+export function SourceFeedback({
+  errors,
+  notes,
+  appliedText,
+}: {
+  errors: string[];
+  notes: string[];
+  appliedText: string | null;
+}) {
+  return (
+    <>
+      {errors.length > 0 && (
+        <ul className="space-y-0.5 rounded-[5px] border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+          {errors.map((e, i) => <li key={i}>{e}</li>)}
+        </ul>
+      )}
+      {notes.length > 0 && errors.length === 0 && (
+        <p className="text-[11px] text-neutral-500">
+          Sanitizer: {notes.join(' ')}
+        </p>
+      )}
+      {appliedText && errors.length === 0 && (
+        <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+          {appliedText}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function SourceRunPreview({ title, srcDoc }: { title: string; srcDoc: string }) {
+  return (
+    <div className="overflow-hidden rounded-[5px] border border-neutral-200 dark:border-neutral-800">
+      <iframe
+        title={title}
+        sandbox="allow-scripts"
+        srcDoc={srcDoc}
+        style={{ width: '100%', height: 260, border: 0, display: 'block', background: 'white' }}
+      />
+    </div>
+  );
+}
+
+export function CodeSourceEditor({
+  elementId,
+  slideId,
+  slideIndex,
+  totalSlides,
+  slideName,
+  initial,
+}: {
+  elementId: string;
+  slideId: string;
+  slideIndex: number;
+  totalSlides: number;
+  slideName: string;
+  initial: CustomCode;
+}) {
+  const { dispatch } = usePresentationStore();
+  const [html, setHtml] = useState(initial.html);
+  const [css, setCss] = useState(initial.css);
+  const [js, setJs] = useState(initial.js);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [applied, setApplied] = useState(false);
+  const [running, setRunning] = useState(false);
+
+  const scope = customCodeScope(elementId);
+  const dirty =
+    html !== initial.html || css !== initial.css || js !== initial.js;
+
+  const apply = () => {
+    const res = sanitizeCustomCode({ html, css, js }, scope);
+    if (!res.ok) {
+      setErrors(res.errors);
+      setNotes([]);
+      setApplied(false);
+      return;
+    }
+    dispatch({
+      type: 'set_custom_code',
+      label: 'Edit source',
+      payload: { slideId, elementId, code: res.value },
+    });
+    setErrors([]);
+    setNotes(res.notes);
+    setApplied(true);
+  };
+
+  const toggleRun = () => {
+    if (!running) {
+      // Preview exactly what would be stored — sanitize first so the frame
+      // can never run un-sanitized markup, even before Apply.
+      const res = sanitizeCustomCode({ html, css, js }, scope);
+      if (!res.ok) {
+        setErrors(res.errors);
+        setNotes([]);
+        return;
+      }
+      setErrors([]);
+    }
+    setRunning((r) => !r);
+  };
+
+  const preview = running
+    ? (() => {
+        const res = sanitizeCustomCode({ html, css, js }, scope);
+        if (!res.ok) return null;
+        return buildCustomCodeSandbox({
+          code: res.value,
+          scope,
+          slideIndex,
+          total: totalSlides,
+          title: slideName,
+        });
+      })()
+    : null;
+
+  const touched = (fn: (v: string) => void) => (v: string) => { fn(v); setApplied(false); };
+
+  return (
+    <div className="space-y-1.5">
+      <SourceFields
+        idPrefix={`r1src-${elementId}`}
+        html={html}
+        css={css}
+        js={js}
+        cssHint="CSS (scoped to this block)"
+        onHtml={touched(setHtml)}
+        onCss={touched(setCss)}
+        onJs={touched(setJs)}
+      />
+      <SourceFeedback errors={errors} notes={notes} appliedText={applied ? 'Applied — one undo step (Ctrl+Z reverts).' : null} />
+
+      <div className="flex items-center gap-1">
+        <ToolButton
+          label="Apply source"
+          size="sm"
+          disabled={!dirty}
+          onClick={apply}
+        />
+        <ToolButton
+          label={running ? 'Stop' : 'Run'}
+          size="sm"
+          active={running}
+          onClick={toggleRun}
+        />
+        {dirty && !applied && (
+          <span className="text-[11px] text-neutral-400">Unsaved edits</span>
+        )}
+      </div>
+
+      {preview !== null && (
+        <SourceRunPreview title={`Sandboxed preview of ${elementId}`} srcDoc={preview} />
+      )}
+      <p className="text-[11px] leading-snug text-neutral-400">
+        Scripts run only in the sandboxed preview above — never in the editor.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Slide-level source editor (Phase 2 HTML Mode). Edits the slide's canonical
+ * scene — the same source the canvas, present mode and export consume — via
+ * one atomic `set_slide_source` command: one revision, one undo entry.
+ * Mount with key={slide.id} so switching slides swaps drafts cleanly.
+ */
+export function SlideSourceEditor({ slideId }: { slideId: string }) {
+  const { doc, dispatch } = usePresentationStore();
+  const slide = doc.slides.find((s) => s.id === slideId);
+  const slideIndex = Math.max(0, doc.slides.findIndex((s) => s.id === slideId));
+  const stored = slide?.source;
+  const [baseVersion] = useState(() => stored?.sourceVersion ?? 1);
+  const [html, setHtml] = useState(stored?.html ?? '');
+  const [css, setCss] = useState(stored?.css ?? '');
+  const [js, setJs] = useState(stored?.js ?? '');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [report, setReport] = useState<string | null>(null);
+  const [applied, setApplied] = useState(false);
+  const [running, setRunning] = useState(false);
+
+  if (!slide) return <p className="px-3 py-4 text-sm text-neutral-500">No slide selected.</p>;
+  const scope = slideSourceScope(slide.id);
+  const dirty =
+    html !== (stored?.html ?? '') || css !== (stored?.css ?? '') || js !== (stored?.js ?? '');
+
+  const check = () => sanitizeSlideSource({ html, css, js }, scope);
+
+  const validate = () => {
+    const res = check();
+    if (!res.ok) {
+      setErrors(res.errors);
+      setNotes([]);
+      setReport(null);
+      return;
+    }
+    const ids = extractSemanticIds(res.value.html, 20);
+    const bytes = res.value.html.length + res.value.css.length + res.value.js.length;
+    setErrors([]);
+    setNotes(res.notes);
+    setReport(
+      `Valid — ${bytes} bytes, revision ${stored?.sourceVersion ?? 1}` +
+      (ids.length > 0 ? `, semantic ids: ${ids.join(', ')}` : ', no semantic ids yet (add data-r1-id="title-main")'),
+    );
+  };
+
+  const format = () => {
+    setHtml(formatSourceText(html));
+    setCss(formatSourceText(css));
+    setJs(formatSourceText(js));
+    setApplied(false);
+  };
+
+  const reset = () => {
+    setHtml(stored?.html ?? '');
+    setCss(stored?.css ?? '');
+    setJs(stored?.js ?? '');
+    setErrors([]);
+    setNotes([]);
+    setReport(null);
+    setApplied(false);
+  };
+
+  const apply = () => {
+    // Conflict check first: someone (AI, another tab) committed since this
+    // draft opened. Never silently overwrite their revision.
+    const live = doc.slides.find((s) => s.id === slideId)?.source;
+    const liveVersion = live?.sourceVersion ?? 1;
+    if (liveVersion !== baseVersion) {
+      setErrors([
+        `Source changed underneath you (revision ${baseVersion} → ${liveVersion}). Reset to load the latest, then re-apply your edit.`,
+      ]);
+      setNotes([]);
+      setApplied(false);
+      return;
+    }
+    const res = check();
+    if (!res.ok) {
+      setErrors(res.errors);
+      setNotes([]);
+      setApplied(false);
+      return;
+    }
+    dispatch({
+      type: 'set_slide_source',
+      label: 'Edit slide source',
+      payload: { slideId, source: res.value, expectedSourceVersion: baseVersion },
+    });
+    const sameAsLive =
+      live?.html === res.value.html && live?.css === res.value.css && live?.js === res.value.js;
+    setErrors([]);
+    setNotes(res.notes);
+    setReport(
+      sameAsLive
+        ? `No canonical change — still revision ${liveVersion}.`
+        : `Applied as revision ${liveVersion + 1} — one undo step (Ctrl+Z reverts).`,
+    );
+    setApplied(true);
+  };
+
+  const toggleRun = () => {
+    if (!running) {
+      const res = check();
+      if (!res.ok) {
+        setErrors(res.errors);
+        setNotes([]);
+        return;
+      }
+      setErrors([]);
+    }
+    setRunning((r) => !r);
+  };
+
+  const preview = running
+    ? (() => {
+        const res = check();
+        if (!res.ok) return null;
+        return buildCustomCodeSandbox({
+          code: res.value,
+          scope,
+          slideIndex,
+          total: doc.slides.length,
+          title: slide.name || '(untitled)',
+        });
+      })()
+    : null;
+
+  const touched = (fn: (v: string) => void) => (v: string) => { fn(v); setApplied(false); setReport(null); };
+
+  return (
+    <div className="space-y-1.5">
+      <SourceFields
+        idPrefix={`r1ss-${slide.id}`}
+        html={html}
+        css={css}
+        js={js}
+        cssHint="CSS (scoped to this slide)"
+        onHtml={touched(setHtml)}
+        onCss={touched(setCss)}
+        onJs={touched(setJs)}
+      />
+      <SourceFeedback errors={errors} notes={notes} appliedText={report} />
+
+      <div className="flex flex-wrap items-center gap-1">
+        <ToolButton label="Apply" size="sm" disabled={!dirty} onClick={apply} />
+        <ToolButton label={running ? 'Stop' : 'Run'} size="sm" active={running} onClick={toggleRun} />
+        <ToolButton label="Validate" size="sm" onClick={validate} />
+        <ToolButton label="Format" size="sm" onClick={format} />
+        {dirty && (
+          <ToolButton label="Reset" size="sm" onClick={reset} />
+        )}
+        {dirty && !applied && (
+          <span className="text-[11px] text-neutral-400">Unsaved edits · rev {stored?.sourceVersion ?? 1}</span>
+        )}
+      </div>
+
+      {preview !== null && (
+        <SourceRunPreview title={`Sandboxed preview of slide ${slideIndex + 1}`} srcDoc={preview} />
+      )}
+      <p className="text-[11px] leading-snug text-neutral-400">
+        This is the slide&apos;s canonical scene — the canvas, present mode and export render this source.
+        Scripts run only in the sandboxed preview above.
+      </p>
+    </div>
+  );
+}

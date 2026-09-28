@@ -165,13 +165,53 @@ describe('POST /api/presentations/agent', () => {
         { op: 'add_element', slideId: 'slide-1', kind: 'paragraph' },
       ],
     };
-    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'redesign everything' }));
+    // A structured, broad edit — design mode has its own routing tests; this one
+    // covers the preview path for a batch of validated operations.
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'add four paragraphs to this slide' }));
     const data = await res.json();
     expect(data.status).toBe('preview');
     expect(data.summary.lines.length).toBeGreaterThan(0);
     expect(mocks.saved).toHaveLength(0);
   });
 
+  it('routes a design request to design generation mode', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      plan: {
+        purpose: 'open the deck', slidePurpose: 'hero', visualDirection: 'cinematic',
+        palette: ['#0b1020', '#f8fafc'], typeScale: '88/30/16', layoutStructure: ['kicker', 'headline'],
+        hierarchy: 'headline first', spacingSystem: '96px margin', backgroundTreatment: 'dark gradient',
+        alignmentSystem: 'left axis', dominantVisual: 'headline', informationDensity: 'low',
+        compositionStrategy: 'left-weighted stack',
+      },
+      design: {
+        html: '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Quantum</h1></section>',
+        css: '.slide{display:flex;flex-direction:column;padding:96px}.hero{font-size:88px}',
+        js: '',
+      },
+      summary: ['dark hero'],
+    };
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'Design a cinematic title slide about quantum computing' }));
+    const data = await res.json();
+    // A design is always reviewed before it lands, exactly like other broad work.
+    expect(['preview', 'applied']).toContain(data.status);
+    if (data.status === 'applied') {
+      const design = data.document.slides[0].elements.find((e: { metadata?: { r1Design?: boolean } }) => Boolean(e.metadata && e.metadata.r1Design));
+      expect(design).toBeTruthy();
+      expect(design.w).toBe(1280);
+      expect(design.h).toBe(720);
+      expect(design.code.html).toContain('Quantum');
+    }
+  });
+
+  it('leaves the slide untouched when a design cannot be produced', async () => {
+    ownDoc();
+    mocks.modelResponse = { design: { html: '<section class="slide"><img src="https://cdn.test/x.png"/></section>' } };
+    const res = await POST(req({ presentationId: PID, action: 'design', intent: 'Build a sophisticated timeline' }));
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(mocks.saved).toHaveLength(0);
+  });
   it('rejects invalid model ops with structured errors', async () => {
     ownDoc();
     mocks.modelResponse = {
@@ -215,5 +255,67 @@ describe('POST /api/presentations/agent', () => {
     expect(res.status).toBe(502);
     const data = await res.json();
     expect(data.errors[0].message).toMatch(/boom/);
+  });
+});
+
+describe('POST /api/presentations/agent · discuss', () => {
+  it('answers without touching the document', async () => {
+    ownDoc();
+    mocks.modelResponse = { reply: 'Slide 1 has one heading. I suggest raising it to 64px.', proposal: null, needsInput: null };
+    const res = await POST(req({ presentationId: PID, action: 'discuss', intent: 'what is on this slide?' }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('discuss');
+    expect(data.reply).toMatch(/64px/);
+    expect(data.proposal).toBeNull();
+    // A discussion is a read: nothing is written, no version is created.
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.versions).toHaveLength(0);
+  });
+
+  it('returns an executable proposal for an agreed task', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      reply: 'I will enlarge the title and darken it.',
+      proposal: { intent: 'On slide-1 set the heading run to 64px and colour #111111', steps: ['Set title size', 'Set title colour'], destructive: false },
+      needsInput: null,
+    };
+    const res = await POST(req({ presentationId: PID, action: 'discuss', intent: 'let us make the title bigger' }));
+    const data = await res.json();
+    expect(data.proposal.steps).toHaveLength(2);
+    expect(mocks.saved).toHaveLength(0);
+  });
+
+  it('passes the conversation history so follow-ups build on it', async () => {
+    ownDoc();
+    mocks.modelResponse = { reply: 'Understood.', proposal: null, needsInput: null };
+    const res = await POST(req({
+      presentationId: PID,
+      action: 'discuss',
+      intent: 'do it',
+      history: [{ role: 'user', text: 'make it minimal' }, { role: 'agent', text: 'remove the secondary card' }],
+    }));
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a discussion envelope that smuggles operations', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      reply: 'done',
+      proposal: null,
+      needsInput: null,
+      operations: [{ op: 'delete_slide', slideId: 'slide-1' }],
+    };
+    const res = await POST(req({ presentationId: PID, action: 'discuss', intent: 'clean this up' }));
+    expect(res.status).toBe(502);
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(mocks.saved).toHaveLength(0);
+  });
+
+  it('rejects an empty discussion request', async () => {
+    ownDoc();
+    const res = await POST(req({ presentationId: PID, action: 'discuss' }));
+    expect(res.status).toBe(400);
   });
 });

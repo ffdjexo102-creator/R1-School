@@ -1,4 +1,15 @@
-// ─── R1 Presentation Studio: editor shell (M1) ───────────────────────────────
+// ─── R1 Presentation Studio: editor shell ────────────────────────────────────
+// The workspace is ONE grid. Toggling Properties or the Agent changes a column
+// width, never a row height, so the canvas, filmstrip, toolbar and header never
+// move when a panel opens or closes.
+//
+//   row 1  header     (auto)  title · save state · document actions · Present
+//   row 2  tools      (auto)  Toolbar
+//   row 3  workspace  (1fr)   filmstrip │ canvas │ properties / agent
+//
+// Editor state (selection, history, scroll, zoom) survives presentation mode:
+// the overlay is a sibling, not a re-render of the editor.
+
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -6,20 +17,20 @@ import type { Presentation } from '@/lib/presentations/schema';
 import { newId } from '@/lib/presentations/schema';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { SlideCanvas } from './SlideCanvas';
+import { HtmlModePanel } from './HtmlModePanel';
 import { SlideNavigator } from './SlideNavigator';
 import { PropertiesBar } from './Inspector';
 import { AgentPanel } from './AgentPanel';
+import { PresentationMode, requestFullscreenBestEffort } from './PresentationMode';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
 import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
-import { ElementView } from './ElementView';
-import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
-import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
-import { buildOrder, buildPlan, clampStep, exitMap, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
+import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
+import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Upload } from 'lucide-react';
 
 export interface StudioContextValue {
   presentationId: string;
@@ -44,249 +55,55 @@ export function useStudio(): StudioContextValue {
   return React.useContext(StudioContext);
 }
 
-function SlideStage({ slideId, reduced, muted, step, leaving }: { slideId: string; reduced: boolean; muted?: boolean; step?: number; leaving?: boolean }) {
-  const { doc } = usePresentationStore();
-  const slide = doc.slides.find((s) => s.id === slideId);
-  if (!slide) return null;
-  const transition = reduced ? null : slideTransitionCss(slide);
-  const revealed = step === undefined ? null : visibleElementIds(slide, step);
-  const exits = leaving ? exitMap(slide, reduced) : null;
-  return (
-    <div
-      key={slide.id}
-      className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded bg-white text-black"
-      style={{
-        background: slide.background?.fill ?? '#fff',
-        ...(transition ? { animation: transition } : {}),
-        ...(muted ? { opacity: 0.55 } : {}),
-      }}
-    >
-      <style>{MOTION_KEYFRAMES_CSS}</style>
-      {[...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex)
-        .filter((e) => !e.hidden && (revealed === null || revealed.has(e.id)))
-        .map((e) => (
-          <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} leave={exits?.get(e.id)} />
-        ))}
-    </div>
-  );
-}
-
-function PresentOverlay({ onExit }: { onExit: () => void }) {
-  const { doc } = usePresentationStore();
-  const [idx, setIdx] = useState(0);
-  const [step, setStep] = useState(0);
-  const [reduced, setReduced] = useState(false);
-  const [view, setView] = useState<'stage' | 'presenter'>('stage');
-  const [showNotes, setShowNotes] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [leaving, setLeaving] = useState(false);
-  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const startedAt = useRef(Date.now());
-  const rootRef = useRef<HTMLDivElement>(null);
-  const slides = visibleSlides(doc);
-  const model = buildPresenterModel(doc, idx, step);
-  const plan = useMemo(
-    () => (model.slide ? buildPlan(model.slide) : { mode: 'auto' as const, order: [], total: 0 }),
-    [model.slide],
-  );
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  // M8: advancing reveals the next build element of a manual slide before the
-  // next slide is shown; going back un-reveals in reverse.
-  const hasExits = useMemo(() => (model.slide ? exitMap(model.slide, false).size > 0 : false), [model.slide]);
-  const advance = useCallback(() => {
-    setStep((s) => {
-      if (revealsNextStep(plan, s)) return clampStep(plan, s + 1);
-      // M9: leaving a slide plays any exit animations before the next one.
-      if (!reduced && hasExits) {
-        setLeaving(true);
-        if (leaveTimer.current) clearTimeout(leaveTimer.current);
-        leaveTimer.current = setTimeout(() => {
-          setLeaving(false);
-          setIdx((i) => Math.min(slides.length - 1, i + 1));
-        }, 260);
-        return s;
-      }
-      setIdx((i) => Math.min(slides.length - 1, i + 1));
-      return 0;
-    });
-  }, [plan, reduced, hasExits, slides.length]);
-  const retreat = useCallback(() => {
-    if (stepRef.current > 0) {
-      setStep((s) => Math.max(0, s - 1));
-      return;
-    }
-    setIdx((i) => Math.max(0, i - 1));
-  }, []);
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    setReduced(!!mq?.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq?.addEventListener?.('change', onChange);
-    return () => mq?.removeEventListener?.('change', onChange);
-  }, []);
-  useEffect(() => {
-    const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 1000);
-    return () => {
-      clearInterval(t);
-      if (leaveTimer.current) clearTimeout(leaveTimer.current);
-    };
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onExit();
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') advance();
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') retreat();
-      if (e.key === 'Home') { setIdx(0); setStep(0); }
-      if (e.key === 'End') { setIdx(slides.length - 1); setStep(clampStep(plan, plan.total)); }
-      if (e.key === 'n' || e.key === 'N') setShowNotes((v) => !v);
-      if (e.key === 'p' || e.key === 'P') setView((v) => (v === 'stage' ? 'presenter' : 'stage'));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onExit, slides.length, advance, retreat, plan]);
-  const timer = (
-    <span className="tabular-nums" data-testid="present-timer" aria-label="Elapsed time">
-      {formatElapsed(elapsed)}
-    </span>
-  );
-  return (
-    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={`Presenting ${doc.title}`}>
-      <p className="sr-only" role="status" aria-live="polite" data-testid="present-announcement">
-        {`Slide ${model.position} of ${model.total}${model.buildLabel ? `, ${model.buildLabel}` : ''}`}
-      </p>
-      <div className="flex items-center justify-between px-4 py-2 text-sm">
-        <span>
-          {doc.title} · Slide {model.position} of {model.total}{model.hiddenCount > 0 ? ` (${model.hiddenCount} hidden)` : ''}
-          {model.buildLabel ? ` · ${model.buildLabel}` : ''}
-        </span>
-        <span className="flex items-center gap-2">
-          {timer}
-          <button
-            onClick={() => setView((v) => (v === 'stage' ? 'presenter' : 'stage'))}
-            className={`rounded px-3 py-1 text-xs ${view === 'presenter' ? 'bg-white text-black' : 'bg-white/10'}`}
-            aria-label="Toggle presenter view"
-          >{view === 'presenter' ? 'Stage view' : 'Presenter view'}</button>
-          <button
-            onClick={() => setShowNotes((v) => !v)}
-            aria-pressed={showNotes}
-            className={`rounded px-3 py-1 text-xs ${showNotes ? 'bg-white text-black' : 'bg-white/10'}`}
-            aria-label="Toggle speaker notes"
-          >Notes (N)</button>
-          <button
-            onClick={retreat}
-            disabled={model.position <= 1 && model.buildStep <= 0}
-            className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
-            aria-label="Previous slide"
-          >← Prev</button>
-          <button
-            onClick={advance}
-            disabled={model.position >= model.total && model.buildStep >= plan.total}
-            className="rounded bg-white/10 px-3 py-1 text-xs disabled:opacity-40"
-            aria-label="Next slide"
-          >{revealsNextStep(plan, model.buildStep) ? 'Reveal →' : 'Next →'}</button>
-          <button
-            onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void rootRef.current?.requestFullscreen?.().catch(() => {}); }}
-            className="rounded bg-white/10 px-3 py-1 text-xs"
-          >Fullscreen</button>
-          <button onClick={onExit} className="rounded bg-white px-3 py-1 text-xs text-black">Exit (Esc)</button>
-        </span>
-      </div>
-      {view === 'presenter' ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[2fr_1fr] gap-4 p-4" data-testid="presenter-view">
-          <div className="flex min-h-0 items-center justify-center overflow-hidden rounded bg-white/5">
-            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p className="text-slate-400">No visible slides.</p>}
-          </div>
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-            <section className="rounded bg-white/5 p-3" aria-label="Build steps">
-              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Build</h2>
-              {plan.total > 0 ? (
-                <p className="text-sm" data-testid="build-progress">{model.buildLabel || 'Step 0 of 0'}</p>
-              ) : (
-                <p className="text-sm text-slate-400">No build steps on this slide.</p>
-              )}
-            </section>
-            <section className="rounded bg-white/5 p-3" aria-label="Speaker notes">
-              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Speaker notes</h2>
-              {model.hasNotes ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{model.notes}</p>
-              ) : (
-                <p className="text-sm text-slate-400">No notes for this slide.</p>
-              )}
-            </section>
-            <section className="rounded bg-white/5 p-3" aria-label="Next slide">
-              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Up next</h2>
-              {model.next ? (
-                <div className="overflow-hidden rounded bg-white">
-                  <SlideStage slideId={model.next.id} reduced={reduced} muted step={buildPlan(model.next).total} />
-                </div>
-              ) : (
-                <p className="text-sm text-slate-400">End of deck.</p>
-              )}
-            </section>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-1 items-center justify-center overflow-hidden p-4" onClick={advance}>
-          {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p>No visible slides.</p>}
-        </div>
-      )}
-      {showNotes && (
-        <div className="max-h-[30vh] overflow-y-auto border-t border-white/10 bg-black/90 px-4 py-3 text-sm" data-testid="notes-overlay" aria-label="Speaker notes overlay">
-          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Speaker notes · {model.slide?.name || `Slide ${model.position}`}</h2>
-          {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-slate-400">No notes for this slide.</p>}
-        </div>
-      )}
-      <p className="px-4 py-1 text-[11px] text-slate-500" aria-hidden="true">
-        {revealsNextStep(plan, model.buildStep) ? '→ reveal next step' : '→ next slide'} · ← back · N notes · P presenter view · F fullscreen · Esc exit
-      </p>
-    </div>
-  );
-}
-
-/**
- * M9: an element revealed by a build step plays its entrance and then its
- * emphasis in one deterministic CSS list; a leaving slide plays exits. The
- * element works out its own build position, so call sites stay unchanged.
- */
-function PresentElement({ id, slideId, reduced, leave }: {
-  id: string;
-  slideId: string;
-  reduced: boolean;
-  leave?: string;
-}) {
-  const { doc } = usePresentationStore();
-  const slide = doc.slides.find((s) => s.id === slideId);
-  const el = slide?.elements.find((e) => e.id === id);
-  if (!el || !slide) return null;
-  const position = Math.max(buildOrder(slide).indexOf(id), 0);
-  const animation = leave ?? revealCss(el.animation, position, reduced);
-  return (
-    <div style={{ position: 'absolute', left: `${(el.x / 1280) * 100}%`, top: `${(el.y / 720) * 100}%`, width: `${(el.w / 1280) * 100}%`, height: `${(el.h / 720) * 100}%`, transform: `rotate(${el.rotation ?? 0}deg)`, ...(animation ? { animation } : {}) }}>
-      <ElementView el={el} />
-    </div>
-  );
-}
+const DOCK_MIN = 248;
+const DOCK_MAX = 460;
 
 function Shell({ presentationId }: { presentationId: string }) {
   const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
   const { status, saveNow, lastSaved } = useAutosave(presentationId);
   const [presenting, setPresenting] = useState(false);
-  const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [dockTab, setDockTab] = useState<'properties' | 'agent'>('agent');
+  const [dockOpen, setDockOpen] = useState(true);
+  const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
+  // HTML Mode is viewport-local Studio state (like cropId): the same slide,
+  // same store, same presentation — only the canvas cell changes.
+  const [mode, setMode] = useState<'slide' | 'html'>('slide');
   const [importError, setImportError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
-  const replaceRef = useRef<{ elementId: string } | null>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+
+  // ── dock resizing: a real editor panel, not a fixed column ──────────────
+  const onDockResize = useCallback((e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = dockRef.current?.offsetWidth ?? 320;
+    const move = (ev: PointerEvent) => {
+      setDockWidth(Math.max(DOCK_MIN, Math.min(DOCK_MAX, startW - (ev.clientX - startX))));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }, []);
 
   // M4: canonical .r1presentation download — the exact Presentation State
   // document (validated before download so the file always re-imports cleanly).
   const downloadR1File = useCallback(() => {
+    setExportError(null);
     try {
       const check = validatePresentation(doc);
       if (!check.valid) {
-        alert(`Cannot export: ${check.issues[0]?.message ?? 'invalid document'}`);
+        setExportError(check.issues[0]?.message ?? 'Document is invalid.');
         return;
       }
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -297,7 +114,7 @@ function Shell({ presentationId }: { presentationId: string }) {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Export failed');
+      setExportError(e instanceof Error ? e.message : 'Export failed');
     }
   }, [doc]);
 
@@ -318,6 +135,10 @@ function Shell({ presentationId }: { presentationId: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTextEditingTarget(e)) return;
+      if (presenting) return;
+      // F5 presents from anywhere in the editor. A keypress is a user gesture,
+      // so fullscreen can be requested here too (and is skipped if refused).
+      if (e.key === 'F5') { e.preventDefault(); requestFullscreenBestEffort(); setPresenting(true); return; }
       const hit = SHORTCUTS.find((s) => {
         try { return s.match(e); } catch { return false; }
       });
@@ -358,6 +179,12 @@ function Shell({ presentationId }: { presentationId: string }) {
         case 'group':
           if (slide && ids.length >= 2) { e.preventDefault(); dispatch({ type: 'group', label: 'Group', payload: { slideId: slide.id, elementIds: ids } }); }
           return;
+        case 'ungroup': {
+          if (!slide || ids.length === 0) return;
+          const groupId = slide.elements.find((x) => ids.includes(x.id))?.groupId;
+          if (groupId) { e.preventDefault(); dispatch({ type: 'ungroup', label: 'Ungroup', payload: { slideId: slide.id, groupId } }); }
+          return;
+        }
         case 'copy':
           if (slide && ids.length) {
             e.preventDefault();
@@ -417,13 +244,18 @@ function Shell({ presentationId }: { presentationId: string }) {
           if (doc.slides[n]) { e.preventDefault(); select({ slideId: doc.slides[n].id, elementIds: [] }); }
           return;
         }
+        case 'html-mode': {
+          e.preventDefault();
+          setMode((m) => (m === 'slide' ? 'html' : 'slide'));
+          return;
+        }
         default:
           return;
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, selection, dispatch, undo, redo, select]);
+  }, [doc, selection, dispatch, undo, redo, select, presenting]);
 
   // ── image paste / file upload ──
   useEffect(() => {
@@ -479,9 +311,7 @@ function Shell({ presentationId }: { presentationId: string }) {
   }, [selection.slideId, presentationId, dispatch, doc.slides]);
 
   const onUploadFile = async (f: File) => {
-    const target = replaceRef.current;
-    replaceRef.current = null;
-    await uploadFor(target ? { kind: 'replace', elementId: target.elementId } : { kind: 'new' }, f);
+    await uploadFor({ kind: 'new' }, f);
   };
 
   const studioCtx = useMemo<StudioContextValue>(() => ({
@@ -494,97 +324,243 @@ function Shell({ presentationId }: { presentationId: string }) {
 
   const doSnapshot = useCallback(async () => {
     try {
-      await snapshotVersion(presentationId, `Manual checkpoint`);
-      alert('Version saved.');
+      await snapshotVersion(presentationId, 'Manual checkpoint');
+      setHistoryOpen(true);
     } catch {
       alert('Could not save version.');
     }
   }, [presentationId]);
 
+  const slideCount = doc.slides.length;
+  const currentIndex = doc.slides.findIndex((s) => s.id === selection.slideId) + 1;
+
   return (
     <StudioContext.Provider value={studioCtx}>
-    <div
-      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
-      data-testid="studio-shell"
-    >
-      <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-        <input
-          value={doc.title}
-          onChange={(e) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: e.target.value } })}
-          className="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-2 font-semibold hover:border-slate-300 dark:hover:border-slate-700"
-          aria-label="Presentation title"
-        />
-        <span className="shrink-0 text-xs text-slate-400" aria-live="polite">
-          {status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : lastSaved ? `Saved ${lastSaved}` : 'Local changes'}
-        </span>
-        <button onClick={saveNow} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Save</button>
-        <button onClick={doSnapshot} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700" title="Save a version checkpoint">Snapshot</button>
-        <button onClick={() => setHistoryOpen(true)} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700" title="Version history">History</button>
-        <button onClick={() => fileRef.current?.click()} className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Upload image</button>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }} />
-        <button onClick={() => setPresenting(true)} className="shrink-0 rounded bg-slate-900 px-3 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Present</button>
-        <button onClick={downloadR1File} title="Download canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">.r1p</button>
-        <button onClick={() => importRef.current?.click()} title="Import a canonical .r1presentation state file" className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Import .r1p</button>
-        <input ref={importRef} type="file" accept=".r1presentation.json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }} />
-        {importError && <span className="shrink-0 text-xs text-rose-600" role="alert">{importError}</span>}
-      </div>
-      <div className="flex items-stretch border-b border-slate-200 dark:border-slate-800">
-        <div className="min-w-0 flex-1"><Toolbar /></div>
-        <button
-          onClick={() => setPropertiesOpen((v) => !v)}
-          aria-pressed={propertiesOpen}
-          aria-expanded={propertiesOpen}
-          aria-controls="studio-properties"
-          data-testid="properties-toggle"
-          className="shrink-0 border-l border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          {propertiesOpen ? '▾ Hide properties' : '▸ Properties'}
-        </button>
-      </div>
-      {propertiesOpen && (
-        <div
-          id="studio-properties"
-          className="shrink-0 border-b border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950"
-          // Compact ribbon: a fixed ceiling keeps the canvas dominant, and the
-          // bar is unmounted entirely when collapsed so no height is reserved.
-          style={{ maxHeight: 'min(210px, 26vh)', overflowY: 'auto' }}
-        >
-          <PropertiesBar />
-        </div>
-      )}
       <div
-        className="grid min-h-0 flex-1"
-        style={{ gridTemplateColumns: 'minmax(150px, 190px) minmax(0, 1fr) minmax(320px, 380px)' }}
+        className="relative grid h-full min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-neutral-100 dark:bg-neutral-950"
+        data-testid="studio-shell"
       >
-        <aside
-          className="min-h-0 border-r border-slate-200 dark:border-slate-800"
-          style={{ overflow: 'hidden' }}
-          data-testid="workspace-left"
+        {/* ── header ─────────────────────────────────────────────────────── */}
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+          <input
+            value={doc.title}
+            onChange={(e) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: e.target.value } })}
+            aria-label="Presentation title"
+            className="h-7 min-w-0 max-w-[22rem] flex-1 rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] font-semibold tracking-[-0.01em] text-neutral-900 transition-colors hover:border-neutral-200 focus:border-neutral-400 focus:outline-none dark:text-neutral-50 dark:hover:border-neutral-700 dark:focus:border-neutral-600"
+          />
+          <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-neutral-400 sm:flex">
+            <StatusDot tone={status === 'saving' ? 'busy' : status === 'error' ? 'error' : 'ok'} />
+            <span className="tabular-nums" aria-live="polite">
+              {status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : lastSaved ? `Saved ${lastSaved}` : 'Local changes'}
+            </span>
+          </span>
+          <span className="hidden shrink-0 tabular-nums text-[11px] text-neutral-400 md:inline" aria-label="Slide position">
+            {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
+          </span>
+
+          <ToolDivider />
+
+          <ToolButton label="Save now" iconOnly tip="left" onClick={saveNow} icon={<Save size={15} strokeWidth={1.75} />} />
+          <ToolButton label="Save a version" iconOnly tip="left" onClick={() => void doSnapshot()} icon={<HistoryGlyph />} />
+          <ToolButton
+            label="Upload image"
+            iconOnly
+            tip="left"
+            onClick={() => fileRef.current?.click()}
+            icon={<Upload size={15} strokeWidth={1.75} />}
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
+          />
+          <ToolButton
+            label="Download .r1presentation"
+            iconOnly
+            tip="left"
+            onClick={downloadR1File}
+            icon={<Download size={15} strokeWidth={1.75} />}
+          />
+          <ToolButton
+            label="Import .r1presentation"
+            iconOnly
+            tip="left"
+            onClick={() => importRef.current?.click()}
+            icon={<Upload size={15} strokeWidth={1.75} className="-scale-y-100" />}
+          />
+          <input
+            ref={importRef}
+            type="file"
+            accept=".r1presentation.json,application/json"
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }}
+          />
+
+          <ToolDivider />
+
+          <ToolButton
+            label="Present"
+            keys="F5"
+            variant="primary"
+            onClick={() => {
+              // Fullscreen is requested HERE, inside the click gesture, because
+              // the browser rejects it from an effect once this mode mounts.
+              requestFullscreenBestEffort();
+              setPresenting(true);
+            }}
+            icon={<PresentationGlyph />}
+          />
+
+          {(importError || exportError) && (
+            <span className="max-w-[14rem] shrink-0 truncate text-[11px] text-red-600" role="alert">
+              {importError ?? exportError}
+            </span>
+          )}
+        </header>
+
+        {/* ── tools ──────────────────────────────────────────────────────── */}
+        <div className="shrink-0 border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+          <Toolbar
+            onPresent={() => {
+          requestFullscreenBestEffort();
+          setPresenting(true);
+        }}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onToggleProperties={() => {
+              if (dockOpen && dockTab === 'properties') setDockOpen(false);
+              else { setDockTab('properties'); setDockOpen(true); }
+            }}
+            propertiesOpen={dockOpen && dockTab === 'properties'}
+            onToggleAgent={() => {
+              if (dockOpen && dockTab === 'agent') setDockOpen(false);
+              else { setDockTab('agent'); setDockOpen(true); }
+            }}
+            agentOpen={dockOpen && dockTab === 'agent'}
+            mode={mode}
+            onToggleMode={() => setMode((m) => (m === 'slide' ? 'html' : 'slide'))}
+          />
+        </div>
+
+        {/* ── workspace: three columns, one row, no vertical reflow ─────── */}
+        <div
+          className="grid min-h-0"
+          style={{ gridTemplateColumns: dockOpen ? 'minmax(0,1fr) auto' : 'minmax(0,1fr) 0' }}
         >
-          <SlideNavigator />
-        </aside>
-        <main className="min-h-0 min-w-0" data-testid="workspace-canvas" style={{ overflow: 'hidden' }}>
-          <SlideCanvas />
-        </main>
-        <aside
-          className="min-h-0 border-l border-slate-200 dark:border-slate-800"
-          style={{ overflowY: 'auto' }}
-          data-testid="workspace-agent"
-          aria-label="AI Agent"
-        >
-          <AgentPanel />
-        </aside>
-      </div>
-      {historyOpen && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" role="dialog" aria-modal="true" aria-label="Version history" onClick={() => setHistoryOpen(false)}>
-          <div className="h-full w-80 overflow-y-auto border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950" onClick={(e) => e.stopPropagation()}>
-            <VersionHistory />
+          <div className="grid min-h-0 min-w-0 grid-cols-[minmax(148px,182px)_minmax(0,1fr)]">
+            <aside
+              className="min-h-0 overflow-hidden border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+              data-testid="workspace-left"
+              aria-label="Slides"
+            >
+              <SlideNavigator />
+            </aside>
+            <main className="min-h-0 min-w-0 overflow-hidden" data-testid="workspace-canvas" aria-label="Slide canvas">
+              {mode === 'html' ? <HtmlModePanel /> : <SlideCanvas />}
+            </main>
+          </div>
+
+          <div ref={dockRef} className="relative flex min-h-0 min-w-0" style={{ width: dockOpen ? dockWidth : 0 }}>
+            {dockOpen && (
+              <>
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize panel"
+                  onPointerDown={onDockResize}
+                  className="absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize"
+                >
+                  <span className="absolute left-1 top-0 h-full w-px bg-neutral-200 transition-colors hover:bg-neutral-900 dark:bg-neutral-800 dark:hover:bg-neutral-100" />
+                </div>
+                <aside
+                  className="flex min-h-0 w-full flex-col border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+                  data-testid="workspace-dock"
+                  aria-label="Properties and AI Agent"
+                >
+                  <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-neutral-200 px-1.5 dark:border-neutral-800">
+                    <ToolButton label="Properties" size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
+                    <ToolButton label="Agent" size="sm" active={dockTab === 'agent'} onClick={() => setDockTab('agent')} />
+                    <span className="ml-auto">
+                      <ToolButton
+                        label="Collapse panel"
+                        iconOnly
+                        size="sm"
+                        tip="left"
+                        onClick={() => setDockOpen(false)}
+                        icon={<PanelRight size={15} strokeWidth={1.75} />}
+                      />
+                    </span>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    {dockTab === 'properties' ? <PropertiesBar /> : <AgentPanel />}
+                  </div>
+                </aside>
+              </>
+            )}
           </div>
         </div>
-      )}
-      {presenting && <PresentOverlay onExit={() => setPresenting(false)} />}
-    </div>
+
+        {/* Collapsed dock leaves a small, predictable affordance. */}
+        {!dockOpen && (
+          <div className="absolute right-2 top-[5.25rem] z-20 flex flex-col items-center gap-1">
+            <ToolButton
+              label="Show properties"
+              iconOnly
+              tip="left"
+              onClick={() => { setDockTab('properties'); setDockOpen(true); }}
+              className="shadow-elevated"
+              icon={<ChevronLeft size={15} strokeWidth={1.75} />}
+            />
+            <ToolButton
+              label="Show agent"
+              iconOnly
+              tip="left"
+              onClick={() => { setDockTab('agent'); setDockOpen(true); }}
+              className="shadow-elevated"
+              icon={<ChevronRight size={15} strokeWidth={1.75} />}
+            />
+          </div>
+        )}
+
+        {historyOpen && (
+          <div
+            className="fixed inset-0 z-40 flex justify-end bg-black/30"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Version history"
+            onClick={() => setHistoryOpen(false)}
+          >
+            <div
+              className="h-full w-80 overflow-y-auto border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <VersionHistory />
+            </div>
+          </div>
+        )}
+        {presenting && <PresentationMode onExit={() => setPresenting(false)} />}
+      </div>
     </StudioContext.Provider>
+  );
+}
+
+function PresentationGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="4" width="19" height="12.5" rx="1.6" />
+      <path d="M12 16.5v3M9 20h6" />
+    </svg>
+  );
+}
+
+function HistoryGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 9A9 9 0 1 1 3 12.5" />
+      <path d="M3 4.5V9h4.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
   );
 }
 

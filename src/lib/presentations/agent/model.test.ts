@@ -107,6 +107,7 @@ describe('runAgentTurn recovery', () => {
     await runAgentTurn('sys', 'user', t);
     const retry = prompts[1];
     expect(retry).toContain('set_custom_code');
+    expect(retry).toContain('set_slide_source');
     expect(retry).toContain('code.html');
     expect(retry).not.toMatch(/never emit HTML/i);
   });

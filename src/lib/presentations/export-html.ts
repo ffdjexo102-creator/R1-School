@@ -6,6 +6,7 @@
 import type { Presentation } from './schema';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from './schema';
 import { escapeHtml, renderSlidesHtml } from './html-mapping';
+import { customCodeScope, slideSourceScope } from './custom-code';
 import { MOTION_KEYFRAMES_CSS } from './motion';
 
 export interface ExportOptions {
@@ -36,6 +37,62 @@ export function exportStandaloneHtml(doc: Presentation, opts: ExportOptions = {}
     .map((s, i) => `<aside class="r1-notes" data-notes-for="${i + 1}" hidden>${escapeHtml(s.notes ?? '')}</aside>`)
     .join('\n');
 
+  // M10 custom blocks: the exported file is the author's own runtime, so block
+  // scripts ship with the deck. Each one is handed the slide API (current
+  // index, total, goTo/next/prev) and is guarded so one broken block cannot
+  // take the whole presentation down.
+  const blockScripts = deck.slides
+    .map((slide, index) =>
+      slide.elements
+        .filter((el) => el.kind === 'html' && (el.code?.js ?? '').trim().length > 0)
+        .map((el) => {
+          const scope = customCodeScope(el.id);
+          return `<script data-r1cc-for="${escapeHtml(slide.id)}">
+(function(){
+  var host = document.querySelector('[data-slide-id="${escapeHtml(slide.id)}"] .${scope}');
+  if (!host) return;
+  var api = { slideIndex: ${index}, total: ${deck.slides.length},
+    goTo: function(i){ var t = document.getElementById('slide-' + (i + 1)); if (t) t.scrollIntoView({behavior:'smooth'}); },
+    next: function(){ this.goTo(${index} + 1); }, prev: function(){ this.goTo(${index} - 1); } };
+  try {
+${el.code?.js ?? ''}
+  } catch (err) {
+    host.setAttribute('data-r1cc-error', String((err && err.message) || err));
+  }
+})();
+</script>`;
+        })
+        .join('\n'),
+    )
+    .filter((s) => s.length > 0)
+    .join('\n');
+
+  // Phase 2 slide source: the exported file is the author's own runtime, so a
+  // slide scene script ships with the deck, scoped to its slide root and
+  // guarded like block scripts.
+  const slideScripts = deck.slides
+    .map((slide, index) => {
+      const js = (slide.source?.js ?? '').trim();
+      if (!js) return '';
+      const scope = slideSourceScope(slide.id);
+      return `<script data-r1ss-for="${escapeHtml(slide.id)}">
+(function(){
+  var host = document.querySelector('[data-slide-id="${escapeHtml(slide.id)}"] .${scope}');
+  if (!host) return;
+  var api = { slideIndex: ${index}, total: ${deck.slides.length},
+    goTo: function(i){ var t = document.getElementById('slide-' + (i + 1)); if (t) t.scrollIntoView({behavior:'smooth'}); },
+    next: function(){ this.goTo(${index} + 1); }, prev: function(){ this.goTo(${index} - 1); } };
+  try {
+${js}
+  } catch (err) {
+    host.setAttribute('data-r1cc-error', String((err && err.message) || err));
+  }
+})();
+</script>`;
+    })
+    .filter((s) => s.length > 0)
+    .join('\n');
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -58,6 +115,7 @@ section[data-slide-id] {
   box-shadow: 0 8px 30px rgba(0,0,0,.35);
 }
 section[data-slide-id] > div[data-element-id] { position: absolute; }
+section[data-slide-id] [data-r1cc] { width: 100%; height: 100%; }
 .r1-img-slot { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
   border: 2px dashed #9ca3af; background: #f9fafb; color: #4b5563; font-size: 20px; text-align: center; padding: 16px; }
 .r1-nav { position: sticky; bottom: 12px; display: flex; gap: 8px; justify-content: center; padding: 8px; }
@@ -100,6 +158,8 @@ ${MOTION_KEYFRAMES_CSS}
 ${slides}
 </main>
 ${notesBlocks}
+${blockScripts}
+${slideScripts}
 ${deck.slides.length === 0 ? '<p class="r1-print-hint">This deck has no visible slides.</p>' : ''}
 <nav class="r1-nav" aria-label="Slides">
 ${deck.slides.map((_, i) => `<a href="#slide-${i + 1}">${i + 1}</a>`).join('')}

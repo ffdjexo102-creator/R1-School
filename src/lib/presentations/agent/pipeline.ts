@@ -19,6 +19,9 @@ export interface PipelineSummary extends AiOperationSummary {
   modifiedElements: number;
   deletedElements: number;
   deletedSlides: number;
+  customCodeBlocks: number;
+  /** Slides whose canonical source scene changed. */
+  sourceSlides: number;
   affectedSlides: string[];
   lines: string[];
 }
@@ -69,6 +72,9 @@ function labelFor(op: AgentOp): string {
     case 'move_element': return `Move ${Object.keys(op.moves).length} element(s)`;
     case 'resize_element': return 'Resize element';
     case 'update_title': return 'Rename presentation';
+    case 'set_custom_code': return 'Author HTML/CSS/JS';
+    case 'set_slide_source': return 'Author slide source';
+    case 'set_deck_story': return 'Edit deck story';
     default: return op.op.replace(/_/g, ' ');
   }
 }
@@ -133,6 +139,10 @@ export function runPipeline(
     const before = doc.slides.find((x) => x.id === s.id);
     if (!before) { affectedSlides.add(s.id); continue; }
     let changed = false;
+    // Phase 2: slide source + narrative are document state too — a source-only
+    // edit must still mark the slide affected for reveal/flash/thumbnails.
+    if (JSON.stringify(before.source ?? null) !== JSON.stringify(s.source ?? null)) changed = true;
+    if (JSON.stringify(before.narrative ?? null) !== JSON.stringify(s.narrative ?? null)) changed = true;
     for (const e of s.elements) {
       const b = before.elements.find((x) => x.id === e.id);
       if (!b) { touched.add(e.id); changed = true; continue; }
@@ -147,6 +157,13 @@ export function runPipeline(
     ['align', 'distribute', 'stack', 'group', 'ungroup', 'move_element', 'resize_element', 'rotate_element'].includes(o.op),
   ).length;
   const themeChanged = ops.some((o) => o.op === 'apply_theme');
+  // Authored code always previews — whether it arrived as a rewrite
+  // (set_custom_code) or as a brand-new html block (add_element kind=html).
+  const customCodeBlocks = ops.filter((o) =>
+    o.op === 'set_custom_code' || (o.op === 'add_element' && o.kind === 'html' && Boolean(o.props?.code)),
+  ).length;
+  // A slide scene rewrite always previews — same policy as authored blocks.
+  const sourceSlides = ops.filter((o) => o.op === 'set_slide_source').length;
   const summary: PipelineSummary = {
     elementsAffected: touched.size,
     elementsDeleted: deletedElements,
@@ -154,11 +171,15 @@ export function runPipeline(
     themeChanged,
     layoutRestructured: layoutOps >= 4 || ops.some((o) => o.op === 'group' || o.op === 'stack'),
     explicitDestructive: modelDestructive || deletedElements > 0 || deletedSlides > 0,
+    customCodeChanged: customCodeBlocks > 0,
+    slideSourceChanged: sourceSlides > 0,
     createdSlides,
     createdElements,
     modifiedElements,
     deletedElements,
     deletedSlides,
+    customCodeBlocks,
+    sourceSlides,
     affectedSlides: [...affectedSlides],
     lines: [],
   };
@@ -178,6 +199,12 @@ function buildSummaryLines(ops: AgentOp[], s: PipelineSummary): string[] {
   if (s.deletedSlides > 0) lines.push(`Delete ${s.deletedSlides} slide${s.deletedSlides === 1 ? '' : 's'}`);
   const themeOp = ops.find((o) => o.op === 'apply_theme');
   if (themeOp && themeOp.op === 'apply_theme') lines.push(`Apply ${themeOp.theme} theme`);
+  if (s.customCodeBlocks > 0) {
+    lines.push(`Author HTML/CSS/JS in ${s.customCodeBlocks} block${s.customCodeBlocks === 1 ? '' : 's'}`);
+  }
+  if (s.sourceSlides > 0) {
+    lines.push(`Author slide source on ${s.sourceSlides} slide${s.sourceSlides === 1 ? '' : 's'}`);
+  }
   const slotOps = ops.filter((o) => o.op === 'update_slot' || (o.op === 'add_element' && o.kind === 'image-slot')).length;
   if (slotOps > 0) lines.push(`Add ${slotOps} image slot${slotOps === 1 ? '' : 's'} (paste a picture to fill)`);
   if (lines.length === 0) lines.push(`${ops.length} small edit${ops.length === 1 ? '' : 's'}`);

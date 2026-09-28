@@ -93,11 +93,11 @@ describe('slide filmstrip', () => {
     const third = order()[1];
     expect(order()).toEqual([idA, third, idB]);
 
-    fireEvent.click(within(list()[0] as HTMLElement).getByTitle('Move slide down'));
+    fireEvent.click(within(list()[0] as HTMLElement).getByRole('button', { name: 'Move slide down' }));
     expect(order()).toEqual([third, idA, idB]);
 
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(within(list()[2] as HTMLElement).getByTitle('Delete slide'));
+    fireEvent.click(within(list()[2] as HTMLElement).getByRole('button', { name: 'Delete slide' }));
     expect(list()).toHaveLength(2);
     expect(order()).toEqual([third, idA]);
   });
@@ -105,14 +105,14 @@ describe('slide filmstrip', () => {
   it('preserves the hidden-slide affordance', () => {
     renderWith(<SlideNavigator />);
     const first = screen.getByTestId('filmstrip-list').querySelectorAll('li')[0] as HTMLElement;
-    fireEvent.click(within(first).getByTitle(/Hide slide/));
+    fireEvent.click(within(first).getByRole('button', { name: 'Hide slide' }));
     expect(screen.getByTestId('probe').dataset.count).toBe('2');
     expect((screen.getByTestId('filmstrip-list').querySelectorAll('li')[0] as HTMLElement).textContent).toContain('hidden');
   });
 });
 
-describe('contextual properties (top bar)', () => {
-  it('renders the same property groups in the bar layout', () => {
+describe('contextual properties (docked panel)', () => {
+  it('renders the same property groups in the properties surface', () => {
     renderWith(<PropertiesBar />);
     const bar = screen.getByTestId('properties-bar');
     expect(within(bar).getByText('Slide')).toBeTruthy();
@@ -147,8 +147,8 @@ describe('organized toolbar', () => {
   it('exposes the primary creation tools and the insert menus', () => {
     renderWith(<Toolbar />);
     const bar = screen.getByTestId('studio-toolbar');
-    for (const label of ['Heading', 'Paragraph', 'Image', 'Image slot', 'Rectangle', 'Table', 'Bar chart', 'Timeline', 'Flowchart']) {
-      expect(within(bar).getByTitle(new RegExp(`^Insert ${label}$`))).toBeTruthy();
+    for (const label of ['Heading', 'Paragraph', 'Image', 'Rectangle', 'Table', 'Bar chart', 'Timeline', 'Flowchart']) {
+      expect(within(bar).getByRole('button', { name: `Insert ${label}` })).toBeTruthy();
     }
     expect(within(bar).getByRole('button', { name: 'Insert ▾' })).toBeTruthy();
     expect(within(bar).getByRole('button', { name: 'Undo' })).toBeTruthy();
@@ -157,7 +157,7 @@ describe('organized toolbar', () => {
 
   it('inserts through the existing command system', () => {
     renderWith(<Toolbar />);
-    fireEvent.click(screen.getByTitle('Insert Bar chart'));
+    fireEvent.click(screen.getByRole('button', { name: 'Insert Bar chart' }));
     expect(screen.getByTestId('probe').dataset.count).toBe('2');
   });
 

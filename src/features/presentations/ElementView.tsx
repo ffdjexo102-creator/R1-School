@@ -2,9 +2,10 @@
 'use client';
 
 import React, { memo } from 'react';
-import type { PresentationElement, TextContent } from '@/lib/presentations/schema';
+import type { PresentationElement, Slide, TextContent } from '@/lib/presentations/schema';
 import { textToPlain } from '@/lib/presentations/schema';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
+import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
 import { layoutFlowchart, layoutTimeline } from '@/lib/presentations/compose';
 
 function cssAppearance(el: PresentationElement): React.CSSProperties {
@@ -196,9 +197,59 @@ export function FlowchartView({ el }: { el: PresentationElement }) {
   );
 }
 
+/**
+ * A custom HTML/CSS/JS block (M10), rendered where the author put it: the
+ * markup and scoped styles live directly in the slide DOM, so the slide stays
+ * inspectable, selectable and editable — no frame, no flattened image. The
+ * block's script is deliberately NOT executed here; authored behaviour runs in
+ * a sandboxed runtime (Present mode, the exported file, or the block's Run
+ * preview), never in the editor origin.
+ */
+function CustomCodeView({ el }: { el: PresentationElement }) {
+  const scope = customCodeScope(el.id);
+  const code = el.code ?? { html: '', css: '', js: '' };
+  return (
+    <div style={{ width: '100%', height: '100%', overflow: 'hidden' }} data-r1cc-editor={el.id}>
+      <style>{code.css}</style>
+      <div
+        className={scope}
+        data-r1cc
+        style={{ width: '100%', height: '100%' }}
+        dangerouslySetInnerHTML={{ __html: code.html }}
+      />
+    </div>
+  );
+}
+
+/**
+ * The slide-level canonical scene (Phase 2). Renders beneath native elements:
+ * slide background → source base → native elements (layerIndex) → overlays.
+ * Markup and slide-scoped styles live in the slide DOM so the scene stays
+ * inspectable; the slide's script is NEVER executed here — only in the
+ * sandboxed Run preview, present-mode sandbox, or the exported file.
+ */
+export function SlideSourceView({ slide }: { slide: Slide }) {
+  const src = slide.source;
+  if (!src) return null;
+  const scope = slideSourceScope(slide.id);
+  return (
+    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} data-r1-slide-source={slide.id}>
+      <style>{src.css}</style>
+      <div
+        className={scope}
+        data-r1-slide-root
+        style={{ width: '100%', height: '100%' }}
+        dangerouslySetInnerHTML={{ __html: src.html }}
+      />
+    </div>
+  );
+}
+
 function ElementViewInner({ el }: { el: PresentationElement }) {
   if (el.hidden) return null;
   switch (el.kind) {
+    case 'html':
+      return <CustomCodeView el={el} />;
     case 'heading': case 'subheading': case 'paragraph': case 'caption':
     case 'quote': case 'label': case 'list': case 'numbered-list':
     case 'slide-title': case 'header': case 'footer': case 'page-number':

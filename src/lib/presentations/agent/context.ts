@@ -6,6 +6,7 @@
 import type { Presentation, PresentationElement, Slide } from '../schema';
 import { textToPlain } from '../schema';
 import { getComponentDef } from '../registry';
+import { extractSemanticIds } from '../custom-code';
 
 export interface AgentSelection {
   slideId: string | null;
@@ -18,14 +19,28 @@ export interface AgentContext {
   slideSize: { w: number; h: number };
   theme: { name?: string; variant?: string; tokens?: Record<string, string> };
   slideCount: number;
-  slides: { id: string; name: string; kinds: Record<string, number>; elements: number; hidden: boolean }[];
+  slides: { id: string; name: string; kinds: Record<string, number>; elements: number; hidden: boolean; hasSource: boolean }[];
+  story?: { topic?: string; audience?: string; goal?: string };
   currentSlide: null | {
     id: string;
     name: string;
     background?: string;
+    source?: {
+      version: number;
+      bytes: number;
+      semanticIds: string[];
+      narrativeRole?: string;
+      keyMessage?: string;
+      /** Bounded excerpt of the live scene — enough to patch precisely. */
+      html: string;
+      css: string;
+      jsBytes: number;
+      truncated: boolean;
+    };
     elements: {
       id: string; kind: string; x: number; y: number; w: number; h: number;
       rotation?: number; locked?: boolean; text?: string; group?: string;
+      hasCode?: boolean; codeBytes?: number;
     }[];
     groups: { id: string; children: string[] }[];
   };
@@ -47,6 +62,7 @@ function digestElement(e: PresentationElement) {
     ...(e.text ? { text: textToPlain(e.text).slice(0, 300) } : {}),
     ...(e.groupId ? { group: e.groupId } : {}),
     ...(e.kind === 'image-slot' ? { slotSubject: e.imageSlot?.subject ?? '', slotStatus: e.imageSlot?.status ?? 'missing' } : {}),
+    ...(e.kind === 'html' && e.code ? { hasCode: true, codeBytes: (e.code.html?.length ?? 0) + (e.code.css?.length ?? 0) + (e.code.js?.length ?? 0) } : {}),
     ...(e.chartData ? { chart: `${e.chartData.labels.length} labels × ${e.chartData.series.length} series` } : {}),
     ...(e.timelineData ? { timelineEvents: e.timelineData.events.length } : {}),
     ...(e.diagramData ? { diagramNodes: e.diagramData.nodes.length } : {}),
@@ -63,6 +79,32 @@ function slideInventory(slide: Slide): Record<string, number> {
 }
 
 const MAX_DIGEST_ELEMENTS = 60;
+
+/**
+ * Bounded view of a slide's canonical scene for the target slide only:
+ * revision (for expectedSourceVersion), size, semantic ids, narrative role —
+ * plus a capped excerpt of the live markup/styles so patches are precise.
+ * Behaviour travels as a byte count, never as code.
+ */
+const SOURCE_HTML_EXCERPT = 3000;
+const SOURCE_CSS_EXCERPT = 1500;
+
+function digestSlideSource(slide: Slide) {
+  const src = slide.source;
+  if (!src) throw new Error('digestSlideSource needs slide.source');
+  const truncated = src.html.length > SOURCE_HTML_EXCERPT || src.css.length > SOURCE_CSS_EXCERPT;
+  return {
+    version: src.sourceVersion ?? 1,
+    bytes: src.html.length + src.css.length + src.js.length,
+    semanticIds: extractSemanticIds(src.html, 20),
+    ...(slide.narrative?.role ? { narrativeRole: slide.narrative.role } : {}),
+    ...(slide.narrative?.keyMessage ? { keyMessage: slide.narrative.keyMessage } : {}),
+    html: src.html.slice(0, SOURCE_HTML_EXCERPT),
+    css: src.css.slice(0, SOURCE_CSS_EXCERPT),
+    jsBytes: src.js.length,
+    truncated,
+  };
+}
 
 export function buildAgentContext(
   doc: Presentation,
@@ -98,12 +140,21 @@ export function buildAgentContext(
       kinds: slideInventory(s),
       elements: s.elements.filter((e) => !e.hidden).length,
       hidden: !!s.hidden,
+      hasSource: s.source !== undefined,
     })),
+    ...(doc.story ? {
+      story: {
+        ...(doc.story.topic ? { topic: doc.story.topic } : {}),
+        ...(doc.story.audience ? { audience: doc.story.audience } : {}),
+        ...(doc.story.goal ? { goal: doc.story.goal } : {}),
+      },
+    } : {}),
     currentSlide: current
       ? {
           id: current.id,
           name: current.name || '(untitled)',
           background: current.background?.fill,
+          ...(current.source ? { source: digestSlideSource(current) } : {}),
           elements: current.elements
             .filter((e) => !e.hidden)
             .slice(0, MAX_DIGEST_ELEMENTS)

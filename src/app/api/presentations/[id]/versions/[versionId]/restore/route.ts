@@ -10,6 +10,7 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { migratePresentation } from '@/lib/presentations/schema';
+import { canonicalizeDocumentCode } from '@/lib/presentations/custom-code';
 import { validatePresentation } from '@/lib/presentations/validator';
 
 export const runtime = 'nodejs';
@@ -50,6 +51,12 @@ export async function POST(
     restored = migratePresentation(version.snapshot);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Stored version is unreadable.' }, { status: 422 });
+  }
+  // A stored snapshot is untrusted input like any other: canonicalize its code.
+  try {
+    canonicalizeDocumentCode(restored);
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Stored version has invalid custom code.' }, { status: 422 });
   }
   const check = validatePresentation(restored);
   if (!check.valid) {

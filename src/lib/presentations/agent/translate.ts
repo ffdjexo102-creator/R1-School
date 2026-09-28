@@ -10,7 +10,9 @@ import { R1_THEMES } from '../themes';
 import type { Presentation } from '../schema';
 import { newId } from '../schema';
 import type { AgentOp } from './ops-schema';
-import { assertNoDangerousMarkup } from './ops-schema';
+import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
+import { inspectDesign, prepareDesign } from './design';
+import { customCodeScope } from '../custom-code';
 
 export interface RefScope {
   slides: Map<string, string>;
@@ -109,6 +111,31 @@ function locateAll(
   return { slideId: first.slideId, ids };
 }
 
+/**
+ * Deterministic element id for a batch-created element.
+ *
+ * A batch must be replayable: the client sends previewed operations back to be
+ * re-validated, and a quality-loop refinement is a second batch written against
+ * the ids the first batch produced. With random ids both of those resolve
+ * against ids that no longer exist, so an id derived from the op's own ref is
+ * used instead — the same operation always yields the same element. Refs are
+ * unique within a batch, and a collision with an existing id is disambiguated.
+ */
+function stableElementId(doc: Presentation, ref: string | undefined): string {
+  if (!ref) return newId('el');
+  const taken = new Set<string>();
+  for (const s of doc.slides) for (const e of s.elements) taken.add(e.id);
+  let hash = 2166136261;
+  for (let i = 0; i < ref.length; i += 1) {
+    hash ^= ref.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  const base = `el-${hash.toString(36)}`;
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
 /** Resolve an element ref-or-id to a real id (refs from this batch first). */
 function resolveElement(scope: RefScope, raw: string): string {
   return scope.elements.get(raw) ?? raw;
@@ -167,12 +194,31 @@ export function translateOp(
       return { type: 'toggle_slide_hidden', label: 'AI: slide visibility', payload: { slideId: resolveSlide(scope, op.slideId), hidden: op.hidden } };
     case 'set_slide_transition':
       return { type: 'set_slide_transition', label: 'AI: slide transition', payload: { slideId: resolveSlide(scope, op.slideId), transition: op.transition, ...(op.duration !== undefined ? { duration: op.duration } : {}) } };
+    case 'set_slide_source': {
+      // The slide's canonical scene, authored directly. The source payload is
+      // exempt from the data-markup guard (it IS code) and is sanitized by
+      // the command layer; the narrative rides the same atomic command.
+      const slideId = resolveSlide(scope, op.slideId);
+      if (!doc.slides.some((s) => s.id === slideId)) throw new Error(`Unknown slide ${op.slideId}`);
+      assertCodePayloadIsBounded(op.source);
+      return {
+        type: 'set_slide_source', label: 'AI: author slide source',
+        payload: {
+          slideId, source: op.source,
+          ...(op.expectedSourceVersion !== undefined ? { expectedSourceVersion: op.expectedSourceVersion } : {}),
+          ...(op.narrative ? { narrative: op.narrative } : {}),
+        },
+      };
+    }
     case 'add_element': {
       const requestedSlide = op.slideRef ? resolveSlide(scope, op.slideRef) : op.slideId ? resolveSlide(scope, op.slideId) : defaultSlideId;
       const slide = doc.slides.find((s) => s.id === requestedSlide);
       if (!slide) throw new Error(`Unknown slide ${requestedSlide}`);
       assertNoDangerousMarkup(op.props ?? {}, `add_element.${op.kind}`);
-      const id = newId('el');
+      if (op.props?.code && op.kind !== 'html') {
+        throw new Error(`add_element: code is only valid on kind=html (got ${op.kind})`);
+      }
+      const id = stableElementId(doc, op.ref);
       if (op.ref) {
         if (scope.elements.has(op.ref)) throw new Error(`Duplicate element ref ${op.ref}`);
         scope.elements.set(op.ref, id);
@@ -331,6 +377,41 @@ export function translateOp(
       assertNoDangerousMarkup(op.value, 'update_data');
       return { type: 'update_data', label: 'AI: edit data', payload: { slideId, elementId: id, field: op.field, value: op.value } };
     }
+    case 'set_slide_design': {
+      // A design is a full-slide artifact on a real slide. The generated markup
+      // is sanitized here (the same canonical path a custom block uses), and
+      // the result is checked so an unusable design never reaches the document.
+      const slideId = resolveSlide(scope, op.slideRef ?? op.slideId ?? defaultSlideId);
+      if (!doc.slides.some((s) => s.id === slideId)) throw new Error(`Unknown slide ${slideId}`);
+      // The design element has a deterministic id so its CSS scope is the same
+      // on every regeneration, and so the validator, the renderer and the
+      // exporter all agree on one scope for this slide's design.
+      const designId = `d-${slideId.replace(/[^A-Za-z0-9_-]/g, '')}`;
+      const prepared = prepareDesign(op.design, customCodeScope(designId));
+      if (!prepared.ok) throw new Error(`Generated design rejected: ${prepared.errors[0]}`);
+      const check = inspectDesign(op.design);
+      if (!check.ok) throw new Error(`Generated design failed inspection: ${check.problems[0]}`);
+      return {
+        type: 'set_slide_design', label: 'AI: design slide',
+        payload: {
+          slideId,
+          elementId: designId,
+          design: prepared.value.code,
+          ...(op.backgroundFill ? { backgroundFill: op.backgroundFill } : {}),
+          ...(op.name ? { name: op.name } : {}),
+        },
+      };
+    }
+    case 'set_custom_code': {
+      const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
+      const el = findElement(doc, slideId, id);
+      requireCaps(el.kind, id, ['custom-code'], 'set_custom_code');
+      assertCodePayloadIsBounded(op.code);
+      return {
+        type: 'set_custom_code', label: 'AI: author code',
+        payload: { slideId, elementId: id, code: op.code },
+      };
+    }
     case 'apply_theme': {
       if (!R1_THEMES.some((t) => t.name === op.theme)) throw new Error(`Unknown theme ${op.theme}`);
       return { type: 'apply_theme', label: `AI: theme ${op.theme}`, payload: { theme: op.theme } };
@@ -338,6 +419,10 @@ export function translateOp(
     case 'update_title': {
       assertNoDangerousMarkup({ title: op.title }, 'update_title');
       return { type: 'update_title', label: 'AI: rename', payload: { title: op.title } };
+    }
+    case 'set_deck_story': {
+      assertNoDangerousMarkup({ story: op.story }, 'set_deck_story');
+      return { type: 'set_deck_story', label: 'AI: deck story', payload: { story: op.story } };
     }
     case 'set_animation': {
       const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);

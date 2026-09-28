@@ -6,6 +6,7 @@ import type { Command } from './commands';
 import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
 import { createSlide, newId } from './schema';
 import { createElement, getComponentDef } from './registry';
+import { customCodeScope, sanitizeCustomCode, sanitizeSlideSource, slideSourceScope } from './custom-code';
 import { alignElements, applyGroupMove, childOffsets, clampGeometry, distributeElements, rotateGroupChildren, scaleGroupChildren, unionBounds } from './geometry';
 import type { AlignOp } from './geometry';
 import { stackLayout } from './layout';
@@ -24,6 +25,20 @@ function getSlide(doc: Presentation, slideId: string): Slide {
 function renumberLayers(slide: Slide): void {
   const sorted = [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex);
   sorted.forEach((e, i) => { e.layerIndex = i; });
+}
+
+/**
+ * Attach authored code to an element in its canonical, sanitized form. This is
+ * the ONLY way code enters a document: every path (AI op, inspector, import)
+ * goes through here, so stored markup is always allowlisted and block-scoped.
+ */
+function applyCustomCode(el: PresentationElement, raw: unknown): void {
+  if (el.kind !== 'html') {
+    throw new Error(`Only html elements may carry custom code (this is ${el.kind})`);
+  }
+  const clean = sanitizeCustomCode(raw, customCodeScope(el.id));
+  if (!clean.ok) throw new Error(clean.errors[0] ?? 'Invalid custom code');
+  el.code = clean.value;
 }
 
 export function applyCommand(doc: Presentation, cmd: Command): Presentation {
@@ -110,6 +125,72 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       s.buildMode = mode;
       return next;
     }
+    case 'set_slide_source': {
+      // Phase 2: the slide itself is HTML-first. HTML/CSS/JS commit atomically
+      // as one source revision; narrative metadata may ride along without
+      // bumping the revision. Blank source removes the layer (native-only).
+      const s = getSlide(next, String(p.slideId));
+      const current = s.source;
+      if (p.expectedSourceVersion !== undefined && p.expectedSourceVersion !== null) {
+        const want = Number(p.expectedSourceVersion);
+        const have = current?.sourceVersion ?? 1;
+        if (Number.isFinite(want) && want !== have) {
+          throw new Error(
+            `SOURCE_VERSION_CONFLICT: slide source is at revision ${have}, writer expected ${want}. Re-read the slide and retry.`,
+          );
+        }
+      }
+      const raw = (p.source ?? {}) as Record<string, unknown>;
+      const html = typeof raw.html === 'string' ? raw.html : current?.html ?? '';
+      const css = typeof raw.css === 'string' ? raw.css : current?.css ?? '';
+      const js = typeof raw.js === 'string' ? raw.js : current?.js ?? '';
+      const clean = sanitizeSlideSource({ html, css, js }, slideSourceScope(s.id));
+      if (!clean.ok) throw new Error(`Slide source rejected: ${clean.errors[0]}`);
+      const blank = !clean.value.html.trim() && !clean.value.js.trim();
+      const sourceChanged =
+        !current ||
+        current.html !== clean.value.html ||
+        current.css !== clean.value.css ||
+        current.js !== clean.value.js;
+      if (blank) {
+        // No scene left: drop the layer entirely so the slide renders
+        // native-only, exactly like a legacy slide.
+        if (current !== undefined || p.narrative !== undefined) s.source = undefined;
+      } else if (sourceChanged) {
+        s.source = {
+          ...clean.value,
+          sourceVersion: (current?.sourceVersion ?? 0) + 1,
+        };
+      }
+      if (p.narrative !== undefined && p.narrative !== null && typeof p.narrative === 'object') {
+        const n = p.narrative as Record<string, unknown>;
+        const pick = (k: string, max: number): string | undefined => {
+          const v = n[k];
+          return typeof v === 'string' ? v.trim().slice(0, max) || undefined : undefined;
+        };
+        const merged = { ...(s.narrative ?? {}) } as Record<string, string | undefined>;
+        for (const [k, max] of [['purpose', 500], ['keyMessage', 500], ['role', 120], ['visualFocus', 300], ['transitionIntent', 300]] as const) {
+          const v = pick(k, max);
+          if (v !== undefined) merged[k] = v;
+        }
+        s.narrative = Object.keys(merged).length > 0 ? (merged as Slide['narrative']) : undefined;
+      }
+      return next;
+    }
+    case 'set_deck_story': {
+      const raw = (p.story ?? {}) as Record<string, unknown>;
+      const pick = (k: string, max: number): string | undefined => {
+        const v = raw[k];
+        return typeof v === 'string' ? v.trim().slice(0, max) || undefined : undefined;
+      };
+      const merged = { ...(next.story ?? {}) } as Record<string, string | undefined>;
+      for (const [k, max] of [['topic', 300], ['audience', 300], ['goal', 500], ['tone', 120], ['narrativeArc', 500], ['visualLanguage', 500]] as const) {
+        const v = pick(k, max);
+        if (v !== undefined) merged[k] = v;
+      }
+      next.story = Object.keys(merged).length > 0 ? (merged as Presentation['story']) : undefined;
+      return next;
+    }
     case 'add_element': {
       const slide = getSlide(next, String(p.slideId));
       const kind = p.kind as PresentationElement['kind'];
@@ -121,6 +202,9 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
         layerIndex: slide.elements.length,
       });
       if (p.props && typeof p.props === 'object') Object.assign(el, clone(p.props));
+      if (p.props && typeof p.props === 'object' && 'code' in p.props) {
+        applyCustomCode(el, (el as { code?: unknown }).code);
+      }
       el.layerIndex = slide.elements.length;
       slide.elements.push(el);
       return next;
@@ -478,6 +562,54 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       if (!el) throw new Error('Unknown element');
       if (p.animation === null || p.animation === undefined) delete el.animation;
       else el.animation = clone(p.animation);
+      return next;
+    }
+    case 'set_custom_code': {
+      // M10: authored HTML/CSS/JS. Sanitized on the way in; blank code removes
+      // the block's content rather than the element itself.
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      const code = p.code === null || p.code === undefined ? { html: '', css: '', js: '' } : p.code;
+      applyCustomCode(el, code);
+      if (!el.code!.html.trim() && !el.code!.js.trim()) delete el.code;
+      markTouched(el);
+      return next;
+    }
+    case 'set_slide_design': {
+      // M11: a generated design IS the slide. One full-bleed block owned by
+      // this command, so a redesign genuinely replaces the previous design
+      // instead of stacking a new composition on top of the old one.
+      const slide = getSlide(next, String(p.slideId));
+      const design = (p.design ?? {}) as { html?: string; css?: string; js?: string };
+      const fill = String(p.backgroundFill ?? '').trim();
+      if (fill) slide.background = { ...(slide.background ?? {}), fill: fill.slice(0, 40) };
+      // Remove any previous generated design, keeping every other element.
+      slide.elements = slide.elements.filter((e) => e.metadata?.r1Design !== true);
+      renumberLayers(slide);
+      if (typeof p.name === 'string' && p.name.trim()) slide.name = p.name.trim().slice(0, 200);
+
+      const el = createElement('html', {
+        x: 0,
+        y: 0,
+        w: next.settings?.size?.w ?? 1280,
+        h: next.settings?.size?.h ?? 720,
+      });
+      // The agent supplies a deterministic id so the design's CSS scope is
+      // stable across regenerations; fall back to a fresh id otherwise.
+      const requested = String(p.elementId ?? '');
+      el.id = /^[A-Za-z0-9_-]{1,80}$/.test(requested) ? requested : newId('el');
+      el.layerIndex = 0;
+      el.metadata = { ...(el.metadata ?? {}), r1Design: true };
+      applyCustomCode(el, {
+        html: String(design.html ?? ''),
+        css: String(design.css ?? ''),
+        js: String(design.js ?? ''),
+      });
+      // The design sits underneath any structured content the author keeps.
+      slide.elements.unshift(el);
+      renumberLayers(slide);
       return next;
     }
     case 'update_title': {

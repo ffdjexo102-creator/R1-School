@@ -40,6 +40,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'nudge-right', label: 'Nudge right', keys: '→', match: (e) => e.key === 'ArrowRight' && !mod(e) },
   { id: 'prev-slide', label: 'Previous slide', keys: 'PgUp', match: (e) => e.key === 'PageUp' && !mod(e) },
   { id: 'next-slide', label: 'Next slide', keys: 'PgDn', match: (e) => e.key === 'PageDown' && !mod(e) },
+  { id: 'html-mode', label: 'Toggle HTML mode', keys: 'Ctrl+E', match: (e) => key(e, 'e', { mod: true }) },
 ];
 
 /** True when the event target is an editable text field (skip canvas shortcuts). */

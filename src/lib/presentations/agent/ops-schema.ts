@@ -1,12 +1,16 @@
-// ─── R1 Presentation Agent: strict operation language (M3) ───────────────────
-// The model emits ONLY these ops. Everything else — HTML, CSS, SVG, JS,
-// coordinates-drawing, invented kinds, image URLs — is rejected by schema
-// here and re-checked by the server pipeline before commit.
+// ─── R1 Presentation Agent: strict operation language (M3, M10, Phase 2) ────
+// The model emits ONLY these ops. Structured payloads are still closed and
+// validated; authored code travels through exactly two ops (`set_custom_code`
+// for an html element block, `set_slide_source` for a slide scene) and is
+// sanitized server-side before it can enter a document. Everything else —
+// invented kinds, raw markup smuggled through other fields, image URLs — is
+// rejected here and re-checked by the pipeline before commit.
 
 import { z } from 'zod';
-import { COMPONENT_KINDS } from '../schema';
+import { COMPONENT_KINDS, CustomCodeSchema, SlideSourcePayloadSchema } from '../schema';
 import { ChartDataSchema, DiagramDataSchema, TableDataSchema, TimelineDataSchema } from '../schema';
 import { TextContentSchema } from '../schema';
+import { AlignOpSchema, DistributeOrientationSchema, EasingSchema, EntranceTypeSchema, EmphasisTypeSchema, ExitTypeSchema, LayerOpSchema, SlideTransitionSchema, StackDirectionSchema } from './enums';
 
 const idRef = z.string().trim().min(1).max(80);
 const slideRef = z.string().trim().min(1).max(80);
@@ -49,6 +53,8 @@ const elementProps = z.object({
   chartData: ChartDataSchema.optional(),
   timelineData: TimelineDataSchema.optional(),
   diagramData: DiagramDataSchema.optional(),
+  /** M10: authored markup/styles/behaviour — only valid on kind=html. */
+  code: CustomCodeSchema.optional(),
 }).strict();
 
 export const AgentOpSchema = z.discriminatedUnion('op', [
@@ -61,7 +67,23 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_slide_background'), slideId: idRef, fill: z.string().trim().max(40) }).strict(),
   z.object({ op: z.literal('set_slide_notes'), slideId: idRef, notes: z.string().max(5000) }).strict(),
   z.object({ op: z.literal('toggle_slide_hidden'), slideId: idRef, hidden: z.boolean() }).strict(),
-  z.object({ op: z.literal('set_slide_transition'), slideId: idRef, transition: z.enum(['none', 'fade', 'slide']), duration: boundedNum(0, 10).optional() }).strict(),
+  z.object({ op: z.literal('set_slide_transition'), slideId: idRef, transition: SlideTransitionSchema, duration: boundedNum(0, 10).optional() }).strict(),
+  // ── slide source (Phase 2) ──
+  // The slide's canonical scene as one atomic artifact — the same sanitized
+  // source object the slide stores. expectedSourceVersion is the revision the
+  // context reported; a mismatch means someone else committed first.
+  z.object({
+    op: z.literal('set_slide_source'), slideId: idRef,
+    source: SlideSourcePayloadSchema,
+    expectedSourceVersion: z.number().int().min(1).max(1000000).optional(),
+    narrative: z.object({
+      purpose: z.string().trim().max(500).optional(),
+      keyMessage: z.string().trim().max(500).optional(),
+      role: z.string().trim().max(120).optional(),
+      visualFocus: z.string().trim().max(300).optional(),
+      transitionIntent: z.string().trim().max(300).optional(),
+    }).strict().optional(),
+  }).strict(),
   // ── elements ──
   z.object({
     op: z.literal('add_element'), slideId: idRef.optional(), slideRef: slideRef.optional(),
@@ -78,7 +100,7 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('update_text'), ...slideScope, elementId: idRef, text: textPatch }).strict(),
   z.object({ op: z.literal('update_run'), ...slideScope, elementId: idRef, paragraph: z.number().int().min(0).max(99), run: z.number().int().min(0).max(199), patch: runPatch }).strict(),
   z.object({ op: z.literal('update_appearance'), ...slideScope, elementIds: z.array(idRef).min(1).max(50), appearance: appearancePatch }).strict(),
-  z.object({ op: z.literal('set_layer'), ...slideScope, elementId: idRef, layerOp: z.enum(['forward', 'front', 'backward', 'back']) }).strict(),
+  z.object({ op: z.literal('set_layer'), ...slideScope, elementId: idRef, layerOp: LayerOpSchema }).strict(),
   z.object({ op: z.literal('set_lock'), ...slideScope, elementIds: z.array(idRef).min(1).max(50), locked: z.boolean() }).strict(),
   z.object({ op: z.literal('set_hidden'), ...slideScope, elementIds: z.array(idRef).min(1).max(50), hidden: z.boolean() }).strict(),
   z.object({ op: z.literal('update_slot'), ...slideScope, elementId: idRef, subject: z.string().trim().min(1).max(300).optional(), aspect: z.string().trim().max(20).optional() }).strict(),
@@ -91,19 +113,49 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   // ── composition ──
   z.object({ op: z.literal('group'), ...slideScope, elementIds: z.array(idRef).min(2).max(50) }).strict(),
   z.object({ op: z.literal('ungroup'), ...slideScope, groupId: idRef }).strict(),
-  z.object({ op: z.literal('align'), ...slideScope, elementIds: z.array(idRef).min(2).max(50), alignOp: z.enum(['left', 'center-h', 'right', 'top', 'center-v', 'bottom']) }).strict(),
-  z.object({ op: z.literal('distribute'), ...slideScope, elementIds: z.array(idRef).min(3).max(50), orientation: z.enum(['horizontal', 'vertical']) }).strict(),
-  z.object({ op: z.literal('stack'), ...slideScope, elementIds: z.array(idRef).min(2).max(50), direction: z.enum(['row', 'column']), gap: boundedNum(0, 400).optional(), align: z.enum(['start', 'center', 'end']).optional() }).strict(),
+  z.object({ op: z.literal('align'), ...slideScope, elementIds: z.array(idRef).min(2).max(50), alignOp: AlignOpSchema }).strict(),
+  z.object({ op: z.literal('distribute'), ...slideScope, elementIds: z.array(idRef).min(3).max(50), orientation: DistributeOrientationSchema }).strict(),
+  z.object({ op: z.literal('stack'), ...slideScope, elementIds: z.array(idRef).min(2).max(50), direction: StackDirectionSchema, gap: boundedNum(0, 400).optional(), align: z.enum(['start', 'center', 'end']).optional() }).strict(),
   z.object({ op: z.literal('update_data'), ...slideScope, elementId: idRef, field: z.enum(['tableData', 'chartData', 'timelineData', 'diagramData']), value: z.unknown() }).strict(),
+  // ── generated design (M11) ──
+  // A whole designed slide as one artifact. Same sanitized code object as a
+  // custom block: the design mode has no privileged path into the document.
+  z.object({
+    op: z.literal('set_slide_design'), ...slideScope,
+    design: z.object({
+      html: z.string().trim().min(1),
+      css: z.string().optional().default(''),
+      js: z.string().optional().default(''),
+    }).strict(),
+    /** Optional slide background painted to match the design. */
+    backgroundFill: z.string().trim().max(40).optional(),
+    name: z.string().trim().max(200).optional(),
+  }).strict(),
+  // ── authored code (M10) ──
+  z.object({
+    op: z.literal('set_custom_code'), ...slideScope,
+    elementId: idRef, code: CustomCodeSchema,
+  }).strict(),
   // ── presentation ──
   z.object({ op: z.literal('apply_theme'), theme: z.string().trim().min(1).max(120) }).strict(),
   z.object({ op: z.literal('update_title'), title: z.string().trim().min(1).max(300) }).strict(),
   z.object({
+    op: z.literal('set_deck_story'),
+    story: z.object({
+      topic: z.string().trim().max(300).optional(),
+      audience: z.string().trim().max(300).optional(),
+      goal: z.string().trim().max(500).optional(),
+      tone: z.string().trim().max(120).optional(),
+      narrativeArc: z.string().trim().max(500).optional(),
+      visualLanguage: z.string().trim().max(500).optional(),
+    }).strict(),
+  }).strict(),
+  z.object({
     op: z.literal('set_animation'), ...slideScope, elementId: idRef,
     animation: z.object({
-      entrance: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
-      emphasis: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
-      exit: z.object({ type: z.string().trim().max(40), duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']).optional() }).strict().optional(),
+      entrance: z.object({ type: EntranceTypeSchema, duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: EasingSchema.optional() }).strict().optional(),
+      emphasis: z.object({ type: EmphasisTypeSchema, duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: EasingSchema.optional() }).strict().optional(),
+      exit: z.object({ type: ExitTypeSchema, duration: boundedNum(0, 10).optional(), delay: boundedNum(0, 30).optional(), easing: EasingSchema.optional() }).strict().optional(),
     }).strict().nullable(),
   }).strict(),
 ]);
@@ -138,13 +190,27 @@ export function parseAgentResponse(raw: unknown): AgentResponse {
 }
 
 // ─── Dangerous-markup guard ──────────────────────────────────────────────────
-// Text/data strings must never carry scripts, iframes, event handlers, or
-// markup the renderer would execute. Rendering escapes everything, but the
-// agent layer rejects it first so hostile payloads never enter state.
+// Structured text/data strings must never carry scripts, iframes, event
+// handlers, or markup the renderer would execute. Rendering escapes
+// everything, and the agent layer rejects hostile payloads first so they never
+// enter state.
+//
+// M10: authored code is a sanctioned exception, and only as the `code`
+// payload of `set_custom_code` / `props.code`, or the `source` payload of
+// `set_slide_source`. Those payloads are not trusted here — they go straight
+// to custom-code.ts, which rebuilds the markup from an allowlist, scopes the
+// CSS, and policy-checks the script. No other field, and no other nesting,
+// may carry markup.
 
 const DANGEROUS_RE = /<\s*(script|iframe|object|embed|form|style|link|meta|base)\b|on[a-z]+\s*=\s*["']|javascript\s*:/i;
 
+/** The paths whose contents are authored code rather than data. */
+function isAuthoredCodePath(path: string): boolean {
+  return /(^|\.)code(\.|$)/.test(path) || /\.code\./.test(path) || /(^|\.)source(\.|$)/.test(path) || /\.source\./.test(path);
+}
+
 export function assertNoDangerousMarkup(value: unknown, path = '$'): void {
+  if (isAuthoredCodePath(path)) return;
   if (typeof value === 'string') {
     if (DANGEROUS_RE.test(value)) throw new Error(`Dangerous markup rejected at ${path}`);
     return;
@@ -161,5 +227,21 @@ export function assertNoDangerousMarkup(value: unknown, path = '$'): void {
       }
       assertNoDangerousMarkup(v, `${path}.${k}`);
     }
+  }
+}
+
+/**
+ * The authored-code counterpart: reject a code payload that tries to smuggle
+ * anything the sanitizer could not rebuild. The sanitizer is still the final
+ * authority (it strips rather than throws), this only fails fast on the
+ * obvious escapes so the agent gets a precise reason to retry.
+ */
+export function assertCodePayloadIsBounded(code: unknown): void {
+  if (code === null || typeof code !== 'object') return;
+  for (const [k, v] of Object.entries(code as Record<string, unknown>)) {
+    if (!['html', 'css', 'js'].includes(k)) {
+      throw new Error(`code.${k} is not an authored-code field (only html, css, js)`);
+    }
+    if (typeof v !== 'string') throw new Error(`code.${k} must be a string`);
   }
 }

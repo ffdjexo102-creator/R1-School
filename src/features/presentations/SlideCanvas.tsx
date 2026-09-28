@@ -8,7 +8,9 @@ import { clampGeometry, computeGuides, normalizeRotation, rotateGroupChildren, s
 import type { Bounds, GuideLine } from '@/lib/presentations/geometry';
 import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
-import { ElementView } from './ElementView';
+import { ElementView, SlideSourceView } from './ElementView';
+import { ToolButton } from './editor-ui';
+import { cn } from '@/lib/utils';
 
 interface LiveBounds { x: number; y: number; w: number; h: number; rotation: number }
 
@@ -31,7 +33,7 @@ function handleCursor(h: string): string {
 }
 
 export function SlideCanvas() {
-  const { doc, selection, select, dispatch } = usePresentationStore();
+  const { doc, selection, select, dispatch, guidesVisible, setGuidesVisible } = usePresentationStore();
   const studio = useStudio();
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -55,14 +57,20 @@ export function SlideCanvas() {
     sessionRef.current = session;
   }, [session ]);
 
+  // Fit = the largest scale that fits BOTH axes, so the 16:9 slide is always
+  // fully visible and centred in the canvas region without any page scrolling.
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const w = el.clientWidth;
-      setFitScale(Math.max(0.1, Math.min(1.5, w / SLIDE_WIDTH)));
-    });
+    const measure = () => {
+      const w = el.clientWidth - 40;
+      const h = el.clientHeight - 40;
+      if (w <= 0 || h <= 0) return;
+      setFitScale(Math.max(0.05, Math.min(1.5, Math.min(w / SLIDE_WIDTH, h / SLIDE_HEIGHT))));
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
+    measure();
     return () => ro.disconnect();
   }, []);
 
@@ -501,7 +509,14 @@ export function SlideCanvas() {
 
   // Null-safe: the empty-state early return lives below, after every hook,
   // so hook order is identical on every render (rules-of-hooks).
-  const sorted = slide ? [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex) : [];
+  const sorted = useMemo(
+    () => (slide ? [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex) : []),
+    [slide],
+  );
+  const selected = useMemo(
+    () => sorted.filter((e) => selection.elementIds.includes(e.id)),
+    [sorted, selection.elementIds],
+  );
 
   // Group selection: selection exactly matches one group's children.
   const groupSelection = useMemo(() => {
@@ -542,31 +557,42 @@ export function SlideCanvas() {
   }, [slide, selection.elementIds]);
 
   if (!slide) {
-    return <div className="flex h-full items-center justify-center text-sm text-slate-500">No slides yet — add one to begin.</div>;
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-neutral-500">
+        No slides yet — add one to begin.
+      </div>
+    );
   }
 
   return (
     <div className="flex h-full w-full flex-col">
       {(isolatedGroup || studio.cropId) && (
-        <div className="flex items-center justify-between bg-emerald-900 px-3 py-1 text-xs text-white">
-          <span>{studio.cropId ? 'Crop mode — drag to reposition, use corners to resize.' : `Editing group (${isolatedGroup?.children.length ?? 0} items) — Esc to exit.`}</span>
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2 bg-emerald-900 px-2.5 text-[11px] text-white">
+          <span className="truncate">
+            {studio.cropId ? 'Crop mode — drag to reposition, corners to resize' : `Editing group · ${isolatedGroup?.children.length ?? 0} items`}
+            <span className="ml-1.5 text-white/60">Esc to exit</span>
+          </span>
           <button
+            type="button"
             onClick={() => { if (studio.cropId) studio.setCropId(null); else setIsolated(null); }}
-            className="rounded bg-white px-2 py-0.5 text-[11px] text-black"
-          >Exit</button>
+            className="shrink-0 rounded-[4px] bg-white/15 px-1.5 py-0.5 font-medium transition-colors hover:bg-white/25"
+          >
+            Exit
+          </button>
         </div>
       )}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-slate-200 dark:bg-slate-900" style={{ minHeight: 0 }}>
-      <div ref={wrapRef} className="flex min-h-full w-full items-center justify-center p-6" style={{ minHeight: '100%' }}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-neutral-200 dark:bg-neutral-900" style={{ minHeight: 0 }}>
+      <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-5">
       <div
         data-surface
         onPointerDown={onSurfacePointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale, transform: undefined }}
-        className="relative shrink-0 overflow-hidden rounded-lg bg-white shadow-xl"
+        style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}
+        className="relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-elevated ring-1 ring-black/5"
       >
         <div style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff' }}>
+          <SlideSourceView slide={slide} />
           {sorted.map((el) => {
             if (el.hidden) return null;
             const b = boundsOf(el.id) ?? { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation ?? 0 };
@@ -701,7 +727,7 @@ export function SlideCanvas() {
             />
           )}
           {/* guides overlay */}
-          {guides.map((g, i) => (
+          {guidesVisible && guides.map((g, i) => (
             <div
               key={i}
               style={{
@@ -722,15 +748,56 @@ export function SlideCanvas() {
       </div>
       </div>
       </div>
-      <div className="flex items-center justify-center gap-1 border-t border-slate-200 bg-white px-2 py-1 dark:border-slate-800 dark:bg-slate-950">
-        <button title="Zoom out" onClick={() => setZoom(Math.max(0.1, Math.round(((zoom ?? fitScale) - 0.1) * 10) / 10))} className="rounded px-2 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">−</button>
-        <button title="Fit slide" onClick={() => setZoom(null)} className="min-w-14 rounded px-2 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">{Math.round(scale * 100)}%</button>
-        <button title="Zoom in" onClick={() => setZoom(Math.min(3, Math.round(((zoom ?? fitScale) + 0.1) * 10) / 10))} className="rounded px-2 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">+</button>
-        <button title="Fit selection" disabled={selection.elementIds.length === 0} onClick={zoomToFitSelection} className="rounded px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800">Fit selection</button>
-        <button title="Fullscreen editor" onClick={() => { const el = scrollRef.current; if (document.fullscreenElement) void document.exitFullscreen(); else void el?.requestFullscreen?.().catch(() => {}); }} className="rounded px-2 py-0.5 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">Fullscreen</button>
-        <span className="ml-2 hidden text-[11px] text-slate-400 sm:inline">Alt+drag duplicates · Double-click image to crop · Double-click group to edit</span>
+      <div
+        className={cn(
+          'flex h-8 shrink-0 items-center gap-1 border-t border-neutral-200 bg-white px-2 dark:border-neutral-800 dark:bg-neutral-900',
+          // Scrolling only appears when the user deliberately zooms past fit.
+          scale > fitScale + 0.001 && 'overflow-x-auto overflow-y-auto',
+          scale <= fitScale + 0.001 && 'overflow-hidden',
+        )}
+      >
+        <ToolButton label="Zoom out" iconOnly size="xs" tip="top" onClick={() => setZoom(Math.max(0.1, Math.round(((zoom ?? fitScale) - 0.1) * 10) / 10))} icon={<MinusGlyph />} />
+        <ToolButton
+          label={zoom === null ? 'Fit slide to window' : 'Reset zoom to fit'}
+          size="xs"
+          tip="top"
+          className="min-w-[3.25rem] tabular-nums"
+          onClick={() => setZoom(null)}
+        >
+          {Math.round(scale * 100)}%
+        </ToolButton>
+        <ToolButton label="Zoom in" iconOnly size="xs" tip="top" onClick={() => setZoom(Math.min(3, Math.round(((zoom ?? fitScale) + 0.1) * 10) / 10))} icon={<PlusGlyph />} />
+        <ToolButton label="Fit selection" size="xs" tip="top" disabled={selection.elementIds.length === 0} onClick={zoomToFitSelection}>
+          Fit
+        </ToolButton>
+        <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-800" aria-hidden="true" />
+        <ToolButton label="Snap guides" size="xs" tip="top" active={guidesVisible} onClick={() => setGuidesVisible(!guidesVisible)}>
+          Guides
+        </ToolButton>
+        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-[10px] text-neutral-400">
+          <span className="hidden tabular-nums lg:inline">
+            {selected.length === 0 ? 'Nothing selected' : `${selected.length} selected`}
+          </span>
+          <span className="hidden lg:inline">1280 × 720</span>
+        </span>
       </div>
     </div>
+  );
+}
+
+function MinusGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
+function PlusGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 

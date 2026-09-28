@@ -21,12 +21,13 @@ export type Capability =
   | 'table-data'
   | 'timeline-data'
   | 'diagram-data'
+  | 'custom-code'
   | 'groupable';
 
 export interface ComponentDef {
   kind: ComponentKind;
   label: string;
-  category: 'text' | 'shape' | 'media' | 'data' | 'chrome' | 'diagram';
+  category: 'text' | 'shape' | 'media' | 'data' | 'chrome' | 'diagram' | 'code';
   capabilities: Capability[];
   constraints: {
     minWidth?: number;
@@ -57,6 +58,7 @@ const CONTENT_REQUIREMENTS_BY_CATEGORY: Record<ComponentDef['category'], string[
   data: ['structured data', 'labels', 'series'],
   chrome: ['short text', 'placement'],
   diagram: ['nodes', 'connectors', 'layout strategy'],
+  code: ['semantic HTML', 'block-scoped CSS', 'optional JS for interaction'],
 };
 
 const CONTENT_REQUIREMENTS_OVERRIDE: Partial<Record<ComponentKind, string[]>> = {
@@ -72,6 +74,12 @@ const CONTENT_REQUIREMENTS_OVERRIDE: Partial<Record<ComponentKind, string[]>> = 
   flowchart: ['nodes', 'edges referencing node ids', 'layered layout strategy'],
   'stat-card': ['headline value', 'supporting label'],
   metric: ['single value'],
+  html: [
+    'semantic HTML (text may be authored directly — the only kind where that is allowed)',
+    'CSS is scoped to the block automatically: author plain selectors, never the app or :root',
+    'JS runs in a sandboxed runtime (Present, export, "Run interactions") — never in the editor page',
+    'no network calls, no external fonts/images/scripts: inline data and CSS/SVG visuals only',
+  ],
 };
 
 export function getContentRequirements(kind: ComponentKind): string[] {
@@ -445,6 +453,19 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
       },
     }),
   },
+  html: {
+    kind: 'html', label: 'Custom HTML/CSS/JS', category: 'code',
+    capabilities: ['move', 'resize', 'layer', 'custom-code', 'groupable'],
+    constraints: { minWidth: 80, minHeight: 60 },
+    editableProperties: ['code'],
+    compositionHints: [
+      'the extension mechanism: any visual, layout, animation, diagram, chart, simulation or UI the registry does not cover',
+      'one block per visual region; size it to the region it owns',
+      'scripts are inert until the deck is run (Present, export, or Run interactions)',
+    ],
+    defaultSize: { w: 1088, h: 460 },
+    defaultProps: () => ({ code: { html: '<div class="r1cc-empty"></div>', css: '', js: '' } }),
+  },
 };
 
 export function getComponentDef(kind: ComponentKind): ComponentDef {
@@ -512,7 +533,8 @@ export function buildCapabilityPrompt(): string {
     const ctx = getAllowedContexts(d.kind).join('/');
     return `- ${d.kind} [${d.category}]: caps=${caps} | needs: ${reqs} | ctx: ${ctx} | ${hints}`;
   });
-  return `R1 component registry (closed - never invent kinds; only emit ops below):\n${lines.join('\n')}`;
+  return `R1 component registry (one real component per listed kind — never invent a kind name; use kind "html" to build anything this list does not cover):
+${lines.join('\n')}`;
 }
 
 // ─── AI preview threshold (confirmed) ────────────────────────────────────────
@@ -524,6 +546,10 @@ export interface AiOperationSummary {
   themeChanged: boolean;
   layoutRestructured: boolean;
   explicitDestructive: boolean;
+  /** M10: authored code is always reviewed before it lands, never auto-applied. */
+  customCodeChanged?: boolean;
+  /** Phase 2: a slide scene rewrite is always reviewed before it lands. */
+  slideSourceChanged?: boolean;
 }
 
 /** Preview required when destructive or broad. Small ops execute immediately. */
@@ -534,6 +560,8 @@ export function requiresAiPreview(summary: AiOperationSummary): boolean {
     summary.slidesDeleted > 0 ||
     summary.themeChanged ||
     summary.layoutRestructured ||
-    summary.explicitDestructive
+    summary.explicitDestructive ||
+    summary.customCodeChanged === true ||
+    summary.slideSourceChanged === true
   );
 }

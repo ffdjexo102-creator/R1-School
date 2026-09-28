@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { migratePresentation } from '@/lib/presentations/schema';
+import { canonicalizeDocumentCode } from '@/lib/presentations/custom-code';
 import { validatePresentation } from '@/lib/presentations/validator';
 
 export const runtime = 'nodejs';
@@ -60,6 +61,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     doc = migratePresentation(document);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid document.' }, { status: 422 });
+  }
+  // A document can arrive from outside the command layer (API write, import),
+  // so authored custom code is put through the same sanitizer here. Otherwise
+  // the validator would reject the whole write as "not in sanitized form".
+  try {
+    canonicalizeDocumentCode(doc);
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid custom code.' }, { status: 422 });
   }
   const check = validatePresentation(doc);
   if (!check.valid) {

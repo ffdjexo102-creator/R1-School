@@ -1,0 +1,203 @@
+// ─── M11 design generation mode ──────────────────────────────────────────────
+import { describe, expect, it } from 'vitest';
+import {
+  DesignPlanSchema,
+  VISUAL_DIRECTIONS,
+  buildDesignSystemPrompt,
+  buildDesignUserPrompt,
+  detectDesignIntent,
+  inspectDesign,
+  parseDesignArtifact,
+  prepareDesign,
+  renderDesignBrief,
+} from './design';
+import { customCodeScope } from '../custom-code';
+
+const scope = customCodeScope('d-slide-1');
+
+const plan = {
+  purpose: 'Explain the product',
+  slidePurpose: 'Hero statement',
+  visualDirection: 'cinematic',
+  palette: ['#0b1020', '#f8fafc', '#38bdf8'],
+  typeScale: '88 / 30 / 16 px',
+  layoutStructure: ['kicker', 'headline', 'support line'],
+  hierarchy: 'headline first, support second, kicker last',
+  spacingSystem: '96px margin, 24px rhythm',
+  backgroundTreatment: 'dark gradient with a radial glow',
+  alignmentSystem: 'left axis at 96px',
+  dominantVisual: 'the headline',
+  informationDensity: 'low',
+  compositionStrategy: 'asymmetric left-weighted stack with generated depth',
+};
+
+const goodDesign = {
+  html: '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Ship it</h1><p class="sub">A designed slide</p></section>',
+  css: '.slide{min-height:100%;display:flex;flex-direction:column;gap:24px;padding:96px;background:linear-gradient(135deg,#0b1020,#1e293b)}.hero{font-size:88px;line-height:1.05;margin:0}',
+  js: '',
+};
+
+describe('design brief', () => {
+  it('accepts a complete brief and rejects an incomplete one', () => {
+    expect(DesignPlanSchema.safeParse(plan).success).toBe(true);
+    expect(DesignPlanSchema.safeParse({ purpose: 'x' }).success).toBe(false);
+  });
+
+  it('offers several visual directions rather than one house style', () => {
+    expect(VISUAL_DIRECTIONS.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(VISUAL_DIRECTIONS.map((d) => d.id)).size).toBe(VISUAL_DIRECTIONS.length);
+  });
+
+  it('renders a brief the generator can act on', () => {
+    const text = renderDesignBrief(plan as never);
+    expect(text).toContain('VISUAL DIRECTION: cinematic');
+    expect(text).toContain('#0b1020');
+    expect(text).toContain('88 / 30 / 16 px');
+  });
+});
+
+describe('intent routing', () => {
+  it('routes design-heavy requests to design mode', () => {
+    for (const ask of [
+      'Create a futuristic presentation about quantum computing',
+      'Design a cinematic title slide',
+      'Make this slide look like a premium Apple keynote',
+      'Create a sophisticated timeline',
+      'Build a visual comparison slide',
+      'Generate a complex infographic',
+      'Redesign this entire slide visually',
+    ]) {
+      expect(detectDesignIntent(ask).route, ask).toBe('design');
+    }
+  });
+
+  it('keeps precise edits on the structured path', () => {
+    for (const edit of [
+      'change the title text to Quarterly Results',
+      'move the logo to the top left',
+      'resize the chart',
+      'make it dark blue',
+      'delete the third bullet',
+      'duplicate the slide',
+    ]) {
+      expect(detectDesignIntent(edit).route, edit).toBe('structured');
+    }
+  });
+
+  it('treats a precise edit of a selection as structured even if it says design', () => {
+    expect(detectDesignIntent('change this text', true).route).toBe('structured');
+    expect(detectDesignIntent('redesign this heading', true).route).toBe('design');
+  });
+
+  it('defers to the model when there is no signal', () => {
+    expect(detectDesignIntent('hello').route).toBe('auto');
+  });
+});
+
+describe('generation produces a usable artifact', () => {
+  it('parses a well-formed artifact', () => {
+    const art = parseDesignArtifact({ plan, design: goodDesign, summary: ['dark hero'] });
+    expect(art.design.html).toContain('hero');
+    expect(art.summary).toEqual(['dark hero']);
+  });
+
+  it('rejects an artifact with no markup', () => {
+    expect(() => parseDesignArtifact({ plan, design: { html: '' }, summary: [] })).toThrow(/Invalid design response/);
+  });
+
+  it('names the offending field so a correction turn can fix it', () => {
+    try {
+      parseDesignArtifact({ plan: { ...plan, palette: ['#fff'] }, design: goodDesign, summary: [] });
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect((e as Error).message).toContain('palette');
+    }
+  });
+});
+
+describe('design inspection', () => {
+  it('passes a well-composed design', () => {
+    expect(inspectDesign(goodDesign).ok).toBe(true);
+  });
+
+  it('rejects external resources, scripts and inline handlers', () => {
+    expect(inspectDesign({ html: '<section class="slide"><img src="https://cdn.test/a.png"/></section>', css: '' }).problems.join(' ')).toMatch(/external/i);
+    expect(inspectDesign({ html: '<section class="slide"><script>alert(1)</script></section>', css: '' }).ok).toBe(false);
+    expect(inspectDesign({ html: '<section class="slide" onclick="x()">a</section>', css: '' }).problems.join(' ')).toMatch(/event handler/i);
+    expect(inspectDesign({ html: '<section class="slide">a</section>', css: '@import url("https://x.test/a.css");' }).problems.join(' ')).toMatch(/@import/i);
+  });
+
+  it('rejects markup that is not a full-bleed design', () => {
+    expect(inspectDesign({ html: '<p>hello</p>', css: '' }).problems.join(' ')).toMatch(/full-bleed|no visible content/i);
+  });
+
+  it('rejects unbalanced markup', () => {
+    expect(inspectDesign({ html: '<section class="slide"><div><p>x</section>', css: '' }).problems.join(' ')).toMatch(/unbalanced/i);
+  });
+});
+
+describe('security boundary is identical to custom blocks', () => {
+  it('scopes generated CSS like any other authored code', () => {
+    const res = prepareDesign(goodDesign, scope);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.code.css.startsWith(`.${scope}`)).toBe(true);
+  });
+
+  it('strips scripts and inline handlers from generated markup', () => {
+    const res = prepareDesign(
+      { html: '<section class="slide"><h1 onclick="steal()">Hi</h1><script>alert(1)</script></section>', css: '.slide{color:red}' },
+      scope,
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.code.html).not.toContain('script');
+    expect(res.value.code.html).not.toContain('onclick');
+  });
+
+  it('refuses generated code that reaches the network or the host page', () => {
+    for (const js of [
+      "fetch('https://evil.test')",
+      "new XMLHttpRequest()",
+      "localStorage.getItem('token')",
+      "document.cookie",
+      "window.parent.location='https://evil.test'",
+      "eval('1')",
+    ]) {
+      const res = prepareDesign({ html: '<section class="slide">a</section>', css: '', js }, scope);
+      expect(res.ok, js).toBe(false);
+    }
+  });
+
+  it('refuses a design that is only markup with nothing to show', () => {
+    expect(prepareDesign({ html: '   ', css: '', js: '' }, scope).ok).toBe(false);
+  });
+
+  it('allows interaction through the sandboxed r1cc helper only', () => {
+    const res = prepareDesign({ html: '<section class="slide"><button class="n">Next</button></section>', css: '.slide{color:#fff}', js: "document.querySelector('.n').addEventListener('click', function(){ r1cc.next(); });" }, scope);
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe('prompts', () => {
+  it('states the canvas, the quality rules and the security rules', () => {
+    const sys = buildDesignSystemPrompt();
+    expect(sys).toContain('1280x720');
+    expect(sys).toContain('no <script>');
+    expect(sys).toContain('no external images');
+    expect(sys).toContain('semantic HTML');
+    expect(sys).toContain('fills the slide');
+    expect(sys).toContain('Lorem ipsum');
+  });
+
+  it('tells a redesign to replace rather than layer', () => {
+    const p = buildDesignUserPrompt({ intent: 'redesign it', previous: 'old hero' });
+    expect(p).toContain('REPLACING');
+    expect(p).toContain('do not leave any of the previous composition visible');
+  });
+
+  it('passes inspection findings to a refinement turn', () => {
+    const p = buildDesignUserPrompt({ intent: 'hero', problems: ['unbalanced <div> markup'] });
+    expect(p).toContain('unbalanced <div> markup');
+  });
+});

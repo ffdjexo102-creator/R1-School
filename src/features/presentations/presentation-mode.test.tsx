@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { PresentationMode } from './PresentationMode';
+import { PresentationStoreProvider } from './store';
+import { applyCommand } from '@/lib/presentations/ops';
+import { createPresentation } from '@/lib/presentations/schema';
+import type { Presentation } from '@/lib/presentations/schema';
+
+// Presentation mode is a real presentation environment: the deck is rendered
+// full-screen with the editor hidden, and navigation follows the conventions
+// people already have in their fingers — including right click to go back,
+// which must win over the browser context menu.
+
+function seeded(): Presentation {
+  let doc = createPresentation('Deck');
+  for (const name of ['One', 'Two', 'Three']) {
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name } });
+  }
+  return doc;
+}
+
+let onExit: ReturnType<typeof vi.fn<() => void>>;
+
+function renderMode() {
+  return render(
+    <PresentationStoreProvider initial={seeded()}>
+      <PresentationMode onExit={onExit} />
+    </PresentationStoreProvider>,
+  );
+}
+
+function position(): string {
+  return screen.getByTestId('present-announcement').textContent ?? '';
+}
+
+beforeEach(() => {
+  onExit = vi.fn();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('presentation mode navigation', () => {
+  it('opens on the first slide and hides the editor', () => {
+    renderMode();
+    expect(screen.getByTestId('presentation-mode')).toBeTruthy();
+    expect(position()).toMatch(/^Slide 1 of 3/);
+    expect(screen.queryByTestId('studio-toolbar')).toBeNull();
+  });
+
+  it('advances on Right, Space, Enter and PageDown', () => {
+    renderMode();
+    for (const key of ['ArrowRight', ' ', 'Enter', 'PageDown']) {
+      fireEvent.keyDown(window, { key });
+      expect(position(), key).toMatch(/^Slide 2 of 3/);
+      if (key !== 'PageDown') fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    }
+  });
+
+  it('goes back on Left, PageUp and right click', () => {
+    renderMode();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(position()).toMatch(/^Slide 2 of 3/);
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(position()).toMatch(/^Slide 1 of 3/);
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(position()).toMatch(/^Slide 3 of 3/);
+
+    // Right click navigates back and suppresses the native context menu.
+    const stage = screen.getByRole('button', { name: /Presentation stage/ });
+    const prevented = !fireEvent.contextMenu(stage);
+    expect(prevented).toBe(true);
+    expect(position()).toMatch(/^Slide 2 of 3/);
+  });
+
+  it('advances on a left click anywhere on the stage', () => {
+    renderMode();
+    fireEvent.click(screen.getByRole('button', { name: /Presentation stage/ }));
+    expect(position()).toMatch(/^Slide 2 of 3/);
+  });
+
+  it('jumps to the ends with Home and End', () => {
+    renderMode();
+    fireEvent.keyDown(window, { key: 'End' });
+    expect(position()).toMatch(/^Slide 3 of 3/);
+    fireEvent.keyDown(window, { key: 'Home' });
+    expect(position()).toMatch(/^Slide 1 of 3/);
+  });
+
+  it('stops at both ends instead of wrapping', () => {
+    renderMode();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(position()).toMatch(/^Slide 1 of 3/);
+    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(position()).toMatch(/^Slide 3 of 3/);
+  });
+
+  it('exits on Escape', () => {
+    renderMode();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a live region so assistive tech follows along', () => {
+    renderMode();
+    const live = screen.getByTestId('present-announcement');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+  });
+});

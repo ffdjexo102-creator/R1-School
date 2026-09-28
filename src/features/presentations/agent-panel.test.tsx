@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AgentPanel } from './AgentPanel';
+import { PresentationStoreProvider, usePresentationStore } from './store';
+import { StudioContext } from './Studio';
+import { applyCommand } from '@/lib/presentations/ops';
+import { createPresentation } from '@/lib/presentations/schema';
+import type { Presentation } from '@/lib/presentations/schema';
+
+// The agent's contract: a request opens a DISCUSSION, and only an explicit
+// execution command turns the agreed proposal into an actual change — as one
+// undo step, on the same document the canvas renders.
+
+function seeded(): Presentation {
+  let doc = createPresentation('Agent deck');
+  doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'One' } });
+  const slide = doc.slides[0].id;
+  doc = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId: slide, kind: 'heading' } });
+  return doc;
+}
+
+const studioContext = {
+  presentationId: 'p-1',
+  formatVersion: 1,
+  cropId: null,
+  setCropId: () => {},
+  uploadFor: async () => {},
+};
+
+let doc: Presentation;
+
+function Probe() {
+  const { doc: d, canUndo } = usePresentationStore();
+  return <div data-testid="probe" data-title={d.title} data-can-undo={String(canUndo)} data-slides={d.slides.length} />;
+}
+
+function renderPanel() {
+  return render(
+    <PresentationStoreProvider initial={doc}>
+      <StudioContext.Provider value={studioContext}>
+        <Probe />
+        <AgentPanel />
+      </StudioContext.Provider>
+    </PresentationStoreProvider>,
+  );
+}
+
+function composer(): HTMLTextAreaElement {
+  return screen.getByLabelText('Agent instruction') as HTMLTextAreaElement;
+}
+
+function send(text: string) {
+  fireEvent.change(composer(), { target: { value: text } });
+  fireEvent.keyDown(composer(), { key: 'Enter' });
+}
+
+const calls: { action?: string; intent?: string }[] = [];
+
+function mockAgent(handler: (body: Record<string, unknown>) => { status: number; body: unknown }) {
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    calls.push({ action: body.action as string, intent: body.intent as string });
+    const { status, body: payload } = handler(body);
+    return { ok: status < 400, status, json: async () => payload } as Response;
+  }));
+}
+
+beforeEach(() => {
+  doc = seeded();
+  calls.length = 0;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('agent discussion vs execution', () => {
+  it('starts with a centred, empty composer and no transcript', () => {
+    mockAgent(() => ({ status: 200, body: {} }));
+    renderPanel();
+    expect(screen.queryByTestId('agent-transcript')).toBeNull();
+    expect(screen.getByText('What should we change?')).toBeTruthy();
+    expect(composer()).toBeTruthy();
+  });
+
+  it('discusses first: a question never mutates the document', async () => {
+    mockAgent(() => ({
+      status: 200,
+      body: { status: 'discuss', reply: 'Slide 1 has one heading.', proposal: null, needsInput: null },
+    }));
+    renderPanel();
+    send('what is on this slide?');
+
+    await waitFor(() => expect(screen.getByText(/one heading/)).toBeTruthy());
+    expect(calls).toEqual([{ action: 'discuss', intent: 'what is on this slide?' }]);
+    expect(screen.getByTestId('probe').dataset.canUndo).toBe('false');
+    // The composer has moved into the conversation.
+    expect(screen.getByTestId('agent-transcript')).toBeTruthy();
+  });
+
+  it('records the agreed plan and only executes on an explicit command', async () => {
+    const intent = 'On slide 1 delete the secondary card and raise the title to 64px';
+    mockAgent((body) => {
+      if (body.action === 'discuss') {
+        return {
+          status: 200,
+          body: {
+            status: 'discuss',
+            reply: 'Sure — I suggest removing the secondary card and increasing the title hierarchy.',
+            proposal: { intent, steps: ['Delete the secondary card', 'Title to 64px'], destructive: false },
+            needsInput: null,
+          },
+        };
+      }
+      return {
+        status: 200,
+        body: {
+          status: 'applied',
+          document: applyCommand(
+            applyCommand(doc, { type: 'update_title', label: 't', payload: { title: 'Applied' } }),
+            { type: 'rename_slide', label: 'r', payload: { slideId: doc.slides[0].id, name: 'Revised' } },
+          ),
+          summary: { lines: ['Modify 1 element'], modifiedElements: 1, affectedSlides: [doc.slides[0].id] },
+        },
+      };
+    });
+    renderPanel();
+    send("let's make this slide more minimal");
+
+    await waitFor(() => expect(screen.getByText('Proposed plan')).toBeTruthy());
+    // Discussed only: the deck is untouched and nothing was planned.
+    expect(calls).toHaveLength(1);
+    expect(calls[0].action).toBe('discuss');
+    expect(screen.getByTestId('probe').dataset.canUndo).toBe('false');
+
+    send('do it');
+
+    await waitFor(() => expect(screen.getByText(/Applied · one undo step/)).toBeTruthy());
+    // Execution replays the agreed instruction through the validated pipeline.
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual({ action: 'plan', intent });
+    expect(screen.getByTestId('probe').dataset.canUndo).toBe('true');
+    expect(screen.getByTestId('probe').dataset.slides).toBe('1');
+  });
+
+  it('treats a bare "yes" as execution only once a plan exists', async () => {
+    mockAgent((body) => {
+      if (body.action === 'discuss') {
+        return {
+          status: 200,
+          body: { status: 'discuss', reply: 'Ready when you are.', proposal: { intent: 'retitle slide 1', steps: [], destructive: false }, needsInput: null },
+        };
+      }
+      return {
+        status: 200,
+        body: { status: 'applied', document: doc, summary: { lines: ['Modify 1 element'] } },
+      };
+    });
+    renderPanel();
+    // Before any plan, "yes" is just a question — it must not execute.
+    send('yes');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].action).toBe('discuss');
+
+    send('yes, do that');
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ action: 'plan', intent: 'retitle slide 1' });
+  });
+
+  it('reports a blocked question instead of guessing', async () => {
+    mockAgent(() => ({
+      status: 200,
+      body: { status: 'discuss', reply: 'I need one detail first.', proposal: null, needsInput: 'Which slide should I redesign?' },
+    }));
+    renderPanel();
+    send('make it better');
+    await waitFor(() => expect(screen.getByText('Which slide should I redesign?')).toBeTruthy());
+    expect(calls).toHaveLength(1);
+  });
+
+  it('surfaces a failure with a working retry', async () => {
+    let attempt = 0;
+    mockAgent((body) => {
+      attempt += 1;
+      if (attempt === 1) return { status: 502, body: { status: 'error', errors: [{ message: 'AI request failed: offline' }] } };
+      return { status: 200, body: { status: 'discuss', reply: 'Back online.', proposal: null, needsInput: null } };
+    });
+    renderPanel();
+    send('hello');
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.getByText('AI request failed: offline')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByText('Back online.')).toBeTruthy());
+    expect(calls).toHaveLength(2);
+    expect(calls[1].intent).toBe('hello');
+  });
+
+  it('asks for approval before a destructive, broad change', async () => {
+    mockAgent((body) => {
+      if (body.action === 'discuss') {
+        return { status: 200, body: { status: 'discuss', reply: 'Plan ready.', proposal: { intent: 'redesign', steps: [], destructive: true }, needsInput: null } };
+      }
+      if (body.action === 'plan') {
+        return {
+          status: 200,
+          body: { status: 'preview', operations: [{ op: 'delete_slide', slideId: doc.slides[0].id }], summary: { lines: ['Delete 1 slide'], deletedSlides: 1, explicitDestructive: true } },
+        };
+      }
+      return { status: 200, body: { status: 'applied', document: doc, summary: { lines: ['Delete 1 slide'] } } };
+    });
+    renderPanel();
+    send('redesign everything');
+    await waitFor(() => expect(screen.getByText(/Proposed plan/)).toBeTruthy());
+
+    send('do it');
+    await waitFor(() => expect(screen.getByLabelText('Agent preview awaiting approval')).toBeTruthy());
+    // Nothing is committed until the user approves.
+    expect(screen.getByTestId('probe').dataset.canUndo).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[1].action).toBe('plan');
+    expect(calls[2].action).toBe('apply');
+  });
+});

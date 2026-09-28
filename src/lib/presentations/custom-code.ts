@@ -42,6 +42,69 @@ export function customCodeScope(elementId: string): string {
   return `r1cc-${String(elementId).replace(/[^A-Za-z0-9_-]/g, '')}`;
 }
 
+/** Stable per-slide scope class: slide-level source is scoped exactly like a
+ * block, one scope per slide, so slides cannot style each other or the Studio. */
+export function slideSourceScope(slideId: string): string {
+  return `r1s-${String(slideId).replace(/[^A-Za-z0-9_-]/g, '')}`;
+}
+
+/** A full slide scene may be larger than a single block. */
+export const SLIDE_SOURCE_LIMITS = {
+  html: 100_000,
+  css: 60_000,
+  js: 30_000,
+} as const;
+
+/**
+ * Sanitize slide-level source with the same fail-closed model as blocks:
+ * allowlist-rebuilt markup, scope-rewritten CSS, policy-checked behaviour.
+ * Stored slide source is always the returned canonical value.
+ */
+export function sanitizeSlideSource(raw: unknown, scope: string): CustomCodeResult {
+  const obj = (raw ?? {}) as Record<string, unknown>;
+  const read = (key: 'html' | 'css' | 'js', max: number): string | null => {
+    const v = obj[key];
+    if (v === undefined || v === null) return '';
+    if (typeof v !== 'string') return null;
+    if (v.length > max) return null;
+    return v;
+  };
+  const html = read('html', SLIDE_SOURCE_LIMITS.html);
+  const css = read('css', SLIDE_SOURCE_LIMITS.css);
+  const js = read('js', SLIDE_SOURCE_LIMITS.js);
+  if (html === null || css === null || js === null) {
+    return { ok: false, errors: ['slide source fields must be strings within size limits'] };
+  }
+  const notes: string[] = [];
+  const safeHtml = sanitizeCustomHtml(html);
+  notes.push(...safeHtml.notes);
+  const safeCss = sanitizeCustomCss(css, scope);
+  notes.push(...safeCss.notes);
+  const jsCheck = checkCustomJs(js);
+  if (!jsCheck.ok) return { ok: false, errors: jsCheck.errors };
+  return { ok: true, value: { html: safeHtml.html, css: safeCss.css, js }, notes };
+}
+
+/**
+ * Semantic element identities declared by authored source: `data-r1-id` and
+ * plain `id` attributes. Computed, never stored — the source stays the single
+ * truth. Capped so hostile markup cannot blow up AI context or the registry.
+ */
+export function extractSemanticIds(html: string, cap = 100): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const re = /\s(?:data-r1-id|id)\s*=\s*(?:"([^"]{1,80})"|'([^']{1,80})')/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(String(html ?? ''))) !== null) {
+    const id = (m[1] ?? m[2] ?? '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= cap) break;
+  }
+  return out;
+}
+
 // ─── Markup allowlist ────────────────────────────────────────────────────────
 
 /** Dropped together with everything they contain. */
@@ -126,6 +189,15 @@ function sanitizeAttributes(raw: string, notes: string[]): string {
       notes.push(`dropped event handler ${name}`);
       continue;
     }
+    // Phase 2: the ONE namespaced identity attribute for cross-slide element
+    // continuity (title-main, hero-image…). Inert by definition (data-*), and
+    // the value is restricted to identifiers so it cannot smuggle anything —
+    // the sanitizer still escapes it on output like every other value.
+    if (name === 'data-r1-id') {
+      if (/^[A-Za-z][A-Za-z0-9_-]{0,79}$/.test(value)) out.push(`data-r1-id="${value}"`);
+      else notes.push('dropped invalid data-r1-id');
+      continue;
+    }
     if (name === 'style') {
       const decls = filterDeclarations(value, notes);
       if (decls) out.push(`style="${escapeAttr(decls)}"`);
@@ -200,7 +272,11 @@ export function sanitizeCustomHtml(input: string): { html: string; notes: string
       continue;
     }
     if (closing) {
-      out.push(`</${tag}>`);
+      // A closing tag is only emitted for an allowed element: otherwise the
+      // opener was dropped above and emitting this would leave a stray
+      // `</tag>` with no opener (malformed output, e.g. `Go</button>`).
+      if (ALLOWED_TAGS.has(tag)) out.push(`</${tag}>`);
+      else notes.push(`dropped </${tag}> tag`);
       continue;
     }
     if (!ALLOWED_TAGS.has(tag)) {
@@ -256,7 +332,14 @@ function readBlock(src: string, start: number): { body: string; end: number } {
   return { body: src.slice(start), end: src.length };
 }
 
-/** Rewrite one selector so it only ever matches inside the block. */
+/**
+ * Rewrite one selector so it only ever matches inside the block.
+ *
+ * The scope is applied as a CLASS selector (`.r1cc-<id>`), which is what the
+ * renderers put on the host element. Emitting a bare type selector
+ * (`r1cc-<id> h1`) matches nothing, so authored CSS would silently do nothing
+ * — a bug found in live browser QA.
+ */
 export function scopeSelector(selector: string, scope: string): string {
   const trimmed = selector.trim();
   if (trimmed.length === 0) return '';
@@ -267,15 +350,27 @@ export function scopeSelector(selector: string, scope: string): string {
     .replace(/^body\b/i, '')
     .trim();
   const bare = rewritten.length === 0 ? '*' : rewritten;
+  const cls = `.${scope}`;
   // Idempotent: a selector that already carries the scope (a stored, previously
   // scoped stylesheet) is left alone, so re-saving a block can never stack
-  // prefixes. Without this the canonical form check would reject every block
-  // that has any CSS at all.
-  if (bare === scope || bare.startsWith(`${scope} `) || bare.startsWith(`${scope}>`) || bare.startsWith(`${scope}.`) || bare.startsWith(`${scope}[`) || bare.startsWith(`${scope}:`)) {
-    return bare.replace(/\s+/g, ' ').trim();
+  // prefixes. Legacy documents scoped without the dot are upgraded in place.
+  const legacy = scope;
+  if (
+    bare === cls || bare === legacy ||
+    bare.startsWith(`${cls} `) || bare.startsWith(`${cls}>`) || bare.startsWith(`${cls}.`) || bare.startsWith(`${cls}[`) || bare.startsWith(`${cls}:`) ||
+    bare.startsWith(`${legacy} `) || bare.startsWith(`${legacy}>`) || bare.startsWith(`${legacy}.`) || bare.startsWith(`${legacy}[`) || bare.startsWith(`${legacy}:`)
+  ) {
+    return bare
+      .replace(new RegExp(`^${escapeRegExp(legacy)}`), cls)
+      .replace(/\s+/g, ' ')
+      .trim();
   }
-  const scoped = bare.startsWith('&') ? `${scope} ${bare.slice(1)}`.trim() : `${scope} ${bare}`;
+  const scoped = bare.startsWith('&') ? `${cls} ${bare.slice(1)}`.trim() : `${cls} ${bare}`;
   return scoped.replace(/\s+/g, ' ').trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframes: boolean): string {
@@ -471,7 +566,7 @@ export function isCanonicalCustomCode(code: CustomCode, scope: string): boolean 
  * script violates the behaviour policy (that is a hard error, not a fixable
  * formatting difference).
  */
-export function canonicalizeDocumentCode<T extends { slides: Array<{ elements: Array<{ id: string; kind: string; code?: unknown }> }> }>(
+export function canonicalizeDocumentCode<T extends { slides: Array<{ id: string; elements: Array<{ id: string; kind: string; code?: unknown }>; source?: unknown }> }>(
   doc: T,
 ): number {
   let changed = 0;
@@ -491,6 +586,31 @@ export function canonicalizeDocumentCode<T extends { slides: Array<{ elements: A
       }
       if (!isCanonicalCustomCode(el.code as CustomCode, scope)) changed += 1;
       el.code = result.value;
+    }
+    // Phase 2: slide-level source arriving outside the command layer (API
+    // PATCH, import, restore) gets the same repair-not-refuse treatment.
+    // Blank scenes are dropped so the slide renders native-only, exactly as
+    // the command layer normalizes them.
+    if ((slide as { source?: unknown }).source !== undefined) {
+      const scope = slideSourceScope(slide.id);
+      const result = sanitizeSlideSource((slide as { source?: unknown }).source, scope);
+      if (!result.ok) {
+        throw new Error(`Slide ${slide.id} source: ${result.errors[0] ?? 'invalid slide source'}`);
+      }
+      const prev = (slide as { source?: { html: string; css: string; js: string; sourceVersion?: number } }).source;
+      if (result.value.html.trim().length === 0 && result.value.js.trim().length === 0) {
+        delete (slide as { source?: unknown }).source;
+        changed += 1;
+        continue;
+      }
+      if (
+        !prev || prev.html !== result.value.html || prev.css !== result.value.css ||
+        prev.js !== result.value.js
+      ) changed += 1;
+      (slide as { source?: unknown }).source = {
+        ...result.value,
+        sourceVersion: prev?.sourceVersion ?? 1,
+      };
     }
   }
   return changed;

@@ -1,6 +1,13 @@
-// ─── R1 Presentation Studio: professional inspector (M2) ─────────────────────
-// Every control dispatches through commands. Controls are gated by the
-// capability registry — a component never shows properties it lacks.
+// ─── R1 Presentation Studio: properties panel ────────────────────────────────
+// A fixed, structured editor surface — not a scrolling web form.
+//
+// Design rules enforced here:
+//   · compact HORIZONTAL controls: X|Y, W|H, colour+opacity, size+weight
+//   · one scroll region only (the panel body); no nested scrollers
+//   · sections are flat and predictable; only genuinely long editors (rich
+//     text runs, table/chart/timeline/diagram data, constraints) collapse
+//   · every control dispatches a Command, and the capability registry decides
+//     what a component is even allowed to show
 
 'use client';
 
@@ -11,8 +18,17 @@ import { getComponentDef } from '@/lib/presentations/registry';
 import { R1_THEMES } from '@/lib/presentations/themes';
 import type { Capability } from '@/lib/presentations/registry';
 import type { PresentationElement } from '@/lib/presentations/schema';
+import {
+  AlignHorizontalJustifyCenter, Bold, Italic, Underline,
+} from 'lucide-react';
+import {
+  CheckField, ColorField, EmptyHint, Field, NumberField, PanelSection, Row, Segmented, SelectField, TextField, ToolButton,
+} from './editor-ui';
+import { CodeSourceEditor } from './SourceEditor';
+import { cn } from '@/lib/utils';
 
 const FONT_OPTIONS = [
+  { label: 'Theme default', value: '' },
   { label: 'Inter (Sans)', value: 'Inter, system-ui, sans-serif' },
   { label: 'Charter (Serif)', value: 'Charter, Georgia, serif' },
   { label: 'Georgia', value: 'Georgia, serif' },
@@ -25,88 +41,77 @@ const ANCHOR_OPTIONS = [
   'bottom-left', 'bottom-center', 'bottom-right',
 ];
 
-function Num({ label, value, onChange, min, max, step }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-      <span className="w-16 shrink-0 font-medium">{label}</span>
-      <input
-        type="number" value={Math.round(value * 100) / 100} min={min} max={max} step={step ?? 1}
-        onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onChange(v); }}
-        className="r1-number h-8 w-full rounded border border-slate-300 px-2 dark:border-slate-700 dark:bg-slate-900"
-      />
-    </label>
-  );
-}
-
-function Str({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-      <span className="w-16 shrink-0 font-medium">{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-full rounded border border-slate-300 px-2 dark:border-slate-700 dark:bg-slate-900" />
-    </label>
-  );
-}
-
-function Color({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-      <span className="w-16 shrink-0 font-medium">{label}</span>
-      <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#111111'} onChange={(e) => onChange(e.target.value)} className="r1-color h-8 w-10" aria-label={label} />
-      <input value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-full rounded border border-slate-300 px-2 dark:border-slate-700 dark:bg-slate-900" />
-    </label>
-  );
-}
-
-function Sel({ label, value, options, onChange }: { label: string; value: string; options: { label: string; value: string }[] | string[]; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-      <span className="w-16 shrink-0 font-medium">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-full rounded border border-slate-300 px-1 dark:border-slate-700 dark:bg-slate-900">
-        {options.map((o) => typeof o === 'string'
-          ? <option key={o} value={o}>{o}</option>
-          : <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </label>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const layout = React.useContext(InspectorLayout);
-  if (layout === 'bar') {
-    // Top contextual bar: each group is a fixed-width column, scrolled
-    // horizontally so the canvas keeps its own vertical space.
-    return (
-      <div className="w-72 shrink-0 border-r border-slate-200 px-3 py-2.5 dark:border-slate-800">
-        <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{title}</h3>
-        <div className="space-y-2">{children}</div>
-      </div>
-    );
-  }
-  return (
-    <div className="border-b border-slate-200 px-3 py-3 dark:border-slate-800">
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{title}</h3>
-      <div className="space-y-2">{children}</div>
-    </div>
-  );
-}
-
-// ─── Property surface ─────────────────────────────────────────────────────────
-// One property component set, two presentations. `InspectorLayout` only changes
-// how the existing groups are arranged (right panel vs top contextual bar), so
-// no property logic is duplicated when the workspace moves the properties to
-// the top of the editor.
-
-export type InspectorLayout = 'panel' | 'bar';
-const InspectorLayout = React.createContext<InspectorLayout>('panel');
+const ALIGN_OPTIONS = [
+  { value: 'start', label: 'L' },
+  { value: 'center', label: 'C' },
+  { value: 'end', label: 'R' },
+  { value: 'justify', label: 'J' },
+] as const;
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
-// ─── Run-level text editor ───────────────────────────────────────────────────
+/** Every property group renders the same way; sections are the only grouping. */
+function Section({
+  title,
+  children,
+  collapsible,
+  defaultOpen,
+}: {
+  title: string;
+  children: React.ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <PanelSection title={title} collapsible={collapsible} defaultOpen={defaultOpen}>
+      {children}
+    </PanelSection>
+  );
+}
 
-function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }) {
+// ─── Long-form editors (the only things that may collapse) ───────────────────
+
+/**
+ * Slide narrative field: local draft committed on blur/Enter, so typing never
+ * spams history — one commit, one undo entry, no source-revision bump.
+ */
+function NarrativeField({ slideId, field, label, placeholder, value }: {
+  slideId: string;
+  field: 'purpose' | 'keyMessage' | 'role' | 'visualFocus' | 'transitionIntent';
+  label: string;
+  placeholder?: string;
+  value: string;
+}) {
   const { dispatch } = usePresentationStore();
+  const [draft, setDraft] = useState(value);
+  const fieldId = React.useId();
+  const commit = () => {
+    if (draft.trim() === value) return;
+    dispatch({
+      type: 'set_slide_source',
+      label: `Slide ${label.toLowerCase()}`,
+      payload: { slideId, narrative: { [field]: draft } },
+    });
+  };
+  return (
+    <Field label={label} htmlFor={`r1-narr-${fieldId}`}>
+      <input
+        id={`r1-narr-${fieldId}`}
+        name={`r1-narr-${fieldId}`}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+      />
+    </Field>
+  );
+}
+
+function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }) {  const { dispatch } = usePresentationStore();
   const [sel, setSel] = useState<{ p: number; r: number } | null>(null);
   const text = el.text;
   if (!text) return null;
@@ -121,35 +126,42 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
   return (
     <div className="space-y-2">
       {text.paragraphs.map((p, pi) => (
-        <div key={pi} className="rounded border border-slate-200 p-1.5 dark:border-slate-700">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500">¶ {pi + 1}</span>
-            <span className="flex gap-1">
-              <button
-                className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] dark:border-slate-700"
-                title="Add run after last"
-                onClick={() => commitText((t) => { t.paragraphs[pi].runs.push({ text: 'new', weight: 'normal', italic: false, underline: false }); })}
-              >+ run</button>
-              <button
-                className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] dark:border-slate-700"
-                title="Paragraph spacing (px after)"
+        <div key={pi} className="rounded-[6px] border border-neutral-200 p-1.5 dark:border-neutral-800">
+          <div className="mb-1 flex items-center justify-between gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-400">¶ {pi + 1}</span>
+            <span className="flex items-center gap-0.5">
+              <ToolButton
+                label="Add run"
+                size="xs"
+                onClick={() => commitText((t) => {
+                  t.paragraphs[pi].runs.push({ text: 'new', weight: 'normal', italic: false, underline: false });
+                })}
+              />
+              <ToolButton
+                label={`Paragraph spacing (${p.spaceAfter ?? 0}px)`}
+                size="xs"
                 onClick={() => {
                   const v = prompt('Space after this paragraph (px, 0–200):', String(p.spaceAfter ?? 0));
                   if (v === null) return;
                   const n = Math.max(0, Math.min(200, Number(v) || 0));
                   commitText((t) => { t.paragraphs[pi].spaceAfter = n; });
                 }}
-              >¶-gap: {p.spaceAfter ?? 0}</button>
+              />
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
             {p.runs.map((r, ri) => (
               <button
                 key={ri}
+                type="button"
                 onClick={() => setSel({ p: pi, r: ri })}
-                className={`max-w-full truncate rounded border px-1.5 py-0.5 text-[11px] ${sel?.p === pi && sel?.r === ri ? 'border-slate-900 bg-slate-100 dark:border-slate-100 dark:bg-slate-800' : 'border-slate-300 dark:border-slate-700'}`}
+                className={cn(
+                  'max-w-full truncate rounded-[4px] border px-1.5 py-0.5 text-[11px] transition-colors',
+                  sel?.p === pi && sel?.r === ri
+                    ? 'border-neutral-900 bg-neutral-100 dark:border-neutral-100 dark:bg-neutral-800'
+                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600',
+                )}
                 style={{ fontWeight: r.weight === 'bold' ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal', color: r.color }}
-                title="Select run to format"
               >
                 {r.text.slice(0, 24) || '(empty)'}
               </button>
@@ -157,62 +169,78 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
           </div>
         </div>
       ))}
-      <div className="flex gap-1.5">
-        <button
-          className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
-          onClick={() => commitText((t) => { t.paragraphs.push({ id: '', runs: [{ text: 'New paragraph', weight: 'normal', italic: false, underline: false }] }); })}
-        >+ Paragraph</button>
+      <div className="flex items-center gap-1">
+        <ToolButton
+          label="Add paragraph"
+          size="xs"
+          onClick={() => commitText((t) => {
+            t.paragraphs.push({ id: '', runs: [{ text: 'New paragraph', weight: 'normal', italic: false, underline: false }] });
+          })}
+        />
         {text.paragraphs.length > 1 && (
-          <button
-            className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
-            onClick={() => commitText((t) => { t.paragraphs.pop(); })}
-          >− Paragraph</button>
+          <ToolButton label="Remove last paragraph" size="xs" onClick={() => commitText((t) => { t.paragraphs.pop(); })} />
         )}
       </div>
       {run && sel && (
-        <div className="space-y-2 rounded bg-slate-50 p-2 dark:bg-slate-800/50">
-          <label className="block text-xs text-slate-600 dark:text-slate-300">
-            <span className="mb-1 block font-medium">Run text</span>
-            <textarea
-              value={run.text}
-              rows={2}
-              onChange={(e) => {
-                const v = e.target.value;
-                const next = clone(text);
-                next.paragraphs[sel.p].runs[sel.r].text = v;
-                dispatch({ type: 'update_text', label: 'Edit run text', payload: { slideId, elementId: el.id, text: next } });
-              }}
-              className="w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-          <div className="flex gap-1.5">
-            <button
-              className={`rounded border px-2 py-1 text-xs font-bold ${run.weight === 'bold' ? 'border-slate-900 bg-slate-200 dark:border-slate-100' : 'border-slate-300 dark:border-slate-700'}`}
+        <div className="space-y-2 rounded-[6px] bg-neutral-100/70 p-2 dark:bg-neutral-900/70">
+          <textarea
+            value={run.text}
+            rows={2}
+            aria-label="Run text"
+            onChange={(e) => {
+              const v = e.target.value;
+              const next = clone(text);
+              next.paragraphs[sel.p].runs[sel.r].text = v;
+              dispatch({ type: 'update_text', label: 'Edit run text', payload: { slideId, elementId: el.id, text: next } });
+            }}
+            className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+          />
+          <div className="flex items-center gap-1">
+            <ToolButton
+              label="Bold"
+              size="xs"
+              iconOnly
+              active={run.weight === 'bold'}
               onClick={() => dispatch({ type: 'update_run', label: 'Run weight', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { weight: run.weight === 'bold' ? 'normal' : 'bold' } } })}
-            >B</button>
-            <button
-              className={`rounded border px-2 py-1 text-xs italic ${run.italic ? 'border-slate-900 bg-slate-200 dark:border-slate-100' : 'border-slate-300 dark:border-slate-700'}`}
-              onClick={() => dispatch({ type: 'update_run', label: 'Run italic', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { italic: !run.italic } } })}
-            >I</button>
-            <button
-              className={`rounded border px-2 py-1 text-xs underline ${run.underline ? 'border-slate-900 bg-slate-200 dark:border-slate-100' : 'border-slate-300 dark:border-slate-700'}`}
-              onClick={() => dispatch({ type: 'update_run', label: 'Run underline', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { underline: !run.underline } } })}
-            >U</button>
-            <input
-              type="color" value={/^#[0-9a-fA-F]{6}$/.test(run.color ?? '') ? run.color! : '#111111'}
-              onChange={(e) => dispatch({ type: 'update_run', label: 'Run color', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { color: e.target.value } } })}
-              className="r1-color h-8 w-10" title="Run color" aria-label="Run color"
             />
-            <input
-              type="number" value={run.fontSize ?? ''} min={1} max={800} placeholder="size"
-              onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) dispatch({ type: 'update_run', label: 'Run size', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { fontSize: v } } }); }}
-              className="r1-number h-8 w-16 rounded border border-slate-300 px-1 dark:border-slate-700 dark:bg-slate-900" title="Run font size" aria-label="Run font size"
+            <ToolButton
+              label="Italic"
+              size="xs"
+              iconOnly
+              icon={<Italic size={12} aria-hidden="true" />}
+              active={run.italic}
+              onClick={() => dispatch({ type: 'update_run', label: 'Run italic', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { italic: !run.italic } } })}
+            />
+            <ToolButton
+              label="Underline"
+              size="xs"
+              iconOnly
+              icon={<Underline size={12} aria-hidden="true" />}
+              active={run.underline}
+              onClick={() => dispatch({ type: 'update_run', label: 'Run underline', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { underline: !run.underline } } })}
+            />
+            <ColorField
+              value={run.color ?? '#111111'}
+              onChange={(v) => dispatch({ type: 'update_run', label: 'Run colour', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { color: v } } })}
+              className="flex-1"
+            />
+            <NumberField
+              value={run.fontSize ?? 20}
+              min={1}
+              max={800}
+              onChange={(v) => dispatch({ type: 'update_run', label: 'Run size', payload: { slideId, elementId: el.id, paragraph: sel.p, run: sel.r, patch: { fontSize: v } } })}
+              className="w-16"
             />
             {text.paragraphs[sel.p].runs.length > 1 && (
-              <button
-                className="rounded border border-red-300 px-2 py-1 text-xs text-red-600"
-                onClick={() => commitText((t) => { t.paragraphs[sel.p].runs.splice(sel.r, 1); setSel(null); })}
-              >Delete run</button>
+              <ToolButton
+                label="Delete run"
+                size="xs"
+                variant="danger"
+                onClick={() => {
+                  commitText((t) => { t.paragraphs[sel.p].runs.splice(sel.r, 1); });
+                  setSel(null);
+                }}
+              />
             )}
           </div>
         </div>
@@ -221,8 +249,6 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
   );
 }
 
-// ─── Structured data editors ─────────────────────────────────────────────────
-
 function ChartEditor({ el, slideId }: { el: PresentationElement; slideId: string }) {
   const { dispatch } = usePresentationStore();
   const data = el.chartData ?? { labels: [], series: [] };
@@ -230,12 +256,16 @@ function ChartEditor({ el, slideId }: { el: PresentationElement; slideId: string
   const [values, setValues] = useState((data.series[0]?.values ?? []).join(', '));
   const [name, setName] = useState(data.series[0]?.name ?? 'Series');
   return (
-    <div className="space-y-2">
-      <Str label="Labels" value={labels} onChange={setLabels} />
-      <Str label="Series" value={name} onChange={setName} />
-      <Str label="Values" value={values} onChange={setValues} />
-      <button
-        className="rounded bg-slate-900 px-2 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900"
+    <div className="space-y-1.5">
+      <TextField label="Labels" value={labels} onChange={setLabels} placeholder="Q1, Q2, Q3" />
+      <Row>
+        <TextField label="Series" value={name} onChange={setName} />
+        <TextField label="Values" value={values} onChange={setValues} placeholder="12, 18, 9" />
+      </Row>
+      <ToolButton
+        label="Apply chart data"
+        size="xs"
+        variant="primary"
         onClick={() => {
           const ls = labels.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 24);
           const vs = values.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)).slice(0, 24);
@@ -245,8 +275,8 @@ function ChartEditor({ el, slideId }: { el: PresentationElement; slideId: string
           }
           dispatch({ type: 'update_data', label: 'Edit chart data', payload: { slideId, elementId: el.id, field: 'chartData', value: { labels: ls, series: [{ name: name || 'Series', values: vs }] } } });
         }}
-      >Apply chart data</button>
-      <p className="text-[11px] text-slate-400">Comma-separated. Lengths must match; validated before commit.</p>
+      />
+      <EmptyHint>Comma-separated. Lengths must match; validated before commit.</EmptyHint>
     </div>
   );
 }
@@ -257,20 +287,28 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
   const [headers, setHeaders] = useState(data.headers.join(' | '));
   const [rows, setRows] = useState(data.rows.map((r) => r.join(' | ')).join('\n'));
   return (
-    <div className="space-y-2">
-      <Str label="Headers" value={headers} onChange={setHeaders} />
-      <label className="block text-xs text-slate-600 dark:text-slate-300">
-        <span className="mb-1 block font-medium">Rows (one per line, cells split by |)</span>
-        <textarea value={rows} rows={4} onChange={(e) => setRows(e.target.value)} className="w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" />
+    <div className="space-y-1.5">
+      <TextField label="Headers" value={headers} onChange={setHeaders} placeholder="Stage | Owner" />
+      <label className="flex flex-col gap-1">
+        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Rows</span>
+        <textarea
+          value={rows}
+          rows={4}
+          onChange={(e) => setRows(e.target.value)}
+          className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 font-mono text-[11px] dark:border-neutral-800 dark:bg-neutral-950"
+        />
       </label>
-      <button
-        className="rounded bg-slate-900 px-2 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900"
+      <EmptyHint>One row per line, cells split by |.</EmptyHint>
+      <ToolButton
+        label="Apply table"
+        size="xs"
+        variant="primary"
         onClick={() => {
           const hs = headers.split('|').map((s) => s.trim()).slice(0, 12);
           const rs = rows.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((r) => r.some((c) => c)).slice(0, 30);
           dispatch({ type: 'update_data', label: 'Edit table', payload: { slideId, elementId: el.id, field: 'tableData', value: { headers: hs, rows: rs } } });
         }}
-      >Apply table</button>
+      />
     </div>
   );
 }
@@ -280,26 +318,29 @@ function TimelineEditor({ el, slideId }: { el: PresentationElement; slideId: str
   const data = el.timelineData ?? { title: '', events: [] };
   const set = (value: typeof data) => dispatch({ type: 'update_data', label: 'Edit timeline', payload: { slideId, elementId: el.id, field: 'timelineData', value } });
   return (
-    <div className="space-y-2">
-      <Str label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
+    <div className="space-y-1.5">
+      <TextField label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
       {data.events.map((e, i) => (
-        <div key={e.id} className="space-y-1 rounded border border-slate-200 p-1.5 dark:border-slate-700">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500">Event {i + 1}</span>
-            <span className="flex gap-1">
-              <button className="px-1 text-[11px]" disabled={i === 0} title="Move earlier" onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i - 1, 0, m); set({ ...data, events: ev }); }}>↑</button>
-              <button className="px-1 text-[11px]" disabled={i === data.events.length - 1} title="Move later" onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i + 1, 0, m); set({ ...data, events: ev }); }}>↓</button>
-              <button className="px-1 text-[11px] text-red-600" title="Remove event" onClick={() => set({ ...data, events: data.events.filter((x) => x.id !== e.id) })}>✕</button>
+        <div key={e.id} className="space-y-1 rounded-[6px] border border-neutral-200 p-1.5 dark:border-neutral-800">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-400">Event {i + 1}</span>
+            <span className="flex items-center gap-0.5">
+              <ToolButton label="Move earlier" size="xs" disabled={i === 0} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i - 1, 0, m); set({ ...data, events: ev }); }} />
+              <ToolButton label="Move later" size="xs" disabled={i === data.events.length - 1} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i + 1, 0, m); set({ ...data, events: ev }); }} />
+              <ToolButton label="Remove event" size="xs" variant="danger" onClick={() => set({ ...data, events: data.events.filter((x) => x.id !== e.id) })} />
             </span>
           </div>
-          <Str label="Label" value={e.label} onChange={(v) => set({ ...data, events: data.events.map((x) => x.id === e.id ? { ...x, label: v } : x) })} />
-          <Str label="Date" value={e.date} onChange={(v) => set({ ...data, events: data.events.map((x) => x.id === e.id ? { ...x, date: v } : x) })} />
+          <Row>
+            <TextField label="Label" value={e.label} onChange={(v) => set({ ...data, events: data.events.map((x) => x.id === e.id ? { ...x, label: v } : x) })} />
+            <TextField label="Date" value={e.date} onChange={(v) => set({ ...data, events: data.events.map((x) => x.id === e.id ? { ...x, date: v } : x) })} />
+          </Row>
         </div>
       ))}
-      <button
-        className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
+      <ToolButton
+        label="Add event"
+        size="xs"
         onClick={() => set({ ...data, events: [...data.events, { id: `e-${Date.now().toString(36)}`, label: 'New event', date: '', description: '' }] })}
-      >+ Event</button>
+      />
     </div>
   );
 }
@@ -307,46 +348,58 @@ function TimelineEditor({ el, slideId }: { el: PresentationElement; slideId: str
 function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: string }) {
   const { dispatch } = usePresentationStore();
   const data = el.diagramData ?? { title: '', nodes: [], edges: [] };
+  const [from, setFrom] = useState(data.nodes[0]?.id ?? '');
+  const [to, setTo] = useState(data.nodes[1]?.id ?? '');
   const set = (value: typeof data) => dispatch({ type: 'update_data', label: 'Edit diagram', payload: { slideId, elementId: el.id, field: 'diagramData', value } });
   return (
-    <div className="space-y-2">
-      <Str label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
-      {data.nodes.map((n) => (
-        <div key={n.id} className="flex items-center gap-1.5">
-          <input
-            value={n.label} onChange={(e) => set({ ...data, nodes: data.nodes.map((x) => x.id === n.id ? { ...x, label: e.target.value } : x) })}
-            className="h-8 w-full rounded border border-slate-300 px-2 text-xs dark:border-slate-700 dark:bg-slate-900" aria-label="Node label"
+    <div className="space-y-1.5">
+      <TextField label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
+      <ul className="space-y-1">
+        {data.nodes.map((n) => (
+          <li key={n.id} className="flex items-center gap-1">
+            <input
+              value={n.label}
+              aria-label="Node label"
+              onChange={(e) => set({ ...data, nodes: data.nodes.map((x) => x.id === n.id ? { ...x, label: e.target.value } : x) })}
+              className="h-7 w-full min-w-0 rounded-[5px] border border-neutral-200 bg-white px-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+            />
+            <ToolButton
+              label="Remove node"
+              size="xs"
+              iconOnly
+              variant="danger"
+              onClick={() => set({ ...data, nodes: data.nodes.filter((x) => x.id !== n.id), edges: data.edges.filter((e) => e.from !== n.id && e.to !== n.id) })}
+            />
+          </li>
+        ))}
+      </ul>
+      <Row>
+        <ToolButton
+          label="Add node"
+          size="xs"
+          onClick={() => set({ ...data, nodes: [...data.nodes, { id: `n-${Date.now().toString(36)}`, label: 'Node' }] })}
+        />
+        <div className="flex items-end gap-1">
+          <SelectField className="flex-1" value={from} onChange={setFrom} options={data.nodes.map((n) => ({ value: n.id, label: n.label }))} />
+          <SelectField className="flex-1" value={to} onChange={setTo} options={data.nodes.map((n) => ({ value: n.id, label: n.label }))} />
+          <ToolButton
+            label="Link"
+            size="xs"
+            onClick={() => {
+              if (!from || !to || from === to) { alert('Pick two different nodes.'); return; }
+              set({ ...data, edges: [...data.edges, { id: `e-${Date.now().toString(36)}`, from, to, label: '' }] });
+            }}
           />
-          <button className="px-1 text-[11px] text-red-600" title="Remove node" onClick={() => set({ ...data, nodes: data.nodes.filter((x) => x.id !== n.id), edges: data.edges.filter((e) => e.from !== n.id && e.to !== n.id) })}>✕</button>
         </div>
-      ))}
-      <button
-        className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
-        onClick={() => set({ ...data, nodes: [...data.nodes, { id: `n-${Date.now().toString(36)}`, label: 'Node' }] })}
-      >+ Node</button>
-      <div className="flex gap-1.5">
-        <select id="diag-from" className="h-8 w-full rounded border border-slate-300 text-xs dark:border-slate-700 dark:bg-slate-900" aria-label="Edge from">
-          {data.nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
-        </select>
-        <select id="diag-to" className="h-8 w-full rounded border border-slate-300 text-xs dark:border-slate-700 dark:bg-slate-900" aria-label="Edge to">
-          {data.nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
-        </select>
-        <button
-          className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
-          onClick={() => {
-            const from = (document.getElementById('diag-from') as HTMLSelectElement | null)?.value;
-            const to = (document.getElementById('diag-to') as HTMLSelectElement | null)?.value;
-            if (!from || !to || from === to) { alert('Pick two different nodes.'); return; }
-            set({ ...data, edges: [...data.edges, { id: `e-${Date.now().toString(36)}`, from, to, label: '' }] });
-          }}
-        >Link</button>
-      </div>
+      </Row>
       {data.edges.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           {data.edges.map((e) => (
-            <li key={e.id} className="flex items-center justify-between text-[11px] text-slate-500">
-              <span>{data.nodes.find((n) => n.id === e.from)?.label ?? '?'} → {data.nodes.find((n) => n.id === e.to)?.label ?? '?'}</span>
-              <button className="text-red-600" onClick={() => set({ ...data, edges: data.edges.filter((x) => x.id !== e.id) })}>✕</button>
+            <li key={e.id} className="flex items-center justify-between gap-1 text-[11px] text-neutral-500">
+              <span className="truncate">
+                {data.nodes.find((n) => n.id === e.from)?.label ?? '?'} → {data.nodes.find((n) => n.id === e.to)?.label ?? '?'}
+              </span>
+              <ToolButton label="Remove link" size="xs" iconOnly variant="danger" onClick={() => set({ ...data, edges: data.edges.filter((x) => x.id !== e.id) })} />
             </li>
           ))}
         </ul>
@@ -355,117 +408,254 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
   );
 }
 
-// ─── Main inspector ──────────────────────────────────────────────────────────
+// ─── Align / distribute cluster (multi-selection) ───────────────────────────
 
-/**
- * The property groups themselves, with no wrapper element, so the same groups
- * can be laid out either as a vertical panel or as a horizontal ribbon.
- */
+function AlignmentGrid({ slideId, ids }: { slideId: string; ids: string[] }) {
+  const { doc, dispatch } = usePresentationStore();
+  const slide = doc.slides.find((s) => s.id === slideId);
+  const centreOnSlide = (): Record<string, { x: number; y: number }> => {
+    const moves: Record<string, { x: number; y: number }> = {};
+    for (const e of slide?.elements ?? []) {
+      if (!ids.includes(e.id) || e.locked) continue;
+      moves[e.id] = { x: Math.round(640 - e.w / 2), y: Math.round(360 - e.h / 2) };
+    }
+    return moves;
+  };
+  const boxes: { op: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom'; icon: React.ReactNode; title: string }[] = [
+    { op: 'left', icon: <AlignIcon d="M1 1h3v14H1zM6 4h3v8H6z" />, title: 'Align left' },
+    { op: 'center-h', icon: <AlignIcon d="M3.5 1h3v14h-3zM1 4h8v8H1z" />, title: 'Align centre horizontally' },
+    { op: 'right', icon: <AlignIcon d="M6 1h3v14H6zM1 4h3v8H1z" />, title: 'Align right' },
+    { op: 'top', icon: <AlignIcon d="M1 1h14v3H1zM4 6h8v3H4z" />, title: 'Align top' },
+    { op: 'center-v', icon: <AlignIcon d="M1 3.5h14v3H1zM4 1h8v8H4z" />, title: 'Align centre vertically' },
+    { op: 'bottom', icon: <AlignIcon d="M1 6h14v3H1zM4 1h8v3H4z" />, title: 'Align bottom' },
+  ];
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      {boxes.map((b) => (
+        <ToolButton
+          key={b.op}
+          label={b.title}
+          iconOnly
+          tip="top"
+          onClick={() => dispatch({ type: 'align', label: `Align ${b.op}`, payload: { slideId, elementIds: ids, op: b.op } })}
+          icon={b.icon}
+        />
+      ))}
+      <ToolButton
+        label="Distribute horizontally"
+        iconOnly
+        tip="top"
+        disabled={ids.length < 3}
+        icon={<AlignIcon d="M1 1v14M15 1v14M7 4h2v8H7z" />}
+        onClick={() => dispatch({ type: 'distribute', label: 'Distribute horizontally', payload: { slideId, elementIds: ids, orientation: 'horizontal' } })}
+      />
+      <ToolButton
+        label="Distribute vertically"
+        iconOnly
+        tip="top"
+        disabled={ids.length < 3}
+        icon={<AlignIcon d="M1 1h14M1 15h14M4 7h8v2H4z" />}
+        onClick={() => dispatch({ type: 'distribute', label: 'Distribute vertically', payload: { slideId, elementIds: ids, orientation: 'vertical' } })}
+      />
+      <ToolButton
+        label="Stack into a row"
+        iconOnly
+        tip="top"
+        icon={<AlignIcon d="M1 3h4v10H1zM11 3h4v10h-4zM6 7h4v2H6z" />}
+        onClick={() => dispatch({ type: 'stack', label: 'Stack horizontally', payload: { slideId, elementIds: ids, direction: 'row', gap: 16, align: 'start' } })}
+      />
+      <ToolButton
+        label="Stack into a column"
+        iconOnly
+        tip="top"
+        icon={<AlignIcon d="M3 1h10v4H3zM3 11h10v4H3zM7 6h2v4H7z" />}
+        onClick={() => dispatch({ type: 'stack', label: 'Stack vertically', payload: { slideId, elementIds: ids, direction: 'column', gap: 16, align: 'start' } })}
+      />
+      <ToolButton
+        label="Centre on slide"
+        iconOnly
+        tip="top"
+        icon={<AlignHorizontalJustifyCenter size={13} aria-hidden="true" />}
+        onClick={() => dispatch({ type: 'move_element', label: 'Centre on slide', payload: { slideId, moves: centreOnSlide() } })}
+      />
+      <span />
+    </div>
+  );
+}
+
+function AlignIcon({ d }: { d: string }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+// ─── Panel content ──────────────────────────────────────────────────────────
+
 function InspectorPanels() {
   const { doc, selection, dispatch } = usePresentationStore();
   const studio = useStudio();
   const replaceInput = useRef<HTMLInputElement>(null);
-  const layout = React.useContext(InspectorLayout);
   const slide = doc.slides.find((s) => s.id === selection.slideId) ?? null;
   const els = (slide?.elements ?? []).filter((e) => selection.elementIds.includes(e.id));
 
   if (!slide) {
-    return layout === 'bar'
-      ? <div className="w-72 shrink-0 border-r border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800">No slide selected.</div>
-      : <div className="p-4 text-sm text-slate-500">No slide selected.</div>;
+    return <p className="px-3 py-4 text-sm text-neutral-500">No slide selected.</p>;
   }
 
-  if (els.length > 1) {
-    const groupable = els.filter((e) => !e.groupId);
-    return (
-      <>
-        <Section title={`${els.length} elements`}>
-          <div className="flex flex-wrap gap-1.5">
-            {(['left', 'center-h', 'right', 'top', 'center-v', 'bottom'] as const).map((op) => (
-              <button key={op} title={`Align ${op} (selection-relative)`} onClick={() => dispatch({ type: 'align', label: `Align ${op}`, payload: { slideId: slide.id, elementIds: els.map((e) => e.id), op } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">{op}</button>
-            ))}
-            <button title="Align to slide left" onClick={() => dispatch({ type: 'move_element', label: 'Align to slide', payload: { slideId: slide.id, moves: Object.fromEntries(els.filter((e) => !e.locked).map((e) => [e.id, { x: 0, y: e.y }])) } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">slide◀</button>
-            <button title="Center on slide" onClick={() => dispatch({ type: 'move_element', label: 'Center on slide', payload: { slideId: slide.id, moves: Object.fromEntries(els.filter((e) => !e.locked).map((e) => [e.id, { x: Math.round(640 - e.w / 2), y: Math.round(360 - e.h / 2) }])) } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">slide◎</button>
-            <button title="Distribute horizontally" onClick={() => dispatch({ type: 'distribute', label: 'Distribute horizontally', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), orientation: 'horizontal' } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">distribute H</button>
-            <button title="Distribute vertically" onClick={() => dispatch({ type: 'distribute', label: 'Distribute vertically', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), orientation: 'vertical' } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">distribute V</button>
-            <button title="Stack horizontally" onClick={() => dispatch({ type: 'stack', label: 'Stack horizontally', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), direction: 'row', gap: 16, align: 'start' } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">stack →</button>
-            <button title="Stack vertically" onClick={() => dispatch({ type: 'stack', label: 'Stack vertically', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), direction: 'column', gap: 16, align: 'start' } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">stack ↓</button>
-            {groupable.length >= 2 && (
-              <button title="Group (Ctrl+G)" onClick={() => dispatch({ type: 'group', label: `Group ${groupable.length} elements`, payload: { slideId: slide.id, elementIds: groupable.map((e) => e.id) } })} className="rounded bg-slate-900 px-2 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Group</button>
-            )}
-          </div>
-        </Section>
-        <Section title="State">
-          <div className="flex flex-wrap gap-1.5">
-            <button title="Lock" onClick={() => dispatch({ type: 'set_lock', label: 'Lock', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), locked: true } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Lock</button>
-            <button title="Hide" onClick={() => dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId: slide.id, elementIds: els.map((e) => e.id), hidden: true } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Hide</button>
-            <button title="Delete" onClick={() => dispatch({ type: 'remove_element', label: `Delete ${els.length} elements`, payload: { slideId: slide.id, elementIds: els.map((e) => e.id) } })} className="rounded border border-red-300 px-2 py-1 text-xs text-red-600">Delete</button>
-          </div>
-        </Section>
-      </>
-    );
-  }
-
+  // ── no selection: the slide itself is the subject ───────────────────────
   if (els.length === 0) {
     return (
       <>
         <Section title="Slide">
-          <Str label="Name" value={slide.name} onChange={(v) => dispatch({ type: 'rename_slide', label: 'Rename slide', payload: { slideId: slide.id, name: v } })} />
-          <Color label="Fill" value={slide.background?.fill ?? '#ffffff'} onChange={(v) => dispatch({ type: 'set_slide_background', label: 'Slide background', payload: { slideId: slide.id, fill: v } })} />
-          <Sel
-            label="Transition"
-            value={slide.transition ?? 'fade'}
-            options={['none', 'fade', 'slide']}
-            onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v } })}
-          />
-          <Num label="Duration" value={slide.transitionDuration ?? 0.4} min={0} max={10} step={0.1} onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition duration', payload: { slideId: slide.id, transition: slide.transition ?? 'fade', duration: v } })} />
-          <Sel
-            label="Build"
-            value={slide.buildMode ?? 'auto'}
-            options={['auto', 'manual']}
-            onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
-          />
-          <p className="text-[11px] leading-snug text-slate-500">
-            {slide.buildMode === 'manual'
-              ? 'Entrance animations are revealed one per click while presenting.'
-              : 'Entrance animations play together when the slide appears.'}
-          </p>
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span className="w-16 shrink-0 font-medium">Notes</span>
-            <textarea value={slide.notes} onChange={(e) => dispatch({ type: 'set_slide_notes', label: 'Slide notes', payload: { slideId: slide.id, notes: e.target.value } })} rows={3} className="w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-900" />
-          </label>
-          <button onClick={() => dispatch({ type: 'toggle_slide_hidden', label: slide.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: slide.id, hidden: !slide.hidden } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">
-            {slide.hidden ? 'Show slide' : 'Hide slide'}
-          </button>
+          <div className="space-y-1.5">
+            <TextField label="Name" value={slide.name} onChange={(v) => dispatch({ type: 'rename_slide', label: 'Rename slide', payload: { slideId: slide.id, name: v } })} />
+            <ColorField label="Background" value={slide.background?.fill ?? '#ffffff'} onChange={(v) => dispatch({ type: 'set_slide_background', label: 'Slide background', payload: { slideId: slide.id, fill: v } })} />
+            <Row>
+              <SelectField
+                label="Transition"
+                value={slide.transition ?? 'fade'}
+                options={['none', 'fade', 'slide']}
+                onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v } })}
+              />
+              <NumberField
+                label="Duration"
+                value={slide.transitionDuration ?? 0.4}
+                min={0}
+                max={10}
+                step={0.1}
+                suffix="s"
+                onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition duration', payload: { slideId: slide.id, transition: slide.transition ?? 'fade', duration: v } })}
+              />
+            </Row>
+            <Segmented
+              ariaLabel="Build mode"
+              value={slide.buildMode ?? 'auto'}
+              options={[
+                { value: 'auto', label: 'Together', title: 'Reveal all animations at once' },
+                { value: 'manual', label: 'On click', title: 'Reveal one animation per click while presenting' },
+              ]}
+              onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
+            />
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Speaker notes</span>
+              <textarea
+                value={slide.notes}
+                rows={3}
+                onChange={(e) => dispatch({ type: 'set_slide_notes', label: 'Slide notes', payload: { slideId: slide.id, notes: e.target.value } })}
+                className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+              />
+            </label>
+            <div className="flex items-center gap-1">
+              <ToolButton
+                label={slide.hidden ? 'Show slide' : 'Hide slide'}
+                size="xs"
+                active={slide.hidden}
+                onClick={() => dispatch({ type: 'toggle_slide_hidden', label: slide.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: slide.id, hidden: !slide.hidden } })}
+              />
+              <EmptyHint>
+                {slide.hidden ? 'Skipped while presenting.' : 'Visible while presenting.'}
+              </EmptyHint>
+            </div>
+          </div>
         </Section>
+
+        <Section title="Story" collapsible defaultOpen={false}>
+          <div className="space-y-1.5">
+            <NarrativeField key={`${slide.id}-role`} slideId={slide.id} field="role" label="Role" placeholder="e.g. problem, evidence, conclusion" value={slide.narrative?.role ?? ''} />
+            <NarrativeField key={`${slide.id}-keyMessage`} slideId={slide.id} field="keyMessage" label="Key message" placeholder="One sentence this slide must land" value={slide.narrative?.keyMessage ?? ''} />
+            <NarrativeField key={`${slide.id}-purpose`} slideId={slide.id} field="purpose" label="Purpose" placeholder="Why this slide exists" value={slide.narrative?.purpose ?? ''} />
+            <NarrativeField key={`${slide.id}-visualFocus`} slideId={slide.id} field="visualFocus" label="Visual focus" placeholder="Where the eye should go first" value={slide.narrative?.visualFocus ?? ''} />
+            <NarrativeField key={`${slide.id}-transitionIntent`} slideId={slide.id} field="transitionIntent" label="Transition intent" placeholder="How this slide hands off to the next" value={slide.narrative?.transitionIntent ?? ''} />
+          </div>
+          <EmptyHint>Story metadata travels with the slide and guides AI edits — it never renders.</EmptyHint>
+        </Section>
+
         <Section title="Theme">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1">
             {R1_THEMES.map((t) => (
               <button
                 key={t.name}
+                type="button"
                 title={`Apply ${t.name} (explicit overrides preserved)`}
-                onClick={() => { if (confirm(`Apply "${t.name}"? Elements you styled explicitly are preserved.`)) dispatch({ type: 'apply_theme', label: `Apply theme ${t.name}`, payload: { theme: t.name } }); }}
-                className={`rounded border p-2 text-left text-xs ${doc.theme?.name === t.name ? 'border-slate-900 ring-1 ring-slate-900 dark:border-slate-100' : 'border-slate-300 dark:border-slate-700'}`}
+                onClick={() => {
+                  if (confirm(`Apply "${t.name}"? Elements you styled explicitly are preserved.`)) {
+                    dispatch({ type: 'apply_theme', label: `Apply theme ${t.name}`, payload: { theme: t.name } });
+                  }
+                }}
+                className={cn(
+                  'rounded-[6px] border p-1.5 text-left text-[11px] transition-colors',
+                  doc.theme?.name === t.name
+                    ? 'border-neutral-900 bg-neutral-50 dark:border-neutral-100 dark:bg-neutral-900'
+                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600',
+                )}
               >
-                <span className="mb-1 flex gap-1" aria-hidden="true">
+                <span className="mb-1 flex gap-0.5" aria-hidden="true">
                   {[t.slideBackground, t.surfaceColor, t.accentColor, t.textColor].map((c) => (
-                    <span key={c} className="h-4 w-4 rounded-sm border border-black/10" style={{ background: c }} />
+                    <span key={c} className="h-3 w-3 rounded-[2px] border border-black/10" style={{ background: c }} />
                   ))}
                 </span>
-                <span className="font-semibold">{t.name}</span>
+                <span className="block truncate font-medium">{t.name}</span>
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-slate-400">Theme recolors untouched elements only — your explicit styles survive.</p>
+          <EmptyHint>Themes recolor untouched elements only — your own styling survives.</EmptyHint>
         </Section>
+
         <Section title="Document">
-          <Str label="Title" value={doc.title} onChange={(v) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: v } })} />
-          <p className="text-xs text-slate-500">{doc.slides.length} slide(s) · {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements</p>
+          <div className="space-y-1.5">
+            <TextField label="Title" value={doc.title} onChange={(v) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: v } })} />
+            <p className="text-[11px] text-neutral-400">
+              {doc.slides.length} slide{doc.slides.length === 1 ? '' : 's'} ·{' '}
+              {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements
+            </p>
+          </div>
         </Section>
       </>
     );
   }
 
+  // ── multiple selection: composition only ────────────────────────────────
+  if (els.length > 1) {
+    const ids = els.map((e) => e.id);
+    const groupable = els.filter((e) => !e.groupId);
+    return (
+      <>
+        <Section title={`${els.length} elements`}>
+          <div className="space-y-2">
+            <AlignmentGrid slideId={slide.id} ids={ids} />
+            {groupable.length >= 2 && (
+              <ToolButton
+                label="Group selection"
+                keys="Ctrl+G"
+                size="sm"
+                variant="primary"
+                className="w-full"
+                onClick={() => dispatch({ type: 'group', label: `Group ${groupable.length} elements`, payload: { slideId: slide.id, elementIds: groupable.map((e) => e.id) } })}
+              />
+            )}
+          </div>
+        </Section>
+        <Section title="State">
+          <Row>
+            <ToolButton label="Lock" size="sm" onClick={() => dispatch({ type: 'set_lock', label: 'Lock', payload: { slideId: slide.id, elementIds: ids, locked: true } })} />
+            <ToolButton label="Hide" size="sm" onClick={() => dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId: slide.id, elementIds: ids, hidden: true } })} />
+          </Row>
+          <ToolButton
+            label="Delete selection"
+            keys="Del"
+            size="sm"
+            variant="outline"
+            className="mt-1.5 w-full hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+            onClick={() => dispatch({ type: 'remove_element', label: `Delete ${els.length} elements`, payload: { slideId: slide.id, elementIds: ids } })}
+          />
+        </Section>
+      </>
+    );
+  }
+
+  // ── single element ──────────────────────────────────────────────────────
   const el = els[0];
   const def = getComponentDef(el.kind);
   const caps = new Set<Capability>(def.capabilities);
@@ -473,236 +663,488 @@ function InspectorPanels() {
   const firstRun = el.text?.paragraphs[0]?.runs[0];
   const shadow = el.appearance?.shadow;
   const aspectLocked = (el.constraints?.aspectRatio ?? 0) > 0;
+  const allBold = Boolean(el.text?.paragraphs.every((p) => p.runs.every((r) => r.weight === 'bold')));
+
+  const setText = (label: string, mutate: (t: NonNullable<PresentationElement['text']>) => void) => {
+    const text = clone(el.text);
+    if (!text) return;
+    mutate(text);
+    dispatch({ type: 'update_text', label, payload: { slideId: slide.id, elementId: el.id, text } });
+  };
 
   return (
     <>
-      <Section title={`${def.label} · ${el.id.slice(0, 12)}`}>
-        <Num label="X" value={el.x} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (inspector)', payload: { slideId: slide.id, moves: { [el.id]: { x: v, y: el.y } } } })} />
-        <Num label="Y" value={el.y} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (inspector)', payload: { slideId: slide.id, moves: { [el.id]: { x: el.x, y: v } } } })} />
-        <Num label="Width" value={el.w} min={1} onChange={(v) => dispatch({ type: 'resize_element', label: 'Resize (inspector)', payload: { slideId: slide.id, elementId: el.id, w: Math.max(1, v), h: el.h } })} />
-        <Num label="Height" value={el.h} min={1} onChange={(v) => dispatch({ type: 'resize_element', label: 'Resize (inspector)', payload: { slideId: slide.id, elementId: el.id, w: el.w, h: Math.max(1, v) } })} />
-        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          <input
-            type="checkbox" checked={aspectLocked}
-            onChange={(e) => dispatch({
-              type: 'update_constraints', label: e.target.checked ? 'Lock aspect' : 'Unlock aspect',
-              payload: { slideId: slide.id, elementId: el.id, constraints: e.target.checked ? { aspectRatio: Math.round((el.w / Math.max(1, el.h)) * 1000) / 1000 } : { aspectRatio: null } },
-            })}
-            className="r1-check"
-          />
-          <span>Lock aspect ratio{aspectLocked && el.constraints?.aspectRatio ? ` (${el.constraints.aspectRatio}:1)` : ''}</span>
-        </label>
+      <Section title={def.label}>
+        <div className="space-y-1.5">
+          <Row>
+            <NumberField label="X" value={el.x} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (properties)', payload: { slideId: slide.id, moves: { [el.id]: { x: v, y: el.y } } } })} />
+            <NumberField label="Y" value={el.y} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (properties)', payload: { slideId: slide.id, moves: { [el.id]: { x: el.x, y: v } } } })} />
+          </Row>
+          <Row>
+            <NumberField label="W" value={el.w} min={1} onChange={(v) => dispatch({ type: 'resize_element', label: 'Resize (properties)', payload: { slideId: slide.id, elementId: el.id, w: Math.max(1, v), h: el.h } })} />
+            <NumberField label="H" value={el.h} min={1} onChange={(v) => dispatch({ type: 'resize_element', label: 'Resize (properties)', payload: { slideId: slide.id, elementId: el.id, w: el.w, h: Math.max(1, v) } })} />
+          </Row>
+          <Row>
+            {can('rotate') && (
+              <NumberField
+                label="Angle"
+                value={el.rotation ?? 0}
+                min={-180}
+                max={180}
+                suffix="°"
+                onChange={(v) => dispatch({ type: 'rotate_element', label: 'Rotate (properties)', payload: { slideId: slide.id, elementId: el.id, rotation: v } })}
+              />
+            )}
+            <CheckField
+              label="Lock ratio"
+              checked={aspectLocked}
+              title="Keep the aspect ratio when resizing"
+              onChange={(on) => dispatch({
+                type: 'update_constraints',
+                label: on ? 'Lock aspect' : 'Unlock aspect',
+                payload: { slideId: slide.id, elementId: el.id, constraints: on ? { aspectRatio: Math.round((el.w / Math.max(1, el.h)) * 1000) / 1000 } : { aspectRatio: null } },
+              })}
+            />
+          </Row>
+        </div>
       </Section>
 
       <Section title="Transform">
-        {can('rotate') && <Num label="Rotation" value={el.rotation ?? 0} min={-180} max={180} onChange={(v) => dispatch({ type: 'rotate_element', label: 'Rotate (inspector)', payload: { slideId: slide.id, elementId: el.id, rotation: v } })} />}
-        <Num label="Opacity %" value={Math.round((el.appearance?.opacity ?? 1) * 100)} min={0} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Opacity', payload: { slideId: slide.id, elementIds: [el.id], appearance: { opacity: v / 100 } } })} />
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round((el.appearance?.opacity ?? 1) * 100)}
+              aria-label="Opacity"
+              onChange={(e) => dispatch({ type: 'update_appearance', label: 'Opacity', payload: { slideId: slide.id, elementIds: [el.id], appearance: { opacity: Number(e.target.value) / 100 } } })}
+              className="r1-range h-1 flex-1 cursor-pointer"
+            />
+            <span className="w-9 shrink-0 text-right font-mono text-[11px] text-neutral-500">
+              {Math.round((el.appearance?.opacity ?? 1) * 100)}%
+            </span>
+          </div>
+        </div>
       </Section>
 
       {(can('fill') || can('stroke') || can('color')) && (
         <Section title="Appearance">
-          {(can('fill') || can('color')) && <Color label="Fill" value={String(el.appearance?.fill ?? '#e5e7eb')} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Fill', payload: { slideId: slide.id, elementIds: [el.id], appearance: { fill: v } } })} />}
-          {can('stroke') && (
-            <>
-              <Color label="Stroke" value={String(el.appearance?.stroke ?? '#374151')} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Stroke', payload: { slideId: slide.id, elementIds: [el.id], appearance: { stroke: v } } })} />
-              <Num label="Width" value={el.appearance?.strokeWidth ?? 0} min={0} max={40} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Stroke width', payload: { slideId: slide.id, elementIds: [el.id], appearance: { strokeWidth: v } } })} />
-            </>
-          )}
-          <Num label="Radius" value={el.appearance?.radius ?? 0} min={0} max={400} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })} />
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <input
-              type="checkbox" checked={shadow?.enabled ?? false}
-              onChange={(e) => dispatch({ type: 'update_appearance', label: 'Shadow', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...(shadow ?? {}), enabled: e.target.checked } } } })}
-              className="r1-check"
-            />
-            <span>Shadow</span>
-          </label>
-          {shadow?.enabled && (
-            <>
-              <Num label="Blur" value={shadow.blur ?? 8} min={0} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow blur', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, blur: v } } } })} />
-              <Num label="Offset X" value={shadow.offsetX ?? 0} min={-100} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow offset', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, offsetX: v } } } })} />
-              <Num label="Offset Y" value={shadow.offsetY ?? 2} min={-100} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow offset', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, offsetY: v } } } })} />
-              <Color label="Color" value={String(shadow.color ?? '#000000')} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow color', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, color: v } } } })} />
-            </>
-          )}
+          <div className="space-y-1.5">
+            {(can('fill') || can('color')) && (
+              <ColorField
+                label="Fill"
+                value={String(el.appearance?.fill ?? '#e5e7eb')}
+                onChange={(v) => dispatch({ type: 'update_appearance', label: 'Fill', payload: { slideId: slide.id, elementIds: [el.id], appearance: { fill: v } } })}
+              />
+            )}
+            {can('stroke') && (
+              <>
+                <ColorField
+                  label="Border"
+                  value={String(el.appearance?.stroke ?? '#374151')}
+                  onChange={(v) => dispatch({ type: 'update_appearance', label: 'Stroke', payload: { slideId: slide.id, elementIds: [el.id], appearance: { stroke: v } } })}
+                />
+                <Row>
+                  <NumberField
+                    label="Width"
+                    value={el.appearance?.strokeWidth ?? 0}
+                    min={0}
+                    max={40}
+                    onChange={(v) => dispatch({ type: 'update_appearance', label: 'Stroke width', payload: { slideId: slide.id, elementIds: [el.id], appearance: { strokeWidth: v } } })}
+                  />
+                  <NumberField
+                    label="Radius"
+                    value={el.appearance?.radius ?? 0}
+                    min={0}
+                    max={400}
+                    onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
+                  />
+                </Row>
+              </>
+            )}
+            {!can('stroke') && (
+              <NumberField
+                label="Radius"
+                value={el.appearance?.radius ?? 0}
+                min={0}
+                max={400}
+                onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
+              />
+            )}
+            <div className="border-t border-neutral-200 pt-1.5 dark:border-neutral-800">
+              <CheckField
+                label="Shadow"
+                checked={shadow?.enabled ?? false}
+                onChange={(on) => dispatch({ type: 'update_appearance', label: 'Shadow', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...(shadow ?? {}), enabled: on } } } })}
+              />
+              {shadow?.enabled && (
+                <div className="mt-1 space-y-1.5">
+                  <Row>
+                    <NumberField label="Blur" value={shadow.blur ?? 8} min={0} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow blur', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, blur: v } } } })} />
+                    <NumberField label="Y" value={shadow.offsetY ?? 2} min={-100} max={100} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow offset', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, offsetY: v } } } })} />
+                  </Row>
+                  <ColorField label="Shadow" value={String(shadow.color ?? '#000000')} onChange={(v) => dispatch({ type: 'update_appearance', label: 'Shadow colour', payload: { slideId: slide.id, elementIds: [el.id], appearance: { shadow: { ...shadow, color: v } } } })} />
+                </div>
+              )}
+            </div>
+          </div>
         </Section>
       )}
 
       {can('typography') && firstRun && (
         <Section title="Typography">
-          <Sel label="Font" value={firstRun.fontFamily ?? ''} options={[{ label: 'Theme default', value: '' }, ...FONT_OPTIONS]} onChange={(v) => {
-            const text = clone(el.text);
-            text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.fontFamily = v || undefined; }));
-            dispatch({ type: 'update_text', label: 'Font family', payload: { slideId: slide.id, elementId: el.id, text } });
-          }} />
-          <Num label="Size" value={firstRun.fontSize ?? 20} min={1} max={800} onChange={(v) => {
-            const text = clone(el.text);
-            text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.fontSize = v; }));
-            dispatch({ type: 'update_text', label: 'Font size', payload: { slideId: slide.id, elementId: el.id, text } });
-          }} />
-          <Color label="Color" value={firstRun.color ?? '#111111'} onChange={(v) => {
-            const text = clone(el.text);
-            text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.color = v; }));
-            dispatch({ type: 'update_text', label: 'Text color', payload: { slideId: slide.id, elementId: el.id, text } });
-          }} />
-          <div className="flex gap-1.5">
-            <button title="Bold" onClick={() => {
-              const text = clone(el.text);
-              const all = text?.paragraphs.every((p) => p.runs.every((r) => r.weight === 'bold'));
-              text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.weight = all ? 'normal' : 'bold'; }));
-              dispatch({ type: 'update_text', label: 'Font weight', payload: { slideId: slide.id, elementId: el.id, text } });
-            }} className="rounded border border-slate-300 px-2 py-1 text-xs font-bold dark:border-slate-700">B</button>
-            <button title="Italic" onClick={() => {
-              const text = clone(el.text);
-              text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.italic = !r.italic; }));
-              dispatch({ type: 'update_text', label: 'Italic', payload: { slideId: slide.id, elementId: el.id, text } });
-            }} className="rounded border border-slate-300 px-2 py-1 text-xs italic dark:border-slate-700">I</button>
-            <button title="Underline" onClick={() => {
-              const text = clone(el.text);
-              text?.paragraphs.forEach((p) => p.runs.forEach((r) => { r.underline = !r.underline; }));
-              dispatch({ type: 'update_text', label: 'Underline', payload: { slideId: slide.id, elementId: el.id, text } });
-            }} className="rounded border border-slate-300 px-2 py-1 text-xs underline dark:border-slate-700">U</button>
-            {(['start', 'center', 'end', 'justify'] as const).map((a) => (
-              <button key={a} title={`Align ${a}`} onClick={() => {
-                const text = clone(el.text);
-                if (text) text.alignment = a;
-                dispatch({ type: 'update_text', label: 'Alignment', payload: { slideId: slide.id, elementId: el.id, text } });
-              }} className={`rounded border px-2 py-1 text-xs ${el.text?.alignment === a ? 'border-slate-900 bg-slate-100 dark:border-slate-100 dark:bg-slate-800' : 'border-slate-300 dark:border-slate-700'}`}>
-                {a === 'start' ? 'Left' : a === 'end' ? 'Right' : a === 'center' ? 'Center' : 'Justify'}
-              </button>
-            ))}
+          <div className="space-y-1.5">
+            <SelectField
+              label="Font"
+              value={firstRun.fontFamily ?? ''}
+              options={FONT_OPTIONS}
+              onChange={(v) => setText('Font family', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.fontFamily = v || undefined; })))}
+            />
+            <div className="flex items-end gap-1.5">
+              <NumberField
+                label="Size"
+                value={firstRun.fontSize ?? 20}
+                min={1}
+                max={800}
+                onChange={(v) => setText('Font size', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.fontSize = v; })))}
+                className="w-16 shrink-0"
+              />
+              <Segmented
+                ariaLabel="Font weight"
+                value={allBold ? 'bold' : 'normal'}
+                options={[
+                  { value: 'normal', title: 'Normal weight' },
+                  { value: 'bold', title: 'Bold weight' },
+                ]}
+                onChange={(v) => setText('Font weight', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.weight = v; })))}
+              />
+              <Segmented
+                ariaLabel="Text alignment"
+                value={(el.text?.alignment ?? 'start') as (typeof ALIGN_OPTIONS)[number]['value']}
+                options={ALIGN_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: `Align ${o.label === 'L' ? 'left' : o.label === 'C' ? 'centre' : o.label === 'R' ? 'right' : 'justified'}` }))}
+                onChange={(v) => setText('Alignment', (t) => { t.alignment = v; })}
+              />
+            </div>
+            <ColorField
+              label="Colour"
+              value={firstRun.color ?? '#111111'}
+              onChange={(v) => setText('Text colour', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.color = v; })))}
+            />
+            <Row>
+              <NumberField
+                label="Line"
+                value={el.text?.lineHeight ?? 1.2}
+                min={0.5}
+                max={2.5}
+                step={0.1}
+                onChange={(v) => setText('Line height', (t) => { t.lineHeight = v; })}
+              />
+              <NumberField
+                label="Spacing"
+                value={el.text?.letterSpacing ?? 0}
+                min={-5}
+                max={20}
+                step={0.5}
+                onChange={(v) => setText('Letter spacing', (t) => { t.letterSpacing = v; })}
+              />
+            </Row>
+            <div className="flex items-center gap-0.5 border-t border-neutral-200 pt-1.5 dark:border-neutral-800">
+              <ToolButton
+                label="Bold all"
+                size="xs"
+                iconOnly
+                icon={<Bold size={12} aria-hidden="true" />}
+                active={allBold}
+                onClick={() => setText('Font weight', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.weight = allBold ? 'normal' : 'bold'; })))}
+              />
+              <ToolButton
+                label="Italicise all"
+                size="xs"
+                iconOnly
+                icon={<Italic size={12} aria-hidden="true" />}
+                onClick={() => setText('Italic', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.italic = !r.italic; })))}
+              />
+              <ToolButton
+                label="Underline all"
+                size="xs"
+                iconOnly
+                icon={<Underline size={12} aria-hidden="true" />}
+                onClick={() => setText('Underline', (t) => t.paragraphs.forEach((p) => p.runs.forEach((r) => { r.underline = !r.underline; })))}
+              />
+            </div>
           </div>
-          <Num label="Line ht" value={el.text?.lineHeight ?? 1.2} min={0.5} max={2.5} step={0.1} onChange={(v) => {
-            const text = clone(el.text);
-            if (text) text.lineHeight = v;
-            dispatch({ type: 'update_text', label: 'Line height', payload: { slideId: slide.id, elementId: el.id, text } });
-          }} />
-          <Num label="Spacing" value={el.text?.letterSpacing ?? 0} min={-5} max={20} step={0.5} onChange={(v) => {
-            const text = clone(el.text);
-            if (text) text.letterSpacing = v;
-            dispatch({ type: 'update_text', label: 'Letter spacing', payload: { slideId: slide.id, elementId: el.id, text } });
-          }} />
         </Section>
       )}
 
       {can('typography') && el.text && (
-        <Section title="Rich text (runs)">
+        <Section title="Rich text" collapsible defaultOpen={false}>
           <RunEditor el={el} slideId={slide.id} />
         </Section>
       )}
 
       {(el.kind === 'image' || el.kind === 'image-slot') && (
         <Section title="Image">
-          <Sel label="Fit" value={el.fit ?? el.imageSlot?.fit ?? 'fill'} options={['fill', 'fit']} onChange={(v) => dispatch({ type: 'set_crop', label: 'Image fit', payload: { slideId: slide.id, elementId: el.id, fit: v } })} />
-          <Num label="Focal X" value={Math.round((el.focalX ?? 0.5) * 100)} min={0} max={100} onChange={(v) => dispatch({ type: 'set_crop', label: 'Focal point', payload: { slideId: slide.id, elementId: el.id, focalX: v / 100 } })} />
-          <Num label="Focal Y" value={Math.round((el.focalY ?? 0.5) * 100)} min={0} max={100} onChange={(v) => dispatch({ type: 'set_crop', label: 'Focal point', payload: { slideId: slide.id, elementId: el.id, focalY: v / 100 } })} />
-          <p className="text-[11px] text-slate-400">{el.crop ? 'Cropped — adjust on canvas or reset.' : 'Double-click the image to crop on canvas.'}</p>
-          <div className="flex flex-wrap gap-1.5">
-            <button onClick={() => studio.setCropId(el.id)} className="rounded bg-slate-900 px-2 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900">Crop on canvas</button>
-            {el.crop && <button onClick={() => dispatch({ type: 'set_crop', label: 'Reset crop', payload: { slideId: slide.id, elementId: el.id, crop: null } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Reset crop</button>}
-            <button onClick={() => replaceInput.current?.click()} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Replace…</button>
-            <input ref={replaceInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void studio.uploadFor({ kind: 'replace', elementId: el.id }, f); e.target.value = ''; }} />
+          <div className="space-y-1.5">
+            <Row>
+              <SelectField
+                label="Fit"
+                value={el.fit ?? el.imageSlot?.fit ?? 'fill'}
+                options={['fill', 'fit']}
+                onChange={(v) => dispatch({ type: 'set_crop', label: 'Image fit', payload: { slideId: slide.id, elementId: el.id, fit: v } })}
+              />
+              {el.kind === 'image-slot' && (
+                <TextField
+                  label="Subject"
+                  value={el.imageSlot?.subject ?? ''}
+                  onChange={(v) => dispatch({ type: 'update_slot', label: 'Slot subject', payload: { slideId: slide.id, elementId: el.id, subject: v } })}
+                />
+              )}
+            </Row>
+            <Row>
+              <NumberField label="Focal X" value={Math.round((el.focalX ?? 0.5) * 100)} min={0} max={100} suffix="%" onChange={(v) => dispatch({ type: 'set_crop', label: 'Focal point', payload: { slideId: slide.id, elementId: el.id, focalX: v / 100 } })} />
+              <NumberField label="Focal Y" value={Math.round((el.focalY ?? 0.5) * 100)} min={0} max={100} suffix="%" onChange={(v) => dispatch({ type: 'set_crop', label: 'Focal point', payload: { slideId: slide.id, elementId: el.id, focalY: v / 100 } })} />
+            </Row>
+            <div className="flex flex-wrap items-center gap-1">
+              <ToolButton label="Crop on canvas" size="xs" variant="primary" onClick={() => studio.setCropId(el.id)} />
+              <ToolButton label="Replace image…" size="xs" onClick={() => replaceInput.current?.click()} />
+              {el.crop && (
+                <ToolButton label="Reset crop" size="xs" onClick={() => dispatch({ type: 'set_crop', label: 'Reset crop', payload: { slideId: slide.id, elementId: el.id, crop: null } })} />
+              )}
+            </div>
+            <input
+              ref={replaceInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void studio.uploadFor({ kind: 'replace', elementId: el.id }, f);
+                e.target.value = '';
+              }}
+            />
+            <EmptyHint>Double-click the image on the canvas to crop it in place.</EmptyHint>
           </div>
-          {el.kind === 'image-slot' && (
-            <Str label="Subject" value={el.imageSlot?.subject ?? ''} onChange={(v) => dispatch({ type: 'update_slot', label: 'Slot subject', payload: { slideId: slide.id, elementId: el.id, subject: v } })} />
-          )}
         </Section>
       )}
 
       {can('chart-data') && (
-        <Section title="Chart data">
+        <Section title="Chart data" collapsible defaultOpen={false}>
           <ChartEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('table-data') && (
-        <Section title="Table">
+        <Section title="Table" collapsible defaultOpen={false}>
           <TableEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('timeline-data') && (
-        <Section title="Timeline">
+        <Section title="Timeline" collapsible defaultOpen={false}>
           <TimelineEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('diagram-data') && (
-        <Section title="Diagram">
+        <Section title="Diagram" collapsible defaultOpen={false}>
           <DiagramEditor el={el} slideId={slide.id} />
         </Section>
       )}
 
-      <Section title="Layout & constraints">
-        <Sel label="Anchor" value={el.constraints?.anchor ?? 'top-left'} options={ANCHOR_OPTIONS} onChange={(v) => dispatch({ type: 'update_constraints', label: 'Anchor', payload: { slideId: slide.id, elementId: el.id, constraints: { anchor: v } } })} />
-        <Num label="Min W" value={el.constraints?.minWidth ?? 0} min={0} onChange={(v) => dispatch({ type: 'update_constraints', label: 'Min width', payload: { slideId: slide.id, elementId: el.id, constraints: { minWidth: v > 0 ? v : null } } })} />
-        <Num label="Max W" value={el.constraints?.maxWidth ?? 0} min={0} onChange={(v) => dispatch({ type: 'update_constraints', label: 'Max width', payload: { slideId: slide.id, elementId: el.id, constraints: { maxWidth: v > 0 ? v : null } } })} />
-        <Num label="Min H" value={el.constraints?.minHeight ?? 0} min={0} onChange={(v) => dispatch({ type: 'update_constraints', label: 'Min height', payload: { slideId: slide.id, elementId: el.id, constraints: { minHeight: v > 0 ? v : null } } })} />
-        <Num label="Max H" value={el.constraints?.maxHeight ?? 0} min={0} onChange={(v) => dispatch({ type: 'update_constraints', label: 'Max height', payload: { slideId: slide.id, elementId: el.id, constraints: { maxHeight: v > 0 ? v : null } } })} />
+      <Section title="Layout">
+        <div className="space-y-1.5">
+          <AlignmentGrid slideId={slide.id} ids={[el.id]} />
+          <SelectField
+            label="Anchor"
+            value={el.constraints?.anchor ?? 'top-left'}
+            options={ANCHOR_OPTIONS}
+            onChange={(v) => dispatch({ type: 'update_constraints', label: 'Anchor', payload: { slideId: slide.id, elementId: el.id, constraints: { anchor: v } } })}
+          />
+          <div>
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Size limits</p>
+            <div className="grid grid-cols-4 gap-1">
+              <NumberField
+                title="Minimum width (0 = no limit)"
+                value={el.constraints?.minWidth ?? 0}
+                min={0}
+                onChange={(v) => dispatch({ type: 'update_constraints', label: 'Minimum width', payload: { slideId: slide.id, elementId: el.id, constraints: { minWidth: v > 0 ? v : null } } })}
+              />
+              <NumberField
+                title="Maximum width (0 = no limit)"
+                value={el.constraints?.maxWidth ?? 0}
+                min={0}
+                onChange={(v) => dispatch({ type: 'update_constraints', label: 'Maximum width', payload: { slideId: slide.id, elementId: el.id, constraints: { maxWidth: v > 0 ? v : null } } })}
+              />
+              <NumberField
+                title="Minimum height (0 = no limit)"
+                value={el.constraints?.minHeight ?? 0}
+                min={0}
+                onChange={(v) => dispatch({ type: 'update_constraints', label: 'Minimum height', payload: { slideId: slide.id, elementId: el.id, constraints: { minHeight: v > 0 ? v : null } } })}
+              />
+              <NumberField
+                title="Maximum height (0 = no limit)"
+                value={el.constraints?.maxHeight ?? 0}
+                min={0}
+                onChange={(v) => dispatch({ type: 'update_constraints', label: 'Maximum height', payload: { slideId: slide.id, elementId: el.id, constraints: { maxHeight: v > 0 ? v : null } } })}
+              />
+            </div>
+          </div>
+        </div>
       </Section>
 
-      <Section title="Motion">
-        <Sel
-          label="Entrance" value={el.animation?.entrance?.type ?? 'none'}
-          options={['none', 'fade', 'slide-up', 'slide-left', 'zoom', 'wipe']}
-          onChange={(v) => {
-            const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
-            if (v === 'none') delete animation.entrance;
-            else animation.entrance = { type: v, duration: (el.animation?.entrance?.duration ?? 0.4), delay: (el.animation?.entrance?.delay ?? 0), easing: 'ease-out' };
-            dispatch({ type: 'set_animation', label: 'Entrance animation', payload: { slideId: slide.id, elementId: el.id, animation } });
-          }}
-        />
-        <Sel
-          label="Emphasis" value={el.animation?.emphasis?.type ?? 'none'}
-          options={['none', 'pulse', 'highlight']}
-          onChange={(v) => {
-            const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
-            if (v === 'none') delete animation.emphasis;
-            else animation.emphasis = { type: v, duration: 0.6, easing: 'ease-in-out' };
-            dispatch({ type: 'set_animation', label: 'Emphasis animation', payload: { slideId: slide.id, elementId: el.id, animation } });
-          }}
-        />
-        <Sel
-          label="Exit" value={el.animation?.exit?.type ?? 'none'}
-          options={['none', 'fade']}
-          onChange={(v) => {
-            const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
-            if (v === 'none') delete animation.exit;
-            else animation.exit = { type: v, duration: 0.3, easing: 'ease-in' };
-            dispatch({ type: 'set_animation', label: 'Exit animation', payload: { slideId: slide.id, elementId: el.id, animation } });
-          }}
-        />
-        {(el.animation?.entrance || el.animation?.emphasis || el.animation?.exit) && (
-          <>
-            <Num label="Duration" value={el.animation?.entrance?.duration ?? el.animation?.emphasis?.duration ?? 0.4} min={0} max={10} step={0.1} onChange={(v) => {
-              const animation = { ...(el.animation ?? {}) } as Record<string, { duration?: number }>;
-              if (animation.entrance) animation.entrance.duration = v;
-              if (animation.emphasis) animation.emphasis.duration = v;
-              dispatch({ type: 'set_animation', label: 'Animation duration', payload: { slideId: slide.id, elementId: el.id, animation } });
-            }} />
-            <Num label="Delay" value={el.animation?.entrance?.delay ?? 0} min={0} max={30} step={0.1} onChange={(v) => {
-              const animation = { ...(el.animation ?? {}) } as Record<string, { delay?: number }>;
-              if (animation.entrance) animation.entrance.delay = v;
-              dispatch({ type: 'set_animation', label: 'Animation delay', payload: { slideId: slide.id, elementId: el.id, animation } });
-            }} />
-          </>
-        )}
+      <Section title="Motion" collapsible defaultOpen={false}>
+        <div className="space-y-1.5">
+          <Row>
+            <SelectField
+              label="Entrance"
+              value={el.animation?.entrance?.type ?? 'none'}
+              options={['none', 'fade', 'slide-up', 'slide-left', 'zoom', 'wipe']}
+              onChange={(v) => {
+                const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
+                if (v === 'none') delete animation.entrance;
+                else animation.entrance = { type: v, duration: el.animation?.entrance?.duration ?? 0.4, delay: el.animation?.entrance?.delay ?? 0, easing: 'ease-out' };
+                dispatch({ type: 'set_animation', label: 'Entrance animation', payload: { slideId: slide.id, elementId: el.id, animation } });
+              }}
+            />
+            <SelectField
+              label="Emphasis"
+              value={el.animation?.emphasis?.type ?? 'none'}
+              options={['none', 'pulse', 'highlight']}
+              onChange={(v) => {
+                const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
+                if (v === 'none') delete animation.emphasis;
+                else animation.emphasis = { type: v, duration: 0.6, easing: 'ease-in-out' };
+                dispatch({ type: 'set_animation', label: 'Emphasis animation', payload: { slideId: slide.id, elementId: el.id, animation } });
+              }}
+            />
+          </Row>
+          <Row>
+            <SelectField
+              label="Exit"
+              value={el.animation?.exit?.type ?? 'none'}
+              options={['none', 'fade']}
+              onChange={(v) => {
+                const animation = { ...(el.animation ?? {}) } as Record<string, unknown>;
+                if (v === 'none') delete animation.exit;
+                else animation.exit = { type: v, duration: 0.3, easing: 'ease-in' };
+                dispatch({ type: 'set_animation', label: 'Exit animation', payload: { slideId: slide.id, elementId: el.id, animation } });
+              }}
+            />
+            {(el.animation?.entrance || el.animation?.emphasis) && (
+              <NumberField
+                label="Duration"
+                value={el.animation?.entrance?.duration ?? el.animation?.emphasis?.duration ?? 0.4}
+                min={0}
+                max={10}
+                step={0.1}
+                suffix="s"
+                onChange={(v) => {
+                  const animation = { ...(el.animation ?? {}) } as { entrance?: { duration?: number }; emphasis?: { duration?: number } };
+                  if (animation.entrance) animation.entrance.duration = v;
+                  if (animation.emphasis) animation.emphasis.duration = v;
+                  dispatch({ type: 'set_animation', label: 'Animation duration', payload: { slideId: slide.id, elementId: el.id, animation } });
+                }}
+              />
+            )}
+          </Row>
+          {el.animation?.entrance && (
+            <NumberField
+              label="Delay"
+              value={el.animation.entrance.delay ?? 0}
+              min={0}
+              max={30}
+              step={0.1}
+              suffix="s"
+              onChange={(v) => {
+                const animation = { ...(el.animation ?? {}) } as { entrance: { delay?: number } };
+                if (animation.entrance) animation.entrance.delay = v;
+                dispatch({ type: 'set_animation', label: 'Animation delay', payload: { slideId: slide.id, elementId: el.id, animation } });
+              }}
+            />
+          )}
+        </div>
       </Section>
 
-      <Section title="Layer">
-        <div className="flex flex-wrap gap-1.5">
-          {(['forward', 'front', 'backward', 'back'] as const).map((op) => (
-            <button key={op} title={`Bring ${op}`} onClick={() => dispatch({ type: 'set_layer', label: `Layer ${op}`, payload: { slideId: slide.id, elementId: el.id, op } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">{op}</button>
+      {el.kind === 'html' && can('custom-code') && (
+        <Section title="Source" collapsible defaultOpen={false}>
+          <CodeSourceEditor
+            key={el.id}
+            elementId={el.id}
+            slideId={slide.id}
+            slideIndex={Math.max(0, doc.slides.findIndex((s) => s.id === slide.id))}
+            totalSlides={doc.slides.length}
+            slideName={slide.name || '(untitled)'}
+            initial={el.code ?? { html: '', css: '', js: '' }}
+          />
+        </Section>
+      )}
+
+      <Section title="Arrange">
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              { op: 'front', label: 'Bring to front', d: 'M1 1h14v3H1zM1 6h10v9H1z' },
+              { op: 'forward', label: 'Bring forward', d: 'M1 1h14v3H1zM1 6h8v9H1zM11 9l4 3.5-4 3.5z' },
+              { op: 'backward', label: 'Send backward', d: 'M1 1h14v3H1zM1 12h8V6H1zM11 3l4 3.5-4 3.5z' },
+              { op: 'back', label: 'Send to back', d: 'M1 12h14v3H1zM1 1h10v9H1z' },
+            ] as const
+          ).map((b) => (
+            <ToolButton
+              key={b.op}
+              label={b.label}
+              iconOnly
+              tip="top"
+              icon={<AlignIcon d={b.d} />}
+              onClick={() => dispatch({ type: 'set_layer', label: `Layer ${b.op}`, payload: { slideId: slide.id, elementId: el.id, op: b.op } })}
+            />
           ))}
         </div>
       </Section>
 
       <Section title="State">
-        <div className="flex flex-wrap gap-1.5">
-          <button title="Lock" onClick={() => dispatch({ type: 'set_lock', label: el.locked ? 'Unlock' : 'Lock', payload: { slideId: slide.id, elementIds: [el.id], locked: !el.locked } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">{el.locked ? 'Unlock' : 'Lock'}</button>
-          <button title="Hide" onClick={() => dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId: slide.id, elementIds: [el.id], hidden: true } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Hide</button>
-          <button title="Duplicate" onClick={() => dispatch({ type: 'duplicate_element', label: 'Duplicate', payload: { slideId: slide.id, elementIds: [el.id] } })} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Duplicate</button>
-          <button title="Delete" onClick={() => dispatch({ type: 'remove_element', label: 'Delete element', payload: { slideId: slide.id, elementIds: [el.id] } })} className="rounded border border-red-300 px-2 py-1 text-xs text-red-600">Delete</button>
+        <div className="grid grid-cols-2 gap-1">
+          <ToolButton
+            label={el.locked ? 'Unlock' : 'Lock'}
+            keys="Ctrl+L"
+            size="sm"
+            active={el.locked}
+            onClick={() => dispatch({ type: 'set_lock', label: el.locked ? 'Unlock' : 'Lock', payload: { slideId: slide.id, elementIds: [el.id], locked: !el.locked } })}
+          />
+          <ToolButton
+            label="Hide"
+            size="sm"
+            onClick={() => dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId: slide.id, elementIds: [el.id], hidden: true } })}
+          />
+          <ToolButton
+            label="Duplicate"
+            keys="Ctrl+D"
+            size="sm"
+            onClick={() => dispatch({ type: 'duplicate_element', label: 'Duplicate', payload: { slideId: slide.id, elementIds: [el.id] } })}
+          />
+          {el.groupId ? (
+            <ToolButton
+              label="Ungroup"
+              size="sm"
+              onClick={() => dispatch({ type: 'ungroup', label: 'Ungroup', payload: { slideId: slide.id, groupId: el.groupId } })}
+            />
+          ) : (
+            <ToolButton
+              label="Delete"
+              keys="Del"
+              size="sm"
+              variant="outline"
+              className="hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+              onClick={() => dispatch({ type: 'remove_element', label: 'Delete element', payload: { slideId: slide.id, elementIds: [el.id] } })}
+            />
+          )}
         </div>
         {el.groupId && (
-          <button onClick={() => dispatch({ type: 'ungroup', label: 'Ungroup', payload: { slideId: slide.id, groupId: el.groupId } })} className="mt-2 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700">Ungroup</button>
+          <ToolButton
+            label="Delete"
+            keys="Del"
+            size="sm"
+            variant="outline"
+            className="mt-1 w-full hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+            onClick={() => dispatch({ type: 'remove_element', label: 'Delete element', payload: { slideId: slide.id, elementIds: [el.id] } })}
+          />
         )}
       </Section>
     </>
@@ -710,31 +1152,21 @@ function InspectorPanels() {
 }
 
 /**
- * Top contextual properties surface (PowerPoint-style): the same property groups
- * laid out as one horizontally scrollable ribbon beneath the toolbar, so each
- * group reads as a column of controls instead of a tall side panel.
+ * The properties surface: one fixed, structured panel with a single scroll
+ * region. `Inspector` is the same surface under its original name.
  */
 export function PropertiesBar() {
   return (
-    <InspectorLayout.Provider value="bar">
-      <div
-        data-testid="properties-bar"
-        className="flex h-full w-full items-stretch"
-        style={{ overflowX: 'auto', overflowY: 'auto' }}
-      >
-        <InspectorPanels />
-      </div>
-    </InspectorLayout.Provider>
+    <div className="h-full w-full overflow-y-auto overscroll-contain" data-testid="properties-bar">
+      <InspectorPanels />
+    </div>
   );
 }
 
-/** Properties as a vertical column (kept for any non-ribbon surface). */
 export function Inspector() {
   return (
-    <InspectorLayout.Provider value="panel">
-      <div className="flex h-full w-full flex-col" data-testid="inspector-panel">
-        <InspectorPanels />
-      </div>
-    </InspectorLayout.Provider>
+    <div className="flex h-full w-full flex-col" data-testid="inspector-panel">
+      <InspectorPanels />
+    </div>
   );
 }

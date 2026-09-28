@@ -2,6 +2,12 @@
 // The ONLY broker touchpoint: existing resolveAiKey() precedence + existing
 // generateJson() transport (same Gemini path as lessons/chat). No new keys,
 // providers, SDKs, or billing. The transport is injectable for tests.
+//
+// A reply that cannot be used is an ANSWER problem, not a transport problem:
+// whether it came back as unbalanced JSON or as a schema violation, the turn is
+// recovered once with a correction prompt that names the exact reason, the
+// offending value, and the values that would have been accepted. Only a genuine
+// outage or a safety block is reported as an error.
 
 import { generateJson } from '@/lib/lessons/llm';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
@@ -17,8 +23,8 @@ export type ModelTransport = <T>(options: {
   timeoutMs?: number;
 }) => Promise<T>;
 
-export interface AgentModelResult {
-  response: AgentResponse;
+export interface AgentModelResult<T = AgentResponse> {
+  response: T;
   model: string;
 }
 
@@ -41,16 +47,63 @@ const VALID_OPS = [
   'rotate_element', 'update_text', 'update_run', 'update_appearance', 'set_layer',
   'set_lock', 'set_hidden', 'update_slot', 'set_crop', 'group', 'ungroup', 'align',
   'distribute', 'stack', 'update_data', 'apply_theme', 'update_title',
-  'set_animation',
+  'set_animation', 'set_custom_code', 'set_slide_source', 'set_slide_design',
+  'set_deck_story',
 ].join(', ');
 
-export async function runAgentTurn(
+/** Transport failures that mean "the model answered, we could not read it". */
+const ANSWER_ERROR_RE = /json|unbalanced|unexpected token|not valid/i;
+
+function isAnswerError(message: string): boolean {
+  return ANSWER_ERROR_RE.test(message);
+}
+
+/** Read the value the model actually sent at a schema path like `operations.0.direction`. */
+function valueAtPath(raw: unknown, path: string): unknown {
+  let cur: unknown = raw;
+  for (const part of path.split('.')) {
+    if (cur === null || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+/**
+ * Turn a schema rejection into a reason the model can act on: the failing
+ * field, the accepted values, AND the value it actually sent (Zod reports
+ * "received null" for a literal mismatch, which is useless feedback).
+ */
+function describeRejection(raw: unknown, detail: string): string {
+  const m = /([A-Za-z_][\w.[\]]*)\s+—\s+(.*)$/.exec(detail);
+  if (!m) return detail;
+  const [, path, rawExpectation] = m;
+  // Unquote so the model sees the literal vocabulary: row | column, not 'row'.
+  const expectation = rawExpectation.replace(/'/g, '');
+  const sent = valueAtPath(raw, path);
+  if (sent === undefined) return `${path} — ${expectation}`;
+  return `${path} — ${expectation} (you sent: ${JSON.stringify(sent).slice(0, 200)})`;
+}
+
+export interface AgentTurnOptions<T> {
+  /**
+   * Envelope parser. Defaults to the operation envelope; a discussion turn
+   * supplies its own so both kinds of reply pass through the same strict,
+   * bounded validation (and the same single correction retry).
+   */
+  parse?: (raw: unknown) => T;
+  /** Extra instruction appended to the correction prompt. */
+  retryHint?: string;
+}
+
+export async function runAgentTurn<T = AgentResponse>(
   systemPrompt: string,
   userPrompt: string,
   transport: ModelTransport = generateJson,
   fieldGuide?: string,
   maxTokens = 6000,
-): Promise<AgentModelResult> {
+  options: AgentTurnOptions<T> = {},
+): Promise<AgentModelResult<T>> {
+  const parse = options.parse ?? ((raw: unknown) => parseAgentResponse(raw) as unknown as T);
   const apiKey = await resolveAiKey();
   if (!apiKey) {
     throw new AgentError('no_key', 'No AI key configured. Connect your Gemini key in AI settings first.');
@@ -64,34 +117,55 @@ export async function runAgentTurn(
       maxTokens: budget,
       timeoutMs: 120000,
     });
+
+  /** One correction turn, then a controlled error. Never loops. */
+  const recover = async (reason: string): Promise<AgentModelResult<T>> => {
+    const correction = [
+      userPrompt,
+      '',
+      'YOUR PREVIOUS REPLY COULD NOT BE USED.',
+      `Reason: ${reason.slice(0, 800)}`,
+      'Fix ONLY what is described above and reply with the full corrected JSON envelope, nothing else.',
+      'Keep every operation that was already valid — change the smallest number of fields you can.',
+      `Valid op names (exact, snake_case): ${VALID_OPS}`,
+      'Reminder: every operation needs an exact "op" from that list; add_element needs a registry "kind"; authored markup/CSS/JS belong ONLY in code.html/code.css/code.js (add_element with kind "html", or set_custom_code) — never raw markup in text fields, no external URLs, no invented names.',
+      fieldGuide ?? '',
+      options.retryHint ?? '',
+    ].filter(Boolean).join('\n');
+
+    let corrected: unknown;
+    try {
+      corrected = await call(correction, maxTokens);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
+      // Still an unreadable answer: report the answer, not the wire.
+      if (isAnswerError(msg)) throw new AgentError('bad_response', `The AI reply was not valid JSON: ${msg.slice(0, 200)}`);
+      throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
+    }
+    try {
+      return { response: parse(corrected), model: 'gemini' };
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`);
+    }
+  };
+
   let raw: unknown;
   try {
     raw = await call(userPrompt, maxTokens);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
+    // A reply we cannot read is recovered once; anything else is a real outage.
+    if (isAnswerError(msg)) return recover(`the reply could not be parsed — ${msg.slice(0, 300)}`);
     throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
   }
+
   try {
-    return { response: parseAgentResponse(raw), model: 'gemini' };
+    return { response: parse(raw), model: 'gemini' };
   } catch (firstErr) {
-    // One correction retry: show the model its schema violation plus the
-    // exact op vocabulary, then re-validate strictly. Never loosens validation.
     const detail = firstErr instanceof Error ? firstErr.message : String(firstErr);
-    let corrected: unknown;
-    try {
-      corrected = await call(
-        `${userPrompt}\n\nYOUR PREVIOUS REPLY WAS REJECTED. Fix ONLY what is described below and reply with the full corrected JSON envelope, nothing else.\nRejection: ${detail.slice(0, 800)}\nValid op names (exact, snake_case): ${VALID_OPS}\nReminder: every operation needs an exact "op" from that list; add_element needs a registry "kind"; never emit HTML, URLs, or invented names.${fieldGuide ? `\n${fieldGuide}` : ''}`,
-        maxTokens,
-      );
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
-    }
-    try {
-      return { response: parseAgentResponse(corrected), model: 'gemini' };
-    } catch (e) {
-      throw new AgentError('bad_response', e instanceof Error ? e.message : 'The AI returned an unusable plan. Try again.');
-    }
+    return recover(describeRejection(raw, detail));
   }
 }

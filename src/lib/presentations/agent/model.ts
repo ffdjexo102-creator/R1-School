@@ -13,6 +13,7 @@ import { generateJson } from '@/lib/lessons/llm';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import type { AgentResponse } from './ops-schema';
 import { parseAgentResponse } from './ops-schema';
+import { DEFAULT_AGENT_MODEL } from './model-choice';
 
 export type ModelTransport = <T>(options: {
   systemPrompt: string;
@@ -21,6 +22,8 @@ export type ModelTransport = <T>(options: {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  /** User-selected model, honored by the transport when it supports one. */
+  model?: string;
 }) => Promise<T>;
 
 export interface AgentModelResult<T = AgentResponse> {
@@ -47,7 +50,7 @@ const VALID_OPS = [
   'rotate_element', 'update_text', 'update_run', 'update_appearance', 'set_layer',
   'set_lock', 'set_hidden', 'update_slot', 'set_crop', 'group', 'ungroup', 'align',
   'distribute', 'stack', 'update_data', 'apply_theme', 'update_title',
-  'set_animation', 'set_custom_code', 'set_slide_source', 'set_slide_design',
+  'set_animation', 'set_custom_code', 'set_slide_source',
   'set_deck_story',
 ].join(', ');
 
@@ -93,6 +96,12 @@ export interface AgentTurnOptions<T> {
   parse?: (raw: unknown) => T;
   /** Extra instruction appended to the correction prompt. */
   retryHint?: string;
+  /**
+   * The model the user picked in the Presentation Agent. Passed through to the
+   * transport so the selection is the model that actually runs this turn — and
+   * so the correction retry uses the same model, never a different one.
+   */
+  model?: string;
 }
 
 export async function runAgentTurn<T = AgentResponse>(
@@ -116,6 +125,7 @@ export async function runAgentTurn<T = AgentResponse>(
       temperature: 0.3,
       maxTokens: budget,
       timeoutMs: 120000,
+      ...(options.model ? { model: options.model } : {}),
     });
 
   /** One correction turn, then a controlled error. Never loops. */
@@ -144,7 +154,7 @@ export async function runAgentTurn<T = AgentResponse>(
       throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
     }
     try {
-      return { response: parse(corrected), model: 'gemini' };
+      return { response: parse(corrected), model: options.model ?? DEFAULT_AGENT_MODEL };
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`);
@@ -163,7 +173,7 @@ export async function runAgentTurn<T = AgentResponse>(
   }
 
   try {
-    return { response: parse(raw), model: 'gemini' };
+    return { response: parse(raw), model: options.model ?? DEFAULT_AGENT_MODEL };
   } catch (firstErr) {
     const detail = firstErr instanceof Error ? firstErr.message : String(firstErr);
     return recover(describeRejection(raw, detail));

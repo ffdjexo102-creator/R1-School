@@ -1,8 +1,9 @@
-// ─── M11 design artifact through the authority layer ─────────────────────────
-// A generated design must be indistinguishable from any other content the
-// studio stores: it arrives as a command, is sanitized on the way in, is
-// validated as a whole document, and is reversible through history like
-// everything else.
+// ─── M11 design artifact → the slide's CANONICAL source ───────────────────────
+// A generated design is not a second representation of the slide. It is written
+// through `set_slide_source`, so it lands on the exact artifact Coding Mode
+// edits and the exact renderer draws. These tests hold that line: one source,
+// the same security boundary a custom block gets, and the structured elements
+// still on the slide left untouched underneath.
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './ops';
 import { validatePresentation } from './validator';
@@ -11,9 +12,9 @@ import { createRefScope, translateOp } from './agent/translate';
 import { runPipeline } from './agent/pipeline';
 import { createElement } from './registry';
 import { createPresentation, createSlide } from './schema';
-import { customCodeScope } from './custom-code';
+import { slideSourceScope } from './custom-code';
 import type { AgentOp } from './agent/ops-schema';
-import { detectDesignIntent } from './agent/design';
+import { detectDesignIntent, inspectDesign } from './agent/design';
 
 const design = {
   html: '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Quantum</h1><p class="sub">A designed slide</p></section>',
@@ -27,141 +28,146 @@ function deck() {
   return { ...createPresentation('Deck'), slides: [slide] };
 }
 
-const opFor = (d = design) => ({ op: 'set_slide_design', design: d }) as unknown as AgentOp;
+/** The design mode's op — the canonical source op, not a design element. */
+const opFor = (d = design) => ({ op: 'set_slide_source', source: d }) as unknown as AgentOp;
 
-describe('set_slide_design command', () => {
-  it('stores a full-bleed design element that fills the slide', () => {
+describe('design mode writes the slide canonical source', () => {
+  it('stores the design as the slide source, not as an element', () => {
     const doc = deck();
-    const slideId = doc.slides[0].id;
-    const cmd = translateOp(doc, opFor(), createRefScope(), slideId);
-    const next = applyCommand(doc, cmd);
-    const designEl = next.slides[0].elements.find((e) => e.metadata?.r1Design === true);
-    expect(designEl).toBeTruthy();
-    expect(designEl?.kind).toBe('html');
-    expect(designEl?.x).toBe(0);
-    expect(designEl?.y).toBe(0);
-    expect(designEl?.w).toBe(1280);
-    expect(designEl?.h).toBe(720);
+    const next = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), doc.slides[0].id));
+    const source = next.slides[0].source;
+    expect(source).toBeTruthy();
+    expect(source?.html).toContain('Quantum');
+    // The design is NOT smuggled in as an html element any more.
+    expect(next.slides[0].elements.some((e) => e.kind === 'html')).toBe(false);
+    expect((source as { sourceVersion?: number }).sourceVersion).toBe(1);
     expect(validatePresentation(next).valid).toBe(true);
   });
 
-  it('keeps existing structured content and renders the design beneath it', () => {
+  it('keeps existing structured content, which renders above the source', () => {
     const doc = deck();
     const next = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), doc.slides[0].id));
-    const ids = next.slides[0].elements.map((e) => e.id);
-    expect(ids).toContain('el-title');
-    const designEl = next.slides[0].elements.find((e) => e.metadata?.r1Design === true);
-    expect(next.slides[0].elements.indexOf(designEl!)).toBe(0);
-    expect(designEl!.layerIndex).toBeLessThan(
-      next.slides[0].elements.find((e) => e.id === 'el-title')!.layerIndex,
-    );
+    expect(next.slides[0].elements.map((e) => e.id)).toContain('el-title');
   });
 
-  it('a redesign REPLACES the previous design instead of stacking a second one', () => {
+  it('a redesign REPLACES the source instead of stacking a second scene', () => {
     const doc = deck();
     const slideId = doc.slides[0].id;
     const first = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), slideId));
-    const second = applyCommand(first, translateOp(first, opFor({ ...design, html: '<section class="slide"><h1 class="hero">Redesigned</h1></section>' }), createRefScope(), slideId));
-    const designs = second.slides[0].elements.filter((e) => e.metadata?.r1Design === true);
-    expect(designs).toHaveLength(1);
-    expect(designs[0].code?.html).toContain('Redesigned');
-    expect(second.slides[0].elements[0].code?.html).not.toContain('Quantum');
+    const second = applyCommand(first, translateOp(
+      first,
+      opFor({ ...design, html: '<section class="slide"><h1 class="hero">Redesigned</h1></section>' }),
+      createRefScope(),
+      slideId,
+    ));
+    expect(second.slides[0].source?.html).toContain('Redesigned');
+    expect(second.slides[0].source?.html).not.toContain('Quantum');
     expect(validatePresentation(second).valid).toBe(true);
   });
 
-  it('keeps the design element id stable across regenerations', () => {
+  it('bumps the source revision on redesign, so edits stay ordered', () => {
     const doc = deck();
     const slideId = doc.slides[0].id;
-    const a = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), slideId));
-    const b = applyCommand(a, translateOp(a, opFor({ ...design, html: '<section class="slide"><h1 class="hero">V2</h1></section>' }), createRefScope(), slideId));
-    const idOf = (d: typeof a) => d.slides[0].elements.find((e) => e.metadata?.r1Design === true)!.id;
-    expect(idOf(a)).toBe(idOf(b));
-    // …and therefore the CSS scope is stable too.
-    expect(b.slides[0].elements.find((e) => e.metadata?.r1Design === true)!.code!.css).toContain(customCodeScope(idOf(b)));
-  });
-
-  it('paints the slide background from the design palette', () => {
-    const doc = deck();
-    const cmd = { ...translateOp(doc, opFor(), createRefScope(), doc.slides[0].id), payload: { ...translateOp(doc, opFor(), createRefScope(), doc.slides[0].id).payload, backgroundFill: '#0b1020' } };
-    const next = applyCommand(doc, cmd);
-    expect(next.slides[0].background?.fill).toBe('#0b1020');
+    const first = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), slideId));
+    const second = applyCommand(first, translateOp(
+      first,
+      opFor({ ...design, html: '<section class="slide"><h1 class="hero">V2</h1></section>' }),
+      createRefScope(),
+      slideId,
+    ));
+    expect((second.slides[0].source as { sourceVersion?: number }).sourceVersion)
+      .toBe((first.slides[0].source as { sourceVersion?: number }).sourceVersion! + 1);
   });
 
   it('is undoable as one step, like any other command', () => {
     const doc = deck();
     const next = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), doc.slides[0].id));
-    const history = pushHistory(createHistorySafe(doc), next, 'design');
+    const history = pushHistory({ past: [], present: doc, future: [] }, next, 'design');
     const rolled = undo(history);
-    expect(rolled.present.slides[0].elements.some((e) => e.metadata?.r1Design === true)).toBe(false);
+    expect(rolled.present.slides[0].source).toBeFalsy();
   });
 });
 
-function createHistorySafe(doc: ReturnType<typeof deck>) {
-  return { past: [], present: doc, future: [] };
-}
-
 describe('the security boundary is the same one custom blocks use', () => {
-  it('refuses a design carrying a script', () => {
+  // Design quality and safety are gated by the design pipeline's own inspection
+  // before it emits the source op, so these are the checks that decide whether a
+  // generated design may be written at all. The command layer then sanitizes
+  // whatever reaches it, so the boundary is identical to a custom block's.
+  it('refuses a design whose script would reach the network', () => {
+    // The JS policy is the sanitizer's, not the design inspector's: a slide
+    // scene stays offline and inert, so a source payload that calls out is
+    // rejected outright rather than written and stripped.
     const doc = deck();
-    expect(() => translateOp(doc, opFor({ ...design, js: "fetch('https://evil.test')" }), createRefScope(), doc.slides[0].id))
-      .toThrow(/Generated design rejected|may not use/i);
+    expect(() => applyCommand(doc, {
+      type: 'set_slide_source', label: 'x',
+      payload: { slideId: doc.slides[0].id, source: { ...design, js: "fetch('https://evil.test')" } },
+    })).toThrow(/rejected|may not use/i);
+    expect(doc.slides[0].source).toBeFalsy();
   });
 
   it('refuses a design that points at external resources', () => {
-    const doc = deck();
-    expect(() => translateOp(doc, opFor({ ...design, html: '<section class="slide"><img src="https://cdn.test/a.png"/></section>' }), createRefScope(), doc.slides[0].id))
-      .toThrow(/external/i);
+    const check = inspectDesign({ ...design, html: '<section class="slide"><img src="https://cdn.test/a.png"/></section>' });
+    expect(check.ok).toBe(false);
+    expect(check.problems.join(' ')).toMatch(/external/i);
   });
 
   it('rejects a design with an inline handler rather than shipping it', () => {
     // A handler in generated output is a defect the refinement pass should fix,
     // not something to silently strip and present as intended.
-    const doc = deck();
-    expect(() => translateOp(doc, opFor({ ...design, html: '<section class="slide"><h1 class="hero" onclick="x()">Hi</h1></section>' }), createRefScope(), doc.slides[0].id))
-      .toThrow(/event handler/i);
+    const check = inspectDesign({ ...design, html: '<section class="slide"><h1 class="hero" onclick="x()">Hi</h1></section>' });
+    expect(check.ok).toBe(false);
+    expect(check.problems.join(' ')).toMatch(/event handler/i);
   });
 
-  it('still strips anything executable that reaches the sanitizer', () => {
-    // Defence in depth: if a design ever bypasses inspection, the canonical
+  it('the command layer strips anything executable that reaches the sanitizer', () => {
+    // Defence in depth: even if a design bypassed inspection, the canonical
     // sanitizer removes the handler rather than storing it.
     const doc = deck();
     const next = applyCommand(doc, {
-      type: 'set_slide_design', label: 'x',
-      payload: { slideId: doc.slides[0].id, design: { html: '<section class="slide"><h1 class="hero" onclick="x()">Hi</h1></section>', css: '', js: '' } },
+      type: 'set_slide_source', label: 'x',
+      payload: {
+        slideId: doc.slides[0].id,
+        source: { html: '<section class="slide"><h1 class="hero" onclick="x()">Hi</h1></section>', css: '', js: '' },
+      },
     });
-    const designEl = next.slides[0].elements.find((e) => e.metadata?.r1Design === true);
-    expect(designEl?.code?.html).not.toContain('onclick');
+    expect(next.slides[0].source?.html).not.toContain('onclick');
   });
 
-  it('scopes the design CSS so it cannot restyle the editor', () => {
+  it('the command layer refuses a source payload carrying a script outright', () => {
     const doc = deck();
-    const next = applyCommand(doc, translateOp(doc, opFor({ ...design, css: 'body{color:red}' }), createRefScope(), doc.slides[0].id));
-    const designEl = next.slides[0].elements.find((e) => e.metadata?.r1Design === true);
-    const scope = customCodeScope(designEl!.id);
-    expect(designEl!.code!.css).toBe(`.${scope} *{color:red}`);
+    expect(() => applyCommand(doc, {
+      type: 'set_slide_source', label: 'x',
+      payload: { slideId: doc.slides[0].id, source: { html: '<p>hi</p>', css: '', js: "fetch('https://evil.test')" } },
+    })).toThrow(/rejected|may not use/i);
+  });
+
+  it('scopes the design CSS to the slide so it cannot restyle the editor', () => {
+    const doc = deck();
+    const slideId = doc.slides[0].id;
+    const next = applyCommand(doc, translateOp(doc, opFor({ ...design, css: 'body{color:red}' }), createRefScope(), slideId));
+    const scope = slideSourceScope(slideId);
+    expect(next.slides[0].source?.css).toContain(scope);
+    expect(next.slides[0].source?.css).not.toMatch(/(^|[,{])\s*body\s*\{/);
   });
 });
 
-describe('validator guards the design contract', () => {
-  it('rejects a design that does not fill the slide', () => {
+describe('validator guards the source contract', () => {
+  it('flags non-canonical source instead of storing it', () => {
     const doc = deck();
     const next = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), doc.slides[0].id));
     const broken = JSON.parse(JSON.stringify(next));
-    const el = broken.slides[0].elements.find((e: { metadata?: { r1Design?: boolean } }) => e.metadata?.r1Design === true);
-    el.w = 400;
-    el.h = 200;
+    broken.slides[0].source.css = 'body{color:red}';
     const issues = validatePresentation(broken).issues;
-    expect(issues.some((i) => /must fill the slide/i.test(i.message))).toBe(true);
+    expect(issues.some((i) => /not in sanitized form/i.test(i.message))).toBe(true);
   });
 
-  it('rejects two designs on one slide', () => {
+  it('drops a blank scene rather than keeping an empty frame', () => {
     const doc = deck();
-    const next = applyCommand(doc, translateOp(doc, opFor(), createRefScope(), doc.slides[0].id));
-    const doubled = JSON.parse(JSON.stringify(next));
-    const el = doubled.slides[0].elements[0];
-    doubled.slides[0].elements.push({ ...el, id: 'el-copy' });
-    const issues = validatePresentation(doubled).issues;
-    expect(issues.some((i) => /at most 1/i.test(i.message))).toBe(true);
+    const next = applyCommand(doc, {
+      type: 'set_slide_source', label: 'x',
+      payload: { slideId: doc.slides[0].id, source: { html: '   ', css: '', js: '' } },
+    });
+    expect(next.slides[0].source).toBeFalsy();
   });
 });
 
@@ -176,7 +182,7 @@ describe('agent behaviour', () => {
     const result = runPipeline(doc, [opFor()], doc.slides[0].id, true);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.document.slides[0].elements.some((e) => e.metadata?.r1Design === true)).toBe(true);
+      expect(result.document.slides[0].source?.html).toContain('Quantum');
       expect(result.needsPreview).toBe(true);
     }
   });
@@ -191,7 +197,8 @@ describe('agent behaviour', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.title).toBe('Quantum computing');
-      expect(result.document.slides[0].elements.some((e) => e.metadata?.r1Design === true)).toBe(true);
+      // the design source is untouched by a structured edit
+      expect(result.document.slides[0].source?.html).toContain('Quantum');
     }
   });
 
@@ -200,14 +207,14 @@ describe('agent behaviour', () => {
     const result = runPipeline(doc, [
       { op: 'create_slide', name: 'Designed', ref: 'designed' },
       { op: 'add_element', kind: 'rect', slideRef: 'designed', ref: 'accent', x: 900, y: 100, w: 200, h: 200 } as AgentOp,
-      { op: 'set_slide_design', slideRef: 'designed', design } as unknown as AgentOp,
+      { op: 'set_slide_source', slideRef: 'designed', source: design } as unknown as AgentOp,
     ] as AgentOp[], doc.slides[0].id, true);
     expect(result.ok).toBe(true);
     if (result.ok) {
       const designed = result.document.slides[result.document.slides.length - 1];
-      expect(designed.elements.some((e) => e.metadata?.r1Design === true)).toBe(true);
+      expect(designed.source?.html).toContain('Quantum');
       // the structured accent element survives alongside the design
-      expect(designed.elements.length).toBe(2);
+      expect(designed.elements.length).toBe(1);
     }
   });
 });

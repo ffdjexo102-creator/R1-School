@@ -16,6 +16,7 @@ import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agen
 import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
 import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
 import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
+import { normalizeAgentModel } from '@/lib/presentations/agent/model-choice';
 import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 
@@ -44,6 +45,12 @@ const RequestSchema = z.object({
   label: z.string().trim().max(120).optional(),
   /** Prior turns, so a discussion answer can build on what was already said. */
   history: z.array(TalkTurnSchema).max(12).optional(),
+  /**
+   * The model the user picked in the Agent panel. Validated against the offered
+   * options, then used for every model call this request makes — discussion,
+   * planning, design planning, generation and refinement alike.
+   */
+  model: z.string().trim().min(1).max(80).optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -124,6 +131,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
   }
   const { presentationId, action, intent, slideId, selection, operations, label, history } = parsed.data;
+  // The model the user picked, validated against the offered options. An unknown
+  // or missing value falls back to the default rather than reaching the API.
+  const model = normalizeAgentModel(parsed.data.model);
 
   if (!acquireLock(presentationId)) {
     return NextResponse.json(
@@ -160,7 +170,7 @@ export async function POST(req: NextRequest) {
           undefined,
           undefined,
           2000,
-          { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.' },
+          { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.', model },
         );
         // Re-parse at the boundary: the discussion envelope is what reaches the
         // client, so it is validated here even if a transport skipped it.
@@ -195,7 +205,7 @@ export async function POST(req: NextRequest) {
       if (routing.route === 'design') {
         return generateDesign({
           supabase, presentationId, userId: auth.user.id, doc, intent,
-          slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120),
+          slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120), model,
         });
       }
 
@@ -204,7 +214,7 @@ export async function POST(req: NextRequest) {
       // only improve the request, never replace it (the original intent is kept
       // verbatim in the spec), and it degrades to a deterministic spec when the
       // enhancement model is unavailable, so it is never a point of failure.
-      const enhanced = await enhancePrompt(intent, { doc });
+      const enhanced = await enhancePrompt(intent, { doc, model });
       const ctx = ctx0;
 
       // Token budget scales with requested slide count (generation needs room
@@ -222,6 +232,7 @@ export async function POST(req: NextRequest) {
           undefined,
           AGENT_FIELD_GUIDE,
           budget,
+          { model },
         );
         modelOps = response.operations;
         modelDestructive = response.destructive;
@@ -268,6 +279,7 @@ export async function POST(req: NextRequest) {
               undefined,
               AGENT_FIELD_GUIDE,
               4000,
+              { model },
             );
             return response.operations;
           },
@@ -357,10 +369,15 @@ async function generateDesign(args: {
   slideId: string;
   ctx: ReturnType<typeof buildAgentContext>;
   label: string;
+  /** The model the user picked; used for planning, generation and refinement. */
+  model?: string;
 }) {
-  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label } = args;
+  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model } = args;
   const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
-  const previous = doc.slides.find((s) => s.id === slideId)?.elements.find((e) => e.metadata?.r1Design === true);
+  // The slide's existing CANONICAL source — not a separate design element. The
+  // agent is handed what is already on the slide so it edits the same artifact
+  // a human edits in Coding Mode instead of rebuilding an unrelated slide.
+  const previous = doc.slides.find((s) => s.id === slideId)?.source ?? null;
 
   let brief = '';
   try {
@@ -370,6 +387,7 @@ async function generateDesign(args: {
       async ({ systemPrompt, userPrompt }) => {
         const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 1600, {
           parse: (raw) => (raw as { plan?: unknown })?.plan ?? raw,
+          ...(model ? { model } : {}),
         });
         return response;
       },
@@ -384,7 +402,17 @@ async function generateDesign(args: {
   }
 
   let problems: string[] = [];
-  let previousDesign = previous ? `html ${String(previous.code?.html ?? '').slice(0, 400)}` : '';
+  // The existing canonical source is shown back to the model on the first
+  // attempt, so a redesign edits what is on the slide rather than starting over.
+  let previousDesign = previous
+    ? [
+        previous.html ? `current html:\n${previous.html.slice(0, 600)}` : '',
+        previous.css ? `current css:\n${previous.css.slice(0, 400)}` : '',
+        previous.js ? `current js:\n${previous.js.slice(0, 300)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    : '';
   let lastError = 'The design could not be generated.';
 
   for (let attempt = 0; attempt < MAX_DESIGN_ATTEMPTS; attempt += 1) {
@@ -406,6 +434,7 @@ async function generateDesign(args: {
         {
           parse: parseDesignArtifact,
           retryHint: `DESIGN MODE: reply with {"plan":{...},"design":{"html","css","js"},"summary":[...]}. The design must fill the ${1280}x${720} slide and use no external resources.`,
+          ...(model ? { model } : {}),
         },
       );
       artifact = response;
@@ -425,13 +454,28 @@ async function generateDesign(args: {
       continue;
     }
 
+    // The generated design is committed as the slide's CANONICAL source — the
+    // same artifact Coding Mode edits and the same renderer draws. There is no
+    // second representation: the agent does not emit elements, and the
+    // structured elements already on the slide keep rendering above the source.
     const ops: AgentOp[] = [
       {
-        op: 'set_slide_design',
+        op: 'set_slide_source',
         slideId,
-        design: artifact.design,
-        ...(artifact.plan.palette[0] ? { backgroundFill: artifact.plan.palette[0] } : {}),
+        source: {
+          html: artifact.design.html,
+          css: artifact.design.css ?? '',
+          js: artifact.design.js ?? '',
+        },
+        narrative: {
+          purpose: artifact.plan.purpose,
+          keyMessage: artifact.plan.slidePurpose,
+          visualFocus: artifact.plan.dominantVisual,
+        },
       },
+      ...(artifact.plan.palette[0]
+        ? [{ op: 'set_slide_background' as const, slideId, fill: artifact.plan.palette[0] }]
+        : []),
     ];
     const result = runPipeline(doc, ops, slideId, true);
     if (!result.ok) {

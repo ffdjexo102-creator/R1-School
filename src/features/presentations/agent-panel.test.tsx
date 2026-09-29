@@ -8,6 +8,7 @@ import { StudioContext } from './Studio';
 import { applyCommand } from '@/lib/presentations/ops';
 import { createPresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
+import { AGENT_MODEL_IDS, AGENT_MODEL_OPTIONS, DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 
 // The agent's contract: a request opens a DISCUSSION, and only an explicit
 // execution command turns the agreed proposal into an actual change — as one
@@ -56,12 +57,12 @@ function send(text: string) {
   fireEvent.keyDown(composer(), { key: 'Enter' });
 }
 
-const calls: { action?: string; intent?: string }[] = [];
+const calls: { action?: string; intent?: string; model?: string }[] = [];
 
 function mockAgent(handler: (body: Record<string, unknown>) => { status: number; body: unknown }) {
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    calls.push({ action: body.action as string, intent: body.intent as string });
+    calls.push({ action: body.action as string, intent: body.intent as string, model: body.model as string | undefined });
     const { status, body: payload } = handler(body);
     return { ok: status < 400, status, json: async () => payload } as Response;
   }));
@@ -96,7 +97,7 @@ describe('agent discussion vs execution', () => {
     send('what is on this slide?');
 
     await waitFor(() => expect(screen.getByText(/one heading/)).toBeTruthy());
-    expect(calls).toEqual([{ action: 'discuss', intent: 'what is on this slide?' }]);
+    expect(calls).toMatchObject([{ action: 'discuss', intent: 'what is on this slide?' }]);
     expect(screen.getByTestId('probe').dataset.canUndo).toBe('false');
     // The composer has moved into the conversation.
     expect(screen.getByTestId('agent-transcript')).toBeTruthy();
@@ -142,7 +143,7 @@ describe('agent discussion vs execution', () => {
     await waitFor(() => expect(screen.getByText(/Applied · one undo step/)).toBeTruthy());
     // Execution replays the agreed instruction through the validated pipeline.
     expect(calls).toHaveLength(2);
-    expect(calls[1]).toEqual({ action: 'plan', intent });
+    expect(calls[1]).toMatchObject({ action: 'plan', intent });
     expect(screen.getByTestId('probe').dataset.canUndo).toBe('true');
     expect(screen.getByTestId('probe').dataset.slides).toBe('1');
   });
@@ -168,7 +169,7 @@ describe('agent discussion vs execution', () => {
 
     send('yes, do that');
     await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[1]).toEqual({ action: 'plan', intent: 'retitle slide 1' });
+    expect(calls[1]).toMatchObject({ action: 'plan', intent: 'retitle slide 1' });
   });
 
   it('reports a blocked question instead of guessing', async () => {
@@ -226,5 +227,40 @@ describe('agent discussion vs execution', () => {
     await waitFor(() => expect(calls).toHaveLength(3));
     expect(calls[1].action).toBe('plan');
     expect(calls[2].action).toBe('apply');
+  });
+});
+
+describe('the model picker in the panel', () => {
+  it('offers the three agent models in the context bar', () => {
+    mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
+    renderPanel();
+    expect(screen.getByRole('radiogroup', { name: 'Agent model' })).toBeTruthy();
+    for (const option of AGENT_MODEL_OPTIONS) {
+      expect(screen.getByRole('radio', { name: new RegExp(option.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })).toBeTruthy();
+    }
+  });
+
+  it('sends the default model with a request when nothing was chosen', async () => {
+    mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
+    renderPanel();
+    send('hello');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].model).toBe(DEFAULT_AGENT_MODEL);
+  });
+
+  it('sends the model the user picked, and keeps it across requests', async () => {
+    mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
+    renderPanel();
+    const target = AGENT_MODEL_IDS.find((id) => id !== DEFAULT_AGENT_MODEL)!;
+    const option = AGENT_MODEL_OPTIONS.find((o) => o.id === target)!;
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(option.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }));
+
+    send('first');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].model).toBe(target);
+
+    send('second');
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].model).toBe(target);
   });
 });

@@ -18,7 +18,9 @@ import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { isExecutionCommand } from '@/lib/presentations/agent/execution';
 import type { Presentation } from '@/lib/presentations/schema';
-import { ToolButton } from './editor-ui';
+import { ToolButton, Segmented } from './editor-ui';
+import { useAgentModel } from './useAgentModel';
+import { AGENT_MODEL_OPTIONS } from '@/lib/presentations/agent/model-choice';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
@@ -136,6 +138,9 @@ export function AgentPanel() {
     [selection.slideId, selection.elementIds, slide?.id],
   );
 
+  // The model this panel's requests run on, persisted across sessions.
+  const [model, selectModel] = useAgentModel();
+
   const started = turns.length > 0;
 
   const push = useCallback((turn: NewTurn): string => {
@@ -207,12 +212,12 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'plan', intent, ...scope, label }),
+        body: JSON.stringify({ presentationId, action: 'plan', intent, ...scope, label, model }),
       });
       const data = await res.json().catch(() => null);
       return { res, data: data as (Summary & { status?: string; document?: Presentation; operations?: unknown[] }) | null };
     },
-    [presentationId, scope],
+    [presentationId, scope, model],
   );
 
   const runApply = useCallback(
@@ -220,12 +225,12 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'apply', operations, slideId: scope.slideId, label }),
+        body: JSON.stringify({ presentationId, action: 'apply', operations, slideId: scope.slideId, label, model }),
       });
       const data = await res.json().catch(() => null);
       return { res, data: data as (Summary & { status?: string; document?: Presentation }) | null };
     },
-    [presentationId, scope.slideId],
+    [presentationId, scope.slideId, model],
   );
 
   /** Shared tail for both mutating requests: show the result on the canvas. */
@@ -321,12 +326,12 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'discuss', intent: text, ...scope, history }),
+        body: JSON.stringify({ presentationId, action: 'discuss', intent: text, ...scope, history, model }),
       });
       const data = (await res.json().catch(() => null)) as (Summary & { status?: string }) | null;
       return { res, data };
     },
-    [presentationId, scope, history],
+    [presentationId, scope, history, model],
   );
 
   // ── the single composer entry point ─────────────────────────────────────
@@ -436,6 +441,22 @@ export function AgentPanel() {
           ? 'whole slide'
           : `${selectedKinds.length} selected · ${selectedKinds.slice(0, 2).join(', ')}`}
       </span>
+      {/* Model picker: one control, always visible, so it is clear which model
+          the agent will use before anything is sent. */}
+      <div className="ml-auto shrink-0">
+        <Segmented
+          size="xs"
+          ariaLabel="Agent model"
+          value={model}
+          onChange={selectModel}
+          options={AGENT_MODEL_OPTIONS.map((o) => ({
+            value: o.id,
+            title: `${o.label} — ${o.hint}`,
+            // Compact label so all three fit the dock without truncating.
+            label: o.id === 'gemini-3.5-flash-lite' ? 'Lite' : o.id === 'gemini-3.1-pro' ? 'Pro' : '3.7',
+          }))}
+        />
+      </div>
     </div>
   );
 

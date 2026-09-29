@@ -577,41 +577,6 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       markTouched(el);
       return next;
     }
-    case 'set_slide_design': {
-      // M11: a generated design IS the slide. One full-bleed block owned by
-      // this command, so a redesign genuinely replaces the previous design
-      // instead of stacking a new composition on top of the old one.
-      const slide = getSlide(next, String(p.slideId));
-      const design = (p.design ?? {}) as { html?: string; css?: string; js?: string };
-      const fill = String(p.backgroundFill ?? '').trim();
-      if (fill) slide.background = { ...(slide.background ?? {}), fill: fill.slice(0, 40) };
-      // Remove any previous generated design, keeping every other element.
-      slide.elements = slide.elements.filter((e) => e.metadata?.r1Design !== true);
-      renumberLayers(slide);
-      if (typeof p.name === 'string' && p.name.trim()) slide.name = p.name.trim().slice(0, 200);
-
-      const el = createElement('html', {
-        x: 0,
-        y: 0,
-        w: next.settings?.size?.w ?? 1280,
-        h: next.settings?.size?.h ?? 720,
-      });
-      // The agent supplies a deterministic id so the design's CSS scope is
-      // stable across regenerations; fall back to a fresh id otherwise.
-      const requested = String(p.elementId ?? '');
-      el.id = /^[A-Za-z0-9_-]{1,80}$/.test(requested) ? requested : newId('el');
-      el.layerIndex = 0;
-      el.metadata = { ...(el.metadata ?? {}), r1Design: true };
-      applyCustomCode(el, {
-        html: String(design.html ?? ''),
-        css: String(design.css ?? ''),
-        js: String(design.js ?? ''),
-      });
-      // The design sits underneath any structured content the author keeps.
-      slide.elements.unshift(el);
-      renumberLayers(slide);
-      return next;
-    }
     case 'update_title': {
       next.title = String(p.title ?? next.title).slice(0, 300);
       return next;

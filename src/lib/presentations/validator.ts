@@ -141,28 +141,7 @@ export function validatePresentation(raw: unknown): ValidationResult {
       } else if (el.kind === 'html') {
         issues.push({ path: epath, message: 'html element has no custom code' });
       }
-
-      // M11 generated design: the artifact IS the slide, so it must actually
-      // cover the canvas. A "design" smaller than the slide would render as a
-      // card inside a slide, which is the exact failure this mode exists to
-      // avoid. At most one design per slide, or a redesign would stack.
-      if (el.metadata?.r1Design === true) {
-        if (el.x !== 0 || el.y !== 0) {
-          issues.push({ path: epath, message: 'generated design must start at the slide origin' });
-        }
-        if (el.w < slideWidth - 1 || el.h < slideHeight - 1) {
-          issues.push({
-            path: epath,
-            message: `generated design must fill the slide (is ${Math.round(el.w)}x${Math.round(el.h)}, slide is ${slideWidth}x${slideHeight})`,
-          });
-        }
-      }
     });
-
-    const designCount = slide.elements.filter((e) => e.metadata?.r1Design === true).length;
-    if (designCount > 1) {
-      issues.push({ path: `${spath}.elements`, message: `slide has ${designCount} generated designs (expected at most 1)` });
-    }
 
     // Group integrity: children exist, no nesting in M1, bounds sane.
     for (const g of slide.groups) {

@@ -181,6 +181,8 @@ export interface EnhanceOptions {
   /** Slide inventory, so the spec can respect an existing deck. */
   doc?: Presentation | null;
   maxTokens?: number;
+  /** The model the user picked, forwarded to the transport. */
+  model?: string;
 }
 
 /**
@@ -223,6 +225,9 @@ Return the JSON specification now.`,
       temperature: 0.4,
       maxTokens: options.maxTokens ?? 2000,
       timeoutMs: 60000,
+      // The user's model pick applies to the enhancement turn too, so the whole
+      // request is served by the model they chose.
+      ...(options.model ? { model: options.model } : {}),
     });
     const parsed = EnhancedSpecSchema.safeParse(raw);
     if (!parsed.success) return fallback();

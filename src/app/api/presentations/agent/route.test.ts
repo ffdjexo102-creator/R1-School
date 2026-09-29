@@ -196,11 +196,11 @@ describe('POST /api/presentations/agent', () => {
     // A design is always reviewed before it lands, exactly like other broad work.
     expect(['preview', 'applied']).toContain(data.status);
     if (data.status === 'applied') {
-      const design = data.document.slides[0].elements.find((e: { metadata?: { r1Design?: boolean } }) => Boolean(e.metadata && e.metadata.r1Design));
-      expect(design).toBeTruthy();
-      expect(design.w).toBe(1280);
-      expect(design.h).toBe(720);
-      expect(design.code.html).toContain('Quantum');
+      // The design lands as the slide's canonical source, not as an element.
+      const source = data.document.slides[0].source;
+      expect(source).toBeTruthy();
+      expect(source.html).toContain('Quantum');
+      expect(data.document.slides[0].elements.some((e: { kind: string }) => e.kind === 'html')).toBe(false);
     }
   });
 

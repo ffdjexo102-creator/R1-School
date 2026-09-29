@@ -21,7 +21,7 @@ export type CommandType =
   | 'resize_group' | 'rotate_group'
   | 'set_slide_transition' | 'set_animation' | 'set_slide_build_mode'
   | 'set_custom_code'
-  | 'set_slide_design' | 'set_slide_source' | 'set_deck_story'
+  | 'set_slide_source' | 'set_deck_story'
   | 'apply_transaction';
 
 export interface Command {

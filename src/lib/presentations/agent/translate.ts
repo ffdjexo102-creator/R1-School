@@ -11,8 +11,6 @@ import type { Presentation } from '../schema';
 import { newId } from '../schema';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
-import { inspectDesign, prepareDesign } from './design';
-import { customCodeScope } from '../custom-code';
 
 export interface RefScope {
   slides: Map<string, string>;
@@ -198,9 +196,18 @@ export function translateOp(
       // The slide's canonical scene, authored directly. The source payload is
       // exempt from the data-markup guard (it IS code) and is sanitized by
       // the command layer; the narrative rides the same atomic command.
-      const slideId = resolveSlide(scope, op.slideId);
+      // Accepts an explicit slide, a batch ref, or the current slide — the same
+      // tolerance every other slide-scoped op has, so design mode can target a
+      // slide created earlier in the same batch.
+      const slideId = resolveSlide(scope, op.slideRef ?? op.slideId ?? defaultSlideId);
       if (!doc.slides.some((s) => s.id === slideId)) throw new Error(`Unknown slide ${op.slideId}`);
       assertCodePayloadIsBounded(op.source);
+      // No design-specific bar here: this command is the canonical write path
+      // for BOTH a generated design and a human's Coding Mode edit, and a
+      // legitimate hand-written scene can be a small fragment. Design quality is
+      // enforced by the design pipeline, which inspects and refines its own
+      // artifact before emitting this op. The security boundary is unchanged:
+      // `set_slide_source` sanitizes and canonicalizes every payload.
       return {
         type: 'set_slide_source', label: 'AI: author slide source',
         payload: {
@@ -376,31 +383,6 @@ export function translateOp(
       requireCaps(el.kind, id, need, 'update_data');
       assertNoDangerousMarkup(op.value, 'update_data');
       return { type: 'update_data', label: 'AI: edit data', payload: { slideId, elementId: id, field: op.field, value: op.value } };
-    }
-    case 'set_slide_design': {
-      // A design is a full-slide artifact on a real slide. The generated markup
-      // is sanitized here (the same canonical path a custom block uses), and
-      // the result is checked so an unusable design never reaches the document.
-      const slideId = resolveSlide(scope, op.slideRef ?? op.slideId ?? defaultSlideId);
-      if (!doc.slides.some((s) => s.id === slideId)) throw new Error(`Unknown slide ${slideId}`);
-      // The design element has a deterministic id so its CSS scope is the same
-      // on every regeneration, and so the validator, the renderer and the
-      // exporter all agree on one scope for this slide's design.
-      const designId = `d-${slideId.replace(/[^A-Za-z0-9_-]/g, '')}`;
-      const prepared = prepareDesign(op.design, customCodeScope(designId));
-      if (!prepared.ok) throw new Error(`Generated design rejected: ${prepared.errors[0]}`);
-      const check = inspectDesign(op.design);
-      if (!check.ok) throw new Error(`Generated design failed inspection: ${check.problems[0]}`);
-      return {
-        type: 'set_slide_design', label: 'AI: design slide',
-        payload: {
-          slideId,
-          elementId: designId,
-          design: prepared.value.code,
-          ...(op.backgroundFill ? { backgroundFill: op.backgroundFill } : {}),
-          ...(op.name ? { name: op.name } : {}),
-        },
-      };
     }
     case 'set_custom_code': {
       const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);

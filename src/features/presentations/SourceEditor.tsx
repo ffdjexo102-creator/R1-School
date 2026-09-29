@@ -8,9 +8,11 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePresentationStore } from './store';
 import { ToolButton } from './editor-ui';
+import { ElementView, SlideSourceView } from './ElementView';
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from '@/lib/presentations/schema';
 import {
   buildCustomCodeSandbox,
   customCodeScope,
@@ -26,9 +28,31 @@ const FIELD_CLASS =
 const LABEL_CLASS =
   'text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400';
 
+/**
+ * Scale that fits the real 1280×720 slide box into the available width — the
+ * same fit-the-slide arithmetic the canvas uses, so the preview is a true 16:9
+ * reduction of the slide rather than a differently-proportioned mock.
+ */
+function useFitScale(): [React.RefObject<HTMLDivElement>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.4);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(Math.min(1, w / SLIDE_WIDTH));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, scale];
+}
+
 /** Minimal safe formatter: trims line ends, collapses blank runs, ends cleanly. */
-export function formatSourceText(value: string): string {
-  const out = String(value ?? '')
+export function formatSourceText(value: string): string {  const out = String(value ?? '')
     .split('\n')
     .map((l) => l.replace(/[ \t]+$/g, ''))
     .join('\n')
@@ -283,6 +307,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
   const [report, setReport] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
   const [running, setRunning] = useState(false);
+  const [previewRef, previewScale] = useFitScale();
 
   if (!slide) return <p className="px-3 py-4 text-sm text-neutral-500">No slide selected.</p>;
   const scope = slideSourceScope(slide.id);
@@ -392,6 +417,16 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
 
   const touched = (fn: (v: string) => void) => (v: string) => { fn(v); setApplied(false); setReport(null); };
 
+  // Live preview of the DRAFT, not of what is committed: sanitized exactly the
+  // way Apply would store it, then drawn by the same renderer the canvas uses.
+  // So what you see while typing is what the slide becomes — one renderer, one
+  // artifact, no second preview implementation to drift.
+  const draftPreview = (() => {
+    const res = check();
+    if (!res.ok) return null;
+    return { html: res.value.html, css: res.value.css, js: res.value.js };
+  })();
+
   return (
     <div className="space-y-1.5">
       <SourceFields
@@ -419,12 +454,58 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
         )}
       </div>
 
+      {draftPreview && (
+        <div className="overflow-hidden rounded-[8px] border border-neutral-200 dark:border-neutral-800" data-testid="slide-source-live-preview">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1 text-[10px] uppercase tracking-wider text-neutral-400 dark:border-neutral-800">
+            <span>Live preview</span>
+            <span>{dirty ? 'unsaved draft' : `rev ${stored?.sourceVersion ?? 1}`}</span>
+          </div>
+          <div ref={previewRef} className="relative w-full bg-white" style={{ aspectRatio: '16 / 9' }}>
+            {/* The slide box at 1280×720, reduced — the same layering the canvas
+                draws: background → source scene → native elements. */}
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: SLIDE_WIDTH,
+                height: SLIDE_HEIGHT,
+                transform: `scale(${previewScale})`,
+                transformOrigin: 'top left',
+                overflow: 'hidden',
+              }}
+            >
+              <SlideSourceView slide={{ ...slide, source: { ...draftPreview, sourceVersion: stored?.sourceVersion ?? 1 } }} />
+              {slide.elements
+                .filter((el) => !el.hidden)
+                .sort((a, b) => a.layerIndex - b.layerIndex)
+                .map((el) => (
+                  <div
+                    key={el.id}
+                    style={{
+                      position: 'absolute',
+                      left: el.x,
+                      top: el.y,
+                      width: el.w,
+                      height: el.h,
+                      transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                      zIndex: el.layerIndex + 1,
+                    }}
+                  >
+                    <ElementView el={el} />
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {preview !== null && (
         <SourceRunPreview title={`Sandboxed preview of slide ${slideIndex + 1}`} srcDoc={preview} />
       )}
       <p className="text-[11px] leading-snug text-neutral-400">
         This is the slide&apos;s canonical scene — the canvas, present mode and export render this source.
-        Scripts run only in the sandboxed preview above.
+        The preview above is the draft as it will be stored; scripts run only in the sandboxed preview.
       </p>
     </div>
   );

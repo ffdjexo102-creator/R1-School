@@ -73,7 +73,7 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   // source object the slide stores. expectedSourceVersion is the revision the
   // context reported; a mismatch means someone else committed first.
   z.object({
-    op: z.literal('set_slide_source'), slideId: idRef,
+    op: z.literal('set_slide_source'), ...slideScope,
     source: SlideSourcePayloadSchema,
     expectedSourceVersion: z.number().int().min(1).max(1000000).optional(),
     narrative: z.object({
@@ -117,20 +117,6 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('distribute'), ...slideScope, elementIds: z.array(idRef).min(3).max(50), orientation: DistributeOrientationSchema }).strict(),
   z.object({ op: z.literal('stack'), ...slideScope, elementIds: z.array(idRef).min(2).max(50), direction: StackDirectionSchema, gap: boundedNum(0, 400).optional(), align: z.enum(['start', 'center', 'end']).optional() }).strict(),
   z.object({ op: z.literal('update_data'), ...slideScope, elementId: idRef, field: z.enum(['tableData', 'chartData', 'timelineData', 'diagramData']), value: z.unknown() }).strict(),
-  // ── generated design (M11) ──
-  // A whole designed slide as one artifact. Same sanitized code object as a
-  // custom block: the design mode has no privileged path into the document.
-  z.object({
-    op: z.literal('set_slide_design'), ...slideScope,
-    design: z.object({
-      html: z.string().trim().min(1),
-      css: z.string().optional().default(''),
-      js: z.string().optional().default(''),
-    }).strict(),
-    /** Optional slide background painted to match the design. */
-    backgroundFill: z.string().trim().max(40).optional(),
-    name: z.string().trim().max(200).optional(),
-  }).strict(),
   // ── authored code (M10) ──
   z.object({
     op: z.literal('set_custom_code'), ...slideScope,

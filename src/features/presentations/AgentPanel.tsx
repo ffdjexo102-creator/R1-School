@@ -21,6 +21,7 @@ import type { Presentation } from '@/lib/presentations/schema';
 import { ToolButton, Segmented } from './editor-ui';
 import { useAgentModel } from './useAgentModel';
 import { AGENT_MODEL_OPTIONS } from '@/lib/presentations/agent/model-choice';
+import { measureRenderedSlide } from './render-review';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
@@ -212,7 +213,10 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'plan', intent, ...scope, label, model }),
+        // `elementIds` belongs under `selection` — the request schema reads it
+        // from there, so spreading it at the top level silently dropped the
+        // selection and every request arrived with none.
+        body: JSON.stringify({ presentationId, action: 'plan', intent, slideId: scope.slideId, selection: { elementIds: scope.elementIds }, label, model }),
       });
       const data = await res.json().catch(() => null);
       return { res, data: data as (Summary & { status?: string; document?: Presentation; operations?: unknown[] }) | null };
@@ -261,6 +265,53 @@ export function AgentPanel() {
     setProposal(null);
   }, []);
 
+  // ── visual review: measure what actually rendered, redraw if it was wrong ──
+  // The server reads markup; only this browser lays it out. So after a design
+  // lands, the slide is measured in its real 1280x720 rendering and any
+  // problems are sent back as `renderProblems` for exactly one redraw — a
+  // review that fed itself would never stop.
+  const reviewRendered = useCallback(
+    async (intent: string, label: string) => {
+      await new Promise<void>((resolve) => {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120)));
+        } else {
+          setTimeout(resolve, 120);
+        }
+      });
+      const problems = measureRenderedSlide();
+      if (problems.length === 0) {
+        push({
+          kind: 'agent',
+          text: 'Rendered review: measured at 1280×720 — nothing clipped or overlapping, the type scale dominates, and contrast holds.',
+        });
+        return;
+      }
+      push({
+        kind: 'agent',
+        text: `Measured on the rendered slide:\n${problems.map((p) => `• ${p}`).join('\n')}\nRedrawing against those measurements…`,
+      });
+      const runId = push({ kind: 'run', phase: 'thinking', detail: 'Redrawing from the rendered review' });
+      try {
+        const res = await fetch('/api/presentations/agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            presentationId, action: 'design', intent, slideId: scope.slideId,
+            renderProblems: problems, label, model,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!(await land(runId, data ?? {}, label))) {
+          failWith(runId, errorList(data, res.status, 'The slide could not be redrawn from the review'), intent, 'execute');
+        }
+      } catch (e) {
+        failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
+      }
+    },
+    [push, land, failWith, presentationId, scope.slideId, model],
+  );
+
   /** Execute: plan → validate → one undo step. */
   const execute = useCallback(
     async (intent: string, label: string) => {
@@ -286,13 +337,18 @@ export function AgentPanel() {
           return;
         }
         clearProposal();
+        // A design-generation response is judged by pixels, not by markup:
+        // measure the rendered slide once and redraw if it came out wrong.
+        if ((data as { mode?: string } | null)?.mode === 'design') {
+          await reviewRendered(intent, label);
+        }
       } catch (e) {
         failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
       } finally {
         setBusy(false);
       }
     },
-    [busy, push, drop, runPlan, land, failWith, clearProposal],
+    [busy, push, drop, runPlan, land, failWith, clearProposal, reviewRendered],
   );
 
   /** Approve a server-side preview (large or destructive change). */
@@ -326,7 +382,7 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'discuss', intent: text, ...scope, history, model }),
+        body: JSON.stringify({ presentationId, action: 'discuss', intent: text, slideId: scope.slideId, selection: { elementIds: scope.elementIds }, history, model }),
       });
       const data = (await res.json().catch(() => null)) as (Summary & { status?: string }) | null;
       return { res, data };

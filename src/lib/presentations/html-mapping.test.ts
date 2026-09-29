@@ -107,6 +107,20 @@ describe('HTML mapping + exporter', () => {
     expect(html).toContain("@media print { .r1-notes { display: none !important; } }");
   });
 
+  it('scales the fixed 1280x720 stage with the container (native + source layers)', () => {
+    let doc = createPresentation('Stage scaling');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });
+    doc = applyCommand(doc, { type: 'add_element', label: 'h', payload: { slideId: doc.slides[0].id, kind: 'heading' } });
+    const html = exportStandaloneHtml(doc);
+    // The section is the container, the stage is the fixed canvas that scales
+    // to it, and the authored source layer sits inside that same stage — so a
+    // slide looks identical at 480px and 1600px wide.
+    expect(html).toContain('container-type: inline-size');
+    expect(html).toContain('transform: scale(calc(100cqw / 1280px))');
+    expect(html).toContain('.r1-stage');
+    expect(html).toContain('section[data-slide-id] [data-r1-slide-source]');
+  });
+
   it('keeps the exported deck deterministic with notes', () => {
     let doc = createPresentation('Determinism');
     doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: { name: 'S1' } });

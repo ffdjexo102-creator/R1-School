@@ -18,6 +18,8 @@ import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/en
 import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
 import { normalizeAgentModel } from '@/lib/presentations/agent/model-choice';
 import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import type { DesignPlan } from '@/lib/presentations/agent/design';
+import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 
 /** What the quality loop did, surfaced to the client so the result is legible. */
@@ -51,6 +53,12 @@ const RequestSchema = z.object({
    * planning, design planning, generation and refinement alike.
    */
   model: z.string().trim().min(1).max(80).optional(),
+  /**
+   * Visual problems measured on the previously generated design AFTER it
+   * rendered in the real slide. Sent by the client, which is the only place
+   * in this stack with a real layout engine — the server never renders HTML.
+   */
+  renderProblems: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -130,7 +138,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
   }
-  const { presentationId, action, intent, slideId, selection, operations, label, history } = parsed.data;
+  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems } = parsed.data;
   // The model the user picked, validated against the offered options. An unknown
   // or missing value falls back to the default rather than reaching the API.
   const model = normalizeAgentModel(parsed.data.model);
@@ -206,6 +214,7 @@ export async function POST(req: NextRequest) {
         return generateDesign({
           supabase, presentationId, userId: auth.user.id, doc, intent,
           slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120), model,
+          renderProblems,
         });
       }
 
@@ -371,8 +380,10 @@ async function generateDesign(args: {
   label: string;
   /** The model the user picked; used for planning, generation and refinement. */
   model?: string;
+  /** Problems measured on the previous design once it actually rendered. */
+  renderProblems?: string[];
 }) {
-  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model } = args;
+  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems } = args;
   const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
   // The slide's existing CANONICAL source — not a separate design element. The
   // agent is handed what is already on the slide so it edits the same artifact
@@ -380,9 +391,10 @@ async function generateDesign(args: {
   const previous = doc.slides.find((s) => s.id === slideId)?.source ?? null;
 
   let brief = '';
+  let planned: DesignPlan | null = null;
   try {
     // Same broker, same correction retry — planning adds no new transport.
-    const plan = await planDesign(
+    planned = await planDesign(
       intent,
       async ({ systemPrompt, userPrompt }) => {
         const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 1600, {
@@ -394,11 +406,12 @@ async function generateDesign(args: {
       slideIndex,
       doc.slides.length,
     );
-    brief = renderDesignBrief(plan);
+    brief = renderDesignBrief(planned);
   } catch {
     // Planning is guidance: if it fails, the generator still designs from the
     // request itself rather than the request failing.
     brief = '';
+    planned = null;
   }
 
   let problems: string[] = [];
@@ -425,6 +438,7 @@ async function generateDesign(args: {
           brief,
           previous: attempt > 0 ? '' : previousDesign,
           problems,
+          renderProblems,
           slideIndex: slideIndex || undefined,
           totalSlides: doc.slides.length,
         }),
@@ -451,6 +465,24 @@ async function generateDesign(args: {
     if (!check.ok) {
       problems = check.problems;
       lastError = `Design inspection: ${check.problems[0]}`;
+      continue;
+    }
+
+    // Visual quality is judged the same way a designer would judge it: does
+    // this look like a designed slide, and does it honour the brief? These
+    // findings steer refinement rather than rejecting the artifact, because a
+    // heuristic must never be able to take a slide away — on the final
+    // attempt the best design we have is shipped.
+    const review = inspectDesignComposition(artifact.design, artifact.plan);
+    const critiques = [...review.critiques];
+    if (planned && planned.composition !== artifact.plan.composition) {
+      critiques.push(
+        `the brief chose the “${planned.composition}” composition and this attempt uses “${artifact.plan.composition}” — implement the brief's composition, or explain in the plan why this content demands a different one`,
+      );
+    }
+    if (critiques.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
+      problems = critiques;
+      lastError = `Design inspection: ${critiques[0]}`;
       continue;
     }
 

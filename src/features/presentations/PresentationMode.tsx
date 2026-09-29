@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePresentationStore } from './store';
 import { ElementView, SlideSourceView } from './ElementView';
+import { ScaledSlide } from './ScaledSlide';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
 import { buildOrder, buildPlan, clampStep, exitMap, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
@@ -63,10 +64,10 @@ function SlideStage({ slideId, reduced, step, leaving, muted }: { slideId: strin
   const revealed = step === undefined ? null : visibleElementIds(slide, step);
   const exits = leaving ? exitMap(slide, reduced) : null;
   return (
-    <div
-      className="relative aspect-video max-h-full w-full max-w-[1600px] overflow-hidden bg-white text-black"
+    <ScaledSlide
+      background={slide.background?.fill ?? '#fff'}
+      className="max-h-full w-full max-w-[1600px] text-black"
       style={{
-        background: slide.background?.fill ?? '#fff',
         ...(transition ? { animation: transition } : {}),
         ...(muted ? { opacity: 0.5 } : {}),
       }}
@@ -79,7 +80,7 @@ function SlideStage({ slideId, reduced, step, leaving, muted }: { slideId: strin
         .map((e) => (
           <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} leave={exits?.get(e.id)} />
         ))}
-    </div>
+    </ScaledSlide>
   );
 }
 
@@ -90,14 +91,16 @@ function PresentElement({ id, slideId, reduced, leave }: { id: string; slideId: 
   if (!el || !slide) return null;
   const position = Math.max(buildOrder(slide).indexOf(id), 0);
   const animation = leave ?? revealCss(el.animation, position, reduced);
+  // Slide pixels, not percentages: the stage is a real 1280×720 surface that
+  // scales as one unit, so geometry and type stay locked together.
   return (
     <div
       style={{
         position: 'absolute',
-        left: `${(el.x / 1280) * 100}%`,
-        top: `${(el.y / 720) * 100}%`,
-        width: `${(el.w / 1280) * 100}%`,
-        height: `${(el.h / 720) * 100}%`,
+        left: el.x,
+        top: el.y,
+        width: el.w,
+        height: el.h,
         transform: `rotate(${el.rotation ?? 0}deg)`,
         ...(animation ? { animation } : {}),
       }}

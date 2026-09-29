@@ -113,6 +113,28 @@ function ownDoc() {
   mocks.doc = { id: PID, title: 'T', document: emptyDoc(), theme: {}, version: 3, creator_id: 'user-1' };
 }
 
+/** A complete design-mode reply: brief + artifact, as the prompt contracts it. */
+function designReply(overrides?: { html?: string; css?: string }) {
+  return {
+    plan: {
+      purpose: 'open the deck', slidePurpose: 'hero',
+      contentShape: 'statement', composition: 'section-break',
+      visualEvidence: 'oversized headline on a dark field',
+      visualDirection: 'cinematic',
+      palette: ['#0b1020', '#f8fafc'], typeScale: '88/30/16', layoutStructure: ['kicker', 'headline'],
+      hierarchy: 'headline first', spacingSystem: '96px margin', backgroundTreatment: 'dark gradient',
+      alignmentSystem: 'left axis', dominantVisual: 'headline', informationDensity: 'low',
+      compositionStrategy: 'left-weighted stack', notThis: 'a heading with stacked paragraphs',
+    },
+    design: {
+      html: overrides?.html ?? '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Quantum</h1></section>',
+      css: overrides?.css ?? '.slide{display:flex;flex-direction:column;padding:96px}.hero{font-size:88px}',
+      js: '',
+    },
+    summary: ['dark hero'],
+  };
+}
+
 afterEach(() => {
   mocks.authOk = true;
   mocks.userId = 'user-1';
@@ -176,21 +198,7 @@ describe('POST /api/presentations/agent', () => {
 
   it('routes a design request to design generation mode', async () => {
     ownDoc();
-    mocks.modelResponse = {
-      plan: {
-        purpose: 'open the deck', slidePurpose: 'hero', visualDirection: 'cinematic',
-        palette: ['#0b1020', '#f8fafc'], typeScale: '88/30/16', layoutStructure: ['kicker', 'headline'],
-        hierarchy: 'headline first', spacingSystem: '96px margin', backgroundTreatment: 'dark gradient',
-        alignmentSystem: 'left axis', dominantVisual: 'headline', informationDensity: 'low',
-        compositionStrategy: 'left-weighted stack',
-      },
-      design: {
-        html: '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Quantum</h1></section>',
-        css: '.slide{display:flex;flex-direction:column;padding:96px}.hero{font-size:88px}',
-        js: '',
-      },
-      summary: ['dark hero'],
-    };
+    mocks.modelResponse = designReply();
     const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'Design a cinematic title slide about quantum computing' }));
     const data = await res.json();
     // A design is always reviewed before it lands, exactly like other broad work.
@@ -201,7 +209,27 @@ describe('POST /api/presentations/agent', () => {
       expect(source).toBeTruthy();
       expect(source.html).toContain('Quantum');
       expect(data.document.slides[0].elements.some((e: { kind: string }) => e.kind === 'html')).toBe(false);
+      // The client needs to know a design ran so it can measure the render.
+      expect(data.mode).toBe('design');
     }
+  });
+
+  it('redraws a design from problems measured on the rendered slide', async () => {
+    ownDoc();
+    mocks.modelResponse = designReply();
+    const res = await POST(req({
+      presentationId: PID,
+      action: 'design',
+      intent: 'Redraw the title slide',
+      renderProblems: ['2 text elements extend past the slide edge', 'the largest text is only 32px'],
+    }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.status).toBe('applied');
+    expect(data.mode).toBe('design');
+    // One commit from the redraw — the review never mutates anything itself.
+    expect(mocks.saved).toHaveLength(1);
+    expect(data.document.slides[0].source.html).toContain('Quantum');
   });
 
   it('leaves the slide untouched when a design cannot be produced', async () => {

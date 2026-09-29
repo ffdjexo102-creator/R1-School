@@ -8,6 +8,7 @@ import {
   detectDesignIntent,
   inspectDesign,
   parseDesignArtifact,
+  planDesign,
   prepareDesign,
   renderDesignBrief,
 } from './design';
@@ -18,6 +19,9 @@ const scope = customCodeScope('d-slide-1');
 const plan = {
   purpose: 'Explain the product',
   slidePurpose: 'Hero statement',
+  contentShape: 'statement',
+  composition: 'section-break',
+  visualEvidence: 'oversized headline on a dark field with a single hairline rule',
   visualDirection: 'cinematic',
   palette: ['#0b1020', '#f8fafc', '#38bdf8'],
   typeScale: '88 / 30 / 16 px',
@@ -29,6 +33,7 @@ const plan = {
   dominantVisual: 'the headline',
   informationDensity: 'low',
   compositionStrategy: 'asymmetric left-weighted stack with generated depth',
+  notThis: 'a heading with three stacked paragraphs',
 };
 
 const goodDesign = {
@@ -53,6 +58,53 @@ describe('design brief', () => {
     expect(text).toContain('VISUAL DIRECTION: cinematic');
     expect(text).toContain('#0b1020');
     expect(text).toContain('88 / 30 / 16 px');
+    // The composition and what is actually drawn come before the styling, so
+    // the generator meets the drawing decision before it meets the palette.
+    expect(text).toContain('CONTENT SHAPE: statement');
+    expect(text).toContain('COMPOSITION: section-break');
+    expect(text).toContain('WHAT IS DRAWN: oversized headline');
+    expect(text).toContain('NOT THIS:');
+  });
+});
+
+describe('planning precedes generation', () => {
+  it('asks the planner to choose a composition from what the content is', async () => {
+    let system = '';
+    let user = '';
+    const brief = await planDesign('Build a timeline of the mission', async ({ systemPrompt, userPrompt }) => {
+      system = systemPrompt;
+      user = userPrompt;
+      return { plan };
+    }, 2, 5);
+    expect(brief.composition).toBe('section-break');
+    // The planner decides the drawing before any markup exists, and it can
+    // only choose from the catalogue — no invented compositions.
+    expect(system).toContain('CONTENT SHAPES');
+    expect(system).toContain('SELECT THE COMPOSITION');
+    expect(system).toContain('section-break');
+    expect(user).toContain('This is slide 2 of 5');
+  });
+
+  it('never lets the planning stage see a design field', async () => {
+    let system = '';
+    await planDesign('a hero slide', async ({ systemPrompt }) => {
+      system = systemPrompt;
+      return { plan };
+    });
+    expect(system).toContain('"plan"');
+    expect(system).not.toContain('"design"');
+    expect(system).not.toContain('<section');
+  });
+
+  it('keeps generation on the same plan or refuses the artifact', async () => {
+    const sys = buildDesignSystemPrompt();
+    // Generation is contracted to return brief + artifact together, and the
+    // composition must be one of the catalogue entries.
+    expect(sys).toContain('"design":{"html"');
+    expect(sys).toContain('contentShape');
+    expect(sys).toContain('WORK THIS ORDER');
+    // The failure mode is named explicitly so the model can recognise it.
+    expect(sys).toContain('still a document with styling');
   });
 });
 
@@ -199,5 +251,25 @@ describe('prompts', () => {
   it('passes inspection findings to a refinement turn', () => {
     const p = buildDesignUserPrompt({ intent: 'hero', problems: ['unbalanced <div> markup'] });
     expect(p).toContain('unbalanced <div> markup');
+    expect(p).toContain('REJECTED');
+  });
+
+  it('passes measured render problems as measurements, not rejections', () => {
+    const p = buildDesignUserPrompt({
+      intent: 'hero',
+      renderProblems: ['2 text elements extend past the slide edge', 'the largest text is only 32px'],
+    });
+    // The attempt landed; it was the pixels that were wrong. The wording has
+    // to say so or the model will think it is being told to retry a failure.
+    expect(p).toContain('RENDERED at 1280x720');
+    expect(p).toContain('2 text elements extend past the slide edge');
+    expect(p).toContain('the largest text is only 32px');
+    expect(p).not.toContain('REJECTED');
+  });
+
+  it('keeps a rejected attempt and a bad render distinguishable together', () => {
+    const p = buildDesignUserPrompt({ intent: 'hero', problems: ['unbalanced <div> markup'], renderProblems: ['text overlaps other content'] });
+    expect(p).toContain('REJECTED');
+    expect(p).toContain('RENDERED at 1280x720');
   });
 });

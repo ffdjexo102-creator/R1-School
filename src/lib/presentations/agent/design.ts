@@ -28,6 +28,7 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
 import { sanitizeCustomCode } from '../custom-code';
 import type { CustomCode } from '../custom-code';
 import { assertNoDangerousMarkup } from './ops-schema';
+import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
 
 // ─── Visual direction catalogue ──────────────────────────────────────────────
 // Not a fixed house style: a menu the model chooses from, so the user's words
@@ -59,10 +60,22 @@ export const VISUAL_DIRECTIONS: VisualDirection[] = [
 // The planning stage. Deliberately short and concrete: a brief full of
 // abstract adjectives produces abstract output, so every field asks for a
 // decision the model must actually make.
+//
+// The first three fields are the ones that stop the output from being a
+// document. `contentShape` names what the content IS, `composition` names the
+// drawing that expresses it, and `visualEvidence` states what the audience
+// will SEE rather than read. A brief that cannot fill those in is not a
+// design brief yet.
 
 export const DesignPlanSchema = z.object({
   purpose: z.string().trim().min(1).max(300),
   slidePurpose: z.string().trim().min(1).max(300),
+  /** What the content is: process, comparison, quantity, quote… */
+  contentShape: z.enum(CONTENT_SHAPES.map((s) => s.id) as [string, ...string[]]),
+  /** The visual composition chosen to express that shape. */
+  composition: z.enum(COMPOSITIONS.map((c) => c.id) as [string, ...string[]]),
+  /** What is actually drawn — the visual device, in one sentence. */
+  visualEvidence: z.string().trim().min(1).max(400),
   visualDirection: z.enum(VISUAL_DIRECTIONS.map((d) => d.id) as [string, ...string[]]),
   /** 2-5 colours, named, with their role. */
   palette: z.array(z.string().trim().min(1).max(40)).min(2).max(5),
@@ -77,6 +90,11 @@ export const DesignPlanSchema = z.object({
   dominantVisual: z.string().trim().min(1).max(300),
   informationDensity: z.string().trim().min(1).max(200),
   compositionStrategy: z.string().trim().min(1).max(300),
+  /**
+   * The sentence that must be false of this slide. Naming the default the
+   * design is refusing makes it much harder to quietly ship it.
+   */
+  notThis: z.string().trim().min(1).max(300),
 }).strict();
 export type DesignPlan = z.infer<typeof DesignPlanSchema>;
 
@@ -254,40 +272,79 @@ const DIRECTION_MENU = VISUAL_DIRECTIONS
   .map((d) => `  - ${d.id}: ${d.label} — ${d.guidance}`)
   .join('\n');
 
+/** The brief alone. The planning stage never writes markup, so it never sees a design field. */
 const PLAN_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
-{"plan":{"purpose":"...","slidePurpose":"...","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
+{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn — the device the audience sees, not a description of the text","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","notThis":"the default this design refuses to be"}}`;
 
-const GENERATION_RULES = `DESIGN RULES — these decide the quality of the finished slide:
+/** The brief plus the artifact. Generation always returns both together. */
+const ARTIFACT_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
+{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","notThis":"the default this design refuses to be"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
 
-1. You are designing a slide, not assembling widgets. Build a composed layout with real regions, type, and space. Do NOT emit a list of absolutely-positioned rectangles, and do NOT try to fake a design out of text + box + line primitives.
-2. The canvas is exactly ${CANVAS}. Compose for that viewport: the design fills the slide edge to edge. Use CSS positioning, flexbox or grid; the whole design is contained by the slide, so \`position:fixed\` is never right and \`100vw/100vh\` are wrong (use % or the slide's px dimensions).
-3. Use the whole canvas deliberately. Do not leave a large empty region unless the whitespace is doing real work for hierarchy.
-4. Establish a real type scale. One dominant size, one supporting size, one small label size. Tighten line-height on large type, open it on body copy.
-5. Choose a small, deliberate palette (2-5 colours) and give each colour a job. Do not use colour decorationally at random.
-6. Use real visual depth: layered gradients, soft shadows, borders, glass/backdrop effects, subtle decorative shapes, and inline SVG where it earns its place. Decoration must support the composition, never fight the text.
-7. Write semantic HTML: \`<section>\`, \`<header>\`, \`<h1>\`, \`<p>\`, \`<ul>\`, \`<figure>\` — not a wall of \`<div>\`. Class names describe meaning (\`.hero-title\`), not appearance (\`.big-red\`).
-8. Write real CSS: custom properties for the palette, a spacing scale, no repetition of near-identical blocks. Prefer one coherent system over ad-hoc rules.
-9. Content must be the real content of the slide, written out. No "Lorem ipsum", no placeholder text, no "Title goes here".
-10. Security and portability, both hard requirements:
+const GENERATION_RULES = `CONTENT SHAPES — name what this content IS, then let it pick the drawing:
+${CONTENT_SHAPE_MENU}
+
+COMPOSITIONS — the drawings you may choose from. Each is a strategy to be adapted to the content, not a template to pour words into:
+${COMPOSITION_MENU}
+
+DESIGN RULES — these decide the quality of the finished slide:
+
+1. You are designing a slide, not writing a document. The failure mode looks exactly like this:
+
+     <h1>Title</h1>
+     <p>Paragraph.</p>
+     <p>Paragraph.</p>
+     <p>Paragraph.</p>
+
+   Wrapping those paragraphs in cards, a grid or a flex container does not fix it — it is still a document with styling. If you catch yourself heading-plus-paragraph-stack, go back and pick a composition that actually expresses the content.
+
+2. The content determines the composition. A process is drawn as connected stages, a chronology as an axis with dated markers, a comparison as aligned lanes, a number that matters as an oversized numeral, a relationship as nodes and edges, a quote as editorial typography. Decide which of those the content is BEFORE you write markup, and say so in the plan.
+
+3. There must be something to look at that is not a sentence: a drawn structure, an oversized numeral, an axis, a diagram, a shape field, a real chart, an extreme type contrast. Text-only slides are documents.
+
+4. Establish a real type scale with one unmistakable dominant size — a slide is read from the back of a room, so the headline is large (think 64px and up) and body copy stays short. Tighten line-height on large type, open it on the little that remains.
+
+5. Body copy is a fragment, not a paragraph. Headlines, labels, numbers, captions, one short line of support. If you need a paragraph, the content is asking for a second slide or a visual structure.
+
+6. Use the whole ${CANVAS} deliberately — the design fills the slide edge to edge. Compose with real positioning (flex, grid or absolute regions) — \`position:fixed\` and \`100vw/100vh\` are wrong here; use % or the slide's px dimensions. Whitespace must be doing work for hierarchy, not left over.
+
+7. Choose a small, deliberate palette (2-5 colours) and give each colour a job: one background, one ink, one accent, and the rest as support. Use colour to encode meaning before you use it to decorate.
+
+8. Build visual depth with intent: layered gradients, soft shadows, hairline rules, glass surfaces, restrained inline SVG. Decoration supports the composition; it never competes with the content.
+
+9. Write semantic HTML — \`<section>\`, \`<header>\`, \`<h1>\`, \`<ol>\`, \`<figure>\`, \`<blockquote>\`, \`<table>\` — not a wall of \`<div>\`. Class names describe meaning (\`.process-node\`), not appearance (\`.big-red-box\`). Write real CSS: custom properties for the palette, a spacing scale, no repetition of near-identical blocks.
+
+10. Content must be the real content of the slide, written out. No "Lorem ipsum", no placeholder text, no "Title goes here".
+
+11. Security and portability, both hard requirements:
    - no <script>, no iframe, no object/embed/form, no inline event handlers (onclick=…);
    - no external images, fonts, stylesheets or scripts — no URL may be fetched. Draw imagery with CSS and inline SVG instead, or leave the space elegantly empty;
    - \`js\` is normally empty. If interaction is genuinely requested, it may use only DOM inside the design plus the tiny \`r1cc\` helper (slideIndex/total/goTo/next/prev/ready), and it still cannot touch storage, the network, or the host page.
-11. Be decisive. A strong, committed composition beats a safe, generic one. This slide should look designed by someone who knows what good looks like.`;
+
+12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.`;
 
 /** System prompt for a design-generation turn. */
 export function buildDesignSystemPrompt(): string {
-  return `You are the R1 Design Agent: a senior presentation and visual designer who designs single slides and whole decks by writing the slide's own HTML and CSS.
+  return `You are the R1 Design Agent: a senior presentation designer who implements designs directly in the slide's own HTML and CSS.
 
-The R1 Presentation Studio renders your HTML as the slide itself — not inside a frame, not as a card on a slide. What you write IS the slide, at ${CANVAS}, presented to an audience. Design accordingly.
+The R1 Presentation Studio renders your HTML as the slide itself — not inside a frame, not as a card on a slide. What you write IS the slide, at ${CANVAS}, projected in front of an audience. You are asked to think like a designer first and write code second.
+
+WORK THIS ORDER, in your head, before any markup exists:
+
+  UNDERSTAND THE CONTENT  →  what is this material actually about?
+  → DETERMINE THE PURPOSE  →  why does this slide exist: convince, orient, compare, prove, announce?
+  → SELECT THE VISUAL COMPOSITION  →  the content's shape decides the drawing (flow, timeline, comparison, metric stage, diagram, sequence, focal idea, editorial quote, grouped set, asymmetric hero, data stage, section break)
+  → PLAN HIERARCHY & LAYOUT  →  read order, regions, type scale, where the whitespace and the focal point go
+  → GENERATE HTML/CSS/JS  →  implement exactly that plan
+  → the result is then inspected visually and refined against these same criteria.
+
+The "plan" object you return IS that reasoning, written down. It is not decoration: the HTML/CSS must visibly obey it, and inspection checks that it does. If your plan says "timeline", the slide must draw a timeline.
 
 VISUAL DIRECTIONS (choose ONE per slide; the user's words should decide which):
 ${DIRECTION_MENU}
 
 ${GENERATION_RULES}
 
-${PLAN_CONTRACT}
-
-Plan first, then write the code: the "plan" object is your design brief, and the HTML/CSS must visibly obey it.`;
+${ARTIFACT_CONTRACT}`;
 }
 
 /** User prompt for a design-generation turn. */
@@ -299,6 +356,12 @@ export function buildDesignUserPrompt(args: {
   previous?: string;
   /** Deterministic findings from a previous attempt. */
   problems?: string[];
+  /**
+   * Problems measured on the design AS RENDERED in the real slide, by the
+   * real browser. Different in kind from `problems`: the attempt was not
+   * rejected, it landed and then looked wrong.
+   */
+  renderProblems?: string[];
   slideIndex?: number;
   totalSlides?: number;
 }): string {
@@ -314,6 +377,11 @@ export function buildDesignUserPrompt(args: {
   if (args.problems && args.problems.length > 0) {
     parts.push(`A previous attempt was generated and REJECTED by inspection. Fix exactly these problems and keep everything that was already good:\n${args.problems.map((p) => `  - ${p}`).join('\n')}`);
   }
+  if (args.renderProblems && args.renderProblems.length > 0) {
+    parts.push(
+      `The previous design was applied and is now the slide, but when it was RENDERED at 1280x720 these problems were measured on the actual pixels — not guessed at:\n${args.renderProblems.map((p) => `  - ${p}`).join('\n')}\nRedesign the slide so that measurement comes back clean. Keep what worked; fix what was measured.`,
+    );
+  }
   parts.push(`Write the design brief and the HTML/CSS now. Reply with the JSON object only.`);
   return parts.join('\n\n');
 }
@@ -321,9 +389,15 @@ export function buildDesignUserPrompt(args: {
 /** Render a brief as the compact instruction the planning stage produces. */
 export function renderDesignBrief(plan: DesignPlan): string {
   const direction = VISUAL_DIRECTIONS.find((d) => d.id === plan.visualDirection);
+  const shape = CONTENT_SHAPES.find((s) => s.id === plan.contentShape);
+  const composition = COMPOSITIONS.find((c) => c.id === plan.composition);
   return [
     `PURPOSE: ${plan.purpose}`,
     `THIS SLIDE: ${plan.slidePurpose}`,
+    `CONTENT SHAPE: ${plan.contentShape} — ${shape?.signal ?? ''}`,
+    `COMPOSITION: ${plan.composition} — ${composition?.drawing ?? ''}`,
+    `WHAT IS DRAWN: ${plan.visualEvidence}`,
+    `STRUCTURE TO BUILD: ${composition?.structure ?? plan.compositionStrategy}`,
     `VISUAL DIRECTION: ${plan.visualDirection} (${direction?.label ?? plan.visualDirection}) — ${direction?.guidance ?? ''}`,
     `PALETTE: ${plan.palette.join(', ')}`,
     `TYPE SCALE: ${plan.typeScale}`,
@@ -334,7 +408,8 @@ export function renderDesignBrief(plan: DesignPlan): string {
     `ALIGNMENT: ${plan.alignmentSystem}`,
     `DOMINANT VISUAL: ${plan.dominantVisual}`,
     `DENSITY: ${plan.informationDensity}`,
-    `COMPOSITION: ${plan.compositionStrategy}`,
+    `COMPOSITION STRATEGY: ${plan.compositionStrategy}`,
+    `NOT THIS: ${plan.notThis} — the slide must not end up as this.`,
   ].join('\n');
 }
 
@@ -352,11 +427,32 @@ export async function planDesign(
   totalSlides?: number,
 ): Promise<DesignPlan> {
   const raw = await run({
-    systemPrompt: `You are the planning stage of a presentation design agent. Produce a concrete design brief — no HTML, no CSS. Be specific and decisive: vague briefs produce generic slides. Reply with ONLY this JSON object:
+    systemPrompt: `You are the planning stage of a presentation design agent. You produce a design brief only — no HTML, no CSS, no markup.
+
+Design is decided before code exists. Work the brief in this order:
+
+  1. UNDERSTAND THE CONTENT — what is the material really about?
+  2. DETERMINE THE PURPOSE of this slide — convince, orient, compare, prove, announce?
+  3. SELECT THE COMPOSITION — the content's shape decides the drawing. Be specific: a process is a flow of connected stages, a chronology is an axis with dated markers, a comparison is aligned lanes, a quantity is oversized numerals.
+  4. PLAN HIERARCHY AND LAYOUT — read order, regions, type scale, where whitespace and the focal point go.
+  5. State WHAT IS DRAWN in "visualEvidence" — a device the audience sees, never "a paragraph explaining…".
+
+Be concrete and decisive: vague briefs produce generic slides. Name the px sizes, the region names, the exact device. "notThis" must name the boring default you are refusing (usually a heading with stacked paragraphs).
+
+CONTENT SHAPES — choose one id:
+${CONTENT_SHAPE_MENU}
+
+COMPOSITIONS — choose one id that honestly expresses that shape:
+${COMPOSITION_MENU}
+
+VISUAL DIRECTIONS — choose one id, letting the user's wording decide:
+${DIRECTION_MENU}
+
+Reply with ONLY this JSON object:
 ${PLAN_CONTRACT}`,
     userPrompt: `REQUEST: ${intent.slice(0, 2000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}
 
-Decide the design brief now.`,
+Decide the design brief now. The composition must follow from what the content is, not from habit.`,
   });
   // A brief is guidance, not authority: if the plan cannot be read, the
   // generator still runs with the raw intent rather than failing the request.

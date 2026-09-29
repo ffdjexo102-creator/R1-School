@@ -1,0 +1,230 @@
+// ─── Rendered-slide review ───────────────────────────────────────────────────
+//
+// The server can read markup; it cannot measure it. Nothing in this stack runs
+// a layout engine except the user's browser, so "how does the slide actually
+// look?" has to be answered here, against the real 1280x720 stage, after the
+// design has committed and painted.
+//
+// The output is not a score — it is wording precise enough for the design
+// agent to act on: which element, how far, how many. Those findings go back to
+// `/api/presentations/agent` as `renderProblems` and the slide is redrawn.
+
+export const SLIDE_W = 1280;
+export const SLIDE_H = 720;
+
+/** Find the live slide stage: coding-mode preview first, then the canvas. */
+export function findRenderedSlide(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  return (
+    document.querySelector<HTMLElement>('[data-testid="ide-preview-scene"]')
+    ?? document.querySelector<HTMLElement>('main[data-testid="workspace-canvas"] [data-surface]')
+    ?? null
+  );
+}
+
+// ─── colour ──────────────────────────────────────────────────────────────────
+
+export function parseCssColor(value: string): [number, number, number, number] | null {
+  const v = value.trim().toLowerCase();
+  if (!v || v === 'transparent' || v === 'inherit' || v === 'initial' || v === 'unset') return null;
+  const rgb = v.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/);
+  if (hex) {
+    const h = hex[1];
+    const full = h.length <= 4 ? h.split('').map((c) => c + c).join('') : h;
+    return [
+      parseInt(full.slice(0, 2), 16),
+      parseInt(full.slice(2, 4), 16),
+      parseInt(full.slice(4, 6), 16),
+      full.length === 8 ? parseInt(full.slice(6, 8), 16) / 255 : 1,
+    ];
+  }
+  const named: Record<string, string> = { white: '#ffffff', black: '#000000' };
+  return named[v] ? parseCssColor(named[v]) : null;
+}
+
+function channel(c: number): number {
+  const s = c / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+export function contrastRatio(
+  fg: [number, number, number],
+  bg: [number, number, number],
+): number {
+  const lum = (rgb: [number, number, number]) =>
+    0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  const a = lum(fg);
+  const b = lum(bg);
+  const [hi, lo] = a > b ? [a, b] : [b, a];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Nearest ancestor that actually paints a background. Null means "we don't know" — never guessed. */
+function effectiveBackground(el: HTMLElement, stop: Element): [number, number, number] | null {
+  let node: Element | null = el;
+  while (node) {
+    const bg = parseCssColor(getComputedStyle(node as HTMLElement).backgroundColor);
+    if (bg && bg[3] > 0.05) return [bg[0], bg[1], bg[2]];
+    if (node === stop) break;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+// ─── collection ──────────────────────────────────────────────────────────────
+
+function ownText(el: Element): string {
+  let out = '';
+  for (const node of el.childNodes) {
+    if (node.nodeType === 3) out += node.textContent ?? '';
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function isRendered(el: HTMLElement): boolean {
+  const cs = getComputedStyle(el);
+  if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+  if (parseFloat(cs.opacity || '1') === 0) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 1 && r.height > 1;
+}
+
+function label(el: HTMLElement, text: string): string {
+  const cls = (el.getAttribute('class') ?? '').trim().split(/\s+/)[0];
+  const tag = el.tagName.toLowerCase();
+  const head = text.slice(0, 32);
+  return cls ? `<${tag}.${cls}> "${head}"` : `<${tag}> "${head}"`;
+}
+
+const MAX_FINDINGS = 8;
+
+// ─── the review ──────────────────────────────────────────────────────────────
+
+/**
+ * Measure the rendered slide. Returns actionable findings; an empty array
+ * means the slide held up. Never throws — a review that crashes is worse than
+ * no review, and this runs right after a successful commit.
+ */
+export function measureRenderedSlide(root?: HTMLElement | null): string[] {
+  try {
+    const stage = root === undefined ? findRenderedSlide() : root;
+    if (!stage) return [];
+    const stageRect = stage.getBoundingClientRect();
+    // Not laid out (hidden panel, jsdom, no slide): nothing honest to measure.
+    if (stageRect.width < 10 || stageRect.height < 10) return [];
+
+    const scale = stageRect.width / SLIDE_W;
+    const findings: string[] = [];
+
+    const all = Array.from(stage.querySelectorAll<HTMLElement>('*'));
+    if (stage.hasAttribute('data-surface') || stage.tagName === 'SECTION') all.unshift(stage);
+    const rendered = all.filter(isRendered).slice(0, 500);
+    const texts = rendered.filter((el) => ownText(el).length > 0);
+
+    // 1. Out of bounds — content the slide boundary cuts off.
+    const escaped: string[] = [];
+    let worst = 0;
+    for (const el of texts) {
+      const r = el.getBoundingClientRect();
+      const out = Math.max(
+        stageRect.left - r.left,
+        r.right - stageRect.right,
+        stageRect.top - r.top,
+        r.bottom - stageRect.bottom,
+        0,
+      );
+      if (out > 4) {
+        worst = Math.max(worst, out);
+        if (escaped.length < 3) escaped.push(label(el, ownText(el)));
+      }
+    }
+    if (escaped.length > 0) {
+      findings.push(
+        `${escaped.length === texts.length ? 'All text extends' : `${escaped.length} text elements extend`} past the slide edge (worst ${Math.round(worst / scale)}px in the 1280x720 design): ${escaped.join(', ')} — the boundary clips them`,
+      );
+    }
+
+    // 2. Clipped inside its own box.
+    const clipped: string[] = [];
+    for (const el of texts) {
+      if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2) {
+        if (clipped.length < 3) clipped.push(label(el, ownText(el)));
+      }
+    }
+    if (clipped.length > 0) {
+      findings.push(`text is cut off inside its own box: ${clipped.join(', ')} — give it room or shorten it`);
+    }
+
+    // 3. Overlap — two things claiming the same pixels.
+    const overlaps: string[] = [];
+    const pool = texts.slice(0, 80);
+    for (let i = 0; i < pool.length && overlaps.length < 3; i += 1) {
+      for (let j = i + 1; j < pool.length && overlaps.length < 3; j += 1) {
+        const a = pool[i];
+        const b = pool[j];
+        if (a.contains(b) || b.contains(a)) continue;
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+        const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+        if (w <= 2 || h <= 2) continue;
+        const smaller = Math.min(ra.width * ra.height, rb.width * rb.height);
+        if (smaller > 0 && (w * h) / smaller > 0.35) {
+          overlaps.push(`${label(a, ownText(a))} and ${label(b, ownText(b))}`);
+        }
+      }
+    }
+    if (overlaps.length > 0) {
+      findings.push(`text overlaps other content (${overlaps.length} pairs): ${overlaps.join(' | ')}`);
+    }
+
+    // 4/5. Type scale — the size a room reads at, and the floor.
+    let largest = 0;
+    let smallest = Number.POSITIVE_INFINITY;
+    let tinyLabel = '';
+    for (const el of texts) {
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (!Number.isFinite(px) || px <= 0) continue;
+      if (px > largest) largest = px;
+      if (px < smallest) {
+        smallest = px;
+        tinyLabel = label(el, ownText(el));
+      }
+    }
+    if (texts.length > 0 && largest > 0 && largest < 48) {
+      findings.push(`the largest text on the slide is only ${Math.round(largest)}px — the slide has no dominant element and will read as flat`);
+    }
+    if (Number.isFinite(smallest) && smallest > 0 && smallest < 12) {
+      findings.push(`${Math.round(smallest)}px type is below the projection floor (${tinyLabel}) — nothing on a slide may be smaller than 12px`);
+    }
+
+    // 6. Contrast, measured against the background actually painted behind it.
+    const low: string[] = [];
+    for (const el of texts) {
+      if (low.length >= 2) break;
+      const bg = effectiveBackground(el, stage);
+      if (!bg) continue; // no solid background found — a gradient we cannot judge
+      const fg = parseCssColor(getComputedStyle(el).color);
+      if (!fg) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const need = px >= 18 ? 3 : 4.5;
+      const ratio = contrastRatio([fg[0], fg[1], fg[2]], bg);
+      if (ratio < need) {
+        low.push(`${label(el, ownText(el))} is ${ratio.toFixed(1)}:1 against its background (needs ${need}:1)`);
+      }
+    }
+    if (low.length > 0) findings.push(`low contrast: ${low.join('; ')}`);
+
+    // 7. Density — how much a projected slide can carry.
+    const chars = (stage.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+    if (chars > 800) {
+      findings.push(`${chars} characters of text on one slide — cut to a headline plus fragments, or split the content across slides`);
+    }
+
+    return findings.slice(0, MAX_FINDINGS);
+  } catch {
+    return [];
+  }
+}

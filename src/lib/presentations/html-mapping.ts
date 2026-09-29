@@ -310,9 +310,15 @@ export function renderSlide(slide: Slide, index: number): string {
     );
   }
   void groupById;
+  // Everything on a slide is authored against a 1280×720 stage — element
+  // geometry is px-equivalent once the boxes are %-sized, but the typography
+  // inside them is px. The stage wrapper is what lets the surface scale the
+  // whole scene as one unit instead of shrinking boxes and leaving type
+  // behind. See `ScaledSlide` for the same rule inside the app.
   return (
     `<section data-slide-id="${escapeHtml(slide.id)}" data-slide-index="${index + 1}"` +
-    `${buildAttrs} aria-label="${escapeHtml(slide.name || `Slide ${index + 1}`)}"${bg}>${parts.join('')}</section>`
+    `${buildAttrs} aria-label="${escapeHtml(slide.name || `Slide ${index + 1}`)}"${bg}>` +
+    `<div class="r1-stage">${parts.join('')}</div></section>`
   );
 }
 

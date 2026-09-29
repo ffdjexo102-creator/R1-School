@@ -113,8 +113,22 @@ section[data-slide-id] {
   position: relative; width: 100%; aspect-ratio: ${SLIDE_WIDTH} / ${SLIDE_HEIGHT};
   background: #fff; border-radius: 12px; overflow: hidden; margin: 0 0 24px;
   box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  container-type: inline-size;
 }
-section[data-slide-id] > div[data-element-id] { position: absolute; }
+/* The scene is authored on a fixed ${SLIDE_WIDTH}x${SLIDE_HEIGHT} stage — px
+   geometry and px typography inside %-sized boxes — so it is scaled as one
+   unit to the container width. Without this the boxes shrink below 1280px
+   while the type does not, and text overflows and overlaps. */
+.r1-stage {
+  position: absolute; top: 0; left: 0;
+  width: ${SLIDE_WIDTH}px; height: ${SLIDE_HEIGHT}px;
+  transform-origin: top left;
+  transform: scale(calc(100cqw / ${SLIDE_WIDTH}px));
+}
+section[data-slide-id] [data-r1-slide-source] {
+  position: absolute; inset: 0; overflow: hidden;
+}
+section[data-slide-id] .r1-stage > div[data-element-id] { position: absolute; }
 section[data-slide-id] [data-r1cc] { width: 100%; height: 100%; }
 .r1-img-slot { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
   border: 2px dashed #9ca3af; background: #f9fafb; color: #4b5563; font-size: 20px; text-align: center; padding: 16px; }

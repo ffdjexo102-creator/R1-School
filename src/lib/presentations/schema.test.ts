@@ -74,6 +74,18 @@ describe('presentation schema', () => {
     expect(tableCellStyle({ style: {}, cells: {} }, true, 0, 0)).toEqual({ background: '#f9fafb', color: undefined });
   });
 
+  it('parses the extended slide transition vocabulary', () => {
+    for (const transition of ['none', 'fade', 'slide', 'push', 'zoom', 'wipe'] as const) {
+      const doc = createPresentation('T');
+      const slide = createSlide('S');
+      const parsed = parsePresentation({ ...doc, slides: [{ ...slide, transition }] });
+      expect(parsed.slides[0].transition).toBe(transition);
+    }
+    const doc = createPresentation('T');
+    const slide = createSlide('S');
+    expect(() => parsePresentation({ ...doc, slides: [{ ...slide, transition: 'spin' }] })).toThrow();
+  });
+
   it('accepts table style and cell overrides in validation', () => {
     const doc = createPresentation('T');
     const slide = createSlide('S');

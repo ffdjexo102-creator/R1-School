@@ -9,7 +9,7 @@ import { tableCellStyle } from './schema';
 import { clampPolygonSides, polygonPoints } from './geometry';
 import { buildPlan } from './build';
 import { customCodeScope, slideSourceScope } from './custom-code';
-import { entranceCss } from './motion';
+import { entranceCss, slideTransitionCss } from './motion';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
 
 /** Escape all user/AI text for HTML output. No raw injection, ever. */
@@ -306,7 +306,13 @@ export function renderChartSvg(el: PresentationElement): string {
 }
 
 export function renderSlide(slide: Slide, index: number): string {
-  const bg = slide.background?.fill ? ` style="background:${escapeHtml(slide.background.fill)}"` : '';
+  // The slide transition replays whenever the viewer shows this section
+  // (display:none → block restarts the animation). Directional transitions
+  // use the LTR direction here: the exported file carries no document
+  // direction, and the animation itself is identical in either reading order.
+  const transition = slideTransitionCss(slide);
+  const anim = transition ? `animation:${transition};` : '';
+  const bg = slide.background?.fill || anim ? ` style="${slide.background?.fill ? `background:${escapeHtml(slide.background.fill)};` : ''}${anim}"` : '';
   const sorted = [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex);
   const groupById = new Map(slide.groups.map((g) => [g.id, g]));
   const grouped = new Set<string>();

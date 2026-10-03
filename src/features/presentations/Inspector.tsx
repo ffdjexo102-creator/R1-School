@@ -516,7 +516,7 @@ function InspectorPanels() {
               <SelectField
                 label="Transition"
                 value={slide.transition ?? 'fade'}
-                options={['none', 'fade', 'slide']}
+                options={['none', 'fade', 'slide', 'push', 'zoom', 'wipe']}
                 onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v } })}
               />
               <NumberField

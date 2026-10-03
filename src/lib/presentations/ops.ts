@@ -576,7 +576,10 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
     }
     case 'set_slide_transition': {
       const slide = getSlide(next, String(p.slideId));
-      if (p.transition === 'none' || p.transition === 'fade' || p.transition === 'slide') {
+      if (
+        p.transition === 'none' || p.transition === 'fade' || p.transition === 'slide' ||
+        p.transition === 'push' || p.transition === 'zoom' || p.transition === 'wipe'
+      ) {
         slide.transition = p.transition;
       }
       if (p.duration !== undefined) slide.transitionDuration = Math.max(0, Math.min(10, Number(p.duration)));

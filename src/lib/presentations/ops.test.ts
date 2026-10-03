@@ -153,4 +153,16 @@ describe('commands + history', () => {
     expect(v.issues).toEqual([]);
     expect(v.valid).toBe(true);
   });
+
+  it('configures slide transitions with duration and easing', () => {
+    let doc = docWithSlide();
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'set_slide_transition', label: 't', payload: { slideId, transition: 'push', duration: 0.8 } });
+    expect(doc.slides[0].transition).toBe('push');
+    expect(doc.slides[0].transitionDuration).toBe(0.8);
+    // Unknown transition names are ignored, never stored.
+    doc = applyCommand(doc, { type: 'set_slide_transition', label: 't', payload: { slideId, transition: 'spin' } });
+    expect(doc.slides[0].transition).toBe('push');
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
 });

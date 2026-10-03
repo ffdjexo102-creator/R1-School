@@ -511,7 +511,7 @@ export const SlideSchema = z.object({
   background: SlideBackgroundSchema,
   source: SlideSourceSchema,
   narrative: SlideNarrativeSchema,
-  transition: z.enum(['none', 'fade', 'slide']).optional().default('fade'),
+  transition: z.enum(['none', 'fade', 'slide', 'push', 'zoom', 'wipe']).optional().default('fade'),
   transitionDuration: z.number().finite().min(0).max(10).optional(),
   transitionEasing: z.enum(EASINGS).optional(),
   /** M8: 'auto' plays entrances on slide entry (M4 behaviour); 'manual' reveals them step by step. */

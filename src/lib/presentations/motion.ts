@@ -29,6 +29,13 @@ export const SLIDE_TRANSITIONS: Record<string, string> = {
   none: 'none',
   fade: 'r1-present-fade',
   slide: 'r1-present-slide',
+  push: 'r1-present-push',
+  zoom: 'r1-present-zoom',
+  wipe: 'r1-present-wipe',
+  // RTL mirrors: forward motion travels leftward.
+  'slide-rtl': 'r1-present-slide-rtl',
+  'push-rtl': 'r1-present-push-rtl',
+  'wipe-rtl': 'r1-present-wipe-rtl',
 };
 
 const EASING_FALLBACK = 'ease-out';
@@ -74,9 +81,18 @@ export function motionStepEnabled(step: MotionStep | undefined): boolean {
   return stepToCss(step, ENTRANCE_KEYFRAMES, ENTRANCE_KEYFRAMES.fade).animation !== null;
 }
 
-/** Slide transition CSS for present mode. */
-export function slideTransitionCss(slide: Pick<Slide, 'transition' | 'transitionDuration' | 'transitionEasing'>): string | null {
-  const keyframe = SLIDE_TRANSITIONS[slide.transition ?? 'fade'] ?? 'r1-present-fade';
+/**
+ * Slide transition CSS for present mode. Directional transitions (slide,
+ * push, wipe) mirror in RTL so "forward" travels leftward, matching the
+ * reading direction — pass rtl=true when the document direction is rtl.
+ */
+export function slideTransitionCss(
+  slide: Pick<Slide, 'transition' | 'transitionDuration' | 'transitionEasing'>,
+  rtl = false,
+): string | null {
+  const type = slide.transition ?? 'fade';
+  const key = rtl && (type === 'slide' || type === 'push' || type === 'wipe') ? `${type}-rtl` : type;
+  const keyframe = SLIDE_TRANSITIONS[key] ?? 'r1-present-fade';
   if (keyframe === 'none') return null;
   const duration = clamp(slide.transitionDuration ?? 0.35, 0, 10);
   if (duration <= 0) return null;
@@ -95,4 +111,10 @@ export const MOTION_KEYFRAMES_CSS = [
   '@keyframes r1-mo-highlight{from{filter:brightness(1.6)}to{filter:brightness(1)}}',
   '@keyframes r1-present-fade{from{opacity:0}to{opacity:1}}',
   '@keyframes r1-present-slide{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}',
+  '@keyframes r1-present-push{from{opacity:1;transform:translateX(100%)}to{opacity:1;transform:none}}',
+  '@keyframes r1-present-zoom{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}',
+  '@keyframes r1-present-wipe{from{opacity:1;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}',
+  '@keyframes r1-present-slide-rtl{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:none}}',
+  '@keyframes r1-present-push-rtl{from{opacity:1;transform:translateX(-100%)}to{opacity:1;transform:none}}',
+  '@keyframes r1-present-wipe-rtl{from{opacity:1;clip-path:inset(0 0 0 100%)}to{opacity:1;clip-path:inset(0 0 0 0)}}',
 ].join('\n');

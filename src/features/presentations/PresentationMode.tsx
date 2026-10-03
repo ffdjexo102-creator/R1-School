@@ -60,7 +60,8 @@ function SlideStage({ slideId, reduced, step, leaving, muted }: { slideId: strin
   const { doc } = usePresentationStore();
   const slide = doc.slides.find((s) => s.id === slideId);
   if (!slide) return null;
-  const transition = reduced ? null : slideTransitionCss(slide);
+  const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+  const transition = reduced ? null : slideTransitionCss(slide, rtl);
   const revealed = step === undefined ? null : visibleElementIds(slide, step);
   const exits = leaving ? exitMap(slide, reduced) : null;
   return (

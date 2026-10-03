@@ -25,6 +25,20 @@ describe('motion mapping', () => {
     expect(slideTransitionCss({ transition: 'none' })).toBeNull();
     expect(slideTransitionCss({ transition: 'fade' })).toContain('r1-present-fade');
     expect(slideTransitionCss({ transition: 'slide', transitionDuration: 0.6 })).toContain('0.6s');
+    expect(slideTransitionCss({ transition: 'push' })).toContain('r1-present-push');
+    expect(slideTransitionCss({ transition: 'zoom' })).toContain('r1-present-zoom');
+    expect(slideTransitionCss({ transition: 'wipe' })).toContain('r1-present-wipe');
+    expect(slideTransitionCss({ transition: 'fade', transitionDuration: 0 })).toBeNull();
+  });
+
+  it('mirrors directional transitions in RTL', () => {
+    expect(slideTransitionCss({ transition: 'slide' }, true)).toContain('r1-present-slide-rtl');
+    expect(slideTransitionCss({ transition: 'push' }, true)).toContain('r1-present-push-rtl');
+    expect(slideTransitionCss({ transition: 'wipe' }, true)).toContain('r1-present-wipe-rtl');
+    // Direction-neutral transitions are unchanged.
+    expect(slideTransitionCss({ transition: 'fade' }, true)).toContain('r1-present-fade');
+    expect(slideTransitionCss({ transition: 'zoom' }, true)).toContain('r1-present-zoom');
+    expect(slideTransitionCss({ transition: 'none' }, true)).toBeNull();
   });
 
   it('embeds a deterministic keyframe bundle', () => {

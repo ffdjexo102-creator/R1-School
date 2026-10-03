@@ -543,6 +543,41 @@ export const ThemeSchema = z
   .default({});
 export type PresentationTheme = z.infer<typeof ThemeSchema>;
 
+// ─── Sharing (Canva-style link permissions, document-embedded) ───────────────
+// Visibility and the link secret live inside the document JSON so sharing
+// needs no extra tables or migrations: the existing owner-only row access
+// stays untouched, and link holders are served exclusively through the
+// token-validated `/api/shared/*` endpoints (service role, secret checked
+// server-side, owner columns never selected). The token itself is only ever
+// returned to the owner.
+
+export const ShareVisibilitySchema = z.enum(['private', 'link']);
+export type ShareVisibility = z.infer<typeof ShareVisibilitySchema>;
+
+export const ShareRoleSchema = z.enum(['view', 'comment', 'edit']);
+export type ShareRole = z.infer<typeof ShareRoleSchema>;
+
+export const SharingSchema = z.object({
+  visibility: ShareVisibilitySchema.optional().default('private'),
+  linkRole: ShareRoleSchema.optional().default('view'),
+  /** Unguessable link secret. Absent until the owner enables link sharing. */
+  token: z.string().trim().min(16).max(128).optional(),
+  updatedAt: z.string().optional().default(''),
+});
+export type Sharing = z.infer<typeof SharingSchema>;
+
+export const DeckCommentSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  slideId: z.string().trim().max(80).optional(),
+  author: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(2000),
+  createdAt: z.string().optional().default(''),
+});
+export type DeckComment = z.infer<typeof DeckCommentSchema>;
+
+/** Hard cap: comments stay a discussion margin, never document bloat. */
+export const MAX_DECK_COMMENTS = 200;
+
 // ─── Presentation ────────────────────────────────────────────────────────────
 
 export const DeckStorySchema = z
@@ -585,6 +620,8 @@ export const PresentationSchema = z.object({
     .optional()
     .default({}),
   slides: z.array(SlideSchema).max(200),
+  sharing: SharingSchema.optional().default({ visibility: 'private', linkRole: 'view', updatedAt: '' }),
+  comments: z.array(DeckCommentSchema).max(MAX_DECK_COMMENTS).optional().default([]),
 });
 export type Presentation = z.infer<typeof PresentationSchema>;
 

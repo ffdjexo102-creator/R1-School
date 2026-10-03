@@ -4,7 +4,7 @@
 
 import type { Command } from './commands';
 import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
-import { createSlide, newId } from './schema';
+import { MAX_DECK_COMMENTS, createSlide, newId } from './schema';
 import { createElement, getComponentDef } from './registry';
 import {
   ERASED_SCENE_ERROR,
@@ -605,6 +605,29 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       applyCustomCode(el, code);
       if (!el.code!.html.trim() && !el.code!.js.trim()) delete el.code;
       markTouched(el);
+      return next;
+    }
+    case 'add_comment': {
+      const comment = p.comment as { id?: unknown; author?: unknown; body?: unknown; slideId?: unknown; createdAt?: unknown } | undefined;
+      if (!comment || typeof comment.id !== 'string' || !comment.id) throw new Error('Invalid comment');
+      if (typeof comment.author !== 'string' || !comment.author.trim()) throw new Error('Invalid comment author');
+      if (typeof comment.body !== 'string' || !comment.body.trim()) throw new Error('Invalid comment body');
+      const entry = {
+        id: comment.id.slice(0, 80),
+        ...(typeof comment.slideId === 'string' && comment.slideId ? { slideId: comment.slideId.slice(0, 80) } : {}),
+        author: comment.author.trim().slice(0, 80),
+        body: comment.body.trim().slice(0, 2000),
+        createdAt: typeof comment.createdAt === 'string' ? comment.createdAt.slice(0, 40) : new Date().toISOString(),
+      };
+      const existing = Array.isArray(next.comments) ? next.comments : [];
+      const capped = [...existing.filter((c) => c.id !== entry.id), entry];
+      next.comments = capped.length > MAX_DECK_COMMENTS ? capped.slice(capped.length - MAX_DECK_COMMENTS) : capped;
+      return next;
+    }
+    case 'remove_comment': {
+      const id = String(p.commentId ?? '');
+      if (!id) throw new Error('Invalid comment id');
+      next.comments = (Array.isArray(next.comments) ? next.comments : []).filter((c) => c.id !== id);
       return next;
     }
     case 'update_title': {

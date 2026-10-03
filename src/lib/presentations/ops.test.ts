@@ -154,6 +154,21 @@ describe('commands + history', () => {
     expect(v.valid).toBe(true);
   });
 
+  it('adds and removes deck comments with caps', () => {
+    let doc = docWithSlide();
+    doc = applyCommand(doc, { type: 'add_comment', label: 'c', payload: { comment: { id: 'c-1', author: 'Sam', body: 'Nice' } } });
+    expect(doc.comments).toHaveLength(1);
+    expect(doc.comments[0]?.author).toBe('Sam');
+    // Re-adding the same id replaces instead of duplicating.
+    doc = applyCommand(doc, { type: 'add_comment', label: 'c', payload: { comment: { id: 'c-1', author: 'Sam', body: 'Nicer' } } });
+    expect(doc.comments).toHaveLength(1);
+    expect(doc.comments[0]?.body).toBe('Nicer');
+    expect(() => applyCommand(doc, { type: 'add_comment', label: 'c', payload: { comment: { id: 'c-2', author: '', body: 'x' } } })).toThrow();
+    doc = applyCommand(doc, { type: 'remove_comment', label: 'c', payload: { commentId: 'c-1' } });
+    expect(doc.comments).toHaveLength(0);
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
+
   it('configures slide transitions with duration and easing', () => {
     let doc = docWithSlide();
     const slideId = doc.slides[0].id;

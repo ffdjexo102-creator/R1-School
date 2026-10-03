@@ -22,6 +22,7 @@ export type CommandType =
   | 'set_slide_transition' | 'set_animation' | 'set_slide_build_mode'
   | 'set_custom_code'
   | 'set_slide_source' | 'set_deck_story'
+  | 'add_comment' | 'remove_comment'
   | 'apply_transaction';
 
 export interface Command {

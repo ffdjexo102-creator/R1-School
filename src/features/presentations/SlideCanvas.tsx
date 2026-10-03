@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SLIDE_HEIGHT, SLIDE_WIDTH, newId, textFromString, textToPlain } from '@/lib/presentations/schema';
+import { SLIDE_HEIGHT, SLIDE_WIDTH, newId, tableCellStyle, tableKeyToCell, textFromString, textToPlain } from '@/lib/presentations/schema';
 import type { PresentationElement } from '@/lib/presentations/schema';
 import { clampGeometry, computeGuides, normalizeRotation, rotateGroupChildren, scaleGroupChildren, snapRotation, snapToGrid, unionBounds } from '@/lib/presentations/geometry';
 import type { Bounds, GuideLine } from '@/lib/presentations/geometry';
@@ -47,6 +47,16 @@ export function SlideCanvas() {
   const [guides, setGuides] = useState<GuideLine[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
+  // In-progress table cell edit. x/y/w/h are slide coordinates measured from
+  // the rendered cell, so the overlay sits exactly over it.
+  const [cellEdit, setCellEdit] = useState<{
+    id: string; header: boolean; index: number; col: number;
+    x: number; y: number; w: number; h: number;
+  } | null>(null);
+  const [cellDraft, setCellDraft] = useState('');
+  // Escape sets this before clearing cellEdit so the subsequent blur knows to
+  // discard instead of commit (mirrors the text-edit cancel contract).
+  const cellCancelRef = useRef(false);
   const [isolated, setIsolated] = useState<string | null>(null); // group id in isolation mode
 
   const slide = useMemo(
@@ -148,10 +158,40 @@ export function SlideCanvas() {
     setEditingId(null);
   }, [editingId, slide, editText, dispatch]);
 
+  const commitCellEdit = useCallback(() => {
+    if (cellCancelRef.current) { cellCancelRef.current = false; setCellEdit(null); return; }
+    if (!cellEdit || !slide) { setCellEdit(null); return; }
+    const el = slide.elements.find((e) => e.id === cellEdit.id);
+    if (el && el.kind === 'table' && !el.locked) {
+      const t = el.tableData ?? { headers: [], rows: [] as string[][] };
+      const headers = [...t.headers];
+      const rows = t.rows.map((r) => [...r]);
+      const value = cellDraft.replace(/\n/g, ' ');
+      if (cellEdit.header) {
+        while (headers.length <= cellEdit.col) headers.push('');
+        headers[cellEdit.col] = value.slice(0, 200);
+      } else {
+        while (rows.length <= cellEdit.index) rows.push([]);
+        const row = [...(rows[cellEdit.index] ?? [])];
+        while (row.length <= cellEdit.col) row.push('');
+        row[cellEdit.col] = value.slice(0, 500);
+        rows[cellEdit.index] = row;
+      }
+      dispatch({ type: 'update_data', label: 'Edit table cell', payload: { slideId: slide.id, elementId: el.id, field: 'tableData', value: { ...t, headers, rows } } });
+    }
+    setCellEdit(null);
+  }, [cellEdit, cellDraft, slide, dispatch]);
+
+  const cancelCellEdit = useCallback(() => {
+    cellCancelRef.current = true;
+    setCellEdit(null);
+  }, []);
+
   // ── pointer handlers ──────────────────────────────────────────────────────
 
   const onSurfacePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (editingId) commitTextEdit();
+    if (cellEdit) commitCellEdit();
     if (e.button !== 0) return;
     const surface = e.currentTarget;
     const p = toSlideCoords(e.clientX, e.clientY, surface);
@@ -185,6 +225,7 @@ export function SlideCanvas() {
 
   const onElementPointerDown = (e: React.PointerEvent, el: PresentationElement) => {
     if (editingId && editingId !== el.id) commitTextEdit();
+    if (cellEdit && cellEdit.id !== el.id) commitCellEdit();
     if (e.button !== 0 || el.locked || el.hidden) return;
     e.stopPropagation();
     const surface = (e.currentTarget as HTMLElement).closest('[data-surface]') as HTMLElement | null;
@@ -629,6 +670,35 @@ export function SlideCanvas() {
                     select({ slideId: slide.id, elementIds: slide.elements.filter((x) => x.groupId === el.groupId).map((x) => x.id) });
                     return;
                   }
+                  if (el.kind === 'table' && el.tableData) {
+                    // Cell editing: commit any in-progress cell, then open the
+                    // double-clicked cell in an overlay measured from the DOM
+                    // so it sits exactly over the rendered cell.
+                    const td = (e.target as HTMLElement).closest?.('[data-cell]') as HTMLElement | null;
+                    const key = td?.getAttribute('data-cell');
+                    if (!key) return;
+                    const { header, index, col } = tableKeyToCell(key);
+                    if (cellEdit && (cellEdit.id !== el.id || cellEdit.header !== header || cellEdit.index !== index || cellEdit.col !== col)) {
+                      commitCellEdit();
+                    }
+                    const t = el.tableData;
+                    const surf = (e.currentTarget as HTMLElement).closest('[data-surface]');
+                    const cellRect = td.getBoundingClientRect();
+                    const surfRect = surf?.getBoundingClientRect();
+                    let cx = el.x;
+                    let cy = el.y;
+                    let cw = Math.max(40, el.w / Math.max(1, t.headers.length));
+                    let ch = 28;
+                    if (surfRect && surfRect.width > 0) {
+                      cx = (cellRect.left - surfRect.left) / scale;
+                      cy = (cellRect.top - surfRect.top) / scale;
+                      cw = Math.max(24, cellRect.width / scale);
+                      ch = Math.max(24, cellRect.height / scale);
+                    }
+                    setCellEdit({ id: el.id, header, index, col, x: cx, y: cy, w: cw, h: ch });
+                    setCellDraft(header ? (t.headers[col] ?? '') : (t.rows[index]?.[col] ?? ''));
+                    return;
+                  }
                   if (el.text) {
                     // Already editing this block: leave the in-progress text alone,
                     // otherwise a second double-click silently reverts it.
@@ -696,10 +766,56 @@ export function SlideCanvas() {
                 ) : (
                   <ElementView el={{ ...el, x: b.x, y: b.y, w: b.w, h: b.h }} />
                 )}
+                {cellEdit && cellEdit.id === el.id && el.kind === 'table' && (() => {
+                  const t = el.tableData ?? { headers: [], rows: [] as string[][] };
+                  const cs = tableCellStyle(t, cellEdit.header, cellEdit.index, cellEdit.col);
+                  return (
+                    <textarea
+                      autoFocus
+                      dir="auto"
+                      value={cellDraft}
+                      onChange={(ev) => setCellDraft(ev.target.value)}
+                      onBlur={commitCellEdit}
+                      onKeyDown={(ev) => {
+                        ev.stopPropagation();
+                        if (ev.key === 'Escape') cancelCellEdit();
+                        else if (ev.key === 'Enter') {
+                          // Single-line cells: Enter commits (Shift+Enter too —
+                          // newlines are normalised away on commit).
+                          ev.preventDefault();
+                          commitCellEdit();
+                        }
+                      }}
+                      onPointerDown={(ev) => ev.stopPropagation()}
+                      onDoubleClick={(ev) => ev.stopPropagation()}
+                      style={{
+                        position: 'absolute',
+                        left: cellEdit.x - b.x,
+                        top: cellEdit.y - b.y,
+                        width: cellEdit.w,
+                        height: Math.max(cellEdit.h, 30),
+                        zIndex: 5,
+                        boxSizing: 'border-box',
+                        padding: '6px 10px',
+                        margin: 0,
+                        border: '2px solid #1d4ed8',
+                        borderRadius: 2,
+                        background: '#ffffff',
+                        color: cs.color ?? '#111827',
+                        fontSize: t.style?.fontSize ?? 15,
+                        cursor: 'text',
+                        resize: 'none',
+                        overflow: 'auto',
+                        whiteSpace: 'pre',
+                      }}
+                      aria-label="Edit table cell"
+                    />
+                  );
+                })()}
                 {el.locked && (
                   <span style={{ position: 'absolute', top: -20, insetInlineEnd: 0, fontSize: 11, color: '#6b7280' }}>locked</span>
                 )}
-                {selected && !el.locked && editingId !== el.id && (
+                {selected && !el.locked && editingId !== el.id && !(cellEdit && cellEdit.id === el.id) && (
                   <>
                     {HANDLES.map((h) => (
                       <span

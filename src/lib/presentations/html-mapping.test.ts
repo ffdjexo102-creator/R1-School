@@ -13,7 +13,7 @@ describe('HTML mapping + exporter', () => {
     expect(renderElement(createElement('list', { id: 'el-ul' })).includes('<ul')).toBe(true);
     expect(renderElement(createElement('numbered-list', { id: 'el-ol' })).includes('<ol')).toBe(true);
     expect(renderElement(createElement('image', { id: 'el-img' })).includes('<figure>')).toBe(true);
-    expect(renderElement(createElement('table', { id: 'el-t' })).includes('<table>')).toBe(true);
+    expect(renderElement(createElement('table', { id: 'el-t' })).includes('<table')).toBe(true);
     expect(renderElement(createElement('bar-chart', { id: 'el-c' })).includes('<svg')).toBe(true);
     expect(renderElement(createElement('arrow', { id: 'el-a' })).includes('<svg')).toBe(true);
     expect(renderElement(createElement('rect', { id: 'el-r' })).includes('r1-shape')).toBe(true);
@@ -195,6 +195,24 @@ describe('HTML mapping + exporter', () => {
     expect(() => applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'stepwise' } })).toThrow(/Unknown build mode/);
     doc = applyCommand(doc, { type: 'set_slide_build_mode', label: 'b', payload: { slideId, mode: 'manual' } });
     expect(doc.slides[0].buildMode).toBe('manual');
+  });
+
+  it('exports table colours and per-cell overrides with escaping', () => {
+    const el = createElement('table', {
+      id: 'el-t2',
+      tableData: {
+        headers: ['A<B'], rows: [['1']],
+        style: { background: '#fff', headerBackground: '#eee', borderColor: '#000', borderWidth: 2, fontSize: 16 },
+        cells: { '1:0': { color: '#f00' } },
+      },
+    });
+    const html = renderElement(el);
+    expect(html).toContain('background:#eee');
+    expect(html).toContain('2px solid #000');
+    expect(html).toContain('font-size:16px');
+    expect(html).toContain('color:#f00');
+    expect(html).toContain('A&lt;B');
+    expect(html).not.toContain('<B');
   });
 
   it('applies the confirmed AI preview threshold', () => {

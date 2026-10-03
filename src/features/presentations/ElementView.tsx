@@ -3,7 +3,7 @@
 
 import React, { memo } from 'react';
 import type { PresentationElement, Slide, TextContent } from '@/lib/presentations/schema';
-import { textToPlain } from '@/lib/presentations/schema';
+import { tableCellKey, tableCellStyle, textToPlain } from '@/lib/presentations/schema';
 import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
 import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
@@ -143,7 +143,7 @@ export function TimelineView({ el }: { el: PresentationElement }) {
   const sx = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
   const sy = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity }}>
       {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{t.title}</div> : null}
       {/* axis */}
       <div style={{
@@ -172,7 +172,7 @@ export function FlowchartView({ el }: { el: PresentationElement }) {
   const px = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
   const py = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity }}>
       {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{d.title}</div> : null}
       <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
         <defs>
@@ -311,12 +311,18 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
         </svg>
       );
     }
-    case 'image':
-      return el.imageUrl ? (
+    case 'image': {
+      const body = el.imageUrl ? (
         <CroppedImage el={el} src={el.imageUrl} alt="" />
       ) : (
         <div style={{ width: '100%', height: '100%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af', fontSize: 14 }}>No image</div>
       );
+      // Opacity lives on the element, not the pixels: wrap only when set so
+      // the default DOM is untouched.
+      return el.appearance?.opacity === undefined ? body : (
+        <span style={{ display: 'block', width: '100%', height: '100%', opacity: el.appearance.opacity }}>{body}</span>
+      );
+    }
     case 'image-slot': {
       const subject = el.imageSlot?.subject ?? 'Image needed';
       return el.imageSlot?.status === 'filled' && el.imageSlot?.imageUrl ? (
@@ -328,22 +334,45 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
       );
     }
     case 'table': {
-      const t = el.tableData ?? { headers: [], rows: [] };
+      const t = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
+      const style = t.style ?? {};
+      const borderColor = style.borderColor ?? '#d1d5db';
+      const borderWidth = style.borderWidth ?? 1;
+      const border = borderWidth > 0 ? `${borderWidth}px solid ${borderColor}` : 'none';
+      const fontSize = style.fontSize ?? 15;
+      const cell = (header: boolean, row: number, col: number, text: string, key: string) => {
+        const cs = tableCellStyle(t, header, row, col);
+        return header ? (
+          <th
+            key={key} dir="auto" data-cell={tableCellKey(0, col)}
+            style={{ border, padding: '6px 10px', background: cs.background, color: cs.color, fontSize }}
+          >
+            {text}
+          </th>
+        ) : (
+          <td
+            key={key} dir="auto" data-cell={tableCellKey(row + 1, col)}
+            style={{ border, padding: '6px 10px', background: cs.background, color: cs.color, fontSize }}
+          >
+            {text}
+          </td>
+        );
+      };
       return (
-        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', opacity: el.appearance?.opacity }}>
           <thead>
-            <tr>{t.headers.map((h, i) => <th key={i} style={{ border: '1px solid #d1d5db', padding: '6px 10px', background: '#f9fafb' }}>{h}</th>)}</tr>
+            <tr>{t.headers.map((h, i) => cell(true, 0, i, h, `h${i}`))}</tr>
           </thead>
           <tbody>
             {t.rows.map((r, i) => (
-              <tr key={i}>{r.map((c, j) => <td key={j} style={{ border: '1px solid #d1d5db', padding: '6px 10px' }}>{c}</td>)}</tr>
+              <tr key={i}>{r.map((c, j) => cell(false, i, j, c, `${i}-${j}`))}</tr>
             ))}
           </tbody>
         </table>
       );
     }
     case 'bar-chart': case 'line-chart': case 'pie-chart': case 'donut-chart': case 'area-chart':
-      return <div style={{ width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: renderChartSvg(el) }} />;
+      return <div style={{ width: '100%', height: '100%', opacity: el.appearance?.opacity }} dangerouslySetInnerHTML={{ __html: renderChartSvg(el) }} />;
     case 'timeline': {
       return <TimelineView el={el} />;
     }

@@ -5,6 +5,7 @@
 // data-slide-id / data-element-id / data-element-kind.
 
 import type { Presentation, PresentationElement, Slide, TextContent } from './schema';
+import { tableCellStyle } from './schema';
 import { clampPolygonSides, polygonPoints } from './geometry';
 import { buildPlan } from './build';
 import { customCodeScope, slideSourceScope } from './custom-code';
@@ -137,11 +138,24 @@ export function renderElement(el: PresentationElement): string {
     case 'media-frame':
       return positioned(el, '<div class="r1-media-frame"></div>', 'div');
     case 'table': {
-      const t = el.tableData ?? { headers: [], rows: [] };
+      const t = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
+      const style = t.style ?? {};
+      const bw = style.borderWidth ?? 1;
+      const border = bw > 0 ? `${bw}px solid ${escapeHtml(style.borderColor ?? '#d1d5db')}` : 'none';
+      const fontSize = style.fontSize ?? 15;
+      const cell = (header: boolean, row: number, col: number, text: string): string => {
+        const cs = tableCellStyle(t, header, row, col);
+        const bg = cs.background ? `background:${escapeHtml(cs.background)};` : '';
+        const fg = cs.color ? `color:${escapeHtml(cs.color)};` : '';
+        const inner = escapeHtml(text);
+        return header
+          ? `<th dir="auto" style="border:${border};padding:6px 10px;font-size:${fontSize}px;${bg}${fg}">${inner}</th>`
+          : `<td dir="auto" style="border:${border};padding:6px 10px;font-size:${fontSize}px;${bg}${fg}">${inner}</td>`;
+      };
       return positioned(
         el,
-        `<table><thead><tr>${t.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>` +
-          `<tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+        `<table style="border-collapse:collapse;width:100%;"><thead><tr>${t.headers.map((h, i) => cell(true, 0, i, h)).join('')}</tr></thead>` +
+          `<tbody>${t.rows.map((r, i) => `<tr>${r.map((c, j) => cell(false, i, j, c)).join('')}</tr>`).join('')}</tbody></table>`,
         'div',
       );
     }

@@ -222,11 +222,76 @@ export const ImageSlotSchema = z.object({
 });
 export type ImageSlot = z.infer<typeof ImageSlotSchema>;
 
+export const TableCellStyleSchema = z.object({
+  background: z.string().trim().max(40).optional(),
+  color: z.string().trim().max(40).optional(),
+});
+export type TableCellStyle = z.infer<typeof TableCellStyleSchema>;
+
+export const TableStyleSchema = z.object({
+  /** Body-cell background. Falls back to transparent (slide shows through). */
+  background: z.string().trim().max(40).optional(),
+  /** Body-cell text colour. Falls back to the slide ink. */
+  color: z.string().trim().max(40).optional(),
+  headerBackground: z.string().trim().max(40).optional(),
+  headerColor: z.string().trim().max(40).optional(),
+  borderColor: z.string().trim().max(40).optional(),
+  borderWidth: z.number().finite().min(0).max(8).optional(),
+  fontSize: z.number().finite().min(6).max(120).optional(),
+});
+export type TableStyle = z.infer<typeof TableStyleSchema>;
+
 export const TableDataSchema = z.object({
   headers: z.array(z.string().trim().max(200)).max(12).default([]),
   rows: z.array(z.array(z.string().max(500))).max(30).default([]),
+  style: TableStyleSchema.optional().default({}),
+  /** Per-cell overrides, keyed `tableCellKey(row, col)` (`row 0` = header). */
+  cells: z.record(z.string().trim().max(16), TableCellStyleSchema).optional().default({}),
 });
 export type TableData = z.infer<typeof TableDataSchema>;
+
+/** Stable key for a cell override: row 0 addresses the header row. */
+export function tableCellKey(row: number, col: number): string {
+  return `${Math.max(0, Math.floor(row))}:${Math.max(0, Math.floor(col))}`;
+}
+
+/** Parse a cell key back to [row, col]; garbage maps to the first header cell. */
+export function parseTableCellKey(key: string): [number, number] {
+  const m = /^(\d+):(\d+)$/.exec(key.trim());
+  if (!m) return [0, 0];
+  return [Number(m[1]), Number(m[2])];
+}
+
+/**
+ * Invert a cell key into { header, index }: row 0 is the header row, row r
+ * (≥ 1) is body row r − 1. Col is the 0-based column in both cases.
+ */
+export function tableKeyToCell(key: string): { header: boolean; index: number; col: number } {
+  const [row, col] = parseTableCellKey(key);
+  if (row === 0) return { header: true, index: -1, col };
+  return { header: false, index: row - 1, col };
+}
+
+/** Resolved colours for one cell: cell override → row band → table default. */
+export function tableCellStyle(
+  table: Pick<TableData, 'style' | 'cells'>,
+  header: boolean,
+  row: number,
+  col: number,
+): { background?: string; color?: string } {
+  const style = table.style ?? {};
+  const override = (table.cells ?? {})[tableCellKey(header ? 0 : row + 1, col)];
+  if (header) {
+    return {
+      background: override?.background ?? style.headerBackground ?? '#f9fafb',
+      color: override?.color ?? style.headerColor,
+    };
+  }
+  return {
+    background: override?.background ?? style.background,
+    color: override?.color ?? style.color,
+  };
+}
 
 export const ChartDataSchema = z.object({
   labels: z.array(z.string().trim().max(120)).max(24).default([]),

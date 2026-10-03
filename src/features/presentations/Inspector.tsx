@@ -18,6 +18,7 @@ import { getComponentDef, DEFAULT_TEXT_COLOR } from '@/lib/presentations/registr
 import { R1_THEMES } from '@/lib/presentations/themes';
 import type { Capability } from '@/lib/presentations/registry';
 import type { PresentationElement } from '@/lib/presentations/schema';
+import { tableCellKey } from '@/lib/presentations/schema';
 import {
   Bold, Italic, Underline,
 } from 'lucide-react';
@@ -297,6 +298,43 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
   const data = el.tableData ?? { headers: [], rows: [] };
   const [headers, setHeaders] = useState(data.headers.join(' | '));
   const [rows, setRows] = useState(data.rows.map((r) => r.join(' | ')).join('\n'));
+  const style = data.style ?? {};
+
+  const commitTable = (value: typeof data, label: string) => {
+    dispatch({ type: 'update_data', label, payload: { slideId, elementId: el.id, field: 'tableData', value } });
+  };
+  const setStyle = (patch: Partial<typeof style>) => {
+    const next = { ...style };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete next[k as keyof typeof next];
+      else (next as Record<string, unknown>)[k] = v;
+    }
+    commitTable({ ...data, style: next }, 'Table style');
+  };
+
+  // Per-cell override addressing: row 0 is the header row, row r (≥ 1) is
+  // body row r − 1 — the same addressing the canvas uses.
+  const maxRow = data.rows.length;
+  const maxCol = Math.max(data.headers.length, ...data.rows.map((r) => r.length), 1) - 1;
+  const [cellRow, setCellRow] = useState(0);
+  const [cellCol, setCellCol] = useState(0);
+  const row = Math.max(0, Math.min(maxRow, cellRow));
+  const col = Math.max(0, Math.min(maxCol, cellCol));
+  const key = tableCellKey(row, col);
+  const override = (data.cells ?? {})[key] ?? {};
+  const setCell = (patch: { background?: string; color?: string }) => {
+    const next = { ...(override ?? {}) };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete next[k as keyof typeof next];
+      else (next as Record<string, unknown>)[k] = v;
+    }
+    const cells = { ...(data.cells ?? {}) };
+    if (Object.keys(next).length === 0) delete cells[key];
+    else cells[key] = next;
+    commitTable({ ...data, cells }, 'Cell style');
+  };
+  const overrideCount = Object.keys(data.cells ?? {}).length;
+
   return (
     <div className="space-y-1.5">
       <TextField label="Headers" value={headers} onChange={setHeaders} placeholder="Stage | Owner" />
@@ -309,7 +347,7 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
           className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-950"
         />
       </label>
-      <EmptyHint>One row per line, cells split by |.</EmptyHint>
+      <EmptyHint>One row per line, cells split by |. Tip: double-click a cell on the canvas to edit it in place.</EmptyHint>
       <ToolButton
         label="Apply table"
         size="xs"
@@ -317,9 +355,40 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
         onClick={() => {
           const hs = headers.split('|').map((s) => s.trim()).slice(0, 12);
           const rs = rows.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((r) => r.some((c) => c)).slice(0, 30);
-          dispatch({ type: 'update_data', label: 'Edit table', payload: { slideId, elementId: el.id, field: 'tableData', value: { headers: hs, rows: rs } } });
+          commitTable({ ...data, headers: hs, rows: rs }, 'Edit table');
         }}
       />
+      <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Colours</p>
+        <Row>
+          <ColorField label="Background" allowNone value={style.background ?? ''} onChange={(v) => setStyle({ background: v || undefined })} />
+          <ColorField label="Header" allowNone value={style.headerBackground ?? ''} onChange={(v) => setStyle({ headerBackground: v || undefined })} />
+        </Row>
+        <Row>
+          <ColorField label="Text" allowNone value={style.color ?? ''} onChange={(v) => setStyle({ color: v || undefined })} />
+          <ColorField label="Header text" allowNone value={style.headerColor ?? ''} onChange={(v) => setStyle({ headerColor: v || undefined })} />
+        </Row>
+        <Row>
+          <ColorField label="Border" allowNone value={style.borderColor ?? ''} onChange={(v) => setStyle({ borderColor: v || undefined })} />
+          <NumberField label="Width" value={style.borderWidth ?? 1} min={0} max={8} onChange={(v) => setStyle({ borderWidth: v })} />
+        </Row>
+        <Row>
+          <NumberField label="Font size" value={style.fontSize ?? 15} min={6} max={120} onChange={(v) => setStyle({ fontSize: v })} />
+        </Row>
+      </div>
+      <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+          Cell{overrideCount > 0 ? ` · ${overrideCount} styled` : ''}
+        </p>
+        <Row>
+          <NumberField label="Row (0 = header)" value={row} min={0} max={Math.max(0, maxRow)} onChange={setCellRow} />
+          <NumberField label="Col" value={col} min={0} max={Math.max(0, maxCol)} onChange={setCellCol} />
+        </Row>
+        <Row>
+          <ColorField label="Cell bg" allowNone value={override.background ?? ''} onChange={(v) => setCell({ background: v || undefined })} />
+          <ColorField label="Cell text" allowNone value={override.color ?? ''} onChange={(v) => setCell({ color: v || undefined })} />
+        </Row>
+      </div>
     </div>
   );
 }

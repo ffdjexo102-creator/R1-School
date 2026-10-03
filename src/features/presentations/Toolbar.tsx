@@ -56,7 +56,7 @@ export function Toolbar({
   mode,
   onToggleMode,
 }: ToolbarProps) {
-  const { doc, selection, dispatch, undo, redo, canUndo, canRedo, guidesVisible, setGuidesVisible } = usePresentationStore();
+  const { doc, selection, dispatch, undo, redo, canUndo, canRedo, guidesVisible, setGuidesVisible, readOnly } = usePresentationStore();
   const { t } = useI18n();
   const { panel, toggle } = useToolPanelDisclosure();
 
@@ -87,6 +87,49 @@ export function Toolbar({
     'aria-controls': `studio-tool-${id}`,
     onClick: () => toggle(id),
   });
+
+  // Read-only (shared view/comment): viewing chrome only — no insert,
+  // history, align, arrange or delete affordances. Presenting stays.
+  if (readOnly) {
+    return (
+      <div
+        className="r1-scroll-none flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto px-2"
+        data-testid="studio-toolbar"
+        role="toolbar"
+        aria-label={t('studio.tools.toolbar')}
+      >
+        <ToolButton
+          label={t('studio.tools.snapGuides')}
+          iconOnly
+          active={guidesVisible}
+          onClick={() => setGuidesVisible(!guidesVisible)}
+          icon={<ScanLine size={15} strokeWidth={1.75} />}
+        />
+        <span className="ms-auto flex shrink-0 items-center gap-0.5 ps-2">
+          {onToggleProperties && (
+            <ToolButton
+              label={propertiesOpen ? t('studio.chrome.hideProperties') : t('studio.tools.properties')}
+              iconOnly
+              active={propertiesOpen}
+              onClick={onToggleProperties}
+              tip="left"
+              icon={<Eye size={15} strokeWidth={1.75} />}
+            />
+          )}
+          {onPresent && (
+            <ToolButton
+              label={t('studio.tools.present')}
+              keys="F5"
+              variant="primary"
+              onClick={onPresent}
+              tip="left"
+              icon={<PresentationIcon />}
+            />
+          )}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div

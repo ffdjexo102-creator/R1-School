@@ -782,6 +782,8 @@ export function createPresentation(title: string, ownerId = ''): Presentation {
       snap: { grid: true, guides: true },
     },
     slides: [],
+    sharing: { visibility: 'private', linkRole: 'view', updatedAt: '' },
+    comments: [],
   };
 }
 

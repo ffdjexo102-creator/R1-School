@@ -24,18 +24,20 @@ import { listComponentDefs } from '@/lib/presentations/registry';
 import type { ComponentKind } from '@/lib/presentations/schema';
 import { useI18n, type MessageKey, type TranslateFn } from '@/lib/i18n/provider';
 import { PanelSection, ToolButton } from './editor-ui';
+import { SharePanel } from './SharePanels';
 import { AlignmentGrid } from './align-grid';
 import { cn } from '@/lib/utils';
 
 // ─── Panel plumbing ─────────────────────────────────────────────────────────
 
-export type ToolPanelId = 'insert' | 'by-type' | 'align' | 'arrange';
+export type ToolPanelId = 'insert' | 'by-type' | 'align' | 'arrange' | 'share';
 
 export const TOOL_PANEL_TESTID: Record<ToolPanelId, string> = {
   insert: 'tool-panel-insert',
   'by-type': 'tool-panel-by-type',
   align: 'tool-panel-align',
   arrange: 'tool-panel-arrange',
+  share: 'tool-panel-share',
 };
 
 interface ToolPanelValue {
@@ -172,6 +174,7 @@ const PANEL_TITLE: Record<ToolPanelId, MessageKey> = {
   'by-type': 'studio.panel.byType',
   align: 'studio.panel.align',
   arrange: 'studio.panel.arrange',
+  share: 'studio.share.title',
 };
 
 // ─── Panel body pieces ──────────────────────────────────────────────────────
@@ -253,6 +256,7 @@ export function ToolPanelContent({
 }) {
   const { t } = useI18n();
   const { doc, selection, dispatch } = usePresentationStore();
+  const studio = useStudio();
   const defs = listComponentDefs();
 
   const slideId = selection.slideId;
@@ -332,6 +336,8 @@ export function ToolPanelContent({
         )}
       </div>
     );
+  } else if (panel === 'share') {
+    body = <SharePanel presentationId={studio.presentationId} />;
   } else {
     body = (
       <>

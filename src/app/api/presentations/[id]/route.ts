@@ -56,11 +56,35 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     ? String((body as Record<string, unknown>).title).slice(0, 300)
     : undefined;
 
+  // The link secret is minted/rotated exclusively by the share endpoint: a
+  // document arriving here can never inject or rotate a token. Preserve the
+  // stored sharing block (secret + config) across ordinary saves.
+  const supabaseRead = createServerSupabaseClient();
+  const { data: current } = await supabaseRead
+    .from('presentations')
+    .select('document')
+    .eq('id', params.id)
+    .eq('creator_id', auth.user.id)
+    .maybeSingle();
+  if (!current) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+
   let doc;
   try {
     doc = migratePresentation(document);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid document.' }, { status: 422 });
+  }
+  try {
+    const stored = migratePresentation(current.document);
+    doc.sharing = stored.sharing;
+  } catch {
+    // Stored document unreadable: keep the incoming sharing block but drop
+    // any token it claims — secrets are never accepted from the client.
+    if (doc.sharing && typeof doc.sharing === 'object' && 'token' in (doc.sharing as Record<string, unknown>)) {
+      const { token: _dropped, ...rest } = doc.sharing as Record<string, unknown>;
+      void _dropped;
+      doc.sharing = rest as typeof doc.sharing;
+    }
   }
   // A document can arrive from outside the command layer (API write, import),
   // so authored custom code is put through the same sanitizer here. Otherwise

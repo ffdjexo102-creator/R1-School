@@ -137,6 +137,107 @@ export async function renameVersion(id: string, versionId: string, label: string
   return data.version as VersionRow;
 }
 
+export type SharedRole = 'view' | 'comment' | 'edit';
+
+export interface SharedPresentation {
+  id: string;
+  title: string;
+  document: Presentation;
+  version: number;
+  role: SharedRole;
+}
+
+/** Load a link-shared deck. Works without login: the token is the credential. */
+export async function loadSharedPresentation(token: string): Promise<SharedPresentation> {
+  const res = await fetch(`/api/shared/${encodeURIComponent(token)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'This link is invalid or no longer shared.');
+  return {
+    id: data.presentation.id,
+    title: data.presentation.title,
+    document: data.presentation.document as Presentation,
+    version: data.presentation.version,
+    role: data.role as SharedRole,
+  };
+}
+
+/** Save a link-shared deck (server enforces the edit role). */
+export async function saveSharedPresentation(token: string, doc: Presentation): Promise<number> {
+  const res = await fetch(`/api/shared/${encodeURIComponent(token)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document: doc, title: doc.title }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not save shared presentation.');
+  return Number(data.presentation?.version ?? 0);
+}
+
+export interface DeckCommentRow {
+  id: string;
+  slideId?: string;
+  author: string;
+  body: string;
+  createdAt?: string;
+}
+
+export async function listSharedComments(token: string): Promise<{ comments: DeckCommentRow[]; role: SharedRole }> {
+  const res = await fetch(`/api/shared/${encodeURIComponent(token)}/comments`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not load comments.');
+  return { comments: data.comments ?? [], role: data.role as SharedRole };
+}
+
+export async function postSharedComment(
+  token: string,
+  input: { body: string; author: string; slideId?: string },
+): Promise<DeckCommentRow> {
+  const res = await fetch(`/api/shared/${encodeURIComponent(token)}/comments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not post comment.');
+  return data.comment as DeckCommentRow;
+}
+
+export interface ShareState {
+  visibility: 'private' | 'link';
+  linkRole: SharedRole;
+  token: string | null;
+  updatedAt: string;
+}
+
+export async function getShareState(id: string): Promise<ShareState> {
+  const res = await fetch(`/api/presentations/${id}/share`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not load sharing settings.');
+  return data.sharing as ShareState;
+}
+
+export async function setShareState(
+  id: string,
+  input: { visibility: 'private' | 'link'; linkRole?: SharedRole; regenerate?: boolean },
+): Promise<ShareState> {
+  const res = await fetch(`/api/presentations/${id}/share`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not update sharing settings.');
+  return data.sharing as ShareState;
+}
+
+export async function deleteDeckComment(id: string, commentId: string): Promise<void> {
+  const res = await fetch(`/api/presentations/${id}/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Could not delete comment.');
+  }
+}
+
 /** M9: delete a saved checkpoint. */
 export async function deleteVersion(id: string, versionId: string): Promise<void> {
   const res = await fetch(`/api/presentations/${id}/versions/${versionId}`, { method: 'DELETE' });

@@ -34,7 +34,9 @@ import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload } from 'lucide-react';
+import { CommentsPanel, SharedRoleBadge } from './SharePanels';
+import type { SharedRole } from '@/lib/presentations/client';
 
 export interface StudioContextValue {
   presentationId: string;
@@ -70,12 +72,20 @@ export function useStudio(): StudioContextValue {
 const DOCK_MIN = 248;
 const DOCK_MAX = 460;
 
-function Shell({ presentationId }: { presentationId: string }) {
+export interface SharedStudioAccess {
+  token: string;
+  role: SharedRole;
+}
+
+function Shell({ presentationId, shared }: { presentationId: string; shared?: SharedStudioAccess }) {
   const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
   const { t } = useI18n();
-  const { status, saveNow, lastSaved } = useAutosave(presentationId);
+  const { status, saveNow, lastSaved } = useAutosave(presentationId, shared ? { shareToken: shared.token } : undefined);
+  // Link-shared view/comment roles cannot mutate: the store gates every
+  // command and the server re-enforces the role on each request.
+  const readOnly = Boolean(shared && shared.role !== 'edit');
   const [presenting, setPresenting] = useState(false);
-  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context'>('agent');
+  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context' | 'comments'>(shared ? 'properties' : 'agent');
   const [dockOpen, setDockOpen] = useState(true);
   const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -308,9 +318,13 @@ function Shell({ presentationId }: { presentationId: string }) {
     if (f.size > 6 * 1024 * 1024) return fail('Image is larger than 6 MB.');
     const fd = new FormData();
     fd.append('file', f);
+    // Link-shared editors upload through the token-validated endpoint.
+    const uploadUrl = shared
+      ? `/api/shared/${encodeURIComponent(shared.token)}/images`
+      : `/api/presentations/${presentationId}/images`;
     let res: Response;
     try {
-      res = await fetch(`/api/presentations/${presentationId}/images`, { method: 'POST', body: fd });
+      res = await fetch(uploadUrl, { method: 'POST', body: fd });
     } catch {
       return fail('Upload failed. Check your connection and try again.');
     }
@@ -336,7 +350,7 @@ function Shell({ presentationId }: { presentationId: string }) {
     }
     dispatch({ type: 'add_element', label: 'Upload image', payload: { slideId: selection.slideId, kind: 'image', x: 200, y: 150, w: 480, h: 320, props: { imageUrl: url } } });
     return url;
-  }, [selection.slideId, presentationId, dispatch, doc.slides]);
+  }, [selection.slideId, presentationId, dispatch, doc.slides, shared]);
 
   // ── image paste / file upload ──
   useEffect(() => {
@@ -344,7 +358,7 @@ function Shell({ presentationId }: { presentationId: string }) {
       const items = e.clipboardData?.files;
       if (!items || items.length === 0) return;
       const file = Array.from(items).find((f) => f.type.startsWith('image/'));
-      if (!file || !selection.slideId) return;
+      if (!file || !selection.slideId || readOnly) return;
       e.preventDefault();
       if (file.size > 6 * 1024 * 1024) { alert('Image is larger than 6 MB.'); return; }
       const slide = doc.slides.find((s) => s.id === selection.slideId);
@@ -374,7 +388,7 @@ function Shell({ presentationId }: { presentationId: string }) {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [doc, selection, dispatch, uploadFor]);
+  }, [doc, selection, dispatch, uploadFor, readOnly]);
 
   const onUploadFile = async (f: File) => {
     await uploadFor({ kind: 'new' }, f);
@@ -424,48 +438,65 @@ function Shell({ presentationId }: { presentationId: string }) {
           <span className="hidden shrink-0 tabular-nums text-[11px] text-slate-400 md:inline" aria-label={t('studio.chrome.slidePosition')}>
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
+          {shared && <SharedRoleBadge role={shared.role} />}
 
           <ToolDivider />
 
-          <ToolButton label="Save now" iconOnly tip="left" onClick={saveNow} icon={<Save size={15} strokeWidth={1.75} />} />
-          <ToolButton label="Save a version" iconOnly tip="left" onClick={() => void doSnapshot()} icon={<HistoryGlyph />} />
-          <ToolButton
-            label="Upload image"
-            iconOnly
-            tip="left"
-            onClick={() => fileRef.current?.click()}
-            icon={<Upload size={15} strokeWidth={1.75} />}
-          />
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
-          />
-          <ToolButton
-            label="Download .r1presentation"
-            iconOnly
-            tip="left"
-            onClick={downloadR1File}
-            icon={<Download size={15} strokeWidth={1.75} />}
-          />
-          <ToolButton
-            label="Import .r1presentation"
-            iconOnly
-            tip="left"
-            onClick={() => importRef.current?.click()}
-            icon={<Upload size={15} strokeWidth={1.75} className="-scale-y-100" />}
-          />
-          <input
-            ref={importRef}
-            type="file"
-            accept=".r1presentation.json,application/json"
-            className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }}
-          />
+          {!readOnly && (
+            <>
+              <ToolButton label="Save now" iconOnly tip="left" onClick={saveNow} icon={<Save size={15} strokeWidth={1.75} />} />
+              {!shared && (
+                <ToolButton label="Save a version" iconOnly tip="left" onClick={() => void doSnapshot()} icon={<HistoryGlyph />} />
+              )}
+              <ToolButton
+                label="Upload image"
+                iconOnly
+                tip="left"
+                onClick={() => fileRef.current?.click()}
+                icon={<Upload size={15} strokeWidth={1.75} />}
+              />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
+              />
+              <ToolButton
+                label="Download .r1presentation"
+                iconOnly
+                tip="left"
+                onClick={downloadR1File}
+                icon={<Download size={15} strokeWidth={1.75} />}
+              />
+              <ToolButton
+                label="Import .r1presentation"
+                iconOnly
+                tip="left"
+                onClick={() => importRef.current?.click()}
+                icon={<Upload size={15} strokeWidth={1.75} className="-scale-y-100" />}
+              />
+              <input
+                ref={importRef}
+                type="file"
+                accept=".r1presentation.json,application/json"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }}
+              />
 
-          <ToolDivider />
+              <ToolDivider />
+            </>
+          )}
+          {!shared && (
+            <ToolButton
+              label={t('studio.share.title')}
+              iconOnly
+              tip="left"
+              active={toolPanel === 'share'}
+              onClick={() => setToolPanel(toolPanel === 'share' ? null : 'share')}
+              icon={<Share2 size={15} strokeWidth={1.75} />}
+            />
+          )}
 
           <ToolButton
             label="Present"
@@ -494,19 +525,19 @@ function Shell({ presentationId }: { presentationId: string }) {
           requestFullscreenBestEffort();
           setPresenting(true);
         }}
-            onOpenHistory={() => setHistoryOpen(true)}
+            onOpenHistory={shared ? undefined : () => setHistoryOpen(true)}
             onToggleProperties={() => {
               if (dockOpen && dockTab === 'properties') setDockOpen(false);
               else { setDockTab('properties'); setDockOpen(true); }
             }}
             propertiesOpen={dockOpen && dockTab === 'properties'}
-            onToggleAgent={() => {
+            onToggleAgent={shared ? undefined : () => {
               if (dockOpen && dockTab === 'agent') setDockOpen(false);
               else { setDockTab('agent'); setDockOpen(true); }
             }}
             agentOpen={dockOpen && dockTab === 'agent'}
             mode={mode}
-            onToggleMode={() =>
+            onToggleMode={shared ? undefined : () =>
               // The agent lives in the right dock in BOTH modes, so the dock is
               // never collapsed for a mode switch: the conversation and the
               // editor stay exactly where the user left them.
@@ -565,12 +596,22 @@ function Shell({ presentationId }: { presentationId: string }) {
                 >
                   <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-slate-200 px-1.5 dark:border-slate-800">
                     <ToolButton label={t('studio.dock.properties')} size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
-                    <ToolButton
-                      label={t('studio.dock.agent')}
-                      size="sm"
-                      active={dockTab === 'agent'}
-                      onClick={() => setDockTab('agent')}
-                    />
+                    {!shared && (
+                      <ToolButton
+                        label={t('studio.dock.agent')}
+                        size="sm"
+                        active={dockTab === 'agent'}
+                        onClick={() => setDockTab('agent')}
+                      />
+                    )}
+                    {(shared || (doc.comments?.length ?? 0) > 0 || doc.sharing?.visibility === 'link') && (
+                      <ToolButton
+                        label={t('studio.comments.title')}
+                        size="sm"
+                        active={dockTab === 'comments'}
+                        onClick={() => setDockTab('comments')}
+                      />
+                    )}
                     {mode === 'code' && (
                       <ToolButton
                         label="Slide context"
@@ -598,6 +639,15 @@ function Shell({ presentationId }: { presentationId: string }) {
                       <PropertiesBar />
                     ) : dockTab === 'context' ? (
                       <CodingContextPanel />
+                    ) : dockTab === 'comments' ? (
+                      <CommentsPanel
+                        presentationId={presentationId}
+                        token={shared?.token}
+                        mode={shared ? 'shared' : 'owner'}
+                        role={shared?.role ?? 'edit'}
+                      />
+                    ) : shared ? (
+                      <PropertiesBar />
                     ) : (
                       <AgentPanel />
                     )}
@@ -680,10 +730,10 @@ function HistoryGlyph() {
   );
 }
 
-export function Studio({ presentationId, initial }: { presentationId: string; initial: Presentation }) {
+export function Studio({ presentationId, initial, shared }: { presentationId: string; initial: Presentation; shared?: SharedStudioAccess }) {
   return (
-    <PresentationStoreProvider initial={initial}>
-      <Shell presentationId={presentationId} />
+    <PresentationStoreProvider initial={initial} readOnly={Boolean(shared && shared.role !== 'edit')}>
+      <Shell presentationId={presentationId} shared={shared} />
     </PresentationStoreProvider>
   );
 }

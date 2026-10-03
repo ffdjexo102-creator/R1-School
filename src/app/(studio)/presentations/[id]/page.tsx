@@ -2,19 +2,37 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Studio } from '@/features/presentations/Studio';
-import { loadLocalDraft, loadPresentationRemote } from '@/lib/presentations/client';
+import { useSearchParams } from 'next/navigation';
+import { Studio, type SharedStudioAccess } from '@/features/presentations/Studio';
+import { loadLocalDraft, loadPresentationRemote, loadSharedPresentation } from '@/lib/presentations/client';
 import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 
 export default function PresentationEditorPage({ params }: { params: { id: string } }) {
   const [doc, setDoc] = useState<Presentation | null>(null);
   const [error, setError] = useState('');
+  const [shared, setShared] = useState<SharedStudioAccess | null>(null);
+  const searchParams = useSearchParams();
+  const shareToken = searchParams.get('token');
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        // Link-shared access (?token=…): the token endpoint validates the
+        // secret and reports the role; the Studio then runs in shared mode
+        // (mutations gated by role, saves through the shared endpoint).
+        if (shareToken) {
+          const remote = await loadSharedPresentation(shareToken);
+          if (cancelled) return;
+          if (remote.id !== params.id) {
+            if (!cancelled) setError('This link does not match this presentation.');
+            return;
+          }
+          setShared({ token: shareToken, role: remote.role });
+          if (!cancelled) setDoc(migratePresentation({ ...remote.document, title: remote.title }));
+          return;
+        }
         const remote = await loadPresentationRemote(params.id);
         if (cancelled) return;
         let initial = migratePresentation({ ...remote.document, title: remote.title });
@@ -31,7 +49,7 @@ export default function PresentationEditorPage({ params }: { params: { id: strin
       }
     })();
     return () => { cancelled = true; };
-  }, [params.id]);
+  }, [params.id, shareToken]);
 
   if (error) {
     return (
@@ -97,7 +115,7 @@ export default function PresentationEditorPage({ params }: { params: { id: strin
         <Link href="/presentations" className="text-xs text-slate-500 underline underline-offset-4">← All presentations</Link>
       </div>
       <div className="min-h-0 flex-1">
-        <Studio presentationId={params.id} initial={seeded} />
+        <Studio presentationId={params.id} initial={seeded} shared={shared ?? undefined} />
       </div>
     </div>
   );

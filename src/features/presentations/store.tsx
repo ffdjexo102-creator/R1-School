@@ -96,6 +96,10 @@ interface StoreApi {
   doc: Presentation;
   selection: EditorSelection;
   clipboard: EditorState['clipboard'];
+  /** True for link-shared view/comment roles (and the public page): every
+   *  mutation entry point becomes a no-op while selection/navigation keep
+   *  working. Server routes enforce the same roles independently. */
+  readOnly: boolean;
   dispatch: (cmd: Command) => void;
   undo: () => void;
   redo: () => void;
@@ -116,7 +120,7 @@ const Ctx = createContext<StoreApi | null>(null);
 
 const FLASH_MS = 2600;
 
-export function PresentationStoreProvider({ initial, children }: { initial: Presentation; children: React.ReactNode }) {
+export function PresentationStoreProvider({ initial, children, readOnly = false }: { initial: Presentation; children: React.ReactNode; readOnly?: boolean }) {
   const [state, send] = useReducer(reducer, undefined, () => ({
     history: createHistory(initial),
     selection: { slideId: initial.slides[0]?.id ?? null, elementIds: [] },
@@ -124,13 +128,21 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
     guidesVisible: true,
     flashSlideId: null as string | null,
   }));
-  const dispatch = useCallback((cmd: Command) => send({ type: 'dispatch', cmd }), []);
-  const doUndo = useCallback(() => send({ type: 'undo' }), []);
-  const doRedo = useCallback(() => send({ type: 'redo' }), []);
+  const dispatch = useCallback((cmd: Command) => {
+    if (readOnly) return;
+    send({ type: 'dispatch', cmd });
+  }, [readOnly]);
+  const doUndo = useCallback(() => {
+    if (readOnly) return;
+    send({ type: 'undo' });
+  }, [readOnly]);
+  const doRedo = useCallback(() => {
+    if (readOnly) return;
+    send({ type: 'redo' });
+  }, [readOnly]);
   const select = useCallback((selection: EditorSelection) => send({ type: 'select', selection }), []);
   const setClipboard = useCallback((clipboard: EditorState['clipboard']) => send({ type: 'set_clipboard', clipboard }), []);
   const load = useCallback((doc: Presentation) => send({ type: 'load', doc }), []);
-  const commitExternal = useCallback((doc: Presentation, label: string) => send({ type: 'commit_external', doc, label }), []);
   const setGuidesVisible = useCallback((visible: boolean) => send({ type: 'set_guides', visible }), []);
   const flashSlide = useCallback((slideId: string | null) => send({ type: 'flash_slide', slideId }), []);
 
@@ -146,11 +158,17 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
     };
   }, [state.flashSlideId]);
 
+  const commitExternal = useCallback((doc: Presentation, label: string) => {
+    if (readOnly) return;
+    send({ type: 'commit_external', doc, label });
+  }, [readOnly]);
+
   const api = useMemo<StoreApi>(
     () => ({
       doc: state.history.present,
       selection: state.selection,
       clipboard: state.clipboard,
+      readOnly,
       dispatch, undo: doUndo, redo: doRedo,
       canUndo: canUndo(state.history), canRedo: canRedo(state.history),
       select, setClipboard, load, commitExternal,
@@ -159,7 +177,7 @@ export function PresentationStoreProvider({ initial, children }: { initial: Pres
       flashSlideId: state.flashSlideId,
       flashSlide,
     }),
-    [state, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal, setGuidesVisible, flashSlide],
+    [state, readOnly, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal, setGuidesVisible, flashSlide],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

@@ -7,33 +7,41 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePresentationStore } from './store';
-import { loadLocalDraft, saveLocalDraft, savePresentationRemote } from '@/lib/presentations/client';
+import { loadLocalDraft, saveLocalDraft, savePresentationRemote, saveSharedPresentation } from '@/lib/presentations/client';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 const DEBOUNCE_MS = 2000;
 
-export function useAutosave(presentationId: string) {
+/**
+ * Autosave with link-shared support. Shared edit-role decks save through the
+ * token-validated endpoint; local drafts are namespaced per share token so
+ * two different links never exchange drafts.
+ */
+export function useAutosave(presentationId: string, opts?: { shareToken?: string }) {
   const { doc } = usePresentationStore();
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [lastSaved, setLastSaved] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSent = useRef<string>('');
   const mounted = useRef(false);
+  const shareToken = opts?.shareToken;
+  const draftKey = shareToken ? `shared:${shareToken}` : presentationId;
 
   const flush = useCallback(async () => {
     const json = JSON.stringify(doc);
     if (json === lastSent.current) return;
     setStatus('saving');
     try {
-      await savePresentationRemote(presentationId, doc);
+      if (shareToken) await saveSharedPresentation(shareToken, doc);
+      else await savePresentationRemote(presentationId, doc);
       lastSent.current = json;
       setLastSaved(new Date().toLocaleTimeString());
       setStatus('saved');
     } catch {
       setStatus('error');
     }
-  }, [doc, presentationId]);
+  }, [doc, presentationId, shareToken]);
 
   useEffect(() => {
     if (!mounted.current) {
@@ -43,7 +51,7 @@ export function useAutosave(presentationId: string) {
       void loadLocalDraft(presentationId).then(() => {});
       return;
     }
-    void saveLocalDraft(presentationId, doc);
+    void saveLocalDraft(draftKey, doc);
     setStatus('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void flush(); }, DEBOUNCE_MS);

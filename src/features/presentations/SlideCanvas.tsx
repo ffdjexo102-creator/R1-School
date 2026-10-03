@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, newId, tableCellStyle, tableKeyToCell, textFromString, textToPlain } from '@/lib/presentations/schema';
 import type { TableData } from '@/lib/presentations/schema';
 import type { PresentationElement } from '@/lib/presentations/schema';
@@ -35,7 +36,7 @@ function handleCursor(h: string): string {
 }
 
 export function SlideCanvas() {
-  const { doc, selection, select, dispatch, guidesVisible, setGuidesVisible } = usePresentationStore();
+  const { doc, selection, select, dispatch, guidesVisible, setGuidesVisible, readOnly } = usePresentationStore();
   const studio = useStudio();
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -228,6 +229,15 @@ export function SlideCanvas() {
     if (editingId && editingId !== el.id) commitTextEdit();
     if (cellEdit && cellEdit.id !== el.id) commitCellEdit();
     if (e.button !== 0 || el.locked || el.hidden) return;
+    // Read-only (shared view/comment): selection only — no move, resize,
+    // crop or edit sessions. Mutations are additionally gated in the store.
+    if (readOnly) {
+      e.stopPropagation();
+      if (!selection.elementIds.includes(el.id)) {
+        select({ slideId: slide?.id ?? null, elementIds: [el.id] });
+      }
+      return;
+    }
     e.stopPropagation();
     const surface = (e.currentTarget as HTMLElement).closest('[data-surface]') as HTMLElement | null;
     if (!surface) return;
@@ -661,7 +671,7 @@ export function SlideCanvas() {
                 onPointerDown={(e) => onElementPointerDown(e, el)}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
-                  if (el.locked) return;
+                  if (el.locked || readOnly) return;
                   if ((el.kind === 'image' || el.kind === 'image-slot') && (el.imageUrl || el.imageSlot?.imageUrl)) {
                     studio.setCropId(el.id);
                     return;
@@ -816,7 +826,7 @@ export function SlideCanvas() {
                 {el.locked && (
                   <span style={{ position: 'absolute', top: -20, insetInlineEnd: 0, fontSize: 11, color: '#6b7280' }}>locked</span>
                 )}
-                {selected && !el.locked && editingId !== el.id && !(cellEdit && cellEdit.id === el.id) && (
+                {selected && !el.locked && !readOnly && editingId !== el.id && !(cellEdit && cellEdit.id === el.id) && (
                   <>
                     {HANDLES.map((h) => (
                       <span
@@ -1015,7 +1025,16 @@ function CropOverlay({ slideId, el, onClose }: { slideId: string; el: Presentati
 
   return (
     <div ref={boxRef} style={{ position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h, zIndex: 50 }} onPointerMove={onMove} onPointerUp={() => setDrag(null)}>
-      {src && <img src={src} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }} />}
+      {src && (
+        <Image
+          src={src}
+          alt=""
+          width={1600}
+          height={900}
+          draggable={false}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }}
+        />
+      )}
       {/* dim outside the crop window */}
       <div style={{ position: 'absolute', left: 0, top: 0, right: 0, height: `${draft.y * 100}%`, background: 'rgba(0,0,0,0.55)' }} />
       <div style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${(1 - draft.y - draft.h) * 100}%`, background: 'rgba(0,0,0,0.55)' }} />

@@ -28,6 +28,12 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   } catch {
     return NextResponse.json({ error: 'Stored document is invalid.' }, { status: 500 });
   }
+  // The link secret never leaves the account in an exported file.
+  if (doc.sharing && typeof doc.sharing === 'object' && 'token' in doc.sharing) {
+    const { token: _dropped, ...rest } = doc.sharing as Record<string, unknown>;
+    void _dropped;
+    doc.sharing = rest as typeof doc.sharing;
+  }
   const html = exportStandaloneHtml(doc, { title: data.title });
   return new NextResponse(html, {
     headers: {

@@ -493,7 +493,7 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
 // ─── Panel content ──────────────────────────────────────────────────────────
 
 function InspectorPanels() {
-  const { doc, selection, dispatch } = usePresentationStore();
+  const { doc, selection, dispatch, readOnly } = usePresentationStore();
   const studio = useStudio();
   const { t } = useI18n();
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -502,6 +502,32 @@ function InspectorPanels() {
 
   if (!slide) {
     return <p className="px-3 py-4 text-sm text-slate-500">{t('studio.empty.noSlide')}</p>;
+  }
+
+  // ── read-only (link-shared view/comment): describe, never edit ──────────
+  if (readOnly) {
+    const el = els.length === 1 ? els[0] : null;
+    return (
+      <>
+        <Section title={t('studio.section.document')}>
+          <div className="space-y-1.5">
+            <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{doc.title}</p>
+            <p className="text-[11px] text-slate-400">
+              {doc.slides.length} slide{doc.slides.length === 1 ? '' : 's'} ·{' '}
+              {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements
+            </p>
+            <EmptyHint>{t('studio.shared.readOnlyHint')}</EmptyHint>
+          </div>
+        </Section>
+        {el && (
+          <Section title={kindLabel(t, el.kind)}>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {Math.round(el.x)}, {Math.round(el.y)} · {Math.round(el.w)} × {Math.round(el.h)}
+            </p>
+          </Section>
+        )}
+      </>
+    );
   }
 
   // ── no selection: the slide itself is the subject ───────────────────────

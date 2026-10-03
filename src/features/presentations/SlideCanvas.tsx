@@ -474,7 +474,18 @@ export function SlideCanvas() {
       const b = live[s.id];
       setLive({});
       if (!b) return;
-      dispatch({ type: 'resize_element', label: 'Resize', payload: { slideId: slide.id, elementId: s.id, x: b.x, y: b.y, w: b.w, h: b.h } });
+      // Corner handles (nw/ne/sw/se) scale text with the box; edge handles
+      // reflow it. Width ratio drives the factor, so a purely vertical drag
+      // never changes type size.
+      let scaleText: number | undefined;
+      const el = slide.elements.find((e) => e.id === s.id);
+      if (el?.text && s.handle.length === 2 && s.orig.w > 0 && b.w > 0) {
+        const f = b.w / s.orig.w;
+        if (Number.isFinite(f) && Math.abs(f - 1) > 0.001) {
+          scaleText = Math.max(0.1, Math.min(10, f));
+        }
+      }
+      dispatch({ type: 'resize_element', label: 'Resize', payload: { slideId: slide.id, elementId: s.id, x: b.x, y: b.y, w: b.w, h: b.h, ...(scaleText === undefined ? {} : { scaleText }) } });
       return;
     }
     if (s.mode === 'rotate') {

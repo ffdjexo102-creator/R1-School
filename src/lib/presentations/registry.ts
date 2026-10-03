@@ -198,7 +198,10 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for badges', 'suitable for diagram nodes'],
     defaultSize: { w: 160, h: 160 },
-    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 999, opacity: 1 } }),
+    // No pixel radius: circles render as a true 50% round, and the schema
+    // caps radius at 400 (a 999 default failed validation, so inserts were
+    // silently rejected by the store).
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, opacity: 1 } }),
   },
   ellipse: {
     kind: 'ellipse', label: 'Ellipse', category: 'shape',
@@ -206,7 +209,8 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for diagram nodes'],
     defaultSize: { w: 220, h: 140 },
-    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 999, opacity: 1 } }),
+    // No pixel radius: ellipses render as a true 50% round (see circle).
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, opacity: 1 } }),
   },
   line: {
     kind: 'line', label: 'Line', category: 'shape',

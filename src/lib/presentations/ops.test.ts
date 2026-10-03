@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHistory, pushHistory, redo, undo } from './commands';
 import { applyCommand } from './ops';
 import { validatePresentation } from './validator';
-import { createPresentation } from './schema';
+import { COMPONENT_KINDS, createPresentation } from './schema';
 
 function docWithSlide() {
   let doc = createPresentation('Test');
@@ -99,5 +99,58 @@ describe('commands + history', () => {
     const bad = applyCommand(doc, { type: 'add_element', label: 'a', payload: { slideId, kind: 'rect' } });
     bad.slides[0].elements[0].groupId = 'grp-missing';
     expect(validatePresentation(bad).valid).toBe(false);
+  });
+
+  it('scales text runs when a corner resize carries scaleText', () => {
+    let doc = docWithSlide();
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, { type: 'add_element', label: 'add', payload: { slideId, kind: 'paragraph', x: 100, y: 100, w: 200, h: 100 } });
+    const id = doc.slides[0].elements[0].id;
+    // Doubling the box doubles the 20px default run size in the same command.
+    doc = applyCommand(doc, { type: 'resize_element', label: 'resize', payload: { slideId, elementId: id, w: 400, h: 200, scaleText: 2 } });
+    expect(doc.slides[0].elements[0].w).toBe(400);
+    expect(doc.slides[0].elements[0].text?.paragraphs[0]?.runs[0]?.fontSize).toBe(40);
+    // Without scaleText the type is untouched (edge drag / numeric W/H).
+    doc = applyCommand(doc, { type: 'resize_element', label: 'resize', payload: { slideId, elementId: id, w: 500, h: 200 } });
+    expect(doc.slides[0].elements[0].text?.paragraphs[0]?.runs[0]?.fontSize).toBe(40);
+    // Factors clamp to the 1–800 run range instead of rejecting.
+    doc = applyCommand(doc, { type: 'resize_element', label: 'resize', payload: { slideId, elementId: id, w: 500, h: 200, scaleText: 100 } });
+    expect(doc.slides[0].elements[0].text?.paragraphs[0]?.runs[0]?.fontSize).toBe(800);
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
+
+  it('inserts every shape kind with usable geometry and visible defaults', () => {
+    let doc = docWithSlide();
+    const slideId = doc.slides[0].id;
+    const kinds = ['rect', 'rounded-rect', 'circle', 'ellipse', 'line', 'arrow', 'polygon', 'divider'] as const;
+    for (const kind of kinds) {
+      doc = applyCommand(doc, { type: 'add_element', label: `insert ${kind}`, payload: { slideId, kind } });
+    }
+    const els = doc.slides[0].elements;
+    expect(els).toHaveLength(kinds.length);
+    for (const el of els) {
+      expect(el.w).toBeGreaterThan(0);
+      expect(el.h).toBeGreaterThan(0);
+      const a = el.appearance ?? {};
+      expect(a.opacity).toBe(1);
+      if (el.kind === 'line' || el.kind === 'arrow' || el.kind === 'divider') {
+        expect(a.stroke).toBe('#3b82f6');
+      } else {
+        expect(a.fill).toBe('#3b82f6');
+      }
+    }
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
+
+  it('inserts every registered component kind as valid state', () => {
+    let doc = docWithSlide();
+    const slideId = doc.slides[0].id;
+    for (const kind of COMPONENT_KINDS) {
+      doc = applyCommand(doc, { type: 'add_element', label: `insert ${kind}`, payload: { slideId, kind } });
+    }
+    expect(doc.slides[0].elements).toHaveLength(COMPONENT_KINDS.length);
+    const v = validatePresentation(doc);
+    expect(v.issues).toEqual([]);
+    expect(v.valid).toBe(true);
   });
 });

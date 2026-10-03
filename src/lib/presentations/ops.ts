@@ -276,6 +276,19 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       el.w = clamped.w; el.h = clamped.h;
       if (p.x !== undefined) el.x = Math.round(Number(p.x));
       if (p.y !== undefined) el.y = Math.round(Number(p.y));
+      // Canva-style text scaling: a corner-drag resize scales the type with
+      // the box (same command, same undo step). Edge drags and numeric W/H
+      // edits omit scaleText, so they reflow instead of scaling.
+      const f = Number(p.scaleText);
+      if (el.text && Number.isFinite(f) && f > 0 && f !== 1) {
+        for (const pg of el.text.paragraphs) {
+          for (const r of pg.runs) {
+            const scaled = Math.round((r.fontSize ?? 20) * f * 10) / 10;
+            r.fontSize = Math.max(1, Math.min(800, scaled));
+          }
+        }
+        markTouched(el);
+      }
       syncGroupBounds(slide);
       return next;
     }

@@ -29,7 +29,7 @@ const context = {
   formatVersion: 2,
   cropId: null,
   setCropId: () => {},
-  uploadFor: async () => {},
+  uploadFor: async () => null,
 };
 
 function Probe() {

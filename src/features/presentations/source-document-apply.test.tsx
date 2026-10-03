@@ -39,7 +39,7 @@ const studioContext = {
   formatVersion: 1,
   cropId: null,
   setCropId: () => {},
-  uploadFor: async () => {},
+  uploadFor: async () => null,
 };
 
 const DOCUMENT = `<!DOCTYPE html>

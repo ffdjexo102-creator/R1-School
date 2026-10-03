@@ -3,6 +3,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, newId, tableCellStyle, tableKeyToCell, textFromString, textToPlain } from '@/lib/presentations/schema';
+import type { TableData } from '@/lib/presentations/schema';
 import type { PresentationElement } from '@/lib/presentations/schema';
 import { clampGeometry, computeGuides, normalizeRotation, rotateGroupChildren, scaleGroupChildren, snapRotation, snapToGrid, unionBounds } from '@/lib/presentations/geometry';
 import type { Bounds, GuideLine } from '@/lib/presentations/geometry';
@@ -163,7 +164,7 @@ export function SlideCanvas() {
     if (!cellEdit || !slide) { setCellEdit(null); return; }
     const el = slide.elements.find((e) => e.id === cellEdit.id);
     if (el && el.kind === 'table' && !el.locked) {
-      const t = el.tableData ?? { headers: [], rows: [] as string[][] };
+      const t: TableData = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
       const headers = [...t.headers];
       const rows = t.rows.map((r) => [...r]);
       const value = cellDraft.replace(/\n/g, ' ');
@@ -676,7 +677,7 @@ export function SlideCanvas() {
                     // so it sits exactly over the rendered cell.
                     const td = (e.target as HTMLElement).closest?.('[data-cell]') as HTMLElement | null;
                     const key = td?.getAttribute('data-cell');
-                    if (!key) return;
+                    if (!td || !key) return;
                     const { header, index, col } = tableKeyToCell(key);
                     if (cellEdit && (cellEdit.id !== el.id || cellEdit.header !== header || cellEdit.index !== index || cellEdit.col !== col)) {
                       commitCellEdit();
@@ -767,7 +768,7 @@ export function SlideCanvas() {
                   <ElementView el={{ ...el, x: b.x, y: b.y, w: b.w, h: b.h }} />
                 )}
                 {cellEdit && cellEdit.id === el.id && el.kind === 'table' && (() => {
-                  const t = el.tableData ?? { headers: [], rows: [] as string[][] };
+                  const t: TableData = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
                   const cs = tableCellStyle(t, cellEdit.header, cellEdit.index, cellEdit.col);
                   return (
                     <textarea

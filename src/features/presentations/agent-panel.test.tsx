@@ -27,7 +27,7 @@ const studioContext = {
   formatVersion: 1,
   cropId: null,
   setCropId: () => {},
-  uploadFor: async () => {},
+  uploadFor: async () => null,
 };
 
 let doc: Presentation;

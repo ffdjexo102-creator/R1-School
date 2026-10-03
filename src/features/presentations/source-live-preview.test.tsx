@@ -37,7 +37,7 @@ const studioContext = {
   formatVersion: 1,
   cropId: null,
   setCropId: () => {},
-  uploadFor: async () => {},
+  uploadFor: async () => null,
 };
 
 function seeded(source?: { html: string; css: string; js: string }): Presentation {

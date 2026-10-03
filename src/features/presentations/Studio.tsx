@@ -43,8 +43,16 @@ export interface StudioContextValue {
   /** Element currently in crop mode (viewport-local, not history). */
   cropId: string | null;
   setCropId: (id: string | null) => void;
-  /** Upload a file and attach it: new image, or replace/fill target element. */
-  uploadFor: (target: { kind: 'new' } | { kind: 'replace'; elementId: string }, file: File) => Promise<void>;
+  /**
+   * Upload a file and attach it: new image, or replace/fill target element.
+   * Resolves to the stored URL, or null when the upload was rejected/failed.
+   * `quiet` suppresses the user-facing alerts (paste uses its own fallback).
+   */
+  uploadFor: (
+    target: { kind: 'new' } | { kind: 'replace'; elementId: string },
+    file: File,
+    opts?: { quiet?: boolean },
+  ) => Promise<string | null>;
 }
 
 export const StudioContext = React.createContext<StudioContextValue>({
@@ -52,7 +60,7 @@ export const StudioContext = React.createContext<StudioContextValue>({
   formatVersion: null,
   cropId: null,
   setCropId: () => {},
-  uploadFor: async () => {},
+  uploadFor: async () => null,
 });
 
 export function useStudio(): StudioContextValue {
@@ -286,6 +294,50 @@ function Shell({ presentationId }: { presentationId: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [doc, selection, dispatch, undo, redo, select, presenting]);
 
+  const uploadFor = useCallback(async (
+    target: { kind: 'new' } | { kind: 'replace'; elementId: string },
+    f: File,
+    opts?: { quiet?: boolean },
+  ): Promise<string | null> => {
+    if (!selection.slideId) return null;
+    const fail = (message: string): null => {
+      if (!opts?.quiet) alert(message);
+      return null;
+    };
+    if (!f.type.startsWith('image/')) return fail(`“${f.name || 'That file'}” is not an image.`);
+    if (f.size > 6 * 1024 * 1024) return fail('Image is larger than 6 MB.');
+    const fd = new FormData();
+    fd.append('file', f);
+    let res: Response;
+    try {
+      res = await fetch(`/api/presentations/${presentationId}/images`, { method: 'POST', body: fd });
+    } catch {
+      return fail('Upload failed. Check your connection and try again.');
+    }
+    if (!res.ok) return fail('Upload failed. The image may be an unsupported type.');
+    let url: string;
+    try {
+      ({ url } = await res.json());
+    } catch {
+      return fail('Upload failed. The server sent an unreadable response.');
+    }
+    if (typeof url !== 'string' || !url) return fail('Upload failed. The server sent an unreadable response.');
+    const slide = doc.slides.find((s) => s.id === selection.slideId);
+    if (target.kind === 'replace' && slide) {
+      const el = slide.elements.find((e) => e.id === target.elementId);
+      if (el?.kind === 'image') {
+        dispatch({ type: 'set_image_url', label: 'Replace image', payload: { slideId: slide.id, elementId: el.id, imageUrl: url } });
+        return url;
+      }
+      if (el?.kind === 'image-slot') {
+        dispatch({ type: 'fill_image_slot', label: 'Fill image slot', payload: { slideId: slide.id, elementId: el.id, imageUrl: url } });
+        return url;
+      }
+    }
+    dispatch({ type: 'add_element', label: 'Upload image', payload: { slideId: selection.slideId, kind: 'image', x: 200, y: 150, w: 480, h: 320, props: { imageUrl: url } } });
+    return url;
+  }, [selection.slideId, presentationId, dispatch, doc.slides]);
+
   // ── image paste / file upload ──
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
@@ -295,14 +347,22 @@ function Shell({ presentationId }: { presentationId: string }) {
       if (!file || !selection.slideId) return;
       e.preventDefault();
       if (file.size > 6 * 1024 * 1024) { alert('Image is larger than 6 MB.'); return; }
+      const slide = doc.slides.find((s) => s.id === selection.slideId);
+      const selectedSlot = slide?.elements.find((x) => selection.elementIds.includes(x.id) && x.kind === 'image-slot');
+      // Prefer the stored upload (keeps the document lean and shareable);
+      // fall back to an inline data URL only when the upload is unavailable.
+      const stored = await uploadFor(
+        selectedSlot && slide ? { kind: 'replace', elementId: selectedSlot.id } : { kind: 'new' },
+        file,
+        { quiet: true },
+      );
+      if (stored) return;
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(String(r.result));
         r.onerror = reject;
         r.readAsDataURL(file);
       });
-      const slide = doc.slides.find((s) => s.id === selection.slideId);
-      const selectedSlot = slide?.elements.find((x) => selection.elementIds.includes(x.id) && x.kind === 'image-slot');
       if (selectedSlot && slide) {
         dispatch({ type: 'fill_image_slot', label: 'Fill image slot', payload: { slideId: slide.id, elementId: selectedSlot.id, imageUrl: dataUrl } });
       } else {
@@ -314,30 +374,7 @@ function Shell({ presentationId }: { presentationId: string }) {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [doc, selection, dispatch]);
-
-  const uploadFor = useCallback(async (target: { kind: 'new' } | { kind: 'replace'; elementId: string }, f: File) => {
-    if (!selection.slideId) return;
-    if (f.size > 6 * 1024 * 1024) { alert('Image is larger than 6 MB.'); return; }
-    const fd = new FormData();
-    fd.append('file', f);
-    const res = await fetch(`/api/presentations/${presentationId}/images`, { method: 'POST', body: fd });
-    if (!res.ok) { alert('Upload failed'); return; }
-    const { url } = await res.json();
-    const slide = doc.slides.find((s) => s.id === selection.slideId);
-    if (target.kind === 'replace' && slide) {
-      const el = slide.elements.find((e) => e.id === target.elementId);
-      if (el?.kind === 'image') {
-        dispatch({ type: 'set_image_url', label: 'Replace image', payload: { slideId: slide.id, elementId: el.id, imageUrl: url } });
-        return;
-      }
-      if (el?.kind === 'image-slot') {
-        dispatch({ type: 'fill_image_slot', label: 'Fill image slot', payload: { slideId: slide.id, elementId: el.id, imageUrl: url } });
-        return;
-      }
-    }
-    dispatch({ type: 'add_element', label: 'Upload image', payload: { slideId: selection.slideId, kind: 'image', x: 200, y: 150, w: 480, h: 320, props: { imageUrl: url } } });
-  }, [selection.slideId, presentationId, dispatch, doc.slides]);
+  }, [doc, selection, dispatch, uploadFor]);
 
   const onUploadFile = async (f: File) => {
     await uploadFor({ kind: 'new' }, f);
@@ -348,7 +385,7 @@ function Shell({ presentationId }: { presentationId: string }) {
     formatVersion: doc.schemaVersion ?? null,
     cropId,
     setCropId,
-    uploadFor: (target, file) => uploadFor(target, file),
+    uploadFor: (target, file, opts) => uploadFor(target, file, opts),
   }), [presentationId, doc.schemaVersion, cropId, uploadFor]);
 
   const doSnapshot = useCallback(async () => {

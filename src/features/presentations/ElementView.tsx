@@ -2,7 +2,7 @@
 'use client';
 
 import React, { memo } from 'react';
-import type { PresentationElement, Slide, TextContent } from '@/lib/presentations/schema';
+import type { PresentationElement, Slide, TableData, TextContent } from '@/lib/presentations/schema';
 import { tableCellKey, tableCellStyle, textToPlain } from '@/lib/presentations/schema';
 import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
@@ -334,7 +334,7 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
       );
     }
     case 'table': {
-      const t = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
+      const t: TableData = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
       const style = t.style ?? {};
       const borderColor = style.borderColor ?? '#d1d5db';
       const borderWidth = style.borderWidth ?? 1;

@@ -36,7 +36,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function renderPanel() {
   return render(
     <PresentationStoreProvider initial={createPresentation('Live deck')}>
-      <StudioContext.Provider value={{ presentationId: PID, formatVersion: 1, cropId: null, setCropId: () => {}, uploadFor: async () => {} }}>
+      <StudioContext.Provider value={{ presentationId: PID, formatVersion: 1, cropId: null, setCropId: () => {}, uploadFor: async () => null }}>
         <Probe />
         <VersionHistory />
       </StudioContext.Provider>

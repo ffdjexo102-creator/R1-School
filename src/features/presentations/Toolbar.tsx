@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { KIND_ICONS, PRIMARY_TOOLS, kindLabel, useToolPanel, type ToolPanelId } from './tool-panels';
+import { KIND_ICONS, PRIMARY_TOOLS, kindLabel, useInsertImage, useToolPanel, type ToolPanelId } from './tool-panels';
 
 export interface ToolbarProps {
   onPresent?: () => void;
@@ -67,8 +67,12 @@ export function Toolbar({
   const ids = selection.elementIds;
   const hasSelection = ids.length > 0;
 
+  const { pickImage, imageInput } = useInsertImage();
+
   const insert = (kind: ComponentKind) => {
     if (!slideId) return;
+    // Images import a file straight into the new element (see tool-panels).
+    if (kind === 'image') { pickImage(); return; }
     dispatch({
       type: 'add_element',
       label: `Insert ${kind}`,
@@ -92,6 +96,7 @@ export function Toolbar({
       aria-label={t('studio.tools.toolbar')}
     >
       <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('studio.tools.insert')}>
+        {imageInput}
         {primary.map((kind) => {
           const Icon = KIND_ICONS[kind];
           const name = kindLabel(t, kind);

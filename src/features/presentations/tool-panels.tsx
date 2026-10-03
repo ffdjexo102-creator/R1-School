@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { usePresentationStore } from './store';
+import { useStudio } from './Studio';
 import { listComponentDefs } from '@/lib/presentations/registry';
 import type { ComponentKind } from '@/lib/presentations/schema';
 import { useI18n, type MessageKey, type TranslateFn } from '@/lib/i18n/provider';
@@ -214,6 +215,33 @@ function Choice({
   );
 }
 
+// ─── Image import ───────────────────────────────────────────────────────────
+// Inserting an image opens the file picker and uploads straight into the new
+// element, instead of dropping an empty placeholder the user must fill in a
+// second step. The placeholder path stays available via image slots.
+export function useInsertImage(): { pickImage: () => void; imageInput: React.ReactNode } {
+  const studio = useStudio();
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  return {
+    pickImage: () => inputRef.current?.click(),
+    imageInput: (
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void studio.uploadFor({ kind: 'new' }, f);
+          e.target.value = '';
+        }}
+      />
+    ),
+  };
+}
+
 // ─── The panel ──────────────────────────────────────────────────────────────
 
 export function ToolPanelContent({
@@ -237,8 +265,13 @@ export function ToolPanelContent({
     return slide.elements.some((e) => ids.includes(e.id) && !e.locked);
   }, [doc.slides, selection.slideId, ids]);
 
+  const { pickImage, imageInput } = useInsertImage();
+
   const insert = (kind: ComponentKind) => {
     if (!slideId) return;
+    // Images import a file straight into the new element (upload, place,
+    // select, move, resize and persist all flow through the stored URL).
+    if (kind === 'image') { pickImage(); return; }
     dispatch({
       type: 'add_element',
       label: `Insert ${kind}`,
@@ -268,21 +301,27 @@ export function ToolPanelContent({
   if (panel === 'insert') {
     body = (
       <div className="grid grid-cols-2 gap-1 p-3">
+        {imageInput}
         {rest.map((d) => insertChoice(d.kind as ComponentKind, true))}
       </div>
     );
   } else if (panel === 'by-type') {
-    body = CATEGORIES.map((c) => {
-      const kinds = defs.filter((d) => d.category === c);
-      if (kinds.length === 0) return null;
-      return (
-        <PanelSection key={c} title={t(CATEGORY_KEYS[c])} dense>
-          <div className="grid grid-cols-2 gap-1">
-            {kinds.map((d) => insertChoice(d.kind as ComponentKind, true))}
-          </div>
-        </PanelSection>
-      );
-    });
+    body = (
+      <>
+        {imageInput}
+        {CATEGORIES.map((c) => {
+          const kinds = defs.filter((d) => d.category === c);
+          if (kinds.length === 0) return null;
+          return (
+            <PanelSection key={c} title={t(CATEGORY_KEYS[c])} dense>
+              <div className="grid grid-cols-2 gap-1">
+                {kinds.map((d) => insertChoice(d.kind as ComponentKind, true))}
+              </div>
+            </PanelSection>
+          );
+        })}
+      </>
+    );
   } else if (panel === 'align') {
     body = (
       <div className="p-3">

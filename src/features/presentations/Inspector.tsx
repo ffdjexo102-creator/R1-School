@@ -17,7 +17,7 @@ import { useStudio } from './Studio';
 import { getComponentDef, DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
 import { R1_THEMES } from '@/lib/presentations/themes';
 import type { Capability } from '@/lib/presentations/registry';
-import type { PresentationElement } from '@/lib/presentations/schema';
+import type { PresentationElement, TableData } from '@/lib/presentations/schema';
 import { tableCellKey } from '@/lib/presentations/schema';
 import {
   Bold, Italic, Underline,
@@ -295,7 +295,7 @@ function ChartEditor({ el, slideId }: { el: PresentationElement; slideId: string
 
 function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string }) {
   const { dispatch } = usePresentationStore();
-  const data = el.tableData ?? { headers: [], rows: [] };
+  const data: TableData = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
   const [headers, setHeaders] = useState(data.headers.join(' | '));
   const [rows, setRows] = useState(data.rows.map((r) => r.join(' | ')).join('\n'));
   const style = data.style ?? {};

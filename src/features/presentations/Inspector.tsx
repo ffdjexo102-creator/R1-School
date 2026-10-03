@@ -594,6 +594,12 @@ function InspectorPanels() {
   const firstRun = el.text?.paragraphs[0]?.runs[0];
   const shadow = el.appearance?.shadow;
   const aspectLocked = (el.constraints?.aspectRatio ?? 0) > 0;
+  // Fill/Radius only render on box shapes: stroke-only kinds (line, arrow,
+  // divider, connector) and text renderers ignore them, and circle/ellipse
+  // are always a true 50% round while a polygon is an SVG path.
+  const showFill = can('fill');
+  const showRadius =
+    can('fill') && el.kind !== 'circle' && el.kind !== 'ellipse' && el.kind !== 'polygon';
   const allBold = Boolean(el.text?.paragraphs.every((p) => p.runs.every((r) => r.weight === 'bold')));
 
   const setText = (label: string, mutate: (t: NonNullable<PresentationElement['text']>) => void) => {
@@ -662,10 +668,10 @@ function InspectorPanels() {
       {(can('fill') || can('stroke') || can('color')) && (
         <Section title={t('studio.section.appearance')}>
           <div className="space-y-1.5">
-            {(can('fill') || can('color')) && (
+            {showFill && (
               <ColorField
                 label="Fill"
-                value={String(el.appearance?.fill ?? '#e5e7eb')}
+                value={String(el.appearance?.fill ?? '#3b82f6')}
                 onChange={(v) => dispatch({ type: 'update_appearance', label: 'Fill', payload: { slideId: slide.id, elementIds: [el.id], appearance: { fill: v } } })}
               />
             )}
@@ -684,17 +690,29 @@ function InspectorPanels() {
                     max={40}
                     onChange={(v) => dispatch({ type: 'update_appearance', label: 'Stroke width', payload: { slideId: slide.id, elementIds: [el.id], appearance: { strokeWidth: v } } })}
                   />
-                  <NumberField
-                    label="Radius"
-                    value={el.appearance?.radius ?? 0}
-                    min={0}
-                    max={400}
-                    onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
-                  />
+                  {showRadius && (
+                    <NumberField
+                      label="Radius"
+                      value={el.appearance?.radius ?? 0}
+                      min={0}
+                      max={400}
+                      onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
+                    />
+                  )}
                 </Row>
+                {el.kind === 'polygon' && (
+                  <NumberField
+                    label="Sides"
+                    value={el.appearance?.sides ?? 6}
+                    min={3}
+                    max={12}
+                    step={1}
+                    onChange={(v) => dispatch({ type: 'update_appearance', label: 'Polygon sides', payload: { slideId: slide.id, elementIds: [el.id], appearance: { sides: Math.max(3, Math.min(12, Math.round(v))) } } })}
+                  />
+                )}
               </>
             )}
-            {!can('stroke') && (
+            {!can('stroke') && showRadius && (
               <NumberField
                 label="Radius"
                 value={el.appearance?.radius ?? 0}
@@ -703,6 +721,7 @@ function InspectorPanels() {
                 onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
               />
             )}
+            {(showRadius || el.kind === 'polygon') && (
             <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
               <CheckField
                 label="Shadow"
@@ -719,6 +738,7 @@ function InspectorPanels() {
                 </div>
               )}
             </div>
+            )}
           </div>
         </Section>
       )}

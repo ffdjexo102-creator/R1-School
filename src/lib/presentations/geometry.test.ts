@@ -4,9 +4,11 @@ import {
   applyGroupMove,
   childOffsets,
   clampGeometry,
+  clampPolygonSides,
   computeGuides,
   distributeElements,
   equalSpacingGaps,
+  polygonPoints,
   unionBounds,
 } from './geometry';
 
@@ -70,5 +72,31 @@ describe('geometry engine', () => {
       { id: 'c', x: 200, y: 0, w: 50, h: 50 },
     ];
     expect(equalSpacingGaps(els, 'horizontal').even).toBe(true);
+  });
+
+  it('clamps polygon side counts to 3–12', () => {
+    expect(clampPolygonSides(6)).toBe(6);
+    expect(clampPolygonSides(3)).toBe(3);
+    expect(clampPolygonSides(12)).toBe(12);
+    expect(clampPolygonSides(2)).toBe(3);
+    expect(clampPolygonSides(99)).toBe(12);
+    expect(clampPolygonSides(Number.NaN)).toBe(6);
+    expect(clampPolygonSides(undefined)).toBe(6);
+    expect(clampPolygonSides(4.9)).toBe(4);
+  });
+
+  it('generates deterministic pointy-top polygon vertices', () => {
+    // Triangle: apex at top centre, base along the bottom.
+    expect(polygonPoints(3)).toBe('50,0 93.3,75 6.7,75');
+    // Square: axis-aligned, starting at top centre.
+    expect(polygonPoints(4)).toBe('50,0 100,50 50,100 0,50');
+    // Hexagon vertex count and first/last vertices.
+    const hex = polygonPoints(6).split(' ');
+    expect(hex).toHaveLength(6);
+    expect(hex[0]).toBe('50,0');
+    // Non-square boxes inscribe an ellipse, not a circle.
+    expect(polygonPoints(4, 200, 100)).toBe('100,0 200,50 100,100 0,50');
+    // Out-of-range sides clamp instead of throwing.
+    expect(polygonPoints(99).split(' ')).toHaveLength(12);
   });
 });

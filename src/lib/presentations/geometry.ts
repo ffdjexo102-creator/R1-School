@@ -336,3 +336,39 @@ export function applyGroupMove(
   }
   return out;
 }
+
+// ─── Regular polygons (shape rendering) ──────────────────────────────────────
+// One deterministic vertex generator shared by the canvas renderer and the
+// HTML exporter, so a polygon looks identical in the editor, present mode
+// and exported files.
+
+export const POLYGON_SIDES_MIN = 3;
+export const POLYGON_SIDES_MAX = 12;
+export const POLYGON_SIDES_DEFAULT = 6;
+
+/** Clamp/normalize a requested side count to the supported range. */
+export function clampPolygonSides(sides: unknown): number {
+  const n = Math.floor(Number(sides));
+  if (!Number.isFinite(n)) return POLYGON_SIDES_DEFAULT;
+  return Math.max(POLYGON_SIDES_MIN, Math.min(POLYGON_SIDES_MAX, n));
+}
+
+/**
+ * Vertices of a regular polygon inscribed in a w×h box, as an SVG
+ * `points` string (`"x1,y1 x2,y2 …"`). The first vertex sits at the top
+ * (pointy-top), matching presentation-editor conventions. Coordinates are
+ * rounded to 2 decimals for deterministic output.
+ */
+export function polygonPoints(sides: number, w = 100, h = 100): string {
+  const n = clampPolygonSides(sides);
+  const rx = Math.max(0, w / 2);
+  const ry = Math.max(0, h / 2);
+  const pts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    const x = Math.round((rx + rx * Math.cos(a)) * 100) / 100;
+    const y = Math.round((ry + ry * Math.sin(a)) * 100) / 100;
+    pts.push(`${x},${y}`);
+  }
+  return pts.join(' ');
+}

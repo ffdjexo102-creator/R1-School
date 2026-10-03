@@ -182,7 +182,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity', 'shadow'],
     compositionHints: ['suitable for backgrounds', 'suitable for cards'],
     defaultSize: { w: 240, h: 160 },
-    defaultProps: () => ({ appearance: { fill: '#e5e7eb', strokeWidth: 0, radius: 0, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 0, opacity: 1 } }),
   },
   'rounded-rect': {
     kind: 'rounded-rect', label: 'Rounded rectangle', category: 'shape',
@@ -190,7 +190,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity', 'shadow'],
     compositionHints: ['suitable for cards', 'suitable for callouts'],
     defaultSize: { w: 240, h: 160 },
-    defaultProps: () => ({ appearance: { fill: '#e5e7eb', strokeWidth: 0, radius: 16, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 16, opacity: 1 } }),
   },
   circle: {
     kind: 'circle', label: 'Circle', category: 'shape',
@@ -198,7 +198,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for badges', 'suitable for diagram nodes'],
     defaultSize: { w: 160, h: 160 },
-    defaultProps: () => ({ appearance: { fill: '#dbeafe', strokeWidth: 0, radius: 999, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 999, opacity: 1 } }),
   },
   ellipse: {
     kind: 'ellipse', label: 'Ellipse', category: 'shape',
@@ -206,7 +206,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for diagram nodes'],
     defaultSize: { w: 220, h: 140 },
-    defaultProps: () => ({ appearance: { fill: '#dbeafe', strokeWidth: 0, radius: 999, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', strokeWidth: 0, radius: 999, opacity: 1 } }),
   },
   line: {
     kind: 'line', label: 'Line', category: 'shape',
@@ -215,7 +215,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for dividers', 'suitable for connectors'],
     defaultSize: { w: 240, h: 4 },
-    defaultProps: () => ({ appearance: { stroke: '#9ca3af', strokeWidth: 2, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { stroke: '#3b82f6', strokeWidth: 2, opacity: 1 } }),
   },
   arrow: {
     kind: 'arrow', label: 'Arrow', category: 'shape',
@@ -224,7 +224,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for flowcharts', 'suitable for diagrams'],
     defaultSize: { w: 200, h: 24 },
-    defaultProps: () => ({ appearance: { stroke: '#374151', strokeWidth: 3, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { stroke: '#3b82f6', strokeWidth: 3, opacity: 1 } }),
   },
   polygon: {
     kind: 'polygon', label: 'Polygon', category: 'shape',
@@ -232,7 +232,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for diagrams'],
     defaultSize: { w: 180, h: 160 },
-    defaultProps: () => ({ appearance: { fill: '#fef3c7', stroke: '#92400e', strokeWidth: 2, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#3b82f6', stroke: '#1e40af', strokeWidth: 2, opacity: 1, sides: 6 } }),
   },
   divider: {
     kind: 'divider', label: 'Divider', category: 'shape',
@@ -241,7 +241,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['stroke', 'strokeWidth', 'opacity'],
     compositionHints: ['suitable for section breaks'],
     defaultSize: { w: 320, h: 4 },
-    defaultProps: () => ({ appearance: { stroke: '#d1d5db', strokeWidth: 2, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { stroke: '#3b82f6', strokeWidth: 2, opacity: 1 } }),
   },
   image: {
     kind: 'image', label: 'Image', category: 'media',
@@ -270,7 +270,7 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['fill', 'stroke', 'radius', 'opacity'],
     compositionHints: ['suitable for framing images'],
     defaultSize: { w: 480, h: 320 },
-    defaultProps: () => ({ appearance: { fill: '#f3f4f6', stroke: '#d1d5db', strokeWidth: 2, radius: 12, opacity: 1 } }),
+    defaultProps: () => ({ appearance: { fill: '#dbeafe', stroke: '#3b82f6', strokeWidth: 2, radius: 12, opacity: 1 } }),
   },
   table: {
     kind: 'table', label: 'Table', category: 'data',

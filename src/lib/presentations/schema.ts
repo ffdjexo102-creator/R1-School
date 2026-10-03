@@ -141,6 +141,8 @@ export const AppearanceSchema = z
     strokeWidth: z.number().finite().min(0).max(40).optional(),
     radius: z.number().finite().min(0).max(400).optional(),
     opacity: z.number().finite().min(0).max(1).optional(),
+    /** Regular-polygon side count (the `polygon` kind only; ignored elsewhere). */
+    sides: z.number().int().min(3).max(12).optional(),
     shadow: ShadowSchema,
   })
   .catchall(z.unknown())

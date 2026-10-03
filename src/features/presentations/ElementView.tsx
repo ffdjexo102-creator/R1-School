@@ -4,6 +4,7 @@
 import React, { memo } from 'react';
 import type { PresentationElement, Slide, TextContent } from '@/lib/presentations/schema';
 import { textToPlain } from '@/lib/presentations/schema';
+import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
 import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
 import { layoutFlowchart, layoutTimeline } from '@/lib/presentations/compose';
@@ -262,23 +263,51 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
           {el.text ? <TextView content={el.text} kind={el.kind} /> : null}
         </div>
       );
-    case 'rect': case 'rounded-rect': case 'circle': case 'ellipse':
-    case 'polygon': case 'divider': case 'media-frame':
+    case 'rect': case 'rounded-rect': case 'media-frame':
       return <div style={{ ...cssAppearance(el), width: '100%', height: '100%' }} />;
-    case 'line': case 'arrow': case 'diagram-connector': {
+    case 'circle': case 'ellipse':
+      // A circle/ellipse is always a true 50% round — a pixel radius cannot
+      // express an ellipse on a non-square box (it degrades to a pill).
+      return <div style={{ ...cssAppearance(el), borderRadius: '50%', width: '100%', height: '100%' }} />;
+    case 'polygon': {
+      const a = el.appearance ?? {};
+      const sides = clampPolygonSides(a.sides ?? 6);
+      const fill = String(a.fill ?? '#3b82f6');
+      const sw = a.strokeWidth ?? 2;
+      const stroke = String(a.stroke ?? '#1e40af');
+      const shadow = a.shadow?.enabled
+        ? { boxShadow: `${a.shadow.offsetX ?? 0}px ${a.shadow.offsetY ?? 2}px ${a.shadow.blur ?? 8}px ${String(a.shadow.color ?? 'rgba(0,0,0,0.18)')}` }
+        : {};
+      return (
+        <div style={{ width: '100%', height: '100%', opacity: a.opacity, ...shadow }}>
+          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ overflow: 'visible', display: 'block' }}>
+            <polygon
+              points={polygonPoints(sides)}
+              fill={fill}
+              stroke={sw > 0 ? stroke : 'none'}
+              strokeWidth={sw}
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      );
+    }
+    case 'line': case 'arrow': case 'divider': case 'diagram-connector': {
       const stroke = String(el.appearance?.stroke ?? '#374151');
       const sw = el.appearance?.strokeWidth ?? 2;
-      const marker = el.kind === 'line' ? null : (
+      const withMarker = el.kind === 'arrow' || el.kind === 'diagram-connector';
+      const marker = withMarker ? (
         <defs>
           <marker id={`ah-${el.id}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
             <path d="M0,0 L6,3 L0,6" fill="none" stroke={stroke} strokeWidth={1.5} />
           </marker>
         </defs>
-      );
+      ) : null;
       return (
         <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
           {marker}
-          <line x1={0} y1="50%" x2="100%" y2="50%" stroke={stroke} strokeWidth={sw} markerEnd={el.kind === 'line' ? undefined : `url(#ah-${el.id})`} />
+          <line x1={0} y1="50%" x2="100%" y2="50%" stroke={stroke} strokeWidth={sw} markerEnd={withMarker ? `url(#ah-${el.id})` : undefined} />
         </svg>
       );
     }

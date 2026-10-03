@@ -5,6 +5,7 @@
 // data-slide-id / data-element-id / data-element-kind.
 
 import type { Presentation, PresentationElement, Slide, TextContent } from './schema';
+import { clampPolygonSides, polygonPoints } from './geometry';
 import { buildPlan } from './build';
 import { customCodeScope, slideSourceScope } from './custom-code';
 import { entranceCss } from './motion';
@@ -168,13 +169,30 @@ export function renderElement(el: PresentationElement): string {
     }
     case 'diagram-node':
       return positioned(el, `<div class="r1-node">${el.text ? renderTextContent('paragraph', el.text) : ''}</div>`, 'div');
-    case 'line': case 'arrow': case 'diagram-connector': {
-      const stroke = String(el.appearance?.stroke ?? '#374151');
-      const sw = el.appearance?.strokeWidth ?? 2;
-      const marker = el.kind === 'line' ? '' : `<defs><marker id="ah-${escapeHtml(el.id)}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="${escapeHtml(stroke)}" stroke-width="1.5"/></marker></defs>`;
+    case 'circle': case 'ellipse':
+      // A true 50% round, mirroring the canvas renderer (a pixel radius
+      // cannot express an ellipse on a non-square box).
+      return positioned(el, `<div class="r1-shape r1-${escapeHtml(el.kind)}"></div>`, 'div', 'border-radius:50%;');
+    case 'polygon': {
+      const a = el.appearance ?? {};
+      const sides = clampPolygonSides((a as { sides?: unknown }).sides ?? 6);
+      const fill = escapeHtml(String(a.fill ?? '#3b82f6'));
+      const sw = typeof a.strokeWidth === 'number' ? a.strokeWidth : 2;
+      const stroke = escapeHtml(String(a.stroke ?? '#1e40af'));
       return positioned(
         el,
-        `<svg viewBox="0 0 ${el.w} ${Math.max(el.h, 4)}" width="100%" height="100%" aria-hidden="true">${marker}<line x1="0" y1="${Math.max(el.h, 4) / 2}" x2="${el.w}" y2="${Math.max(el.h, 4) / 2}" stroke="${escapeHtml(stroke)}" stroke-width="${sw}"${el.kind === 'line' ? '' : ` marker-end="url(#ah-${escapeHtml(el.id)})"`}/></svg>`,
+        `<svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true"><polygon points="${polygonPoints(sides)}" fill="${fill}" stroke="${sw > 0 ? stroke : 'none'}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`,
+        'div',
+      );
+    }
+    case 'line': case 'arrow': case 'divider': case 'diagram-connector': {
+      const stroke = String(el.appearance?.stroke ?? '#374151');
+      const sw = el.appearance?.strokeWidth ?? 2;
+      const withMarker = el.kind === 'arrow' || el.kind === 'diagram-connector';
+      const marker = withMarker ? `<defs><marker id="ah-${escapeHtml(el.id)}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="${escapeHtml(stroke)}" stroke-width="1.5"/></marker></defs>` : '';
+      return positioned(
+        el,
+        `<svg viewBox="0 0 ${el.w} ${Math.max(el.h, 4)}" width="100%" height="100%" aria-hidden="true">${marker}<line x1="0" y1="${Math.max(el.h, 4) / 2}" x2="${el.w}" y2="${Math.max(el.h, 4) / 2}" stroke="${escapeHtml(stroke)}" stroke-width="${sw}"${withMarker ? ` marker-end="url(#ah-${escapeHtml(el.id)})"` : ''}/></svg>`,
         'div',
       );
     }

@@ -20,6 +20,10 @@ import { rateLimit } from '@/lib/rate-limit';
 import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
+import { buildCandidates, executeWithCandidates, type RunCompletionOutcome } from '@/lib/ai/runtime';
+import { ProviderError } from '@/lib/ai/providers/errors';
+import type { ComboCandidate } from '@/lib/ai/combo';
+import type { CompletionMessage, ContentPart } from '@/lib/ai/providers/types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -94,7 +98,18 @@ export async function POST(req: NextRequest) {
     const apiKey = await resolveAiKey({ clientKey: typeof clientApiKey === 'string' ? clientApiKey : undefined });
 
     // Generic validation — length only, no prefix enforcement (Gemini keys vary)
-    if (!apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
+    const missingGeminiKey =
+      !apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200;
+
+    // Provider Layer (Agent 3): resolve the configured candidate chain once.
+    // Empty candidates → nothing configured → the legacy Gemini loop below is
+    // the whole behaviour, and a missing Gemini key stays a 401 as before.
+    const runtimePlan = await buildCandidates({
+      modelOverride: typeof model === 'string' ? model : undefined,
+    }).catch(() => ({ configured: false, candidates: [] as ComboCandidate[] }));
+    const useProviderLayer = runtimePlan.configured && runtimePlan.candidates.length > 0;
+
+    if (missingGeminiKey && !useProviderLayer) {
       return NextResponse.json(
         {
           error: 'Gemini API Key is missing or invalid. Please configure your Gemini API key in AI Tutor Settings or set GEMINI_API_KEY in .env.local.',
@@ -171,6 +186,49 @@ export async function POST(req: NextRequest) {
         m.content.some((p: any) => p?.type === 'image_url')
     );
     const timeoutMs = hasImages ? 90000 : 30000;
+
+    // ── Provider Layer execution (configured providers/combos only) ────────
+    if (useProviderLayer) {
+      const runtimeOptions = {
+        systemInstruction,
+        messages: toRuntimeMessages(formattedMessages),
+        temperature,
+        topP: top_p,
+        maxTokens: max_tokens,
+        timeoutMs,
+        signal: req.signal,
+      };
+
+      if (stream) {
+        return new Response(providerSseStream(runtimePlan.candidates, runtimeOptions), {
+          headers: {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive',
+          },
+        });
+      }
+
+      try {
+        const outcome: RunCompletionOutcome = await executeWithCandidates(
+          runtimePlan.candidates,
+          runtimeOptions,
+        );
+        return NextResponse.json({
+          message: outcome.text,
+          model: outcome.model,
+          tokens_used: outcome.tokensUsed ?? 0,
+        });
+      } catch (err: unknown) {
+        const { status, message } = providerErrorStatus(err);
+        console.warn(
+          `[ai:chat] provider layer failed status=${status} category=${
+            err instanceof ProviderError ? err.category : 'unknown'
+          }`,
+        );
+        return NextResponse.json({ error: message }, { status });
+      }
+    }
 
     let lastErrorText = '';
     let lastStatus = 404;
@@ -407,4 +465,66 @@ function validateMultimodal(messages: any[]): string | null {
     if (imageCount > 4) return 'Too many images in one message (max 4).';
   }
   return null;
+}
+
+/** Map validated chat messages onto the provider layer's content parts. */
+function toRuntimeMessages(formatted: any[]): CompletionMessage[] {
+  return formatted.map((m: any) => {
+    const role = m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user';
+    if (typeof m.content === 'string') return { role, content: m.content };
+    const parts: ContentPart[] = [];
+    for (const part of Array.isArray(m.content) ? m.content : []) {
+      if (part?.type === 'text' && typeof part.text === 'string') {
+        if (part.text.trim()) parts.push({ type: 'text', text: part.text });
+        continue;
+      }
+      const url =
+        part?.type === 'image_url' && typeof part.image_url?.url === 'string'
+          ? part.image_url.url
+          : '';
+      if (url.startsWith('data:image/')) parts.push({ type: 'image', dataUrl: url });
+    }
+    return { role, content: parts.length > 0 ? parts : '' };
+  });
+}
+
+/** Sanitized client-facing failure for the provider layer (no upstream bodies). */
+function providerErrorStatus(err: unknown): { status: number; message: string } {
+  if (err instanceof ProviderError) {
+    return { status: err.clientStatus, message: err.toClientMessage() };
+  }
+  return { status: 502, message: 'The AI service returned an error. Please try again.' };
+}
+
+/** OpenAI-compatible SSE built from the combo engine (same shape as legacy). */
+function providerSseStream(
+  candidates: ComboCandidate[],
+  options: Parameters<typeof executeWithCandidates>[1],
+): ReadableStream {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      const write = (payload: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        } catch {
+          /* client disconnected */
+        }
+      };
+      executeWithCandidates(candidates, {
+        ...options,
+        onChunk: (text: string) => write({ choices: [{ delta: { content: text } }] }),
+      })
+        .then((outcome) => {
+          write({ done: true, model: outcome.model, provider: outcome.providerId });
+          controller.close();
+        })
+        .catch((err: unknown) => {
+          const { message } = providerErrorStatus(err);
+          write({ choices: [{ delta: { content: message } }] });
+          write({ done: true });
+          controller.close();
+        });
+    },
+  });
 }

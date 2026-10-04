@@ -11,6 +11,7 @@ import { validateVisuals } from './visual-objects/types';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
+import type { ContentPart } from '@/lib/ai/providers/types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -170,6 +171,27 @@ function contentParts(
   return parts;
 }
 
+/**
+ * Map a lesson prompt (+ optional PDF/image attachments) onto the provider
+ * layer's content parts. Text always comes first so the model reads the
+ * instruction before the reference material.
+ */
+function runtimeContent(
+  userPrompt: string,
+  attachments?: { dataUrl: string; mimeType: string }[],
+): string | ContentPart[] {
+  if (!attachments || attachments.length === 0) return userPrompt;
+  const parts: ContentPart[] = [{ type: 'text', text: userPrompt }];
+  for (const attachment of attachments) {
+    if (attachment.mimeType.startsWith('image/')) {
+      parts.push({ type: 'image', dataUrl: attachment.dataUrl });
+    } else if (attachment.mimeType === 'application/pdf') {
+      parts.push({ type: 'pdf', dataUrl: attachment.dataUrl });
+    }
+  }
+  return parts;
+}
+
 async function callLlmOnce(options: LlmCallOptions): Promise<string> {
   const {
     systemPrompt,
@@ -181,6 +203,32 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     model: modelOverride,
     attachments,
   } = options;
+
+  // ── Provider Layer (bounded combo execution) ──────────────────────────────
+  // Engages ONLY when the learner configured provider connections/models/
+  // combos: runCompletion() returns null in that case and the legacy Gemini
+  // chain below runs unchanged, so existing flows are untouched until the
+  // user opts in. Configured-but-failing providers surface their error.
+  type RunCompletion = typeof import('@/lib/ai/runtime')['runCompletion'];
+  let runCompletion: RunCompletion | null = null;
+  try {
+    runCompletion = (await import('@/lib/ai/runtime')).runCompletion;
+  } catch {
+    runCompletion = null;
+  }
+  if (runCompletion) {
+    const outcome = await runCompletion({
+      systemInstruction: systemPrompt,
+      messages: [{ role: 'user', content: runtimeContent(userPrompt, attachments) }],
+      model: modelOverride,
+      temperature,
+      topP: GEMINI_INFERENCE_DEFAULTS.top_p,
+      maxTokens,
+      timeoutMs,
+    });
+    if (outcome?.text?.trim()) return outcome.text;
+    if (outcome) throw new Error('AI provider returned an empty completion.');
+  }
 
   // Admin provider base_url override (if admin configured Gemini with custom endpoint, e.g., Zen)
   let effectiveBase = GEMINI_API_BASE;

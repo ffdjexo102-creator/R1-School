@@ -429,6 +429,34 @@ describe('POST /api/promotions/redeem — concurrency', () => {
       /REVOKE ALL ON FUNCTION public\.evaluate_promotion\([^)]*\)\s+FROM PUBLIC, anon, authenticated/
     );
   });
+
+  /**
+   * PART 6: repeat redemption must be an EXPLICIT admin choice, and when it is
+   * allowed it must actually work. A partial unique index on
+   * (promotion_id, user_id) cannot be conditioned on the promotion's
+   * per_user_limit, so it would abort every repeat redemption with a 23505
+   * unique violation. Duplicate prevention therefore lives solely in the
+   * atomic promotion_user_usage counter.
+   */
+  it('has no unique index that would break per_user_limit > 1', () => {
+    const sql = readFileSync(
+      join(process.cwd(), 'supabase/migrations/20261004000001_promotions.sql'),
+      'utf8'
+    );
+    expect(sql).not.toMatch(/CREATE UNIQUE INDEX[^;]*ON public\.promotion_redemptions/i);
+  });
+
+  it('enforces the per-user allowance with an atomic conditional upsert', () => {
+    const sql = readFileSync(
+      join(process.cwd(), 'supabase/migrations/20261004000001_promotions.sql'),
+      'utf8'
+    );
+    // The ON CONFLICT ... DO UPDATE ... WHERE re-checks the counter under the
+    // row lock, so concurrent repeats by one user cannot both pass.
+    expect(sql).toMatch(
+      /INSERT INTO public\.promotion_user_usage[\s\S]*?ON CONFLICT \(promotion_id, user_id\) DO UPDATE[\s\S]*?WHERE u\.redemption_count < \([\s\S]*?per_user_limit/
+    );
+  });
 });
 
 /* ─────────────── PART 10/11/14: security ─────────────── */

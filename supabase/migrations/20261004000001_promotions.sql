@@ -168,12 +168,18 @@ CREATE INDEX IF NOT EXISTS promotion_redemptions_promotion_idx
 CREATE INDEX IF NOT EXISTS promotion_redemptions_user_idx
     ON public.promotion_redemptions (user_id, redeemed_at DESC);
 
--- One applied redemption per (promotion, user) whenever the promotion's
--- per_user_limit is 1. This is the database-level backstop for the common
--- policy; promotions that explicitly allow repeats are exempt.
-CREATE UNIQUE INDEX IF NOT EXISTS promotion_redemptions_once_per_user
-    ON public.promotion_redemptions (promotion_id, user_id)
-    WHERE status = 'applied';
+-- NOTE: there is deliberately NO unique index on (promotion_id, user_id) here.
+-- A partial index predicate cannot reference another table's per_user_limit, so
+-- any such index would apply to every promotion and abort the SECOND
+-- redemption of a promotion that legitimately allows repeats
+-- (per_user_limit > 1) with a 23505 unique violation.
+--
+-- Duplicate prevention is handled where it can actually honour that policy:
+-- promotion_user_usage is bumped with an atomic conditional UPDATE inside
+-- redeem_promotion (see below), which enforces per_user_limit == 1 and
+-- per_user_limit > 1 equally well. That counter is authoritative because the
+-- table grants clients no INSERT/UPDATE/DELETE and redeem_promotion is
+-- executable only by service_role.
 
 -- ---------------------------------------------------------------------------
 -- 3. promotion_user_usage — per-user counter backing `per_user_limit`

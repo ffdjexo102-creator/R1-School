@@ -170,7 +170,7 @@ export default function PromotionCheckout({
                 setDone(false);
               }}
               disabled={busy || done}
-              className="h-9 shrink-0 text-xs sm:max-w-[11rem]"
+              className="h-11 shrink-0 text-xs sm:h-9 sm:max-w-[11rem]"
             >
               {PAID_PLAN_IDS.map((p) => (
                 <option key={p} value={p}>
@@ -190,7 +190,7 @@ export default function PromotionCheckout({
               maxLength={32}
               autoComplete="off"
               spellCheck={false}
-              className="h-9 min-w-0 flex-1 font-mono text-xs uppercase tracking-wide"
+              className="h-11 w-full min-w-0 font-mono text-xs uppercase tracking-wide sm:h-9 sm:flex-1"
               dir="ltr"
             />
 
@@ -198,7 +198,7 @@ export default function PromotionCheckout({
               type="button"
               size="sm"
               variant="outline"
-              className="h-9 shrink-0 gap-1.5 text-xs"
+              className="h-11 shrink-0 gap-1.5 text-xs sm:h-9"
               onClick={() => void applyCode(code)}
               disabled={busy || done || !code.trim()}
             >
@@ -281,7 +281,7 @@ export default function PromotionCheckout({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-9 w-full gap-1.5 text-xs"
+                      className="h-11 w-full gap-1.5 text-xs sm:h-9"
                       onClick={activate}
                       disabled={redeeming}
                     >

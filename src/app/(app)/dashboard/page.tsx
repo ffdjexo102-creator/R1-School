@@ -469,7 +469,7 @@ export default function DashboardPage() {
                 {r1Error && <R1Note className="mt-3">{t('dashboard.placementUnavailable')}</R1Note>}
               </div>
 
-              <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-left">
+              <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-start">
                 {[
                   { v: fmt(lessons.length), l: t('dashboard.lessons') },
                   { v: fmt(projects.length), l: t('dashboard.projects') },
@@ -552,21 +552,21 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] border-collapse text-left">
+                <table className="w-full min-w-[560px] border-collapse text-start">
                   <thead>
                     <tr className="border-t-2 border-slate-900 dark:border-slate-100">
-                      <th scope="col" className="w-24 py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.time')}</th>
-                      <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.activity')}</th>
-                      <th scope="col" className="w-32 py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('common.subject')}</th>
+                      <th scope="col" className="w-24 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.time')}</th>
+                      <th scope="col" className="py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.activity')}</th>
+                      <th scope="col" className="w-32 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('common.subject')}</th>
                       <th scope="col" className="w-28 py-2.5 text-end text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.result')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {recentActivity.map((e) => (
                       <tr key={e.id} className="border-t border-slate-200 dark:border-slate-800">
-                        <td className="py-3 pr-4 text-xs tabular-nums text-slate-400">{formatTime(e.at, t, intl)}</td>
-                        <td className="max-w-0 truncate py-3 pr-4 text-[13px] font-medium text-slate-800 dark:text-slate-200" title={e.label}>{e.label}</td>
-                        <td className="py-3 pr-4 text-xs text-slate-500">{e.subject}</td>
+                        <td className="py-3 pe-4 text-xs tabular-nums text-slate-400">{formatTime(e.at, t, intl)}</td>
+                        <td className="max-w-0 truncate py-3 pe-4 text-[13px] font-medium text-slate-800 dark:text-slate-200" title={e.label}>{e.label}</td>
+                        <td className="py-3 pe-4 text-xs text-slate-500">{e.subject}</td>
                         <td className="py-3 text-end text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{e.result}</td>
                       </tr>
                     ))}
@@ -615,9 +615,9 @@ export default function DashboardPage() {
                 </div>
                 {leaderboard.top.length > 0 && (
                   <ol className="mt-3 space-y-1.5">
-                    {leaderboard.top.slice(0, 3).map((e, i) => (
+                    {leaderboard.top.slice(0, 3).map((e) => (
                       <li key={e.user_id} className="flex items-baseline gap-3 text-[13px]">
-                        <span className="w-5 shrink-0 text-[11px] tabular-nums text-slate-400">#{fmt(i + 1)}</span>
+                        <span className="w-5 shrink-0 text-[11px] tabular-nums text-slate-400">#{fmt(e.global_rank)}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">{e.display_name}</span>
                         <span className="text-[11px] tabular-nums text-slate-400">{fmt(e.xp_total)} XP</span>
                       </li>

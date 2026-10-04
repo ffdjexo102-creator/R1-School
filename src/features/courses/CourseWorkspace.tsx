@@ -29,22 +29,25 @@ export function CourseWorkspace() {
       data-mode={mode}
     >
       <ModeBar />
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         {/* On a phone the form stacks above the canvas; from `md` up they sit
-            side by side. `order` keeps the form first in both cases so the
-            primary action is always above the fold. */}
-        <div className="order-1 min-h-0 overflow-y-auto border-b border-slate-200 md:order-none md:border-b-0 md:border-e dark:border-slate-800">
+            side by side. This column is the form's single scroll container —
+            the mode forms themselves never scroll, so the two never nest. */}
+        <div className="order-1 min-h-0 overflow-y-auto overscroll-contain border-b border-slate-200 md:order-none md:border-b-0 md:border-e dark:border-slate-800">
           {mode === 'course' && <CourseForm />}
           {mode === 'dialogue' && <DialogueForm />}
           {mode === 'quiz' && <QuizForm />}
           {mode === 'script' && <ScriptForm />}
         </div>
-        <div className="order-2 flex min-h-0 min-w-0 flex-col md:order-none">
+        {/* On a phone the canvas needs its own height, or the empty state
+            collapses to nothing under a long form. From `md` up the grid
+            row owns the height. */}
+        <div className="order-2 flex min-h-[52vh] min-w-0 flex-col md:order-none md:min-h-0">
           <DocumentCanvas />
         </div>
       </div>
       <p
-        className="shrink-0 border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-400 dark:border-slate-800"
+        className="shrink-0 border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-400 sm:px-4 dark:border-slate-800"
         data-testid="course-hint"
       >
         {doc

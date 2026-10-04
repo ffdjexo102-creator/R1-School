@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 export const FIELD_LABEL =
   'mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400';
 export const FIELD_INPUT =
-  'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-[13px] outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'h-10 w-full rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-600';
 
 /** Label + control, so every form field gets identical vertical rhythm. */
 export function Field({
@@ -63,7 +63,7 @@ export function LanguageSelect({
       >
         {GENERATOR_LANGUAGES.map((l: GeneratorLanguage) => (
           <option key={l.value} value={l.value}>
-            {t(l.labelKey)}
+            {l.label}
           </option>
         ))}
       </select>

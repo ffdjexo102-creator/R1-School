@@ -15,6 +15,8 @@ import { useChat } from '@/context/ChatContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
   getGlobalLeaderboard,
+  getMyLeaderboardEntry,
+  getLeaderboardCount,
   getMyProjects,
   getTeacherProjects,
   getProfileById,
@@ -27,25 +29,35 @@ import {
   type SocialProfile,
   type ProjectStatus,
 } from '@/lib/supabase/social';
+import { displayRank, LEADERBOARD_TOP_N, takeTopRanked } from '@/lib/leaderboard';
+import { useI18n, type TranslateFn, type MessageKey } from '@/lib/i18n/provider';
 
-const STATUS_LABEL: Record<ProjectStatus, string> = {
-  draft: 'Draft',
-  submitted: 'Submitted',
-  under_review: 'Under review',
-  published: 'Published',
-  rejected: 'Rejected',
+/** Project status → catalogue key. `ProjectStatus` itself is never translated. */
+const STATUS_LABEL_KEY: Record<ProjectStatus, MessageKey> = {
+  draft: 'progress.draft',
+  submitted: 'progress.submitted',
+  under_review: 'progress.underReview',
+  published: 'progress.published',
+  rejected: 'progress.rejected',
 };
 
-function formatRelative(iso: string): string {
+function formatRelative(iso: string, t: TranslateFn, intl: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  const n = (v: number) => {
+    try {
+      return new Intl.NumberFormat(intl).format(v);
+    } catch {
+      return String(v);
+    }
+  };
+  if (mins < 1) return t('time.justNow');
+  if (mins < 60) return t('time.minutesAgo', { n: n(mins) });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return t('time.hoursAgo', { n: n(hrs) });
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (days < 7) return t('time.daysAgo', { n: n(days) });
+  return new Date(iso).toLocaleDateString(intl, { month: 'short', day: 'numeric' });
 }
 
 function errText(reason: unknown): string {
@@ -78,8 +90,11 @@ const XP_ACTIVITY_LABEL = 'XP activity';
 export default function GamificationPage() {
   const { user } = useAuth();
   const { byRealtime } = useChat();
+  const { t, intl, formatNumber } = useI18n();
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
+  const [learnerCount, setLearnerCount] = useState(0);
   const [projects, setProjects] = useState<TeacherProjectRow[]>([]);
   const [xpActivity, setXpActivity] = useState<XpActivity[]>([]);
   const [dbProfile, setDbProfile] = useState<SocialProfile | null>(null);
@@ -99,9 +114,14 @@ export default function GamificationPage() {
     loadingRef.current = true;
     setError('');
     try {
-      const [proj, lb, prof, xp] = await Promise.allSettled([
+      // The visible board is the top 5 only (small, cheap query). The
+      // learner's own row and the total count arrive separately so "Rank #x
+      // of N" stays truthful even outside the top 5.
+      const [proj, lb, mine, total, prof, xp] = await Promise.allSettled([
         isTeacher ? getTeacherProjects() : getMyProjects(user.id),
-        getGlobalLeaderboard(),
+        getGlobalLeaderboard(LEADERBOARD_TOP_N),
+        getMyLeaderboardEntry(user.id),
+        getLeaderboardCount(),
         getProfileById(user.id),
         getMyXpActivity(user.id, 8),
       ]);
@@ -114,7 +134,9 @@ export default function GamificationPage() {
         console.error(`[gamification] ${labels[i]} failed`, reason);
       });
       if (proj.status === 'fulfilled') setProjects(proj.value as TeacherProjectRow[]);
-      if (lb.status === 'fulfilled') setLeaderboard(lb.value);
+      if (lb.status === 'fulfilled') setLeaderboard(takeTopRanked(lb.value));
+      if (mine.status === 'fulfilled') setMyEntry(mine.value);
+      if (total.status === 'fulfilled') setLearnerCount(total.value);
       if (prof.status === 'fulfilled') setDbProfile(prof.value);
       if (xp.status === 'fulfilled') setXpActivity(xp.value);
       if (failures.length > 0) setError(failures.join(' · '));
@@ -167,15 +189,20 @@ export default function GamificationPage() {
     return xpActivity.filter((a) => new Date(a.created_at).getTime() >= cutoff).reduce((s, a) => s + a.amount, 0);
   }, [xpActivity]);
 
-  const myRankIndex = user ? leaderboard.findIndex((e) => e.user_id === user.id) : -1;
-  const myRank = myRankIndex >= 0 ? `#${myRankIndex + 1}` : '—';
-  const myEntry = myRankIndex >= 0 ? leaderboard[myRankIndex] : null;
+  // Visible board is the top 5 only. The learner's own row (`myEntry`,
+  // fetched separately) carries the truthful dense rank wherever they sit;
+  // the board row is a fallback for the moment before it loads.
+  const boardEntry = user ? (leaderboard.find((e) => e.user_id === user.id) ?? null) : null;
+  const effectiveEntry = myEntry ?? boardEntry;
+  const inTopFive = user ? leaderboard.some((e) => e.user_id === user.id) : false;
+  const myRank = effectiveEntry ? `#${effectiveEntry.global_rank}` : '—';
+  const totalLearners = learnerCount > 0 ? learnerCount : leaderboard.length;
 
   const saveGrade = async (p: TeacherProjectRow) => {
     const raw = gradeDrafts[p.id];
     const score = Number(raw);
     if (!Number.isInteger(score) || score < 0 || score > 100) {
-      setGradeNotice('Enter a grade between 0 and 100.');
+      setGradeNotice(t('progress.gradeNoticeEnter'));
       return;
     }
     setGradingBusy(p.id);
@@ -183,16 +210,20 @@ export default function GamificationPage() {
     try {
       const res = await evaluateProject(p.id, score, '', 0);
       if (!res.success) {
-        setGradeNotice('This project is already graded or no longer available.');
+        setGradeNotice(t('progress.gradeNoticeAlready'));
       } else {
         setGradeNotice(
-          `Saved ${score}/100 — awarded ${res.new_xp} XP${res.leveled_up ? ` and leveled up to Level ${res.new_level}.` : '.'}`,
+          t('progress.gradeNoticeSaved', {
+            score: formatNumber(score),
+            xp: formatNumber(res.new_xp),
+            leveled: res.leveled_up ? t('progress.leveledUp', { level: formatNumber(res.new_level) }) : '',
+          }),
         );
         setGradeDrafts((prev) => ({ ...prev, [p.id]: undefined }));
       }
       await load();
     } catch (err) {
-      setGradeNotice(err instanceof Error ? err.message : 'Could not save the grade.');
+      setGradeNotice(err instanceof Error ? err.message : t('progress.gradeNoticeFailed'));
     } finally {
       setGradingBusy(null);
     }
@@ -205,11 +236,11 @@ export default function GamificationPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">R1 University</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">Sign in to view your progress.</p>
-        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">Your academic standing, projects, and momentum live here.</p>
+        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('progress.signInPrompt')}</p>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">{t('progress.signInBody')}</p>
         <Link href="/auth/login" className="mt-6 inline-flex">
-          <Button>Sign in</Button>
+          <Button>{t('dashboard.signIn')}</Button>
         </Link>
       </div>
     );
@@ -218,19 +249,28 @@ export default function GamificationPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Academic standing"
-        title="Progress"
-        lede="Track your learning, projects, and academic momentum — a clear view of where you stand and what to focus on next."
+        kicker={t('progress.kicker')}
+        title={t('progress.title')}
+        lede={t('progress.lede')}
         meta={
           !loading ? (
             <span>
-              Level {levelStats.level} · {levelStats.xp.toLocaleString()} XP · Rank {myRank} · {leaderboard.length} peers · {projects.length} projects · {publishedCount} published
+              {t('progress.levelReached', { level: formatNumber(levelStats.level) })} ·{' '}
+              {formatNumber(levelStats.xp)} XP · {t('progress.rankOf', { rank: myRank, total: formatNumber(totalLearners) })} ·{' '}
+              {t('progress.projects')} {formatNumber(projects.length)} ·{' '}
+              {formatNumber(publishedCount)} {t('progress.published').toLowerCase()}
             </span>
           ) : undefined
         }
         action={
-          <Button variant="outline" size="sm" className="hidden text-xs font-medium sm:inline-flex" onClick={() => { setLoading(true); load(); }} aria-label="Refresh progress">
-            Refresh
+          <Button
+            variant="outline"
+            size="sm"
+            className="hidden text-xs font-medium sm:inline-flex"
+            onClick={() => { setLoading(true); load(); }}
+            aria-label={t('progress.refreshProgress')}
+          >
+            {t('progress.refresh')}
           </Button>
         }
       />
@@ -240,66 +280,101 @@ export default function GamificationPage() {
       {!realMode && (
         <div className="border-t border-slate-200 py-4 dark:border-slate-800">
           <p className="text-xs text-slate-500">
-            You are viewing a local preview — sign in to sync your progress and appear on the leaderboard.{' '}
-            <Link href="/auth/login" className="font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">Sign in</Link>
+            {t('progress.localPreview')}{' '}
+            <Link href="/auth/login" className="font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">{t('progress.signInLink')}</Link>
           </p>
         </div>
       )}
 
       {/* Overview — Dashboard "Standing" subordinate ledger */}
-      <R1Section label="Standing" hint={`${levelStats.xp.toLocaleString()} XP · Rank ${myRank} · ${projects.length} projects`}>
+      <R1Section
+        label={t('progress.standing')}
+        hint={t('progress.xpRankProjects', {
+          xp: formatNumber(levelStats.xp),
+          rank: myRank,
+          projects: formatNumber(projects.length),
+        })}
+      >
         {loading ? (
-          <R1Loading label="Loading standing" rows={3} />
+          <R1Loading label={t('r1.loading')} rows={3} />
         ) : (
           <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
             <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Level {levelStats.level}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
                 <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
-                  {levelStats.xp.toLocaleString()} XP total
+                  {t('progress.xpTotal', { xp: formatNumber(levelStats.xp) })}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {myRankIndex >= 0 ? `Rank ${myRankIndex + 1} of ${leaderboard.length}` : 'Not ranked yet'} · {myRank}
+                  {effectiveEntry
+                    ? t('progress.rankOf', { rank: formatNumber(effectiveEntry.global_rank), total: formatNumber(totalLearners) })
+                    : t('progress.notRanked')}
                 </p>
                 <div className="mt-4 max-w-md">
-                  <R1Meter value={levelStats.pct} label={`Level ${levelStats.level} progress`} detail={`${levelStats.pct}%`} />
+                  <R1Meter
+                    value={levelStats.pct}
+                    label={t('progress.levelProgress', { level: formatNumber(levelStats.level) })}
+                    detail={`${formatNumber(levelStats.pct)}%`}
+                  />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">{levelStats.needed.toLocaleString()} XP to Level {levelStats.level + 1} · {levelStats.into.toLocaleString()} XP in level</p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  {t('progress.xpToNext', {
+                    needed: formatNumber(levelStats.needed),
+                    level: formatNumber(levelStats.level + 1),
+                    into: formatNumber(levelStats.into),
+                  })}
+                </p>
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  {isTeacher ? 'To grade' : 'Projects'}
+                  {isTeacher ? t('progress.toGrade') : t('progress.projects')}
                 </p>
                 <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
-                  {isTeacher ? pendingProjects.length : projects.length}{' '}
-                  <span className="text-sm font-normal text-slate-500">{isTeacher ? 'pending' : 'total'}</span>
+                  {formatNumber(isTeacher ? pendingProjects.length : projects.length)}{' '}
+                  <span className="text-sm font-normal text-slate-500">
+                    {isTeacher ? t('progress.pending') : t('progress.total')}
+                  </span>
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {isTeacher ? `${gradedProjects.length} graded · ${projects.length} in scope` : `${publishedCount} published · ${projects.length - publishedCount} in progress`}
+                  {isTeacher
+                    ? t('progress.gradedInScope', {
+                        graded: formatNumber(gradedProjects.length),
+                        total: formatNumber(projects.length),
+                      })
+                    : t('progress.publishedInProgress', {
+                        published: formatNumber(publishedCount),
+                        total: formatNumber(projects.length - publishedCount),
+                      })}
                 </p>
                 <div className="mt-4 max-w-md">
                   <R1Meter
                     value={projects.length > 0 ? Math.round((publishedCount / projects.length) * 100) : 0}
-                    label="Published share"
-                    detail={projects.length > 0 ? `${publishedCount}/${projects.length}` : '—'}
+                    label={t('progress.publishedShare')}
+                    detail={projects.length > 0 ? `${formatNumber(publishedCount)}/${formatNumber(projects.length)}` : '—'}
                   />
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">
-                  +{xpLast7.toLocaleString()} XP last 7 days · {xpActivity.length} recent events
+                  {t('progress.xpLast7', {
+                    xp: formatNumber(xpLast7),
+                    count: formatNumber(xpActivity.length),
+                  })}
                 </p>
               </div>
             </div>
             <R1StatLedger
               stats={[
-                { v: `Level ${levelStats.level}`, l: `${levelStats.xp.toLocaleString()} XP` },
-                { v: myRank, l: leaderboard.length > 0 ? `${leaderboard.length} learners` : 'Standing' },
-                { v: String(isTeacher ? pendingProjects.length : projects.length), l: isTeacher ? 'To grade' : 'Projects' },
+                { v: t('progress.levelReached', { level: formatNumber(levelStats.level) }), l: `${formatNumber(levelStats.xp)} XP` },
+                { v: myRank, l: totalLearners > 0 ? t('progress.learners', { count: formatNumber(totalLearners) }) : t('progress.standing') },
+                { v: formatNumber(isTeacher ? pendingProjects.length : projects.length), l: isTeacher ? t('progress.toGrade') : t('progress.projects') },
               ]}
             />
             <R1Note className="mt-3">
-              {myEntry
-                ? `You hold ${myEntry.xp_total.toLocaleString()} XP at Level ${myEntry.current_level}.`
-                : 'Earn XP through lessons and projects to appear on the leaderboard.'}
+              {effectiveEntry
+                ? t('progress.holdXp', {
+                    xp: formatNumber(effectiveEntry.xp_total),
+                    level: formatNumber(effectiveEntry.current_level),
+                  })
+                : t('progress.earnXp')}
             </R1Note>
           </div>
         )}
@@ -307,19 +382,35 @@ export default function GamificationPage() {
 
       {/* Main: Leaderboard + Projects */}
       <div className="grid gap-10 lg:grid-cols-5 lg:gap-12">
-        {/* Leaderboard — primary */}
-        <R1Section label="Leaderboard" hint="Ranked by earned XP" className="lg:col-span-3" action={<Button variant="ghost" size="sm" className="hidden text-xs font-medium sm:inline-flex" onClick={() => { setLoading(true); load(); }} aria-label="Refresh leaderboard">Refresh</Button>}>
+        {/* Leaderboard — primary (visible board: top 5 only) */}
+        <R1Section
+          label={t('progress.leaderboard')}
+          hint={t('progress.topFiveHint')}
+          className="lg:col-span-3"
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hidden text-xs font-medium sm:inline-flex"
+              onClick={() => { setLoading(true); load(); }}
+              aria-label={t('progress.refreshLeaderboard')}
+            >
+              {t('progress.refresh')}
+            </Button>
+          }
+        >
           <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-            <R1Note>Healthy academic competition — every learner ranked by earned XP. Teachers and admins are excluded.</R1Note>
+            <R1Note>{t('progress.leaderboardNote')}</R1Note>
             <div className="mt-3">
             {loading ? (
-              <R1Loading label="Loading leaderboard" rows={5} />
+              <R1Loading label={t('r1.loading')} rows={5} />
             ) : leaderboard.length === 0 ? (
-              <R1Empty title="No learners ranked yet." body="Complete lessons, quizzes, and projects to earn XP. Your progress will place you on this board." />
+              <R1Empty title={t('progress.noLearners')} body={t('progress.noLearnersBody')} />
             ) : (
-              <ol className="mt-1" aria-label="Leaderboard">
-                {leaderboard.map((player, index) => {
-                  const rank = index + 1;
+              <ol className="mt-1" aria-label={t('progress.leaderboard')}>
+                {leaderboard.map((player) => {
+                  // Dense rank from the view: tied learners share one number.
+                  const rank = displayRank(player);
                   const isMe = user ? player.user_id === user.id : false;
                   return (
                     <li key={player.user_id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
@@ -334,13 +425,17 @@ export default function GamificationPage() {
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
-                            {player.display_name}{isMe ? ' · You' : ''}
+                            {player.display_name}{isMe ? t('progress.youSuffix') : ''}
                           </span>
-                          <span className="mt-0.5 block truncate text-xs text-slate-500">Level {player.current_level} · @{player.username}</span>
+                          <span className="mt-0.5 block truncate text-xs text-slate-500">
+                            {t('progress.levelReached', { level: formatNumber(player.current_level) })} · @{player.username}
+                          </span>
                         </span>
-                        <span className="shrink-0 text-right">
-                          <span className="block text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">{player.xp_total.toLocaleString()} XP</span>
-                          <span className="mt-0.5 block text-[11px] tabular-nums text-slate-400">Level {player.current_level}</span>
+                        <span className="shrink-0 text-end">
+                          <span className="block text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatNumber(player.xp_total)} XP</span>
+                          <span className="mt-0.5 block text-[11px] tabular-nums text-slate-400">
+                            {t('progress.levelReached', { level: formatNumber(player.current_level) })}
+                          </span>
                         </span>
                       </div>
                     </li>
@@ -348,8 +443,8 @@ export default function GamificationPage() {
                 })}
               </ol>
             )}
-            {!loading && myRankIndex === -1 && leaderboard.length > 0 && (
-              <R1Note className="mt-3">You are not yet ranked. Your current XP is {levelStats.xp.toLocaleString()}.</R1Note>
+            {!loading && !inTopFive && leaderboard.length > 0 && (
+              <R1Note className="mt-3">{t('progress.notRankedNote', { xp: formatNumber(levelStats.xp) })}</R1Note>
             )}
             </div>
           </div>
@@ -357,13 +452,13 @@ export default function GamificationPage() {
 
         {/* Projects — R1 ledger */}
         <R1Section
-          label={isTeacher ? 'Grading' : 'Projects'}
-          hint={`${projects.length} in scope`}
+          label={isTeacher ? t('progress.grading') : t('progress.projects')}
+          hint={t('progress.inScope', { count: formatNumber(projects.length) })}
           className="lg:col-span-2"
         >
           <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
             <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
-              {isTeacher ? 'Submissions to review and your grading history.' : 'Your submissions, their status, and feedback from evaluators.'}
+              {isTeacher ? t('progress.submissionsToReview') : t('progress.yourSubmissions')}
             </p>
             {gradeNotice && (
               <p className="mt-3 border-t border-slate-200 pt-3 text-xs font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300" role="status">
@@ -372,28 +467,31 @@ export default function GamificationPage() {
             )}
 
             {loading ? (
-              <R1Loading label="Loading projects" rows={3} />
+              <R1Loading label={t('r1.loading')} rows={3} />
             ) : (
               <>
                 {isTeacher && (
-                  <section aria-label="Awaiting grade" className="mt-5">
-                    <h3 className="r1-section-label text-slate-400 dark:text-slate-500">Awaiting grade · {pendingProjects.length}</h3>
+                  <section aria-label={t('progress.toGrade')} className="mt-5">
+                    <h3 className="r1-section-label text-slate-400 dark:text-slate-500">
+                      {t('progress.awaitingGrade', { count: formatNumber(pendingProjects.length) })}
+                    </h3>
                     {pendingProjects.length === 0 ? (
-                      <R1Empty title="All caught up." body="New student submissions will appear here. You will be notified when a project needs review." />
+                      <R1Empty title={t('progress.allCaughtUp')} body={t('progress.allCaughtUpBody')} />
                     ) : (
                       <ol className="mt-1">
                         {pendingProjects.map((p) => (
                           <li key={p.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
                             <div className="flex items-baseline gap-3">
                               <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                              <span className="shrink-0 text-[11px] capitalize text-slate-400">{STATUS_LABEL[p.status]}</span>
+                              <span className="shrink-0 text-[11px] capitalize text-slate-400">{t(STATUS_LABEL_KEY[p.status])}</span>
                             </div>
                             <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {p.student?.display_name || 'Student'} · submitted {formatRelative(p.submitted_at || p.created_at)}
+                              {p.student?.display_name || t('community.student')} ·{' '}
+                              {t('progress.submittedOn', { date: formatRelative(p.submitted_at || p.created_at, t, intl) })}
                             </p>
                             {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
                             <div className="mt-3 flex flex-wrap items-center gap-2">
-                              <label htmlFor={`grade-${p.id}`} className="text-xs font-semibold text-slate-700 dark:text-slate-300">Grade</label>
+                              <label htmlFor={`grade-${p.id}`} className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('progress.grade')}</label>
                               <R1NumberInput
                                 id={`grade-${p.id}`}
                                 min={0}
@@ -401,17 +499,25 @@ export default function GamificationPage() {
                                 inputMode="numeric"
                                 value={gradeDrafts[p.id] ?? ''}
                                 onChange={(e) => setGradeDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                                placeholder="0–100"
+                                placeholder={t('progress.gradeRange')}
                                 className="h-8 w-24 text-xs"
-                                aria-label={`Grade for ${p.title}`}
+                                aria-label={t('progress.gradeFor', { title: p.title })}
                               />
-                              <span className="text-xs tabular-nums text-slate-500">/ 100</span>
-                              <Button size="sm" className="ml-auto text-xs font-semibold" disabled={gradingBusy === p.id} onClick={() => saveGrade(p)} aria-label={`Save grade for ${p.title}`}>
-                                {gradingBusy === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
-                                {gradingBusy === p.id ? 'Saving…' : 'Save grade'}
+                              <span className="text-xs tabular-nums text-slate-500">{t('progress.perHundred')}</span>
+                              <Button
+                                size="sm"
+                                className="ms-auto text-xs font-semibold"
+                                disabled={gradingBusy === p.id}
+                                onClick={() => saveGrade(p)}
+                                aria-label={t('progress.saveGradeFor', { title: p.title })}
+                              >
+                                {gradingBusy === p.id
+                                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                  : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
+                                {gradingBusy === p.id ? t('progress.saving') : t('progress.saveGrade')}
                               </Button>
                             </div>
-                            <R1Note className="mt-2">XP is awarded automatically: 1 XP per 10 points (e.g. 50 → 5 XP).</R1Note>
+                            <R1Note className="mt-2">{t('progress.xpAuto')}</R1Note>
                           </li>
                         ))}
                       </ol>
@@ -419,17 +525,19 @@ export default function GamificationPage() {
                   </section>
                 )}
 
-                <section aria-label={isTeacher ? 'Graded' : 'My submissions'} className="mt-6">
+                <section aria-label={isTeacher ? t('progress.graded') : t('progress.submissions')} className="mt-6">
                   <h3 className="r1-section-label text-slate-400 dark:text-slate-500">
-                    {isTeacher ? `Graded · ${gradedProjects.length}` : `Submissions · ${projects.length}`}
+                    {isTeacher
+                      ? t('progress.graded', { count: formatNumber(gradedProjects.length) })
+                      : t('progress.submissions', { count: formatNumber(projects.length) })}
                   </h3>
                   {projects.length === 0 ? (
                     <R1Empty
-                      title={isTeacher ? 'No graded projects yet.' : 'No projects yet.'}
-                      body={isTeacher ? 'Projects you grade will appear here with score and XP.' : 'Create and submit a project to begin your academic record.'}
+                      title={isTeacher ? t('progress.noGraded') : t('progress.noProjects')}
+                      body={isTeacher ? t('progress.noGradedBody') : t('progress.noProjectsBody')}
                       action={!isTeacher ? (
                         <Link href="/dashboard" className="inline-flex">
-                          <Button size="sm" variant="outline" className="text-xs">Go to dashboard</Button>
+                          <Button size="sm" variant="outline" className="text-xs">{t('progress.goToDashboard')}</Button>
                         </Link>
                       ) : undefined}
                     />
@@ -439,13 +547,18 @@ export default function GamificationPage() {
                         <li key={p.id} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
                           <div className="flex items-baseline gap-3">
                             <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{p.evaluation_score ?? '—'}/100 · +{p.xp_awarded} XP</span>
+                            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">
+                              {p.evaluation_score ?? '—'}{t('progress.perHundred')} · +{formatNumber(p.xp_awarded)} XP
+                            </span>
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-slate-500">{p.student?.display_name || 'Student'} · graded {formatRelative(p.evaluated_at || p.created_at)}</p>
+                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                            {p.student?.display_name || t('community.student')} ·{' '}
+                            {t('progress.gradedOn', { date: formatRelative(p.evaluated_at || p.created_at, t, intl) })}
+                          </p>
                           {p.evaluation_feedback && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.evaluation_feedback}</p>}
                         </li>
                       ))}
-                      {gradedProjects.length === 0 && <R1Empty title="No graded items to show." />}
+                      {gradedProjects.length === 0 && <R1Empty title={t('progress.noGradedItems')} />}
                     </ol>
                   ) : (
                     <ol className="mt-1">
@@ -453,16 +566,19 @@ export default function GamificationPage() {
                         <li key={p.id} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
                           <div className="flex items-baseline gap-3">
                             <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                            <span className="shrink-0 text-[11px] capitalize text-slate-400">{STATUS_LABEL[p.status]}</span>
+                            <span className="shrink-0 text-[11px] capitalize text-slate-400">{t(STATUS_LABEL_KEY[p.status])}</span>
                           </div>
                           {p.description && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{p.description}</p>}
                           <p className="mt-1 text-[11px] tabular-nums text-slate-500">
                             {p.evaluated_at ? (
-                              <>{p.evaluation_score ?? '—'}/100 · +{p.xp_awarded} XP · graded {formatRelative(p.evaluated_at)}</>
+                              <>
+                                {p.evaluation_score ?? '—'}{t('progress.perHundred')} · +{formatNumber(p.xp_awarded)} XP ·{' '}
+                                {t('progress.gradedOn', { date: formatRelative(p.evaluated_at, t, intl) })}
+                              </>
                             ) : p.submitted_at ? (
-                              <>Submitted {formatRelative(p.submitted_at)}</>
+                              <>{t('progress.submittedOn', { date: formatRelative(p.submitted_at, t, intl) })}</>
                             ) : (
-                              <>Draft — not submitted</>
+                              <>{t('progress.draftNotSubmitted')}</>
                             )}
                           </p>
                         </li>
@@ -478,58 +594,81 @@ export default function GamificationPage() {
 
       {/* Milestones / Recent activity — Dashboard ledger language */}
       <R1Section
-        label="Academic milestones"
-        hint="Derived from your actual activity"
+        label={t('progress.milestones')}
+        hint={t('progress.milestonesHint')}
       >
         {loading ? (
-          <R1Loading label="Loading milestones" rows={3} />
+          <R1Loading label={t('r1.loading')} rows={3} />
         ) : (
           <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
             <div className="grid gap-10 lg:grid-cols-3 lg:gap-12">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Level reached</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">Level {levelStats.level}</p>
-                <div className="mt-3 max-w-xs">
-                  <R1Meter value={levelStats.pct} label="Level milestone" detail={`${levelStats.pct}%`} />
-                </div>
-                <p className="mt-2 text-[11px] text-slate-500">{levelStats.pct}% into this level · {levelStats.needed.toLocaleString()} XP to next</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Published work</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">{publishedCount} {publishedCount === 1 ? 'project' : 'projects'}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
+                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
                 <div className="mt-3 max-w-xs">
                   <R1Meter
-                    value={Math.min(100, publishedCount * 20)}
-                    label="Publication record"
-                    detail={publishedCount > 0 ? `${publishedCount} published` : '—'}
+                    value={levelStats.pct}
+                    label={t('progress.levelMilestone')}
+                    detail={`${formatNumber(levelStats.pct)}%`}
                   />
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">
-                  {publishedCount > 0 ? 'Your published projects count toward academic standing.' : 'Publish a project to earn your first academic milestone.'}
+                  {t('progress.intoLevel', {
+                    pct: formatNumber(levelStats.pct),
+                    needed: formatNumber(levelStats.needed),
+                  })}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Consistency</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">{xpLast7 > 0 ? `${xpLast7.toLocaleString()} XP` : 'Building habit'}</p>
-                <p className="mt-2 text-[11px] text-slate-500">
-                  {xpActivity.length > 0 ? `Last activity ${formatRelative(xpActivity[0].created_at)} · ${xpActivity.length} events` : 'Recent activity will appear here as you learn.'}
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.publishedWork')}</p>
+                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                  {formatNumber(publishedCount)}{' '}
+                  {t('progress.projects').toLowerCase()}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">{leaderboard.length > 0 ? `Among ${leaderboard.length} learners` : 'Leaderboard growing'}</p>
+                <div className="mt-3 max-w-xs">
+                  <R1Meter
+                    value={Math.min(100, publishedCount * 20)}
+                    label={t('progress.publicationRecord')}
+                    detail={publishedCount > 0 ? t('progress.publishedCount', { count: formatNumber(publishedCount) }) : '—'}
+                  />
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  {publishedCount > 0 ? t('progress.publishedNote') : t('progress.publishFirst')}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.consistency')}</p>
+                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                  {xpLast7 > 0 ? `${formatNumber(xpLast7)} XP` : t('progress.buildingHabit')}
+                </p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  {xpActivity.length > 0
+                    ? t('progress.lastActivity', {
+                        date: formatRelative(xpActivity[0].created_at, t, intl),
+                        count: formatNumber(xpActivity.length),
+                      })
+                    : t('progress.recentActivityNote')}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {totalLearners > 0
+                    ? t('progress.learners', { count: formatNumber(totalLearners) })
+                    : t('progress.leaderboardGrowing')}
+                </p>
               </div>
             </div>
           </div>
         )}
         {!loading && xpActivity.length > 0 && (
           <div className="mt-8">
-            <h4 className="r1-section-label text-slate-400 dark:text-slate-500">Recent activity</h4>
-            <ol className="mt-1" aria-label="Recent XP activity">
+            <h4 className="r1-section-label text-slate-400 dark:text-slate-500">{t('progress.recentActivity')}</h4>
+            <ol className="mt-1" aria-label={t('progress.recentXp')}>
               {xpActivity.slice(0, 5).map((a, i) => (
                 <li key={a.id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
                   <div className="flex items-baseline gap-4 py-3">
                     <R1Index n={i + 1} />
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">{a.description || a.source_type.replace(/_/g, ' ')}</span>
-                    <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">+{a.amount} XP</span>
-                    <span className="hidden w-20 shrink-0 text-right text-[11px] tabular-nums text-slate-400 sm:block">{formatRelative(a.created_at)}</span>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">+{formatNumber(a.amount)} XP</span>
+                    <span className="hidden w-20 shrink-0 text-end text-[11px] tabular-nums text-slate-400 sm:block">{formatRelative(a.created_at, t, intl)}</span>
                   </div>
                 </li>
               ))}
@@ -539,7 +678,7 @@ export default function GamificationPage() {
       </R1Section>
 
       <R1Note className="text-center">
-        Progress reflects real academic work — lessons, projects, and evaluations. No automation or AI ranking is advertised here.
+        {t('progress.progressNote')}
       </R1Note>
     </div>
   );

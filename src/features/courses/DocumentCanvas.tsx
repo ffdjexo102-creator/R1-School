@@ -51,8 +51,9 @@ function langOf(meta: { language?: unknown } | undefined): string | undefined {
 }
 
 export function DocumentCanvas({ onEdit, className, showPageNav = true }: DocumentCanvasProps) {
-  const { doc, editBlock, lastEdit, undo, redo, canUndo, canRedo } = useCourse();
+  const { doc, editBlock, lastEdit, undo, redo, canUndo, canRedo, mode, state } = useCourse();
   const { t, isRtl: uiIsRtl, formatNumber } = useI18n();
+  const generating = state.generating[mode];
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [editing, setEditing] = useState<{ index: number; text: string } | null>(null);
   const [page, setPage] = useState(1);
@@ -140,15 +141,46 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
   );
 
   if (!doc) {
+    // Quiet empty / loading states in the R1 ledger language: a hairline
+    // entry, never a dashed card. While the active mode is generating, a
+    // skeleton holds the canvas so the layout does not jump when the
+    // document lands.
     return (
-      <div
-        className={cn(
-          'flex h-full items-center justify-center border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400',
-          className,
+      <div className={cn('flex h-full min-h-0 flex-col', className)}>
+        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+          <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            {t('courses.title')}
+          </span>
+          {generating && (
+            <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-500" role="status">
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" />
+              {t('courses.working')}
+            </span>
+          )}
+        </div>
+        {generating ? (
+          <div className="min-h-0 flex-1 overflow-hidden p-4" data-testid="course-canvas-loading" aria-live="polite" aria-label={t('courses.working')}>
+            <div className="mx-auto max-w-[74ch] space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800" aria-hidden="true">
+              <div className="h-5 w-1/2 bg-slate-100 dark:bg-slate-800" />
+              <div className="h-3 w-full bg-slate-100 dark:bg-slate-800" />
+              <div className="h-3 w-11/12 bg-slate-100 dark:bg-slate-800" />
+              <div className="h-3 w-4/5 bg-slate-100 dark:bg-slate-800" />
+              <div className="h-3 w-2/3 bg-slate-100 dark:bg-slate-800" />
+            </div>
+          </div>
+        ) : (
+          <div
+            className="flex min-h-0 flex-1 items-center justify-center p-8"
+            data-testid="course-canvas-empty"
+          >
+            <div className="w-full max-w-md border-t border-slate-200 py-6 text-center dark:border-slate-800">
+              <p className="r1-display text-[17px] text-slate-900 dark:text-slate-100">{t('courses.nothingYet')}</p>
+              <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-relaxed text-slate-500">
+                {t('courses.emptyHint', { mode: t(`courses.mode.${mode}` as const) })}
+              </p>
+            </div>
+          </div>
         )}
-        data-testid="course-canvas-empty"
-      >
-        {t('courses.nothingYet')}
       </div>
     );
   }
@@ -227,7 +259,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
         </p>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-100 p-4 dark:bg-slate-900">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-5 dark:bg-slate-900">
         {/* The document itself carries its own direction and language. */}
         <article
           ref={hostRef}
@@ -240,7 +272,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
           // The canonical HTML, sanitized on every write. This is the same
           // string the store holds and the exporter reads.
           dangerouslySetInnerHTML={{ __html: html }}
-          className="course-document mx-auto max-w-[74ch] rounded-lg border border-slate-200 bg-white px-8 py-8 shadow-card dark:border-slate-800 dark:bg-slate-950"
+          className="course-document mx-auto max-w-[74ch] rounded-[6px] border border-slate-200 bg-white px-5 py-6 sm:px-8 sm:py-8 dark:border-slate-800 dark:bg-slate-950"
         />
         {editing && (
           <InlineEditor
@@ -295,11 +327,11 @@ function InlineEditor({
 
   return (
     <div
-      className="mx-auto mt-3 max-w-[74ch] rounded-lg border-2 border-blue-500 bg-white p-3 dark:bg-slate-950"
+      className="mx-auto mt-3 max-w-[74ch] rounded-[6px] border-2 border-slate-900 bg-white p-3 dark:border-slate-100 dark:bg-slate-950"
       data-testid="course-inline-editor"
     >
       <label
-        className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400"
+        className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400"
         htmlFor="course-inline-text"
       >
         {t('courses.editing')}
@@ -317,7 +349,7 @@ function InlineEditor({
         onInput={(e) => onChange(e.currentTarget.textContent ?? '')}
         onKeyDown={onKeyDown}
         onBlur={onCommit}
-        className="min-h-[3rem] whitespace-pre-wrap rounded-[5px] border border-slate-200 px-2 py-1.5 text-sm outline-none focus:border-blue-400 dark:border-slate-800"
+        className="min-h-[3rem] whitespace-pre-wrap rounded-[5px] border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
       >
         {value}
       </div>
@@ -327,7 +359,7 @@ function InlineEditor({
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCommit}
           data-testid="course-inline-save"
-          className="rounded-lg bg-blue-600 px-2.5 py-1 text-[12px] font-medium text-white hover:bg-blue-700"
+          className="rounded-[6px] bg-slate-900 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           {t('courses.saveToDocument')}
         </button>
@@ -336,7 +368,7 @@ function InlineEditor({
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCancel}
           data-testid="course-inline-cancel"
-          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[12px] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="rounded-[6px] border border-slate-200 px-2.5 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
         >
           {t('common.cancel')}
         </button>

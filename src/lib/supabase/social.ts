@@ -205,22 +205,47 @@ export async function getLeaderboardPreview(myUserId: string): Promise<{
     .from('view_global_leaderboard')
     .select('user_id, display_name, username, avatar_url, xp_total, current_level, global_rank')
     .order('global_rank')
-    .limit(10);
+    .limit(5);
   if (error) throw error;
   const top = (data || []) as LeaderboardEntry[];
-  const me = top.find((e) => e.user_id === myUserId) ?? null;
+  const me = top.find((e) => e.user_id === myUserId) ?? (await getMyLeaderboardEntry(myUserId));
   return { top, me };
 }
 
-/** Full student leaderboard (view excludes teachers/admins) ordered by rank. */
-export async function getGlobalLeaderboard(): Promise<LeaderboardEntry[]> {
+/**
+ * Visible student leaderboard (view excludes teachers/admins) ordered by rank.
+ * The visible board shows only the top 5 — the view itself is untouched and no
+ * user outside the top 5 is modified. Pass an explicit limit only when a
+ * caller genuinely needs a different window (tests, diagnostics).
+ */
+export async function getGlobalLeaderboard(limit = 5): Promise<LeaderboardEntry[]> {
   const { data, error } = await getSupabase()
     .from('view_global_leaderboard')
     .select('user_id, display_name, username, avatar_url, xp_total, current_level, global_rank')
     .order('global_rank')
-    .limit(200);
+    .limit(limit);
   if (error) throw error;
   return (data || []) as LeaderboardEntry[];
+}
+
+/** One learner's own leaderboard row (dense rank included), wherever they sit. */
+export async function getMyLeaderboardEntry(userId: string): Promise<LeaderboardEntry | null> {
+  const { data, error } = await getSupabase()
+    .from('view_global_leaderboard')
+    .select('user_id, display_name, username, avatar_url, xp_total, current_level, global_rank')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data || null) as LeaderboardEntry | null;
+}
+
+/** Total eligible learners on the board (for "Rank #x of N" and counts). */
+export async function getLeaderboardCount(): Promise<number> {
+  const { count, error } = await getSupabase()
+    .from('view_global_leaderboard')
+    .select('user_id', { count: 'exact', head: true });
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export interface LessonProgressRow {

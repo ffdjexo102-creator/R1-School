@@ -23,6 +23,7 @@ import { CodingContextPanel } from './ide/ContextPanel';
 import { SlideNavigator } from './SlideNavigator';
 import { PropertiesBar } from './Inspector';
 import { AgentPanel } from './AgentPanel';
+import { MinimizedAgent } from './MinimizedAgent';
 import { PresentationMode, requestFullscreenBestEffort } from './PresentationMode';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
@@ -37,6 +38,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import type { SharedRole } from '@/lib/presentations/client';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
 export interface StudioContextValue {
   presentationId: string;
@@ -106,6 +108,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   const [mode, setMode] = useState<'slide' | 'code'>('slide');
   const [importError, setImportError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const { open: confirmOpen, dialogProps: confirmProps, confirm, close: closeConfirm } = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -172,11 +175,18 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     setImportError(null);
     const res = await loadPortableFile(f);
     if (!res.ok) { setImportError(res.error); return; }
-    if (!window.confirm(`Replace the current deck with "${res.title}"? You can undo this.`)) return;
-    commitExternal(res.doc, 'Import .r1presentation');
-    select({ slideId: res.doc.slides[0]?.id ?? null, elementIds: [] });
-    saveNow();
-  }, [commitExternal, select, saveNow]);
+    confirm({
+      title: t('studio.import.title'),
+      message: t('studio.import.confirm', { title: res.title }),
+      confirmLabel: t('common.save'),
+      destructive: false,
+      onConfirm: () => {
+        commitExternal(res.doc, 'Import .r1presentation');
+        select({ slideId: res.doc.slides[0]?.id ?? null, elementIds: [] });
+        saveNow();
+      },
+    });
+  }, [commitExternal, select, saveNow, confirm, t]);
 
   // ── global shortcuts ──
   useEffect(() => {
@@ -577,20 +587,28 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             </main>
           </div>
 
-          <div ref={dockRef} className="relative flex min-h-0 min-w-0" style={{ width: dockOpen ? dockWidth : 0 }}>
+          <div ref={dockRef} className="relative flex min-h-0 min-w-0 overflow-hidden" style={{ width: dockOpen ? dockWidth : 0 }}>
             {dockOpen && (
-              <>
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label={t('studio.chrome.resizePanel')}
-                  onPointerDown={onDockResize}
-                  className="absolute -start-1 top-0 z-10 h-full w-2 cursor-col-resize"
-                >
-                  <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-100" />
-                </div>
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t('studio.chrome.resizePanel')}
+                onPointerDown={onDockResize}
+                className="absolute -start-1 top-0 z-10 h-full w-2 cursor-col-resize"
+              >
+                <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-100" />
+              </div>
+            )}
+                {/* The dock shell is ALWAYS rendered: `hidden` removes it from
+                    layout, tab order and assistive tech without unmounting, so
+                    the AgentPanel below never loses its conversation when the
+                    dock closes or another tab is selected. Minimizing is pure
+                    chrome around a living session. */}
                 <aside
-                  className="flex min-h-0 w-full flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                  className={cn(
+                    'min-h-0 w-full flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
+                    dockOpen ? 'flex' : 'hidden',
+                  )}
                   data-testid="workspace-dock"
                   aria-label={t('studio.chrome.dockRegion')}
                 >
@@ -634,10 +652,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                   <div className="min-h-0 flex-1 overflow-hidden">
                     {/* One AgentPanel, one place: the right dock, in both modes.
                         Mounting it twice would fork its transcript, so Coding
-                        Mode requests this dock instead of owning a copy. */}
-                    {dockTab === 'properties' ? (
-                      <PropertiesBar />
-                    ) : dockTab === 'context' ? (
+                        Mode requests this dock instead of owning a copy. The
+                        panel is hidden — never unmounted — when another tab is
+                        selected, so switching tabs preserves the conversation. */}
+                    {dockTab === 'context' ? (
                       <CodingContextPanel />
                     ) : dockTab === 'comments' ? (
                       <CommentsPanel
@@ -646,23 +664,33 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                         mode={shared ? 'shared' : 'owner'}
                         role={shared?.role ?? 'edit'}
                       />
-                    ) : shared ? (
+                    ) : dockTab === 'properties' || shared ? (
                       <PropertiesBar />
-                    ) : (
-                      <AgentPanel />
+                    ) : null}
+                    {!shared && (
+                      <div
+                        data-testid="agent-keepalive"
+                        className={dockTab === 'agent' ? 'h-full min-h-0' : 'hidden'}
+                      >
+                        <AgentPanel />
+                      </div>
                     )}
                   </div>
                 </aside>
-              </>
-            )}
           </div>
         </div>
 
-        {/* Collapsed dock leaves a small, predictable affordance. In Coding
-            Mode the top-right corner belongs to the editor toolbar, so the
-            affordance sits at the bottom of the workspace instead of floating
-            over Apply/Reload and swallowing their clicks. */}
-        {!dockOpen && (
+        {/* Minimized agent: a viewport-anchored pill at the top-right edge.
+            It is `position: fixed`, so it never shifts the editor grid, and
+            the AgentPanel above stays mounted hidden — restoring is instant
+            and the conversation is untouched. In Coding Mode the editor
+            toolbar owns the top-right corner, so the non-agent affordance
+            sits at the bottom of the workspace instead of floating over
+            Apply/Reload and swallowing their clicks. */}
+        {!dockOpen && !shared && dockTab === 'agent' && (
+          <MinimizedAgent onRestore={() => setDockOpen(true)} />
+        )}
+        {!dockOpen && (shared || dockTab !== 'agent') && (
           <div
             className={cn(
               'absolute z-20 flex flex-col items-center gap-1',
@@ -677,14 +705,16 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               className="shadow-elevated"
               icon={<ChevronLeft size={15} strokeWidth={1.75} />}
             />
-            <ToolButton
-              label="Show agent"
-              iconOnly
-              tip="left"
-              onClick={() => { setDockTab('agent'); setDockOpen(true); }}
-              className="shadow-elevated"
-              icon={<ChevronRight size={15} strokeWidth={1.75} />}
-            />
+            {!shared && (
+              <ToolButton
+                label={t('studio.agent.showAgent')}
+                iconOnly
+                tip="left"
+                onClick={() => { setDockTab('agent'); setDockOpen(true); }}
+                className="shadow-elevated"
+                icon={<ChevronRight size={15} strokeWidth={1.75} />}
+              />
+            )}
           </div>
         )}
 

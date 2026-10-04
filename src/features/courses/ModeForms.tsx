@@ -75,12 +75,16 @@ function FormShell({
   // is set, so neither channel can be silently dropped.
   const errorText = state.error || (state.errorKey ? t(state.errorKey) : '');
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid={testId}>
+    // No scroll container here: the workspace column is the single scroller,
+    // so the form and the canvas never nest scroll areas.
+    <div className="min-h-0 flex-1 p-4 sm:p-5" data-testid={testId}>
       <div className="mx-auto max-w-[62ch]">
-        <div className="mb-5 flex items-start gap-2.5">
-          <span className="mt-0.5 shrink-0 text-slate-500">{icon}</span>
-          <div>
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+        <div className="mb-5 flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400">
+            {icon}
+          </span>
+          <div className="min-w-0">
+            <h2 className="r1-display text-[17px] leading-snug text-slate-900 dark:text-slate-100">{title}</h2>
             <p className="mt-0.5 text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400">{blurb}</p>
           </div>
         </div>
@@ -89,7 +93,7 @@ function FormShell({
           <p
             role="alert"
             data-testid="course-form-error"
-            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[12px] text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+            className="mt-4 rounded-[6px] border border-red-200 bg-red-50 px-2.5 py-2 text-[12px] leading-relaxed text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
           >
             {errorText}
           </p>
@@ -100,12 +104,12 @@ function FormShell({
           disabled={busy}
           aria-busy={busy}
           data-testid="course-generate"
-          className="mt-5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-offset-slate-950"
+          className="mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-slate-900 px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-offset-slate-950"
         >
           {busy && (
             <span
               aria-hidden
-              className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
+              className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60 motion-reduce:animate-none"
             />
           )}
           {busy ? t('courses.working') : submitLabel}
@@ -228,7 +232,7 @@ export function DialogueForm() {
                 },
               ].slice(0, DOCUMENT_LIMITS.participants))
             }
-            className="shrink-0 rounded text-[11px] text-blue-600 hover:underline dark:text-blue-400"
+            className="shrink-0 rounded text-[11px] font-semibold text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:text-slate-100"
           >
             {t('courses.dialogue.addParticipant')}
           </button>
@@ -380,7 +384,7 @@ export function QuizForm() {
             type="button"
             data-testid="quiz-pdf-pick"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[12px] text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
             {t('courses.attachPdf')}
@@ -641,24 +645,24 @@ export function ScriptForm() {
               key={n}
               data-testid={`script-step-${n}`}
               data-state={done ? 'done' : current ? 'current' : 'pending'}
-              className={cn(
-                'flex items-center gap-2 text-[12px]',
-                done
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : current
-                    ? 'font-medium text-blue-700 dark:text-blue-300'
-                    : 'text-slate-400',
-              )}
+          className={cn(
+            'flex items-center gap-2 text-[12px]',
+            done
+              ? 'text-emerald-700 dark:text-emerald-400'
+              : current
+                ? 'font-medium text-slate-900 dark:text-slate-100'
+                : 'text-slate-400',
+          )}
             >
               <span
                 aria-hidden
                 className={cn(
-                  'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px]',
-                  done
-                    ? 'border-emerald-500'
-                    : current
-                      ? 'border-blue-500'
-                      : 'border-slate-300 dark:border-slate-600',
+              'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px]',
+              done
+                ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                : current
+                  ? 'border-slate-900 dark:border-slate-100'
+                  : 'border-slate-300 dark:border-slate-600',
                 )}
               >
                 {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : current ? <Circle className="h-1.5 w-1.5 fill-current" /> : n}
@@ -671,7 +675,7 @@ export function ScriptForm() {
 
       {question && (
         <div
-          className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+          className="rounded-[6px] border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
           data-testid="script-question"
         >
           <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{question.question}</p>
@@ -687,10 +691,10 @@ export function ScriptForm() {
                   aria-pressed={active}
                   onClick={() => setPicked(c)}
                   className={cn(
-                    'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-start text-[12.5px] transition-colors',
+                    'flex items-center gap-2 rounded-[6px] border px-2.5 py-2 text-start text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'border-blue-500 bg-blue-50 text-blue-900 dark:bg-blue-950/50 dark:text-blue-100'
-                      : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800',
+                      ? 'border-slate-900 bg-slate-900/[0.04] font-medium text-slate-900 dark:border-slate-100 dark:bg-slate-100/[0.08] dark:text-slate-100'
+                      : 'border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800',
                   )}
                 >
                   <span className="font-mono text-[11px] text-slate-400">
@@ -717,7 +721,7 @@ export function ScriptForm() {
             data-testid="script-answer-submit"
             disabled={!picked}
             onClick={() => { if (picked) answer(picked, picked === OTHER_CHOICE_LABEL); }}
-            className="mt-2.5 h-9 w-full rounded-lg bg-blue-600 text-[13px] font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-2.5 h-10 w-full rounded-[6px] bg-slate-900 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           >
             {isFinalStep
               ? t('courses.writeScript')

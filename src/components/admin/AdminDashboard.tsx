@@ -16,6 +16,7 @@ import UserManagement from '@/components/admin/UserManagement';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
 import AdminCommunityModeration from '@/components/admin/AdminCommunityModeration';
 import AdminAIProviders from '@/components/admin/AdminAIProviders';
+import AdminPromotions from '@/components/admin/AdminPromotions';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -241,6 +242,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="students">Students</TabsTrigger>
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
             <TabsTrigger value="ai-providers">AI Providers</TabsTrigger>
+            <TabsTrigger value="promotions">Promotions</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -537,6 +539,15 @@ export default function AdminDashboard() {
           {/* ── AI Providers (admin-only) ────────────────────────────────── */}
           <TabsContent value="ai-providers" className="space-y-6">
             <AdminAIProviders />
+          </TabsContent>
+
+          {/* ── Promotions (admin-only) ──────────────────────────────────── */}
+          {/* No dashboard-level data loading and no stats participation: the
+              panel owns its own fetch, exactly like the AI Providers tab.
+              Authorization lives in the API routes (requireAdmin + is_admin
+              RLS), not in this tab's visibility. */}
+          <TabsContent value="promotions" className="space-y-6">
+            <AdminPromotions />
           </TabsContent>
         </Tabs>
       )}

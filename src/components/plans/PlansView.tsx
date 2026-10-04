@@ -7,6 +7,7 @@ import BillingToggle from './BillingToggle';
 import CurrentPlanBanner from './CurrentPlanBanner';
 import PlanCard from './PlanCard';
 import FeatureComparison from './FeatureComparison';
+import PromotionCheckout from './PromotionCheckout';
 import { R1Section, R1Note } from '@/components/r1/R1';
 
 const DEFAULT_MOBILE_PLAN: PlanId =
@@ -74,8 +75,7 @@ export default function PlansPage() {
       return;
     }
     // Paid plans
-    if (launchActive) {
-      // During launch trial, selecting paid plan is free trial — no payment
+    if (launchActive) {      // During launch trial, selecting paid plan is free trial — no payment
       setSelecting(plan);
       try {
         const res = await fetch('/api/plans/select', {
@@ -98,7 +98,10 @@ export default function PlansPage() {
         setSelecting(null);
       }
     } else {
-      // Outside launch trial, would require payment — for now just select
+      // Outside the launch trial, a paid plan is NOT self-grantable: the
+      // server rejects it with 402. Payment integration is pending, so the
+      // supported route to a paid plan today is a promotion code that covers
+      // the full price — see <PromotionCheckout /> below.
       setSelecting(plan);
       try {
         const res = await fetch('/api/plans/select', {
@@ -129,6 +132,12 @@ export default function PlansPage() {
     selecting: selecting === planId,
     onSelect: handleSelect,
   });
+
+  // Default target for the promotion-code box: the plan the student already
+  // has (if paid), otherwise the mobile selection, otherwise the recommended
+  // plan. The student can change it inside the component.
+  const checkoutPlan: PlanId =
+    currentPlan && currentPlan !== 'FREE' ? currentPlan : mobilePlan;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10 pb-10">
@@ -173,6 +182,21 @@ export default function PlansPage() {
             <BillingToggle period={period} onChange={setPeriod} />
           </div>
         </R1Section>
+
+        {/* 03b — Promotion code (server-validated; student picks the target plan) */}
+        <PromotionCheckout
+          defaultPlan={checkoutPlan}
+          billingPeriod={period}
+          disabled={isGuest}
+          onRedeemed={({ plan: activated, billingPeriod: activatedPeriod }) => {
+            setCurrentPlan(activated);
+            setUserBilling(activatedPeriod);
+            setMobilePlan(activated);
+            setMessage(
+              `${PLANS[activated].displayName} activated — the promotion code was applied and your plan was updated.`
+            );
+          }}
+        />
 
         {/* 04 — Plan grid (desktop / tablet) */}
         <div

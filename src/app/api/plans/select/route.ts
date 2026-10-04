@@ -73,6 +73,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid plan' }, { status: 400 });
     }
 
+    // -------------------------------------------------------------------------
+    // Paid plans may NOT be self-granted.
+    //
+    // This endpoint used to write any plan — including MAX / X-MAX / ULTRA MAX
+    // — with status 'active' and no payment, so a single unauthenticated POST
+    // handed out a paid subscription permanently. The launch trial that was
+    // meant to justify it expired on 2026-09-14, so the free path no longer
+    // applies.
+    //
+    // Acquiring a paid plan now has exactly two legitimate routes:
+    //   1. a settled payment  (no provider is configured on this deployment)
+    //   2. a promotion code redeemed via POST /api/promotions/redeem, which
+    //      writes the entitlement inside the same transaction as the
+    //      redemption record.
+    //
+    // Downgrading to FREE is always allowed, and the launch-trial overlay still
+    // works if its window is reopened.
+    // -------------------------------------------------------------------------
+    if (plan !== 'FREE' && !launchActive) {
+      return NextResponse.json(
+        {
+          error: 'A paid plan requires either a settled payment or a valid promotion code.',
+          code: 'payment_required',
+          plan,
+          billingPeriod,
+          // Point the client at the checkout path rather than leaving it to guess.
+          checkout: '/api/promotions/redeem',
+        },
+        { status: 402 }
+      );
+    }
+
     // Try to persist via user_subscriptions (service_role). If table doesn't exist (PGRST205), fallback to success without persistence
     // — launch trial effective access is still granted via getUserEntitlement's launch overlay.
     const service = createServiceSupabaseClient();

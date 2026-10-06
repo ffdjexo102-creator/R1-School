@@ -34,3 +34,16 @@ export function takeTopRanked(
 export function displayRank(entry: LeaderboardEntry): number {
   return entry.global_rank;
 }
+
+/**
+ * Whether a leaderboard row counts as a real rank for the "Rank #x" displays.
+ * A row only exists in the view for eligible learners, but a learner with 0
+ * earned XP has not earned a place: every 0-XP learner shares the bottom
+ * dense rank, so surfacing it as "Rank #5" next to "not yet ranked" reads as
+ * a contradiction. Ranked = has a server row AND earned XP (> 0). This is a
+ * filter on existing server data, never a second ranking calculation: ranked
+ * users keep the exact dense rank the view computed.
+ */
+export function isRankedEntry(entry: LeaderboardEntry | null | undefined): entry is LeaderboardEntry {
+  return !!entry && entry.xp_total > 0;
+}

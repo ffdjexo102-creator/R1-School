@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
 import { DOCUMENT_LIMITS } from '@/lib/courses/document';
 import { buildDialoguePrompt, validateDialogue } from '@/lib/courses/prompts';
 import { fail, guard, readString } from '../guard';
@@ -43,6 +43,17 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ document: validateDialogue(raw) });
   } catch (e) {
+    // Provider failures carry no usable detail by construction
+    // (LlmProviderError is sanitized at the source): log server-side and
+    // return the fixed client message. Own validation errors below are
+    // fixed literals and stay specific.
+    if (e instanceof LlmProviderError) {
+      console.error('[courses:dialogue] provider failure', e.message);
+      return fail(
+        'Unable to generate the dialogue. Please check your AI provider configuration and try again.',
+        502,
+      );
+    }
     return fail(e instanceof Error ? e.message : 'Dialogue generation failed.', 502);
   }
 }

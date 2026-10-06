@@ -3,7 +3,7 @@
 // never mutates the input, and displays the database dense rank (ties share).
 
 import { describe, expect, it } from 'vitest';
-import { displayRank, LEADERBOARD_TOP_N, takeTopRanked } from './leaderboard';
+import { displayRank, isRankedEntry, LEADERBOARD_TOP_N, takeTopRanked } from './leaderboard';
 import type { LeaderboardEntry } from '@/lib/supabase/social';
 
 function entry(user_id: string, xp_total: number, global_rank: number): LeaderboardEntry {
@@ -65,5 +65,29 @@ describe('displayRank', () => {
   it('uses the database dense rank, not the row index', () => {
     const tied = entry('t', 40, 2);
     expect(displayRank(tied)).toBe(2);
+  });
+});
+
+describe('isRankedEntry — who counts as ranked (0-XP QA fix)', () => {
+  it('rejects missing rows', () => {
+    expect(isRankedEntry(null)).toBe(false);
+    expect(isRankedEntry(undefined)).toBe(false);
+  });
+
+  it('rejects 0-XP rows: sharing the bottom dense rank is not earning a rank', () => {
+    expect(isRankedEntry(entry('qa-user', 0, 5))).toBe(false);
+  });
+
+  it('rejects negative XP rows', () => {
+    expect(isRankedEntry(entry('qa-user', -10, 5))).toBe(false);
+  });
+
+  it('accepts rows with earned XP without touching their dense rank', () => {
+    const one = entry('qa-user', 1, 4);
+    const top = entry('champ', 1425, 1);
+    expect(isRankedEntry(one)).toBe(true);
+    expect(isRankedEntry(top)).toBe(true);
+    expect(displayRank(one)).toBe(4);
+    expect(displayRank(top)).toBe(1);
   });
 });

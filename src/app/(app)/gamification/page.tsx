@@ -29,7 +29,7 @@ import {
   type SocialProfile,
   type ProjectStatus,
 } from '@/lib/supabase/social';
-import { displayRank, LEADERBOARD_TOP_N, takeTopRanked } from '@/lib/leaderboard';
+import { displayRank, isRankedEntry, LEADERBOARD_TOP_N, takeTopRanked } from '@/lib/leaderboard';
 import { useI18n, type TranslateFn, type MessageKey } from '@/lib/i18n/provider';
 
 /** Project status → catalogue key. `ProjectStatus` itself is never translated. */
@@ -194,8 +194,12 @@ export default function GamificationPage() {
   // the board row is a fallback for the moment before it loads.
   const boardEntry = user ? (leaderboard.find((e) => e.user_id === user.id) ?? null) : null;
   const effectiveEntry = myEntry ?? boardEntry;
-  const inTopFive = user ? leaderboard.some((e) => e.user_id === user.id) : false;
-  const myRank = effectiveEntry ? `#${effectiveEntry.global_rank}` : '—';
+  // Ranked-ness (not board membership) drives every "Rank #x" display: a
+  // 0-XP learner shares the bottom dense rank without having earned it, so
+  // they render as unranked everywhere instead of flashing a numeric rank
+  // next to "not yet ranked".
+  const rankedEntry = isRankedEntry(effectiveEntry) ? effectiveEntry : null;
+  const myRank = rankedEntry ? `#${rankedEntry.global_rank}` : '—';
   const totalLearners = learnerCount > 0 ? learnerCount : leaderboard.length;
 
   const saveGrade = async (p: TeacherProjectRow) => {
@@ -306,8 +310,8 @@ export default function GamificationPage() {
                   {t('progress.xpTotal', { xp: formatNumber(levelStats.xp) })}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {effectiveEntry
-                    ? t('progress.rankOf', { rank: formatNumber(effectiveEntry.global_rank), total: formatNumber(totalLearners) })
+                  {rankedEntry
+                    ? t('progress.rankOf', { rank: formatNumber(rankedEntry.global_rank), total: formatNumber(totalLearners) })
                     : t('progress.notRanked')}
                 </p>
                 <div className="mt-4 max-w-md">
@@ -369,10 +373,10 @@ export default function GamificationPage() {
               ]}
             />
             <R1Note className="mt-3">
-              {effectiveEntry
+              {rankedEntry
                 ? t('progress.holdXp', {
-                    xp: formatNumber(effectiveEntry.xp_total),
-                    level: formatNumber(effectiveEntry.current_level),
+                    xp: formatNumber(rankedEntry.xp_total),
+                    level: formatNumber(rankedEntry.current_level),
                   })
                 : t('progress.earnXp')}
             </R1Note>
@@ -443,7 +447,7 @@ export default function GamificationPage() {
                 })}
               </ol>
             )}
-            {!loading && !inTopFive && leaderboard.length > 0 && (
+            {!loading && !rankedEntry && leaderboard.length > 0 && (
               <R1Note className="mt-3">{t('progress.notRankedNote', { xp: formatNumber(levelStats.xp) })}</R1Note>
             )}
             </div>

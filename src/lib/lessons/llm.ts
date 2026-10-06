@@ -15,6 +15,24 @@ import type { ContentPart } from '@/lib/ai/providers/types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
+/**
+ * Provider-originated failure from the legacy Gemini path. The message is
+ * always a sanitized, user-safe sentence — upstream response bodies, keys,
+ * and provider internals are logged server-side only and never embedded
+ * here, so API routes can distinguish provider failures (sanitize for the
+ * client) from own validation errors (safe to forward).
+ */
+export class LlmProviderError extends Error {
+  readonly status?: number;
+  readonly model?: string;
+  constructor(message: string, options: { status?: number; model?: string } = {}) {
+    super(message);
+    this.name = 'LlmProviderError';
+    this.status = options.status;
+    this.model = options.model;
+  }
+}
+
 function getDefaultModel(): string {
   return getGeminiModel();
 }
@@ -302,7 +320,14 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
         console.warn(`[lessons:llm] Gemini model ${model} returned ${response.status}; trying fallback`);
         continue;
       }
-      throw new Error(`Gemini API Error (${mapped.status}): ${lastErrorText}`);
+      // Terminal provider rejection: the raw upstream body stays in the
+      // server log only. The thrown error carries the sanitized mapped
+      // message so no forwarder can leak provider internals to a client.
+      console.error(`[lessons:llm] Gemini model ${model} rejected request (status ${response.status})`, lastErrorText);
+      throw new LlmProviderError(`Gemini API Error (${mapped.status}): ${mapped.message}`, {
+        status: mapped.status,
+        model,
+      });
     } catch (err: any) {
       clearTimeout(timeout);
       if (err?.name === 'AbortError' || err?.message?.includes('abort')) {
@@ -317,7 +342,11 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       throw err;
     }
   }
-  throw new Error(`All Gemini models unavailable. Last error (${lastStatus}): ${lastErrorText}`);
+  console.error(`[lessons:llm] All Gemini models unavailable (last status ${lastStatus})`, lastErrorText);
+  throw new LlmProviderError(
+    `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
+    { status: lastStatus },
+  );
 }
 
 /** One-shot LLM call + strict JSON extraction (one internal retry on bad JSON). */

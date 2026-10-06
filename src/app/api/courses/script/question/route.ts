@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
 import {
   DISCOVERY_STEP_COUNT,
   buildDiscoveryPrompt,
@@ -59,6 +59,13 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ question: validateDiscoveryQuestion(raw, step) });
   } catch (e) {
+    if (e instanceof LlmProviderError) {
+      console.error('[courses:script-question] provider failure', e.message);
+      return fail(
+        'Unable to generate the discovery question. Please check your AI provider configuration and try again.',
+        502,
+      );
+    }
     return fail(e instanceof Error ? e.message : 'Discovery question failed.', 502);
   }
 }

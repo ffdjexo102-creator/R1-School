@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
 import { DISCOVERY_STEP_COUNT, buildScriptPrompt, validateScript } from '@/lib/courses/prompts';
 import { fail, guard, readString } from '../guard';
 
@@ -45,6 +45,13 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ document: validateScript(raw) });
   } catch (e) {
+    if (e instanceof LlmProviderError) {
+      console.error('[courses:script] provider failure', e.message);
+      return fail(
+        'Unable to generate the script. Please check your AI provider configuration and try again.',
+        502,
+      );
+    }
     return fail(e instanceof Error ? e.message : 'Script generation failed.', 502);
   }
 }

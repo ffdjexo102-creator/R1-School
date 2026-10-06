@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
 import { buildExamAnalysisPrompt, validateExam } from '@/lib/courses/prompts';
 import { fail, guard, readString } from '../guard';
 
@@ -40,6 +40,13 @@ export async function POST(req: NextRequest) {
     const document = validateExam(raw);
     return NextResponse.json({ document, analysis: document.analysis });
   } catch (e) {
+    if (e instanceof LlmProviderError) {
+      console.error('[courses:quiz] provider failure', e.message);
+      return fail(
+        'Unable to generate the exam. Please check your AI provider configuration and try again.',
+        502,
+      );
+    }
     return fail(e instanceof Error ? e.message : 'Exam generation failed.', 502);
   }
 }

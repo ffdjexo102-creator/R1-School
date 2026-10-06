@@ -12,6 +12,7 @@ import type { PresentationElement, Slide } from '@/lib/presentations/schema';
 import { slideSourceScope } from '@/lib/presentations/custom-code';
 import { ToolButton } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { cn } from '@/lib/utils';
 
 const SLIDE_W = 1280;
@@ -148,6 +149,7 @@ const SlideRow = memo(function SlideRow({
 export function SlideNavigator() {
   const { doc, selection, select, dispatch, flashSlideId } = usePresentationStore();
   const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="slide-filmstrip">
       <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
@@ -180,11 +182,18 @@ export function SlideNavigator() {
             onDuplicate={() => dispatch({ type: 'duplicate_slide', label: 'Duplicate slide', payload: { slideId: s.id } })}
             onToggleHidden={() => dispatch({ type: 'toggle_slide_hidden', label: s.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: s.id, hidden: !s.hidden } })}
             onDelete={() => {
-              if (confirm(t('studio.filmstrip.confirmDelete', { n: i + 1 }))) dispatch({ type: 'delete_slide', label: 'Delete slide', payload: { slideId: s.id } });
+              confirm({
+                title: t('studio.filmstrip.delete'),
+                message: t('studio.filmstrip.confirmDelete', { n: i + 1 }),
+                confirmLabel: t('common.delete'),
+                destructive: true,
+                onConfirm: () => dispatch({ type: 'delete_slide', label: 'Delete slide', payload: { slideId: s.id } }),
+              });
             }}
           />
         ))}
       </ol>
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </div>
   );
 }

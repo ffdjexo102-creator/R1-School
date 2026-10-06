@@ -316,12 +316,14 @@ export const en = {
   'studio.filmstrip.showShort': 'Show',
   'studio.filmstrip.delete': 'Delete slide',
   'studio.filmstrip.confirmDelete': 'Delete slide {n}?',
+  'studio.version.deleteConfirm': 'Delete checkpoint v{version}? This cannot be undone.',
 
   'studio.empty.noSlide': 'No slide selected.',
 
   'studio.section.slide': 'Slide',
   'studio.section.story': 'Story',
   'studio.section.theme': 'Theme',
+  'studio.theme.applyConfirm': 'Apply "{name}"? Elements you styled explicitly are preserved.',
   'studio.section.document': 'Document',
   'studio.section.elements': '{count} elements',
   'studio.section.state': 'State',
@@ -360,6 +362,8 @@ export const en = {
   'studio.share.regenerateConfirm': 'Create a new link? The old link stops working.',
   'studio.share.regenerateHint': 'Use after sharing somewhere you no longer trust.',
   'studio.share.retry': 'Retry',
+  'studio.import.title': 'Import presentation',
+  'studio.import.confirm': 'Replace the current deck with "{title}"? You can undo this.',
   'studio.comments.title': 'Comments',
   'studio.comments.empty': 'No comments yet.',
   'studio.comments.name': 'Name',
@@ -672,6 +676,8 @@ export const en = {
   'community.restore': 'Restore',
   'community.deletePost': 'Delete post',
   'community.deletePostConfirm': 'Permanently delete this post?',
+  'community.deleteComment': 'Delete comment',
+  'community.deleteCommentConfirm': 'Delete this comment? Replies under it are removed as well.',
   'community.like': 'Like',
   'community.removeLikeAction': 'Remove like',
   'community.report': 'Report',
@@ -1052,6 +1058,16 @@ export const en = {
   'quickAi.send': 'Send message',
   'quickNote.open': 'Open Quick Note',
   'quickNote.close': 'Close Quick Note',
+
+  // ── Admin AI providers ─────────────────────────────────────────────────
+  'admin.providers.deleteTitle': 'Delete provider',
+  'admin.providers.deleteConfirm': 'Delete provider "{name}" ({provider} / {model})? This cannot be undone.',
+
+  // ── Work Mode ──────────────────────────────────────────────────────────
+  'work.deleteProjectTitle': 'Delete project',
+  'work.deleteProjectConfirm': 'Delete this project and all its files and TODOs?',
+  'work.discardTitle': 'Discard changes',
+  'work.discardConfirm': 'Discard unsaved changes?',
 } as const;
 
 export type Messages = { [K in keyof typeof en]: string };

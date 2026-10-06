@@ -303,12 +303,14 @@ export const fr: Messages = {
   'studio.filmstrip.showShort': 'Afficher',
   'studio.filmstrip.delete': 'Supprimer la diapositive',
   'studio.filmstrip.confirmDelete': 'Supprimer la diapositive {n} ?',
+  'studio.version.deleteConfirm': 'Supprimer le point de contrôle v{version} ? Cela ne peut pas être annulé.',
 
   'studio.empty.noSlide': 'Aucune diapositive sélectionnée.',
 
   'studio.section.slide': 'Diapositive',
   'studio.section.story': 'Récit',
   'studio.section.theme': 'Thème',
+  'studio.theme.applyConfirm': 'Appliquer « {name} » ? Les éléments que vous avez stylés explicitement sont préservés.',
   'studio.section.document': 'Document',
   'studio.section.elements': '{count} éléments',
   'studio.section.state': 'État',
@@ -347,6 +349,8 @@ export const fr: Messages = {
   'studio.share.regenerateConfirm': 'Créer un nouveau lien ? L’ancien cessera de fonctionner.',
   'studio.share.regenerateHint': 'À utiliser après un partage dans un endroit douteux.',
   'studio.share.retry': 'Réessayer',
+  'studio.import.title': 'Importer une présentation',
+  'studio.import.confirm': 'Remplacer le deck actuel par « {title} » ? Vous pouvez annuler cette action.',
   'studio.comments.title': 'Commentaires',
   'studio.comments.empty': 'Aucun commentaire pour le moment.',
   'studio.comments.name': 'Nom',
@@ -652,6 +656,8 @@ export const fr: Messages = {
   'community.restore': 'Restaurer',
   'community.deletePost': 'Supprimer la publication',
   'community.deletePostConfirm': 'Supprimer définitivement cette publication ?',
+  'community.deleteComment': 'Supprimer le commentaire',
+  'community.deleteCommentConfirm': 'Supprimer ce commentaire ? Ses réponses seront également supprimées.',
   'community.like': 'J’aime',
   'community.removeLikeAction': 'Retirer le j’aime',
   'community.report': 'Signaler',
@@ -1033,4 +1039,14 @@ export const fr: Messages = {
   'quickAi.send': 'Envoyer le message',
   'quickNote.open': 'Ouvrir la note rapide',
   'quickNote.close': 'Fermer la note rapide',
+
+  // ── Admin AI providers ─────────────────────────────────────────────────
+  'admin.providers.deleteTitle': 'Supprimer le fournisseur',
+  'admin.providers.deleteConfirm': 'Supprimer le fournisseur « {name} » ({provider} / {model}) ? Cela ne peut pas être annulé.',
+
+  // ── Work Mode ──────────────────────────────────────────────────────────
+  'work.deleteProjectTitle': 'Supprimer le projet',
+  'work.deleteProjectConfirm': 'Supprimer ce projet et tous ses fichiers et tâches ?',
+  'work.discardTitle': 'Abandonner les modifications',
+  'work.discardConfirm': 'Abandonner les modifications non enregistrées ?',
 };

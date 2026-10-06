@@ -97,7 +97,7 @@ describe('slide filmstrip', () => {
     expect(after[0].getAttribute('data-active')).toBe('false');
   });
 
-  it('stays in sync when slides are created, reordered and deleted', () => {
+  it('stays in sync when slides are created, reordered and deleted', async () => {
     // The store clones its document, so keep our own id references for
     // expectations and read the live order from the probe.
     const [idA, idB] = doc.slides.map((s) => s.id);
@@ -115,8 +115,10 @@ describe('slide filmstrip', () => {
     fireEvent.click(within(list()[0] as HTMLElement).getByRole('button', { name: 'Move slide down' }));
     expect(order()).toEqual([third, idA, idB]);
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    // Deletion is confirmed in the R1 dialog, not window.confirm.
     fireEvent.click(within(list()[2] as HTMLElement).getByRole('button', { name: 'Delete slide' }));
+    const confirmBtn = await screen.findByRole('button', { name: 'Delete' });
+    fireEvent.click(confirmBtn);
     expect(list()).toHaveLength(2);
     expect(order()).toEqual([third, idA]);
   });

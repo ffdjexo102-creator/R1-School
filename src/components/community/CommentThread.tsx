@@ -22,6 +22,8 @@ import {
   type ThreadedComment,
 } from '@/lib/community/types';
 import { formatRelative } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
 interface CommentThreadProps {
   postId: string;
@@ -46,6 +48,7 @@ export default function CommentThread({
   error,
   onReload,
 }: CommentThreadProps) {
+  const { t, locale } = useI18n();
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
@@ -54,6 +57,7 @@ export default function CommentThread({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [reportTarget, setReportTarget] = useState<FlatComment | null>(null);
+  const { open, dialogProps, confirm, close } = useConfirm();
 
   const tree = buildCommentTree(comments);
   const staff = isTeacherRole(viewerRoles);
@@ -87,18 +91,25 @@ export default function CommentThread({
     }
   };
 
-  const remove = async (id: string) => {
+  const remove = (id: string) => {
     // Confirmation keeps moderation destructive actions deliberate.
-    if (!window.confirm('Delete this comment? Replies under it are removed as well.')) return;
-    setBusy(true);
-    try {
-      await deleteComment(id);
-      onReload();
-    } catch {
-      setActionError('Could not delete the comment.');
-    } finally {
-      setBusy(false);
-    }
+    confirm({
+      title: t('community.deleteComment'),
+      message: t('community.deleteCommentConfirm'),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: async () => {
+        setBusy(true);
+        try {
+          await deleteComment(id);
+          onReload();
+        } catch {
+          setActionError('Could not delete the comment.');
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
   };
 
   const react = async (comment: ThreadedComment) => {
@@ -225,7 +236,7 @@ export default function CommentThread({
               </span>
             )}
             <span className="text-[10px] text-slate-400 ml-auto">
-              {formatRelative(c.created_at)}
+              {formatRelative(c.created_at, locale, t)}
               {c.updated_at && !editingId && <span className="ml-1">(edited)</span>}
             </span>
           </header>
@@ -341,6 +352,7 @@ export default function CommentThread({
           onClose={() => setReportTarget(null)}
         />
       )}
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </section>
   );
 }

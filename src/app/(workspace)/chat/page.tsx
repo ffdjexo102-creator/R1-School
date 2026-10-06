@@ -539,15 +539,21 @@ function VoiceMessagePlayer({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  // Whether the source currently loaded came from the optimistic blob preview,
+  // which the sender revokes after it is committed. Once it is revoked the
+  // audio element errors forever unless we fall back to the persisted URL.
+  const usingPreviewRef = useRef(false);
 
   // When a local preview URL exists (message just sent, upload still in
   // flight) the bubble renders instantly instead of waiting on the signed URL.
   useEffect(() => {
     if (previewMediaUrl) {
+      usingPreviewRef.current = true;
       setStatus('ready');
       setSrc(previewMediaUrl);
       return;
     }
+    usingPreviewRef.current = false;
     let cancelled = false;
     setStatus('loading');
     getChatAudioUrl(mediaUrl)
@@ -593,6 +599,24 @@ function VoiceMessagePlayer({
     };
     const onError = () => {
       console.error('[chat:audio] playback error', el.error);
+      // A revoked/dead blob preview previously left this player stuck on the
+      // broken object URL (the retry loop always preferred it). Fall back to
+      // the persisted audio URL once instead of failing for the session.
+      if (usingPreviewRef.current && mediaUrl) {
+        usingPreviewRef.current = false;
+        setStatus('loading');
+        setPlaying(false);
+        getChatAudioUrl(mediaUrl)
+          .then((u) => {
+            urlRef.current = u.startsWith('blob:') ? u : null;
+            setSrc(u);
+          })
+          .catch((err) => {
+            console.error('[chat:audio] signed url fallback failed', err);
+            setStatus('error');
+          });
+        return;
+      }
       setStatus('error');
       setPlaying(false);
     };
@@ -621,7 +645,9 @@ function VoiceMessagePlayer({
       if (activeVoiceEl === el) activeVoiceEl = null;
       audioRef.current = null;
     };
-  }, [src]);
+    // `mediaUrl` is read by onError's signed-URL fallback; `usingPreviewRef`
+    // is a ref so it does not need to retrigger this effect.
+  }, [src, mediaUrl]);
 
   const togglePlay = () => {
     const el = audioRef.current;
@@ -634,7 +660,13 @@ function VoiceMessagePlayer({
       activeVoiceEl.pause();
     }
     activeVoiceEl = el;
-    void el.play();
+    // play() returns a promise that can reject (autoplay/media error); an
+    // unhandled rejection used to leave the bubble stuck on the spinner.
+    el.play().catch((err) => {
+      console.error('[chat:audio] play failed', err);
+      setPlaying(false);
+      if (activeVoiceEl === el) activeVoiceEl = null;
+    });
   };
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {

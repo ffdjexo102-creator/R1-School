@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { R1Empty, R1Meter } from '@/components/r1/R1';
 import { R1Field, R1Textarea } from '@/components/r1/R1Forms';
+import { LabLTRBoundary } from '@/components/labs/LabLTRBoundary';
 import { cn } from '@/lib/utils';
 
 type PanelTab = 'overview' | 'lab' | 'notes' | 'ai';
@@ -200,7 +201,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   const showBridgeNotice = !isExternal && bridgeStatus === 'unsupported';
 
   return (
-    <div className="flex min-h-0 flex-col">
+    <LabLTRBoundary className="flex min-h-0 flex-col">
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex min-w-0 items-center gap-3">
@@ -605,6 +606,6 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
           </Button>
         )}
       </div>
-    </div>
+    </LabLTRBoundary>
   );
 }

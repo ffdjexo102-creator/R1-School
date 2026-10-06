@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { R1Section, R1Empty, R1Loading, R1Error, R1Index } from '@/components/r1/R1';
 import { R1Field, R1Checkbox, R1Switch } from '@/components/r1/R1Forms';
+import { useI18n } from '@/lib/i18n/provider';
 import { Loader2, Plus, Pencil, Trash2 } from 'lucide-react';
 import { PROVIDERS, type ProviderId } from '@/lib/ai/provider-config';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
 type MaskedProvider = {
   id: string;
@@ -34,6 +36,8 @@ function maskForDisplay(p: MaskedProvider): string {
 }
 
 export default function AdminAIProviders() {
+  const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   const [providers, setProviders] = useState<MaskedProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -156,19 +160,26 @@ export default function AdminAIProviders() {
     }
   };
 
-  const handleDelete = async (p: MaskedProvider) => {
-    if (!confirm(`Delete provider "${p.name}" (${p.provider} / ${p.model_id})? This cannot be undone.`)) return;
-    setError('');
-    try {
-      const res = await fetch(`/api/admin/ai-providers/${p.id}`, { method: 'DELETE' });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Failed to delete');
-      setSuccess('Provider deleted.');
-      await load();
-      setTimeout(() => setSuccess(''), 3000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed.');
-    }
+  const handleDelete = (p: MaskedProvider) => {
+    confirm({
+      title: t('admin.providers.deleteTitle'),
+      message: t('admin.providers.deleteConfirm', { name: p.name, provider: p.provider, model: p.model_id }),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: async () => {
+        setError('');
+        try {
+          const res = await fetch(`/api/admin/ai-providers/${p.id}`, { method: 'DELETE' });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(j.error || 'Failed to delete');
+          setSuccess('Provider deleted.');
+          await load();
+          setTimeout(() => setSuccess(''), 3000);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Delete failed.');
+        }
+      },
+    });
   };
 
   if (loading) {
@@ -349,6 +360,7 @@ export default function AdminAIProviders() {
           </div>
         </div>
       )}
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </R1Section>
   );
 }

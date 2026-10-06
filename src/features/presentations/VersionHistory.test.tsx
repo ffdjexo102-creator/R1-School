@@ -71,7 +71,6 @@ describe('VersionHistory panel', () => {
 
   it('renames and deletes checkpoints (M9)', async () => {
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Final outline');
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPanel();
     await waitFor(() => screen.getByRole('button', { name: /Rename checkpoint/ }));
     fireEvent.click(screen.getByRole('button', { name: /Rename checkpoint 2/ }));
@@ -79,10 +78,12 @@ describe('VersionHistory panel', () => {
     expect(calls.some((c) => c.includes('Final outline'))).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Delete checkpoint 2/ }));
+    // Deletion is now confirmed in-app, never through window.confirm.
+    const confirmBtn = await screen.findByRole('button', { name: 'Delete' });
+    fireEvent.click(confirmBtn);
     await waitFor(() => expect(calls.some((c) => c.startsWith('DELETE'))).toBe(true));
     expect(screen.getByTestId('probe').dataset.title).toBe('Live deck');
     promptSpy.mockRestore();
-    confirmSpy.mockRestore();
   });
 
   it('surfaces server errors without changing the document', async () => {

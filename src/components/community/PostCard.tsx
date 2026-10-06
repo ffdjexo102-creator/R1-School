@@ -32,12 +32,15 @@ import { cn } from '@/lib/utils';
 import type { AcademicPostRow } from '@/lib/community/api';
 import {
   POST_TYPE_LABELS,
+  POST_TYPE_LABEL_KEYS,
   canModerate,
   canPin,
   isTeacherRole,
   type PostType,
 } from '@/lib/community/types';
 import { formatRelative, formatAcademicDate } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
 const TYPE_ICON: Record<PostType, React.ComponentType<{ className?: string }>> = {
   discussion: Newspaper,
@@ -53,11 +56,12 @@ const TYPE_ICON: Record<PostType, React.ComponentType<{ className?: string }>> =
 export { default as CommunityImage } from './CommunityImage';
 
 function TypeOverline({ post }: { post: AcademicPostRow }) {
+  const { t } = useI18n();
   const Icon = TYPE_ICON[post.post_type];
   return (
     <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
       <Icon className="h-3 w-3" aria-hidden />
-      {POST_TYPE_LABELS[post.post_type]}
+      {t(POST_TYPE_LABEL_KEYS[post.post_type])}
     </p>
   );
 }
@@ -74,9 +78,11 @@ interface PostCardProps {
  * publication-style treatment and link to their full reading view.
  */
 export default function PostCard({ post, viewerId, viewerRoles, onChanged }: PostCardProps) {
+  const { t, locale, formatNumber } = useI18n();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
+  const { open, dialogProps, confirm, close } = useConfirm();
   const [liked, setLiked] = useState(post.liked_by_me);
   const [likes, setLikes] = useState(post.likes_count);
   const [helpful, setHelpful] = useState(post.helpful_by_me);
@@ -91,6 +97,11 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
   );
   const staff = canModerate(viewerRoles);
 
+  /** Localized name of this post's type, for aria-labels and pin/unpin copy. */
+  const typeLabel = t(POST_TYPE_LABEL_KEYS[post.post_type]);
+  const relTime = formatRelative(post.created_at, locale, t);
+  const longDate = formatAcademicDate(post.created_at, locale);
+
   const runAction = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     setError('');
@@ -98,7 +109,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
       await fn();
       onChanged?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed.');
+      setError(e instanceof Error ? e.message : t('community.actionFailed'));
     } finally {
       setBusy('');
     }
@@ -120,7 +131,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
       togglePostReaction(post.id, kind).catch(() => {
         setLiked(liked);
         setLikes(likes);
-        setError('Could not save your reaction.');
+        setError(t('community.reactionFailed'));
       }),
     );
   };
@@ -131,7 +142,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
     import('@/lib/community/api').then(({ toggleSavedPost }) =>
       toggleSavedPost(viewerId, post.id).catch(() => {
         setSaved(saved);
-        setError('Could not update saved items.');
+        setError(t('community.savedFailed'));
       }),
     );
   };
@@ -153,7 +164,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               {detailLink(
                 <>
                   <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Scientific Paper
+                    {t('community.scientificPaper')}
                   </span>
                   <h3 className="font-serif text-lg md:text-xl font-semibold leading-snug text-slate-900 dark:text-slate-100 hover:underline decoration-slate-300 underline-offset-4">
                     {post.title}
@@ -166,14 +177,19 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label="Delete paper"
-                    title="Delete paper"
+                    aria-label={t('community.deletePaper')}
+                    title={t('community.deletePaper')}
                     disabled={busy === 'delete'}
                     onClick={() => {
-                      if (!window.confirm('Permanently delete this paper?')) return;
-                      runAction('delete', async () => {
-                        const { deleteAcademicPost } = await import('@/lib/community/api');
-                        await deleteAcademicPost(post.id);
+                      confirm({
+                        title: t(POST_TYPE_LABEL_KEYS[post.post_type]),
+                        message: t('community.deletePaperConfirm'),
+                        confirmLabel: t('common.delete'),
+                        destructive: true,
+                        onConfirm: () => runAction('delete', async () => {
+                          const { deleteAcademicPost } = await import('@/lib/community/api');
+                          await deleteAcademicPost(post.id);
+                        }),
                       });
                     }}
                     className="h-8 w-8 text-slate-400 hover:text-red-500"
@@ -202,8 +218,8 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
             {post.abstract && (
               detailLink(
-                <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-3 border-l-2 border-slate-200 dark:border-slate-700 pl-3">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Abstract. </span>
+                <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-3 border-s-2 border-slate-200 dark:border-s-slate-700 ps-3">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{t('community.abstract')}</span>
                   {post.abstract}
                 </p>,
                 'block mt-1',
@@ -212,7 +228,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
             {(post.keywords?.length ?? 0) > 0 && (
               <p className="text-[11px] pt-0.5">
-                <span className="italic text-slate-500 dark:text-slate-400">Keywords: </span>
+                <span className="italic text-slate-500 dark:text-slate-400">{t('community.keywords')}</span>
                 <span className="text-slate-600 dark:text-slate-300">
                   {post.keywords!.slice(0, 6).join('; ')}
                   {post.keywords!.length > 6 && '; …'}
@@ -227,25 +243,25 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 type="button"
                 onClick={() => react('like')}
                 aria-pressed={liked}
-                aria-label={liked ? 'Remove like' : 'Like this paper'}
+                aria-label={liked ? t('community.removeLike') : t('community.likePaper')}
                 className={cn(
                   '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
                   liked ? 'text-red-600' : 'text-slate-500 hover:text-red-600',
                 )}
               >
-                <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {likes}
+                <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {formatNumber(likes)}
               </button>
               <button
                 type="button"
                 onClick={() => react('helpful')}
                 aria-pressed={helpful}
-                aria-label={helpful ? 'Remove helpful mark' : 'Mark as helpful'}
+                aria-label={helpful ? t('community.removeHelpful') : t('community.markHelpful')}
                 className={cn(
                   '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
                   helpful ? 'text-emerald-600' : 'text-slate-500 hover:text-emerald-600',
                 )}
               >
-                <GraduationCap className="h-3.5 w-3.5" /> Helpful · {helpfuls}
+                <GraduationCap className="h-3.5 w-3.5" /> {t('community.helpful', { count: formatNumber(helpfuls) })}
               </button>
               {detailLink(
                 <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
@@ -254,12 +270,12 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               )}
             </div>
             <div className="flex items-center gap-2 text-[10px] text-slate-400">
-              <time dateTime={post.created_at}>Published {formatAcademicDate(post.created_at)}</time>
+              <time dateTime={post.created_at}>{t('community.published', { date: longDate })}</time>
               {!isOwner && (
                 <button
                   type="button"
                   onClick={() => setReporting(true)}
-                  aria-label="Report this paper"
+                  aria-label={t('community.reportPaper')}
                   className="p-1 rounded hover:text-amber-600"
                 >
                   <Flag className="h-3.5 w-3.5" />
@@ -269,7 +285,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 type="button"
                 onClick={toggleSave}
                 aria-pressed={saved}
-                aria-label={saved ? 'Remove from saved' : 'Save paper'}
+                aria-label={saved ? t('community.removeFromSaved') : t('community.savePaper')}
                 className={cn('rounded p-1', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200')}
               >
                 {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
@@ -297,7 +313,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
           <div className="flex items-start gap-3 min-w-0">
             <UserAvatar
               src={post.author_avatar || undefined}
-              name={post.author_name || 'Student'}
+              name={post.author_name || t('community.student')}
               size="md"
               className="rounded-full border border-slate-200 dark:border-slate-700 shrink-0"
             />
@@ -308,14 +324,14 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 </p>
                 {isStaffAuthor && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <GraduationCap className="h-2.5 w-2.5" /> Faculty
+                    <GraduationCap className="h-2.5 w-2.5" /> {t('community.faculty')}
                   </span>
                 )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-slate-400">
                 <TypeOverline post={post} />
                 <span aria-hidden>·</span>
-                <time dateTime={post.created_at}>{formatRelative(post.created_at)}</time>
+                <time dateTime={post.created_at}>{relTime}</time>
               </div>
             </div>
           </div>
@@ -324,8 +340,12 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label={post.is_pinned ? `Unpin ${POST_TYPE_LABELS[post.post_type].toLowerCase()}` : `Pin ${POST_TYPE_LABELS[post.post_type].toLowerCase()}`}
-                title={post.is_pinned ? 'Unpin' : 'Pin highlight'}
+                aria-label={
+                  post.is_pinned
+                    ? t('community.unpinType', { type: typeLabel.toLowerCase() })
+                    : t('community.pinType', { type: typeLabel.toLowerCase() })
+                }
+                title={post.is_pinned ? t('community.unpin') : t('community.pin')}
                 disabled={busy === 'pin'}
                 onClick={() =>
                   runAction('pin', async () => {
@@ -348,8 +368,8 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label={post.is_hidden ? 'Restore content' : 'Hide content'}
-                title={post.is_hidden ? 'Restore' : 'Hide (moderation)'}
+                aria-label={post.is_hidden ? t('community.restoreContent') : t('community.hideContent')}
+                title={post.is_hidden ? t('community.restore') : t('community.hideModeration')}
                 disabled={busy === 'hide'}
                 onClick={() =>
                   runAction('hide', async () => {
@@ -372,14 +392,19 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="Delete post"
-                title="Delete post"
+                aria-label={t('community.deletePost')}
+                title={t('community.deletePost')}
                 disabled={busy === 'delete'}
                 onClick={() => {
-                  if (!window.confirm('Permanently delete this post?')) return;
-                  runAction('delete', async () => {
-                    const { deleteAcademicPost } = await import('@/lib/community/api');
-                    await deleteAcademicPost(post.id);
+                  confirm({
+                    title: t(POST_TYPE_LABEL_KEYS[post.post_type]),
+                    message: t('community.deletePostConfirm'),
+                    confirmLabel: t('common.delete'),
+                    destructive: true,
+                    onConfirm: () => runAction('delete', async () => {
+                      const { deleteAcademicPost } = await import('@/lib/community/api');
+                      await deleteAcademicPost(post.id);
+                    }),
                   });
                 }}
                 className="h-8 w-8 text-slate-400 hover:text-red-500"
@@ -408,7 +433,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
         {(post.media_urls?.length ?? 0) > 0 && (
           <div className={cn('grid gap-2', (post.media_urls!.length ?? 0) > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1')}>
             {post.media_urls!.map((img, i) => (
-              <CommunityImage key={i} src={img} alt={`Attachment ${i + 1} by ${post.author_name}`} />
+              <CommunityImage key={i} src={img} alt={t('community.attachment', { n: formatNumber(i + 1), name: post.author_name || t('community.student') })} />
             ))}
           </div>
         )}
@@ -426,30 +451,32 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               type="button"
               onClick={() => react('like')}
               aria-pressed={liked}
-              aria-label={liked ? 'Remove like' : 'Like'}
+              aria-label={liked ? t('community.removeLikeAction') : t('community.like')}
               className={cn(
                 '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
                 liked ? 'text-red-600' : 'text-slate-500 hover:text-red-600',
               )}
             >
-              <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {likes}
+              <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {formatNumber(likes)}
             </button>
             <button
               type="button"
               onClick={() => react('helpful')}
               aria-pressed={helpful}
-              aria-label={helpful ? 'Remove helpful mark' : 'Mark as helpful'}
+              aria-label={helpful ? t('community.removeHelpful') : t('community.markHelpful')}
               className={cn(
                 '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
                 helpful ? 'text-emerald-600' : 'text-slate-500 hover:text-emerald-600',
               )}
             >
-              <GraduationCap className="h-3.5 w-3.5" /> Helpful · {helpfuls}
+              <GraduationCap className="h-3.5 w-3.5" /> {t('community.helpful', { count: formatNumber(helpfuls) })}
             </button>
             {detailLink(
               <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
-                <MessageCircle className="h-3.5 w-3.5" /> {post.comments_count}{' '}
-                {post.comments_count === 1 ? 'comment' : 'comments'}
+                <MessageCircle className="h-3.5 w-3.5" />{' '}
+                {post.comments_count === 1
+                  ? t('community.comment', { count: formatNumber(post.comments_count) })
+                  : t('community.comments', { count: formatNumber(post.comments_count) })}
               </span>,
             )}
           </div>
@@ -458,8 +485,8 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="Report"
-                title="Report"
+                aria-label={t('community.report')}
+                title={t('community.report')}
                 onClick={() => setReporting(true)}
                 className="h-8 w-8 text-slate-400 hover:text-amber-600"
               >
@@ -474,7 +501,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               className={cn('h-8 gap-1.5 text-[11px] font-semibold', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500')}
             >
               {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
-              {saved ? 'Saved' : 'Save'}
+              {saved ? t('community.savedAction') : t('community.save')}
             </Button>
           </div>
         </footer>
@@ -487,6 +514,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
       {reporting && (
         <ReportDialog targetType="post" targetId={post.id} reporterId={viewerId} onClose={() => setReporting(false)} />
       )}
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </Card>
   );
 }

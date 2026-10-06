@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { TreeNode } from '@/features/work/types';
 import {
@@ -57,6 +59,8 @@ interface Props {
 }
 
 export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
+  const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']));
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [content, setContent] = useState('');
@@ -86,22 +90,40 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
     setExpanded(new Set(['']));
   }, [projectId]);
 
-  const openFile = useCallback(
-    async (path: string) => {
-      if (dirty && openPath && !window.confirm('Discard unsaved changes?')) return;
-      setLoading(true);
-      setError(null);
-      const res = await readWorkFile(projectId, path);
-      setLoading(false);
-      if (res.error) {
-        setError(res.error.message);
+  const confirmDiscard = useCallback(
+    (next: () => void) => {
+      if (dirty && openPath) {
+        confirm({
+          title: t('work.discardTitle'),
+          message: t('work.discardConfirm'),
+          confirmLabel: t('common.delete'),
+          destructive: true,
+          onConfirm: next,
+        });
         return;
       }
-      setOpenPath(path);
-      setContent(res.content ?? '');
-      setDirty(false);
+      next();
     },
-    [projectId, dirty, openPath]
+    [dirty, openPath, confirm, t],
+  );
+
+  const openFile = useCallback(
+    async (path: string) => {
+      confirmDiscard(async () => {
+        setLoading(true);
+        setError(null);
+        const res = await readWorkFile(projectId, path);
+        setLoading(false);
+        if (res.error) {
+          setError(res.error.message);
+          return;
+        }
+        setOpenPath(path);
+        setContent(res.content ?? '');
+        setDirty(false);
+      });
+    },
+    [projectId, confirmDiscard],
   );
 
   const saveFile = useCallback(async () => {
@@ -362,12 +384,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                setOpenPath(null);
-                setContent('');
-                setDirty(false);
-              }}
+              onClick={() => confirmDiscard(() => { setOpenPath(null); setContent(''); setDirty(false); })}
               aria-label="Close file"
               className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
@@ -392,6 +409,8 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
           )}
         </div>
       )}
+
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </div>
   );
 }

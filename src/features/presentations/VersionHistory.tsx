@@ -11,10 +11,14 @@ import { deleteVersion, listVersions, renameVersion, restoreVersion } from '@/li
 import type { VersionRow } from '@/lib/presentations/client';
 import { useStudio } from './Studio';
 import { PRESENTATION_SCHEMA_VERSION } from '@/lib/presentations/schema';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
+import { useI18n } from '@/lib/i18n/provider';
 
 export function VersionHistory() {
   const { presentationId, formatVersion } = useStudio();
   const { commitExternal, undo, canUndo } = usePresentationStore();
+  const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   const [versions, setVersions] = useState<VersionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -67,19 +71,26 @@ export function VersionHistory() {
     }
   }, [presentationId, refresh]);
 
-  const remove = useCallback(async (v: VersionRow) => {
-    if (!window.confirm(`Delete checkpoint v${v.version}? This cannot be undone.`)) return;
-    setBusy(v.id);
-    setError(null);
-    try {
-      await deleteVersion(presentationId, v.id);
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not delete version.');
-    } finally {
-      setBusy(null);
-    }
-  }, [presentationId, refresh]);
+  const remove = useCallback((v: VersionRow) => {
+    confirm({
+      title: t('studio.filmstrip.delete'),
+      message: t('studio.version.deleteConfirm', { version: v.version }),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: async () => {
+        setBusy(v.id);
+        setError(null);
+        try {
+          await deleteVersion(presentationId, v.id);
+          await refresh();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Could not delete version.');
+        } finally {
+          setBusy(null);
+        }
+      },
+    });
+  }, [presentationId, refresh, confirm, t]);
 
   return (
     <div className="space-y-2 p-3 text-xs" aria-label="Version history">
@@ -147,6 +158,7 @@ export function VersionHistory() {
           {error}
         </p>
       )}
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </div>
   );
 }

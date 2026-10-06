@@ -34,6 +34,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { useAuth } from '@/context/AuthContext';
@@ -94,6 +96,8 @@ function formatUsage(u: AgentUsage): string {
 
 export function WorkMode({ onExit }: Props) {
   const { user } = useAuth();
+  const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   // ── Projects ──────────────────────────────────────────────────────────
   const [projects, setProjects] = useState<WorkProject[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -297,16 +301,24 @@ export function WorkMode({ onExit }: Props) {
     setShowNewProject(false);
   }, [newProjectName]);
 
-  const handleDeleteProject = useCallback(async () => {
-    if (!activeProjectId || !window.confirm('Delete this project and all its files and TODOs?')) return;
-    const res = await deleteWorkProject(activeProjectId);
-    if (res.error) {
-      setProjectError(res.error.message);
-      return;
-    }
-    setProjects((prev) => prev.filter((p) => p.id !== activeProjectId));
-    setActiveProjectId(null);
-  }, [activeProjectId]);
+  const handleDeleteProject = useCallback(() => {
+    if (!activeProjectId) return;
+    confirm({
+      title: t('work.deleteProjectTitle'),
+      message: t('work.deleteProjectConfirm'),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: async () => {
+        const res = await deleteWorkProject(activeProjectId);
+        if (res.error) {
+          setProjectError(res.error.message);
+          return;
+        }
+        setProjects((prev) => prev.filter((p) => p.id !== activeProjectId));
+        setActiveProjectId(null);
+      },
+    });
+  }, [activeProjectId, confirm, t]);
 
   const handleToggleVisibility = useCallback(async () => {
     if (!activeProject || activeProject.role === 'viewer') return;
@@ -940,6 +952,8 @@ export function WorkMode({ onExit }: Props) {
       <p className="shrink-0 border-t border-slate-200/60 py-1 text-center text-[10px] text-slate-400 md:py-1.5 dark:border-slate-800 dark:text-slate-500">
         Powered by OpenCode
       </p>
+
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </div>
   );
 }

@@ -29,6 +29,7 @@ import { CodeSourceEditor } from './SourceEditor';
 import { AlignmentGrid, AlignIcon } from './align-grid';
 import { ToolPanelContent, useToolPanel, kindLabel } from './tool-panels';
 import { useI18n } from '@/lib/i18n/provider';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { cn } from '@/lib/utils';
 
 const FONT_OPTIONS = [
@@ -496,6 +497,7 @@ function InspectorPanels() {
   const { doc, selection, dispatch, readOnly } = usePresentationStore();
   const studio = useStudio();
   const { t } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   const replaceInput = useRef<HTMLInputElement>(null);
   const slide = doc.slides.find((s) => s.id === selection.slideId) ?? null;
   const els = (slide?.elements ?? []).filter((e) => selection.elementIds.includes(e.id));
@@ -606,9 +608,13 @@ function InspectorPanels() {
                 type="button"
                 title={`Apply ${theme.name} (explicit overrides preserved)`}
                 onClick={() => {
-                  if (confirm(`Apply "${theme.name}"? Elements you styled explicitly are preserved.`)) {
-                    dispatch({ type: 'apply_theme', label: `Apply theme ${theme.name}`, payload: { theme: theme.name } });
-                  }
+                  confirm({
+                    title: t('studio.section.theme'),
+                    message: t('studio.theme.applyConfirm', { name: theme.name }),
+                    confirmLabel: t('common.save'),
+                    destructive: false,
+                    onConfirm: () => dispatch({ type: 'apply_theme', label: `Apply theme ${theme.name}`, payload: { theme: theme.name } }),
+                  });
                 }}
                 className={cn(
                   'rounded-[6px] border p-1.5 text-start text-[11px] transition-colors',
@@ -1193,6 +1199,7 @@ function InspectorPanels() {
           />
         )}
       </Section>
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </>
   );
 }

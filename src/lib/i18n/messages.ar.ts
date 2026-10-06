@@ -310,12 +310,14 @@ export const ar: Messages = {
   'studio.filmstrip.showShort': 'إظهار',
   'studio.filmstrip.delete': 'حذف الشريحة',
   'studio.filmstrip.confirmDelete': 'حذف الشريحة {n}؟',
+  'studio.version.deleteConfirm': 'حذف نقطة الحفظ v{version}؟ لا يمكن التراجع عن ذلك.',
 
   'studio.empty.noSlide': 'لم تُحدَّد أي شريحة.',
 
   'studio.section.slide': 'الشريحة',
   'studio.section.story': 'السرد',
   'studio.section.theme': 'القالب',
+  'studio.theme.applyConfirm': 'تطبيق «{name}»؟ تبقى العناصر التي نسّقتها يدويًا محفوظة.',
   'studio.section.document': 'المستند',
   'studio.section.elements': '{count} عنصر',
   'studio.section.state': 'الحالة',
@@ -354,6 +356,8 @@ export const ar: Messages = {
   'studio.share.regenerateConfirm': 'إنشاء رابط جديد؟ سيتوقف الرابط القديم عن العمل.',
   'studio.share.regenerateHint': 'يُستخدم بعد المشاركة في مكان لم تعد تثق به.',
   'studio.share.retry': 'إعادة المحاولة',
+  'studio.import.title': 'استيراد العرض التقديمي',
+  'studio.import.confirm': 'استبدال المجموعة الحالية بـ "{title}"؟ يمكنك التراجع عن هذا.',
   'studio.comments.title': 'التعليقات',
   'studio.comments.empty': 'لا توجد تعليقات بعد.',
   'studio.comments.name': 'الاسم',
@@ -659,6 +663,8 @@ export const ar: Messages = {
   'community.restore': 'استعادة',
   'community.deletePost': 'حذف المنشور',
   'community.deletePostConfirm': 'حذف هذا المنشور نهائيًا؟',
+  'community.deleteComment': 'حذف التعليق',
+  'community.deleteCommentConfirm': 'حذف هذا التعليق؟ سيتم حذف الردود التابعة له أيضًا.',
   'community.like': 'إعجاب',
   'community.removeLikeAction': 'إزالة الإعجاب',
   'community.report': 'إبلاغ',
@@ -1040,4 +1046,14 @@ export const ar: Messages = {
   'quickAi.send': 'إرسال الرسالة',
   'quickNote.open': 'فتح المذكرة السريعة',
   'quickNote.close': 'إغلاق المذكرة السريعة',
+
+  // ── Admin AI providers ─────────────────────────────────────────────────
+  'admin.providers.deleteTitle': 'حذف المزوّد',
+  'admin.providers.deleteConfirm': 'حذف المزوّد "{name}" ({provider} / {model})؟ لا يمكن التراجع عن ذلك.',
+
+  // ── Work Mode ──────────────────────────────────────────────────────────
+  'work.deleteProjectTitle': 'حذف المشروع',
+  'work.deleteProjectConfirm': 'حذف هذا المشروع وجميع ملفاته ومهامه؟',
+  'work.discardTitle': 'تجاهل التغييرات',
+  'work.discardConfirm': 'تجاهل التغييرات غير المحفوظة؟',
 };

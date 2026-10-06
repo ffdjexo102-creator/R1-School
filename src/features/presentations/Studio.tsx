@@ -39,6 +39,7 @@ import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload }
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import type { SharedRole } from '@/lib/presentations/client';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
+import { prepareImageForUpload } from './image-upload';
 
 export interface StudioContextValue {
   presentationId: string;
@@ -326,8 +327,13 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     };
     if (!f.type.startsWith('image/')) return fail(`“${f.name || 'That file'}” is not an image.`);
     if (f.size > 6 * 1024 * 1024) return fail('Image is larger than 6 MB.');
+    // Import perf: camera-roll photos arrive at 4–12 MB but a slide never
+    // renders past 1280px. Downscale off the critical path before the upload so
+    // read/encode/network/storage all scale with the pixels actually shown. The
+    // original is returned untouched when no gain is possible.
+    const payload = await prepareImageForUpload(f);
     const fd = new FormData();
-    fd.append('file', f);
+    fd.append('file', payload);
     // Link-shared editors upload through the token-validated endpoint.
     const uploadUrl = shared
       ? `/api/shared/${encodeURIComponent(shared.token)}/images`
@@ -735,6 +741,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           </div>
         )}
         {presenting && <PresentationMode onExit={() => setPresenting(false)} />}
+        <ConfirmDialog {...confirmProps} open={confirmOpen} onCancel={closeConfirm} />
       </div>
     </StudioContext.Provider>
     </ToolPanelContext.Provider>

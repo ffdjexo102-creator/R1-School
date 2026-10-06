@@ -390,17 +390,14 @@ export async function POST(req: NextRequest) {
       lastErrorText = errorText.slice(0, 500);
       const mapped = geminiErrorToR1Error(geminiRes.status, errorText);
 
-      // Transient errors → try next model. Permanent errors (400,401,403,404) do not fallback
-      // across another invalid model — would burn quota and hide the real cause.
-      if ([500, 502, 503, 429].includes(geminiRes.status)) {
-        console.warn(`Model ${candidateModel} transient ${geminiRes.status}. Trying next fallback...`);
+      // Transient errors → try next model. Permanent errors (400,401,403) are
+      // terminal for the whole chain. A 404 means invalid_model, which the
+      // provider errors layer classifies as fallback-eligible — like llm.ts,
+      // it must degrade to the next candidate instead of hard-failing the
+      // request, so a selected/retired model id can no longer brick a turn.
+      if ([500, 502, 503, 504, 429, 404].includes(geminiRes.status)) {
+        console.warn(`Model ${candidateModel} returned ${geminiRes.status}. Trying next fallback...`);
         continue;
-      }
-      if (geminiRes.status === 404) {
-        console.warn(`Model ${candidateModel} not found (404) — not retrying fallback with same invalid family.`);
-        // Do not fallback from one missing model to another missing model blindly; surface the error.
-        // Only fallback if the missing model is not the fallback itself and we have another distinct family.
-        // For now, treat 404 as terminal for that request — the centralized defaults are now valid (1.5/2.0).
       }
 
       // Auth / validation / safety — terminal

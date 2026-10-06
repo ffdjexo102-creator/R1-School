@@ -23,6 +23,7 @@ import {
 import { canComment } from '@/lib/presentations/sharing';
 import { EmptyHint, SelectField, Segmented, TextField, ToolButton } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
 /** Small role chip for the Studio header in shared mode. */
 export function SharedRoleBadge({ role }: { role: SharedRole }) {
@@ -48,6 +49,7 @@ export function SharePanel({ presentationId }: { presentationId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { open, dialogProps, confirm, close } = useConfirm();
 
   const refresh = useCallback(async () => {
     try {
@@ -154,7 +156,13 @@ export function SharePanel({ presentationId }: { presentationId: string }) {
               size="xs"
               disabled={busy}
               onClick={() => {
-                if (confirm(t('studio.share.regenerateConfirm'))) void update({ visibility: 'link', regenerate: true });
+                confirm({
+                  title: t('studio.share.regenerate'),
+                  message: t('studio.share.regenerateConfirm'),
+                  confirmLabel: t('studio.share.regenerate'),
+                  destructive: false,
+                  onConfirm: () => void update({ visibility: 'link', regenerate: true }),
+                });
               }}
             />
             <EmptyHint>{t('studio.share.regenerateHint')}</EmptyHint>
@@ -162,6 +170,7 @@ export function SharePanel({ presentationId }: { presentationId: string }) {
         </>
       )}
       {error && <p className="text-[11px] text-red-600" role="alert">{error}</p>}
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </div>
   );
 }

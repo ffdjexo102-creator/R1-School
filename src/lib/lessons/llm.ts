@@ -71,9 +71,16 @@ function repairTruncatedJson(candidate: string, start: number): string | null {
   return out;
 }
 
-function extractJson(raw: string): unknown {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : raw;
+export function extractJson(raw: string): unknown {
+  // Only strip a markdown fence when the WHOLE trimmed response is one fenced
+  // block. The old `/```(?:json)?\s*([\s\S]*?)```/i` matched the first pair
+  // of triple-backticks anywhere — including ones INSIDE JSON string values
+  // (e.g. a lesson about markdown that says "use ```json") — and captured a
+  // fragment that is neither valid JSON nor balanced, producing the spurious
+  // "No JSON found in LLM response" / "Unbalanced JSON in LLM response".
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(\w*)\s*\r?\n?([\s\S]*?)\s*```$/);
+  const candidate = fenced ? fenced[2] : raw;
   const start = candidate.search(/[\[{]/);
   if (start === -1) throw new Error('No JSON found in LLM response');
   let depth = 0;

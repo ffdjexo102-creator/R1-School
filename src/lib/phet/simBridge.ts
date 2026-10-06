@@ -55,8 +55,16 @@ export class SimBridge {
   refresh(): BridgeStatus {
     const phet = this.frame.contentWindow?.phet;
     const sim = phet?.joist?.sim;
+    // A not-yet-initialised iframe window is transient ("still booting"), never
+    // a definitive "unavailable" — the iframe only gains `window.phet` once its
+    // inline bootstrap script runs, which is why the naive `!phet →
+    // 'unavailable'` used to fire a false "Simulation unavailable" overlay and
+    // disable the R1 transport buttons on every load.
+    if (!phet) {
+      this.status = 'loading';
+      return this.status;
+    }
     this.status = sim && sim.activeProperty && sim.stepSimulation ? 'ready' : 'loading';
-    if (!phet) this.status = 'unavailable';
     return this.status;
   }
 
@@ -101,7 +109,7 @@ export class SimBridge {
 export function waitForSimBridge(
   frame: HTMLIFrameElement,
   onStatus: (status: BridgeStatus) => void,
-  timeoutMs = 8000,
+  timeoutMs = 20000,
   intervalMs = 250,
 ): () => void {
   const bridge = new SimBridge(frame);

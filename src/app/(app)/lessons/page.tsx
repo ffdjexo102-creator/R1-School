@@ -25,6 +25,7 @@ import type { R1Me } from '@/lib/r1/types';
 import { fetchR1Me } from '@/lib/r1/me-client';
 import { getSpecialization } from '@/lib/r1/education';
 import { R1Index, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
+import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { useI18n, type MessageKey, type TranslateFn } from '@/lib/i18n/provider';
 
 const SUBJECT_OPTIONS = [
@@ -86,19 +87,27 @@ function lessonState(lesson: AiLesson, t: TranslateFn): { label: string; ready: 
 function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: number; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const { t, formatNumber } = useI18n();
+  const { open, dialogProps, confirm, close } = useConfirm();
   const state = lessonState(lesson, t);
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm(t('lessons.deleteConfirm', { title: lesson.title }))) return;
-    setDeleting(true);
-    try {
-      await deleteLesson(lesson.id);
-      onDeleted();
-    } catch {
-      setDeleting(false);
-    }
+    confirm({
+      title: t('nav.lessons'),
+      message: t('lessons.deleteConfirm', { title: lesson.title }),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: async () => {
+        setDeleting(true);
+        try {
+          await deleteLesson(lesson.id);
+          onDeleted();
+        } catch {
+          setDeleting(false);
+        }
+      },
+    });
   };
 
   return (
@@ -142,6 +151,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
           <ArrowUpRight className="h-4 w-4" />
         </Link>
       </div>
+      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
     </li>
   );
 }

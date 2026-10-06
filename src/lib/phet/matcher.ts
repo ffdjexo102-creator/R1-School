@@ -31,9 +31,9 @@ const SKILL_SIM_MAP: Record<string, string[]> = {
   'phy-ohm-law': ['ohms-law', 'circuit-construction-kit-dc', 'resistance-in-a-wire'],
   'phy-conservation-energy': ['energy-skate-park', 'energy-skate-park-basics'],
   'phy-wave-properties': ['waves-intro', 'wave-interference', 'wave-on-a-string'],
-  'phy-forces-basics': ['forces-and-motion-basics', 'forces-1d'],
-  'phy-newton-laws': ['forces-and-motion-basics', 'forces-1d'],
-  'phy-speed-velocity': ['projectile-motion', 'moving-man'],
+  'phy-forces-basics': ['forces-and-motion-basics'],
+  'phy-newton-laws': ['forces-and-motion-basics'],
+  'phy-speed-velocity': ['projectile-motion'],
   'phy-circuits-basics': ['circuit-construction-kit-dc', 'circuit-construction-kit-dc-virtual-lab'],
   'phy-kinetic-potential': ['energy-skate-park-basics'],
   'phy-sound-light': ['sound', 'bending-light'],
@@ -42,8 +42,6 @@ const SKILL_SIM_MAP: Record<string, string[]> = {
   'che-mixtures-solutions': ['molarity', 'concentration', 'beers-law-lab'],
   'che-atomic-structure': ['build-an-atom', 'build-a-nucleus'],
   'math-ratios-proportions': ['proportion-playground', 'unit-rates', 'ratio-and-proportion'],
-  'math-arithmetic-basics': ['arithmetic', 'build-a-fraction'],
-  'math-fractions-decimals': ['build-a-fraction', 'fractions-intro'],
 };
 
 function haystack(sim: SimulationDefinition): string {

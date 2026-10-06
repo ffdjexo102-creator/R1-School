@@ -14,59 +14,29 @@ import {
 } from './registry';
 
 const builtSimsDir = join(process.cwd(), 'public', 'phet', 'sims');
-const r1SimsDir = join(process.cwd(), 'public', 'r1sims');
 
 describe('simulation registry', () => {
-  it('exposes every built simulation with a matching build artifact (or valid external integration)', () => {
+  it('exposes every built simulation with a matching build artifact', () => {
     const phetBuilt = readdirSync(builtSimsDir).sort();
-    const registeredPhetLocal = SIMULATIONS.filter((s) => s.origin !== 'r1' && s.launchUrl?.startsWith('/phet/sims/'))
-      .map((s) => s.id)
-      .sort();
-    // All local PhET sims must have a built artifact; external (cheerpj/cdn) are valid without local copy
-    for (const id of registeredPhetLocal) {
+    const registeredIds = SIMULATIONS.map((s) => s.id).sort();
+    // Every registered simulation is a local PhET build and must have a built artifact
+    for (const id of registeredIds) {
       expect(phetBuilt).toContain(id);
     }
-    // R1 originals are optional legacy; if present, they must be correctly registered if used
-    try {
-      const r1Built = readdirSync(r1SimsDir).sort();
-      const registeredR1 = SIMULATIONS.filter((s) => s.origin === 'r1')
-        .map((s) => s.id)
-        .sort();
-      if (registeredR1.length > 0) {
-        expect(registeredR1).toEqual(r1Built);
-      }
-    } catch {
-      // r1sims dir may not exist – acceptable
-    }
     for (const sim of SIMULATIONS) {
-      if (sim.launchUrl?.startsWith('https://')) {
-        // External integration is valid if it points to PhET
-        expect(sim.launchUrl).toMatch(/^https:\/\/phet\.colorado\.edu\//);
-        continue;
-      }
-      const dir = sim.origin === 'r1' ? r1SimsDir : builtSimsDir;
-      try {
-        expect(readdirSync(join(dir, sim.id))).toContain(sim.file);
-      } catch {
-        if (sim.origin !== 'r1') throw new Error(`Missing PhET build for ${sim.id} — expected ${sim.file} in ${dir}/${sim.id}`);
-      }
+      expect(sim.launchUrl).toBe(`/phet/sims/${sim.id}/${sim.file}`);
+      expect(readdirSync(join(builtSimsDir, sim.id))).toContain(sim.file);
     }
   });
 
-  it('has 100% verified PhET simulations with correct metadata (167/167)', () => {
-    expect(SIMULATIONS.length).toBe(167);
+  it('has 100% verified PhET simulations with correct metadata (109/109)', () => {
+    expect(SIMULATIONS.length).toBe(109);
     for (const sim of SIMULATIONS) {
-      if (sim.origin !== 'r1') {
-        expect(sim.verified).toBe(true);
-        expect(sim.isAvailable).toBe(true);
-        expect(sim.isInteractive).toBe(true);
-        expect(sim.phetUrl).toMatch(/^https:\/\/phet\.colorado\.edu\/en\/simulations\//);
-        // Launch can be local or official cdn/cheerpj — both valid
-        expect(sim.launchUrl).toMatch(/^(?:\/phet\/sims\/|https:\/\/phet\.colorado\.edu\/)/);
-        if (sim.launchUrl?.startsWith('/phet/sims/')) {
-          expect(sim.launchUrl).toBe(`/phet/sims/${sim.id}/${sim.file}`);
-        }
-      }
+      expect(sim.verified).toBe(true);
+      expect(sim.isAvailable).toBe(true);
+      expect(sim.isInteractive).toBe(true);
+      expect(sim.phetUrl).toMatch(/^https:\/\/phet\.colorado\.edu\/en\/simulations\//);
+      expect(sim.launchUrl).toBe(`/phet/sims/${sim.id}/${sim.file}`);
     }
   });
 

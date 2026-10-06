@@ -9,24 +9,22 @@ afterEach(() => {
 });
 
 describe('Simulation Library page renders the full catalog', () => {
-  it('renders the library header and 167 stats', async () => {
+  it('renders the library header and 109 stats', async () => {
     render(<PhysicsLabPage />);
     await waitFor(() => {
       expect(screen.getByText('Simulation Library')).toBeTruthy();
-      expect(document.body.textContent).toContain('167');
+      expect(document.body.textContent).toContain('109');
       expect(document.body.textContent).toContain('verified');
-      expect(document.body.textContent).toMatch(/167.*(SIMULATIONS|Interactive|builds)/i);
+      expect(document.body.textContent).toMatch(/109.*(SIMULATIONS|Interactive|builds)/i);
     });
   });
 
-  it('renders the 5 discipline filters', async () => {
+  it('renders the 3 discipline filters', async () => {
     render(<PhysicsLabPage />);
     await waitFor(() => {
       const text = document.body.textContent || '';
       expect(text).toContain('Physics');
       expect(text).toContain('Chemistry');
-      expect(text).toContain('Biology');
-      expect(text).toContain('Earth & Space');
       expect(text).toContain('Mathematics');
     });
   });
@@ -35,7 +33,7 @@ describe('Simulation Library page renders the full catalog', () => {
     render(<PhysicsLabPage />);
     await waitFor(() => {
       const text = document.body.textContent || '';
-      expect(text).toMatch(/Area Builder|Acid-Base Solutions|Open Lab/);
+      expect(text).toMatch(/Acid-Base Solutions/);
     });
   });
 
@@ -51,8 +49,8 @@ describe('Simulation Library page renders the full catalog', () => {
   it('supports search filtering', async () => {
     render(<PhysicsLabPage />);
     await waitFor(() => {
-      // First page alphabetically contains Area Builder / Acid-Base Solutions (167 total, paginated 24)
-      expect(document.body.textContent).toMatch(/Area Builder|Acid-Base Solutions/);
+      // First page alphabetically contains Acid-Base Solutions (109 total, paginated 24)
+      expect(document.body.textContent).toMatch(/Acid-Base Solutions/);
     });
     const input = document.querySelector('input[placeholder*="Search"], input[type="text"]') as HTMLInputElement | null;
     expect(input).toBeTruthy();

@@ -150,8 +150,8 @@ export function SimulationLibraryPage() {
       <R1Masthead
         kicker="R1 University · Laboratory catalog · PhET"
         title="Simulation Library"
-        lede="167 interactive builds — Physics, Chemistry, Biology, Earth & Space, Mathematics. Every simulation is the official PhET HTML5, augmented by six R1 investigations, progress tracking, and tutor context."
-        meta={`${SIMULATIONS.length} simulations · ${verifiedCount} verified · 5 disciplines · ${totalActivities} activities`}
+        lede="109 interactive builds — Physics, Chemistry, Mathematics. Every simulation is the official PhET HTML5, augmented by six R1 investigations, progress tracking, and tutor context."
+        meta={`${SIMULATIONS.length} simulations · ${verifiedCount} verified · ${DISCIPLINE_GROUPS.length} disciplines · ${totalActivities} activities`}
       />
       <R1Section label="Browse simulations">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">

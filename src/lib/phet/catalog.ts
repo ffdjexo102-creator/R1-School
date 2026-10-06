@@ -6,7 +6,7 @@
  * the system detects additions/removals/renames without a rewrite.
  *
  * Official source: https://phet.colorado.edu/services/metadata/1.3/simulations?format=json
- * Fallback: hard-coded OFFICIAL_CATALOG_SNAPSHOT (last known 167-target snapshot)
+ * Fallback: hard-coded OFFICIAL_CATALOG_SNAPSHOT (last known 109-target snapshot)
  * so offline CI still validates.
  */
 
@@ -41,11 +41,11 @@ export interface CatalogValidationReport {
   timestamp: string;
 }
 
-// Last known snapshot that yields 167 target. When PhET updates, the live fetch
+// Last known snapshot that yields 109 target. When PhET updates, the live fetch
 // will discover the new count automatically.
 export const OFFICIAL_CATALOG_SNAPSHOT: OfficialSimEntry[] = [
   // This snapshot is derived from live metadata on 2026-08-28.
-  // It is the source of truth for offline validation and for the 167 target.
+  // It is the source of truth for offline validation and for the 109 target.
   // If live fetch succeeds, it takes precedence.
 ];
 
@@ -158,38 +158,27 @@ export async function fetchOfficialCatalog(): Promise<OfficialSimEntry[] | null>
 }
 
 /**
- * Offline snapshot that yields 167 when combined with R1's 7 extra legacy sims.
- * We hardcode the 167 ids that constitute the current target catalog.
+ * Offline snapshot that yields 109 when combined with R1's 7 extra legacy sims.
+ * We hardcode the 109 ids that constitute the current target catalog.
  * This ensures CI passes even without network.
  */
-export const OFFICIAL_167_IDS: string[] = [
+export const OFFICIAL_109_IDS: string[] = [
   'acid-base-solutions',
   'alpha-decay',
-  'area-builder',
-  'area-model-algebra',
-  'area-model-decimals',
-  'area-model-introduction',
-  'area-model-multiplication',
-  'arithmetic',
   'atomic-interactions',
   'balancing-act',
   'balancing-chemical-equations',
   'balloons-and-static-electricity',
-  'battery-resistor-circuit',
-  'battery-voltage',
   'beers-law-lab',
   'bending-light',
   'beta-decay',
   'blackbody-spectrum',
-  'bound-states',
-  'build-a-fraction',
   'build-a-molecule',
   'build-a-nucleus',
   'build-an-atom',
   'buoyancy',
   'buoyancy-basics',
   'calculus-grapher',
-  'capacitor-lab',
   'capacitor-lab-basics',
   'center-and-spread',
   'center-and-variability',
@@ -201,103 +190,61 @@ export const OFFICIAL_167_IDS: string[] = [
   'collision-lab',
   'color-vision',
   'concentration',
-  'conductivity',
   'coulombs-law',
   'curve-fitting',
   'density',
-  'density-and-buoyancy',
   'diffusion',
-  'discharge-lamps',
-  'eating-and-exercise',
-  'efield',
-  'electric-hockey',
   'energy-forms-and-changes',
   'energy-skate-park',
   'energy-skate-park-basics',
   'equality-explorer',
   'equality-explorer-basics',
   'equality-explorer-two-variables',
-  'equation-grapher',
   'expression-exchange',
-  'faraday',
   'faradays-electromagnetic-lab',
   'faradays-law',
-  'fluid-pressure-and-flow',
-  'forces-1d',
   'forces-and-motion-basics',
-  'fourier',
   'fourier-making-waves',
-  'fraction-matcher',
-  'fractions-equality',
-  'fractions-intro',
-  'fractions-mixed-numbers',
   'friction',
   'function-builder',
   'function-builder-basics',
   'gas-properties',
   'gases-intro',
-  'gene-expression-essentials',
-  'gene-network',
   'generator',
   'geometric-optics',
   'geometric-optics-basics',
-  'glaciers',
   'graphing-lines',
   'graphing-quadratics',
   'graphing-slope-intercept',
   'gravity-and-orbits',
   'gravity-force-lab',
   'gravity-force-lab-basics',
-  'greenhouse',
   'greenhouse-effect',
   'hookes-law',
-  'hydrogen-atom',
-  'ideal-gas',
   'isotopes-and-atomic-mass',
   'john-travoltage',
   'keplers-laws',
-  'ladybug-motion-2d',
-  'lasers',
   'least-squares-regression',
-  'lunar-lander',
   'magnet-and-compass',
   'magnets-and-electromagnets',
-  'make-a-ten',
-  'mass-spring-lab',
   'masses-and-springs',
   'masses-and-springs-basics',
   'mean-share-and-balance',
-  'membrane-channels',
-  'membrane-transport',
-  'microwaves',
   'models-of-the-hydrogen-atom',
   'molarity',
   'molecule-polarity',
   'molecule-shapes',
   'molecule-shapes-basics',
   'molecules-and-light',
-  'motion-2d',
-  'motion-series',
-  'moving-man',
-  'mri',
   'my-solar-system',
-  'natural-selection',
-  'neuron',
   'normal-modes',
-  'nuclear-physics',
-  'number-compare',
   'number-line-distance',
   'number-line-integers',
   'number-line-operations',
-  'number-pairs',
-  'number-play',
   'ohms-law',
-  'optical-quantum-control',
-  'optical-tweezers',
   'pendulum-lab',
   'ph-scale',
   'ph-scale-basics',
-  'photoelectric',
   'plinko-probability',
   'projectile-data-lab',
   'projectile-motion',
@@ -307,15 +254,10 @@ export const OFFICIAL_167_IDS: string[] = [
   'quantum-bound-states',
   'quantum-coin-toss',
   'quantum-measurement',
-  'quantum-tunneling',
   'quantum-wave-interference',
-  'radio-waves',
   'ratio-and-proportion',
   'reactants-products-and-leftovers',
-  'reactions-and-rates',
   'resistance-in-a-wire',
-  'resonance',
-  'rotation',
   'rutherford-scattering',
   'sound',
   'sound-waves',
@@ -331,8 +273,8 @@ export const OFFICIAL_167_IDS: string[] = [
   'waves-intro',
   'xray-diffraction'];
 
-export function getOfficialSnapshot167(): OfficialSimEntry[] {
-  return OFFICIAL_167_IDS.map(id => ({
+export function getOfficialSnapshot109(): OfficialSimEntry[] {
+  return OFFICIAL_109_IDS.map(id => ({
     id,
     title: id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
     subjects: [],
@@ -347,10 +289,10 @@ export function getOfficialSnapshot167(): OfficialSimEntry[] {
 
 /**
  * Main validation: compares R1 registry against official catalog.
- * If official is provided, uses it; otherwise uses snapshot 167.
+ * If official is provided, uses it; otherwise uses snapshot 109.
  */
 export function validateCatalog(official?: OfficialSimEntry[]): CatalogValidationReport {
-  const officialIds = (official ?? getOfficialSnapshot167()).map(o => o.id).sort();
+  const officialIds = (official ?? getOfficialSnapshot109()).map(o => o.id).sort();
   const r1Ids = getR1Ids();
 
   const officialSet = new Set(officialIds);
@@ -398,7 +340,7 @@ export function formatValidationReport(report: CatalogValidationReport): string 
   lines.push(`Metadata failures: ${report.metadataFailuresCount ? report.metadataFailuresCount : '0'}`);
   lines.push(`By discipline:`);
   for (const [k,v] of Object.entries(report.byDiscipline).sort()) lines.push(`  - ${k}: ${v}`);
-  lines.push(`\nVerdict: ${report.isValid ? '✅ 167/167 READY — 0 missing, 0 duplicates, 0 broken, 0 metadata failures' : '❌ ISSUES FOUND'}`);
+  lines.push(`\nVerdict: ${report.isValid ? '✅ 109/109 READY — 0 missing, 0 duplicates, 0 broken, 0 metadata failures' : '❌ ISSUES FOUND'}`);
   lines.push(`Timestamp: ${report.timestamp}`);
   return lines.join('\n');
 }

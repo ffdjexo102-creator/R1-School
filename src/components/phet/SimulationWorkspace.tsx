@@ -84,16 +84,9 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
     setCompletion(getCompletionPercent(sim.id));
   }, [sim.id]);
 
-  const isExternal = sim.launchUrl?.startsWith('https://') ?? false;
-
   const connectBridge = useCallback(() => {
     const frame = iframeRef.current;
     if (!frame) return;
-    // External (cheerpj/cdn) sims are cross-origin — no bridge, but still interactive via direct iframe interaction
-    if (isExternal) {
-      setBridgeStatus('unsupported');
-      return;
-    }
     stopWaitRef.current?.();
     stopWaitRef.current = waitForSimBridge(frame, (status) => {
       setBridgeStatus(status);
@@ -102,7 +95,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
         setIsPlaying(bridgeRef.current.isPlaying);
       }
     });
-  }, [isExternal]);
+  }, []);
 
   useEffect(() => {
     connectBridge();
@@ -196,9 +189,9 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   const simSrc = sim.launchUrl ?? (sim.origin === 'r1' ? `/r1sims/${sim.id}/${sim.file}` : `/phet/sims/${sim.id}/${sim.file}`);
   // Bridge is optional — PhET sim remains interactive via direct iframe even when R1's Play/Pause/Reset handle is not reachable.
   // Only hard-block when phet global is definitively missing in first 5s; timeout (unsupported) still leaves iframe usable.
-  const bridgeUnavailable = !isExternal && bridgeStatus === 'unavailable';
-  const controlsDisabled = isExternal || bridgeStatus !== 'ready';
-  const showBridgeNotice = !isExternal && bridgeStatus === 'unsupported';
+  const bridgeUnavailable = bridgeStatus === 'unavailable';
+  const controlsDisabled = bridgeStatus !== 'ready';
+  const showBridgeNotice = bridgeStatus === 'unsupported';
 
   return (
     <LabLTRBoundary className="flex min-h-0 flex-col">
@@ -243,7 +236,6 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
           <Button variant="outline" size="sm" onClick={resetSim} disabled={controlsDisabled}>
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </Button>
-          {isExternal && <span className="hidden sm:inline text-xs text-slate-400">External · use sim controls</span>}
           <Button variant="outline" size="icon" onClick={toggleFullscreen}>
             {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </Button>
@@ -263,7 +255,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
             <div className="relative aspect-[834/504] w-full max-h-full">
               <iframe ref={iframeRef} src={simSrc} title={sim.title} onLoad={connectBridge} className="h-full w-full" allow="fullscreen" loading="eager" />
             </div>
-            {!isExternal && bridgeStatus === 'loading' && (
+            {bridgeStatus === 'loading' && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/80 text-slate-100">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-600 border-t-white" />
                 <p className="text-sm font-medium">Starting simulation…</p>

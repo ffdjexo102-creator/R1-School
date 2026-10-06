@@ -208,6 +208,32 @@ CREATE TABLE IF NOT EXISTS public.promotion_user_usage (
 -- user-facing message:
 --   not_found | inactive | not_started | expired | plan_not_eligible
 --   | invalid_discount | already_redeemed | exhausted | payment_required
+--
+-- Composite twin of promotion_assess()'s RETURNS TABLE row. PostgreSQL
+-- resolves `X%ROWTYPE` against a relation or a composite type only — never a
+-- function — so the wrapper functions below type their `v` variable against
+-- this type and populate it with `SELECT * INTO v FROM promotion_assess(...)`.
+-- Column order is identical to the RETURNS TABLE declaration, so the rows line
+-- up positionally; promotion_assess() itself keeps its exact signature and
+-- return shape, so every caller (routes and PostgREST) is unaffected.
+DROP TYPE IF EXISTS public.promotion_assessment CASCADE;
+CREATE TYPE public.promotion_assessment AS (
+    ok                       BOOLEAN,
+    reason                   TEXT,
+    promotion_id             UUID,
+    promotion_name           TEXT,
+    discount_type            TEXT,
+    discount_value           NUMERIC,
+    original_amount_cents    INTEGER,
+    discount_amount_cents    INTEGER,
+    final_amount_cents       INTEGER,
+    requires_payment         BOOLEAN,
+    redemption_count         INTEGER,
+    max_redemptions          INTEGER,
+    user_redemption_count    INTEGER,
+    per_user_limit           INTEGER
+);
+
 CREATE OR REPLACE FUNCTION public.promotion_assess(
     p_code                   TEXT,
     p_plan                   TEXT,
@@ -394,10 +420,13 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-    v public.promotion_assess%ROWTYPE := public.promotion_assess(
+    v public.promotion_assessment;
+BEGIN
+    SELECT * INTO v
+    FROM public.promotion_assess(
         p_code, p_plan, p_billing_period, p_original_amount_cents, p_user_id, p_now
     );
-BEGIN
+
     RETURN jsonb_build_object(
         'ok', v.ok,
         'reason', v.reason,
@@ -455,7 +484,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-    v               public.promotion_assess%ROWTYPE;
+    v               public.promotion_assessment;
     v_user_count    INTEGER;
     v_global_count  INTEGER;
     v_redemption_id UUID;
@@ -481,7 +510,8 @@ BEGIN
     END IF;
 
     -- ---- Steps 1-8: reuse the exact validation the preview used. ----
-    v := public.promotion_assess(
+    SELECT * INTO v
+    FROM public.promotion_assess(
         p_code, p_plan, p_billing_period, p_original_amount_cents, p_user_id, p_now
     );
 

@@ -398,11 +398,22 @@ export interface CreateModelInput {
   label?: string;
   contextWindow?: number | null;
   isDefault?: boolean;
+  sortOrder?: number;
+}
+
+function validateModelId(raw: unknown): string {
+  const value = asString(raw).trim();
+  if (!value || value.length > 200) throw invalid('Model ID must be 1-200 characters.');
+  return value;
+}
+
+function validateSortOrder(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.trunc(value));
 }
 
 export async function createModel(input: CreateModelInput): Promise<AiModel> {
-  const modelId = asString(input.modelId).trim();
-  if (!modelId || modelId.length > 200) throw invalid('Model ID must be 1-200 characters.');
+  const modelId = validateModelId(input.modelId);
   const providerId = asString(input.providerId).trim();
   if (!providerId) throw invalid('Provider is required.');
 
@@ -421,7 +432,7 @@ export async function createModel(input: CreateModelInput): Promise<AiModel> {
       label: asString(input.label).slice(0, 80),
       context_window: typeof input.contextWindow === 'number' ? input.contextWindow : null,
       is_default: input.isDefault === true,
-      sort_order: config.models.length,
+      sort_order: validateSortOrder(input.sortOrder, config.models.length),
     })
     .select('id, connection_id, provider_id, model_id, label, context_window, enabled, is_default, sort_order, created_at')
     .single();
@@ -435,12 +446,19 @@ export async function createModel(input: CreateModelInput): Promise<AiModel> {
 
 export async function updateModel(
   modelRowId: string,
-  patch: { label?: string; enabled?: boolean; isDefault?: boolean; sortOrder?: number },
+  patch: {
+    label?: string;
+    enabled?: boolean;
+    isDefault?: boolean;
+    sortOrder?: number;
+    modelId?: string;
+  },
 ): Promise<AiModel | null> {
   const update: Record<string, unknown> = {};
   if (patch.label !== undefined) update.label = asString(patch.label).slice(0, 80);
   if (patch.enabled !== undefined) update.enabled = patch.enabled === true;
-  if (patch.sortOrder !== undefined) update.sort_order = patch.sortOrder;
+  if (patch.sortOrder !== undefined) update.sort_order = validateSortOrder(patch.sortOrder, 0);
+  if (patch.modelId !== undefined) update.model_id = validateModelId(patch.modelId);
   if (patch.isDefault === true) {
     const client0 = createServerSupabaseClient();
     await client0
@@ -459,7 +477,11 @@ export async function updateModel(
     .eq('id', modelRowId)
     .select('id, connection_id, provider_id, model_id, label, context_window, enabled, is_default, sort_order, created_at')
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    if (error.code === '23505') throw invalid('This model is already saved for this provider.');
+    return null;
+  }
+  if (!data) return null;
   return normalizeModel(data);
 }
 

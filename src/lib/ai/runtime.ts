@@ -143,7 +143,16 @@ function connectionCandidate(
 }
 
 function hasUserConfiguration(config: MyAiConfig): boolean {
-  return config.connections.length > 0 || config.models.length > 0 || config.combos.length > 0;
+  // A saved active selection IS configuration: the settings UI writes it
+  // before any model row exists (the Gemini onboarding key has no connection
+  // row), and the runtime must lead with what the user chose.
+  return (
+    config.connections.length > 0 ||
+    config.models.length > 0 ||
+    config.combos.length > 0 ||
+    Boolean(config.preferences?.default_model_id) ||
+    Boolean(config.preferences?.active_combo_id)
+  );
 }
 
 export interface BuildCandidatesResult {
@@ -168,6 +177,11 @@ export async function buildCandidates(options: {
   const keys = options.keys ?? (await loadConnectionKeys());
   const candidates: ComboCandidate[] = [];
 
+  // Resolved once, before branch selection: the user's selection may itself be
+  // a Gemini model that only the legacy path can call (Gemini keys live in the
+  // onboarding store, not in a connection row).
+  const legacyKey = await resolveAiKey();
+
   // Models that must run on the legacy Gemini path (override + gemini items)
   const legacyModels: string[] = [];
   if (options.modelOverride) legacyModels.push(options.modelOverride);
@@ -190,8 +204,9 @@ export async function buildCandidates(options: {
     }
   } else if (config.preferences?.default_model_id) {
     const model = config.preferences.default_model_id;
+    const selectedConnectionId = config.preferences?.default_connection_id;
     const conn = config.connections.find(
-      (row) => row.id === config.preferences?.default_connection_id && row.enabled,
+      (row) => row.id === selectedConnectionId && row.enabled,
     );
     if (conn) {
       const candidate = connectionCandidate(conn, model, keys.get(conn.id) ?? '');
@@ -204,8 +219,40 @@ export async function buildCandidates(options: {
       if (byProvider) {
         const candidate = connectionCandidate(byProvider, model, keys.get(byProvider.id) ?? '');
         if (candidate) candidates.push(candidate);
-      } else if (modelRow?.provider_id === 'gemini' || !modelRow) {
-        legacyModels.push(model);
+      } else if (!modelRow || modelRow.provider_id === 'gemini') {
+        // Selection has no connection row behind it (the Gemini onboarding key):
+        // run it first so the user's choice is what the runtime leads with.
+        const legacyCandidate = legacyGeminiCandidate(model, legacyKey ?? '');
+        if (legacyCandidate) candidates.push(legacyCandidate);
+        else legacyModels.push(model);
+      }
+    }
+
+    // Bounded fallback across every other configured provider/model. Three
+    // extra candidates keep the overall plan at ≤4 user models, so the legacy
+    // Gemini safety net always keeps at least one slot in the plan.
+    const seenSelection = new Set(
+      candidates.map((candidate) => `${candidate.connectionId}|${candidate.modelId}`),
+    );
+    let extra = 0;
+    for (const row of config.models) {
+      if (extra >= 3) break;
+      if (!row.enabled) continue;
+      if (row.provider_id === 'gemini' && !row.connection_id) {
+        if (row.model_id !== model) legacyModels.push(row.model_id);
+        continue;
+      }
+      const rowConnection = row.connection_id
+        ? config.connections.find((c) => c.id === row.connection_id && c.enabled)
+        : config.connections.find((c) => c.enabled && c.provider_id === row.provider_id);
+      if (!rowConnection) continue;
+      const key = `${rowConnection.id}|${row.model_id}`;
+      if (seenSelection.has(key)) continue;
+      seenSelection.add(key);
+      const candidate = connectionCandidate(rowConnection, row.model_id, keys.get(rowConnection.id) ?? '');
+      if (candidate) {
+        candidates.push(candidate);
+        extra += 1;
       }
     }
   } else {
@@ -225,7 +272,6 @@ export async function buildCandidates(options: {
   }
 
   // 4. Legacy Gemini chain as the last-resort safety net (parity with today)
-  const legacyKey = await resolveAiKey();
   if (legacyKey) {
     // Admin provider registry override (same precedence the legacy paths use)
     let adminBase: string | null = null;

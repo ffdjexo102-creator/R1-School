@@ -172,6 +172,7 @@ export async function POST(req: NextRequest) {
       label: typeof body.label === 'string' ? body.label : undefined,
       contextWindow: typeof body.contextWindow === 'number' ? body.contextWindow : undefined,
       isDefault: body.isDefault === true,
+      sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : undefined,
     });
 
     return NextResponse.json({ model: publicModel(created) }, { status: 201 });

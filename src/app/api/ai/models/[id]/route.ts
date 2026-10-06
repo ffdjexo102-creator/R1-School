@@ -48,6 +48,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
       isDefault: typeof body.isDefault === 'boolean' ? body.isDefault : undefined,
       sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : undefined,
+      modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
     });
     if (!updated) return NextResponse.json({ error: 'Model not found.' }, { status: 404 });
 

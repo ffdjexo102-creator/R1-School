@@ -5,8 +5,10 @@
 //      half-filled forms survive navigation (state requirement).
 //   2. Deep-linkable sections via hash; keyboard arrow navigation.
 //   3. Appearance offers only implemented themes (Light/Dark — never System).
-//   4. AI section: live connection status, persisted agent default, honest
-//      "more providers" note, and no admin provider-config leakage.
+//   4. AI section: live Gemini connection status, the provider collection
+//      (add/remove, three model IDs, active selection) with keys never
+//      rendered back, the persisted agent default, and no admin
+//      provider-config leakage.
 //   5. Learning owns the stage (single place); Privacy clears only
 //      device-local keys and never signs the user out.
 //   6. EN/FR/AR labels; RTL-safe utilities in every settings source.
@@ -192,15 +194,16 @@ describe('AI providers section', () => {
     expect(screen.getByRole('radiogroup', { name: 'Default agent model' })).toBeTruthy();
   });
 
-  it('is honest about future providers and collects no keys for them', () => {
+  it('opens the provider collection with no key fields on screen', async () => {
     renderSettings();
     fireEvent.click(screen.getByTestId('settings-nav-ai'));
-    expect(
-      screen.getByText(/Extra providers appear here once your workspace enables them/),
-    ).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('provider-list')).toBeTruthy());
+    // Keys are typed only inside an add/edit form, which starts closed.
     expect(
       document.getElementById('settings-panel-ai')?.querySelectorAll('input[type="password"]').length ?? 0,
     ).toBe(0);
+    // Built-in providers are configured with a key and model IDs — never a URL.
+    expect(document.getElementById('settings-panel-ai')?.textContent).not.toMatch(/base url/i);
   });
 
   it('never leaks admin provider configuration into student settings', () => {
@@ -276,6 +279,9 @@ describe('settings localization', () => {
       'AccountSection.tsx',
       'AppearanceSection.tsx',
       'AiProvidersSection.tsx',
+      'ProviderManager.tsx',
+      'provider-api.ts',
+      'provider-presets.ts',
       'LearningSection.tsx',
       'PrivacySection.tsx',
     ];

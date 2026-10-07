@@ -10,6 +10,7 @@
 
 import { z } from 'zod';
 import { assertNoDangerousMarkup } from './ops-schema';
+import { INTENT_MAX, packIntent } from './intent-spec';
 
 /**
  * Model envelope for a discussion turn.
@@ -23,7 +24,7 @@ export const AgentDiscussionSchema = z.object({
   proposal: z
     .object({
       /** Self-contained instruction, executable without the chat history. */
-      intent: z.string().trim().min(1).max(2000),
+      intent: z.string().trim().min(1).max(INTENT_MAX),
       steps: z.array(z.string().trim().min(1).max(200)).max(12).default([]),
       destructive: z.boolean().default(false),
     })
@@ -88,9 +89,10 @@ export function buildDiscussionUserPrompt(
 ): string {
   const transcript = history
     .slice(-8)
-    .map((m) => `${m.role === 'user' ? 'USER' : 'AGENT'}: ${m.text.slice(0, 600)}`)
+    .map((m) => `${m.role === 'user' ? 'USER' : 'AGENT'}: ${m.text.slice(0, 1200)}`)
     .join('\n');
-  return `${transcript ? `CONVERSATION SO FAR:\n${transcript}\n\n` : ''}LATEST USER MESSAGE: ${intent.slice(0, 2000)}
+  return `${transcript ? `CONVERSATION SO FAR:\n${transcript}\n\n` : ''}LATEST USER MESSAGE (authoritative — carry every requirement it states):
+${packIntent(intent, 8000)}
 
 PRESENTATION CONTEXT (scoped, authoritative ids):
 ${JSON.stringify(ctx).slice(0, 12000)}

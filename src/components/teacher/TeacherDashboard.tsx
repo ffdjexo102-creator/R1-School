@@ -21,21 +21,34 @@ import {
   getAllProfiles, type ProjectRow, type SocialProfile,
   type EvaluateResult,
 } from '@/lib/supabase/social';
+import { useI18n, type TranslateFn } from '@/lib/i18n/provider';
 
-function formatRelative(iso: string): string {
+/** The same separator the catalogue strings use, kept as one constant so a
+ *  composed row can never disagree with a translated one. */
+const SEP = ' \u00b7 ';
+
+function formatRelative(iso: string, t: TranslateFn, intl: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  const n = (v: number) => {
+    try {
+      return new Intl.NumberFormat(intl).format(v);
+    } catch {
+      return String(v);
+    }
+  };
+  if (mins < 1) return t('time.justNow');
+  if (mins < 60) return t('time.minutesAgo', { n: n(mins) });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return t('time.hoursAgo', { n: n(hrs) });
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (days < 7) return t('time.daysAgo', { n: n(days) });
+  return new Date(iso).toLocaleDateString(intl, { month: 'short', day: 'numeric' });
 }
 
 export default function TeacherDashboard() {
   const { user } = useAuth();
+  const { t, intl, formatNumber } = useI18n();
   const [tab, setTab] = useState('overview');
 
   const [queue, setQueue] = useState<ProjectRow[]>([]);
@@ -75,11 +88,11 @@ export default function TeacherDashboard() {
       setHistory(h);
       setProfiles(p);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load the evaluation dashboard.');
+      setError(err instanceof Error ? err.message : t('teacher.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, t]);
 
   useEffect(() => {
     if (user) load();
@@ -125,13 +138,13 @@ export default function TeacherDashboard() {
     try {
       const sc = Math.max(0, Math.min(100, Number(score) || 0));
       const res = await evaluateProject(p.id, sc, feedback.trim(), 0);
-      if (!res.success) throw new Error('Evaluation rejected — the project may already be evaluated.');
+      if (!res.success) throw new Error(t('teacher.evalRejected'));
       setLevelUp(res);
       setEvaluatingId(null);
       setFeedback('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit the evaluation.');
+      setError(err instanceof Error ? err.message : t('teacher.evalFailed'));
     } finally {
       setEvalBusy(false);
     }
@@ -140,9 +153,9 @@ export default function TeacherDashboard() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">R1 University</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">Please sign in to view your teacher dashboard.</p>
-        <Link href="/auth/login" className="mt-6 inline-flex"><Button>Sign in</Button></Link>
+        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('teacher.signInPrompt')}</p>
+        <Link href="/auth/login" className="mt-6 inline-flex"><Button>{t('dashboard.signIn')}</Button></Link>
       </div>
     );
   }
@@ -150,11 +163,15 @@ export default function TeacherDashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Faculty"
+        kicker={t('teacher.kicker')}
         title={user.displayName}
-        lede="Student supervision and project evaluation."
-        meta="Teacher account"
-        action={<Link href="/profile"><Button variant="outline" size="sm" className="text-xs font-medium">View profile</Button></Link>}
+        lede={t('teacher.lede')}
+        meta={t('teacher.accountType')}
+        action={
+          <Link href="/profile">
+            <Button variant="outline" size="sm" className="text-xs font-medium">{t('dashboard.viewProfile')}</Button>
+          </Link>
+        }
       />
 
       {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
@@ -162,53 +179,60 @@ export default function TeacherDashboard() {
       {levelUp && (
         <div className="border-t border-slate-200 py-4 dark:border-slate-800">
           <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Evaluation saved. Student now has {levelUp.new_xp} XP, level {levelUp.new_level}
-            {levelUp.leveled_up ? ' — level up.' : ''}.
+            {t('teacher.evalSuccess', {
+              xp: formatNumber(levelUp.new_xp),
+              level: formatNumber(levelUp.new_level),
+              name: '',
+            }).trim()}
           </p>
         </div>
       )}
 
       {loading ? (
-        <R1Loading label="Loading teacher dashboard" rows={4} />
+        <R1Loading label={t('r1.loading')} rows={4} />
       ) : (
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <TabsList className="flex-wrap h-auto w-full sm:w-auto">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="students">Students</TabsTrigger>
+            <TabsTrigger value="overview">{t('teacher.overview')}</TabsTrigger>
+            <TabsTrigger value="students">{t('teacher.students')}</TabsTrigger>
             <TabsTrigger value="community" className="gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5" /> Community
+              <MessageSquare className="h-3.5 w-3.5" /> {t('teacher.community')}
             </TabsTrigger>
           </TabsList>
 
           {/* ══════ OVERVIEW ══════ */}
           <TabsContent value="overview" className="space-y-10 mt-6">
-            <R1Section label="Standing" hint={`${stats.pending} awaiting · ${stats.evaluatedCount} evaluated`}>
+            <R1Section
+              label={t('progress.standing')}
+              hint={`${formatNumber(stats.pending)} ${t('teacher.awaiting').toLowerCase()} ${SEP} ${formatNumber(stats.evaluatedCount)} ${t('teacher.evaluated').toLowerCase()}`}
+            >
               <R1StatLedger
                 stats={[
-                  { v: String(stats.pending), l: 'Awaiting evaluation' },
-                  { v: String(stats.evaluatedCount), l: 'Evaluated' },
-                  { v: `+${stats.totalXpAwarded}`, l: 'XP awarded' },
+                  { v: formatNumber(stats.pending), l: t('teacher.awaiting') },
+                  { v: formatNumber(stats.evaluatedCount), l: t('teacher.evaluated') },
+                  { v: `+${formatNumber(stats.totalXpAwarded)}`, l: t('teacher.xp') },
                 ]}
               />
               <R1Note className="mt-3">
-                {stats.activeStudents} student{stats.activeStudents === 1 ? '' : 's'} with activity · live numbers from the database.
+                {t('teacher.activeStudents', { count: formatNumber(stats.activeStudents) })} {SEP}{' '}
+                {t('teacher.liveNumbers')}
               </R1Note>
             </R1Section>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
               {/* Evaluation Queue */}
               <R1Section
-                label="Evaluation queue"
-                hint={`${queue.length} submitted`}
+                label={t('teacher.evaluationQueue')}
+                hint={t('teacher.submittedCount', { count: formatNumber(queue.length) })}
                 className="lg:col-span-2"
               >
                 <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  Submitted projects waiting for evaluation. You can claim and evaluate any of them.
+                  {t('teacher.queueBlurb')}
                 </p>
                   {queue.length === 0 ? (
                     <R1Empty
-                      title="Queue is clear."
-                      body="Projects submitted for review will appear here as soon as students submit them."
+                      title={t('teacher.queueClear')}
+                      body={t('teacher.queueClearBody')}
                     />
                   ) : (
                     <ol className="mt-1">
@@ -221,37 +245,40 @@ export default function TeacherDashboard() {
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
                               <p className="mt-0.5 truncate text-xs text-slate-500">
-                                {student?.display_name || 'Student'}
-                                {p.submitted_at && ` · submitted ${formatRelative(p.submitted_at)}`}
-                                {' · '}{p.status.replace('_', ' ')}
+                                {student?.display_name || t('teacher.student')}
+                                {p.submitted_at && ` ${SEP} ${t('teacher.submittedOn', { date: formatRelative(p.submitted_at, t, intl) })}`}
+                                {` ${SEP} `}
+                                <span className="capitalize">{p.status.replace('_', ' ')}</span>
                               </p>
                               {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
                             </div>
                             {evaluatingId !== p.id && (
                               <Button size="sm" className="shrink-0 text-xs font-semibold" onClick={() => setEvaluatingId(p.id)}>
-                                Evaluate
+                                {t('teacher.evaluate')}
                               </Button>
                             )}
                           </div>
 
                           {evaluatingId === p.id && (
                             <div className="mt-3 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Evaluation — {p.title}</p>
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                                {t('teacher.evaluate')} {SEP} {p.title}
+                              </p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <R1Field label="Score (0–100)" htmlFor={`eval-score-${p.id}`} hint="Your verdict — recorded as-is.">
+                                <R1Field label={t('teacher.scoreLabel')} htmlFor={`eval-score-${p.id}`} hint={t('teacher.scoreHint')}>
                                   <R1NumberInput id={`eval-score-${p.id}`} min={0} max={100} value={score} onChange={(e) => handleScoreChange(e.target.value)} className="h-8 text-xs" />
                                 </R1Field>
-                                <R1Field label="XP awarded (deterministic)" hint="Computed from the score by the XP engine — not editable.">
+                                <R1Field label={t('teacher.xpAwardedLabel')} hint={t('teacher.xpAwardedHint')}>
                                   <p className="flex h-8 items-center text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                                    +{computedXp} XP
+                                    +{formatNumber(computedXp)} XP
                                   </p>
                                 </R1Field>
                               </div>
-                              <R1Field label="Feedback" htmlFor={`eval-feedback-${p.id}`}>
+                              <R1Field label={t('teacher.feedbackLabel')} htmlFor={`eval-feedback-${p.id}`}>
                                 <R1Textarea
                                   id={`eval-feedback-${p.id}`}
                                   rows={3}
-                                  placeholder="Constructive feedback for the student…"
+                                  placeholder={t('teacher.feedbackPlaceholder')}
                                   value={feedback}
                                   onChange={(e) => setFeedback(e.target.value)}
                                   className="text-xs"
@@ -260,9 +287,11 @@ export default function TeacherDashboard() {
                               <div className="flex gap-2">
                                 <Button size="sm" className="gap-1.5 text-xs font-semibold" disabled={evalBusy} onClick={() => doEvaluate(p)}>
                                   {evalBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                                  Save evaluation
+                                  {evalBusy ? t('teacher.evaluating') : t('teacher.saveEvaluation')}
                                 </Button>
-                                <Button size="sm" variant="ghost" className="text-xs font-semibold" disabled={evalBusy} onClick={() => setEvaluatingId(null)}>Cancel</Button>
+                                <Button size="sm" variant="ghost" className="text-xs font-semibold" disabled={evalBusy} onClick={() => setEvaluatingId(null)}>
+                                  {t('common.cancel')}
+                                </Button>
                               </div>
                             </div>
                           )}
@@ -274,16 +303,18 @@ export default function TeacherDashboard() {
               </R1Section>
 
               {/* Your Impact */}
-              <R1Section label="Your impact" hint="Live numbers">
+              <R1Section label={t('teacher.impact')} hint={t('teacher.liveNumbers')}>
                   <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
                     <p className="r1-display text-[22px] leading-tight tabular-nums text-slate-900 dark:text-white">
-                      +{stats.totalXpAwarded} XP
+                      +{formatNumber(stats.totalXpAwarded)} XP
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">awarded across {stats.evaluatedCount} evaluations</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {t('teacher.awardedAcross', { count: formatNumber(stats.evaluatedCount) })}
+                    </p>
                     <div className="mt-4 space-y-3">
-                      <p className="r1-section-label text-slate-400 dark:text-slate-500">Project status distribution</p>
+                      <p className="r1-section-label text-slate-400 dark:text-slate-500">{t('teacher.statusDistribution')}</p>
                       {Object.entries(statusDistribution).length === 0 ? (
-                        <R1Empty title="No project activity yet." />
+                        <R1Empty title={t('teacher.noActivity')} />
                       ) : (
                         Object.entries(statusDistribution).sort().map(([status, count]) => (
                           <R1Meter key={status} value={Math.min(100, (count / Math.max(1, history.length)) * 100)} label={status.replace('_', ' ')} detail={String(count)} />
@@ -297,15 +328,15 @@ export default function TeacherDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
               {/* Evaluated Projects */}
               <R1Section
-                label="Evaluated projects"
-                hint={`${evaluated.length} completed`}
+                label={t('teacher.evaluatedProjects')}
+                hint={t('teacher.completedCount', { count: formatNumber(evaluated.length) })}
                 className="lg:col-span-2"
               >
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">Your evaluation history.</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">{t('teacher.historyBlurb')}</p>
                   {evaluated.length === 0 ? (
                     <R1Empty
-                      title="No evaluations yet."
-                      body="Completed evaluations will be listed here."
+                      title={t('teacher.noHistory')}
+                      body={t('teacher.noHistoryBody')}
                     />
                   ) : (
                     <ol className="mt-1">
@@ -318,11 +349,12 @@ export default function TeacherDashboard() {
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
                                 <p className="mt-0.5 truncate text-xs text-slate-500">
-                                  {student?.display_name || 'Student'}{p.evaluated_at ? ` · ${formatRelative(p.evaluated_at)}` : ''}
+                                  {student?.display_name || t('teacher.student')}
+                                  {p.evaluated_at ? ` ${SEP} ${formatRelative(p.evaluated_at, t, intl)}` : ''}
                                 </p>
                               </div>
-                              <span className="shrink-0 text-right text-[11px] tabular-nums text-slate-500">
-                                {p.evaluation_score}/100 · +{p.xp_awarded} XP
+                              <span className="shrink-0 text-end text-[11px] tabular-nums text-slate-500">
+                                {p.evaluation_score ?? '—'}/100 {SEP} +{formatNumber(p.xp_awarded)} XP
                               </span>
                             </div>
                           </li>
@@ -333,7 +365,7 @@ export default function TeacherDashboard() {
               </R1Section>
 
               {/* R1 Diagnostic review queue */}
-              <R1Section label="Review queue" hint="Diagnostics">
+              <R1Section label={t('teacher.reviewQueue')} hint={t('teacher.diagnostics')}>
                 <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
                   <R1ReviewQueue />
                 </div>
@@ -344,14 +376,14 @@ export default function TeacherDashboard() {
           {/* ══════ STUDENTS ══════ */}
           <TabsContent value="students" className="mt-6">
             <R1Section
-              label="Students"
-              hint={`${students.length} under supervision`}
+              label={t('teacher.students')}
+              hint={t('teacher.underSupervision', { count: formatNumber(students.length) })}
             >
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">Students whose projects you manage.</p>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">{t('teacher.studentsBlurb')}</p>
                   {students.length === 0 ? (
                     <R1Empty
-                      title="No students yet."
-                      body="Students appear here once you evaluate their projects."
+                      title={t('teacher.noStudents')}
+                      body={t('teacher.noStudentsBody')}
                     />
                   ) : (
                     <ol className="mt-1">
@@ -373,16 +405,24 @@ export default function TeacherDashboard() {
                             />
                             <div className="min-w-[120px] flex-1">
                               <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{profile!.display_name}</p>
-                              <p className="mt-0.5 text-xs text-slate-500">Level {level} · {xp.toLocaleString()} XP · {sProjects.length} project{sProjects.length !== 1 ? 's' : ''}</p>
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                {t('lessons.levelOf', { level: formatNumber(level) })} {SEP}{' '}
+                                {formatNumber(xp)} XP {SEP} {t('progress.projects', { count: '' }).trim()}{' '}
+                                {formatNumber(sProjects.length)}
+                              </p>
                             </div>
-                            <Link href={`/teacher/progression?userId=${profile!.id}`} className="ml-auto">
+                            <Link href={`/teacher/progression?userId=${profile!.id}`} className="ms-auto">
                               <Button variant="outline" size="sm" className="text-xs">
-                                Progression
+                                {t('teacher.progression')}
                               </Button>
                             </Link>
                           </div>
                           <div className="mt-3 max-w-md">
-                            <R1Meter value={pct} label={`Level ${profile!.current_level} progress`} detail={`${pct}%`} />
+                            <R1Meter
+                              value={pct}
+                              label={t('progress.levelProgress', { level: formatNumber(profile!.current_level) })}
+                              detail={`${formatNumber(pct)}%`}
+                            />
                           </div>
                         </li>
                       );

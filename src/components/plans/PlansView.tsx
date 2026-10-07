@@ -3,12 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { PLANS, PLAN_IDS, type BillingPeriod, type PlanId } from '@/lib/plans/config';
 import { isLaunchTrialActive, getLaunchTrialInfo } from '@/lib/plans/launch';
+import { LAUNCH_ACCESS_MESSAGE, type LaunchAccessState } from '@/lib/launch-access/types';
 import BillingToggle from './BillingToggle';
 import CurrentPlanBanner from './CurrentPlanBanner';
 import PlanCard from './PlanCard';
 import FeatureComparison from './FeatureComparison';
 import PromotionCheckout from './PromotionCheckout';
 import { R1Section, R1Note } from '@/components/r1/R1';
+import { useI18n } from '@/lib/i18n/provider';
+import { planDisplayNameKey } from '@/lib/plans/i18n-keys';
 
 const DEFAULT_MOBILE_PLAN: PlanId =
   PLAN_IDS.find((id) => PLANS[id].recommended) ?? 'X-MAX';
@@ -18,17 +21,30 @@ function isBillingPeriod(value: unknown): value is BillingPeriod {
 }
 
 export default function PlansPage() {
+  const { t } = useI18n();
   const [period, setPeriod] = useState<BillingPeriod>('monthly');
   const [mobilePlan, setMobilePlan] = useState<PlanId>(DEFAULT_MOBILE_PLAN);
   const [currentPlan, setCurrentPlan] = useState<PlanId | null>(null);
   const [userBilling, setUserBilling] = useState<BillingPeriod>('monthly');
   const [isGuest, setIsGuest] = useState(false);
   const [launchActive, setLaunchActive] = useState(false);
+  const [launchAccess, setLaunchAccess] = useState<LaunchAccessState | null>(null);
   const [selecting, setSelecting] = useState<PlanId | null>(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
     setLaunchActive(isLaunchTrialActive());
+    // Server-derived launch window. Display only — the server re-checks the
+    // same conditions inside the checkout before it grants anything, so a
+    // tampered response here could never turn into free access.
+    fetch('/api/launch-access', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && typeof j.active === 'boolean' && Array.isArray(j.planIds)) {
+          setLaunchAccess(j as LaunchAccessState);
+        }
+      })
+      .catch(() => {});
     // Fetch current entitlement if authed
     fetch('/api/plans/me')
       .then((r) => {
@@ -52,82 +68,52 @@ export default function PlansPage() {
   }, []);
 
   const handleSelect = async (plan: PlanId) => {
-    if (plan === 'FREE') {
-      setSelecting(plan);
-      try {
-        const res = await fetch('/api/plans/select', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan, billingPeriod: period }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          setCurrentPlan(plan);
-          setMessage(data.message || 'Plan selected.');
+    setSelecting(plan);
+    try {
+      const res = await fetch('/api/plans/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan, billingPeriod: period }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCurrentPlan(plan);
+        if (data?.launchAccess?.active) {
+          // Server-declared launch grant: 0 MAD, entitlement written, expiry
+          // already attached to the row.
+          setMessage(data.message || LAUNCH_ACCESS_MESSAGE);
+        } else if (plan !== 'FREE' && launchActive) {
+          setMessage(t('plans.trialFree'));
         } else {
-          setMessage(data.error || 'Failed to select plan.');
+          setMessage(data.message || t('plans.selected'));
         }
-      } catch {
-        setMessage('Failed to select plan.');
-      } finally {
-        setSelecting(null);
+      } else if (res.status === 401 && plan !== 'FREE') {
+        setMessage('Please sign in to activate this plan.');
+      } else {
+        setMessage(data.error || t('plans.selectFailed'));
       }
-      return;
+    } catch {
+      setMessage(t('plans.selectFailed'));
+    } finally {
+      setSelecting(null);
     }
-    // Paid plans
-    if (launchActive) {      // During launch trial, selecting paid plan is free trial — no payment
-      setSelecting(plan);
-      try {
-        const res = await fetch('/api/plans/select', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan, billingPeriod: period }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          setCurrentPlan(plan);
-          setMessage('Free during 7-day launch trial — no charge. Enjoy your trial!');
-        } else if (res.status === 401) {
-          setMessage('Please sign in to start your launch trial.');
-        } else {
-          setMessage(data.error || 'Failed to start trial.');
-        }
-      } catch {
-        setMessage('Failed to start trial.');
-      } finally {
-        setSelecting(null);
-      }
-    } else {
-      // Outside the launch trial, a paid plan is NOT self-grantable: the
-      // server rejects it with 402. Payment integration is pending, so the
-      // supported route to a paid plan today is a promotion code that covers
-      // the full price — see <PromotionCheckout /> below.
-      setSelecting(plan);
-      try {
-        const res = await fetch('/api/plans/select', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan, billingPeriod: period }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          setCurrentPlan(plan);
-          setMessage('Plan selected.');
-        } else {
-          setMessage(data.error || 'Failed to select plan.');
-        }
-      } catch {
-        setMessage('Failed to select plan.');
-      } finally {
-        setSelecting(null);
-      }
+  };
+
+  // Per-plan launch state: the legacy trial overlays everything, while Global
+  // Free Launch Access only covers the plans the admin included.
+  const planLaunch = (planId: PlanId): { active: boolean; message: string | null } => {
+    if (launchActive) return { active: true, message: null };
+    if (launchAccess?.active && launchAccess.planIds.includes(planId)) {
+      return { active: true, message: LAUNCH_ACCESS_MESSAGE };
     }
+    return { active: false, message: null };
   };
 
   const cardProps = (planId: PlanId) => ({
     planId,
     period,
-    launchActive,
+    launchActive: planLaunch(planId).active,
+    launchMessage: planLaunch(planId).message,
     isCurrent: currentPlan === planId,
     selecting: selecting === planId,
     onSelect: handleSelect,
@@ -147,7 +133,7 @@ export default function PlansPage() {
             Plans
           </p>
           <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] tracking-tight text-slate-900 dark:text-white">
-            Choose the right R1 University plan.
+            {t('plans.title')}
           </h1>
           <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
             Start free. Upgrade when you need more lessons, unlimited AI Tutor,
@@ -157,6 +143,15 @@ export default function PlansPage() {
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               7-Day Launch Trial — all paid plans free during launch (Sept 7–14, 2026).
               No payment required.
+            </p>
+          )}
+          {launchAccess?.active && (
+            <p className="mt-3 text-xs font-medium text-slate-700 dark:text-slate-300">
+              {LAUNCH_ACCESS_MESSAGE}
+              <span className="mt-0.5 block font-normal text-slate-500 dark:text-slate-400">
+                Included: {launchAccess.planIds.map((p) => PLANS[p]?.displayName ?? p).join(', ')} ·
+                Normal pricing returns when the window closes.
+              </span>
             </p>
           )}
           <div className="mt-4 space-y-[3px]" aria-hidden="true">
@@ -171,13 +166,14 @@ export default function PlansPage() {
             <CurrentPlanBanner
               plan={currentPlan}
               billingPeriod={userBilling}
-              launchActive={launchActive}
+              launchActive={planLaunch(currentPlan).active}
+              launchMessage={planLaunch(currentPlan).message}
             />
           </div>
         )}
 
         {/* 03 — Billing period */}
-        <R1Section label="Billing period" hint="Monthly · 3 months · Yearly">
+        <R1Section label={t('plans.billingPeriod')} hint={t('plans.billingPeriodHint')}>
           <div className="mt-3 border-t border-slate-200 pt-4 dark:border-slate-800">
             <BillingToggle period={period} onChange={setPeriod} />
           </div>
@@ -211,8 +207,8 @@ export default function PlansPage() {
         {/* 04b — Plan selector (mobile) */}
         <div data-testid="plan-mobile" className="mt-6 md:hidden">
           <fieldset>
-            <legend className="sr-only">Choose a plan to preview</legend>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose a plan to preview">
+            <legend className="sr-only">{t('plans.previewLegend')}</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('plans.previewLegend')}>
               {PLAN_IDS.map((planId) => {
                 const checked = mobilePlan === planId;
                 return (
@@ -232,7 +228,7 @@ export default function PlansPage() {
                       onChange={() => setMobilePlan(planId)}
                       className="sr-only"
                     />
-                    {PLANS[planId].displayName}
+                    {t(planDisplayNameKey(planId))}
                   </label>
                 );
               })}
@@ -245,7 +241,7 @@ export default function PlansPage() {
 
         {isGuest && !currentPlan && (
           <p className="mt-4 text-[13px] text-slate-500 dark:text-slate-400">
-            Sign in to choose a plan — your selection is saved to your account.
+            {t('plans.signInPrompt')}
           </p>
         )}
 
@@ -266,13 +262,13 @@ export default function PlansPage() {
         </R1Section>
 
         {/* 06 — Billing transparency */}
-        <R1Section label="Billing" hint="How billing works">
+        <R1Section label={t('plans.billing')} hint={t('plans.billingHint')}>
           <ul className="mt-3 space-y-2 border-t border-slate-200 pt-4 text-[13px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-400">
-            <li>3 Months: monthly price × 3 with a 3% discount.</li>
-            <li>Yearly: monthly price × 12 with a 5% discount.</li>
-            <li>All prices in DH, billed as whole cents — no rounding surprises.</li>
-            <li>Launch trial: Sept 7–14, 2026 — all paid plans free to try, no payment method required, no auto-charge.</li>
-            <li>After launch: standard pricing applies. Upgrading is explicit, and Free remains available.</li>
+            <li>{t('plans.billing.3months')}</li>
+            <li>{t('plans.billing.yearly')}</li>
+            <li>{t('plans.billing.cents')}</li>
+            <li>{t('plans.billing.launch')}</li>
+            <li>{t('plans.billing.after')}</li>
           </ul>
         </R1Section>
     </div>

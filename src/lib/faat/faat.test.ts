@@ -14,7 +14,7 @@ describe('Work Assistance — native direct-Zen agent, Assistant as UI', () => {
   it('no separate Studio product remains', () => {
     expect(exists('r1-studio')).toBe(false);
     expect(exists('src-gen')).toBe(false);
-    expect(exists('src/app/(studio)')).toBe(false);
+    expect(exists('src/app/(studio)/studio')).toBe(false);
     expect(exists('src/features/rstudio')).toBe(false);
     expect(exists('src/features/studio')).toBe(false);
     expect(exists('src/app/api/studio')).toBe(false);

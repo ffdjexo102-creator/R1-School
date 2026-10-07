@@ -221,7 +221,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [logState],
+    [logActive],
   );
 
   // Value aliases (everything below reads plain `rooms/messages/activeRoomId`)
@@ -264,7 +264,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       return merged;
     }, 'reload:mergeRooms');
-  }, []);
+  }, [setRooms]);
 
   const mergeDbMessages = useCallback(
     (dbMsgs: ChatMessage[]) => {
@@ -278,7 +278,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return Array.from(byId.values());
       }, 'reload:mergeDbMessages');
     },
-    [],
+    [setMessages],
   );
 
   // ── Small helpers ────────────────────────────────────────────────────────────
@@ -292,21 +292,24 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const formatTime = (d: Date) =>
     d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  const toChatMessage = (m: SocialMessage, senderNames: Map<string, string>): ChatMessage => ({
-    id: m.id,
-    roomId: m.room_id,
-    senderId: m.sender_id,
-    senderName: m.sender_id === myId ? 'You' : senderNames.get(m.sender_id) || '',
-    text: m.message_text,
-    mediaUrl: m.media_url || undefined,
-    // The row's is_read is authoritative in BOTH directions: incoming messages
-    // are unread until the room is opened, and my own sent messages stay
-    // unread until the peer opens the conversation (real read receipts —
-    // rendered as single/double check marks on the bubble).
-    isRead: m.is_read,
-    timestamp: m.created_at,
-    displayTime: formatTime(new Date(m.created_at)),
-  });
+  const toChatMessage = useCallback(
+    (m: SocialMessage, senderNames: Map<string, string>): ChatMessage => ({
+      id: m.id,
+      roomId: m.room_id,
+      senderId: m.sender_id,
+      senderName: m.sender_id === myId ? 'You' : senderNames.get(m.sender_id) || '',
+      text: m.message_text,
+      mediaUrl: m.media_url || undefined,
+      // The row's is_read is authoritative in BOTH directions: incoming messages
+      // are unread until the room is opened, and my own sent messages stay
+      // unread until the peer opens the conversation (real read receipts —
+      // rendered as single/double check marks on the bubble).
+      isRead: m.is_read,
+      timestamp: m.created_at,
+      displayTime: formatTime(new Date(m.created_at)),
+    }),
+    [myId],
+  );
 
   const toUserLite = (p: any): ChatUserLite => ({
     id: p.id,
@@ -382,13 +385,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setRooms([], 'loadLocal:catchRooms');
       setMessages([], 'loadLocal:catchMessages');
     }
-  }, []);
+  }, [setRooms, setMessages]);
 
   // Full room/message reload used by the realtime bootstrap, room-list
   // subscriptions and group creation (createGroupRoom needs to refresh the
   // room list right after the RPC commits). Lives at component level because
   // it must be callable from actions, not only from inside the effect.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const reloadEverything = useCallback(async () => {
     const loadStart = performance.now();
     trace('reload:start', `+${loadStart | 0}ms`);
@@ -482,7 +484,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       console.error('[chat:reload:caught]', err);
       loadLocal(myId);
     }
-  }, [myId, trace]);
+  }, [myId, trace, loadLocal, mergeDbMessages, mergeRooms, toChatMessage]);
 
   // ── Realtime mode: load everything from Supabase + subscribe ──────────────
   useEffect(() => {
@@ -880,7 +882,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         /* ignore */
       }
     },
-    [byRealtime, myId],
+    [byRealtime, myId, mergeDbMessages, setMessages, toChatMessage, trace],
   );
 
   const markRoomAsRead = useCallback(
@@ -899,7 +901,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         'markRoomAsRead:markRead',
       );
     },
-    [byRealtime, myId],
+    [byRealtime, myId, setMessages],
   );
 
   const createDirectRoom = useCallback(
@@ -976,7 +978,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       return newRoom.id;
     },
-    [byRealtime, myId],
+    [byRealtime, myId, setRooms, trace],
   );
 
   /**
@@ -1021,7 +1023,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [createDirectRoom, getContactById, trace],
+    [createDirectRoom, getContactById, myId, setActiveRoomId, trace],
   );
 
   const deleteRoom = useCallback(
@@ -1058,7 +1060,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setMessages((prev) => prev.filter((m) => m.roomId !== roomId), 'deleteRoom:messages');
       setActiveRoomId((curr) => (curr === roomId ? null : curr), 'deleteRoom:active');
     },
-    [byRealtime],
+    [byRealtime, setActiveRoomId, setMessages, setRooms],
   );
 
   /**
@@ -1110,7 +1112,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setActiveRoomId(newRoom.id, 'createGroupRoom:activate');
       return newRoom.id;
     },
-    [byRealtime, myId],
+    [byRealtime, myId, reloadEverything, setActiveRoomId, setRooms, trace],
   );
 
   const deleteMessage = useCallback(
@@ -1142,7 +1144,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         if (removed) setMessages((prev) => [...prev, removed], 'deleteMessage:rollback');
       }
     },
-    [byRealtime, myId, messagesRaw],
+    [byRealtime, myId, messagesRaw, setMessages],
   );
 
   return (

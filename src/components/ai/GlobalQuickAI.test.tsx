@@ -20,9 +20,11 @@ describe('Global Quick AI Tutor — desktop-only, reuse', () => {
 
   it('panel is accessible (role dialog, aria-label, Esc)', () => {
     expect(compSrc).toContain('role="dialog"');
-    expect(compSrc).toContain('Quick AI Tutor');
-    expect(compSrc).toContain('Open Quick AI Tutor');
-    expect(compSrc).toContain('Close Quick AI Tutor');
+    // The trigger, the panel and the close control each carry an accessible
+    // name, and all three resolve through the catalogue so they localize.
+    expect(compSrc).toContain("t('quickAi.open')");
+    expect(compSrc).toContain("t('quickAi.title')");
+    expect(compSrc).toContain("t('quickAi.close')");
     expect(compSrc).toContain('Escape');
   });
 

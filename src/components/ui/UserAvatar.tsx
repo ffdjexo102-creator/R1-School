@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -11,6 +12,15 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
   md: 'h-10 w-10 text-xs rounded-lg',
   lg: 'h-14 w-14 text-base rounded-lg',
   xl: 'h-20 w-20 text-xl rounded-xl',
+};
+
+/** Intrinsic px per size — square, matches SIZE_CLASSES Tailwind h-/w- classes. */
+const SIZE_PX: Record<AvatarSize, number> = {
+  xs: 24,
+  sm: 32,
+  md: 40,
+  lg: 56,
+  xl: 80,
 };
 
 interface UserAvatarProps {
@@ -62,10 +72,12 @@ export function UserAvatar({
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={title || name}
       title={title}
+      width={SIZE_PX[size]}
+      height={SIZE_PX[size]}
       onError={() => setFailed(true)}
       loading="lazy"
       referrerPolicy="no-referrer"

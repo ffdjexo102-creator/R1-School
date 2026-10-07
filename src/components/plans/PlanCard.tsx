@@ -10,19 +10,21 @@ import {
   type BillingPeriod,
   type PlanId,
 } from '@/lib/plans/config';
+import { useI18n, type MessageKey } from '@/lib/i18n/provider';
+import { PERIOD_KEYS, planDisplayNameKey, planFeatureKeys, planPositioningKey } from '@/lib/plans/i18n-keys';
 import { cn } from '@/lib/utils';
 
-const POSITIONING: Record<PlanId, string> = {
-  FREE: 'For getting started.',
-  MAX: 'For regular learners.',
-  'X-MAX': 'For ambitious learners.',
-  'ULTRA MAX': 'For unlimited learning.',
+const POSITIONING_KEYS: Record<PlanId, MessageKey> = {
+  FREE: 'plans.position.FREE',
+  MAX: 'plans.position.MAX',
+  'X-MAX': 'plans.position.X-MAX',
+  'ULTRA MAX': 'plans.position.ULTRA MAX',
 };
 
-const PERIOD_SUFFIX: Record<BillingPeriod, string> = {
-  monthly: 'per month',
-  '3months': 'per 3 months',
-  yearly: 'per year',
+const PERIOD_SUFFIX: Record<BillingPeriod, MessageKey> = {
+  monthly: 'plans.perMonth',
+  '3months': 'plans.per3months',
+  yearly: 'plans.perYear',
 };
 
 function limitText(value: number | null, unlimitedLabel: string): string {
@@ -33,6 +35,7 @@ export default function PlanCard({
   planId,
   period,
   launchActive,
+  launchMessage,
   isCurrent,
   selecting,
   onSelect,
@@ -40,10 +43,18 @@ export default function PlanCard({
   planId: PlanId;
   period: BillingPeriod;
   launchActive: boolean;
+  /**
+   * Set only when the server-reported Global Free Launch Access window is
+   * live for THIS plan. It is what turns the card into the explicit 0 MAD
+   * launch state; without it the card keeps normal pricing, so the page never
+   * looks permanently free.
+   */
+  launchMessage?: string | null;
   isCurrent: boolean;
   selecting: boolean;
   onSelect: (plan: PlanId) => void;
 }) {
+  const { t } = useI18n();
   const plan = PLANS[planId];
   const price = getPriceForPeriod(plan, period);
   const savings = getSavings(plan, period);
@@ -52,16 +63,20 @@ export default function PlanCard({
   const isPaid = plan.monthlyCents > 0;
   const isRecommended = plan.recommended;
   const monthlyEquiv = period === 'monthly' ? null : getMonthlyEquivalent(plan, period);
+  const launchFree = isPaid && launchActive && Boolean(launchMessage);
+  const planName = t(planDisplayNameKey(planId));
 
   const ctaLabel = isCurrent
-    ? 'Current plan'
+    ? t('plans.current')
     : selecting
-      ? 'Selecting…'
-      : launchActive && isPaid
-        ? 'Start free trial'
-        : planId === 'FREE'
-          ? 'Continue Free'
-          : `Choose ${plan.displayName}`;
+      ? t('plans.selecting')
+      : launchFree
+        ? t('plans.activateFreeCta')
+        : launchActive && isPaid
+          ? t('plans.startTrial')
+          : planId === 'FREE'
+            ? t('plans.continueFree')
+            : t('plans.choose', { plan: planName });
 
   return (
     <Card
@@ -79,16 +94,16 @@ export default function PlanCard({
             id={`plan-${planId}-name`}
             className="text-sm font-bold uppercase tracking-[0.08em] text-slate-900 dark:text-white"
           >
-            {plan.displayName}
+            {planName}
           </h3>
           {isRecommended && (
             <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-900 dark:text-slate-100">
-              Recommended
+              {t('plans.recommended')}
             </span>
           )}
         </div>
         <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-          {POSITIONING[planId]}
+          {t(POSITIONING_KEYS[planId])}
         </p>
       </div>
 
@@ -102,10 +117,12 @@ export default function PlanCard({
         {isPaid && launchActive ? (
           <>
             <p className="text-[28px] font-bold leading-8 tracking-tight text-slate-900 dark:text-white">
-              Free
+              {launchFree ? '0 DH' : t('plans.free')}
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Free during launch • then {formatPrice(price)}
+              {launchFree
+                ? t('plans.freeDuringLaunchPeriod', { price: formatPrice(price) })
+                : t('plans.freeDuringLaunch', { price: formatPrice(price) })}
             </p>
             {original !== null && (
               <p className="mt-0.5 text-xs text-slate-400 line-through dark:text-slate-500">
@@ -119,7 +136,7 @@ export default function PlanCard({
               {formatPrice(price)}
               {isPaid && (
                 <span className="ml-1 align-middle text-[13px] font-medium text-slate-500 dark:text-slate-400">
-                  / {PERIOD_SUFFIX[period].replace('per ', '')}
+                  / {t(PERIOD_KEYS[period])}
                 </span>
               )}
             </p>
@@ -129,7 +146,7 @@ export default function PlanCard({
               </p>
             ) : (
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {isPaid ? 'Billed monthly.' : 'Free forever. No payment required.'}
+                {isPaid ? t('plans.billedMonthly') : t('plans.freeForever')}
               </p>
             )}
           </>
@@ -137,9 +154,11 @@ export default function PlanCard({
         {/* Billing context — always rendered for paid multi-period plans */}
         {isPaid && period !== 'monthly' && monthlyEquiv !== null && (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Billed every {period === '3months' ? '3 months' : 'year'} · ≈
-            {formatPrice(monthlyEquiv)}/mo
-            {savings ? ` · Save ${savings.percent}%` : ''}
+            {t('plans.billedEvery', {
+              period: t(PERIOD_KEYS[period]),
+              price: formatPrice(monthlyEquiv),
+            })}
+            {savings ? ` · ${t('plans.savePercent', { percent: savings.percent })}` : ''}
           </p>
         )}
       </div>
@@ -157,7 +176,7 @@ export default function PlanCard({
         </Button>
         {launchActive && isPaid && !isCurrent && (
           <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            No payment required during launch. No auto-charge after 7 days.
+            {launchMessage ?? t('plans.noAutoCharge')}
           </p>
         )}
       </div>
@@ -167,16 +186,16 @@ export default function PlanCard({
       {/* What's included — real feature list from plan config */}
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-          What&apos;s included
+          {t('plans.included')}
         </p>
         <ul className="mt-2 space-y-1.5">
-          {plan.features.map((feature) => (
+          {plan.features.map((feature, i) => (
             <li
               key={feature}
               className="flex items-start gap-2 text-[13px] leading-relaxed text-slate-700 dark:text-slate-300"
             >
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
-              {feature}
+              {t(planFeatureKeys(planId)[i] ?? ('plans.included' as MessageKey))}
             </li>
           ))}
         </ul>
@@ -185,31 +204,31 @@ export default function PlanCard({
       {/* Usage limits — real entitlement limits from plan config */}
       <div className="mt-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-          Usage limits
+          {t('plans.usageLimits')}
         </p>
         <dl className="mt-2 space-y-1.5 text-[13px]">
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">Lessons / month</dt>
+            <dt className="text-slate-500 dark:text-slate-400">{t('plans.limitLessons')}</dt>
             <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {limitText(plan.limits.lessonsPerMonth, 'Unlimited')}
+              {limitText(plan.limits.lessonsPerMonth, t('plans.unlimited'))}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">AI Tutor / day</dt>
+            <dt className="text-slate-500 dark:text-slate-400">{t('plans.limitAi')}</dt>
             <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {limitText(plan.limits.aiTutorMessagesPerDay, 'Unlimited')}
+              {limitText(plan.limits.aiTutorMessagesPerDay, t('plans.unlimited'))}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">Lab simulations</dt>
+            <dt className="text-slate-500 dark:text-slate-400">{t('plans.limitLabs')}</dt>
             <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {limitText(plan.limits.labSims, 'All')}
+              {limitText(plan.limits.labSims, t('plans.all'))}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">Community posts</dt>
+            <dt className="text-slate-500 dark:text-slate-400">{t('plans.limitCommunity')}</dt>
             <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {limitText(plan.limits.communityPosts, 'Unlimited')}
+              {limitText(plan.limits.communityPosts, t('plans.unlimited'))}
             </dd>
           </div>
         </dl>

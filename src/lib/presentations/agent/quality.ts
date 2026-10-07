@@ -282,6 +282,8 @@ export interface RefinementResult {
   resolved: number;
   /** Weaknesses still present in the final document. */
   remaining: number;
+  /** Unmet-requirement / scene issues still outstanding after the loop. */
+  extraRemaining: number;
   notes: string[];
 }
 
@@ -290,12 +292,21 @@ export type Refiner = (input: {
   report: string;
   weaknesses: Weakness[];
   round: number;
+  /** Outstanding issues from `recheck` (unmet requirements, scene defects). */
+  extraIssues?: string[];
 }) => Promise<AgentOp[] | null>;
 
 export interface RefineOptions {
   maxPasses?: number;
   /** Stop refining below this many outstanding weaknesses. */
   targetWeaknesses?: number;
+  /**
+   * Additional deterministic issues measured outside geometry inspection —
+   * unmet user requirements, authored-scene defects. The loop keeps refining
+   * while either the weaknesses or these remain above target, and a pass is
+   * adopted only when it does not increase either count.
+   */
+  recheck?: (doc: Presentation) => string[];
   refiner: Refiner;
 }
 
@@ -311,6 +322,7 @@ export async function runRefineLoop(
 ): Promise<RefinementResult> {
   const maxPasses = Math.max(0, Math.min(3, options.maxPasses ?? 2));
   const target = options.targetWeaknesses ?? 0;
+  const recheck = options.recheck;
   let current = seed;
   let passes = 0;
   let resolved = 0;
@@ -318,12 +330,19 @@ export async function runRefineLoop(
 
   let inspection = inspectPresentation(current);
   const baseline = inspection.weaknesses.length;
+  let extra = recheck ? recheck(current) : [];
 
   for (let round = 1; round <= maxPasses; round += 1) {
-    if (inspection.weaknesses.length <= target) break;
+    if (inspection.weaknesses.length <= target && extra.length === 0) break;
     let ops: AgentOp[] | null = null;
     try {
-      ops = await options.refiner({ document: current, report: inspection.report, weaknesses: inspection.weaknesses, round });
+      ops = await options.refiner({
+        document: current,
+        report: inspection.report,
+        weaknesses: inspection.weaknesses,
+        round,
+        ...(extra.length > 0 ? { extraIssues: extra } : {}),
+      });
     } catch (e) {
       notes.push(`refinement pass ${round} failed: ${e instanceof Error ? e.message : 'unknown error'}`);
       break;
@@ -345,8 +364,10 @@ export async function runRefineLoop(
       break;
     }
     const after = inspectPresentation(candidate);
-    // Adopt only if it is genuinely no worse; a regression is discarded.
-    if (after.weaknesses.length > inspection.weaknesses.length) {
+    const afterExtra = recheck ? recheck(candidate) : [];
+    // Adopt only if it is genuinely no worse on either axis; a regression is
+    // discarded — including a pass that fixed layout by dropping a requirement.
+    if (after.weaknesses.length > inspection.weaknesses.length || afterExtra.length > extra.length) {
       notes.push(`refinement pass ${round} made things worse and was discarded`);
       break;
     }
@@ -354,6 +375,7 @@ export async function runRefineLoop(
     current = candidate;
     passes += 1;
     inspection = after;
+    extra = afterExtra;
   }
 
   return {
@@ -361,6 +383,7 @@ export async function runRefineLoop(
     passes,
     resolved,
     remaining: inspection.weaknesses.length,
-    notes: [...notes, ...(baseline > 0 && inspection.weaknesses.length === 0 ? ['inspection clean'] : [])],
+    extraRemaining: extra.length,
+    notes: [...notes, ...(baseline > 0 && inspection.weaknesses.length === 0 && extra.length === 0 ? ['inspection clean'] : [])],
   };
 }

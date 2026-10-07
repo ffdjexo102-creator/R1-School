@@ -15,10 +15,13 @@
 
 import { NotebookPen, X } from 'lucide-react';
 import { useQuickNote } from '@/context/QuickNoteContext';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 export function QuickNoteTrigger() {
   const { open, toggle } = useQuickNote();
+  const { t } = useI18n();
+  const label = open ? t('quickNote.close') : t('quickNote.open');
 
   return (
     <div className="fixed end-0 top-14 z-50">
@@ -26,10 +29,10 @@ export function QuickNoteTrigger() {
         id="r1-quick-note-trigger"
         type="button"
         onClick={toggle}
-        aria-label={open ? 'Close Quick Note' : 'Open Quick Note'}
+        aria-label={label}
         aria-expanded={open}
         aria-controls="r1-quick-note-panel"
-        title={open ? 'Close Quick Note' : 'Open Quick Note'}
+        title={label}
         className={cn(
           'flex h-7 w-6 items-center justify-center border-e-0',
           // Square against the screen edge, rounded where it meets the panel.

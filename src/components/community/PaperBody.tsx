@@ -5,6 +5,7 @@ import { FileText } from 'lucide-react';
 import CommunityImage from './CommunityImage';
 import type { AcademicPostRow } from '@/lib/community/api';
 import { formatAcademicDate } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
 
 /**
  * Full academic reading view for a scientific paper: overline, title,
@@ -12,6 +13,7 @@ import { formatAcademicDate } from '@/lib/community/format';
  * publication-like rather than a social post.
  */
 export function PaperBody({ post }: { post: AcademicPostRow }) {
+  const { t, locale } = useI18n();
   const references = Array.isArray(post.references_list) ? post.references_list : [];
   const authors = [post.author_name || '', ...(post.authors_list || [])]
     .map((a) => a.trim())
@@ -55,7 +57,7 @@ export function PaperBody({ post }: { post: AcademicPostRow }) {
             </>
           )}
           <span aria-hidden>·</span>
-          <time dateTime={post.created_at}>Published {formatAcademicDate(post.created_at)}</time>
+          <time dateTime={post.created_at}>{t('community.published', { date: formatAcademicDate(post.created_at, locale) })}</time>
         </div>
       </header>
 

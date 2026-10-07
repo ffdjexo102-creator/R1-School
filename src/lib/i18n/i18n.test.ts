@@ -116,6 +116,13 @@ describe('message catalogues', () => {
       'assessments.questionProgress', // same, with a "· key" suffix
       'community.invitations', // "Invitations" is the same word in French
       'community.message',     // "Message" is the same word in French
+      'community.type.discussion',  // "Discussion" likewise
+      'community.type.question',    // so is "Question"
+      'community.filter.discussions', // and the plural "Discussions"
+      'community.filter.questions',   // and "Questions"
+      'progress.gradeRange',   // numeric range, identical in every locale
+      'teacher.diagnostics',   // "Diagnostics" is the same word in French
+      'teacher.progression',   // "Progression" likewise
     ];
     expect(same.filter((k) => !allowed.includes(k))).toEqual([]);
   });

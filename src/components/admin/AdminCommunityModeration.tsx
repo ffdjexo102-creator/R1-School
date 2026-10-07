@@ -20,6 +20,7 @@ import {
   type ReportTargetPreview,
 } from '@/lib/community/api';
 import { formatRelative } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
 
 const STATUS_META: Record<
   ReportRow['status'],
@@ -39,6 +40,7 @@ type Filter = 'all' | 'open' | ReportRow['status'];
  * the admin-only resolve_report RPC — every action is auditable.
  */
 export default function AdminCommunityModeration() {
+  const { t, locale } = useI18n();
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [previews, setPreviews] = useState<Map<string, ReportTargetPreview>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -167,7 +169,7 @@ export default function AdminCommunityModeration() {
                     <p className="text-[11px] tabular-nums text-slate-400">
                       Reported by <span className="font-semibold text-slate-600 dark:text-slate-300">{r.reporter_name || 'Unknown'}</span>
                       {' · '}
-                      <time dateTime={r.created_at}>{formatRelative(r.created_at)}</time>
+                      <time dateTime={r.created_at}>{formatRelative(r.created_at, locale, t)}</time>
                     </p>
                   </div>
                   {isOpen && (
@@ -255,7 +257,7 @@ export default function AdminCommunityModeration() {
                   <p className="text-[11px] italic text-slate-400">Note: {r.admin_note}</p>
                 )}
                 {r.resolved_at && (
-                  <p className="text-[11px] tabular-nums text-slate-400">Closed {formatRelative(r.resolved_at)}</p>
+                  <p className="text-[11px] tabular-nums text-slate-400">Closed {formatRelative(r.resolved_at, locale, t)}</p>
                 )}
                 </div>
               </li>

@@ -9,10 +9,12 @@ import { R1Textarea } from '@/components/r1/R1Forms';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { sendGeminiStreamingMessage } from '@/lib/ai/gemini';
 import { detectContentDir } from '@/lib/i18n/direction';
+import { useI18n } from '@/lib/i18n/provider';
 
 type ChatMsg = { id: string; role: 'user' | 'assistant'; content: string };
 
 export function GlobalQuickAI() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
@@ -107,7 +109,7 @@ export function GlobalQuickAI() {
           id="r1-quick-ai-fab"
           type="button"
           onClick={() => setOpen((v) => !v)}
-          aria-label={open ? 'Close Quick AI Tutor' : 'Open Quick AI Tutor'}
+          aria-label={open ? t('quickAi.close') : t('quickAi.open')}
           aria-expanded={open}
           aria-controls="r1-quick-ai-panel"
           className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 shadow-sm transition-all hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800"
@@ -123,7 +125,7 @@ export function GlobalQuickAI() {
           ref={panelRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Quick AI Tutor"
+          aria-label={t('quickAi.title')}
           className="hidden md:flex fixed bottom-[76px] right-5 z-40 max-h-[480px] w-[340px] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
         >
           {/* Header — minimal, academic */}
@@ -149,7 +151,7 @@ export function GlobalQuickAI() {
                 size="sm"
                 className="h-7 w-7 p-0"
                 onClick={() => setOpen(false)}
-                aria-label="Close Quick AI Tutor"
+                aria-label={t('quickAi.close')}
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
@@ -163,8 +165,10 @@ export function GlobalQuickAI() {
           >
             {messages.length === 0 && (
               <div className="border-t border-slate-200 py-4 text-center dark:border-slate-800">
-                <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Quick assistance</p>
-                <p className="mx-auto mt-1 max-w-[26ch] text-[11px] leading-relaxed text-slate-500">Ask about the current lesson, request an example, or get a practice question. No request until you send.</p>
+                <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('quickAi.title')}</p>
+                <p className="mx-auto mt-1 max-w-[26ch] text-[11px] leading-relaxed text-slate-500">
+                  {t('quickAi.body')}
+                </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                   {['Explain this concept', 'Give an example', 'Make a practice Q'].map((s) => (
                     <button
@@ -218,18 +222,18 @@ export function GlobalQuickAI() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Ask about this page…"
+                placeholder={t('quickAi.placeholder')}
                 rows={1}
                 className="max-h-[100px] min-h-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 shadow-none focus-visible:ring-0"
                 disabled={loading}
-                aria-label="Quick AI Tutor message"
+                aria-label={t('quickAi.message')}
               />
               <Button
                 size="sm"
                 onClick={handleSend}
                 disabled={!input.trim() || loading}
                 className="h-8 w-8 shrink-0 p-0"
-                aria-label="Send message"
+                aria-label={t('quickAi.send')}
               >
                 {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />}
               </Button>

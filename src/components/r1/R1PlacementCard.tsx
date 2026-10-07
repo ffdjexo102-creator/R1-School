@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { DIMENSION_LABELS, R1_DIMENSIONS } from '@/lib/r1/dimensions';
 import { fetchR1Me } from '@/lib/r1/me-client';
 import type { R1Me } from '@/lib/r1/types';
+import { useI18n } from '@/lib/i18n/provider';
 
 /**
  * R1 placement card for the dashboard (variant 'compact') and profile page
@@ -17,6 +18,7 @@ import type { R1Me } from '@/lib/r1/types';
  * deterministic GET /api/r1/me snapshot.
  */
 export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' | 'full' }) {
+  const { t, formatNumber } = useI18n();
   const [r1, setR1] = useState<R1Me | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -48,16 +50,16 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
       <Card className="dark:bg-slate-900 dark:border-slate-800">
         <CardHeader>
           <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Rocket className="h-5 w-5 text-primary" /> R1 Placement
+            <Rocket className="h-5 w-5 text-primary" /> {t('r1.placement')}
           </CardTitle>
           <CardDescription className="dark:text-slate-400">
-            Complete your R1 diagnostic to unlock your Stage, Level and learning path.
+            {t('r1.placementBody')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link href="/welcome">
             <Button className="text-xs font-semibold">
-              Take the Diagnostic <ArrowRight className="h-4 w-4 ml-1.5" />
+              {t('r1.takeDiagnostic')} <ArrowRight className="h-4 w-4 ms-1.5 rtl:rotate-180" />
             </Button>
           </Link>
         </CardContent>
@@ -82,30 +84,30 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
             >
               {r1.domain.icon}
             </span>
-            R1 Placement
+            {t('r1.placement')}
           </CardTitle>
           <CardDescription className="dark:text-slate-400">{r1.domain.name}</CardDescription>
         </div>
         <Badge variant="secondary" className="text-[10px]">
-          Deterministic • {r1.placement.mastery_pct}% mastery
+          {t('r1.deterministic', { pct: formatNumber(r1.placement.mastery_pct) })}
         </Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-md border border-slate-100 dark:border-slate-800 p-3.5 text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Stage</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t('r1.stage')}</p>
             <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {r1.placement.stage_number}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{r1.stage?.title}</p>
           </div>
           <div className="rounded-md border border-slate-100 dark:border-slate-800 p-3.5 text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Level</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t('r1.level')}</p>
             <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {r1.placement.level_number}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              within Stage {r1.placement.stage_number}
+              {t('r1.withinStage', { stage: formatNumber(r1.placement.stage_number) })}
             </p>
           </div>
         </div>
@@ -113,7 +115,7 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
         {r1.strategy.length > 0 && (
           <div>
             <p className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Target className="h-3.5 w-3.5 text-primary" /> Strategy
+              <Target className="h-3.5 w-3.5 text-primary" /> {t('r1.strategy')}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               {r1.strategy.slice(0, 2).map((s) => s.label).join(' • ')}
@@ -124,7 +126,7 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
         {pathItems.length > 0 && (
           <div>
             <p className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Map className="h-3.5 w-3.5 text-primary" /> Next up
+              <Map className="h-3.5 w-3.5 text-primary" /> {t('r1.nextUp')}
             </p>
             <ol className="space-y-1">
               {pathItems.map((p, i) => (
@@ -142,7 +144,7 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
         {variant === 'full' && profileRows.length > 0 && (
           <div>
             <p className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-3">
-              Learning Dimensions
+              {t('r1.learningDimensions')}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
               {profileRows.map(({ d, v }) => (
@@ -162,7 +164,7 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
 
         <Link href="/assessments" className="block">
           <Button variant="outline" className="w-full text-xs font-semibold">
-            Manage my R1 path <ArrowRight className="h-4 w-4 ml-1.5" />
+            {t('r1.managePath')} <ArrowRight className="h-4 w-4 ms-1.5 rtl:rotate-180" />
           </Button>
         </Link>
       </CardContent>

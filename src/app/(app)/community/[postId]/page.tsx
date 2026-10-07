@@ -32,8 +32,10 @@ import {
 import type { FlatComment } from '@/lib/community/types';
 import { canModerate, canPin, isTeacherRole } from '@/lib/community/types';
 import { formatRelative } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
 
 export default function PostDetailPage() {
+  const { t, locale } = useI18n();
   const params = useParams<{ postId: string }>();
   const postId = typeof params?.postId === 'string' ? params.postId : '';
   const { user } = useAuth();
@@ -203,7 +205,7 @@ export default function PostDetailPage() {
             )}
             <p className="text-xs text-slate-400">
               By <span className="font-semibold text-slate-600 dark:text-slate-300">{post.author_name}</span> ·{' '}
-              <time dateTime={post.created_at}>{formatRelative(post.created_at)}</time>
+              <time dateTime={post.created_at}>{formatRelative(post.created_at, locale, t)}</time>
               {(post.subject || post.topic) && (
                 <>
                   {' · '}

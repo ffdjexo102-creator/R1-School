@@ -1,17 +1,17 @@
 import { PLANS, getSavings, type BillingPeriod } from '@/lib/plans/config';
+import { useI18n, type MessageKey } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
-const OPTIONS: { id: BillingPeriod; label: string; hint: string }[] = [
-  { id: 'monthly', label: 'Monthly', hint: 'Billed every month' },
-  { id: '3months', label: '3 months', hint: 'Billed every 3 months' },
-  { id: 'yearly', label: 'Yearly', hint: 'Billed once a year' },
+/** Labels/hints are localized; the period ids sent to the API are not. */
+const OPTION_KEYS: {
+  id: BillingPeriod;
+  label: MessageKey;
+  hint: MessageKey;
+}[] = [
+  { id: 'monthly', label: 'plans.toggle.monthly', hint: 'plans.toggle.hint.monthly' },
+  { id: '3months', label: 'plans.toggle.3months', hint: 'plans.toggle.hint.3months' },
+  { id: 'yearly', label: 'plans.toggle.yearly', hint: 'plans.toggle.hint.yearly' },
 ];
-
-function discountLabel(period: BillingPeriod): string | null {
-  if (period === 'monthly') return null;
-  const savings = getSavings(PLANS.MAX, period);
-  return savings ? `Save ${savings.percent}%` : null;
-}
 
 export default function BillingToggle({
   period,
@@ -20,21 +20,28 @@ export default function BillingToggle({
   period: BillingPeriod;
   onChange: (period: BillingPeriod) => void;
 }) {
+  const { t } = useI18n();
+  const discountLabel = (p: BillingPeriod): string | null => {
+    if (p === 'monthly') return null;
+    const savings = getSavings(PLANS.MAX, p);
+    return savings ? t('plans.savePercent', { percent: savings.percent }) : null;
+  };
+
   return (
     <fieldset>
-      <legend className="sr-only">Billing period</legend>
+      <legend className="sr-only">{t('plans.toggle.legend')}</legend>
       <div
         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900"
         role="radiogroup"
-        aria-label="Billing period"
+        aria-label={t('plans.toggle.legend')}
       >
-        {OPTIONS.map((opt) => {
+        {OPTION_KEYS.map((opt) => {
           const active = period === opt.id;
           const discount = discountLabel(opt.id);
           return (
             <label
               key={opt.id}
-              title={opt.hint}
+              title={t(opt.hint)}
               className={cn(
                 'cursor-pointer rounded-md px-4 py-2 text-[13px] font-semibold transition-colors',
                 'focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
@@ -51,7 +58,7 @@ export default function BillingToggle({
                 onChange={() => onChange(opt.id)}
                 className="sr-only"
               />
-              <span>{opt.label}</span>
+              <span>{t(opt.label)}</span>
               {discount && (
                 <span
                   className={cn(

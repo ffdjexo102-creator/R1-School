@@ -29,6 +29,7 @@ import { sanitizeCustomCode } from '../custom-code';
 import type { CustomCode } from '../custom-code';
 import { assertNoDangerousMarkup } from './ops-schema';
 import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
+import { packIntent, renderRequirementList } from './intent-spec';
 
 // ─── Visual direction catalogue ──────────────────────────────────────────────
 // Not a fixed house style: a menu the model chooses from, so the user's words
@@ -90,6 +91,12 @@ export const DesignPlanSchema = z.object({
   dominantVisual: z.string().trim().min(1).max(300),
   informationDensity: z.string().trim().min(1).max(200),
   compositionStrategy: z.string().trim().min(1).max(300),
+  /**
+   * The motion decision: what moves, when, how — or an explicit refusal
+   * ("static, no animation") when stillness is the choice. Empty means no
+   * decision was made, which inspection treats as a missing requirement.
+   */
+  motion: z.string().trim().max(300).optional().default(''),
   /**
    * The sentence that must be false of this slide. Naming the default the
    * design is refusing makes it much harder to quietly ship it.
@@ -274,11 +281,11 @@ const DIRECTION_MENU = VISUAL_DIRECTIONS
 
 /** The brief alone. The planning stage never writes markup, so it never sees a design field. */
 const PLAN_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
-{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn — the device the audience sees, not a description of the text","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","notThis":"the default this design refuses to be"}}`;
+{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn — the device the audience sees, not a description of the text","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","motion":"what moves, when, and how — e.g. 'headline wipes in, then markers stagger'; or 'static, no animation' when stillness is the deliberate choice","notThis":"the default this design refuses to be"}}`;
 
 /** The brief plus the artifact. Generation always returns both together. */
 const ARTIFACT_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
-{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","notThis":"the default this design refuses to be"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
+{"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","motion":"what moves, when, and how — or 'static, no animation' when stillness is deliberate","notThis":"the default this design refuses to be"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
 
 const GENERATION_RULES = `CONTENT SHAPES — name what this content IS, then let it pick the drawing:
 ${CONTENT_SHAPE_MENU}
@@ -320,7 +327,11 @@ DESIGN RULES — these decide the quality of the finished slide:
    - no external images, fonts, stylesheets or scripts — no URL may be fetched. Draw imagery with CSS and inline SVG instead, or leave the space elegantly empty;
    - \`js\` is normally empty. If interaction is genuinely requested, it may use only DOM inside the design plus the tiny \`r1cc\` helper (slideIndex/total/goTo/next/prev/ready), and it still cannot touch storage, the network, or the host page.
 
-12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.`;
+12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.
+
+13. Motion is part of the design. Decide it in the plan's "motion" field and implement it: authored \`@keyframes\` in your CSS for reveals, staggers, draws and sequences (the slide is a real DOM, so CSS animation just works), inline \`transition\` for state changes, and the \`js\` field only when interaction is genuinely asked for. If the request asked for animation, motion, a reveal or a build, the slide must actually move — a static result for a motion request is a defect. If stillness is the right choice, write "static, no animation" in the plan and ship a still slide.
+
+14. No generic AI slop. Never write boilerplate copy — "Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level". Never use emoji as icons, bullets or decoration. Never fall back on the default patterns: three identical icon-title-text cards, a gradient orb behind centered text, a giant decorative quotation mark, a wall of near-identical feature tiles. Every line must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, it is wrong here. Specificity beats polish.`;
 
 /** System prompt for a design-generation turn. */
 export function buildDesignSystemPrompt(): string {
@@ -362,11 +373,16 @@ export function buildDesignUserPrompt(args: {
    * rejected, it landed and then looked wrong.
    */
   renderProblems?: string[];
+  /** The user's requirements, verbatim — nothing here may be lost. */
+  requirements?: string[];
   slideIndex?: number;
   totalSlides?: number;
 }): string {
   const parts: string[] = [];
-  parts.push(`DESIGN REQUEST: ${args.intent.slice(0, 2000)}`);
+  parts.push(`DESIGN REQUEST (authoritative — every requirement it states must survive):\n${packIntent(args.intent, 10000)}`);
+  if (args.requirements && args.requirements.length > 0) {
+    parts.push(`NON-NEGOTIABLE REQUIREMENTS (verbatim from the user — the design fails if any of these is missing):\n${renderRequirementList(args.requirements)}`);
+  }
   if (args.slideIndex) {
     parts.push(`This is slide ${args.slideIndex}${args.totalSlides ? ` of ${args.totalSlides}` : ''}.`);
   }
@@ -409,6 +425,7 @@ export function renderDesignBrief(plan: DesignPlan): string {
     `DOMINANT VISUAL: ${plan.dominantVisual}`,
     `DENSITY: ${plan.informationDensity}`,
     `COMPOSITION STRATEGY: ${plan.compositionStrategy}`,
+    `MOTION: ${plan.motion || 'no motion decision was made — decide it: author keyframes for a reveal/sequence when the request asks for motion, or state "static, no animation" when stillness is deliberate'}`,
     `NOT THIS: ${plan.notThis} — the slide must not end up as this.`,
   ].join('\n');
 }
@@ -425,6 +442,7 @@ export async function planDesign(
   run: (args: { systemPrompt: string; userPrompt: string }) => Promise<unknown>,
   slideIndex?: number,
   totalSlides?: number,
+  requirements?: string[],
 ): Promise<DesignPlan> {
   const raw = await run({
     systemPrompt: `You are the planning stage of a presentation design agent. You produce a design brief only — no HTML, no CSS, no markup.
@@ -436,6 +454,7 @@ Design is decided before code exists. Work the brief in this order:
   3. SELECT THE COMPOSITION — the content's shape decides the drawing. Be specific: a process is a flow of connected stages, a chronology is an axis with dated markers, a comparison is aligned lanes, a quantity is oversized numerals.
   4. PLAN HIERARCHY AND LAYOUT — read order, regions, type scale, where whitespace and the focal point go.
   5. State WHAT IS DRAWN in "visualEvidence" — a device the audience sees, never "a paragraph explaining…".
+  6. DECIDE THE MOTION in "motion" — what moves, when, and how (headline wipes in, markers stagger, numbers count up…), or "static, no animation" when stillness is the deliberate choice. If the request asked for animation, the brief must call for it.
 
 Be concrete and decisive: vague briefs produce generic slides. Name the px sizes, the region names, the exact device. "notThis" must name the boring default you are refusing (usually a heading with stacked paragraphs).
 
@@ -450,7 +469,8 @@ ${DIRECTION_MENU}
 
 Reply with ONLY this JSON object:
 ${PLAN_CONTRACT}`,
-    userPrompt: `REQUEST: ${intent.slice(0, 2000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}
+    userPrompt: `REQUEST (authoritative — carry every requirement it states):
+${packIntent(intent, 8000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}${requirements && requirements.length > 0 ? `\n\nNON-NEGOTIABLE REQUIREMENTS (verbatim — the brief must honour all of them):\n${renderRequirementList(requirements)}` : ''}
 
 Decide the design brief now. The composition must follow from what the content is, not from habit.`,
   });

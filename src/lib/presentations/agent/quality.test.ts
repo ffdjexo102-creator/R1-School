@@ -162,4 +162,43 @@ describe('bounded refine loop', () => {
     expect(refiner).not.toHaveBeenCalled();
     expect(loop.passes).toBe(0);
   });
+
+  it('keeps refining while recheck reports outstanding requirements', async () => {
+    const el = heading();
+    el.text = textFromString('Fine');
+    el.text.paragraphs[0].runs[0].fontSize = 64;
+    const seed = docWith([el]);
+    let unmet = ['requirement not satisfied: "Include a chart of magma volume."'];
+    let seenIssues: string[] | undefined;
+    const refiner = vi.fn(async (input: { extraIssues?: string[] }): Promise<AgentOp[]> => {
+      seenIssues = input.extraIssues;
+      unmet = [];
+      return [{ op: 'rename_slide', slideId: seed.slides[0].id, name: 'Renamed' }];
+    });
+    const loop = await runRefineLoop(seed, (ops) => applyCommand(seed, { ...ops[0], type: 'rename_slide', label: 'r', payload: { slideId: seed.slides[0].id, name: 'x' } } as never), {
+      maxPasses: 2,
+      refiner,
+      recheck: () => unmet,
+    });
+    expect(refiner).toHaveBeenCalledTimes(1);
+    expect(seenIssues).toEqual(['requirement not satisfied: "Include a chart of magma volume."']);
+    expect(loop.passes).toBe(1);
+    expect(loop.extraRemaining).toBe(0);
+  });
+
+  it('discards a pass that fixes layout by dropping a requirement', async () => {
+    const seed = offCanvas();
+    let calls = 0;
+    const loop = await runRefineLoop(seed, (ops) => applyCommand(seed, { ...ops[0], type: 'move_element', label: 'r', payload: { slideId: seed.slides[0].id, moves: (ops[0] as { moves: unknown }).moves } } as never), {
+      maxPasses: 1,
+      refiner: async () => [{ op: 'move_element', moves: { [seed.slides[0].elements[0].id]: { x: 96, y: 96 } } }],
+      recheck: () => {
+        calls += 1;
+        return calls === 1 ? [] : ['requirement not satisfied: "keep the chart"'];
+      },
+    });
+    expect(loop.passes).toBe(0);
+    expect(loop.notes.join(' ')).toContain('worse');
+    expect(loop.document.slides[0].elements[0].x).toBe(1200);
+  });
 });

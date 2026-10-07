@@ -17,6 +17,7 @@ import R1ReviewQueue from '@/components/review/R1ReviewQueue';
 import AdminCommunityModeration from '@/components/admin/AdminCommunityModeration';
 import AdminAIProviders from '@/components/admin/AdminAIProviders';
 import AdminPromotions from '@/components/admin/AdminPromotions';
+import AdminLaunchAccess from '@/components/admin/AdminLaunchAccess';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -243,6 +244,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
             <TabsTrigger value="ai-providers">AI Providers</TabsTrigger>
             <TabsTrigger value="promotions">Promotions</TabsTrigger>
+            <TabsTrigger value="launch-access">Launch Access</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -548,6 +550,13 @@ export default function AdminDashboard() {
               RLS), not in this tab's visibility. */}
           <TabsContent value="promotions" className="space-y-6">
             <AdminPromotions />
+          </TabsContent>
+
+          {/* Launch Access — same self-owned pattern as Promotions: the panel
+              fetches /api/admin/launch-access, which enforces requireAdmin()
+              plus the is_admin() RLS policies on the config and audit rows. */}
+          <TabsContent value="launch-access" className="space-y-6">
+            <AdminLaunchAccess />
           </TabsContent>
         </Tabs>
       )}

@@ -20,15 +20,16 @@ import { textToPlain } from '../schema';
 import { generateJson } from '@/lib/lessons/llm';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { assertNoDangerousMarkup } from './ops-schema';
+import { INTENT_MAX, clampIntent, extractRequirements, packIntent } from './intent-spec';
 
 export const EnhancedSpecSchema = z.object({
   /** The request, restated for execution. Never a different presentation. */
-  intent: z.string().trim().min(1).max(2000),
+  intent: z.string().trim().min(1).max(INTENT_MAX),
   presentationType: z.string().trim().min(1).max(120).default('presentation'),
   audience: z.string().trim().min(1).max(200).default('the stated audience'),
-  explicitRequirements: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
-  inferredRequirements: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
-  slidePlan: z.array(z.string().trim().min(1).max(300)).max(24).default([]),
+  explicitRequirements: z.array(z.string().trim().min(1).max(600)).max(48).default([]),
+  inferredRequirements: z.array(z.string().trim().min(1).max(600)).max(24).default([]),
+  slidePlan: z.array(z.string().trim().min(1).max(300)).max(40).default([]),
   visualSystem: z.string().trim().max(1200).default(''),
   technicalNotes: z.string().trim().max(1200).default(''),
   /** Where authored HTML/CSS/JS is the better implementation. */
@@ -55,7 +56,7 @@ ${ENHANCE_SCHEMA_HINT}
 
 Field guidance:
 - intent: the user's request, kept intact and made specific enough to execute.
-- explicitRequirements: what the user literally asked for.
+- explicitRequirements: what the user literally asked for. Extract EVERY literal constraint the request states — slide counts, audience, must-include content, must-not content, motion, layout and style directives — one per item, up to 48 items. Never summarise requirements away or merge them into one line: anything you drop here is a requirement the builder never sees.
 - inferredRequirements: what a professional would add (structure, tone, an opening/closing, source attribution, pacing).
 - slidePlan: one line per slide, in order, each naming what that slide must achieve.
 - visualSystem: typography scale, colour, spacing rhythm, alignment, contrast. Name real decisions, not "use good design".
@@ -94,7 +95,10 @@ const SLIDE_SIZE = '1280x720';
  * honest: it never invents content the user did not ask for.
  */
 export function buildFallbackSpec(intent: string, doc: Presentation | null): EnhancedSpec {
-  const s = readSignals(intent);
+  // Total function: never throws, whatever length or shape the request has.
+  const safeIntent = clampIntent(intent);
+  const s = readSignals(safeIntent);
+  const requirements = extractRequirements(safeIntent);
   const existing = doc ? `${doc.slides.length} slide${doc.slides.length === 1 ? '' : 's'} exist already; edit them in place unless the request clearly calls for a new deck.` : 'This is a new presentation.';
   const plan: string[] = [];
   if (s.slideCount > 0) {
@@ -111,10 +115,10 @@ export function buildFallbackSpec(intent: string, doc: Presentation | null): Enh
     );
   }
   return EnhancedSpecSchema.parse({
-    intent,
+    intent: safeIntent,
     presentationType: 'presentation',
     audience: s.audience ?? (s.isEdit ? 'the presenter editing an existing deck' : 'a general professional audience'),
-    explicitRequirements: [intent],
+    explicitRequirements: (requirements.length > 0 ? requirements : [safeIntent]).slice(0, 48),
     inferredRequirements: [
       existing,
       'One idea per slide, with a clear visual hierarchy: headline, supporting content, breathing room.',
@@ -193,7 +197,16 @@ export async function enhancePrompt(
   intent: string,
   options: EnhanceOptions = {},
 ): Promise<EnhanceResult> {
-  const fallback = () => ({ spec: buildFallbackSpec(intent, options.doc ?? null), enhanced: false });
+  const safeIntent = clampIntent(intent);
+  // Last line of defence: even a bug in the fallback itself must not fail the
+  // request — the minimal spec has defaults for every field but intent.
+  const fallback = (): EnhanceResult => {
+    try {
+      return { spec: buildFallbackSpec(safeIntent, options.doc ?? null), enhanced: false };
+    } catch {
+      return { spec: EnhancedSpecSchema.parse({ intent: safeIntent.trim() || 'Build a presentation from this request.' }), enhanced: false };
+    }
+  };
   const transport = options.transport ?? generateJson;
   try {
     const apiKey = await resolveAiKey();
@@ -207,7 +220,8 @@ export async function enhancePrompt(
     const signals = readSignals(intent);
     const raw = await transport<unknown>({
       systemPrompt: ENHANCE_CONTRACT,
-      userPrompt: `USER REQUEST: ${intent.slice(0, 2000)}
+      userPrompt: `USER REQUEST (every requirement in it must be extracted, not summarised):
+${packIntent(safeIntent, 8000)}
 
 REQUEST SIGNALS (detected, may be empty — trust the request text over these):
 - explicit slide count: ${signals.slideCount || 'not stated'}
@@ -235,7 +249,7 @@ Return the JSON specification now.`,
     // replaced the subject: the original request always stays authoritative.
     assertNoDangerousMarkup(parsed.data, 'spec');
     if (parsed.data.intent.trim().length === 0) return fallback();
-    return { spec: { ...parsed.data, intent }, enhanced: true };
+    return { spec: { ...parsed.data, intent: safeIntent }, enhanced: true };
   } catch {
     return fallback();
   }

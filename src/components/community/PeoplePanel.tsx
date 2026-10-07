@@ -24,6 +24,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useChat } from '@/context/ChatContext';
 import * as social from '@/lib/supabase/social';
 import type { SocialFriendRequest, SocialProfile } from '@/lib/supabase/social';
+import { useI18n } from '@/lib/i18n/provider';
 
 interface FriendItem {
   id: string;
@@ -37,6 +38,7 @@ interface FriendItem {
  * friends — preserved from the previous hub, unchanged in behavior.
  */
 export default function PeoplePanel({ viewerId }: { viewerId: string }) {
+  const { t, formatNumber } = useI18n();
   const router = useRouter();
   const { openConversationWithUser } = useChat();
   const [subTab, setSubTab] = useState('search');
@@ -81,11 +83,11 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
           .filter(Boolean) as FriendItem[],
       );
     } catch {
-      setError('Could not load people data. Check your connection.');
+      setError(t('community.peopleError'));
     } finally {
       setLoading(false);
     }
-  }, [viewerId]);
+  }, [viewerId, t]);
 
   useEffect(() => {
     load();
@@ -95,7 +97,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
     };
   }, [load, viewerId]);
 
-  const nameOf = (p?: SocialProfile | null) => p?.display_name || p?.username || 'Student';
+  const nameOf = (p?: SocialProfile | null) => p?.display_name || p?.username || t('community.student');
 
   const relationStatus = (id: string): 'me' | 'friend' | 'sent' | 'received' | 'none' => {
     if (id === viewerId) return 'me';
@@ -108,10 +110,10 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
   const sendInvite = async (target: SocialProfile) => {
     try {
       await social.sendFriendRequest(viewerId, target.id);
-      flash(`Invitation sent to ${nameOf(target)}.`);
+      flash(t('community.inviteSent', { name: nameOf(target) }));
       load();
     } catch {
-      flash('Could not send the invitation.');
+      flash(t('community.inviteFailed'));
     }
   };
 
@@ -120,7 +122,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
       await social.respondToFriendRequest(requestId, status);
       load();
     } catch {
-      flash('Could not update the invitation.');
+      flash(t('community.inviteUpdateFailed'));
     }
   };
 
@@ -129,7 +131,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
       await social.removeFriend(viewerId, friendId);
       load();
     } catch {
-      flash('Could not remove this friend.');
+      flash(t('community.removeFriendFailed'));
     }
   };
 
@@ -138,7 +140,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
       const roomId = await openConversationWithUser(id, name, '');
       router.push(`/chat?room=${roomId}`);
     } catch (e) {
-      flash((e as Error)?.message || 'Could not open the conversation.');
+      flash((e as Error)?.message || t('community.openChatFailed'));
     }
   };
 
@@ -157,7 +159,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16 text-xs text-slate-400">
-        Loading people…
+        {t('community.loadingPeople')}
       </div>
     );
   }
@@ -175,25 +177,30 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
 
       <Tabs value={subTab} onValueChange={setSubTab}>
         <TabsList className="flex-wrap h-auto w-full sm:w-auto">
-          <TabsTrigger value="search">Directory</TabsTrigger>
+          <TabsTrigger value="search">{t('community.directory')}</TabsTrigger>
           <TabsTrigger value="invites">
-            Invitations{incoming.length > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[9px] font-bold text-white">{incoming.length}</span>}
+            {t('community.invitations')}
+            {incoming.length > 0 && (
+              <span className="ms-1.5 rounded-full bg-primary px-1.5 text-[9px] font-bold text-white">
+                {formatNumber(incoming.length)}
+              </span>
+            )}
           </TabsTrigger>
-          <TabsTrigger value="friends">My Friends ({friends.length})</TabsTrigger>
+          <TabsTrigger value="friends">{t('community.myFriends', { count: formatNumber(friends.length) })}</TabsTrigger>
         </TabsList>
 
         {/* Directory */}
         <TabsContent value="search" className="space-y-4">
           <Card className="p-4 dark:bg-slate-900 dark:border-slate-800">
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden />
+              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden />
               <Input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search students by name or @username…"
-                aria-label="Search people"
-                className="pl-10 h-11 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-sm"
+                placeholder={t('community.searchStudents')}
+                aria-label={t('community.searchPeople')}
+                className="ps-10 h-11 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-sm"
               />
             </div>
           </Card>
@@ -201,7 +208,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
             <Card className="p-8 text-center space-y-2 dark:bg-slate-900 dark:border-slate-800">
               <User className="h-8 w-8 text-slate-300 mx-auto" aria-hidden />
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                {query ? `No student matches “${query}”` : 'No registered users yet'}
+                {query ? t('community.noStudentMatches', { query }) : t('community.noUsers')}
               </p>
             </Card>
           ) : (
@@ -228,17 +235,17 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                       <div className="flex-1 min-w-0 space-y-0.5">
                         <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-2">
                           {nameOf(u)}
-                          {status === 'me' && <Badge variant="secondary" className="text-[9px]">You</Badge>}
+                          {status === 'me' && <Badge variant="secondary" className="text-[9px]">{t('community.you')}</Badge>}
                         </p>
                         <p className="text-xs text-slate-400 truncate">@{u.username}</p>
                         <div className="pt-2 flex items-center gap-2 flex-wrap">
                           {status === 'me' ? (
-                            <Badge variant="outline" className="text-[10px]">This is you</Badge>
+                            <Badge variant="outline" className="text-[10px]">{t('community.thisIsYou')}</Badge>
                           ) : status === 'friend' ? (
                             <>
-                              <Badge variant="success" className="text-[10px] gap-1"><UserCheck className="h-3 w-3" /> Friend</Badge>
+                              <Badge variant="success" className="text-[10px] gap-1"><UserCheck className="h-3 w-3" /> {t('community.friend')}</Badge>
                               <Button size="sm" variant="outline" className="h-7 text-[11px] gap-1 font-semibold" onClick={() => openChat(nameOf(u), u.id)}>
-                                <MessageSquare className="h-3 w-3" /> Message
+                                <MessageSquare className="h-3 w-3" /> {t('community.message')}
                               </Button>
                             </>
                           ) : status === 'received' ? (
@@ -248,16 +255,16 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                               );
                               return req ? (
                                 <>
-                                  <Button size="sm" className="h-7 text-[11px] font-semibold" onClick={() => respond(req.id, 'accepted')}>Accept</Button>
-                                  <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => respond(req.id, 'rejected')}>Decline</Button>
+                                  <Button size="sm" className="h-7 text-[11px] font-semibold" onClick={() => respond(req.id, 'accepted')}>{t('community.accept')}</Button>
+                                  <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => respond(req.id, 'rejected')}>{t('community.decline')}</Button>
                                 </>
                               ) : null;
                             })()
                           ) : status === 'sent' ? (
-                            <Badge variant="warning" className="text-[10px] gap-1"><Clock className="h-3 w-3" /> Invitation sent</Badge>
+                            <Badge variant="warning" className="text-[10px] gap-1"><Clock className="h-3 w-3" /> {t('community.invitationSent')}</Badge>
                           ) : (
                             <Button size="sm" className="h-7 text-[11px] gap-1 font-semibold" onClick={() => sendInvite(u)}>
-                              <UserPlus className="h-3 w-3" /> Invite
+                              <UserPlus className="h-3 w-3" /> {t('community.invite')}
                             </Button>
                           )}
                         </div>
@@ -274,11 +281,11 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
         <TabsContent value="invites" className="space-y-6">
           <section aria-labelledby="incoming-invites" className="space-y-3">
             <h2 id="incoming-invites" className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Inbox className="h-4 w-4 text-primary" aria-hidden /> Received ({incoming.length})
+              <Inbox className="h-4 w-4 text-primary" aria-hidden /> {t('community.received', { count: formatNumber(incoming.length) })}
             </h2>
             {incoming.length === 0 ? (
               <Card className="p-6 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-xs text-slate-400">No pending invitations.</p>
+                <p className="text-xs text-slate-400">{t('community.noPending')}</p>
               </Card>
             ) : (
               <ul className="space-y-2.5">
@@ -291,15 +298,17 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                           <UserAvatar src={sender?.avatar_url || undefined} name={nameOf(sender)} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{nameOf(sender)}</p>
-                            <p className="text-xs text-slate-400 truncate">@{sender?.username || ''} wants to connect</p>
+                            <p className="text-xs text-slate-400 truncate">
+                              {t('community.wantsToConnect', { username: sender?.username || '' })}
+                            </p>
                           </div>
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" className="h-8 text-xs font-semibold" onClick={() => respond(req.id, 'accepted')}>
-                            <Check className="h-3.5 w-3.5 mr-1" /> Accept
+                            <Check className="h-3.5 w-3.5 me-1" /> {t('community.accept')}
                           </Button>
                           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => respond(req.id, 'rejected')}>
-                            <X className="h-3.5 w-3.5 mr-1" /> Decline
+                            <X className="h-3.5 w-3.5 me-1" /> {t('community.decline')}
                           </Button>
                         </div>
                       </Card>
@@ -312,11 +321,11 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
 
           <section aria-labelledby="outgoing-invites" className="space-y-3">
             <h2 id="outgoing-invites" className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-slate-400" aria-hidden /> Sent by you ({outgoing.length})
+              <Clock className="h-4 w-4 text-slate-400" aria-hidden /> {t('community.sentByYou', { count: formatNumber(outgoing.length) })}
             </h2>
             {outgoing.length === 0 ? (
               <Card className="p-6 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-xs text-slate-400">Nothing waiting on a response.</p>
+                <p className="text-xs text-slate-400">{t('community.nothingWaiting')}</p>
               </Card>
             ) : (
               <ul className="space-y-2.5">
@@ -329,11 +338,11 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                           <UserAvatar src={receiver?.avatar_url || undefined} name={nameOf(receiver)} size="sm" fallbackClassName="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400" className="rounded-full border border-amber-200 dark:border-amber-900" />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{nameOf(receiver)}</p>
-                            <p className="text-xs text-slate-400 truncate">Waiting for their response…</p>
+                            <p className="text-xs text-slate-400 truncate">{t('community.waitingForResponse')}</p>
                           </div>
                         </div>
                         <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => respond(req.id, 'rejected')}>
-                          <Trash2 className="h-3.5 w-3.5" /> Cancel
+                          <Trash2 className="h-3.5 w-3.5" /> {t('community.cancel')}
                         </Button>
                       </Card>
                     </li>
@@ -349,12 +358,12 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
           {friends.length === 0 ? (
             <Card className={cn('p-10 text-center space-y-3 dark:bg-slate-900 dark:border-slate-800')}>
               <UserPlus className="h-8 w-8 text-slate-300 mx-auto" aria-hidden />
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">No friends yet</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('community.noFriends')}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                Invite classmates from the Directory. Once they accept, you can message each other here.
+                {t('community.noFriendsBody')}
               </p>
               <Button size="sm" className="text-xs font-semibold" onClick={() => setSubTab('search')}>
-                Browse directory
+                {t('community.browseDirectory')}
               </Button>
             </Card>
           ) : (
@@ -371,9 +380,9 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button size="sm" className="h-8 text-[11px] gap-1 font-semibold" onClick={() => openChat(f.name, f.id)}>
-                        <MessageSquare className="h-3 w-3" /> Message
+                        <MessageSquare className="h-3 w-3" /> {t('community.message')}
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400 hover:text-red-500" aria-label={`Remove ${f.name}`} onClick={() => removeFriend(f.id)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400 hover:text-red-500" aria-label={t('community.removeFriend', { name: f.name })} onClick={() => removeFriend(f.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { R1Masthead, R1Section, R1Meter, R1Index, R1Loading, R1Error } from '@/components/r1/R1';
 import { R1Textarea } from '@/components/r1/R1Forms';
 import type { R1ClientQuestion } from '@/lib/r1/assessment/integrity';
+import { useI18n, type MessageKey } from '@/lib/i18n/provider';
 
 interface CycleStatus {
   cycle_type: 'weekly' | 'monthly' | 'yearly';
@@ -50,26 +51,19 @@ interface SubmitResult {
 
 type QuizState = 'idle' | 'running' | 'submitting' | 'done';
 
-const CYCLE_INFO: Record<string, { label: string; blurb: string; cadence: string }> = {
-  weekly: {
-    label: 'Weekly',
-    blurb: 'Retrieval check on this week\u2019s path — due reviews and weak skills first.',
-    cadence: 'one per week',
-  },
-  monthly: {
-    label: 'Monthly',
-    blurb: 'Broader sweep: ~60% current stage, ~40% transfer from earlier stages.',
-    cadence: 'one per month',
-  },
-  yearly: {
-    label: 'Yearly',
-    blurb: 'The strict gate: stage advancement evidence, spanning your whole journey.',
-    cadence: 'one per year',
-  },
+/**
+ * Cycle copy lives in the catalogue, so the three cycle types localize with the
+ * rest of the page. `key` is the cycle_type from the API and never translated.
+ */
+const CYCLE_INFO: Record<string, { key: 'weekly' | 'monthly' | 'yearly' }> = {
+  weekly: { key: 'weekly' },
+  monthly: { key: 'monthly' },
+  yearly: { key: 'yearly' },
 };
 
 export default function AssessmentsPage() {
   const router = useRouter();
+  const { t, formatNumber } = useI18n();
   const [cycles, setCycles] = useState<CycleStatus[]>([]);
   const [domainName, setDomainName] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -102,11 +96,11 @@ export default function AssessmentsPage() {
       setCycles(data.cycles ?? []);
       setDomainName(data.domain?.name ?? '');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load assessments.');
+      setError(e instanceof Error ? e.message : t('assessments.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -128,7 +122,7 @@ export default function AssessmentsPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || 'Failed to start the assessment.');
+        throw new Error(body.error || t('assessments.startFailed'));
       }
       const data: StartResponse = await res.json();
       setAttemptId(data.attempt_id);
@@ -136,11 +130,11 @@ export default function AssessmentsPage() {
       setQuestions(data.questions ?? []);
       questionStartedAt.current = Date.now();
       if (!data.questions || data.questions.length === 0) {
-        throw new Error('No questions available for this cycle.');
+        throw new Error(t('assessments.noQuestions'));
       }
       setQuizState('running');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to start the assessment.');
+      setError(e instanceof Error ? e.message : t('assessments.startFailed'));
       setQuizState('idle');
     }
   };
@@ -181,7 +175,9 @@ export default function AssessmentsPage() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       if (!body.complete) {
-        setError(`Not all questions answered (${body.remaining} remaining).`);
+        setError(
+          t('assessments.unanswered', { remaining: formatNumber(body.remaining) }),
+        );
         setQuizState('running');
         return;
       }
@@ -189,7 +185,7 @@ export default function AssessmentsPage() {
       setQuizState('done');
       void load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to submit the assessment.');
+      setError(e instanceof Error ? e.message : t('assessments.submitFailed'));
       setQuizState('running');
     }
   };
@@ -199,27 +195,28 @@ export default function AssessmentsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Assessment cycles"
-        title="Assessments"
-        lede="Deterministic cycles drawn from the item bank — results feed your mastery, progression and XP. Each cycle is limited to one attempt per period."
+        kicker={t('assessments.kicker')}
+        title={t('assessments.title')}
+        lede={t('assessments.lede')}
         meta={domainName ? domainName : undefined}
         action={
           <Button variant="outline" size="sm" className="text-xs font-medium" onClick={() => router.push('/dashboard')}>
-            Back to overview
+            {t('assessments.backToOverview')}
           </Button>
         }
       />
 
       {error && <R1Error message={error} onRetry={load} />}
 
-      {loading && <R1Loading label="Loading assessment cycles" rows={3} />}
+      {loading && <R1Loading label={t('assessments.loadingCycles')} rows={3} />}
 
       {/* ── Cycles — R1 ledger ─────────────────────────────────────────────── */}
       {!loading && quizState === 'idle' && (
-        <R1Section label="Cycles" hint={`${cycles.length} assessment windows`}>
+        <R1Section label={t('assessments.cycles')} hint={t('assessments.windows', { count: formatNumber(cycles.length) })}>
           <ol className="mt-1">
             {cycles.map((c, i) => {
               const info = CYCLE_INFO[c.cycle_type];
+              const cycleLabel = t(`assessments.${info.key}` as MessageKey);
               const current = c.cycle_key === c.current_key;
               const done = c.status === 'completed' && current;
               return (
@@ -228,19 +225,19 @@ export default function AssessmentsPage() {
                     <R1Index n={i + 1} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">
-                        {info.label}{' '}
-                        <span className="ml-1 text-[11px] font-medium normal-case tracking-normal text-slate-400">
-                          {info.cadence}
+                        {cycleLabel}{' '}
+                        <span className="ms-1 text-[11px] font-medium normal-case tracking-normal text-slate-400">
+                          {t(`assessments.${info.key}Cadence` as MessageKey)}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{info.blurb}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{t(`assessments.${info.key}Blurb` as MessageKey)}</p>
                       <p className="mt-1 text-[11px] tabular-nums text-slate-500">
                         {c.status === 'completed' ? (
-                          <>{c.passed ? 'Passed' : 'Failed'} · {c.score}%{!current && ` · ${c.cycle_key}`}</>
+                          <>{c.passed ? t('assessments.passed') : t('assessments.failed')} · {formatNumber(c.score ?? 0)}%{!current && ` · ${c.cycle_key}`}</>
                         ) : c.status === 'open' ? (
-                          <>In progress — resume to continue.</>
+                          <>{t('assessments.inProgress')}</>
                         ) : (
-                          <>Not taken this {c.cycle_type} period.</>
+                          <>{t('assessments.notTaken', { period: t(`assessments.${info.key}` as MessageKey).toLowerCase() })}</>
                         )}
                       </p>
                     </div>
@@ -251,7 +248,8 @@ export default function AssessmentsPage() {
                       disabled={done}
                       onClick={() => start(c.cycle_type)}
                     >
-                      {done ? 'Completed' : c.status === 'open' ? 'Resume' : 'Start'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      {done ? t('assessments.completed') : c.status === 'open' ? t('assessments.resume') : t('assessments.start')}{' '}
+                      <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                     </Button>
                   </div>
                 </li>
@@ -263,13 +261,23 @@ export default function AssessmentsPage() {
 
       {/* ── Quiz ───────────────────────────────────────────────────────────── */}
       {quizState !== 'idle' && quizState !== 'done' && q && (
-        <R1Section label={`${CYCLE_INFO[cycleType].label} assessment`} hint={`${index + 1} / ${questions.length} · ${cycleKey}`}>
+        <R1Section
+          label={t('assessments.assessment', { cycle: t(`assessments.${CYCLE_INFO[cycleType].key}` as MessageKey) })}
+          hint={t('assessments.questionProgress', {
+            current: formatNumber(index + 1),
+            total: formatNumber(questions.length),
+            key: cycleKey,
+          })}
+        >
           <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
             <div className="space-y-5">
             <R1Meter
               value={((index + (quizState === 'submitting' ? 1 : 0)) / questions.length) * 100}
-              label={`${CYCLE_INFO[cycleType].label} assessment`}
-              detail={`${index + 1} / ${questions.length}`}
+              label={t('assessments.assessment', { cycle: t(`assessments.${CYCLE_INFO[cycleType].key}` as MessageKey) })}
+              detail={t('assessments.questionOf', {
+                current: formatNumber(index + 1),
+                total: formatNumber(questions.length),
+              })}
             />
             <h2 className="r1-display text-[22px] leading-snug text-slate-900 dark:text-white">
               {q.prompt}
@@ -283,7 +291,7 @@ export default function AssessmentsPage() {
                       type="button"
                       disabled={quizState === 'submitting'}
                       onClick={() => answerCurrent(i)}
-                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-left disabled:opacity-50"
+                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-start disabled:opacity-50"
                     >
                       <R1Index n={i + 1} />
                       <span className="min-w-0 flex-1 text-[14px] font-medium text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
@@ -304,13 +312,13 @@ export default function AssessmentsPage() {
                       type="button"
                       disabled={quizState === 'submitting'}
                       onClick={() => answerCurrent(v)}
-                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-left disabled:opacity-50"
+                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-start disabled:opacity-50"
                     >
                       <R1Index n={i + 1} />
                       <span className="min-w-0 flex-1 text-[14px] font-semibold text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
-                        {v ? 'True' : 'False'}
+                        {v ? t('assessments.true') : t('assessments.false')}
                       </span>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -323,22 +331,23 @@ export default function AssessmentsPage() {
                   value={freeText}
                   onChange={(e) => setFreeText(e.target.value.slice(0, 4000))}
                   rows={5}
-                  placeholder="Write your answer — a teacher will review it. It never counts against you until it has a verdict."
-                  aria-label="Written answer"
+                  placeholder={t('assessments.writtenPlaceholder')}
+                  aria-label={t('assessments.writtenAnswer')}
                 />
                 <Button
                   className="w-full gap-1.5 text-xs font-semibold"
                   disabled={freeText.trim().length === 0 || quizState === 'submitting'}
                   onClick={() => answerCurrent(freeText.trim())}
                 >
-                  {isLast ? 'Finish' : 'Next'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isLast ? t('assessments.finish') : t('assessments.next')}{' '}
+                  <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                 </Button>
               </div>
             )}
 
             {quizState === 'submitting' && (
               <p className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Grading server-side…
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t('assessments.grading')}
               </p>
             )}
             </div>
@@ -348,27 +357,27 @@ export default function AssessmentsPage() {
 
       {/* ── Result ─────────────────────────────────────────────────────────── */}
       {quizState === 'done' && result && (
-        <R1Section label="Result" hint={`${result.correct} of ${result.total} correct`}>
+        <R1Section label={t('assessments.result')} hint={t('assessments.correctOf', { correct: formatNumber(result.correct), total: formatNumber(result.total) })}>
           <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              {result.passed ? 'Assessment passed' : 'Keep practising'}
+              {result.passed ? t('assessments.passedTitle') : t('assessments.keepPractising')}
             </p>
             <p className="r1-display mt-1.5 text-[30px] leading-tight tabular-nums text-slate-900 dark:text-white">
-              {result.score}%
+              {formatNumber(result.score)}%
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {result.correct} of {result.total} auto-graded questions correct
-              {result.decision === 'level_up' && ` · Level ${result.from_level} → ${result.to_level}`}
-              {result.decision === 'stage_up' && ` · Stage advance — now Stage ${result.to_stage} · Level ${result.to_level}`}
-              {result.xp_awarded != null && ' · XP awarded (server-validated)'}
+              {t('assessments.autoGraded', { correct: formatNumber(result.correct), total: formatNumber(result.total) })}
+              {result.decision === 'level_up' && ` · ${t('assessments.levelUp', { from: formatNumber(result.from_level), to: formatNumber(result.to_level) })}`}
+              {result.decision === 'stage_up' && ` · ${t('assessments.stageUp', { stage: formatNumber(result.to_stage), level: formatNumber(result.to_level) })}`}
+              {result.xp_awarded != null && ` · ${t('assessments.xpAwarded')}`}
             </p>
             <div className="mt-4 max-w-md">
-              <R1Meter value={result.score} label="Assessment score" detail={`${result.score}%`} />
+              <R1Meter value={result.score} label={t('assessments.score')} detail={`${formatNumber(result.score)}%`} />
             </div>
             {result.decision === 'none' && result.reasons.length > 0 && (
               <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <p className="r1-section-label text-slate-400 dark:text-slate-500">
-                  Why no advancement yet
+                  {t('assessments.whyNoAdvancement')}
                 </p>
                 {result.reasons.map((r) => (
                   <p key={r} className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">• {r}</p>
@@ -376,7 +385,7 @@ export default function AssessmentsPage() {
               </div>
             )}
             <Button className="mt-5 w-full gap-1.5 text-xs font-semibold" onClick={() => setQuizState('idle')}>
-              Back to assessments
+              {t('assessments.backToAssessments')}
             </Button>
           </div>
         </R1Section>

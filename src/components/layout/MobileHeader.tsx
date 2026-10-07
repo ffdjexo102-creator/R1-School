@@ -44,7 +44,7 @@ export function MobileHeader() {
         </Button>
 
         {isAuthenticated && user ? (
-          <Link href="/profile" aria-label={t('header.myProfile')} className="ml-0.5">
+          <Link href="/profile" aria-label={t('header.myProfile')} className="ms-0.5">
             <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700" />
           </Link>
         ) : null}

@@ -21,6 +21,8 @@ import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, ins
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
+import { INTENT_MAX, extractRequirements } from '@/lib/presentations/agent/intent-spec';
+import { inspectRequirements } from '@/lib/presentations/agent/requirements';
 
 /** What the quality loop did, surfaced to the client so the result is legible. */
 interface QualityReport {
@@ -29,18 +31,20 @@ interface QualityReport {
   resolved: number;
   remaining: number;
   notes: string[];
+  /** Requirement verification: how many were checked, which are unmet. */
+  requirements?: { checked: number; unmet: string[] };
 }
 export const runtime = 'nodejs';
 
 const TalkTurnSchema = z.object({
   role: z.enum(['user', 'agent']),
-  text: z.string().trim().min(1).max(2000),
+  text: z.string().trim().min(1).max(4000),
 }).strict();
 
 const RequestSchema = z.object({
   presentationId: z.string().trim().min(1).max(80),
   action: z.enum(['discuss', 'plan', 'design', 'apply']),
-  intent: z.string().trim().min(1).max(2000).optional(),
+  intent: z.string().trim().min(1).max(INTENT_MAX).optional(),
   slideId: z.string().trim().min(1).max(80).optional(),
   selection: z.object({ elementIds: z.array(z.string().trim().min(1).max(80)).max(50).optional() }).optional(),
   operations: z.array(z.unknown()).max(120).optional(),
@@ -84,6 +88,39 @@ function releaseLock(id: string): void {
  */
 function conflictStatus(errors: { message?: string }[]): 422 | 409 {
   return errors.some((e) => (e?.message ?? '').includes('SOURCE_VERSION_CONFLICT')) ? 409 : 422;
+}
+
+/** Slides whose scene this batch rewrote — the ones refinement may repair. */
+function authoredSourceSlides(ops: AgentOp[]): Set<string> {
+  const ids = new Set<string>();
+  for (const op of ops) if (op.op === 'set_slide_source' && op.slideId) ids.add(op.slideId);
+  return ids;
+}
+
+/**
+ * Composition critiques for every slide carrying a source scene. Findings on
+ * slides this request authored are fixable defects; findings on older scenes
+ * are advisory context only — rewriting someone's earlier slide to satisfy a
+ * heuristic would violate "edit only what the request asks for".
+ */
+function collectSceneFindings(
+  doc: Presentation,
+  authored: ReadonlySet<string>,
+): { authored: string[]; advisory: string[] } {
+  const out: { authored: string[]; advisory: string[] } = { authored: [], advisory: [] };
+  doc.slides.forEach((slide, i) => {
+    if (!slide.source || (!slide.source.html && !slide.source.css)) return;
+    const review = inspectDesignComposition(
+      { html: slide.source.html, css: slide.source.css, js: slide.source.js },
+      null,
+    );
+    for (const c of review.critiques) {
+      const line = `slide ${i + 1}${slide.name ? ` “${slide.name}”` : ''}: ${c}`;
+      if (authored.has(slide.id)) out.authored.push(line);
+      else out.advisory.push(line);
+    }
+  });
+  return out;
 }
 
 async function loadOwned(supabase: ReturnType<typeof createServerSupabaseClient>, id: string, userId: string) {
@@ -225,6 +262,9 @@ export async function POST(req: NextRequest) {
       // enhancement model is unavailable, so it is never a point of failure.
       const enhanced = await enhancePrompt(intent, { doc, model });
       const ctx = ctx0;
+      // Deterministic, verbatim requirement extraction — independent of any
+      // model, so requirements exist even when enhancement is unavailable.
+      const requirements = extractRequirements(intent);
 
       // Token budget scales with requested slide count (generation needs room
       // for complete JSON; truncation otherwise fails extraction).
@@ -258,18 +298,35 @@ export async function POST(req: NextRequest) {
       }
 
       // ── quality loop ────────────────────────────────────────────────────
-      // INSPECT is deterministic (no model call). REFINE is bounded, and a
-      // refinement is adopted only when it applies cleanly AND leaves the deck
-      // no worse, so the first valid build can never be replaced by a worse or
-      // broken one. A refinement is a second transaction against the built
-      // document; its operations travel back to the client with the preview so
-      // 'apply' re-validates the whole batch exactly as before.
+      // INSPECT is deterministic (no model call): geometry inspection plus
+      // requirement verification (did the build satisfy the user's literal
+      // requirements?) plus scene composition findings on slides this request
+      // authored. REFINE is bounded, and a refinement is adopted only when it
+      // applies cleanly AND leaves the deck no worse on both axes — so the
+      // first valid build can never be replaced by a worse or broken one, and
+      // a pass cannot fix layout by dropping a requirement. A refinement is a
+      // second transaction against the built document; its operations travel
+      // back to the client with the preview so 'apply' re-validates the whole
+      // batch exactly as before.
       const inspection = inspectPresentation(result.document);
+      const authoredIds = authoredSourceSlides(modelOps);
+      const scene = collectSceneFindings(result.document, authoredIds);
+      const reqReport = inspectRequirements(result.document, requirements);
       let finalOps = modelOps;
       let finalResult = result;
-      let quality: QualityReport = { inspected: inspection.weaknesses.length, passes: 0, resolved: 0, remaining: inspection.weaknesses.length, notes: [] };
+      let quality: QualityReport = {
+        inspected: inspection.weaknesses.length,
+        passes: 0,
+        resolved: 0,
+        remaining: inspection.weaknesses.length,
+        notes: [],
+      };
 
-      if (inspection.weaknesses.length > 0 && process.env.NODE_ENV !== 'test') {
+      const shouldRefine =
+        inspection.weaknesses.length > 0 ||
+        reqReport.unmet.length > 0 ||
+        scene.authored.length > 0;
+      if (shouldRefine && process.env.NODE_ENV !== 'test') {
         // Element ids are derived from the op's own ref (see stableElementId),
         // so a refinement written against the built document resolves when the
         // whole batch is replayed from the original document.
@@ -281,10 +338,25 @@ export async function POST(req: NextRequest) {
           return refined.document;
         }, {
           maxPasses: 2,
-          refiner: async ({ report, weaknesses }) => {
+          // Unmet requirements and authored-scene defects keep the loop alive
+          // just like geometry weaknesses do.
+          recheck: (d) => [
+            ...inspectRequirements(d, requirements).unmet,
+            ...collectSceneFindings(d, authoredIds).authored,
+          ],
+          refiner: async ({ document, report, weaknesses }) => {
+            // Recompute from the document the refiner is looking at: what is
+            // unmet NOW, and which scenes still fall short.
+            const unmet = inspectRequirements(document, requirements).unmet;
+            const scenes = collectSceneFindings(document, authoredIds);
             const { response } = await runAgentTurn(
               buildAgentSystemPrompt(),
-              buildRefinementUserPrompt(report, weaknesses.slice(0, 12)),
+              buildRefinementUserPrompt(report, weaknesses.slice(0, 12), {
+                requirements,
+                unmetRequirements: unmet,
+                sceneFindings: scenes.authored,
+                advisorySceneFindings: scenes.advisory,
+              }),
               undefined,
               AGENT_FIELD_GUIDE,
               4000,
@@ -312,6 +384,10 @@ export async function POST(req: NextRequest) {
           }
         }
       }
+
+      // Requirement verification on the document that actually ships.
+      const finalReq = inspectRequirements(finalResult.document, requirements);
+      quality.requirements = { checked: finalReq.checked, unmet: finalReq.unmet };
 
       if (finalResult.needsPreview) {
         return NextResponse.json(
@@ -385,6 +461,11 @@ async function generateDesign(args: {
 }) {
   const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems } = args;
   const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
+  // Requirements for this path: deterministic, verbatim — minus slide-count
+  // asks, which are deck-level and cannot be judged from a single design.
+  const requirements = extractRequirements(intent).filter(
+    (r) => !/\b\d{1,2}\s+(?:-?\s*)?slides?\b/i.test(r),
+  );
   // The slide's existing CANONICAL source — not a separate design element. The
   // agent is handed what is already on the slide so it edits the same artifact
   // a human edits in Coding Mode instead of rebuilding an unrelated slide.
@@ -405,6 +486,7 @@ async function generateDesign(args: {
       },
       slideIndex,
       doc.slides.length,
+      requirements,
     );
     brief = renderDesignBrief(planned);
   } catch {
@@ -439,6 +521,7 @@ async function generateDesign(args: {
           previous: attempt > 0 ? '' : previousDesign,
           problems,
           renderProblems,
+          requirements,
           slideIndex: slideIndex || undefined,
           totalSlides: doc.slides.length,
         }),
@@ -515,11 +598,23 @@ async function generateDesign(args: {
       lastError = problems[0];
       continue;
     }
+
+    // Requirement verification before commit. A miss steers one more attempt
+    // (bounded by MAX_DESIGN_ATTEMPTS); on the final attempt the best design
+    // we have ships with the gap reported — a heuristic never takes a slide away.
+    const reqCheck = inspectRequirements(result.document, requirements, { structuralOnly: true });
+    if (reqCheck.unmet.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
+      problems = reqCheck.unmet;
+      lastError = `Requirement check: ${reqCheck.unmet[0]}`;
+      continue;
+    }
+
     return commitResult(supabase, presentationId, userId, result, label, {
       mode: 'design',
       designSummary: artifact.summary,
       designPlan: artifact.plan,
       attempts: attempt + 1,
+      requirements: { checked: reqCheck.checked, unmet: reqCheck.unmet },
     });
   }
 

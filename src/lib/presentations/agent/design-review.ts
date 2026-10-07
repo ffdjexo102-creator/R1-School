@@ -24,6 +24,7 @@ export interface CompositionReview {
 interface Signals {
   html: string;
   css: string;
+  js: string;
   text: string;
   textLength: number;
   paragraphCount: number;
@@ -81,13 +82,15 @@ function pxFontSizes(css: string): number[] {
   return sizes;
 }
 
-function readSignals(design: { html: string; css?: string }): Signals {
+function readSignals(design: { html: string; css?: string; js?: string }): Signals {
   const html = design.html ?? '';
   const css = design.css ?? '';
+  const js = design.js ?? '';
   const paragraphCount = countTag(html, 'p');
   return {
     html,
     css,
+    js,
     text: visibleText(html),
     textLength: visibleText(html).length,
     paragraphCount,
@@ -230,13 +233,73 @@ function checkPlanAdherence(s: Signals, plan: DesignPlan, critiques: string[]): 
   }
 }
 
+/** The brief declared stillness — motion checks do not apply. */
+const STATIC_MOTION_RE = /\b(no animation|no motion|none|static|still|do not animate|without motion|motionless)\b/i;
+
+/**
+ * The brief made a motion decision; did the design implement it? CSS-only
+ * motion on a slide is `@keyframes`/`animation` — a plan that promises a
+ * reveal and ships no keyframes is a missing requirement, not a style choice.
+ * Runs only when a plan exists: without a brief there is nothing to honour.
+ */
+function checkMotion(s: Signals, plan: DesignPlan, critiques: string[]): void {
+  const declared = (plan.motion ?? '').trim();
+  if (!declared) {
+    critiques.push(
+      'the brief makes no motion decision — state what moves and when (e.g. "headline wipes in, then markers stagger") or "static, no animation" if the slide is deliberately still',
+    );
+    return;
+  }
+  if (STATIC_MOTION_RE.test(declared)) return;
+  const animated = /@keyframes|\banimation\s*:/i.test(`${s.css}\n${s.js}`)
+    || /\banimation\w*\s*\(|\brun\w*\s*\(|requestAnimationFrame|classList\.(add|toggle)/i.test(s.js);
+  if (!animated) {
+    critiques.push(
+      `the brief calls for motion ("${declared.slice(0, 140)}") but the design contains no @keyframes, animation or transition — author the motion in CSS (or the tiny js field)`,
+    );
+  }
+}
+
+/** Boilerplate every deck could ship — the tell of unconsidered copy. */
+const CLICHE_RE = /\b(unlock|elevate|empower|dive into|the art of|in today'?s fast-paced world|game-changer|welcome to|take it to the next level|seamless(?:ly)? (?:(?:power(?:ful|ed)|effortless)|solutions?)|revolutioni[sz]e)\b/i;
+const PLACEHOLDER_RE = /\b(lorem ipsum|title goes here|your (?:text|title|headline|subtitle) here|feature 1|slide title|headline goes here|subtitle text)\b/i;
+const SANTIONED_CARD_COMPOSITIONS = new Set(['grouped-set', 'comparison-grid']);
+
+/**
+ * Generic AI slop: boilerplate copy, emoji-as-icons, placeholder text, and the
+ * default three-card row. The card check needs a plan (a comparison grid IS
+ * cards); copy and emoji checks always apply.
+ */
+function checkSlop(s: Signals, plan: DesignPlan | null | undefined, critiques: string[]): void {
+  const cliches = s.text.match(new RegExp(CLICHE_RE.source, 'gi')) ?? [];
+  if (cliches.length > 0) {
+    critiques.push(`generic boilerplate copy (${[...new Set(cliches.map((c) => c.toLowerCase()))].slice(0, 3).join(', ')}) — replace it with this slide's concrete nouns, numbers and specifics`);
+  }
+  if (PLACEHOLDER_RE.test(s.text)) {
+    critiques.push('contains placeholder text — write the slide\'s real content');
+  }
+  const emoji = s.text.match(/\p{Extended_Pictographic}/gu) ?? [];
+  if (emoji.length >= 3) {
+    critiques.push(`${emoji.length} emoji in the copy — emoji are not icons or bullets; draw real shapes or drop them`);
+  }
+  if (plan && !SANTIONED_CARD_COMPOSITIONS.has(plan.composition)) {
+    let cardBlocks = 0;
+    for (const [cls, count] of s.classNames) {
+      if (count >= 3 && /\b(cards?|feature|tile)s?\b/i.test(cls)) cardBlocks = Math.max(cardBlocks, count);
+    }
+    if (cardBlocks >= 3) {
+      critiques.push(`${cardBlocks} near-identical "${cardBlocks}-up" card blocks — this is the default card grid, not a composition; draw what the content actually is`);
+    }
+  }
+}
+
 /**
  * Static review of a generated design against the criteria the generation
  * prompt states. Never throws, never rejects: it only produces wording for
  * the next refinement turn.
  */
 export function inspectDesignComposition(
-  design: { html: string; css?: string } | undefined | null,
+  design: { html: string; css?: string; js?: string } | undefined | null,
   plan?: DesignPlan | null,
 ): CompositionReview {
   const critiques: string[] = [];
@@ -306,6 +369,8 @@ export function inspectDesignComposition(
   }
 
   if (plan) checkPlanAdherence(s, plan, critiques);
+  if (plan) checkMotion(s, plan, critiques);
+  checkSlop(s, plan, critiques);
 
   return { critiques };
 }

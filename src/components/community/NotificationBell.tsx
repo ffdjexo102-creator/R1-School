@@ -12,6 +12,7 @@ import {
   type CommunityNotification,
 } from '@/lib/community/api';
 import { formatRelative } from '@/lib/community/format';
+import { useI18n } from '@/lib/i18n/provider';
 
 /**
  * Community notifications (comments, replies, faculty responses, report
@@ -19,6 +20,7 @@ import { formatRelative } from '@/lib/community/format';
  * only reads and marks them read.
  */
 export default function NotificationBell({ userId }: { userId: string }) {
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<CommunityNotification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -146,7 +148,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
                       {n.body && (
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{n.body}</p>
                       )}
-                      <p className="text-[10px] text-slate-400">{formatRelative(n.created_at)}</p>
+                      <p className="text-[10px] text-slate-400">{formatRelative(n.created_at, locale, t)}</p>
                     </Link>
                   </li>
                 );

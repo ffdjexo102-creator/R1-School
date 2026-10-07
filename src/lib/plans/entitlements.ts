@@ -14,6 +14,17 @@ export interface UserEntitlement {
   launchTrialActive: boolean;
   effectivePlan: PlanId; // actual access during launch trial
   updatedAt: string | null;
+  /** Provenance: 'global_launch_access' | 'promotion' | null (legacy/payment). */
+  source: string | null;
+  grantedAt: string | null;
+  /**
+   * For launch entitlements, when paid access lapses on its own. A launch
+   * grant stops conferring access at this instant even if nobody touches the
+   * admin switch — read side must honour it, not the write side.
+   */
+  accessExpiresAt: string | null;
+  /** True while this row's paid access comes from a still-live launch grant. */
+  launchAccessActive: boolean;
 }
 
 export async function getUserEntitlement(
@@ -26,7 +37,7 @@ export async function getUserEntitlement(
   try {
     const { data, error } = await supabase
       .from('user_subscriptions')
-      .select('plan, billing_period, status, updated_at')
+      .select('plan, billing_period, status, updated_at, source, granted_at, access_expires_at')
       .eq('user_id', userId)
       .maybeSingle();
 
@@ -51,6 +62,10 @@ export async function getUserEntitlement(
             launchTrialActive: launchActive,
             effectivePlan: launchActive ? 'ULTRA MAX' : plan,
             updatedAt: null,
+            source: null,
+            grantedAt: null,
+            accessExpiresAt: null,
+            launchAccessActive: false,
           };
         }
       } catch {}
@@ -61,12 +76,30 @@ export async function getUserEntitlement(
         launchTrialActive: launchActive,
         effectivePlan: launchActive ? 'ULTRA MAX' : 'FREE',
         updatedAt: null,
+        source: null,
+        grantedAt: null,
+        accessExpiresAt: null,
+        launchAccessActive: false,
       };
     }
 
-    const plan = (data.plan as PlanId) || 'FREE';
+    const source = ((data as any).source as string | null) ?? null;
+    const grantedAt = ((data as any).granted_at as string | null) ?? null;
+    const accessExpiresAt = ((data as any).access_expires_at as string | null) ?? null;
+    const isLaunchGrant = source === 'global_launch_access';
+    const expiresMs = accessExpiresAt ? Date.parse(accessExpiresAt) : Number.NaN;
+    // A launch grant without an explicit expiry, or one whose expiry has
+    // passed, no longer confers paid access. The row is never rewritten here:
+    // history stays intact, only the read-side verdict changes.
+    const launchExpired =
+      isLaunchGrant && (!accessExpiresAt || Number.isNaN(expiresMs) || expiresMs <= now.getTime());
+    const launchAccessActive = isLaunchGrant && !launchExpired;
+
+    const plan: PlanId = launchExpired ? 'FREE' : ((data.plan as PlanId) || 'FREE');
     const billingPeriod = (data.billing_period as any) || 'monthly';
-    const status = (data.status as any) || 'active';
+    const status: 'active' | 'trial' | 'expired' = launchExpired
+      ? 'expired'
+      : ((data.status as any) || 'active');
 
     // During launch trial, effective access is the plan the user has selected,
     // but if they are FREE, they still get to TRY paid plans for free via UI.
@@ -82,6 +115,10 @@ export async function getUserEntitlement(
       launchTrialActive: launchActive,
       effectivePlan,
       updatedAt: (data as any).updated_at || null,
+      source,
+      grantedAt,
+      accessExpiresAt,
+      launchAccessActive,
     };
   } catch {
     return {
@@ -91,6 +128,10 @@ export async function getUserEntitlement(
       launchTrialActive: launchActive,
       effectivePlan: launchActive ? 'ULTRA MAX' : 'FREE',
       updatedAt: null,
+      source: null,
+      grantedAt: null,
+      accessExpiresAt: null,
+      launchAccessActive: false,
     };
   }
 }

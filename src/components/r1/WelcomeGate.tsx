@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { evaluateWelcomeGate, type WelcomeGateDecision } from '@/lib/r1/guard';
 import { fetchR1Me } from '@/lib/r1/me-client';
+import { useI18n } from '@/lib/i18n/provider';
 
 /**
  * Mandatory R1 Welcome gate (client-side safety net).
@@ -23,6 +24,7 @@ import { fetchR1Me } from '@/lib/r1/me-client';
  * access-control gate.
  */
 export function WelcomeGate({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
   const [decision, setDecision] = useState<WelcomeGateDecision>('loading');
@@ -89,15 +91,13 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
           <Card className="p-8 sm:p-10 text-center space-y-6 border-primary/20 shadow-card dark:bg-slate-900 dark:border-slate-800">
             <div className="space-y-3">
               <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
-                <Sparkles className="h-3 w-3 mr-1" /> Welcome to R1 University
+                <Sparkles className="h-3 w-3 me-1" /> {t('r1.welcomeBadge')}
               </Badge>
               <h1 className="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                Welcome to <span className="text-primary">R1</span>
+                {t('r1.welcomeTitle')}
               </h1>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                Before you start learning, R1 needs to understand how you learn
-                and where to start. This one-time diagnostic takes a few
-                minutes and personalizes your entire experience.
+                {t('r1.welcomeBody')}
               </p>
             </div>
 
@@ -105,19 +105,19 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
               <div className="rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/10 p-3">
                 <Gauge className="h-4 w-4 text-primary mb-1.5" />
                 <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                  A short diagnostic
+                  {t('r1.shortDiagnostic')}
                 </p>
               </div>
               <div className="rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/10 p-3">
                 <Target className="h-4 w-4 text-primary mb-1.5" />
                 <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                  Your learning profile
+                  {t('r1.learningProfile')}
                 </p>
               </div>
               <div className="rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/10 p-3">
                 <Route className="h-4 w-4 text-primary mb-1.5" />
                 <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                  Your Stage, Level &amp; path
+                  {t('r1.stageLevelPath')}
                 </p>
               </div>
             </div>
@@ -126,12 +126,11 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
               className="w-full px-6 py-6 text-base font-semibold"
               onClick={() => router.push('/welcome')}
             >
-              Start Welcome Experience <ArrowRight className="h-4 w-4 ml-1.5" />
+              {t('r1.startWelcome')} <ArrowRight className="h-4 w-4 ms-1.5 rtl:rotate-180" />
             </Button>
 
             <p className="text-[11px] text-slate-400">
-              This is a required step — once you finish, the entire R1 University
-              experience opens up.
+              {t('r1.requiredStep')}
             </p>
           </Card>
         </div>
@@ -148,7 +147,7 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
       <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        <span className="text-sm font-medium">Preparing your R1 experience…</span>
+        <span className="text-sm font-medium">{t('r1.preparing')}</span>
       </div>
     </div>
   );

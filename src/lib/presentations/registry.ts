@@ -283,7 +283,9 @@ const REGISTRY: Record<ComponentKind, ComponentDef> = {
     editableProperties: ['tableData', 'typography'],
     compositionHints: ['suitable for data slides', 'suitable for comparisons'],
     defaultSize: { w: 560, h: 240 },
-    defaultProps: () => ({ tableData: { headers: ['A', 'B'], rows: [['1', '2']] } }),
+    defaultProps: () => ({
+      tableData: { headers: ['A', 'B'], rows: [['1', '2']], style: {}, cells: {} },
+    }),
   },
   'bar-chart': {
     kind: 'bar-chart', label: 'Bar chart', category: 'data',

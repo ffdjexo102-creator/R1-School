@@ -4,6 +4,8 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { getUserEntitlement } from '@/lib/plans/entitlements';
 import { getLaunchTrialInfo } from '@/lib/plans/launch';
+import { getLaunchAccessState } from '@/lib/launch-access/service';
+import { unavailableLaunchState } from '@/lib/launch-access/status';
 
 export const runtime = 'nodejs';
 
@@ -58,7 +60,16 @@ export async function GET(req: NextRequest) {
     const entitlement = await getUserEntitlement(user.id, service);
     const launch = getLaunchTrialInfo();
 
-    return NextResponse.json({ entitlement, launch });
+    // Server-derived launch window for this request. Display only: it never
+    // enters the checkout decision, which is re-made inside claim_launch_access.
+    let launchAccess;
+    try {
+      launchAccess = await getLaunchAccessState();
+    } catch {
+      launchAccess = unavailableLaunchState();
+    }
+
+    return NextResponse.json({ entitlement, launch, launchAccess });
   } catch (err) {
     return NextResponse.json({ error: 'Failed to load entitlement' }, { status: 500 });
   }

@@ -12,21 +12,30 @@
 
 import type { MessageKey } from '@/lib/i18n/provider';
 
-/** Output languages the generator accepts, in menu order. */
+/**
+ * Output languages the generator accepts, in menu order.
+ *
+ * `label` is an ENDONYM — the language's name in that language, in every
+ * interface locale. This is not laziness, it is the same rule the app's own
+ * language menu follows: a reader identifies a language by its own name, so
+ * "Français" must not become "French" because the interface happens to be
+ * English, and "العربية" must not become "Arabic". There is therefore nothing to
+ * translate here, and no catalogue key.
+ */
 export interface GeneratorLanguage {
   /** BCP 47 base subtag — exactly what the API expects. Never translated. */
   value: string;
-  /** Catalogue key for the visible label. */
-  labelKey: MessageKey;
+  /** Endonym, shown in every locale. */
+  label: string;
   /** Sets the document `dir`, so a language can be bound to a direction once. */
   rtl: boolean;
 }
 
 export const GENERATOR_LANGUAGES: readonly GeneratorLanguage[] = [
-  { value: 'en', labelKey: 'courses.language.en', rtl: false },
-  { value: 'ar', labelKey: 'courses.language.ar', rtl: true },
-  { value: 'fr', labelKey: 'courses.language.fr', rtl: false },
-  { value: 'es', labelKey: 'courses.language.es', rtl: false },
+  { value: 'en', label: 'English', rtl: false },
+  { value: 'ar', label: 'العربية', rtl: true },
+  { value: 'fr', label: 'Français', rtl: false },
+  { value: 'es', label: 'Español', rtl: false },
 ] as const;
 
 /** Education levels, in menu order. Values match `courses.level.*`. */

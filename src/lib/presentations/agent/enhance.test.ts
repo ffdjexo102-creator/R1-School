@@ -1,6 +1,7 @@
 // ─── M10 prompt enhancement layer ────────────────────────────────────────────
 import { describe, expect, it, vi } from 'vitest';
 import { buildFallbackSpec, enhancePrompt, renderExecutionSpec, EnhancedSpecSchema } from './enhance';
+import { INTENT_MAX } from './intent-spec';
 import { createPresentation } from '../schema';
 
 vi.mock('@/lib/ai/resolve-key', () => ({ resolveAiKey: vi.fn(async () => 'test-key') }));
@@ -54,6 +55,16 @@ describe('deterministic fallback', () => {
     expect(spec.intent).toBe('Change the title colour');
     expect(spec.inferredRequirements.join(' ')).toMatch(/only what the request asks/i);
   });
+
+  it('handles a request beyond the transport cap without losing its requirements', () => {
+    const filler = Array.from({ length: 800 }, (_, i) => `Filler sentence ${i} padding the request well past the cap.`).join(' ');
+    const long = `Use only two colors throughout. Include a chart of magma volume. ${filler}`;
+    expect(long.length).toBeGreaterThan(INTENT_MAX);
+    const spec = buildFallbackSpec(long, null);
+    expect(spec.intent.length).toBeLessThanOrEqual(INTENT_MAX);
+    expect(spec.explicitRequirements).toContain('Use only two colors throughout.');
+    expect(EnhancedSpecSchema.safeParse(spec).success).toBe(true);
+  });
 });
 
 describe('enhancePrompt', () => {
@@ -88,6 +99,15 @@ describe('enhancePrompt', () => {
 
   it('is not a single point of failure: it never throws', async () => {
     await expect(enhancePrompt('x', { transport: transportThrows('network down') })).resolves.toBeTruthy();
+  });
+
+  it('never throws on an oversized request and still returns a clamped intent', async () => {
+    const filler = Array.from({ length: 800 }, (_, i) => `Filler sentence ${i} padding the request well past the cap.`).join(' ');
+    const long = `Use only two colors throughout. ${filler}`;
+    const result = await enhancePrompt(long, { transport: transportThrows('network down') });
+    expect(result.enhanced).toBe(false);
+    expect(result.spec.intent.length).toBeLessThanOrEqual(INTENT_MAX);
+    expect(result.spec.explicitRequirements).toContain('Use only two colors throughout.');
   });
 });
 

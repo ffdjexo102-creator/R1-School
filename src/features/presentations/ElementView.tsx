@@ -2,6 +2,7 @@
 'use client';
 
 import React, { memo } from 'react';
+import Image from 'next/image';
 import type { PresentationElement, Slide, TableData, TextContent } from '@/lib/presentations/schema';
 import { tableCellKey, tableCellStyle, textToPlain } from '@/lib/presentations/schema';
 import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
@@ -100,8 +101,9 @@ export function CroppedImage({ el, src, alt }: { el: PresentationElement; src: s
   const radius = el.appearance?.radius;
   if (!crop) {
     return (
-      <img
+      <Image
         src={src} alt={alt} draggable={false}
+        width={1600} height={900}
         style={{
           width: '100%', height: '100%',
           objectFit: fit === 'fit' ? 'contain' : 'cover',

@@ -6,6 +6,7 @@
 import { buildCapabilityPrompt } from '../registry';
 import { R1_THEMES } from '../themes';
 import { CANONICAL_ENUM_GUIDE } from './enums';
+import { packIntent, renderRequirementList } from './intent-spec';
 import type { AgentContext } from './context';
 
 function getThemeNames(): string[] {
@@ -46,6 +47,8 @@ const RULES = `HARD RULES:
 12. Small requests → few ops. Restructures → plan first in "plan", then ops.
 13. destructive=true when deleting anything, changing theme, or restructuring layout.
 14. Quality loop: before replying, re-read your own result for layout, hierarchy, typography, spacing, contrast, overflow, clipping, empty space and broken elements, and fix what you can see is weak.
+15. Motion is a design requirement, not decoration. When the request asks for animation, motion, reveals, builds, staggers or transitions, author it deliberately: set_animation for element entrance/emphasis/exit timing, authored CSS keyframes in custom code or slide source for sequences, set_slide_transition for slide-to-slide movement, and a narrative that says what moves and when. A deck that was asked to move and does not is a failed build. When the request asks for stillness, make it explicitly static instead.
+16. No generic AI slop. Never open with boilerplate ("Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level"). Never use emoji as icons, bullets or decoration. Never fall back on the default card row (three identical icon-title-text cards), a gradient orb behind centered text, or a giant decorative quotation mark. Every slide must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, rewrite it.
 
 FIELD GUIDE (where each visual property lives — never mix):
 - Text size/color/weight/italic/underline/fontFamily → update_text.text.paragraphs[].runs[] — NEVER inside appearance.
@@ -78,7 +81,8 @@ export function buildAgentUserPrompt(intent: string, ctx: AgentContext, executio
   const sel = ctx.selection.elementIds.length > 0
     ? `Selection: ${ctx.selection.elementIds.length} element(s) [${ctx.selection.kinds.join(', ')}] with capabilities: ${ctx.selection.capabilities.join(', ')}. Prioritize the selection unless the request is explicitly broader.`
     : 'No element selection. Reason at the current-slide level (or presentation level for generation requests).';
-  return `USER INTENT (authoritative — this is the presentation to build): ${intent.slice(0, 2000)}
+  return `USER INTENT (authoritative — this is the presentation to build; every requirement in it must survive into the result):
+${packIntent(intent, 12000)}
 
 ${executionSpec ? `${executionSpec}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
 ${JSON.stringify(ctx).slice(0, 12000)}
@@ -92,22 +96,54 @@ Return the JSON envelope now.`;
  * The refine pass. Deterministic inspection has already measured the built
  * document, so this prompt hands the model the concrete defects and asks only
  * for the operations that fix them — never a redesign.
+ *
+ * `extra` carries requirement verification results: the user's requirements
+ * that are not evidently satisfied, plus scene findings from slides this
+ * request authored. Both are fixable defects like any other.
  */
-export function buildRefinementUserPrompt(report: string, weaknesses: { kind: string; slideId: string; message: string }[]): string {
-  const list = weaknesses.map((w, i) => `${i + 1}. [${w.kind}] ${w.message}`).join('\n');
+export function buildRefinementUserPrompt(
+  report: string,
+  weaknesses: { kind: string; slideId: string; message: string }[],
+  extra?: {
+    requirements?: string[];
+    unmetRequirements?: string[];
+    sceneFindings?: string[];
+    advisorySceneFindings?: string[];
+  },
+): string {
+  const list = weaknesses.length > 0
+    ? weaknesses.map((w, i) => `${i + 1}. [${w.kind}] ${w.message}`).join('\n')
+    : '(geometry inspection found no separate layout defects — the requirement and scene sections below are the work)';
+  const requirementLines = (extra?.requirements ?? []).length > 0
+    ? `
+
+THE USER'S REQUIREMENTS (verbatim — nothing here may be lost while fixing defects):
+${renderRequirementList(extra!.requirements!)}`
+    : '';
+  const unmetLines = (extra?.unmetRequirements ?? []).length > 0
+    ? `\n\nUNMET REQUIREMENTS (fix these too — the deck must satisfy them):\n${extra!.unmetRequirements!.map((u, i) => `${i + 1}. ${u}`).join('\n')}`
+    : '';
+  const sceneLines = (extra?.sceneFindings ?? []).length > 0
+    ? `\n\nSCENE DEFECTS (slides this request authored — repair the scene in place, keeping its content):\n${extra!.sceneFindings!.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+    : '';
+  const advisoryLines = (extra?.advisorySceneFindings ?? []).length > 0
+    ? `\n\nADVISORY (older slides, context only — do not rewrite their source to chase these):\n${extra!.advisorySceneFindings!.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+    : '';
   return `A presentation was just built and inspected. These are the measured defects:
 
 ${report}
 
 DEFECTS TO FIX (in priority order):
-${list}
+${list}${requirementLines}${unmetLines}${sceneLines}${advisoryLines}
 
-Fix them with the smallest set of operations that removes them: resize or move what overflows or collides, enlarge text that is too small, fix low-contrast colours, fill or remove empty space, repair a custom block that renders nothing, and give an unnamed or empty slide real content.
+Fix them with the smallest set of operations that removes them: resize or move what overflows or collides, enlarge text that is too small, fix low-contrast colours, fill or remove empty space, repair a custom block that renders nothing, give an unnamed or empty slide real content, and author the missing motion or scene work called for above.
 
 Rules for this pass:
 - Fix ONLY the defects listed. Do not redesign, re-theme, or rewrite slides that are not listed.
 - Keep every operation you can: prefer adjusting geometry and styling over rebuilding content.
 - Never delete content to make a defect disappear unless the defect IS the content.
+- When repairing a slide's scene, preserve everything in it that is not the defect — same content, same ids, same structure.
+- Never drop a user requirement to satisfy a layout fix; requirements outrank convenience.
 - If a defect is a false positive, ignore it and say so in "summary" — do not contort the layout to satisfy it.
 - Reply with the same JSON envelope as usual.`;
 }

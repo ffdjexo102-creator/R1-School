@@ -221,7 +221,7 @@ export function QuickNoteProvider({ children }: { children: React.ReactNode }) {
         }
       });
     },
-    [text],
+    [text, editorRef],
   );
 
   const value = useMemo<QuickNoteContextType>(
@@ -253,7 +253,7 @@ export function QuickNoteProvider({ children }: { children: React.ReactNode }) {
       setLineWidth,
     }),
     [
-      open, toggle, mode, text, insertSymbol, width, setWidth, strokes,
+      open, toggle, mode, text, insertSymbol, editorRef, width, setWidth, strokes,
       commitStrokes, addStroke, undo, redo, clearStrokes,
       past.length, future.length, tool, setTool, colorId, setColorId,
       lineWidth, setLineWidth,

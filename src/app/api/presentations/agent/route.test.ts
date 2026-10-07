@@ -125,6 +125,7 @@ function designReply(overrides?: { html?: string; css?: string }) {
       hierarchy: 'headline first', spacingSystem: '96px margin', backgroundTreatment: 'dark gradient',
       alignmentSystem: 'left axis', dominantVisual: 'headline', informationDensity: 'low',
       compositionStrategy: 'left-weighted stack', notThis: 'a heading with stacked paragraphs',
+      motion: 'static, no animation',
     },
     design: {
       html: overrides?.html ?? '<section class="slide"><header class="kicker">LAUNCH</header><h1 class="hero">Quantum</h1></section>',

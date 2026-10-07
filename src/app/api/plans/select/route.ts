@@ -5,6 +5,8 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { PLAN_IDS, type PlanId, type BillingPeriod } from '@/lib/plans/config';
 import { getLaunchTrialInfo, isLaunchTrialActive } from '@/lib/plans/launch';
+import { claimLaunchAccess } from '@/lib/launch-access/service';
+import { LAUNCH_ACCESS_MESSAGE, FAILED_CLAIM, type LaunchClaimResult } from '@/lib/launch-access/types';
 
 export const runtime = 'nodejs';
 
@@ -82,15 +84,63 @@ export async function POST(req: NextRequest) {
     // meant to justify it expired on 2026-09-14, so the free path no longer
     // applies.
     //
-    // Acquiring a paid plan now has exactly two legitimate routes:
+    // Acquiring a paid plan now has exactly three legitimate routes:
     //   1. a settled payment  (no provider is configured on this deployment)
     //   2. a promotion code redeemed via POST /api/promotions/redeem, which
     //      writes the entitlement inside the same transaction as the
     //      redemption record.
+    //   3. Global Free Launch Access, when the admin-managed window is live,
+    //      this plan is inside it, and the caller is eligible — decided
+    //      entirely inside claim_launch_access(), never by this request.
     //
     // Downgrading to FREE is always allowed, and the launch-trial overlay still
     // works if its window is reopened.
     // -------------------------------------------------------------------------
+    if (plan !== 'FREE') {
+      // Server-authoritative launch claim. The body above already dropped any
+      // client-supplied `requiresPayment`, `price`, `launchAccess`, expiry or
+      // source field, so nothing here can be influenced by the caller.
+      let claim: LaunchClaimResult = { ...FAILED_CLAIM, reason: 'unavailable' };
+      try {
+        claim = await claimLaunchAccess({ userId: user.id, plan, billingPeriod });
+      } catch (e) {
+        console.warn('[plans/select] launch claim threw:', (e as Error)?.message);
+      }
+
+      if (claim.ok) {
+        return NextResponse.json({
+          ok: true,
+          plan,
+          billingPeriod,
+          persisted: true,
+          // Server-determined: a live launch claim means no payment step.
+          requiresPayment: false,
+          priceCents: 0,
+          launchAccess: {
+            active: true,
+            source: claim.source,
+            grantedAt: claim.grantedAt,
+            // Explicit expiry carried by the entitlement itself — it lapses on
+            // its own, independently of the admin switch.
+            accessExpiresAt: claim.accessExpiresAt,
+            alreadyGranted: claim.alreadyGranted,
+          },
+          message: LAUNCH_ACCESS_MESSAGE,
+        });
+      }
+
+      if (claim.reason === 'already_entitled') {
+        return NextResponse.json(
+          {
+            error: 'You already have an active paid plan. Your existing entitlement was left untouched.',
+            code: 'already_entitled',
+            plan: claim.plan,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     if (plan !== 'FREE' && !launchActive) {
       return NextResponse.json(
         {

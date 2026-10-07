@@ -72,7 +72,7 @@ export function R1Section({
         <h2 className="r1-section-label text-slate-500 dark:text-slate-400">
           {label}
           {hint && (
-            <span className="ml-2 font-medium normal-case tracking-normal text-slate-400 dark:text-slate-500">
+            <span className="ms-2 font-medium normal-case tracking-normal text-slate-400 dark:text-slate-500">
               {hint}
             </span>
           )}
@@ -242,7 +242,7 @@ export function R1LedgerTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left" style={{ minWidth }}>
+      <table className="w-full border-collapse text-start" style={{ minWidth }}>
         <thead>
           <tr className="border-t-2 border-slate-900 dark:border-slate-100">
             {columns.map((c, i) => (
@@ -250,9 +250,9 @@ export function R1LedgerTable({
                 key={c}
                 scope="col"
                 className={cn(
-                  'py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400',
+                  'py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400',
                   i === 0 && 'w-24',
-                  i === columns.length - 1 && 'text-right',
+                  i === columns.length - 1 && 'text-end',
                 )}
               >
                 {c}
@@ -269,7 +269,7 @@ export function R1LedgerTable({
 /** Ledger stat row — Dashboard "Standing" subordinate ledger. */
 export function R1StatLedger({ stats }: { stats: { v: string; l: string }[] }) {
   return (
-    <dl className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-left">
+    <dl className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-start">
       {stats.map((s) => (
         <div key={s.l}>
           <dt className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">

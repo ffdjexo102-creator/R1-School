@@ -40,6 +40,7 @@ function EmptyState({
 
 export default function CommunityPage() {
   const { user } = useAuth();
+  const { t, locale, formatNumber } = useI18n();
   const viewerId = user?.id || '';
   const signedIn = !!user;
 
@@ -89,13 +90,13 @@ export default function CommunityPage() {
         setFeed((prev) => (append ? [...prev, ...rows] : rows));
         if (rows.length < PAGE_SIZE) setExhausted(true);
       } catch {
-        setError('Could not load the community feed. Check your connection.');
+        setError(t('community.loadError'));
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [viewerId, filter, subject, query],
+    [viewerId, filter, subject, query, t],
   );
 
   useEffect(() => {
@@ -116,11 +117,11 @@ export default function CommunityPage() {
     try {
       setSaved(await getAcademicFeed({ viewerId, savedOnly: true, limit: 50 }));
     } catch {
-      setSavedError('Could not load your saved items.');
+      setSavedError(t('community.savedError'));
     } finally {
       setSavedLoading(false);
     }
-  }, [viewerId]);
+  }, [viewerId, t]);
 
   useEffect(() => {
     if (tab === 'saved') loadSaved();
@@ -137,13 +138,13 @@ export default function CommunityPage() {
   if (!signedIn) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">R1 University</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">R1 Academic Community</p>
+        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('community.signInTitle')}</p>
         <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">
-          Sign in to read discussions, publish scientific papers and follow academic work.
+          {t('community.signInBody')}
         </p>
         <Link href="/auth/login" className="mt-6 inline-flex">
-          <Button>Sign in</Button>
+          <Button>{t('dashboard.signIn')}</Button>
         </Link>
       </div>
     );
@@ -154,15 +155,15 @@ export default function CommunityPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Academic community"
-        title="Community"
-        lede="Publish papers, share projects, ask questions and discuss subjects with faculty and students."
+        kicker={t('community.kicker')}
+        title={t('community.title')}
+        lede={t('community.lede')}
         action={
           <span className="inline-flex items-center gap-2">
             <NotificationBell userId={viewerId} />
             <Link href="/community/new" className="shrink-0">
               <Button size="sm" className="h-9 gap-1.5 px-4 text-xs font-semibold">
-                <PenLine className="h-3.5 w-3.5" /> Publish
+                <PenLine className="h-3.5 w-3.5" /> {t('community.publish')}
               </Button>
             </Link>
           </span>
@@ -171,46 +172,46 @@ export default function CommunityPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full sm:w-auto">
-          <TabsTrigger value="feed">Feed</TabsTrigger>
-          <TabsTrigger value="saved">Saved</TabsTrigger>
-          <TabsTrigger value="people">People</TabsTrigger>
+          <TabsTrigger value="feed">{t('community.feed')}</TabsTrigger>
+          <TabsTrigger value="saved">{t('community.saved')}</TabsTrigger>
+          <TabsTrigger value="people">{t('community.people')}</TabsTrigger>
         </TabsList>
 
         {/* ════════ FEED ════════ */}
         <TabsContent value="feed" className="space-y-5">
           {/* Discovery controls — Lessons "Context" quiet row */}
-          <section aria-label="Feed filters" className="space-y-3">
+          <section aria-label={t('community.feedFilters')} className="space-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('community.context')}</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Select
                   size="sm"
                   className="min-w-[168px]"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value as PostType | 'all')}
-                  aria-label="Filter by contribution type"
+                  aria-label={t('community.filterByType')}
                 >
                   {FEED_FILTERS.map((f) => (
                     <option key={f.value} value={f.value}>
-                      {f.label}
+                      {f.labelKey ? t(f.labelKey) : f.label}
                     </option>
                   ))}
                 </Select>
               </div>
               <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                {feed.length} shown
+                {t('community.shown', { count: formatNumber(feed.length) })}
               </span>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden />
+                <SearchIcon className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden />
                 <Input
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search titles, content and keywords…"
-                  aria-label="Search the community"
-                  className="pl-9 h-10 bg-white dark:bg-slate-900 text-sm"
+                  placeholder={t('community.searchPlaceholder')}
+                  aria-label={t('community.searchLabel')}
+                  className="ps-9 h-10 bg-white dark:bg-slate-900 text-sm"
                 />
               </div>
               {(subjects.length > 0 || subject) && (
@@ -218,10 +219,10 @@ export default function CommunityPage() {
                   id="subject-filter"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  aria-label="Filter by subject"
+                  aria-label={t('community.filterBySubject')}
                   className="sm:w-auto sm:min-w-[180px]"
                 >
-                  <option value="">All subjects</option>
+                  <option value="">{t('community.allSubjects')}</option>
                   {subjects.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -234,22 +235,24 @@ export default function CommunityPage() {
 
           {/* States */}
           {loading ? (
-            <R1Loading label="Loading community" rows={3} />
+            <R1Loading label={t('community.loadingCommunity')} rows={3} />
           ) : error ? (
             <R1Error message={error} onRetry={() => loadPage(0)} />
           ) : feed.length === 0 ? (
             <R1Empty
               title={
                 query
-                  ? `Nothing matches "${query}".`
+                  ? t('community.nothingMatches', { query })
                   : activeFilterMeta && activeFilterMeta.value !== 'all'
-                    ? `No ${activeFilterMeta.label.toLowerCase()} yet.`
-                    : 'The community is quiet.'
+                    ? t('community.noTypeYet', {
+                        type: (activeFilterMeta.labelKey ? t(activeFilterMeta.labelKey) : activeFilterMeta.label).toLowerCase(),
+                      })
+                    : t('community.quiet')
               }
               body={
                 query || filter !== 'all' || subject
-                  ? 'Try different filters or search terms.'
-                  : 'Be the first to publish a discussion, question or paper.'
+                  ? t('community.tryDifferent')
+                  : t('community.beFirst')
               }
             />
           ) : (
@@ -264,10 +267,10 @@ export default function CommunityPage() {
                   <Button variant="outline" size="sm" className="text-xs font-semibold" disabled={loadingMore} onClick={() => loadPage(feed.length)}>
                     {loadingMore ? (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Loading…
+                        <Loader2 className="h-3.5 w-3.5 animate-spin me-1.5" /> {t('common.loading')}
                       </>
                     ) : (
-                      'Load more'
+                      t('community.loadMore')
                     )}
                   </Button>
                 </div>
@@ -277,8 +280,8 @@ export default function CommunityPage() {
 
           {/* Staff note about moderation powers */}
           {(user?.roles?.includes('teacher') || user?.roles?.includes('admin') || user?.roles?.includes('super_admin')) && (
-            <R1Note className="text-right">
-              Faculty tools are available on each contribution: pin highlights and hide inappropriate content.
+            <R1Note className="text-end">
+              {t('community.facultyTools')}
             </R1Note>
           )}
         </TabsContent>
@@ -286,13 +289,13 @@ export default function CommunityPage() {
         {/* ════════ SAVED ════════ */}
         <TabsContent value="saved" className="space-y-4">
           {savedLoading ? (
-            <R1Loading label="Loading saved items" rows={3} />
+            <R1Loading label={t('community.loadingSaved')} rows={3} />
           ) : savedError ? (
             <R1Error message={savedError} onRetry={loadSaved} />
           ) : saved.length === 0 ? (
             <R1Empty
-              title="No saved posts yet."
-              body="Save papers, projects, tutorials and useful discussions with the bookmark button."
+              title={t('community.noSaved')}
+              body={t('community.noSavedBody')}
             />
           ) : (
             saved.map((post) => (

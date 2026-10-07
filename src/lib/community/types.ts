@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MessageKey } from '@/lib/i18n/provider';
 
 // ─── Post types ───────────────────────────────────────────────────────────────
 
@@ -14,6 +15,14 @@ export const POST_TYPES = [
 
 export type PostType = (typeof POST_TYPES)[number];
 
+/**
+ * Display names for each contribution type.
+ *
+ * `label` stays the English name (it is also persisted, and older rows were
+ * written with it). `labelKey` is the catalogue key the UI now renders, so a
+ * non-English interface shows the translated name while the stored/typed value
+ * never changes underneath it.
+ */
 export const POST_TYPE_LABELS: Record<PostType, string> = {
   discussion: 'Discussion',
   question: 'Question',
@@ -22,6 +31,16 @@ export const POST_TYPE_LABELS: Record<PostType, string> = {
   tutorial: 'Tutorial',
   study_note: 'Study Note',
   announcement: 'Announcement',
+};
+
+export const POST_TYPE_LABEL_KEYS: Record<PostType, MessageKey> = {
+  discussion: 'community.type.discussion',
+  question: 'community.type.question',
+  project: 'community.type.project',
+  paper: 'community.type.paper',
+  tutorial: 'community.type.tutorial',
+  study_note: 'community.type.studyNote',
+  announcement: 'community.type.announcement',
 };
 
 /** Types a regular student may publish (announcements are teacher/staff-only,
@@ -35,14 +54,19 @@ export const STUDENT_POST_TYPES: PostType[] = [
   'study_note',
 ];
 
-/** Feed filter chips — "all" is virtual. */
-export const FEED_FILTERS: Array<{ value: PostType | 'all'; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'question', label: 'Questions' },
-  { value: 'discussion', label: 'Discussions' },
-  { value: 'project', label: 'Projects' },
-  { value: 'paper', label: 'Papers' },
-  { value: 'tutorial', label: 'Tutorials' },
+/** Feed filter chips — "all" is virtual.
+ *  `label` is the historical English name; `labelKey` drives the visible text. */
+export const FEED_FILTERS: Array<{
+  value: PostType | 'all';
+  label: string;
+  labelKey?: MessageKey;
+}> = [
+  { value: 'all', label: 'All', labelKey: 'community.filter.all' },
+  { value: 'question', label: 'Questions', labelKey: 'community.filter.questions' },
+  { value: 'discussion', label: 'Discussions', labelKey: 'community.filter.discussions' },
+  { value: 'project', label: 'Projects', labelKey: 'community.filter.projects' },
+  { value: 'paper', label: 'Papers', labelKey: 'community.filter.papers' },
+  { value: 'tutorial', label: 'Tutorials', labelKey: 'community.filter.tutorials' },
 ];
 
 // ─── Zod schemas ──────────────────────────────────────────────────────────────

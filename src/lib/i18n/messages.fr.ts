@@ -1113,6 +1113,8 @@ export const fr: Messages = {
   'plans.trialSignIn': 'Veuillez vous connecter pour démarrer votre essai de lancement.',
   'plans.trialFailed': 'Échec du démarrage de l’essai.',
   'plans.activated': '{plan} activé — le code promotionnel a été appliqué et votre abonnement a été mis à jour.',
+  'plans.launchIncluded': "Inclus : {plans} · Le tarif normal revient à la fin de la période.",
+  'plans.activateSignIn': "Veuillez vous connecter pour activer cette offre.",
 
   'plans.name.FREE': 'Gratuit',
   'plans.name.MAX': 'Max',
@@ -1248,6 +1250,10 @@ export const fr: Messages = {
   'lab.disciplineLabel': 'Discipline',
   'lab.discipline.all': 'Toutes les disciplines ({count})',
   'lab.categoryLabel': 'Catégorie',
+  'lab.allCategories': "Toutes les catégories",
+  'lab.allLevels': "Tous les niveaux",
+  'lab.previousPage': "Page précédente",
+  'lab.nextPage': "Page suivante",
   'lab.levelLabel': 'Niveau',
   'lab.difficultyGroup': 'Difficulté',
   'lab.difficulty.intro': 'Intro',
@@ -1263,7 +1269,7 @@ export const fr: Messages = {
 
   'lab.card.verified': 'Vérifiée',
   'lab.card.origin.r1': 'R1 · Originale',
-  'lab.card.origin.phet': 'PhET · Build',
+  'lab.card.origin.phet': 'PhET · Version officielle',
   'lab.card.activities': '6 activités',
   'lab.card.screens': '{count} écrans',
   'lab.card.open': 'Ouvrir',

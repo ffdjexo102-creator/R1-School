@@ -123,6 +123,14 @@ describe('message catalogues', () => {
       'progress.gradeRange',   // numeric range, identical in every locale
       'teacher.diagnostics',   // "Diagnostics" is the same word in French
       'teacher.progression',   // "Progression" likewise
+      'lab.difficulty.intro',  // "Intro" is the same word in French
+      'lab.disciplineLabel',   // "Discipline" is the same word in French
+      'lab.sort.discipline',   // so is the sort option "Discipline"
+      'plans.name.MAX',        // plan brand names are proper nouns
+      'plans.name.X-MAX',
+      'plans.name.ULTRA MAX',
+      'plans.promo.rowPromotion', // "Promotion" is the same word in French
+      'plans.promo.rowTotal',      // "Total" likewise
     ];
     expect(same.filter((k) => !allowed.includes(k))).toEqual([]);
   });

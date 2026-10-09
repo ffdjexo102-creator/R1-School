@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import type { SimulationCategoryId, SimulationDefinition, SimulationDifficulty } from '@/lib/phet/types';
 import { categoryLabel, difficultyLabel, getPhysicsGroupForCategory, PHYSICS_GROUPS } from '@/lib/phet/registry';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 const CATEGORY_ICONS: Record<SimulationCategoryId, LucideIcon> = {
@@ -97,6 +98,7 @@ function DifficultyTicks({ level }: { level: SimulationDifficulty }) {
 }
 
 export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCardProps) {
+  const { t } = useI18n();
   const Icon = CATEGORY_ICONS[sim.category];
   const physicsGroupId = getPhysicsGroupForCategory(sim.category);
   const physicsGroup = physicsGroupId ? PHYSICS_GROUPS.find((g) => g.id === physicsGroupId)?.label : null;
@@ -136,11 +138,11 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
               : 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
           )}
         >
-          {sim.origin === 'r1' ? 'R1 · Original' : 'PhET · Build'}
+          {sim.origin === 'r1' ? t('lab.card.origin.r1') : t('lab.card.origin.phet')}
         </span>
         {sim.verified && (
           <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" /> Verified
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" /> {t('lab.card.verified')}
           </span>
         )}
       </div>
@@ -184,22 +186,22 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
         </div>
 
         <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span>6 activities</span>
+          <span>{t('lab.card.activities')}</span>
           <span className="text-slate-300">·</span>
-          <span>{sim.screens.length} screens</span>
+          <span>{t('lab.card.screens', { count: sim.screens.length })}</span>
         </div>
         <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{sim.educationalLevel}</div>
 
         {/* Footer — rule + action */}
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <span className="text-[11px] tabular-nums text-slate-400">
-            v{sim.version} · {sim.verified ? 'PhET verified' : 'R1 original'}
+            v{sim.version} · {sim.verified ? t('lab.card.verifiedFooter') : t('lab.card.originalFooter')}
           </span>
           <Link
             href={`/lab/sim/${sim.id}`}
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] bg-slate-900 px-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
           >
-            Open
+            {t('lab.card.open')}
             <span className="translate-x-0 transition-transform group-hover:translate-x-0.5">→</span>
           </Link>
         </div>

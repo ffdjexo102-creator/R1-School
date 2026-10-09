@@ -11,20 +11,14 @@ import {
   GeminiExternalLink,
   StepIndicator,
 } from '@/components/ai/onboarding';
-import {
-  CONNECT_AI_ERROR_MESSAGE,
-  ONBOARDING_STEPS,
-  SUCCESS_PRIMARY,
-  SUCCESS_SECONDARY,
-  SUCCESS_SUBTITLE,
-  SUCCESS_TITLE,
-  isValidApiKeyFormat,
-} from '@/lib/ai/onboarding';
+import { ONBOARDING_STEPS, isValidApiKeyFormat } from '@/lib/ai/onboarding';
+import { stepKey } from '@/lib/ai/onboarding-i18n';
+import { useI18n } from '@/lib/i18n/provider';
 
-const STEP_LABELS = ONBOARDING_STEPS.map((s) => s.label);
 const STEP_BY_ID = new Map(ONBOARDING_STEPS.map((s) => [s.id, s]));
 
 export default function ConnectAiPage() {
+  const { t } = useI18n();
   const router = useRouter();
   // NOTE: `user` may be a localStorage stub (multi-account switching keeps a
   // local profile even with no Supabase session). Server identity for
@@ -103,7 +97,7 @@ export default function ConnectAiPage() {
       });
       if (res.status === 401) {
         // R1 session failure, NOT a key failure — never blame the key.
-        setError('Your session has expired. Please sign in again, then retry.');
+        setError(t('connectAi.sessionExpired'));
         router.replace('/auth/login?next=/connect-ai');
         return;
       }
@@ -113,16 +107,19 @@ export default function ConnectAiPage() {
         setConnected(true);
       } else {
         // Never surface raw upstream errors.
-        setError(CONNECT_AI_ERROR_MESSAGE);
+        setError(t('connectAi.error'));
       }
     } catch {
-      setError(CONNECT_AI_ERROR_MESSAGE);
+      setError(t('connectAi.error'));
     } finally {
       setTesting(false);
     }
-  }, [supabaseUser, apiKey, router]);
+  }, [supabaseUser, apiKey, router, t]);
 
   const current = STEP_BY_ID.get(step)!;
+  // Copy is localized; each button's ACTION (what happens on click) still comes
+  // from the shared onboarding config, so behaviour is unchanged.
+  const copy = stepKey(step);
 
   const renderActions = () => {
     if (step === 4) {
@@ -138,10 +135,10 @@ export default function ConnectAiPage() {
           >
             {testing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Testing connection…
+                <Loader2 className="h-4 w-4 animate-spin" /> {t('connectAi.testing')}
               </>
             ) : (
-              <>Test connection</>
+              <>{t('connectAi.test')}</>
             )}
           </Button>
           <Button
@@ -152,7 +149,7 @@ export default function ConnectAiPage() {
             disabled={testing}
             className="w-full sm:w-auto"
           >
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> {t('connectAi.back')}
           </Button>
         </>
       );
@@ -179,7 +176,7 @@ export default function ConnectAiPage() {
         ) : (
           <ArrowRight className="h-4 w-4" />
         )}
-        {current.secondary.label}
+        {t(copy.secondary)}
       </Button>
     );
 
@@ -187,7 +184,7 @@ export default function ConnectAiPage() {
       return (
         <>
           <GeminiExternalLink className={buttonVariants({ variant: 'ai', size: 'lg' })}>
-            <ExternalLink className="h-4 w-4" /> {current.primary.label}
+            <ExternalLink className="h-4 w-4" /> {t(copy.primary)}
           </GeminiExternalLink>
           {secondary}
         </>
@@ -207,7 +204,7 @@ export default function ConnectAiPage() {
           }}
           className="w-full sm:w-auto"
         >
-          {current.primary.label}
+          {t(copy.primary)}
         </Button>
         {secondary}
       </>
@@ -223,8 +220,8 @@ export default function ConnectAiPage() {
               <CheckCircle2 className="h-9 w-9" />
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{SUCCESS_TITLE}</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{SUCCESS_SUBTITLE}</p>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('connectAi.success.title')}</h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t('connectAi.success.subtitle')}</p>
             </div>
             <div className="flex w-full flex-col gap-3 sm:flex-row">
               <Button
@@ -233,7 +230,7 @@ export default function ConnectAiPage() {
                 className="flex-1"
                 onClick={() => router.push(onboarded ? '/ai-tutor' : '/welcome')}
               >
-                {SUCCESS_PRIMARY}
+                {t('connectAi.success.primary')}
               </Button>
               <Button
                 variant="outline"
@@ -241,7 +238,7 @@ export default function ConnectAiPage() {
                 className="flex-1"
                 onClick={() => router.push('/ai-tutor')}
               >
-                {SUCCESS_SECONDARY}
+                {t('connectAi.success.secondary')}
               </Button>
             </div>
           </CardContent>
@@ -272,20 +269,20 @@ export default function ConnectAiPage() {
 
         <Card className="border-slate-200 dark:border-slate-800 shadow-card">
           <CardContent className="flex flex-col gap-8 p-6 sm:p-10 md:max-w-2xl md:mx-auto">
-              <StepIndicator steps={STEP_LABELS} current={step - 1} />
+              <StepIndicator steps={ONBOARDING_STEPS.map((s) => t(stepKey(s.id).label))} current={step - 1} />
 
               <div className="space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                  Step {step} of {ONBOARDING_STEPS.length}
+                  {t('connectAi.step', { current: step, total: ONBOARDING_STEPS.length })}
                 </p>
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
-                  {current.title}
+                  {t(copy.title)}
                 </h1>
-                {current.subtitle && (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{current.subtitle}</p>
+                {copy.subtitle && (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t(copy.subtitle)}</p>
                 )}
                 <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                  {current.body}
+                  {t(copy.body)}
                 </p>
               </div>
 
@@ -295,13 +292,13 @@ export default function ConnectAiPage() {
                     htmlFor="gemini-api-key"
                     className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
-                    <KeyRound className="h-3.5 w-3.5" /> Gemini API Key
+                    <KeyRound className="h-3.5 w-3.5" /> {t('connectAi.keyLabel')}
                   </label>
                   <ApiKeyInput
                     value={apiKey}
                     onChange={setApiKey}
                     disabled={testing}
-                    placeholder="Paste your Gemini API key"
+                    placeholder={t('connectAi.keyPlaceholder')}
                   />
                   {error && (
                     <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
@@ -313,8 +310,8 @@ export default function ConnectAiPage() {
 
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">{renderActions()}</div>
 
-              {current.note && (
-                <p className="text-xs text-slate-400 dark:text-slate-500">{current.note}</p>
+              {copy.note && (
+                <p className="text-xs text-slate-400 dark:text-slate-500">{t(copy.note)}</p>
               )}
           </CardContent>
         </Card>

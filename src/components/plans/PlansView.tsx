@@ -88,7 +88,7 @@ export default function PlansPage() {
           setMessage(data.message || t('plans.selected'));
         }
       } else if (res.status === 401 && plan !== 'FREE') {
-        setMessage('Please sign in to activate this plan.');
+        setMessage(t('plans.activateSignIn'));
       } else {
         setMessage(data.error || t('plans.selectFailed'));
       }
@@ -130,27 +130,26 @@ export default function PlansPage() {
         {/* 01 — Intro (Tier 1 type register, content-only: no page header element) */}
         <div className="max-w-2xl">
           <p className="r1-kicker text-slate-400 dark:text-slate-500">
-            Plans
+            {t('plans.kicker')}
           </p>
           <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] tracking-tight text-slate-900 dark:text-white">
             {t('plans.title')}
           </h1>
           <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Start free. Upgrade when you need more lessons, unlimited AI Tutor,
-            and full lab access. Change or cancel anytime — Free is always available.
+            {t('plans.lede')}
           </p>
           {launchActive && (
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              7-Day Launch Trial — all paid plans free during launch (Sept 7–14, 2026).
-              No payment required.
+              {t('plans.launchNote')}
             </p>
           )}
           {launchAccess?.active && (
             <p className="mt-3 text-xs font-medium text-slate-700 dark:text-slate-300">
               {LAUNCH_ACCESS_MESSAGE}
               <span className="mt-0.5 block font-normal text-slate-500 dark:text-slate-400">
-                Included: {launchAccess.planIds.map((p) => PLANS[p]?.displayName ?? p).join(', ')} ·
-                Normal pricing returns when the window closes.
+                {t('plans.launchIncluded', {
+                  plans: launchAccess.planIds.map((p) => t(planDisplayNameKey(p))).join(', '),
+                })}
               </span>
             </p>
           )}
@@ -188,9 +187,7 @@ export default function PlansPage() {
             setCurrentPlan(activated);
             setUserBilling(activatedPeriod);
             setMobilePlan(activated);
-            setMessage(
-              `${PLANS[activated].displayName} activated — the promotion code was applied and your plan was updated.`
-            );
+            setMessage(t('plans.activated', { plan: t(planDisplayNameKey(activated)) }));
           }}
         />
 

@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { R1Empty, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 type DisciplineFilter = Discipline | 'all';
@@ -49,6 +50,7 @@ const LEVEL_OPTIONS = [
 const PAGE_SIZE = 24;
 
 export function SimulationLibraryPage() {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [discipline, setDiscipline] = useState<DisciplineFilter>('all');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -148,27 +150,27 @@ export function SimulationLibraryPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Laboratory catalog · PhET"
-        title="Simulation Library"
-        lede="109 interactive builds — Physics, Chemistry, Mathematics. Every simulation is the official PhET HTML5, augmented by six R1 investigations, progress tracking, and tutor context."
+        kicker={t('lab.kicker')}
+        title={t('lab.title')}
+        lede={t('lab.lede')}
         meta={`${SIMULATIONS.length} simulations · ${verifiedCount} verified · ${DISCIPLINE_GROUPS.length} disciplines · ${totalActivities} activities`}
       />
-      <R1Section label="Browse simulations">
+      <R1Section label={t('lab.browse')}>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title, equation, concept."
+              placeholder={t('lab.searchPlaceholder')}
               className="h-12 bg-white pl-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
-              aria-label="Search simulations"
+              aria-label={t('lab.searchLabel')}
             />
                 {query ? (
                   <button
                     onClick={() => setQuery('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
-                    aria-label="Clear search"
+                    aria-label={t('lab.clearSearch')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -176,19 +178,19 @@ export function SimulationLibraryPage() {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('lab.context')}</span>
           <div className="flex flex-wrap items-center gap-1.5">
             <Select
               size="sm"
               className="min-w-[132px]"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as never)}
-              aria-label="Sort simulations"
+              aria-label={t('lab.sortLabel')}
             >
-              <option value="title">Title A-Z</option>
-              <option value="difficulty">Difficulty</option>
-              <option value="discipline">Discipline</option>
-              <option value="recent">Recent</option>
+              <option value="title">{t('lab.sort.title')}</option>
+              <option value="difficulty">{t('lab.sort.difficulty')}</option>
+              <option value="discipline">{t('lab.sort.discipline')}</option>
+              <option value="recent">{t('lab.sort.recent')}</option>
             </Select>
             <Button
               variant={showFavoritesOnly ? 'default' : 'outline'}
@@ -197,7 +199,7 @@ export function SimulationLibraryPage() {
               aria-pressed={showFavoritesOnly}
               className={showFavoritesOnly ? 'gap-1.5 text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'gap-1.5 text-xs'}
             >
-              <Heart className={cn('h-3.5 w-3.5', showFavoritesOnly && 'fill-current')} /> Saved {favorites.size}
+              <Heart className={cn('h-3.5 w-3.5', showFavoritesOnly && 'fill-current')} /> {t('lab.saved', { count: favorites.size })}
             </Button>
             <Button
               variant={showCompletedOnly ? 'default' : 'outline'}
@@ -206,23 +208,23 @@ export function SimulationLibraryPage() {
               aria-pressed={showCompletedOnly}
               className={showCompletedOnly ? 'gap-1.5 text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'gap-1.5 text-xs'}
             >
-              <CheckCircle2 className="h-3.5 w-3.5" /> Done {completed.size}
+              <CheckCircle2 className="h-3.5 w-3.5" /> {t('lab.done', { count: completed.size })}
             </Button>
           </div>
           <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-            {results.length} results
+            {t('lab.results', { count: results.length })}
           </span>
         </div>
         <R1Note className="mt-3">
-          PhET builds are the original University of Colorado work. R1 adds notes, progress, and tutor.
+          {t('lab.phetNote')}
         </R1Note>
       </R1Section>
 
       {/* ── Recent / Saved / Completed — R1 ledger ── */}
       {(recentSims.length > 0 || favoriteSims.length > 0 || completedSims.length > 0) && (
         <R1Section
-          label="Your shelf"
-          hint={`${recentSims.length} recent · ${favorites.size} saved · ${completed.size} done`}
+          label={t('lab.yourShelf')}
+          hint={t('lab.shelfHint', { recent: recentSims.length, saved: favorites.size, done: completed.size })}
           action={
             recentSims.length > 0 ? (
               <button
@@ -233,7 +235,7 @@ export function SimulationLibraryPage() {
                 }}
                 className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
               >
-                Clear recent
+                {t('lab.clearRecent')}
               </button>
             ) : undefined
           }
@@ -244,21 +246,21 @@ export function SimulationLibraryPage() {
                 key: `recent-${sim.id}`,
                 icon: <History className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
                 title: sim.title,
-                meta: `${sim.discipline} · opened ${r.launches}×`,
+                meta: t('lab.recentMeta', { discipline: sim.discipline, count: r.launches }),
                 href: `/lab/sim/${sim.id}`,
               })),
               ...favoriteSims.slice(0, 2).map((sim) => ({
                 key: `saved-${sim.id}`,
                 icon: <Heart className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
                 title: sim.title,
-                meta: `${sim.discipline} · saved`,
+                meta: t('lab.savedMeta', { discipline: sim.discipline }),
                 href: `/lab/sim/${sim.id}`,
               })),
               ...completedSims.slice(0, 2).map((sim) => ({
                 key: `done-${sim.id}`,
                 icon: <CheckCircle2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
                 title: sim.title,
-                meta: `${sim.discipline} · completed`,
+                meta: t('lab.doneMeta', { discipline: sim.discipline }),
                 href: `/lab/sim/${sim.id}`,
               })),
             ].map((row) => (
@@ -281,7 +283,7 @@ export function SimulationLibraryPage() {
 
       {/* Recommended */}
       {recommendedSims.length > 0 && !showFavoritesOnly && !showCompletedOnly && !query && discipline === 'all' && category === 'all' && (
-        <R1Section label="Recommended" hint={`${recommendedSims.length} picks`}>
+        <R1Section label={t('lab.recommended')} hint={`${recommendedSims.length}`}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommendedSims.map((sim) => (
               <SimulationCard key={'rec-' + sim.id} sim={sim} />
@@ -291,10 +293,10 @@ export function SimulationLibraryPage() {
       )}
 
       {/* ── Filters — Lessons "Context" quiet row ── */}
-      <R1Section label="Refine">
+      <R1Section label={t('lab.refine')}>
         <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('lab.context')}</span>
             <div className="flex flex-wrap items-center gap-1.5">
               <Select
                 size="sm"
@@ -304,9 +306,9 @@ export function SimulationLibraryPage() {
                   setDiscipline(e.target.value as DisciplineFilter);
                   setCategory('all');
                 }}
-                aria-label="Discipline"
+                aria-label={t('lab.disciplineLabel')}
               >
-                <option value="all">All disciplines ({SIMULATIONS.length})</option>
+                <option value="all">{t('lab.discipline.all', { count: SIMULATIONS.length })}</option>
                 {DISCIPLINE_GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label} ({SIMULATIONS.filter((s) => s.discipline === g.id).length})
@@ -319,9 +321,9 @@ export function SimulationLibraryPage() {
                   className="min-w-[148px]"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as CategoryFilter)}
-                  aria-label="Category"
+                  aria-label={t('lab.categoryLabel')}
                 >
-                  <option value="all">All categories</option>
+                  <option value="all">{t('lab.allCategories')}</option>
                   {categoriesForDiscipline.map((c) => {
                     const count = SIMULATIONS.filter((s) => s.category === c.id).length;
                     if (count === 0) return null;
@@ -338,9 +340,9 @@ export function SimulationLibraryPage() {
                 className="min-w-[168px]"
                 value={level}
                 onChange={(e) => setLevel(e.target.value as LevelFilter)}
-                aria-label="Level"
+                aria-label={t('lab.levelLabel')}
               >
-                <option value="all">All levels</option>
+                <option value="all">{t('lab.allLevels')}</option>
                 {LEVEL_OPTIONS.map((lv) => (
                   <option key={lv} value={lv}>
                     {lv}
@@ -350,7 +352,7 @@ export function SimulationLibraryPage() {
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Difficulty</span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('lab.difficultyGroup')}</span>
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Difficulty">
               {(['all', 1, 2, 3] as const).map((d) => (
                 <Button
@@ -360,7 +362,7 @@ export function SimulationLibraryPage() {
                   onClick={() => setDifficulty(d as never)}
                   className={difficulty === d ? 'text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'text-xs'}
                 >
-                  {d === 'all' ? 'All' : d === 1 ? 'Intro' : d === 2 ? 'Intermediate' : 'Advanced'}
+                  {d === 'all' ? t('lab.resetFilters') : d === 1 ? t('lab.difficulty.intro') : d === 2 ? t('lab.difficulty.intermediate') : t('lab.difficulty.advanced')}
                 </Button>
               ))}
             </div>
@@ -377,7 +379,7 @@ export function SimulationLibraryPage() {
                 }}
                 className="ml-auto text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
               >
-                Reset →
+                {t('lab.reset')}
               </button>
             )}
           </div>
@@ -386,7 +388,7 @@ export function SimulationLibraryPage() {
 
       {/* Catalog index — quiet note */}
       <R1Note>
-        Catalog index —{' '}
+        {t('lab.catalogIndex')}{' — '}
         {DISCIPLINE_GROUPS.map((g) => `${g.label} ${SIMULATIONS.filter((s) => s.discipline === g.id).length}`).join(' · ')}
       </R1Note>
 
@@ -421,7 +423,7 @@ export function SimulationLibraryPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
                 className="h-8 w-8 p-0"
-                aria-label="Previous page"
+                aria-label={t('lab.previousPage')}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -434,20 +436,20 @@ export function SimulationLibraryPage() {
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
                 className="h-8 w-8 p-0"
-                aria-label="Next page"
+                aria-label={t('lab.nextPage')}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           )}
           <R1Note className="mt-6 text-center">
-            Showing {paged.length} of {results.length} · {SIMULATIONS.length} total · {totalActivities} activities
+            {t('lab.showing', { shown: paged.length, total: SIMULATIONS.length, activities: totalActivities })}
           </R1Note>
         </>
       ) : (
         <R1Empty
-          title="No simulations match the index."
-          body="Try “circuit”, “wave”, “pendulum”, “gas” — or reset the filters."
+          title={t('lab.emptyTitle')}
+          body={t('lab.emptyBody')}
           action={
             <Button
               variant="outline"
@@ -463,14 +465,14 @@ export function SimulationLibraryPage() {
                 setShowCompletedOnly(false);
               }}
             >
-              Reset filters
+              {t('lab.resetFilters')}
             </Button>
           }
         />
       )}
 
       <R1Note className="text-center">
-        PhET builds © University of Colorado Boulder, CC BY 4.0 · R1 objectives, activities, notes and tutor © R1
+        {t('lab.attribution')}
       </R1Note>
     </div>
   );

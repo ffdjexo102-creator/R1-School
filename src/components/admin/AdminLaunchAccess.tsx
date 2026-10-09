@@ -71,6 +71,19 @@ function fromLocalInput(value: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+/**
+ * Same instant, to the minute. Comparing the raw strings is wrong: the stored
+ * value arrives as `...T13:18:00+00:00` while `fromLocalInput` produces
+ * `...T13:18:00.000Z`, and `datetime-local` keeps no seconds — so a naive
+ * string compare reports every freshly loaded window as unsaved changes.
+ */
+export function sameMinuteInstant(localValue: string | null, savedIso: string): boolean {
+  const a = localValue ? Date.parse(localValue) : NaN;
+  const b = Date.parse(savedIso);
+  if (Number.isNaN(a) || Number.isNaN(b)) return false;
+  return Math.floor(a / 60000) === Math.floor(b / 60000);
+}
+
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
@@ -171,8 +184,8 @@ export default function AdminLaunchAccess() {
     const saved = view.launchAccess;
     return (
       form.enabled !== saved.enabled ||
-      (fromLocalInput(form.startAt) ?? '') !== saved.startAt ||
-      (fromLocalInput(form.endAt) ?? '') !== saved.endAt ||
+      !sameMinuteInstant(fromLocalInput(form.startAt), saved.startAt) ||
+      !sameMinuteInstant(fromLocalInput(form.endAt), saved.endAt) ||
       form.planIds.join('|') !== saved.planIds.join('|')
     );
   }, [view, form]);

@@ -8,7 +8,6 @@ import { StudioContext } from './Studio';
 import { applyCommand } from '@/lib/presentations/ops';
 import { createPresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
-import { AGENT_MODEL_IDS, AGENT_MODEL_OPTIONS, DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 
 // The agent's contract: a request opens a DISCUSSION, and only an explicit
 // execution command turns the agreed proposal into an actual change — as one
@@ -59,9 +58,45 @@ function send(text: string) {
 
 const calls: { action?: string; intent?: string; model?: string }[] = [];
 
+// The models as the selection API offers them (the client no longer owns a
+// hardcoded catalog): cheap default first, picked state persisted server-side.
+const OPTIONS = [
+  { key: 'gemini||gemini-3.5-flash-lite', modelId: 'gemini-3.5-flash-lite', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+  { key: 'gemini||gemini-3.1-pro', modelId: 'gemini-3.1-pro', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+  { key: 'gemini||gemini-3.7-flash', modelId: 'gemini-3.7-flash', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+] as const;
+
+let savedOptionKey: string | null = null;
+
+function selectionState() {
+  const picked = savedOptionKey ? OPTIONS.find((o) => o.key === savedOptionKey) ?? null : null;
+  const option = picked ?? OPTIONS[0];
+  return {
+    feature: 'presentation',
+    configured: true,
+    options: OPTIONS.map((o) => ({ ...o })),
+    selection: {
+      modelId: option.modelId,
+      optionKey: option.key,
+      providerId: option.providerId,
+      providerLabel: option.providerLabel,
+      source: picked ? ('feature' as const) : ('default' as const),
+    },
+    featureSelected: Boolean(picked),
+  };
+}
+
 function mockAgent(handler: (body: Record<string, unknown>) => { status: number; body: unknown }) {
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input);
+    if (url.includes('/api/ai/selection')) {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as { optionKey?: string | null };
+        savedOptionKey = body.optionKey ?? null;
+      }
+      return { ok: true, status: 200, json: async () => selectionState() } as Response;
+    }
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     calls.push({ action: body.action as string, intent: body.intent as string, model: body.model as string | undefined });
     const { status, body: payload } = handler(body);
     return { ok: status < 400, status, json: async () => payload } as Response;
@@ -71,6 +106,7 @@ function mockAgent(handler: (body: Record<string, unknown>) => { status: number;
 beforeEach(() => {
   doc = seeded();
   calls.length = 0;
+  savedOptionKey = null;
 });
 
 afterEach(() => {
@@ -231,36 +267,44 @@ describe('agent discussion vs execution', () => {
 });
 
 describe('the model picker in the panel', () => {
-  it('offers the three agent models in the context bar', () => {
+  async function waitForSelector() {
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'AI model' })).toBeTruthy());
+  }
+
+  it('offers the configured models in the context bar', async () => {
     mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
     renderPanel();
-    expect(screen.getByRole('radiogroup', { name: 'Agent model' })).toBeTruthy();
-    for (const option of AGENT_MODEL_OPTIONS) {
-      expect(screen.getByRole('radio', { name: new RegExp(option.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })).toBeTruthy();
+    await waitForSelector();
+    fireEvent.click(screen.getByRole('combobox', { name: 'AI model' }));
+    for (const option of OPTIONS) {
+      expect(await screen.findByRole('option', { name: new RegExp(option.modelId) })).toBeTruthy();
     }
   });
 
   it('sends the default model with a request when nothing was chosen', async () => {
     mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
     renderPanel();
+    await waitForSelector();
     send('hello');
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0].model).toBe(DEFAULT_AGENT_MODEL);
+    expect(calls[0].model).toBe(OPTIONS[0].modelId);
   });
 
   it('sends the model the user picked, and keeps it across requests', async () => {
     mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
     renderPanel();
-    const target = AGENT_MODEL_IDS.find((id) => id !== DEFAULT_AGENT_MODEL)!;
-    const option = AGENT_MODEL_OPTIONS.find((o) => o.id === target)!;
-    fireEvent.click(screen.getByRole('radio', { name: new RegExp(option.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }));
+    await waitForSelector();
+
+    const target = OPTIONS[1];
+    fireEvent.click(screen.getByRole('combobox', { name: 'AI model' }));
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(target.modelId) }));
 
     send('first');
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0].model).toBe(target);
+    expect(calls[0].model).toBe(target.modelId);
 
     send('second');
     await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[1].model).toBe(target);
+    expect(calls[1].model).toBe(target.modelId);
   });
 });

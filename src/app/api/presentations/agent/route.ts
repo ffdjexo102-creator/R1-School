@@ -16,7 +16,8 @@ import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agen
 import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
 import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
 import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
-import { normalizeAgentModel } from '@/lib/presentations/agent/model-choice';
+import { DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
@@ -176,9 +177,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
   }
   const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems } = parsed.data;
-  // The model the user picked, validated against the offered options. An unknown
-  // or missing value falls back to the default rather than reaching the API.
-  const model = normalizeAgentModel(parsed.data.model);
+  // Model selection: an explicit model must be one this account can run (400
+  // otherwise — never silently substituted); absent → the saved "presentation"
+  // preference; no preference → the curated default agent model.
+  const modelSelection = await resolveRequestModel({ feature: 'presentation', requested: parsed.data.model });
+  if (modelSelection.error) {
+    return NextResponse.json(
+      { status: 'error', errors: [{ index: -1, op: '*', message: modelSelection.error.message }] },
+      { status: modelSelection.error.status },
+    );
+  }
+  const model = modelSelection.model ?? DEFAULT_AGENT_MODEL;
 
   if (!acquireLock(presentationId)) {
     return NextResponse.json(

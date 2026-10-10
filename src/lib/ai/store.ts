@@ -19,6 +19,7 @@ import { getProviderDefinition } from '@/lib/ai/providers/registry';
 import { registerBuiltinProviders } from '@/lib/ai/providers/builtin';
 import { validateCustomProviderInput } from '@/lib/ai/providers/custom';
 import type { ProviderProtocol } from '@/lib/ai/providers/types';
+import type { FeatureModelPreference } from '@/lib/ai/model-selection';
 
 export const MAX_COMBO_ITEMS = 5;
 export const MAX_COMBOS = 10;
@@ -75,6 +76,8 @@ export interface AiPreferences {
   active_combo_id: string | null;
   default_connection_id: string | null;
   default_model_id: string | null;
+  /** Per-feature model overrides (user_ai_preferences.feature_models column). */
+  feature_models?: Record<string, FeatureModelPreference>;
   updated_at?: string;
 }
 
@@ -163,6 +166,22 @@ function normalizeCombo(row: any): AiCombo | null {
   };
 }
 
+function normalizeFeatureModels(raw: unknown): Record<string, FeatureModelPreference> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, FeatureModelPreference> = {};
+  for (const [feature, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const modelId = (value as any).model_id;
+    if (typeof modelId !== 'string' || !modelId.trim()) continue;
+    const connectionId = (value as any).connection_id;
+    out[feature] = {
+      model_id: modelId,
+      connection_id: typeof connectionId === 'string' && connectionId ? connectionId : null,
+    };
+  }
+  return out;
+}
+
 function normalizePreferences(row: any): AiPreferences | null {
   if (!row || typeof row !== 'object') return null;
   return {
@@ -170,6 +189,7 @@ function normalizePreferences(row: any): AiPreferences | null {
     default_connection_id:
       typeof row.default_connection_id === 'string' ? row.default_connection_id : null,
     default_model_id: typeof row.default_model_id === 'string' ? row.default_model_id : null,
+    feature_models: normalizeFeatureModels(row.feature_models),
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : undefined,
   };
 }
@@ -637,6 +657,30 @@ export async function savePreferences(
     } as any);
     if (error || !data) return null;
     return normalizePreferences(data);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Persist (or clear, with modelId = null) one feature's model override.
+ * Returns the caller's full updated feature_models map, or null on failure.
+ * Ownership is enforced inside the SECURITY DEFINER RPC via auth.uid().
+ */
+export async function saveFeatureModelSelection(
+  feature: string,
+  modelId: string | null,
+  connectionId: string | null = null,
+): Promise<Record<string, FeatureModelPreference> | null> {
+  try {
+    const client = createServerSupabaseClient();
+    const { data, error } = await client.rpc('save_my_ai_feature_model' as any, {
+      p_feature: feature,
+      p_model_id: modelId,
+      p_connection_id: connectionId,
+    } as any);
+    if (error || !data) return null;
+    return normalizeFeatureModels(data);
   } catch {
     return null;
   }

@@ -1347,4 +1347,10 @@ export const ar: Messages = {
   'plans.feature.ULTRA MAX.earlyAccess': "ميزات الوصول المبكر",
   'plans.activateFreeCta': "فعّل مجانًا",
   'plans.freeDuringLaunchPeriod': "مجاني خلال فترة الإطلاق • ثم {price}",
+  // ── AI model selector (per-feature model choice) ───────────────────────────
+  'modelSelector.label': 'نموذج الذكاء الاصطناعي',
+  'modelSelector.loading': 'جارٍ تحميل النماذج…',
+  'modelSelector.empty': 'لا يوجد نموذج ذكاء اصطناعي متصل',
+  'modelSelector.configure': 'وصّل مزوّدًا',
+  'modelSelector.error': 'تعذّر تحميل النماذج.',
 };

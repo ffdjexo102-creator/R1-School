@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { DISCOVERY_STEP_COUNT, buildScriptPrompt, validateScript } from '@/lib/courses/prompts';
 import { fail, guard, readString } from '../guard';
 
@@ -29,6 +30,9 @@ export async function POST(req: NextRequest) {
       return fail('Every discovery answer must have a value.');
     }
 
+    const selection = await resolveRequestModel({ feature: 'course', requested: body.model });
+    if (selection.error) return fail(selection.error.message, selection.error.status);
+
     const { systemPrompt, userPrompt } = buildScriptPrompt({
       topic,
       answers,
@@ -42,6 +46,7 @@ export async function POST(req: NextRequest) {
       apiKey: await resolveApiKey(),
       temperature: 0.7,
       maxTokens: 6000,
+      ...(selection.model ? { model: selection.model } : {}),
     });
     return NextResponse.json({ document: validateScript(raw) });
   } catch (e) {

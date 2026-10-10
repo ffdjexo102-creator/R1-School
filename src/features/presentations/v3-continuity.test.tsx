@@ -17,7 +17,6 @@ import { PresentationStoreProvider, usePresentationStore } from './store';
 import { StudioContext } from './Studio';
 import { createPresentation, createSlide } from '@/lib/presentations/schema';
 import { slideSourceScope } from '@/lib/presentations/custom-code';
-import { AGENT_MODEL_IDS, AGENT_MODEL_OPTIONS, DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
 import { applyCommand } from '@/lib/presentations/ops';
 import type { Presentation } from '@/lib/presentations/schema';
@@ -45,9 +44,45 @@ const studioContext = {
 
 const calls: { action?: string; model?: string }[] = [];
 
+// The models as the selection API offers them (the client no longer owns a
+// hardcoded catalog): cheap default first, picked state persisted server-side.
+const OPTIONS = [
+  { key: 'gemini||gemini-3.5-flash-lite', modelId: 'gemini-3.5-flash-lite', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+  { key: 'gemini||gemini-3.1-pro', modelId: 'gemini-3.1-pro', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+  { key: 'gemini||gemini-3.7-flash', modelId: 'gemini-3.7-flash', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+] as const;
+
+let savedOptionKey: string | null = null;
+
+function selectionState() {
+  const picked = savedOptionKey ? OPTIONS.find((o) => o.key === savedOptionKey) ?? null : null;
+  const option = picked ?? OPTIONS[0];
+  return {
+    feature: 'presentation',
+    configured: true,
+    options: OPTIONS.map((o) => ({ ...o })),
+    selection: {
+      modelId: option.modelId,
+      optionKey: option.key,
+      providerId: option.providerId,
+      providerLabel: option.providerLabel,
+      source: picked ? ('feature' as const) : ('default' as const),
+    },
+    featureSelected: Boolean(picked),
+  };
+}
+
 function mockAgent(handler: (body: Record<string, unknown>) => { status: number; body: unknown }) {
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input);
+    if (url.includes('/api/ai/selection')) {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as { optionKey?: string | null };
+        savedOptionKey = body.optionKey ?? null;
+      }
+      return { ok: true, status: 200, json: async () => selectionState() } as Response;
+    }
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     calls.push({ action: body.action as string, model: body.model as string | undefined });
     const { status, body: payload } = handler(body);
     return { ok: status < 400, status, json: async () => payload } as Response;
@@ -131,27 +166,30 @@ describe('the agent and Coding Mode share one canonical source', () => {
 describe('the chosen model is what every request carries', () => {
   it('defaults, and follows the user on the next request', async () => {
     calls.length = 0;
+    savedOptionKey = null;
     const doc = seeded();
     mockAgent(() => ({ status: 200, body: { status: 'discuss', reply: 'ok', proposal: null, needsInput: null } }));
     renderAll(doc);
+    // The selector must be loaded before the first send, or no model travels yet.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'AI model' })).toBeTruthy());
 
     // No choice made yet → the default travels with the request.
     const composer = screen.getByLabelText('Agent instruction') as HTMLTextAreaElement;
     fireEvent.change(composer, { target: { value: 'hello' } });
     fireEvent.keyDown(composer, { key: 'Enter' });
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0].model).toBe(DEFAULT_AGENT_MODEL);
+    expect(calls[0].model).toBe(OPTIONS[0].modelId);
 
     // Pick a different model; it is what the next request carries. The
     // composer is re-queried because the first send cleared and re-rendered it.
-    const target = AGENT_MODEL_IDS.find((id) => id !== DEFAULT_AGENT_MODEL)!;
-    const option = AGENT_MODEL_OPTIONS.find((o) => o.id === target)!;
-    fireEvent.click(screen.getByRole('radio', { name: new RegExp(option.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }));
+    const target = OPTIONS[1];
+    fireEvent.click(screen.getByRole('combobox', { name: 'AI model' }));
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(target.modelId) }));
 
     const composer2 = screen.getByLabelText('Agent instruction') as HTMLTextAreaElement;
     fireEvent.change(composer2, { target: { value: 'again' } });
     fireEvent.keyDown(composer2, { key: 'Enter' });
     await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(2));
-    expect(calls[calls.length - 1].model).toBe(target);
+    expect(calls[calls.length - 1].model).toBe(target.modelId);
   });
 });

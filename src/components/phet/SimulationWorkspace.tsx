@@ -34,6 +34,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { R1Empty, R1Meter } from '@/components/r1/R1';
 import { R1Field, R1Textarea } from '@/components/r1/R1Forms';
 import { LabLTRBoundary } from '@/components/labs/LabLTRBoundary';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { cn } from '@/lib/utils';
 
 type PanelTab = 'overview' | 'lab' | 'notes' | 'ai';
@@ -65,6 +67,8 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   const [panelOpen, setPanelOpen] = useState(true);
   const [expandedActivities, setExpandedActivities] = useState<Set<string>>(new Set([`${sim.id}-exploration`]));
   const [aiMessages, setAiMessages] = useState<ChatEntry[]>([]);
+  // Shared "tutor" selection — same account-level model as Study Assistance.
+  const tutorModels = useModelSelection('tutor');
   const [aiInput, setAiInput] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [progress, setProgress] = useState(() => getProgressForSim(sim.id));
@@ -170,7 +174,12 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
         : [...aiMessages, { role: 'user', content: text }];
     setAiMessages([...history, { role: 'assistant', content: '' }]);
     void sendGeminiStreamingMessage(
-      { persona: 'math_physics', messages: history.map((m) => ({ role: m.role, content: m.content })), stream: true },
+      {
+        ...(tutorModels.state?.selection?.modelId ? { model: tutorModels.state.selection.modelId } : {}),
+        persona: 'math_physics',
+        messages: history.map((m) => ({ role: m.role, content: m.content })),
+        stream: true,
+      },
       (chunk) => {
         setAiMessages((prev) => {
           const next = [...prev];
@@ -560,6 +569,16 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
               {panelTab === 'ai' && (
                 <div className="flex flex-col p-4">
                   <p className="mb-3 text-xs leading-relaxed text-slate-500">The AI Tutor knows you are in <strong>{sim.title}</strong> and can explain its variables, equations and physics.</p>
+                  {/* Shared per-feature model selector (tutor) */}
+                  <div className="mb-3">
+                    <ModelSelector
+                      state={tutorModels.state}
+                      loading={tutorModels.loading}
+                      saving={tutorModels.saving}
+                      select={tutorModels.select}
+                      className="w-full"
+                    />
+                  </div>
                   <div className="space-y-3">
                     {aiMessages.length === 0 && (
                       <R1Empty

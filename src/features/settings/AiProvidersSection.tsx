@@ -6,9 +6,9 @@
 //   • ProviderManager — the provider collection: configured providers, add a
 //     provider (built-in presets, no base URL), three free-text model IDs per
 //     provider, and the active provider/model the runtime leads with.
-//   • Default agent model — the persisted Presentation Agent default
-//     (useAgentModel + AGENT_MODEL_OPTIONS). Real today, switchable in the
-//     Studio at any time.
+//   • Default agent model — the shared ModelSelector bound to the account's
+//     per-feature "presentation" preference (same store the Studio reads, so
+//     Settings and the Presentation Studio can never disagree).
 //
 // What this deliberately does NOT do: admin provider configuration (that is
 // the admin panel's job and must never appear in student settings) or any
@@ -23,14 +23,25 @@ import { GeminiSettingsModal } from '@/components/ai/GeminiSettingsModal';
 import { R1Error, R1Loading, R1Note, R1Section } from '@/components/r1/R1';
 import { R1Field } from '@/components/r1/R1Forms';
 import { ProviderManager } from '@/features/settings/ProviderManager';
-import { useAgentModel } from '@/features/presentations/useAgentModel';
-import { AGENT_MODEL_IDS, AGENT_MODEL_OPTIONS } from '@/lib/presentations/agent/model-choice';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 export function AiProvidersSection() {
   const { t } = useI18n();
-  const [agentModel, selectAgentModel] = useAgentModel();
+  const presentationModels = useModelSelection('presentation');
+  const agentModel = presentationModels.state?.selection?.modelId ?? null;
+
+  // The Gemini dialog's catalog picker writes the same per-feature preference
+  // the shared selector shows (id → available option key).
+  const selectAgentModel = useCallback(
+    (modelId: string) => {
+      const option = presentationModels.state?.options.find((o) => o.modelId === modelId);
+      if (option) void presentationModels.select(option.key);
+    },
+    [presentationModels],
+  );
 
   const [checking, setChecking] = useState(true);
   const [connected, setConnected] = useState(false);
@@ -113,60 +124,27 @@ export function AiProvidersSection() {
       <R1Section label={t('settings.defaultModel')} hint={t('settings.defaultModelHint')}>
         <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           <R1Field label={t('settings.defaultModel')} htmlFor="settings-default-model">
-            <div
+            <ModelSelector
               id="settings-default-model"
-              className="space-y-2"
-              role="radiogroup"
-              aria-label={t('settings.defaultModel')}
-            >
-              {AGENT_MODEL_OPTIONS.map((option) => {
-                const selected = agentModel === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => selectAgentModel(option.id)}
-                    data-testid={`settings-model-${option.id}`}
-                    className={cn(
-                      'flex w-full items-start gap-3 rounded-[6px] border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      selected
-                        ? 'border-slate-900 bg-slate-900/[0.03] dark:border-slate-100 dark:bg-slate-100/[0.06]'
-                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/40',
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                        selected ? 'border-[5px] border-slate-900 dark:border-slate-100' : 'border-slate-300 dark:border-slate-600',
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                        {option.label}
-                      </span>
-                      <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                        {option.hint}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+              size="default"
+              state={presentationModels.state}
+              loading={presentationModels.loading}
+              saving={presentationModels.saving}
+              select={presentationModels.select}
+              className="w-full max-w-[420px]"
+            />
           </R1Field>
           <R1Note className="mt-3">{t('settings.defaultModelHint')}</R1Note>
         </div>
       </R1Section>
 
       {/* The canonical key-management dialog for the Gemini onboarding key.
-          Its model picker writes the Presentation Agent default above; the
-          Gemini row inside ProviderManager hosts the editable model IDs. */}
+          Its model picker writes the Presentation Agent preference shown above;
+          the Gemini row inside ProviderManager hosts the editable model IDs. */}
       <GeminiSettingsModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        selectedModel={AGENT_MODEL_IDS.includes(agentModel) ? agentModel : AGENT_MODEL_OPTIONS[0].id}
+        selectedModel={agentModel ?? ''}
         onSelectModel={selectAgentModel}
         onConnectionChanged={() => {
           void checkConnection();

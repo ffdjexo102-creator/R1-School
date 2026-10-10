@@ -5,6 +5,8 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { callGemini } from '@/lib/ai/gemini';
+import { runCompletion } from '@/lib/ai/runtime';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import {
   EDUCATION_LEVELS,
   SPECIALIZATIONS,
@@ -397,19 +399,11 @@ export async function POST(req: NextRequest) {
     const specInfo = ctx.specialization ? SPECIALIZATIONS.find((s) => s.slug === ctx.specialization) : null;
     const yearInfo = ctx.academicYear ? UNIVERSITY_YEARS.find((y) => y.id === ctx.academicYear) : null;
 
-    const apiKey = await resolveApiKey();
-    if (!apiKey) {
-      // P1-04: AI unavailable — return fallback BUT mark insufficient_evidence so downstream
-      // never treats it as a reliable diagnostic. UI must show retry/reconnect state.
-      const fallback = fallbackQuestions(ctx);
-      return NextResponse.json({
-        questions: fallback,
-        source: 'fallback',
-        reason: 'no_api_key',
-        insufficient_evidence: true,
-        warning:
-          'AI assessment unavailable — this is an offline general placement, not a diagnostic. Connect your AI and retry for an accurate specialized placement. Your result will be saved but not treated as high-confidence domain evidence.',
-      });
+    // Model selection: raw body.model (RequestSchema strips unknown keys).
+    // Explicit invalid → 400; otherwise feature preference → global default.
+    const selection = await resolveRequestModel({ feature: 'welcome', requested: body.model });
+    if (selection.error) {
+      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
     }
 
     // Build structured Gemini prompt
@@ -465,15 +459,45 @@ Generate the 10-question assessment as strict JSON now.`;
 
     let rawText = '';
     try {
-      const result = await callGemini({
-        apiKey,
+      // Provider layer first: honors the account's combo / default / saved
+      // models and this feature's selection. Null → nothing configured yet.
+      const outcome = await runCompletion({
         systemInstruction: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
+        model: selection.model,
         temperature: 0.6,
-        max_tokens: 4000,
+        maxTokens: 4000,
         timeoutMs: 30000,
       });
-      rawText = result.text;
+      if (outcome?.text?.trim()) {
+        rawText = outcome.text;
+      } else if (outcome) {
+        throw new Error('AI returned an empty completion.');
+      } else {
+        // Unconfigured — the legacy Gemini path runs unchanged, including the
+        // no-key offline fallback marked insufficient_evidence (P1-04).
+        const apiKey = await resolveApiKey();
+        if (!apiKey) {
+          const fallback = fallbackQuestions(ctx);
+          return NextResponse.json({
+            questions: fallback,
+            source: 'fallback',
+            reason: 'no_api_key',
+            insufficient_evidence: true,
+            warning:
+              'AI assessment unavailable — this is an offline general placement, not a diagnostic. Connect your AI and retry for an accurate specialized placement. Your result will be saved but not treated as high-confidence domain evidence.',
+          });
+        }
+        const result = await callGemini({
+          apiKey,
+          systemInstruction: systemPrompt,
+          messages: [{ role: 'user', content: userPrompt }],
+          temperature: 0.6,
+          max_tokens: 4000,
+          timeoutMs: 30000,
+        });
+        rawText = result.text;
+      }
     } catch (err: any) {
       console.error('[welcome/generate] Gemini call failed:', err?.message ?? err);
       const fallback = fallbackQuestions(ctx);

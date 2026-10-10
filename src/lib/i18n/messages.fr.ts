@@ -1340,4 +1340,10 @@ export const fr: Messages = {
   'plans.feature.ULTRA MAX.earlyAccess': "Fonctionnalités en accès anticipé",
   'plans.activateFreeCta': "Activer gratuitement",
   'plans.freeDuringLaunchPeriod': "Gratuit pendant la période de lancement • puis {price}",
+  // ── AI model selector (per-feature model choice) ───────────────────────────
+  'modelSelector.label': 'Modèle d’IA',
+  'modelSelector.loading': 'Chargement des modèles…',
+  'modelSelector.empty': 'Aucun modèle IA connecté',
+  'modelSelector.configure': 'Connecter un fournisseur',
+  'modelSelector.error': 'Impossible de charger les modèles.',
 };

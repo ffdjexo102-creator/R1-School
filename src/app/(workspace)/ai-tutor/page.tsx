@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { R1Error, R1Loading } from '@/components/r1/R1';
 import { cn } from '@/lib/utils';
 import { 
@@ -104,7 +106,10 @@ function AITutorPageInner() {
     model: GEMINI_MODELS[0].id,
   });
 
-  const [selectedModel, setSelectedModel] = useState<string>(GEMINI_MODELS[0].id);
+  // The account's "tutor" model selection — shared with Quick AI, validated
+  // server-side, persisted per feature. Gemini fallback only until it loads.
+  const tutorModels = useModelSelection('tutor');
+  const selectedModel = tutorModels.state?.selection?.modelId ?? GEMINI_MODELS[0].id;
   const [selectedPersona, setSelectedPersona] = useState<PersonaType>('tutor');
   const [selectedPower, setSelectedPower] = useState<PowerMode>('max');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -353,9 +358,7 @@ function AITutorPageInner() {
       setMessages(restored);
       setActiveConversationId(conv.id);
       // Restore the presentation settings saved with the conversation.
-      if (conv.model_name && GEMINI_MODELS.some((m) => m.id === conv.model_name)) {
-        setSelectedModel(conv.model_name);
-      }
+      // (Model: account-level per-feature selection, not per conversation.)
       if (conv.persona && SYSTEM_PERSONAS[conv.persona as PersonaType]) {
         setSelectedPersona(conv.persona as PersonaType);
       }
@@ -527,7 +530,9 @@ function AITutorPageInner() {
     await sendGeminiStreamingMessage(
       {
         apiKey,
-        model: selectedModel,
+        // Explicit only once loaded; otherwise the server resolves the
+        // account's saved "tutor" preference itself.
+        model: tutorModels.state?.selection?.modelId,
         persona: selectedPersona,
         messages: [
           ...(r1Context
@@ -661,7 +666,11 @@ function AITutorPageInner() {
     }
   };
 
-  const currentModelObj = GEMINI_MODELS.find((m) => m.id === selectedModel) || GEMINI_MODELS[0];
+  const currentModelName = GEMINI_MODELS.find((m) => m.id === selectedModel)?.name
+    ?? (tutorModels.state?.selection?.providerLabel &&
+        !selectedModel.toLowerCase().includes(tutorModels.state.selection.providerLabel.toLowerCase())
+      ? `${tutorModels.state.selection.providerLabel} · ${selectedModel}`
+      : selectedModel);
 
   // Work Mode replaces the chat column (same Assistant page, same shell).
   // Private Beta: only admins ever reach the workspace, even via ?mode=work.
@@ -940,17 +949,13 @@ function AITutorPageInner() {
             {/* Mobile-only model & persona selectors — full control on touch
                 (desktop keeps them inline in the composer controls row). */}
             <div className="flex gap-2 px-3 pt-3 md:hidden">
-              <Select
-                size="sm"
+              <ModelSelector
+                state={tutorModels.state}
+                loading={tutorModels.loading}
+                saving={tutorModels.saving}
+                select={tutorModels.select}
                 className="min-w-0 flex-1"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                aria-label="Model"
-              >
-                {GEMINI_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </Select>
+              />
               <Select
                 size="sm"
                 className="min-w-0 flex-1"
@@ -984,18 +989,13 @@ function AITutorPageInner() {
             {/* Composer controls — compact and integrated */}
             <div className="flex items-center gap-1 px-2.5 pb-2.5 pt-2 md:flex-wrap md:gap-1.5">
               {/* Model selector (hidden on mobile) */}
-              <Select
-                size="sm"
+              <ModelSelector
+                state={tutorModels.state}
+                loading={tutorModels.loading}
+                saving={tutorModels.saving}
+                select={tutorModels.select}
                 className="hidden w-auto md:flex"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                aria-label="Model"
-                title="Model"
-              >
-                {GEMINI_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </Select>
+              />
 
               {/* Persona selector (hidden on mobile) */}
               <div className="hidden max-w-[150px] md:block">
@@ -1134,7 +1134,7 @@ function AITutorPageInner() {
 
           {/* Composer footer hint */}
           <p className="px-1 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-            Study Assistance · R1 University · {currentModelObj.name} · {currentPower.label} presentation
+            Study Assistance · R1 University · {currentModelName} · {currentPower.label} presentation
           </p>
         </div>
       </div>
@@ -1144,8 +1144,11 @@ function AITutorPageInner() {
       <GeminiSettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        selectedModel={selectedModel}
-        onSelectModel={setSelectedModel}
+            selectedModel={selectedModel}
+            onSelectModel={(modelId) => {
+              const option = tutorModels.state?.options.find((o) => o.modelId === modelId);
+              if (option) void tutorModels.select(option.key);
+            }}
         onConnectionChanged={() => {
           checkKey();
         }}

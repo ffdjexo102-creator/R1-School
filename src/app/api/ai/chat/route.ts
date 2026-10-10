@@ -21,6 +21,7 @@ import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { buildCandidates, executeWithCandidates, type RunCompletionOutcome } from '@/lib/ai/runtime';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { ProviderError } from '@/lib/ai/providers/errors';
 import type { ComboCandidate } from '@/lib/ai/combo';
 import type { CompletionMessage, ContentPart } from '@/lib/ai/providers/types';
@@ -85,11 +86,20 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       apiKey: clientApiKey,
-      model = getDefaultModel(),
+      model: requestedModelRaw,
       persona = 'tutor',
       messages = [],
       stream = false,
     } = body;
+
+    // Per-feature model selection: validate an explicit request against the
+    // models this user can actually run (400 on a non-available model), else
+    // fall back to their saved "tutor" preference, else the global default.
+    const selection = await resolveRequestModel({ feature: 'tutor', requested: requestedModelRaw });
+    if (selection.error) {
+      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
+    }
+    const selectedModel = selection.model;
 
     const { temperature, top_p, max_tokens } = GEMINI_INFERENCE_DEFAULTS;
 
@@ -105,7 +115,7 @@ export async function POST(req: NextRequest) {
     // Empty candidates → nothing configured → the legacy Gemini loop below is
     // the whole behaviour, and a missing Gemini key stays a 401 as before.
     const runtimePlan = await buildCandidates({
-      modelOverride: typeof model === 'string' ? model : undefined,
+      modelOverride: selectedModel,
     }).catch(() => ({ configured: false, candidates: [] as ComboCandidate[] }));
     const useProviderLayer = runtimePlan.configured && runtimePlan.candidates.length > 0;
 
@@ -134,14 +144,9 @@ export async function POST(req: NextRequest) {
     const GEMINI_BASE = adminBaseUrl || GEMINI_API_BASE;
     const DEFAULT_MODEL = adminModel || getDefaultModel();
     const FALLBACK_MODELS = adminModel ? [adminModel, ...getFallbackModels().filter((m) => m !== adminModel)] : getFallbackModels();
-    const requestedModel = typeof model === 'string' ? model : DEFAULT_MODEL;
-    // Only allow Gemini models — Gemini ids are rejected
-    const allowedModels = new Set(FALLBACK_MODELS);
-    const candidateModels = Array.from(
-      new Set(
-        allowedModels.has(requestedModel) ? [requestedModel, ...FALLBACK_MODELS] : FALLBACK_MODELS,
-      ),
-    );
+    // Honor the resolved selection first, then the existing fallback chain.
+    const requestedModel = selectedModel || DEFAULT_MODEL;
+    const candidateModels = Array.from(new Set([requestedModel, ...FALLBACK_MODELS]));
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Message history is required.' }, { status: 400 });

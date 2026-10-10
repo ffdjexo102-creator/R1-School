@@ -1355,6 +1355,12 @@ export const en = {
     'plans.feature.ULTRA MAX.earlyAccess': 'Early access features',
     'plans.activateFreeCta': 'Activate free',
     'plans.freeDuringLaunchPeriod': 'Free during the launch period • then {price}',
+  // ── AI model selector (per-feature model choice) ───────────────────────────
+  'modelSelector.label': 'AI model',
+  'modelSelector.loading': 'Loading models…',
+  'modelSelector.empty': 'No AI model connected',
+  'modelSelector.configure': 'Connect a provider',
+  'modelSelector.error': 'Could not load models.',
   } as const;
 
 export type Messages = { [K in keyof typeof en]: string };

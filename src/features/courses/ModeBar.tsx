@@ -15,12 +15,17 @@
 import React, { useCallback, useRef } from 'react';
 import { COURSE_MODES, type CourseMode } from '@/lib/courses/document';
 import { useI18n } from '@/lib/i18n/provider';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { useCourse } from './store';
 import { cn } from '@/lib/utils';
 
 export function ModeBar() {
   const { mode, setMode, doc, state } = useCourse();
   const { t, formatNumber } = useI18n();
+  // The account's "course" model selection — shared selector, saved server-side;
+  // the generation routes resolve it even when no model is sent.
+  const courseModels = useModelSelection('course');
   // Mode names and hints are catalogue keys, so all four modes localize together
   // with the rest of the shell.
   const labelFor = (m: CourseMode) => t(`courses.mode.${m}` as const);
@@ -59,57 +64,71 @@ export function ModeBar() {
       className="shrink-0 border-b border-slate-200 dark:border-slate-800"
       data-testid="course-mode-bar-wrap"
     >
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label={t('courses.title')}
-        onKeyDown={onKeyDown}
-        data-testid="course-mode-bar"
-        className="flex items-center gap-1 overflow-x-auto px-3 pt-2.5 r1-scroll-none sm:px-4"
-      >
-        {COURSE_MODES.map((m) => {
-          const active = m === mode;
-          const busy = state.generating[m];
-          return (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              // Roving tabindex: only the selected tab is in the tab order, so Tab
-              // leaves the strip instead of walking all four modes.
-              tabIndex={active ? 0 : -1}
-              data-testid={`course-mode-${m}`}
-              title={hintFor(m)}
-              onClick={() => setMode(m)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-t-[6px] border border-b-0 px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-950',
-                active
-                  ? 'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50'
-                  : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
-              )}
-            >
-              {busy && (
-                <>
-                  <span
-                    aria-hidden
-                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
-                  />
-                  <span className="sr-only">{t('courses.working')}</span>
-                </>
-              )}
-              {labelFor(m)}
-            </button>
-          );
-        })}
-        <span className="ms-auto hidden truncate ps-2 text-[11px] text-slate-400 md:block">
-          {doc
-            ? t('courses.documentRev', {
-                mode: labelFor(doc.mode),
-                version: formatNumber(doc.documentVersion),
-              })
-            : hintFor(mode)}
-        </span>
+      <div className="flex items-center gap-2 px-3 pt-2.5 sm:px-4">
+        <div
+          ref={listRef}
+          role="tablist"
+          aria-label={t('courses.title')}
+          onKeyDown={onKeyDown}
+          data-testid="course-mode-bar"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto r1-scroll-none"
+        >
+          {COURSE_MODES.map((m) => {
+            const active = m === mode;
+            const busy = state.generating[m];
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                // Roving tabindex: only the selected tab is in the tab order, so Tab
+                // leaves the strip instead of walking all four modes.
+                tabIndex={active ? 0 : -1}
+                data-testid={`course-mode-${m}`}
+                title={hintFor(m)}
+                onClick={() => setMode(m)}
+                className={cn(
+                  'flex shrink-0 items-center gap-1.5 rounded-t-[6px] border border-b-0 px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-950',
+                  active
+                    ? 'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50'
+                    : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
+                )}
+              >
+                {busy && (
+                  <>
+                    <span
+                      aria-hidden
+                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
+                    />
+                    <span className="sr-only">{t('courses.working')}</span>
+                  </>
+                )}
+                {labelFor(m)}
+              </button>
+            );
+          })}
+        </div>
+        {/* Right slot: the shared per-feature model selector (outside the
+            tablist so it is not a tab and arrow keys stay scoped to modes).
+            `ms-auto` pushes the slot to the logical end in both directions. */}
+        <div className="ms-auto flex shrink-0 items-center gap-2">
+          <ModelSelector
+            state={courseModels.state}
+            loading={courseModels.loading}
+            saving={courseModels.saving}
+            select={courseModels.select}
+            className="w-[150px] sm:w-[190px]"
+          />
+          <span className="hidden truncate text-[11px] text-slate-400 md:block">
+            {doc
+              ? t('courses.documentRev', {
+                  mode: labelFor(doc.mode),
+                  version: formatNumber(doc.documentVersion),
+                })
+              : hintFor(mode)}
+          </span>
+        </div>
       </div>
       <p className="truncate border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-400 md:hidden dark:border-slate-800">
         {doc

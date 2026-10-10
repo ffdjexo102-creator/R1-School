@@ -96,7 +96,36 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ connected: false }) })),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input);
+      // The shared model selection endpoint answers with a real state so the
+      // default-model selector renders its normal (configured) UI.
+      const selection = url.match(/\/api\/ai\/selection(?:\?feature=([^&]+))?/);
+      if (selection) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            feature: decodeURIComponent(selection[1] ?? 'presentation'),
+            configured: true,
+            options: [
+              { key: 'gemini||gemini-3.5-flash-lite', modelId: 'gemini-3.5-flash-lite', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+              { key: 'gemini||gemini-3.1-pro', modelId: 'gemini-3.1-pro', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+              { key: 'gemini||gemini-3.7-flash', modelId: 'gemini-3.7-flash', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+            ],
+            selection: {
+              modelId: 'gemini-3.5-flash-lite',
+              optionKey: 'gemini||gemini-3.5-flash-lite',
+              providerId: 'gemini',
+              providerLabel: 'Gemini',
+              source: 'default',
+            },
+            featureSelected: false,
+          }),
+        } as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({ connected: false }) } as Response;
+    }),
   );
 });
 
@@ -190,8 +219,8 @@ describe('AI providers section', () => {
     fireEvent.click(screen.getByTestId('settings-nav-ai'));
     await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
     expect(screen.getByTestId('settings-ai-manage')).toBeTruthy();
-    // The persisted default offers the three agent models.
-    expect(screen.getByRole('radiogroup', { name: 'Default agent model' })).toBeTruthy();
+    // The persisted default is the shared per-feature model selector.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'AI model' })).toBeTruthy());
   });
 
   it('opens the provider collection with no key fields on screen', async () => {

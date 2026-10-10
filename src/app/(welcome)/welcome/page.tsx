@@ -28,6 +28,8 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ApiKeyInput, GeminiExternalLink } from '@/components/ai/onboarding';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { CONNECT_AI_ERROR_MESSAGE, isValidApiKeyFormat } from '@/lib/ai/onboarding';
 import {
   EDUCATION_LEVELS,
@@ -51,6 +53,10 @@ const AUTO_ADVANCE_MS = 480;
 
 export default function WelcomePage() {
   const router = useRouter();
+
+  // Shared per-feature selector: the assessment runs on the saved "welcome"
+  // model (the POST below sends no model; the server resolves the preference).
+  const welcomeModels = useModelSelection('welcome');
 
   const [step, setStep] = useState<Step>('booting');
   const [aiConnected, setAiConnected] = useState<boolean | null>(null);
@@ -526,6 +532,17 @@ export default function WelcomePage() {
                     </button>
                   );
                 })}
+              </div>
+              {/* Shared per-feature model selector (welcome assessment) */}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">AI model for your assessment</span>
+                <ModelSelector
+                  state={welcomeModels.state}
+                  loading={welcomeModels.loading}
+                  saving={welcomeModels.saving}
+                  select={welcomeModels.select}
+                  className="w-[170px] sm:w-[210px]"
+                />
               </div>
               <div className="flex items-center justify-between pt-2">
                 <Button variant="ghost" onClick={() => setStep('profile')}><ArrowLeft className="h-4 w-4" /> Back</Button>

@@ -106,7 +106,7 @@ describe('Course Generator product polish', () => {
 
   it('renders the Arabic shell with logical spacing only', () => {
     renderWorkspace('ar');
-    const bar = screen.getByTestId('course-mode-bar');
+    const bar = screen.getByTestId('course-mode-bar-wrap');
     expect(bar.innerHTML).toMatch(/ms-auto/);
     expect(bar.innerHTML).not.toMatch(/ml-auto|mr-auto/);
   });

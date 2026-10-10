@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { R1Error } from '@/components/r1/R1';
 import { R1Textarea } from '@/components/r1/R1Forms';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { sendGeminiStreamingMessage } from '@/lib/ai/gemini';
 import { detectContentDir } from '@/lib/i18n/direction';
 import { useI18n } from '@/lib/i18n/provider';
@@ -15,6 +17,7 @@ type ChatMsg = { id: string; role: 'user' | 'assistant'; content: string };
 
 export function GlobalQuickAI() {
   const { t } = useI18n();
+  const tutorModels = useModelSelection('tutor');
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
@@ -73,10 +76,12 @@ export function GlobalQuickAI() {
 
     const history = [...messages, userMsg].map((m) => ({ role: m.role, content: m.content }));
 
-    // Reuse existing AI Tutor backend — no new API, no new auth
+    // Reuse existing AI Tutor backend — no new API, no new auth.
+    // Model: the account's "tutor" selection (omitted → server resolves it).
+    const selectedModel = tutorModels.state?.selection?.modelId;
     sendGeminiStreamingMessage(
       {
-        model: 'gemini-3.5-flash-lite',
+        ...(selectedModel ? { model: selectedModel } : {}),
         persona: 'tutor',
         messages: history.map((m) => ({ role: m.role as any, content: m.content })),
       },
@@ -92,7 +97,7 @@ export function GlobalQuickAI() {
         setLoading(false);
       }
     );
-  }, [input, loading, messages]);
+  }, [input, loading, messages, tutorModels.state]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -156,6 +161,17 @@ export function GlobalQuickAI() {
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
+          </div>
+
+          {/* Model choice — the shared per-feature selector (tutor) */}
+          <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+            <ModelSelector
+              state={tutorModels.state}
+              loading={tutorModels.loading}
+              saving={tutorModels.saving}
+              select={tutorModels.select}
+              className="w-full"
+            />
           </div>
 
           {/* Messages — editorial spacing, academic bubbles */}

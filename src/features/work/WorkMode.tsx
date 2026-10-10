@@ -38,6 +38,7 @@ import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
+import { ModelSelector } from '@/components/ai/ModelSelector';
 import { useAuth } from '@/context/AuthContext';
 import type {
   AgentToolEvent,
@@ -652,20 +653,18 @@ export function WorkMode({ onExit }: Props) {
                   disabled={working}
                 />
                 <div className="flex items-center gap-1.5 px-2.5 pb-2.5 pt-1">
-                  <Select
+                  {/* Shared ModelSelector in external mode: Work Mode's live
+                      Zen catalog is a closed list (not the per-feature store). */}
+                  <ModelSelector
                     aria-label="Agent model"
-                    title="Model used by the Work agent (live OpenCode Zen catalog)"
-                    className="h-8 min-w-0 max-w-[150px] flex-1 text-xs sm:max-w-[190px]"
+                    options={[
+                      { key: '', label: 'Auto model' },
+                      ...models.map((m) => ({ key: m.id, label: m.label })),
+                    ]}
                     value={selectedModelId}
-                    onChange={(e) => setSelectedModelId(e.target.value)}
-                  >
-                    <option value="">Auto model</option>
-                    {models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={setSelectedModelId}
+                    className="h-8 min-w-0 max-w-[150px] flex-1 text-xs sm:max-w-[190px]"
+                  />
                   {usage && (
                     <span
                       className="hidden min-w-0 flex-1 truncate text-center font-mono text-[10px] text-slate-400 sm:inline dark:text-slate-500"

@@ -30,6 +30,8 @@ export interface SelectProps
   placeholder?: string;
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   children?: React.ReactNode;
+  /** Test hook — rendered on the wrapper element. */
+  "data-testid"?: string;
 }
 
 interface MenuPosition {
@@ -40,18 +42,19 @@ interface MenuPosition {
 
 const Select = React.forwardRef<HTMLDivElement, SelectProps>(
   (
-    {
-      className,
-      size = "default",
-      value,
-      onChange,
-      children,
-      disabled,
-      placeholder,
-      id: idProp,
-      title,
-      "aria-label": ariaLabel,
-    },
+      {
+        className,
+        size = "default",
+        value,
+        onChange,
+        children,
+        disabled,
+        placeholder,
+        id: idProp,
+        title,
+        "aria-label": ariaLabel,
+        "data-testid": dataTestId,
+      },
     ref
   ) => {
     const options = React.useMemo(() => parseOptions(children), [children]);
@@ -219,6 +222,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
     return (
       <div
         ref={ref ?? wrapperRef}
+        data-testid={dataTestId}
         className={cn(
           "relative flex h-10 w-full items-center rounded-lg border border-slate-200 bg-white text-sm text-slate-900 transition-colors",
           "hover:bg-slate-50 focus-within:border-transparent focus-within:ring-2 focus-within:ring-primary/40",

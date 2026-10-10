@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { cn } from '@/lib/utils';
 import { LessonSectionRenderer } from '@/components/lessons/LessonSectionRenderer';
 import { VisualObjectBlock } from '@/components/lessons/visuals/VisualObjectBlock';
@@ -46,6 +48,10 @@ export default function LessonReaderPage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const lessonId = params?.id ?? '';
+
+  // The account's "lesson" model selection — shared selector; blueprint, part
+  // and visual-refine requests resolve it server-side.
+  const lessonModels = useModelSelection('lesson');
 
   const [lesson, setLesson] = useState<AiLesson | null>(null);
   const [parts, setParts] = useState<AiLessonPart[]>([]);
@@ -472,11 +478,21 @@ export default function LessonReaderPage() {
                         ? `1 of ${totalParts || '…'}`
                         : 'Planning…'}
               </div>
-              {currentPart && (
-                <span className="text-[11px] font-medium tabular-nums text-slate-400">
-                  {currentPart.part_number} / {totalParts}
-                </span>
-              )}
+              <div className="flex items-center gap-3">
+                {/* Shared per-feature model selector (lesson) */}
+                <ModelSelector
+                  state={lessonModels.state}
+                  loading={lessonModels.loading}
+                  saving={lessonModels.saving}
+                  select={lessonModels.select}
+                  className="w-[150px] sm:w-[190px]"
+                />
+                {currentPart && (
+                  <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                    {currentPart.part_number} / {totalParts}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Content — editorial measure, breathing */}

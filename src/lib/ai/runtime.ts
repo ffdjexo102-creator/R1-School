@@ -142,6 +142,63 @@ function connectionCandidate(
   };
 }
 
+type OverrideResolution =
+  | { kind: 'candidate'; candidate: ComboCandidate }
+  | { kind: 'legacy' } // belongs on the legacy Gemini path (catalog/onboarding model)
+  | { kind: 'unusable' }; // matched the user's config but has no usable key path
+
+/**
+ * Resolve an explicit model override against the caller's OWN configuration.
+ * An override naming a saved model must run on THAT model's connection —
+ * previously every override was appended to the legacy Gemini chain, so a
+ * non-Gemini selection never reached its provider. Gemini-only models (no
+ * connection row) still resolve through the legacy chain below.
+ */
+function resolveOverride(
+  modelId: string,
+  config: MyAiConfig,
+  keys: Map<string, string>,
+): OverrideResolution {
+  const defaultConnectionId = config.preferences?.default_connection_id ?? null;
+  const matches: Array<{ connection_id: string | null; provider_id: string }> = [];
+  for (const row of config.models) {
+    if (row.enabled && row.model_id === modelId) {
+      matches.push({ connection_id: row.connection_id, provider_id: row.provider_id });
+    }
+  }
+  for (const combo of config.combos) {
+    if (!combo.enabled) continue;
+    for (const item of combo.items) {
+      if (item.model_id !== modelId) continue;
+      matches.push({ connection_id: item.connection_id, provider_id: item.provider_id });
+    }
+  }
+
+  const withConnection = (connectionId: string): AiConnection | undefined =>
+    config.connections.find((row) => row.id === connectionId && row.enabled);
+  const byProvider = (providerId: string): AiConnection | undefined =>
+    config.connections.find((row) => row.enabled && row.provider_id === providerId);
+
+  // Prefer the connection the user designated as their default.
+  const ordered = [...matches].sort(
+    (a, b) =>
+      Number(b.connection_id != null && b.connection_id === defaultConnectionId) -
+      Number(a.connection_id != null && a.connection_id === defaultConnectionId),
+  );
+
+  let matchedNonGemini = false;
+  for (const match of ordered) {
+    if (match.connection_id || match.provider_id !== 'gemini') matchedNonGemini = true;
+    const conn = match.connection_id ? withConnection(match.connection_id) : byProvider(match.provider_id);
+    if (!conn) continue;
+    const candidate = connectionCandidate(conn, modelId, keys.get(conn.id) ?? '');
+    if (candidate) return { kind: 'candidate', candidate };
+  }
+
+  if (ordered.length === 0) return { kind: 'legacy' };
+  return matchedNonGemini ? { kind: 'unusable' } : { kind: 'legacy' };
+}
+
 function hasUserConfiguration(config: MyAiConfig): boolean {
   // A saved active selection IS configuration: the settings UI writes it
   // before any model row exists (the Gemini onboarding key has no connection
@@ -182,9 +239,17 @@ export async function buildCandidates(options: {
   // onboarding store, not in a connection row).
   const legacyKey = await resolveAiKey();
 
-  // Models that must run on the legacy Gemini path (override + gemini items)
+  // Models that must run on the legacy Gemini path (Gemini catalog / onboarding
+  // models have no connection row). An explicit override is resolved against
+  // the user's own configuration first so it actually reaches its provider.
   const legacyModels: string[] = [];
-  if (options.modelOverride) legacyModels.push(options.modelOverride);
+  if (options.modelOverride) {
+    const resolved = resolveOverride(options.modelOverride, config, keys);
+    if (resolved.kind === 'candidate') candidates.push(resolved.candidate);
+    else if (resolved.kind === 'legacy') legacyModels.push(options.modelOverride);
+    // 'unusable' → matched the config but has no key path; routes reject such
+    // models up-front, so direct callers simply keep the normal chain below.
+  }
 
   const activeCombo = config.combos.find(
     (combo) => combo.id === config.preferences?.active_combo_id && combo.enabled,

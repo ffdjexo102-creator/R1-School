@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LlmProviderError, generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import {
   DISCOVERY_STEP_COUNT,
   buildDiscoveryPrompt,
@@ -42,6 +43,9 @@ export async function POST(req: NextRequest) {
       return fail('Discovery answers do not match the requested step.');
     }
 
+    const selection = await resolveRequestModel({ feature: 'course', requested: body.model });
+    if (selection.error) return fail(selection.error.message, selection.error.status);
+
     const { systemPrompt, userPrompt } = buildDiscoveryPrompt({
       topic,
       step,
@@ -56,6 +60,7 @@ export async function POST(req: NextRequest) {
       apiKey: await resolveApiKey(),
       temperature: 0.7,
       maxTokens: 700,
+      ...(selection.model ? { model: selection.model } : {}),
     });
     return NextResponse.json({ question: validateDiscoveryQuestion(raw, step) });
   } catch (e) {

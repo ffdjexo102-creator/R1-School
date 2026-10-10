@@ -11,6 +11,8 @@ import { AiLesson } from '@/lib/lessons/types';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
 import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
 import { rateLimit } from '@/lib/rate-limit';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
+import { buildCandidates } from '@/lib/ai/runtime';
 
 export const runtime = 'nodejs';
 
@@ -77,12 +79,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ lesson: lessonRow as AiLesson, cached: true });
     }
 
+    // Model selection: explicit body.model validated against the caller's
+    // available models, else the saved "lesson" preference, else global default.
+    const selection = await resolveRequestModel({ feature: 'lesson', requested: body.model });
+    if (selection.error) {
+      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
+    }
+
     const apiKey = await resolveApiKey(body.apiKey);
-    if (!apiKey || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
-      return NextResponse.json(
-        { error: 'Please enter your Gemini API key. Get a free key at aistudio.google.com' },
-        { status: 401 },
-      );
+    const hasGeminiKey = Boolean(apiKey && apiKey.trim().length >= 15 && apiKey.trim().length <= 200);
+    if (!hasGeminiKey) {
+      // A configured provider connection can run the selected model without a
+      // Gemini key — only show the key prompt when nothing is usable at all.
+      const plan = await buildCandidates({ modelOverride: selection.model }).catch(() => null);
+      const providerReady = Boolean(plan?.configured && plan.candidates.length > 0);
+      if (!providerReady) {
+        return NextResponse.json(
+          { error: 'Please enter your Gemini API key. Get a free key at aistudio.google.com' },
+          { status: 401 },
+        );
+      }
     }
 
     // Deterministic R1 instructional policy for this learner (never breaks
@@ -120,6 +136,7 @@ export async function POST(req: NextRequest) {
       apiKey,
       temperature: 0.35,
       maxTokens: 2000,
+      ...(selection.model ? { model: selection.model } : {}),
     });
     const blueprint = validateBlueprint(raw);
 

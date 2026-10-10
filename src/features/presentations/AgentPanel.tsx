@@ -18,9 +18,9 @@ import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { isExecutionCommand } from '@/lib/presentations/agent/execution';
 import type { Presentation } from '@/lib/presentations/schema';
-import { ToolButton, Segmented } from './editor-ui';
-import { useAgentModel } from './useAgentModel';
-import { AGENT_MODEL_OPTIONS } from '@/lib/presentations/agent/model-choice';
+import { ToolButton } from './editor-ui';
+import { ModelSelector } from '@/components/ai/ModelSelector';
+import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { measureRenderedSlide } from './render-review';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
 
@@ -139,8 +139,11 @@ export function AgentPanel() {
     [selection.slideId, selection.elementIds, slide?.id],
   );
 
-  // The model this panel's requests run on, persisted across sessions.
-  const [model, selectModel] = useAgentModel();
+  // The model this panel's requests run on — the account's "presentation"
+  // selection (server-validated; omitted while loading, the server then
+  // resolves the saved preference itself).
+  const presentationModels = useModelSelection('presentation');
+  const model = presentationModels.state?.selection?.modelId;
 
   const started = turns.length > 0;
 
@@ -499,18 +502,13 @@ export function AgentPanel() {
       </span>
       {/* Model picker: one control, always visible, so it is clear which model
           the agent will use before anything is sent. */}
-      <div className="ms-auto shrink-0">
-        <Segmented
-          size="xs"
-          ariaLabel="Agent model"
-          value={model}
-          onChange={selectModel}
-          options={AGENT_MODEL_OPTIONS.map((o) => ({
-            value: o.id,
-            title: `${o.label} — ${o.hint}`,
-            // Compact label so all three fit the dock without truncating.
-            label: o.id === 'gemini-3.5-flash-lite' ? 'Lite' : o.id === 'gemini-3.1-pro' ? 'Pro' : '3.7',
-          }))}
+      <div className="ms-auto w-[220px] shrink-0">
+        <ModelSelector
+          state={presentationModels.state}
+          loading={presentationModels.loading}
+          saving={presentationModels.saving}
+          select={presentationModels.select}
+          className="w-full"
         />
       </div>
     </div>

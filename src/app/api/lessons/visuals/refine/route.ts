@@ -13,6 +13,8 @@ import {
 import type { VisualBlock, VisualObjectRow } from '@/lib/lessons/visual-objects/types';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
 import { rateLimit } from '@/lib/rate-limit';
+import { resolveRequestModel } from '@/lib/ai/model-selection.server';
+import { buildCandidates } from '@/lib/ai/runtime';
 
 export const runtime = 'nodejs';
 
@@ -67,16 +69,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'The stored visual object is invalid - edit it directly instead.' }, { status: 422 });
     }
 
+    const selection = await resolveRequestModel({ feature: 'lesson', requested: body.model });
+    if (selection.error) {
+      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
+    }
+
     const apiKey = await resolveApiKey(body.apiKey);
-    if (!apiKey || apiKey.trim().length < 15 || apiKey.trim().length > 200) {
-      return NextResponse.json(
-        { error: 'Please enter your Gemini API key. Get a free key at aistudio.google.com' },
-        { status: 401 },
-      );
+    const hasGeminiKey = Boolean(apiKey && apiKey.trim().length >= 15 && apiKey.trim().length <= 200);
+    if (!hasGeminiKey) {
+      const plan = await buildCandidates({ modelOverride: selection.model }).catch(() => null);
+      if (!(plan?.configured && plan.candidates.length > 0)) {
+        return NextResponse.json(
+          { error: 'Please enter your Gemini API key. Get a free key at aistudio.google.com' },
+          { status: 401 },
+        );
+      }
     }
 
     const { systemPrompt, userPrompt } = buildVisualRefinePrompt(current, instruction, language);
-    const raw = await generateJson<unknown>({ systemPrompt, userPrompt, apiKey, temperature: 0.3, maxTokens: 2500 });
+    const raw = await generateJson<unknown>({
+      systemPrompt,
+      userPrompt,
+      apiKey,
+      temperature: 0.3,
+      maxTokens: 2500,
+      ...(selection.model ? { model: selection.model } : {}),
+    });
 
     let refined: VisualBlock;
     try {

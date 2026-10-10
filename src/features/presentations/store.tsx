@@ -28,6 +28,22 @@ interface EditorState {
   flashSlideId: string | null;
 }
 
+/**
+ * Keep the selection pointing at a slide that still exists. Deleting the
+ * selected slide (filmstrip, keyboard, agent, redo of a delete) used to leave
+ * `selection.slideId` dangling: the canvas fell back to the first slide while
+ * the dock reported "No slide selected". The repair picks the slide that took
+ * the removed one's place (same index, clamped), so neighbours, undo and
+ * redo all keep a live selection. Element ids are cleared — they belonged to
+ * the departed slide.
+ */
+function repairSelection(next: Presentation, prev: Presentation, selection: EditorSelection): EditorSelection {
+  if (selection.slideId && next.slides.some((s) => s.id === selection.slideId)) return selection;
+  const oldIndex = Math.max(0, prev.slides.findIndex((s) => s.id === selection.slideId));
+  const fallback = next.slides[Math.min(oldIndex, next.slides.length - 1)]?.id ?? null;
+  return { slideId: fallback, elementIds: [] };
+}
+
 type Action =
   | { type: 'dispatch'; cmd: Command }
   | { type: 'undo' }
@@ -54,12 +70,18 @@ function reducer(state: EditorState, action: Action): EditorState {
         console.warn('[presentations] command produced invalid state', check.issues[0]);
         return state;
       }
-      return { ...state, history: pushHistory(state.history, next, action.cmd.label || action.cmd.type) };
+      return { ...state, history: pushHistory(state.history, next, action.cmd.label || action.cmd.type), selection: repairSelection(next, state.history.present, state.selection) };
     }
-    case 'undo':
-      return { ...state, history: undo(state.history) };
-    case 'redo':
-      return { ...state, history: redo(state.history) };
+    case 'undo': {
+      const history = undo(state.history);
+      if (history === state.history) return state;
+      return { ...state, history, selection: repairSelection(history.present, state.history.present, state.selection) };
+    }
+    case 'redo': {
+      const history = redo(state.history);
+      if (history === state.history) return state;
+      return { ...state, history, selection: repairSelection(history.present, state.history.present, state.selection) };
+    }
     case 'select':
       return { ...state, selection: action.selection };
     case 'set_clipboard':
@@ -81,7 +103,7 @@ function reducer(state: EditorState, action: Action): EditorState {
         console.warn('[presentations] external commit invalid', check.issues[0]);
         return state;
       }
-      return { ...state, history: pushHistory(state.history, next, action.label) };
+      return { ...state, history: pushHistory(state.history, next, action.label), selection: repairSelection(next, state.history.present, state.selection) };
     }
     case 'flash_slide':
       return state.flashSlideId === action.slideId ? state : { ...state, flashSlideId: action.slideId };

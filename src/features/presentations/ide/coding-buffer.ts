@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePresentationStore } from '../store';
+import { useCodingDraftsStore } from './coding-drafts';
 import { buildCustomCodeSandbox, slideSourceScope } from '@/lib/presentations/custom-code';
 import {
   analyzeSlideSource,
@@ -39,6 +40,13 @@ export interface SlideDraft {
   js: string;
   /** The `sourceVersion` this draft was based on. */
   baseVersion: number;
+  /**
+   * Snapshot of the canonical text the draft was based on. A draft that still
+   * matches its base has no unsaved edits, so a canonical change from elsewhere
+   * (agent commit, undo, another tab) can be adopted without losing anything.
+   * A draft that differs from its base holds user edits that must be preserved.
+   */
+  base: { html: string; css: string; js: string };
 }
 
 export type ApplyOutcome =
@@ -51,6 +59,8 @@ export interface CodingSource {
   /** Draft text for one virtual file of the active slide. */
   text: (file: SourceFile) => string;
   edit: (file: SourceFile, value: string) => void;
+  /** Unsaved text for any slide with an open buffer, or null when unopened. */
+  draftFor: (slideId: string) => { html: string; css: string; js: string } | null;
   /** Diagnostics for the active draft, sorted Problems order. */
   diagnostics: SourceDiagnostic[];
   diagnosticsFor: (file: SourceFile) => SourceDiagnostic[];
@@ -69,21 +79,33 @@ export interface CodingSource {
   buildRunDocument: (slideId: string) => string | null;
 }
 
-const EMPTY: SlideDraft = { html: '', css: '', js: '', baseVersion: 1 };
+const EMPTY: SlideDraft = { html: '', css: '', js: '', baseVersion: 1, base: { html: '', css: '', js: '' } };
 
 function storedDraft(
   source: { html: string; css: string; js: string; sourceVersion?: number } | undefined,
 ): SlideDraft {
-  return {
+  const text = {
     html: source?.html ?? '',
     css: source?.css ?? '',
     js: source?.js ?? '',
+  };
+  return {
+    ...text,
     baseVersion: source?.sourceVersion ?? 1,
+    base: { ...text },
   };
 }
 
-function sameSource(a: SlideDraft, b: SlideDraft): boolean {
+function sameSource(
+  a: { html: string; css: string; js: string },
+  b: { html: string; css: string; js: string },
+): boolean {
   return a.html === b.html && a.css === b.css && a.js === b.js;
+}
+
+/** True once the user has typed anything the canonical base does not contain. */
+function isTouched(draft: SlideDraft): boolean {
+  return !sameSource(draft, draft.base);
 }
 
 /**
@@ -107,7 +129,13 @@ const DIAGNOSTIC_DEBOUNCE_MS = 220;
 
 export function useCodingSource(activeSlideId: string | null): CodingSource {
   const { doc, dispatch } = usePresentationStore();
-  const [drafts, setDrafts] = useState<Record<string, SlideDraft>>({});
+  // Buffers live in the provider above the slide/code mode switch, so an
+  // unsaved draft survives unmounting the workspace. Without a provider
+  // (unit tests) the hook keeps its own map — same semantics, local lifetime.
+  const shared = useCodingDraftsStore();
+  const [localDrafts, setLocalDrafts] = useState<Record<string, SlideDraft>>({});
+  const drafts = shared?.drafts ?? localDrafts;
+  const setDrafts = shared?.setDrafts ?? setLocalDrafts;
   const [lastOutcome, setLastOutcome] = useState<ApplyOutcome | null>(null);
 
   const activeSlide = useMemo(
@@ -116,51 +144,107 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
   );
   const stored = activeSlide?.source;
 
-  // A draft is seeded from the store the first time a slide is opened, and
-  // re-seeded whenever it is clean. Never while the user has unsaved text.
+  // A draft is seeded from the store the first time a slide is opened. An
+  // untouched draft (no unsaved edits) adopts a canonical change from
+  // elsewhere — agent commit, undo, another tab — because there is nothing to
+  // lose. A touched draft is never overwritten: the conflict banner owns it.
   useEffect(() => {
-    if (!activeSlide) return;
+    const liveIds = new Set(doc.slides.map((s) => s.id));
     setDrafts((prev) => {
-      const current = prev[activeSlide.id];
-      const live = storedDraft(stored);
-      if (current && !sameSource(current, live)) return prev;
-      if (current) {
-        if (current.baseVersion === live.baseVersion) return prev;
-        return { ...prev, [activeSlide.id]: { ...current, baseVersion: live.baseVersion } };
+      // Drop buffers for slides that no longer exist (deleted slides): the
+      // map outlives the workspace now, so it must not accumulate corpses.
+      // This runs even when the active slide itself is gone — the workspace
+      // re-points at the repaired selection right after, and the corpse must
+      // already be gone by then.
+      let base = prev;
+      for (const id of Object.keys(prev)) {
+        if (!liveIds.has(id)) {
+          if (base === prev) base = { ...prev };
+          delete base[id];
+        }
       }
-      return { ...prev, [activeSlide.id]: live };
+      if (!activeSlide) return base;
+      const current = base[activeSlide.id];
+      const live = storedDraft(stored);
+      if (!current) return base === prev ? { ...prev, [activeSlide.id]: live } : { ...base, [activeSlide.id]: live };
+      if (!isTouched(current)) {
+        // Optimistic apply bumped us ahead of a store that rejected the write
+        // (validation gate). Falling back to the older live value would discard
+        // the author's text, so hold the draft until the store catches up.
+        if (live.baseVersion < current.baseVersion) return base;
+        if (sameSource(current, live) && current.baseVersion === live.baseVersion) return base;
+        return { ...base, [activeSlide.id]: live };
+      }
+      // Touched, but the text now matches live (typed exactly what landed, or
+      // undo restored it): re-base so no false conflict lingers.
+      if (sameSource(current, live)) {
+        return { ...base, [activeSlide.id]: { ...current, baseVersion: live.baseVersion, base: { html: live.html, css: live.css, js: live.js } } };
+      }
+      return base;
     });
-  }, [activeSlide, stored]);
+    // doc.slides is a dependency, not just the active slide: deleting any
+    // slide must prune its buffer even when the active slide is untouched.
+  }, [activeSlide, stored, doc.slides, setDrafts]);
 
   const activeDraft = activeSlideId ? drafts[activeSlideId] ?? null : null;
 
-  const liveAnalysis = useMemo(() => {
-    if (!activeSlide || !activeDraft) return null;
-    return analyzeSlideSource(activeDraft, slideSourceScope(activeSlide.id));
-  }, [activeDraft, activeSlide]);
-
-  // Re-running the sanitizer on every keystroke is wasteful on a 100 KB scene,
-  // so diagnostics trail the buffer slightly. 220ms is well below the 2s
-  // autosave debounce, so the status bar is never stale for long.
-  const [debouncedDiagnostics, setDebouncedDiagnostics] = useState<SourceDiagnostic[]>([]);
+  // The sanitizer is the expensive step on a large scene, so it runs against a
+  // debounced copy of the draft — never on every keystroke. The editor text
+  // stays immediate; only the Problems list trails the buffer by 220ms, well
+  // below the 2s autosave debounce. Apply and Run always analyze the live
+  // draft fresh, so a fast valid-then-apply sequence is never judged stale.
+  const [debouncedDraft, setDebouncedDraft] = useState<SlideDraft | null>(null);
   useEffect(() => {
-    const timer = setTimeout(
-      () => setDebouncedDiagnostics(sortDiagnostics(liveAnalysis?.diagnostics ?? [])),
-      DIAGNOSTIC_DEBOUNCE_MS,
-    );
+    const snapshot = activeDraft
+      ? { html: activeDraft.html, css: activeDraft.css, js: activeDraft.js }
+      : null;
+    const timer = setTimeout(() => {
+      setDebouncedDraft((prev) => {
+        if (snapshot === null) return activeDraft;
+        if (
+          prev &&
+          prev.html === snapshot.html &&
+          prev.css === snapshot.css &&
+          prev.js === snapshot.js &&
+          prev.baseVersion === activeDraft?.baseVersion
+        ) {
+          return prev;
+        }
+        return activeDraft;
+      });
+    }, DIAGNOSTIC_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [liveAnalysis]);
+  }, [activeDraft]);
 
-  const counts = useMemo(() => countBySeverity(debouncedDiagnostics), [debouncedDiagnostics]);
+  const liveAnalysis = useMemo(() => {
+    const draft = debouncedDraft ?? null;
+    if (!activeSlide || !draft) return null;
+    return analyzeSlideSource(draft, slideSourceScope(activeSlide.id));
+  }, [debouncedDraft, activeSlide]);
+
+  const diagnostics = useMemo(
+    () => sortDiagnostics(liveAnalysis?.diagnostics ?? []),
+    [liveAnalysis],
+  );
+
+  const counts = useMemo(() => countBySeverity(diagnostics), [diagnostics]);
   const diagnosticsByFile = useMemo(() => {
     const map: Record<SourceFile, SourceDiagnostic[]> = { html: [], css: [], js: [] };
-    for (const d of debouncedDiagnostics) map[d.file].push(d);
+    for (const d of diagnostics) map[d.file].push(d);
     return map;
-  }, [debouncedDiagnostics]);
+  }, [diagnostics]);
 
   const text = useCallback(
     (file: SourceFile) => (activeDraft ? activeDraft[file] : ''),
     [activeDraft],
+  );
+
+  const draftFor = useCallback(
+    (slideId: string) => {
+      const d = drafts[slideId];
+      return d ? { html: d.html, css: d.css, js: d.js } : null;
+    },
+    [drafts],
   );
 
   const edit = useCallback(
@@ -173,7 +257,7 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
       });
       setLastOutcome(null);
     },
-    [activeSlideId],
+    [activeSlideId, setDrafts],
   );
 
   const isDirty = useCallback(
@@ -201,10 +285,12 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
 
   const apply = useCallback((): ApplyOutcome => {
     if (!activeSlide || !activeDraft) return { kind: 'unchanged', version: 0 };
-    const analysis =
-      liveAnalysis ?? analyzeSlideSource(activeDraft, slideSourceScope(activeSlide.id));
+    // Always analyze the live draft fresh: the debounced analysis above may
+    // still reflect the text from before the last keystroke, and Apply must
+    // judge what is on screen right now — never a stale snapshot.
+    const analysis = analyzeSlideSource(activeDraft, slideSourceScope(activeSlide.id));
     if (analysis.blocked || !analysis.sanitized) {
-      setDebouncedDiagnostics(sortDiagnostics(analysis.diagnostics));
+      setDebouncedDraft({ ...activeDraft });
       const outcome: ApplyOutcome = { kind: 'blocked' };
       setLastOutcome(outcome);
       return outcome;
@@ -234,20 +320,25 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
     const version = unchanged ? liveVersion : liveVersion + 1;
     // Adopt the canonical value: the store holds the sanitized, CSS-scoped
     // text, so the buffer must show exactly that rather than the pre-sanitize
-    // draft, or the tab would never stop reporting unsaved changes.
-    setDrafts((prev) => ({ ...prev, [activeSlide.id]: { ...next, baseVersion: version } }));
+    // draft, or the tab would never stop reporting unsaved changes. The base
+    // moves with it, so the fresh draft reads as untouched, not dirty.
+    const canonical = { ...next, baseVersion: version, base: { html: next.html, css: next.css, js: next.js } };
+    setDrafts((prev) => ({ ...prev, [activeSlide.id]: canonical }));
+    setDebouncedDraft(canonical);
     const outcome: ApplyOutcome = unchanged
       ? { kind: 'unchanged', version }
       : { kind: 'applied', version, notes: analysis.notes };
     setLastOutcome(outcome);
     return outcome;
-  }, [activeDraft, activeSlide, dispatch, liveAnalysis, stored]);
+  }, [activeDraft, activeSlide, dispatch, stored, setDrafts]);
 
   const reload = useCallback(() => {
     if (!activeSlide) return;
-    setDrafts((prev) => ({ ...prev, [activeSlide.id]: storedDraft(activeSlide.source) }));
+    const live = storedDraft(activeSlide.source);
+    setDrafts((prev) => ({ ...prev, [activeSlide.id]: live }));
+    setDebouncedDraft(live);
     setLastOutcome(null);
-  }, [activeSlide]);
+  }, [activeSlide, setDrafts]);
 
   const format = useCallback(() => {
     if (!activeSlideId) return;
@@ -264,7 +355,7 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
         },
       };
     });
-  }, [activeSlideId]);
+  }, [activeSlideId, setDrafts]);
 
   const buildRunDocument = useCallback(
     (slideId: string) => {
@@ -295,11 +386,12 @@ export function useCodingSource(activeSlideId: string | null): CodingSource {
   return {
     text,
     edit,
-    diagnostics: debouncedDiagnostics,
+    draftFor,
+    diagnostics,
     diagnosticsFor,
     errorCount: counts.errors,
     warningCount: counts.warnings,
-    blocked: debouncedDiagnostics.some((d) => d.blocking),
+    blocked: diagnostics.some((d) => d.blocking),
     conflict,
     dirty,
     isDirty,

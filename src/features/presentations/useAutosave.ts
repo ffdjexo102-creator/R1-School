@@ -30,7 +30,14 @@ export function useAutosave(presentationId: string, opts?: { shareToken?: string
 
   const flush = useCallback(async () => {
     const json = JSON.stringify(doc);
-    if (json === lastSent.current) return;
+    // A change reverted inside the debounce window (hide then unhide, type
+    // then undo) leaves nothing to send: the server already holds this exact
+    // document. Report that instead of sitting in 'dirty' until the next edit —
+    // the status previously stuck there indefinitely.
+    if (json === lastSent.current) {
+      setStatus('saved');
+      return;
+    }
     setStatus('saving');
     try {
       if (shareToken) await saveSharedPresentation(shareToken, doc);

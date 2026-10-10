@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { SlideCanvas } from './SlideCanvas';
 import { CodingWorkspace } from './ide/CodingWorkspace';
+import { CodingDraftsProvider } from './ide/coding-drafts';
 import { CodingContextPanel } from './ide/ContextPanel';
 import { SlideNavigator } from './SlideNavigator';
 import { PropertiesBar } from './Inspector';
@@ -570,7 +571,11 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           {/* Coding Mode takes the whole workspace cell: its own activity bar
               and explorer replace the filmstrip, so the editor gets the space
               the filmstrip would have used. The dock, header and toolbar are
-              untouched, and the same store serves both modes. */}
+              untouched, and the same store serves both modes.
+              The drafts provider sits ABOVE the mode switch (keyed by
+              presentation): unsaved source buffers survive toggling between
+              slide and code mode, and reset when another deck opens. */}
+          <CodingDraftsProvider key={presentationId}>
           <div
             className="grid min-h-0 min-w-0"
             style={{ gridTemplateColumns: mode === 'code' ? 'minmax(0,1fr)' : 'minmax(148px,182px) minmax(0,1fr)' }}
@@ -592,6 +597,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               {mode === 'code' ? <CodingWorkspace saveState={status} /> : <SlideCanvas />}
             </main>
           </div>
+          </CodingDraftsProvider>
 
           <div ref={dockRef} className="relative flex min-h-0 min-w-0 overflow-hidden" style={{ width: dockOpen ? dockWidth : 0 }}>
             {dockOpen && (

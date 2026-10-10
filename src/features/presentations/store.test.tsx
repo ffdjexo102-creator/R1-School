@@ -19,6 +19,10 @@ function Harness() {
       <span data-testid="can-undo">{String(api.canUndo)}</span>
       <span data-testid="can-redo">{String(api.canRedo)}</span>
       <button onClick={() => api.dispatch({ type: 'create_slide', label: 'add', payload: { name: 'S' } })}>add-slide</button>
+      <button onClick={() => api.select({ slideId: api.doc.slides[1]?.id ?? null, elementIds: [] })}>select-second</button>
+      <button onClick={() => api.dispatch({ type: 'delete_slide', label: 'del-slide', payload: { slideId: api.doc.slides[1]?.id ?? '' } })}>del-second</button>
+      <button onClick={() => api.dispatch({ type: 'delete_slide', label: 'del-first', payload: { slideId: api.doc.slides[0]?.id ?? '' } })}>del-first</button>
+      <span data-testid="sel">{api.selection.slideId ?? 'none'}</span>
       <button onClick={() => api.dispatch({ type: 'add_element', label: 'add', payload: { slideId, kind: 'heading' } })}>add-el</button>
       <button onClick={() => api.dispatch({ type: 'move_element', label: 'mv', payload: { slideId, moves: { [elId]: { x: 500, y: 500 } } } })}>move</button>
       <button onClick={() => api.dispatch({ type: 'remove_element', label: 'del', payload: { slideId, elementIds: [elId] } })}>del</button>
@@ -78,8 +82,7 @@ describe('presentation store workflows', () => {
     expect(screen.getByTestId('slides').textContent).toBe('1');
   });
 
-  it('commits an external AI result as exactly one undo step', () => {
-    setup();
+  it('commits an external AI result as exactly one undo step', () => {    setup();
     fireEvent.click(screen.getByText('add-slide'));
     expect(screen.getByTestId('elements').textContent).toBe('0');
     fireEvent.click(screen.getByText('ai-commit'));
@@ -90,5 +93,29 @@ describe('presentation store workflows', () => {
     expect(screen.getByTestId('slides').textContent).toBe('1');
     fireEvent.click(screen.getByText('redo'));
     expect(screen.getByTestId('elements').textContent).toBe('2');
+  });
+
+  it('repairs the selection when the selected slide is deleted', () => {
+    setup();
+    fireEvent.click(screen.getByText('add-slide'));
+    fireEvent.click(screen.getByText('add-slide'));
+    fireEvent.click(screen.getByText('add-slide'));
+    const ids = () => screen.getByTestId('slides');
+    expect(ids().textContent).toBe('3');
+    // Select the middle slide, then delete it: the slide that took its place
+    // (same index) becomes selected — never a dangling id.
+    fireEvent.click(screen.getByText('select-second'));
+    const selected = screen.getByTestId('sel').textContent;
+    fireEvent.click(screen.getByText('del-second'));
+    expect(screen.getByTestId('slides').textContent).toBe('2');
+    const repaired = screen.getByTestId('sel').textContent;
+    expect(repaired).not.toBe('none');
+    expect(repaired).not.toBe(selected);
+    // Deleting the selected slide again falls back, and an empty deck selects
+    // nothing instead of pointing at a ghost.
+    fireEvent.click(screen.getByText('del-first'));
+    fireEvent.click(screen.getByText('del-first'));
+    expect(screen.getByTestId('slides').textContent).toBe('0');
+    expect(screen.getByTestId('sel').textContent).toBe('none');
   });
 });

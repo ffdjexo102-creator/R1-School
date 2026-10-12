@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import LiquidGlassPanel from '@/components/landing/LiquidGlassPanel';
-import { glassSurface, btnGhostSm, btnPrimarySm } from '@/components/landing/glass';
 import { ArrowLeft } from 'lucide-react';
+import { btnInkGhostSm, btnInkPrimarySm } from '@/components/landing/ink';
 
 /**
- * Shared cinematic shell for the auth screens: the same liquid-glass
- * language as the landing page, with a brand column on desktop and a
- * glass form card on the right.
+ * Shared shell for the authentication screens — the same ink register as
+ * the landing page: an opaque masthead strip, a serif brand column on the
+ * desktop left, and a raised ink plate holding the form. Surfaces are flat
+ * ink; depth comes from hairlines and spacing, never from blur.
  */
 export default function AuthShell({
   title,
@@ -27,64 +27,81 @@ export default function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#0A0A0A] text-white">
-      {/* Static background: subtle radial glow, no video, no motion */}
+    <div className="ink-scope relative min-h-screen overflow-x-clip bg-ink-000 text-bone">
+      {/* Static background: a single ember wash low on the page, no motion */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(60% 50% at 50% 0%, rgba(59,130,246,0.12), transparent 70%), radial-gradient(40% 40% at 80% 90%, rgba(37,99,235,0.06), transparent 70%)',
+            'radial-gradient(52% 42% at 50% 100%, rgba(242,100,48,0.10), transparent 70%), radial-gradient(44% 36% at 12% 0%, rgba(242,100,48,0.06), transparent 70%)',
         }}
       />
+      <div aria-hidden="true" className="bg-noise pointer-events-none fixed inset-0 opacity-[0.035]" />
 
-      {/* Top bar — back to landing (safe-pt clears the notch on phones) */}
-      <header className="safe-pt fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-4 sm:px-4">
-        <nav className={`${glassSurface} flex w-full max-w-6xl items-center justify-between gap-2 rounded-full px-4 py-2.5 sm:px-5`}>
-          <Link href="/" className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
-            <span className="hidden text-sm font-bold tracking-tight min-[420px]:inline">R1 University</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/" className={btnGhostSm} aria-label="Back to home">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden min-[420px]:inline"> Back to home</span>
+      {/* Masthead — solid ink strip with a hairline, same as the landing */}
+      <header className="safe-pt fixed inset-x-0 top-0 z-40">
+        <nav className="border-b border-bone-4 bg-ink-000">
+          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 px-5 py-3 md:px-16">
+            <Link href="/" className="flex items-center gap-2.5">
+              <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />
+              <span className="hidden text-[13.5px] font-semibold tracking-tight text-bone min-[420px]:inline">
+                R1 University
+              </span>
             </Link>
-            <Link href="/dashboard" className={btnPrimarySm}>Dashboard</Link>
+            <div className="flex items-center gap-2">
+              <Link href="/" className={btnInkGhostSm} aria-label="Back to home">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="hidden min-[420px]:inline">Back to home</span>
+              </Link>
+              <Link href="/dashboard" className={btnInkPrimarySm}>
+                Dashboard
+              </Link>
+            </div>
           </div>
         </nav>
       </header>
 
       <div className="relative z-10 flex min-h-screen">
-        {/* Brand column (desktop) — text sits in the video's negative space */}
-        <div className="hidden flex-col justify-center gap-8 px-14 lg:flex lg:w-1/2">
-          <span className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
-            R1 University
-          </span>
-          <h1 className="max-w-lg text-5xl font-extrabold leading-[1.06] tracking-tight">
+        {/* Brand column (desktop) */}
+        <div className="hidden flex-col justify-center gap-6 px-14 lg:flex lg:w-1/2">
+          <p className="ink-kicker">
+            <span className="text-ember">R1</span>
+            <span aria-hidden="true" className="ml-3 inline-block h-px w-8 bg-bone-4 align-middle" />
+            <span className="ml-3">University</span>
+          </p>
+          <h1 className="ink-display max-w-lg text-[clamp(2.2rem,3.4vw,3.4rem)] text-bone">
             {brandTitle}
           </h1>
-          <p className="max-w-md text-lg leading-relaxed text-white/60">{brandSub}</p>
-          <div>{brandFooter}</div>
+          <p className="max-w-md text-[15.5px] leading-relaxed text-bone-2">{brandSub}</p>
+          <div>
+            <div className="ink-rule-strong max-w-md" />
+            <div className="ink-rule mt-[3px] max-w-md" />
+            <div className="mt-4 max-w-md text-[13px] text-bone-3">{brandFooter}</div>
+          </div>
         </div>
 
-        {/* Glass form card */}
+        {/* Form plate */}
         <div className="flex w-full items-center justify-center px-5 pb-16 pt-24 lg:w-1/2 lg:px-10">
-          <LiquidGlassPanel maxTilt={2.5} className={`${glassSurface} w-full max-w-md p-8`}>
+          <div className="ink-plate-raised w-full max-w-md rounded-xl p-7 sm:p-8">
             <div className="space-y-6">
               <div className="flex items-center gap-2.5 lg:hidden">
-                <img src="/logo.png" alt="R1 University" className="h-10 w-10 object-contain bg-transparent" />
-                <span className="text-lg font-bold tracking-tight">R1 University</span>
+                <img src="/logo.png" alt="R1 University" className="h-9 w-9 object-contain" />
+                <span className="text-[15px] font-semibold tracking-tight text-bone">
+                  R1 University
+                </span>
               </div>
 
               <div>
-                <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-                <p className="mt-1 text-sm text-white/50">{subtitle}</p>
+                <div className="ink-rule-strong" />
+                <div className="ink-rule mt-[3px]" />
+                <h2 className="ink-display mt-5 text-[26px] text-bone">{title}</h2>
+                <p className="mt-1.5 text-[13.5px] text-bone-3">{subtitle}</p>
               </div>
 
               {children}
             </div>
-          </LiquidGlassPanel>
+          </div>
         </div>
       </div>
     </div>

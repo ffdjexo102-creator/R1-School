@@ -117,7 +117,7 @@ export default function FeatureComparison({ period }: { period: BillingPeriod })
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <table className="w-full min-w-[640px] border-collapse">
         <caption className="sr-only">
           Compare R1 University plans: price, usage limits, and included features

@@ -13,7 +13,10 @@ export interface WorkProject {
   name: string;
   description: string;
   visibility: 'private' | 'public';
-  storage_account_id: string | null;
+  // NOTE: storage_account_id was retired by migration
+  // 20260909000003_work_supabase_storage.sql — never select or insert it:
+  // PostgREST errors on unknown columns and resolveProject maps ANY error
+  // to 404, which would lock owners out of their own projects.
   storage_provider: 'db' | 'drive' | 'r2';
   created_at: string;
   updated_at: string;
@@ -67,7 +70,7 @@ export async function resolveProject(
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from('work_projects')
-    .select('id, owner_id, name, description, visibility, storage_account_id, storage_provider, created_at, updated_at')
+    .select('id, owner_id, name, description, visibility, storage_provider, created_at, updated_at')
     .eq('id', projectId)
     .maybeSingle();
   if (error || !data) {

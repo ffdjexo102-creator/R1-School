@@ -33,7 +33,6 @@ const OWNER_PROJECT = {
   name: 'P',
   description: '',
   visibility: 'private',
-  storage_account_id: null,
   storage_provider: 'db',
 };
 
@@ -84,6 +83,36 @@ describe('resolveProject', () => {
       const res = await resolveProject(bad, 'owner-1', 'read');
       expect(res.ok).toBe(false);
       if (!res.ok) expect(res.status).toBe(400);
+    }
+  });
+
+  it('C/D: no query references columns dropped by the storage migration', async () => {
+    // Regression: resolveProject once selected storage_account_id, which
+    // 20260909000003_work_supabase_storage.sql dropped. PostgREST errors on
+    // unknown columns and resolveProject maps ANY error to 404 — locking
+    // valid owners out of their own projects. This must never regress.
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = process.cwd();
+    const rels = ['src/lib/work/authz.ts', 'src/app/api/work/projects/route.ts'];
+    const walk = (dir: string): void => {
+      for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel);
+        else if (e.name === 'route.ts') rels.push(rel);
+      }
+    };
+    walk('src/app/api/work');
+    for (const rel of rels) {
+      const src = readFileSync(join(root, rel), 'utf8');
+      // Strip comments: documentation names the retired columns on purpose.
+      const code = src
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+      expect(code, rel).not.toMatch(/storage_account_id/);
+      expect(code, rel).not.toMatch(/drive_folder_id/);
+      expect(code, rel).not.toMatch(/r2_key/);
+      expect(code, rel).not.toMatch(/drive_file_id/);
     }
   });
 });

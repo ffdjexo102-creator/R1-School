@@ -17,17 +17,22 @@ export default function NewContributionPage() {
   const requested = params.get('type') as PostType | null;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5 md:pb-12">
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <nav aria-label="Breadcrumb" className="text-xs text-slate-400">
-        <Link href="/community" className="inline-flex items-center gap-1 hover:text-primary font-semibold">
+        <Link href="/community" className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 dark:hover:text-slate-100">
           <ArrowLeft className="h-3 w-3" /> Community
         </Link>
       </nav>
-      <header className="space-y-1 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">New contribution</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+      <header>
+        <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Academic community</p>
+        <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] text-slate-900 dark:text-white">New contribution</h1>
+        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
           Share academic work with the university. Scientific papers go through metadata review before publishing.
         </p>
+        <div className="mt-4 space-y-[3px]" aria-hidden="true">
+          <div className="r1-rule" />
+          <div className="r1-rule-sub" />
+        </div>
       </header>
 
       {user ? (

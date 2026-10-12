@@ -556,7 +556,6 @@ export interface TeacherCommunityStats {
 
 export async function getTeacherCommunityStats(): Promise<TeacherCommunityStats> {
   const sb = getSupabase();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const headCount = async (build: (q: any) => any): Promise<number> => {
     const { count, error } = await build(
       sb.from('community_posts').select('*', { count: 'exact', head: true }),

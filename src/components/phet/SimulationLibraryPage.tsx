@@ -3,21 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  FlaskConical,
   History,
   Search,
   X,
-  Beaker,
   CheckCircle2,
-  Layers,
-  GraduationCap,
-  SlidersHorizontal,
-  ArrowUpDown,
   Heart,
-  Star,
-  Clock,
-  BookOpen,
-  Filter,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -36,7 +26,9 @@ import { getFavorites, toggleFavorite, getCompletedIds, getRecommendedIds } from
 import { getCompletionPercent } from '@/lib/phet/experiences';
 import { SimulationCard } from '@/components/phet/SimulationCard';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { R1Empty, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
 import { cn } from '@/lib/utils';
 
 type DisciplineFilter = Discipline | 'all';
@@ -154,50 +146,24 @@ export function SimulationLibraryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-0">
-      {/* ── Header — lab ledger ── */}
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="h-[3px] bg-slate-900 dark:bg-white" />
-        <div className="h-px bg-slate-200 dark:bg-slate-800" />
-        <div className="p-6 md:p-8">
-          <p className="font-mono text-[11px] tracking-[0.16em] text-slate-500 dark:text-slate-400">
-            LABORATORY CATALOG · R1 UNIVERSITY · PHET · UNIVERSITY OF COLORADO BOULDER
-          </p>
-          <div className="mt-3 flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1">
-              <h1 className="font-serif text-[28px] md:text-[32px] font-semibold leading-none tracking-tight text-slate-900 dark:text-white">
-                Simulation Library
-              </h1>
-              <p className="mt-3 max-w-[640px] text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-400">
-                167 interactive builds — Physics, Chemistry, Biology, Earth &amp; Space, Mathematics. Every simulation is the official PhET HTML5, augmented by six R1 investigations, progress tracking, and tutor context.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2 font-mono text-[11px] tracking-wide">
-                <span className="inline-flex items-center gap-1.5 rounded border border-slate-900 bg-slate-900 px-2.5 py-1 text-white dark:border-white dark:bg-white dark:text-slate-900">
-                  <Layers className="h-3 w-3" /> {SIMULATIONS.length} SIMULATIONS
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3 w-3" /> {verifiedCount} VERIFIED
-                </span>
-                <span className="rounded border border-slate-200 bg-white px-2.5 py-1 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  5 DISCIPLINES · {totalActivities} ACTIVITIES
-                </span>
-                <span className="hidden sm:inline-flex rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-                  PHET CC BY 4.0 · R1 content © R1
-                </span>
-              </div>
-            </div>
-
-            {/* Search + controls — instrument panel */}
-            <div className="w-full shrink-0 space-y-3 lg:w-[360px]">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search title, equation, concept…"
-                  className="h-11 rounded-md border-slate-200 bg-white pl-9 pr-9 font-mono text-[13px] placeholder:font-sans placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800"
-                  aria-label="Search simulations"
-                />
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Laboratory catalog · PhET"
+        title="Simulation Library"
+        lede="167 interactive builds — Physics, Chemistry, Biology, Earth & Space, Mathematics. Every simulation is the official PhET HTML5, augmented by six R1 investigations, progress tracking, and tutor context."
+        meta={`${SIMULATIONS.length} simulations · ${verifiedCount} verified · 5 disciplines · ${totalActivities} activities`}
+      />
+      <R1Section label="Browse simulations">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search title, equation, concept."
+              className="h-12 bg-white pl-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
+              aria-label="Search simulations"
+            />
                 {query ? (
                   <button
                     onClick={() => setQuery('')}
@@ -207,303 +173,222 @@ export function SimulationLibraryPage() {
                     <X className="h-4 w-4" />
                   </button>
                 ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1 font-mono text-[11px] tracking-wide text-slate-500">
-                  <ArrowUpDown className="h-3 w-3" /> SORT
-                </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as never)}
-                  className="h-8 flex-1 rounded-md border border-slate-200 bg-white px-2.5 font-mono text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <option value="title">Title A–Z</option>
-                  <option value="difficulty">Difficulty</option>
-                  <option value="discipline">Discipline</option>
-                  <option value="recent">Recent</option>
-                </select>
-                <span className="font-mono text-[11px] text-slate-400">
-                  {results.length} · p{page}/{totalPages}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setShowFavoritesOnly((v) => !v)}
-                  className={cn(
-                    'flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 font-mono text-xs tracking-wide',
-                    showFavoritesOnly
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  )}
-                >
-                  <Heart className={cn('h-3.5 w-3.5', showFavoritesOnly && 'fill-current')} /> SAVED {favorites.size}
-                </button>
-                <button
-                  onClick={() => setShowCompletedOnly((v) => !v)}
-                  className={cn(
-                    'flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 font-mono text-xs tracking-wide',
-                    showCompletedOnly
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  )}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> DONE {completed.size}
-                </button>
-              </div>
-              <p className="font-mono text-[11px] leading-relaxed text-slate-400">
-                PhET builds are the original University of Colorado work. R1 adds notes, progress, and tutor.
-              </p>
-            </div>
           </div>
         </div>
-      </div>
-
-      {/* ── Recent / Saved / Completed — ledger strip ── */}
-      {(recentSims.length > 0 || favoriteSims.length > 0 || completedSims.length > 0) && (
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {recentSims.length > 0 && (
-            <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-                  <History className="h-3.5 w-3.5" /> RECENT
-                </h2>
-                <button
-                  onClick={() => {
-                    clearRecentExperiments();
-                    setRecent([]);
-                    setRecentIds([]);
-                  }}
-                  className="font-mono text-[11px] text-slate-400 hover:text-slate-600"
-                >
-                  Clear
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {recentSims.map(({ recent: r, sim }) => (
-                  <Link
-                    key={sim.id}
-                    href={`/lab/sim/${sim.id}`}
-                    className="group inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" />
-                    <span className="max-w-[14ch] truncate">{sim.title}</span>
-                    <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-                      {r.launches}×
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          {favoriteSims.length > 0 && (
-            <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-                <Heart className="h-3.5 w-3.5" /> SAVED
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {favoriteSims.map((sim) => (
-                  <Link
-                    key={sim.id}
-                    href={`/lab/sim/${sim.id}`}
-                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-700 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    {sim.title}
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          {completedSims.length > 0 && (
-            <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-                <CheckCircle2 className="h-3.5 w-3.5" /> COMPLETED
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {completedSims.map((sim) => (
-                  <Link
-                    key={sim.id}
-                    href={`/lab/sim/${sim.id}`}
-                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-700 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    {sim.title}
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Select
+              size="sm"
+              className="min-w-[132px]"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as never)}
+              aria-label="Sort simulations"
+            >
+              <option value="title">Title A-Z</option>
+              <option value="difficulty">Difficulty</option>
+              <option value="discipline">Discipline</option>
+              <option value="recent">Recent</option>
+            </Select>
+            <Button
+              variant={showFavoritesOnly ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setShowFavoritesOnly((v) => !v)}
+              aria-pressed={showFavoritesOnly}
+              className={showFavoritesOnly ? 'gap-1.5 text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'gap-1.5 text-xs'}
+            >
+              <Heart className={cn('h-3.5 w-3.5', showFavoritesOnly && 'fill-current')} /> Saved {favorites.size}
+            </Button>
+            <Button
+              variant={showCompletedOnly ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setShowCompletedOnly((v) => !v)}
+              aria-pressed={showCompletedOnly}
+              className={showCompletedOnly ? 'gap-1.5 text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'gap-1.5 text-xs'}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" /> Done {completed.size}
+            </Button>
+          </div>
+          <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+            {results.length} results
+          </span>
         </div>
+        <R1Note className="mt-3">
+          PhET builds are the original University of Colorado work. R1 adds notes, progress, and tutor.
+        </R1Note>
+      </R1Section>
+
+      {/* ── Recent / Saved / Completed — R1 ledger ── */}
+      {(recentSims.length > 0 || favoriteSims.length > 0 || completedSims.length > 0) && (
+        <R1Section
+          label="Your shelf"
+          hint={`${recentSims.length} recent · ${favorites.size} saved · ${completed.size} done`}
+          action={
+            recentSims.length > 0 ? (
+              <button
+                onClick={() => {
+                  clearRecentExperiments();
+                  setRecent([]);
+                  setRecentIds([]);
+                }}
+                className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                Clear recent
+              </button>
+            ) : undefined
+          }
+        >
+          <ol className="mt-1">
+            {[
+              ...recentSims.slice(0, 3).map(({ recent: r, sim }) => ({
+                key: `recent-${sim.id}`,
+                icon: <History className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+                title: sim.title,
+                meta: `${sim.discipline} · opened ${r.launches}×`,
+                href: `/lab/sim/${sim.id}`,
+              })),
+              ...favoriteSims.slice(0, 2).map((sim) => ({
+                key: `saved-${sim.id}`,
+                icon: <Heart className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+                title: sim.title,
+                meta: `${sim.discipline} · saved`,
+                href: `/lab/sim/${sim.id}`,
+              })),
+              ...completedSims.slice(0, 2).map((sim) => ({
+                key: `done-${sim.id}`,
+                icon: <CheckCircle2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+                title: sim.title,
+                meta: `${sim.discipline} · completed`,
+                href: `/lab/sim/${sim.id}`,
+              })),
+            ].map((row) => (
+              <li key={row.key} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                <Link href={row.href} className="group flex items-center gap-3 py-3">
+                  {row.icon}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+                      {row.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{row.meta}</span>
+                  </span>
+                  <span className="shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </R1Section>
       )}
 
       {/* Recommended */}
       {recommendedSims.length > 0 && !showFavoritesOnly && !showCompletedOnly && !query && discipline === 'all' && category === 'all' && (
-        <section className="mt-6">
-          <h2 className="mb-3 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-            <Star className="h-3.5 w-3.5" /> RECOMMENDED
-          </h2>
+        <R1Section label="Recommended" hint={`${recommendedSims.length} picks`}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommendedSims.map((sim) => (
               <SimulationCard key={'rec-' + sim.id} sim={sim} />
             ))}
           </div>
-        </section>
+        </R1Section>
       )}
 
-      {/* ── Filters — instrument index ── */}
-      <div className="mt-6 space-y-4 rounded-lg border border-slate-200 bg-white p-4 md:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-            <FlaskConical className="h-3.5 w-3.5" /> DISCIPLINE
-          </span>
-          <button
-            onClick={() => {
-              setDiscipline('all');
-              setCategory('all');
-            }}
-            className={cn(
-              'rounded-md px-3 py-1.5 font-mono text-xs tracking-wide border',
-              discipline === 'all'
-                ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            )}
-          >
-            All <span className="ml-1 text-[10px] opacity-60">{SIMULATIONS.length}</span>
-          </button>
-          {DISCIPLINE_GROUPS.map((g) => {
-            const count = SIMULATIONS.filter((s) => s.discipline === g.id).length;
-            const active = discipline === g.id;
-            return (
-              <button
-                key={g.id}
-                onClick={() => {
-                  setDiscipline(active ? 'all' : (g.id as Discipline));
+      {/* ── Filters — Lessons "Context" quiet row ── */}
+      <R1Section label="Refine">
+        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Select
+                size="sm"
+                className="min-w-[148px]"
+                value={discipline}
+                onChange={(e) => {
+                  setDiscipline(e.target.value as DisciplineFilter);
                   setCategory('all');
                 }}
-                className={cn(
-                  'rounded-md px-3 py-1.5 font-mono text-xs tracking-wide border',
-                  active
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                )}
-                title={g.description}
+                aria-label="Discipline"
               >
-                {g.label} <span className={cn('ml-1 text-[10px]', active ? 'text-white/60 dark:text-slate-500' : 'text-slate-400')}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {categoriesForDiscipline.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-              <Filter className="h-3.5 w-3.5" /> CATEGORY
-            </span>
-            <button
-              onClick={() => setCategory('all')}
-              className={cn(
-                'rounded-md px-2.5 py-1 font-mono text-[11px] tracking-wide border',
-                category === 'all'
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              )}
-            >
-              All
-            </button>
-            {categoriesForDiscipline.map((c) => {
-              const count = SIMULATIONS.filter((s) => s.category === c.id).length;
-              if (count === 0) return null;
-              const active = category === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => setCategory(active ? 'all' : c.id)}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 font-mono text-[11px] tracking-wide border',
-                    active
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  )}
-                  title={c.description}
+                <option value="all">All disciplines ({SIMULATIONS.length})</option>
+                {DISCIPLINE_GROUPS.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label} ({SIMULATIONS.filter((s) => s.discipline === g.id).length})
+                  </option>
+                ))}
+              </Select>
+              {categoriesForDiscipline.length > 1 && (
+                <Select
+                  size="sm"
+                  className="min-w-[148px]"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as CategoryFilter)}
+                  aria-label="Category"
                 >
-                  {c.label} <span className="ml-1 text-[10px] opacity-60">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-widest text-slate-500">
-            <SlidersHorizontal className="h-3.5 w-3.5" /> FILTERS
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-slate-500">Difficulty</span>
-            {(['all', 1, 2, 3] as const).map((d) => (
-              <button
-                key={String(d)}
-                onClick={() => setDifficulty(d as never)}
-                className={cn(
-                  'rounded-md border px-2.5 py-1 font-mono text-[11px] tracking-wide',
-                  difficulty === d
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                )}
+                  <option value="all">All categories</option>
+                  {categoriesForDiscipline.map((c) => {
+                    const count = SIMULATIONS.filter((s) => s.category === c.id).length;
+                    if (count === 0) return null;
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.label} ({count})
+                      </option>
+                    );
+                  })}
+                </Select>
+              )}
+              <Select
+                size="sm"
+                className="min-w-[168px]"
+                value={level}
+                onChange={(e) => setLevel(e.target.value as LevelFilter)}
+                aria-label="Level"
               >
-                {d === 'all' ? 'All' : d === 1 ? 'Intro' : d === 2 ? 'Intermediate' : 'Advanced'}
-              </button>
-            ))}
+                <option value="all">All levels</option>
+                {LEVEL_OPTIONS.map((lv) => (
+                  <option key={lv} value={lv}>
+                    {lv}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1 font-mono text-[11px] text-slate-500">
-              <GraduationCap className="h-3.5 w-3.5" /> Level
-            </span>
-            <select
-              value={level}
-              onChange={(e) => setLevel(e.target.value as LevelFilter)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="all">All levels</option>
-              {LEVEL_OPTIONS.map((lv) => (
-                <option key={lv} value={lv}>
-                  {lv}
-                </option>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Difficulty</span>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Difficulty">
+              {(['all', 1, 2, 3] as const).map((d) => (
+                <Button
+                  key={String(d)}
+                  variant={difficulty === d ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setDifficulty(d as never)}
+                  className={difficulty === d ? 'text-xs bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200' : 'text-xs'}
+                >
+                  {d === 'all' ? 'All' : d === 1 ? 'Intro' : d === 2 ? 'Intermediate' : 'Advanced'}
+                </Button>
               ))}
-            </select>
+            </div>
+            {(discipline !== 'all' || category !== 'all' || difficulty !== 'all' || level !== 'all' || query || showFavoritesOnly || showCompletedOnly) && (
+              <button
+                onClick={() => {
+                  setDiscipline('all');
+                  setCategory('all');
+                  setDifficulty('all');
+                  setLevel('all');
+                  setQuery('');
+                  setShowFavoritesOnly(false);
+                  setShowCompletedOnly(false);
+                }}
+                className="ml-auto text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                Reset →
+              </button>
+            )}
           </div>
-          {(discipline !== 'all' || category !== 'all' || difficulty !== 'all' || level !== 'all' || query || showFavoritesOnly || showCompletedOnly) && (
-            <button
-              onClick={() => {
-                setDiscipline('all');
-                setCategory('all');
-                setDifficulty('all');
-                setLevel('all');
-                setQuery('');
-                setShowFavoritesOnly(false);
-                setShowCompletedOnly(false);
-              }}
-              className="ml-auto font-mono text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400"
-            >
-              Reset →
-            </button>
-          )}
         </div>
-      </div>
+      </R1Section>
 
-      {/* R1 Lab disciplines — ledger */}
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/30">
-        <p className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-widest text-slate-600 dark:text-slate-300">
-          <BookOpen className="h-3.5 w-3.5" /> CATALOG INDEX
-        </p>
-        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
-          {DISCIPLINE_GROUPS.map((g) => (
-            <span
-              key={g.id}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-            >
-              {g.label}: {SIMULATIONS.filter((s) => s.discipline === g.id).length}
-            </span>
-          ))}
-        </div>
-      </div>
+      {/* Catalog index — quiet note */}
+      <R1Note>
+        Catalog index —{' '}
+        {DISCIPLINE_GROUPS.map((g) => `${g.label} ${SIMULATIONS.filter((s) => s.discipline === g.id).length}`).join(' · ')}
+      </R1Note>
 
       {/* Grid */}
       {results.length > 0 ? (
@@ -518,7 +403,7 @@ export function SimulationLibraryPage() {
                     onClick={() => handleToggleFav(sim.id)}
                     aria-label={favorites.has(sim.id) ? 'Remove saved' : 'Save'}
                     className={cn(
-                      'absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-md border bg-white/90 text-slate-400 backdrop-blur hover:text-slate-900 dark:bg-slate-800/90 dark:border-slate-700',
+                      'absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-[6px] border bg-white text-slate-400 hover:text-slate-900 dark:bg-slate-900 dark:border-slate-700',
                       favorites.has(sim.id) && 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-900'
                     )}
                   >
@@ -530,55 +415,63 @@ export function SimulationLibraryPage() {
           </div>
           {totalPages > 1 && (
             <div className="mt-8 flex items-center justify-center gap-3">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                className="h-8 w-8 p-0"
+                aria-label="Previous page"
               >
                 <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-mono text-xs text-slate-500">
+              </Button>
+              <span className="text-xs tabular-nums text-slate-500">
                 {String(page).padStart(2, '0')} / {String(totalPages).padStart(2, '0')} · {results.length} results
               </span>
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                className="h-8 w-8 p-0"
+                aria-label="Next page"
               >
                 <ChevronRight className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
           )}
-          <p className="mt-6 text-center font-mono text-[11px] tracking-wide text-slate-400">
-            SHOWING {paged.length} OF {results.length} · {SIMULATIONS.length} TOTAL · {totalActivities} ACTIVITIES · THUMBNAILS LAZY · BUILDS LAZY
-          </p>
+          <R1Note className="mt-6 text-center">
+            Showing {paged.length} of {results.length} · {SIMULATIONS.length} total · {totalActivities} activities
+          </R1Note>
         </>
       ) : (
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-12 text-center dark:border-slate-700 dark:bg-slate-900/40">
-          <p className="font-serif text-sm font-semibold text-slate-700 dark:text-slate-200">No simulations match the index.</p>
-          <p className="mt-1 font-mono text-xs text-slate-400">Try “circuit”, “wave”, “pendulum”, “gas” — or reset.</p>
-          <button
-            onClick={() => {
-              setDiscipline('all');
-              setCategory('all');
-              setDifficulty('all');
-              setLevel('all');
-              setQuery('');
-              setShowFavoritesOnly(false);
-              setShowCompletedOnly(false);
-            }}
-            className="mt-4 rounded-md border border-slate-900 bg-slate-900 px-4 py-2 font-mono text-xs font-semibold tracking-wide text-white hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-900"
-          >
-            RESET INDEX
-          </button>
-        </div>
+        <R1Empty
+          title="No simulations match the index."
+          body="Try “circuit”, “wave”, “pendulum”, “gas” — or reset the filters."
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs"
+              onClick={() => {
+                setDiscipline('all');
+                setCategory('all');
+                setDifficulty('all');
+                setLevel('all');
+                setQuery('');
+                setShowFavoritesOnly(false);
+                setShowCompletedOnly(false);
+              }}
+            >
+              Reset filters
+            </Button>
+          }
+        />
       )}
 
-      <p className="mt-8 flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] leading-relaxed tracking-wide text-slate-400">
-        <span className="rounded border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800">PHET · UNIVERSITY OF COLORADO BOULDER · CC BY 4.0 · PHET.COLORADO.EDU</span>
-        <span className="hidden sm:inline">·</span>
-        <span>R1 content (objectives, activities, notes, tutor) © R1 · PhET builds retain original licensing</span>
-      </p>
+      <R1Note className="text-center">
+        PhET builds © University of Colorado Boulder, CC BY 4.0 · R1 objectives, activities, notes and tutor © R1
+      </R1Note>
     </div>
   );
 }

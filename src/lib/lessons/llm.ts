@@ -7,6 +7,7 @@ import type {
   GeneratedLessonPart,
   LessonSection,
 } from './types';
+import { validateVisuals } from './visual-objects/types';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
@@ -33,6 +34,40 @@ export async function resolveApiKey(clientApiKey?: string): Promise<string> {
   // process.env.GEMINI_API_KEY // legacy marker for ai-connection.test
   // getMyGeminiKey() // legacy marker
   return resolveAiKey({ clientKey: clientApiKey });
+}
+
+/**
+ * Close a payload the model cut off mid-object (usually a maxTokens stop, or a
+ * long generated document that ran out of budget). The already-complete part
+ * of the response is preserved and only the open brackets — plus a dangling
+ * half-written key or string — are closed, so a truncated response still parses
+ * instead of throwing the whole generation away. Returns null when the payload
+ * is not a truncated object/array (a genuinely broken response).
+ */
+function repairTruncatedJson(candidate: string, start: number): string | null {
+  const stack: string[] = [];
+  let inString = false;
+  let esc = false;
+  for (let i = start; i < candidate.length; i += 1) {
+    const ch = candidate[i];
+    if (inString) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']');
+    else if (ch === '}' || ch === ']') stack.pop();
+  }
+  if (stack.length === 0) return null; // balanced already — nothing to repair
+  let out = candidate.slice(start);
+  if (inString) out += '"';
+  // Drop a trailing partial pair: `, "label":` or `, {` never completed.
+  out = out.replace(/,\s*"[^"]*"\s*:\s*$/, '');
+  out = out.replace(/,(\s*)$/, '$1');
+  for (let i = stack.length - 1; i >= 0; i -= 1) out += stack[i];
+  return out;
 }
 
 function extractJson(raw: string): unknown {
@@ -62,8 +97,34 @@ function extractJson(raw: string): unknown {
       }
     }
   }
-  if (end === -1) throw new Error('Unbalanced JSON in LLM response');
-  return JSON.parse(candidate.slice(start, end));
+  if (end === -1) {
+    // Truncated rather than malformed: close what the model started and keep
+    // the completed work instead of discarding the entire response.
+    const repaired = repairTruncatedJson(candidate, start);
+    if (repaired !== null) {
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        /* fall through to the original, precise error */
+      }
+    }
+    throw new Error('Unbalanced JSON in LLM response');
+  }
+  try {
+    return JSON.parse(candidate.slice(start, end));
+  } catch (e) {
+    // A malformed value inside an otherwise balanced envelope: try the same
+    // repair (it also fixes a dropped trailing comma) before giving up.
+    const repaired = repairTruncatedJson(candidate, start);
+    if (repaired !== null) {
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        /* fall through */
+      }
+    }
+    throw e;
+  }
 }
 
 interface LlmCallOptions {
@@ -73,6 +134,40 @@ interface LlmCallOptions {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  /**
+   * Explicit model override (a Presentation Agent selection). When present it
+   * is the model actually used, and the configured env fallback chain still
+   * backs it up, so a temporarily unavailable pick degrades instead of failing.
+   */
+  model?: string;
+  /**
+   * Binary attachments sent alongside the prompt. The model reads PDFs natively,
+   * so the reference paper is attached as bytes rather than being parsed
+   * locally by a PDF library.
+   */
+  attachments?: { dataUrl: string; mimeType: string }[];
+}
+
+/**
+ * Build one user turn: the text prompt plus any binary attachments, with the
+ * text first so the model reads the instruction before the reference.
+ */
+function contentParts(
+  userPrompt: string,
+  attachments?: { dataUrl: string; mimeType: string }[],
+): { text: string }[] | ({ text: string } | { inlineData: { mimeType: string; data: string } })[] {
+  if (!attachments || attachments.length === 0) return [{ text: userPrompt }];
+  const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [
+    { text: userPrompt },
+  ];
+  for (const a of attachments) {
+    const comma = a.dataUrl.indexOf(',');
+    if (comma < 0) continue;
+    const data = a.dataUrl.slice(comma + 1);
+    if (!data) continue;
+    parts.push({ inlineData: { mimeType: a.mimeType, data } });
+  }
+  return parts;
 }
 
 async function callLlmOnce(options: LlmCallOptions): Promise<string> {
@@ -83,6 +178,8 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     temperature = GEMINI_INFERENCE_DEFAULTS.temperature,
     maxTokens = 2500,
     timeoutMs = 90000,
+    model: modelOverride,
+    attachments,
   } = options;
 
   // Admin provider base_url override (if admin configured Gemini with custom endpoint, e.g., Zen)
@@ -91,7 +188,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     const admin = await getActiveProviderConfig().catch(() => null);
     if (admin?.base_url) effectiveBase = admin.base_url.replace(/\/$/, '');
   } catch {}
-  const candidateModels = getFallbackModels();
+  // A user-selected model leads the chain; the configured env primary/fallback
+  // remain behind it so a transient outage of the pick degrades to a working
+  // model rather than failing the whole request.
+  const candidateModels = modelOverride
+    ? [modelOverride, ...getFallbackModels().filter((m) => m !== modelOverride)]
+    : getFallbackModels();
   let lastErrorText = '';
   let lastStatus = 404;
 
@@ -107,7 +209,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
         },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          contents: [{ role: 'user', parts: contentParts(userPrompt, attachments) }],
           generationConfig: {
             temperature,
             topP: GEMINI_INFERENCE_DEFAULTS.top_p,
@@ -285,8 +387,21 @@ JSON shape (MUST match exactly):
     { "type": "warning", "title": "...", "content": "..." },
     { "type": "practice", "title": "...", "content": "...", "solutions": "..." },
     { "type": "summary", "title": "Key ideas", "content": "..." }
-  ]
+  ],
+  "visual_need": "required | optional | none",
+  "visuals": [ ... ] // include ONLY when visual_need is required/optional; omit otherwise
 }
+
+VISUAL LEARNING OBJECTS — decide FIRST whether a visualization is actually useful:
+- Historical / chronological content → a "timeline" MAY be appropriate.
+- Relationships between entities (taxonomy, networks, comparisons) → a "graph" MAY be appropriate.
+- Processes, mechanisms, cause/effect, connected concepts → a "diagram" MAY be appropriate.
+- Normal explanatory text → "visual_need": "none" and NO "visuals" array. Never force a visual into every part.
+- At most ONE visual per part. A second visual is allowed only when two genuinely different structures both deserve one.
+- Each visual is STRUCTURED EDUCATIONAL DATA ONLY — never SVG, HTML, CSS, DOM, pixel coordinates, positions, or rendering code. R1's own templates render it.
+- Timeline shape: { "type": "timeline", "data": { "title": "...", "events": [{ "id": "e1", "label": "...", "date": "1453", "sortKey": "1453", "description": "...", "category": "...", "milestone": true }], "eras": [{ "id": "era1", "label": "...", "description": "..." }] } } (2-40 events, chronological order, short alphanumeric ids).
+- Graph shape: { "type": "graph", "data": { "title": "...", "nodes": [{ "id": "n1", "label": "...", "description": "...", "kind": "..." }], "edges": [{ "id": "g1", "from": "n1", "to": "n2", "label": "...", "relationship": "..." }] } } (2-30 nodes, every edge MUST reference existing node ids, at least one edge).
+- Diagram shape: { "type": "diagram", "data": { "title": "...", "nodes": [{ "id": "n1", "label": "...", "description": "...", "shape": "...", "group": "..." }], "connections": [{ "id": "c1", "from": "n1", "to": "n2", "label": "...", "relationship": "..." }] } } (same id rules, at least one connection).
 
 Rules:
 - Allowed section types: explanation, definition, formula, example, note, warning, practice, summary. Use only those.
@@ -387,11 +502,15 @@ export function validateLessonPart(v: unknown, expectPartNumber: number): Genera
     }) as LessonSection[];
 
   if (sections.length === 0) throw new Error('Generated part has no valid sections');
+  // Visual blocks are optional and additive: malformed visuals are dropped so
+  // one bad visual can never fail the whole part (safe fallback).
+  const visuals = validateVisuals(raw.visuals);
   return {
     partNumber: expectPartNumber,
     partTitle: isNonEmptyString(raw.partTitle) ? raw.partTitle.trim() : capitalize(raw.title),
     summary: isNonEmptyString(raw.summary) ? raw.summary.trim() : '',
     sections,
+    ...(visuals.length > 0 ? { visuals } : {}),
   };
 }
 

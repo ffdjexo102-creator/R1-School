@@ -14,9 +14,15 @@
 // with new Function()/eval in dev, so 'unsafe-eval' is appended to script-src
 // ONLY when NODE_ENV === 'development'. Production builds emit the strict
 // baseline above unchanged (no unsafe-eval ever ships).
+// WebAssembly (Rapier physics in the Destruction Lab) compiles WASM modules
+// at runtime. Browsers gate that behind script-src 'wasm-unsafe-eval' —
+// WITHOUT it, production silently refuses to initialise WASM while dev works
+// (dev ships 'unsafe-eval', which also covers WASM). This token allows ONLY
+// WASM compilation, never string eval; it is the narrowest possible fix and
+// is required in both environments.
 const scriptSrc = process.env.NODE_ENV === 'development'
-  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net"
-  : "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net";
+  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net"
+  : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -54,8 +60,25 @@ const securityHeaders = [
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
 ];
 
+// ── Build-directory isolation (fix for `Cannot find module './1682.js') ──
+// Root cause: `next dev` and `next build`/`next start` shared the same
+// `.next` directory. Dev writes unhashed chunks + `static/development`
+// (no BUILD_ID); prod writes hashed chunks + BUILD_ID +
+// `server/webpack-runtime.js` with content-hashed chunk references.
+// Any overlap (dev running while a prod build runs, or vice versa)
+// leaves a hybrid `.next` where `webpack-runtime.js` references chunk
+// files that were deleted/never flushed → `Cannot find module './1682.js'`
+// at `pages/_document` collect time.
+// Fix: dev and prod use different directories. `next dev` (NODE_ENV
+// development) uses `.next-dev`; `next build`/`next start` (NODE_ENV
+// production) use `.next`. R1_DIST_DIR overrides both when set
+// (used by scripts/tests to pin a directory explicitly).
+const distDir =
+  process.env.R1_DIST_DIR || (process.env.NODE_ENV === 'development' ? '.next-dev' : '.next');
+
 const nextConfig = {
   // Remove the framework identity leak (ME-19).
+  distDir,
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

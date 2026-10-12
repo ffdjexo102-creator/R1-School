@@ -304,29 +304,29 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
       {view === 'presenter' ? (
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-3 p-3" data-testid="presenter-view">
           <div className="flex min-h-0 items-center justify-center overflow-hidden rounded bg-white/5">
-            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p className="text-neutral-400">No visible slides.</p>}
+            {model.slide ? <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} /> : <p className="text-slate-400">No visible slides.</p>}
           </div>
           <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
             <section className="rounded bg-white/5 p-2.5" aria-label="Build steps">
-              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Build</h2>
+              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Build</h2>
               <p className="text-sm" data-testid="build-progress">{plan.total > 0 ? model.buildLabel || 'Step 0 of 0' : 'No build steps on this slide.'}</p>
             </section>
             <section className="rounded bg-white/5 p-2.5" aria-label="Speaker notes">
-              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Speaker notes</h2>
+              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Speaker notes</h2>
               {model.hasNotes ? (
                 <p className="whitespace-pre-wrap text-sm leading-relaxed">{model.notes}</p>
               ) : (
-                <p className="text-sm text-neutral-400">No notes for this slide.</p>
+                <p className="text-sm text-slate-400">No notes for this slide.</p>
               )}
             </section>
             <section className="rounded bg-white/5 p-2.5" aria-label="Next slide">
-              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Up next</h2>
+              <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Up next</h2>
               {model.next ? (
                 <div className="overflow-hidden rounded bg-white">
                   <SlideStage slideId={model.next.id} reduced={reduced} muted step={buildPlan(model.next).total} />
                 </div>
               ) : (
-                <p className="text-sm text-neutral-400">End of deck.</p>
+                <p className="text-sm text-slate-400">End of deck.</p>
               )}
             </section>
           </div>
@@ -334,7 +334,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
       ) : (
         <button
           type="button"
-          className="flex min-h-0 flex-1 cursor-default items-center justify-center overflow-hidden p-4 text-left"
+          className="flex min-h-0 flex-1 cursor-default items-center justify-center overflow-hidden p-4 text-start"
           onClick={advance}
           aria-label="Presentation stage — activate for the next slide"
         >
@@ -348,10 +348,10 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
           data-testid="notes-overlay"
           aria-label="Speaker notes overlay"
         >
-          <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+          <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
             Speaker notes · {model.slide?.name || `Slide ${model.position}`}
           </h2>
-          {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-neutral-400">No notes for this slide.</p>}
+          {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-slate-400">No notes for this slide.</p>}
         </div>
       )}
 
@@ -360,19 +360,19 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
         className={`shrink-0 transition-opacity duration-200 ${chrome ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         onMouseEnter={wake}
       >
-        <div className="flex items-center gap-2 border-b border-white/10 bg-neutral-950/80 px-3 py-1.5">
-          <span className="min-w-0 flex-1 truncate text-xs text-neutral-300">
+        <div className="flex items-center gap-2 border-b border-white/10 bg-slate-950/80 px-3 py-1.5">
+          <span className="min-w-0 flex-1 truncate text-xs text-slate-300">
             {doc.title}
-            <span className="text-neutral-500"> · </span>
+            <span className="text-slate-500"> · </span>
             <span className="tabular-nums" data-testid="present-timer" aria-label="Elapsed time">{formatElapsed(elapsed)}</span>
-            {model.hiddenCount > 0 && <span className="text-neutral-500"> · {model.hiddenCount} hidden</span>}
+            {model.hiddenCount > 0 && <span className="text-slate-500"> · {model.hiddenCount} hidden</span>}
           </span>
           <div className="flex items-center gap-1">
             <ToolButton
               label="Previous slide"
               iconOnly
               tip="top"
-              className="text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
               disabled={model.position <= 1 && model.buildStep <= 0}
               onClick={retreat}
               icon={<ChevronLeft size={15} aria-hidden="true" />}
@@ -381,7 +381,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
               label={revealsNextStep(plan, model.buildStep) ? 'Reveal next step' : 'Next slide'}
               iconOnly
               tip="top"
-              className="text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
               disabled={model.position >= model.total && model.buildStep >= plan.total}
               onClick={advance}
               icon={<ChevronRight size={15} aria-hidden="true" />}
@@ -393,7 +393,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
               iconOnly
               active={showNotes}
               tip="top"
-              className="text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
               onClick={() => setShowNotes((v) => !v)}
               icon={<StickyNote size={14} aria-hidden="true" />}
             />
@@ -402,7 +402,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
               keys="P"
               iconOnly
               tip="top"
-              className="text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
               onClick={() => setView((v) => (v === 'stage' ? 'presenter' : 'stage'))}
               icon={<MonitorPlay size={14} aria-hidden="true" />}
             />
@@ -411,7 +411,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
               keys="F"
               iconOnly
               tip="top"
-              className="text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
               onClick={() => {
                 if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
                 else void rootRef.current?.requestFullscreen?.().catch(() => {});
@@ -432,7 +432,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
         <div className="h-0.5 bg-white/10">
           <div className="h-full bg-white/70 transition-[width] duration-300" style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} />
         </div>
-        <p className="bg-neutral-950/80 px-3 py-1 text-[10px] text-neutral-500" aria-hidden="true">
+        <p className="bg-slate-950/80 px-3 py-1 text-[10px] text-slate-500" aria-hidden="true">
           → next · ← back · Space or Enter next · right click back · N notes · P presenter · F fullscreen · Esc exit
         </p>
       </div>

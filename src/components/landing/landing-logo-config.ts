@@ -32,65 +32,76 @@ export interface SectionLogoTransform {
 }
 
 export const SECTION_LOGO_TRANSFORMS: SectionLogoTransform[] = [
-  // 0 — Hero: the logo looms in front of the headline on the right.
+  // 0 — Hero: the mark looms in front of the headline, right of centre.
   {
-    x: 76,
-    y: 42,
-    scale: 1.6,
-    rotate: -8,
+    x: 74,
+    y: 33,
+    scale: 1.4,
+    rotate: -6,
     z: 40,
     opacity: 1,
     layer: 'front',
   },
-  // 1 — AI: the logo drifts behind the glass cards on the right.
+  // 1 — Product: bottom-left corner, clear of the copy column (which
+  //     starts at x≈6vw) and of the window above it.
   {
-    x: 74,
-    y: 45,
-    scale: 1.1,
-    rotate: 6,
-    z: -20,
+    x: -2,
+    y: 88,
+    scale: 0.6,
+    rotate: 5,
+    z: 0,
     opacity: 1,
     layer: 'back',
   },
-  // 2 — Gamification: the logo steps in front of the centered copy.
+  // 2 — Tutor: bottom-left, under the chat window's bottom edge.
   {
-    x: 24,
-    y: 38,
-    scale: 1.2,
-    rotate: 10,
-    z: 30,
-    opacity: 1,
-    layer: 'front',
-  },
-  // 3 — Platform: the logo waits behind the dashboard mockup.
-  {
-    x: 26,
-    y: 42,
-    scale: 1,
-    rotate: -6,
-    z: -20,
-    opacity: 1,
+    x: 5,
+    y: 80,
+    scale: 0.7,
+    rotate: -5,
+    z: 0,
+    opacity: 0.95,
     layer: 'back',
   },
-  // 4 — Creator: the logo peeks in front of the identity cards, dimmed
-  // so the scrollable content stays readable.
+  // 3 — Learn: bottom-right, under the lesson window; the copy column
+  //     sits on the left.
   {
-    x: 80,
-    y: 60,
-    scale: 0.9,
-    rotate: 4,
-    z: 20,
+    x: 70,
+    y: 80,
+    scale: 0.7,
+    rotate: 8,
+    z: 0,
+    opacity: 0.95,
+    layer: 'back',
+  },
+  // 4 — Progress: bottom-left again — window left, copy right.
+  {
+    x: 5,
+    y: 80,
+    scale: 0.65,
+    rotate: -10,
+    z: 0,
     opacity: 0.9,
     layer: 'front',
   },
-  // 5 — Final: the logo settles centered behind the closing CTA.
+  // 5 — Creator: bottom-right corner, below the dossier plate.
   {
-    x: 50,
-    y: 42,
-    scale: 1.3,
+    x: 86,
+    y: 84,
+    scale: 0.6,
+    rotate: 4,
+    z: 0,
+    opacity: 0.9,
+    layer: 'front',
+  },
+  // 6 — Final: settles into the top-left margin, behind the register.
+  {
+    x: 3,
+    y: 9,
+    scale: 0.6,
     rotate: 0,
-    z: -30,
+    z: 0,
     opacity: 1,
-    layer: 'back',
+    layer: 'front',
   },
 ];

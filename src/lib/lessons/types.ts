@@ -1,5 +1,7 @@
 // ─── AI-generated progressive lessons: shared types ─────────────────────────
 
+import type { VisualBlock } from './visual-objects/types';
+
 export type LessonPartStatus = 'planned' | 'ready' | 'failed';
 
 export interface LessonBlueprintEntry {
@@ -41,6 +43,12 @@ export interface GeneratedLessonPart {
   partTitle: string;
   summary: string;
   sections: LessonSection[];
+  /**
+   * First-class visual blocks (Timeline | Graph | Diagram), rendered by R1's
+   * own predefined templates. Structured educational data only — never markup.
+   * Absent (or empty) when no visualization is genuinely useful for the part.
+   */
+  visuals?: VisualBlock[];
 }
 
 /** Row in ai_lesson_parts */

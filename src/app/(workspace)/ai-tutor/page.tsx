@@ -17,7 +17,6 @@ import {
   Globe2,
   Zap,
   Key,
-  AlertCircle,
   ExternalLink,
   BookOpen,
   ImagePlus,
@@ -25,10 +24,10 @@ import {
   MoreHorizontal,
   ChevronDown,
   Menu,
-  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { R1Error, R1Loading } from '@/components/r1/R1';
 import { cn } from '@/lib/utils';
 import { 
   GEMINI_MODELS, 
@@ -51,6 +50,7 @@ import { detectContentDir } from '@/lib/i18n/direction';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
 import { WorkMode } from '@/features/work/WorkMode';
+import { canAccessWorkBeta } from '@/lib/beta/beta-access';
 import {
   TutorConversation,
   listAiConversations,
@@ -61,6 +61,7 @@ import {
   renameAiConversation,
   deleteAiConversation,
 } from '@/lib/supabase/ai-tutor';
+import { fetchR1Me } from '@/lib/r1/me-client';
 
 interface Message {
   id: string;
@@ -130,19 +131,52 @@ function AITutorPageInner() {
 
   const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
 
-  // ── Work Mode — project work inside the Assistant (chat stays default) ────
+  // ── Work Mode — private Beta, admin-only ─────────────────────────────────
+  // For students/teachers Work Mode effectively does not exist: no entry
+  // points are rendered and any direct ?mode=work / stored preference is
+  // coerced back to chat (server APIs additionally enforce 403).
+  const canUseWorkMode = canAccessWorkBeta(user?.roles ?? []);
   const [workMode, setWorkMode] = useState(false);
   useEffect(() => {
     try {
-      if (searchParams.get('mode') === 'work' || window.localStorage.getItem('r1-assistant-mode') === 'work') {
+      const wantsWork =
+        searchParams.get('mode') === 'work' || window.localStorage.getItem('r1-assistant-mode') === 'work';
+      if (wantsWork && canUseWorkMode) {
         setWorkMode(true);
+      } else if (wantsWork && !canUseWorkMode) {
+        setWorkMode(false);
+        try {
+          window.localStorage.setItem('r1-assistant-mode', 'chat');
+        } catch {
+          // Preference only.
+        }
       }
     } catch {
-      if (searchParams.get('mode') === 'work') setWorkMode(true);
+      if (searchParams.get('mode') === 'work' && canUseWorkMode) setWorkMode(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [canUseWorkMode]);
+  // Fail-closed: a role change (or slow role load) never leaves a non-admin
+  // inside Work Mode.
+  useEffect(() => {
+    if (!canUseWorkMode && workMode) setWorkMode(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseWorkMode]);
   const setMode = (work: boolean) => {
+    // Silently ignore Work requests from non-beta roles.
+    if (work && !canUseWorkMode) {
+      setWorkMode(false);
+      try {
+        window.localStorage.setItem('r1-assistant-mode', 'chat');
+      } catch {
+        // Preference only.
+      }
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('mode');
+      const qs = params.toString();
+      router.push(`/ai-tutor${qs ? `?${qs}` : ''}`, { scroll: false });
+      return;
+    }
     setWorkMode(work);
     try {
       window.localStorage.setItem('r1-assistant-mode', work ? 'work' : 'chat');
@@ -162,7 +196,8 @@ function AITutorPageInner() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/r1/me')
+    // Shared single-flight client with the gate fetches.
+    fetchR1Me()
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => {
         if (!cancelled && data?.r1?.context) setR1Context(data.r1.context);
@@ -253,10 +288,12 @@ function AITutorPageInner() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversationList, setConversationList] = useState<TutorConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const loadTokenRef = useRef(0);
+  const listRefreshTriedRef = useRef<Set<string>>(new Set());
   const conversationParam = searchParams.get('conversation');
 
   const activeConversation = conversationList.find((c) => c.id === activeConversationId) || null;
@@ -266,8 +303,9 @@ function AITutorPageInner() {
     setConversationsLoading(true);
     try {
       setConversationList(await listAiConversations());
+      setConversationsError(null);
     } catch {
-      // Non-fatal: the list keeps its last known state and retries next time.
+      setConversationsError('Check your connection and try again.');
     } finally {
       setConversationsLoading(false);
     }
@@ -276,6 +314,16 @@ function AITutorPageInner() {
   useEffect(() => {
     refreshConversationList();
   }, [refreshConversationList]);
+
+  // A deep-linked conversation may exist but not be in the loaded page of the
+  // list — refresh once so it appears (guarded against repeat attempts).
+  useEffect(() => {
+    if (!activeConversationId || conversationsLoading) return;
+    if (conversationList.some((c) => c.id === activeConversationId)) return;
+    if (listRefreshTriedRef.current.has(activeConversationId)) return;
+    listRefreshTriedRef.current.add(activeConversationId);
+    refreshConversationList();
+  }, [activeConversationId, conversationList, conversationsLoading, refreshConversationList]);
 
   const loadConversation = useCallback(async (id: string) => {
     const token = ++loadTokenRef.current;
@@ -616,10 +664,11 @@ function AITutorPageInner() {
   const currentModelObj = GEMINI_MODELS.find((m) => m.id === selectedModel) || GEMINI_MODELS[0];
 
   // Work Mode replaces the chat column (same Assistant page, same shell).
-  if (workMode) {
+  // Private Beta: only admins ever reach the workspace, even via ?mode=work.
+  if (workMode && canUseWorkMode) {
     return (
       <div
-        className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom"
+        className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
         style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
       >
         <div className="flex min-w-0 flex-1 flex-col">
@@ -631,7 +680,7 @@ function AITutorPageInner() {
 
   return (
     <div
-  className="flex h-full bg-white dark:bg-slate-900 workspace-mobile-bottom"
+  className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
   style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
 >
       {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
@@ -639,6 +688,8 @@ function AITutorPageInner() {
         conversations={conversationList}
         activeId={activeConversationId}
         loading={conversationsLoading}
+        error={conversationsError}
+        onRetry={refreshConversationList}
         onNewChat={handleNewChat}
         onSelect={handleOpenConversation}
         onRename={handleRename}
@@ -659,17 +710,23 @@ function AITutorPageInner() {
           >
             <Menu className="h-4 w-4" />
           </button>
-          <span className="min-w-0 truncate text-sm font-bold text-slate-800 dark:text-slate-100">
+          <span className="min-w-0 truncate text-[14px] font-semibold text-slate-800 dark:text-slate-100">
             {activeConversation ? activeConversation.title : 'Study Assistant'}
           </span>
           <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => setMode(true)}
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-          >
-            <Hammer className="h-3.5 w-3.5" /> Work
-          </button>
+          {canUseWorkMode && (
+            <Button
+              size="sm"
+              onClick={() => setMode(true)}
+              className="h-8 shrink-0 gap-1.5 text-xs"
+              title="Work Mode · Beta — build web projects with the agent"
+            >
+              <Hammer className="h-3.5 w-3.5" aria-hidden="true" /> Work
+              <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
+                Beta
+              </span>
+            </Button>
+          )}
         </div>
 
       {/* ══════════ CONVERSATION — edge-to-edge workspace ══════════ */}
@@ -685,7 +742,7 @@ function AITutorPageInner() {
               setStickToBottom(true);
               smoothScrollToBottom();
             }}
-            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white shadow-lg transition-all hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white transition-all hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
             title="Jump to latest message"
           >
             <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-300" />
@@ -694,23 +751,20 @@ function AITutorPageInner() {
 
         <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 md:py-10">
           {lessonContext && (
-            <div className="mb-6 flex items-center gap-2 rounded-md border border-slate-200/70 dark:border-blue-900/50 bg-slate-50/70 dark:bg-slate-800/30 px-3 py-2 text-[11px] font-semibold text-primary dark:text-blue-300">
-              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            <div className="mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               <span className="min-w-0 truncate">Answering with lesson in context: {lessonContext}</span>
-              {lessonPart && <span className="hidden sm:inline shrink-0 text-blue-500 dark:text-blue-400">• {lessonPart}</span>}
+              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">• {lessonPart}</span>}
             </div>
           )}
 
 
       {historyLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-        </div>
+        <R1Loading label="Loading conversation" rows={3} />
       ) : historyError ? (
-        <div className="flex flex-col items-center gap-3 py-24 text-center">
-          <AlertCircle className="h-8 w-8 text-slate-300 dark:text-slate-600" />
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{historyError}</p>
-          <Button size="sm" variant="ai" onClick={handleNewChat} className="font-semibold">
+        <div className="py-10">
+          <R1Error message={historyError} />
+          <Button size="sm" onClick={handleNewChat} className="mt-3 text-xs font-semibold">
             Start a new chat
           </Button>
         </div>
@@ -719,8 +773,8 @@ function AITutorPageInner() {
         {messages.map((msg) => (
           <div key={msg.id} className={cn('flex gap-3', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
             {msg.role === 'assistant' && (
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-slate-800/60 border border-slate-200 dark:border-blue-900/60">
-                <Bot className="h-3.5 w-3.5 text-primary dark:text-blue-400" />
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+                <Bot className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               </div>
             )}
 
@@ -729,27 +783,27 @@ function AITutorPageInner() {
               {msg.role === 'assistant' && (
                 <div className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
                   <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                    <BookOpenCheck className="h-3 w-3 text-blue-500 dark:text-blue-400" />
+                    <BookOpenCheck className="h-3 w-3 text-slate-400 dark:text-slate-300" />
                     {GEMINI_MODELS.find((m) => m.id === msg.model)?.name || msg.model || 'Gemini'}
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     {getPersonaIcon(selectedPersona)} {SYSTEM_PERSONAS[selectedPersona].name}
                   </span>
                   {msg.tokensUsed ? (
-                    <span className="flex items-center gap-1 font-mono text-primary dark:text-blue-400">
-                      <Zap className="h-3 w-3" /> {msg.tokensUsed} tokens
+                    <span className="flex items-center gap-1 tabular-nums text-slate-400 dark:text-slate-500">
+                      <Zap className="h-3 w-3" aria-hidden="true" /> {msg.tokensUsed} tokens
                     </span>
                   ) : null}
                 </div>
               )}
 
-              {/* Message content — flat typography for assistant, subtle chip for user */}
+              {/* Message content — flat typography for assistant, hairline chip for user */}
               <div
                 dir={detectContentDir(msg.content)}
                 className={cn(
                   msg.role === 'assistant'
                     ? 'text-[15px] leading-7 text-slate-800 dark:text-slate-100'
-                    : 'inline-block break-words rounded-md rounded-br-md bg-slate-200/80 dark:bg-slate-800 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:text-slate-100'
+                    : 'inline-block break-words rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'
                 )}
               >
                 {msg.role === 'assistant' ? (
@@ -795,7 +849,7 @@ function AITutorPageInner() {
             </div>
 
             {msg.role === 'user' && (
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-[10px] font-bold text-white">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-slate-900 text-[10px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
                 {user?.displayName ? user.displayName.slice(0, 2).toUpperCase() : 'US'}
               </div>
             )}
@@ -804,13 +858,13 @@ function AITutorPageInner() {
 
         {isLoading && (
           <div className="flex items-center gap-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-slate-800/60 border border-slate-200 dark:border-blue-900/60">
-              <Bot className="h-3.5 w-3.5 text-primary dark:text-blue-400" />
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+              <Bot className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
             </div>
-            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 shadow-subtle dark:border-slate-700 dark:bg-slate-800">
-              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce" />
-              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.15s]" />
-              <div className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:0.3s]" />
+            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
+              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
+              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.15s]" />
+              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.3s]" />
             </div>
           </div>
         )}
@@ -825,14 +879,14 @@ function AITutorPageInner() {
         <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2.5 sm:px-6 md:pb-6 md:pt-4">
           {/* Missing API key notice */}
           {!hasApiKey && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 text-xs text-blue-900 dark:border-blue-900/50 dark:bg-slate-800/30 dark:text-blue-300">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-                  <Key className="h-3.5 w-3.5" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+                  <Key className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-bold text-blue-950 dark:text-blue-200">Set up your Gemini API Key</p>
-                  <p className="text-[11px] text-primary dark:text-blue-300">Enter your <code className="rounded bg-blue-100 px-1 py-0.5 font-mono dark:bg-blue-900/80">Gemini API key</code> to start receiving real LLM responses.</p>
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Set up your Gemini API key</p>
+                  <p className="text-[11px] text-slate-500">Enter your <code className="rounded-[6px] border border-slate-200 bg-slate-50 px-1 py-0.5 tabular-nums dark:border-slate-700 dark:bg-slate-800" dir="ltr">Gemini API key</code> to start receiving responses.</p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -840,18 +894,18 @@ function AITutorPageInner() {
                   href="https://aistudio.google.com/app/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hidden items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold text-blue-800 transition-colors hover:bg-blue-100 sm:flex dark:text-blue-200 dark:hover:bg-blue-900/60"
+                  className="hidden items-center gap-1 rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:flex dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  Get Free Key <ExternalLink className="h-3 w-3" />
+                  Get free key <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
-                <Button size="sm" variant="ai" onClick={() => setIsSettingsOpen(true)} className="font-semibold">
-                  Enter Key
+                <Button size="sm" onClick={() => setIsSettingsOpen(true)} className="text-xs font-semibold">
+                  Enter key
                 </Button>
               </div>
             </div>
           )}
 
-          <div className="rounded-md border border-slate-200 bg-white shadow-lg shadow-slate-900/5 transition-all focus-within:border-blue-400/70 focus-within:ring-4 focus-within:ring-blue-500/10 dark:border-slate-700/70 dark:bg-slate-800/60 dark:shadow-black/30">
+          <div className="rounded-lg border border-slate-200 bg-white transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring dark:border-slate-700 dark:bg-slate-950">
             {/* Attachment previews */}
             {attachments.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
@@ -878,9 +932,9 @@ function AITutorPageInner() {
               </div>
             )}
             {imageError && (
-              <p className="flex items-center gap-1 px-3 pt-2.5 text-[11px] font-medium text-red-500">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {imageError}
-              </p>
+              <div className="px-3 pt-2.5">
+                <R1Error message={imageError} />
+              </div>
             )}
 
             {/* Mobile-only model & persona selectors — full control on touch
@@ -976,32 +1030,33 @@ function AITutorPageInner() {
               {/* Desktop spacer — pushes the right-hand controls to the far side */}
               <div className="hidden min-w-0 flex-1 md:block" />
 
-              {/* Work Mode — project work inside the Assistant */}
-              <button
-                type="button"
-                onClick={() => setMode(true)}
-                className="order-0 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 md:order-none dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
-                title="Enter Work Mode — build web projects with the agent"
-              >
-                <Hammer className="h-3.5 w-3.5" />
-                Work
-              </button>
+              {/* Work Mode — private Beta, admin-only */}
+              {canUseWorkMode && (
+                <Button
+                  size="sm"
+                  onClick={() => setMode(true)}
+                  className="order-0 h-8 shrink-0 gap-1.5 text-xs md:order-none"
+                  title="Work Mode · Beta — build web projects with the agent"
+                >
+                  <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
+                  Work
+                  <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
+                    Beta
+                  </span>
+                </Button>
+              )}
 
               {/* API Key control */}
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setIsSettingsOpen(true)}
-                className={cn(
-                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors order-1 md:order-none',
-                  hasApiKey
-                    ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40'
-                    : 'text-primary hover:bg-slate-50 dark:text-blue-400 dark:hover:bg-slate-800/40'
-                )}
+                className="order-1 h-8 shrink-0 gap-1.5 text-xs md:order-none"
                 title={hasApiKey ? 'Change Gemini API Key' : 'Set Gemini API Key'}
               >
-                {hasApiKey ? <Check className="h-3.5 w-3.5" /> : <Key className="h-3.5 w-3.5" />}
-                API Key
-              </button>
+                {hasApiKey ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                API key
+              </Button>
 
               {/* Attach images */}
               <input
@@ -1012,31 +1067,33 @@ function AITutorPageInner() {
                 hidden
                 onChange={(e) => handleImageFiles(e.target.files)}
               />
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => imageInputRef.current?.click()}
                 disabled={isLoading || attachments.length >= MAX_IMAGES_PER_MESSAGE}
                 title="Attach images (max 4, each under 20 MB)"
                 aria-label="Attach images"
-                className="order-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-40 md:order-none dark:text-slate-400 dark:hover:bg-slate-700/60"
+                className="order-2 h-8 w-8 shrink-0 p-0 md:order-none"
               >
-                <ImagePlus className="h-4 w-4" />
-              </button>
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              </Button>
 
               {/* More actions: export / clear */}
               <div className="relative order-3 shrink-0 md:order-none" ref={menuRef}>
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => setMenuOpen((v) => !v)}
                   aria-expanded={menuOpen}
                   aria-label="More options"
                   title="More options"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
+                  className="h-8 w-8 p-0"
                 >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
                 {menuOpen && (
-                  <div className="absolute bottom-full right-0 z-20 mb-1.5 w-48 overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                  <div className="absolute bottom-full right-0 z-20 mb-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
                     <button
                       type="button"
                       onClick={() => {
@@ -1062,22 +1119,22 @@ function AITutorPageInner() {
               </div>
 
               {/* Send */}
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={handleSend}
                 disabled={(!inputValue.trim() && attachments.length === 0) || isLoading || historyLoading}
                 aria-label="Send message"
                 title="Send message"
-                className="order-5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm transition-all hover:bg-primary-dark active:scale-95 disabled:pointer-events-none disabled:opacity-40 md:order-none md:h-9 md:w-9 md:rounded-md"
+                className="order-5 h-8 w-8 shrink-0 p-0 transition-transform active:scale-95 md:order-none md:h-9 md:w-9"
               >
-                <ArrowUp className="h-4 w-4" />
-              </button>
+                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+              </Button>
             </div>
           </div>
 
           {/* Composer footer hint */}
-          <p className="px-1 pt-2 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500">
-            powered by Google Gemini ({currentModelObj.name}) • Mode: {currentPower.label} — presentation only
+          <p className="px-1 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
+            Study Assistance · R1 University · {currentModelObj.name} · {currentPower.label} presentation
           </p>
         </div>
       </div>

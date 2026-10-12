@@ -3,21 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
-  BookOpen,
-  Bookmark,
-  FolderKanban,
-  HelpCircle,
-  Lightbulb,
   Loader2,
-  Newspaper,
   PenLine,
   Search as SearchIcon,
-  Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { R1Masthead, R1Section, R1Note, R1Empty, R1Loading, R1Error } from '@/components/r1/R1';
 import PostCard from '@/components/community/PostCard';
 import PeoplePanel from '@/components/community/PeoplePanel';
 import NotificationBell from '@/components/community/NotificationBell';
@@ -28,34 +22,20 @@ import {
   type AcademicPostRow,
 } from '@/lib/community/api';
 import { FEED_FILTERS, type PostType } from '@/lib/community/types';
+import { useI18n, type TranslateFn } from '@/lib/i18n/provider';
+import { formatRelative as formatRelativeLocale } from '@/lib/community/format';
 
 const PAGE_SIZE = 10;
 
-const FILTER_ICON: Partial<Record<PostType | 'all', React.ComponentType<{ className?: string }>>> = {
-  all: Newspaper,
-  question: HelpCircle,
-  discussion: Newspaper,
-  project: FolderKanban,
-  paper: BookOpen,
-  tutorial: Lightbulb,
-};
-
 function EmptyState({
-  icon: Icon,
   title,
   body,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
   title: string;
   body: string;
 }) {
-  return (
-    <div className="text-center py-16 space-y-2 border border-dashed border-slate-200 dark:border-slate-800 rounded-md">
-      <Icon className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" aria-hidden />
-      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{title}</p>
-      <p className="text-xs text-slate-400 max-w-sm mx-auto">{body}</p>
-    </div>
-  );
+  return <R1Empty title={title} body={body} />;
 }
 
 export default function CommunityPage() {
@@ -156,14 +136,14 @@ export default function CommunityPage() {
 
   if (!signedIn) {
     return (
-      <div className="max-w-4xl mx-auto py-20 text-center space-y-3">
-        <Users className="h-10 w-10 text-slate-300 mx-auto" aria-hidden />
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">R1 Academic Community</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+      <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
+        <p className="r1-kicker text-slate-400">R1 University</p>
+        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">R1 Academic Community</p>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">
           Sign in to read discussions, publish scientific papers and follow academic work.
         </p>
-        <Link href="/auth/login">
-          <Button className="mt-2">Sign in</Button>
+        <Link href="/auth/login" className="mt-6 inline-flex">
+          <Button>Sign in</Button>
         </Link>
       </div>
     );
@@ -172,29 +152,22 @@ export default function CommunityPage() {
   const activeFilterMeta = FEED_FILTERS.find((f) => f.value === filter);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 md:pb-12">
-      {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary dark:text-blue-400 mb-1">
-            R1 University
-          </p>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Academic Community
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Publish papers, share projects, ask questions and discuss subjects with faculty and students.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 self-start md:self-auto">
-          <NotificationBell userId={viewerId} />
-          <Link href="/community/new" className="shrink-0">
-            <Button size="sm" className="gap-1.5 text-xs font-semibold h-9 px-4">
-              <PenLine className="h-3.5 w-3.5" /> Publish
-            </Button>
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Academic community"
+        title="Community"
+        lede="Publish papers, share projects, ask questions and discuss subjects with faculty and students."
+        action={
+          <span className="inline-flex items-center gap-2">
+            <NotificationBell userId={viewerId} />
+            <Link href="/community/new" className="shrink-0">
+              <Button size="sm" className="h-9 gap-1.5 px-4 text-xs font-semibold">
+                <PenLine className="h-3.5 w-3.5" /> Publish
+              </Button>
+            </Link>
+          </span>
+        }
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full sm:w-auto">
@@ -205,29 +178,28 @@ export default function CommunityPage() {
 
         {/* ════════ FEED ════════ */}
         <TabsContent value="feed" className="space-y-5">
-          {/* Discovery controls — restrained, single row on desktop */}
+          {/* Discovery controls — Lessons "Context" quiet row */}
           <section aria-label="Feed filters" className="space-y-3">
-            <div role="group" aria-label="Filter by contribution type" className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
-              {FEED_FILTERS.map((f) => {
-                const Icon = FILTER_ICON[f.value];
-                return (
-                  <button
-                    key={f.value}
-                    type="button"
-                    aria-pressed={filter === f.value}
-                    onClick={() => setFilter(f.value)}
-                    className={
-                      'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
-                      (filter === f.value
-                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-400')
-                    }
-                  >
-                    {Icon && <Icon className="h-3 w-3" />}
-                    {f.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Context</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Select
+                  size="sm"
+                  className="min-w-[168px]"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value as PostType | 'all')}
+                  aria-label="Filter by contribution type"
+                >
+                  {FEED_FILTERS.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                {feed.length} shown
+              </span>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
@@ -242,16 +214,12 @@ export default function CommunityPage() {
                 />
               </div>
               {(subjects.length > 0 || subject) && (
-                <label className="sr-only" htmlFor="subject-filter">
-                  Filter by subject
-                </label>
-              )}
-              {(subjects.length > 0 || subject) && (
-                <select
+                <Select
                   id="subject-filter"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="h-10 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary"
+                  aria-label="Filter by subject"
+                  className="sm:w-auto sm:min-w-[180px]"
                 >
                   <option value="">All subjects</option>
                   {subjects.map((s) => (
@@ -259,27 +227,24 @@ export default function CommunityPage() {
                       {s}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
           </section>
 
           {/* States */}
           {loading ? (
-            <div className="flex items-center justify-center py-16 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden /> Loading community…
-            </div>
+            <R1Loading label="Loading community" rows={3} />
           ) : error ? (
-            <EmptyState icon={AlertCircle} title="Something went wrong" body={error} />
+            <R1Error message={error} onRetry={() => loadPage(0)} />
           ) : feed.length === 0 ? (
-            <EmptyState
-              icon={BookOpen}
+            <R1Empty
               title={
                 query
-                  ? `Nothing matches “${query}”`
+                  ? `Nothing matches "${query}".`
                   : activeFilterMeta && activeFilterMeta.value !== 'all'
-                    ? `No ${activeFilterMeta.label.toLowerCase()} yet`
-                    : 'The community is quiet'
+                    ? `No ${activeFilterMeta.label.toLowerCase()} yet.`
+                    : 'The community is quiet.'
               }
               body={
                 query || filter !== 'all' || subject
@@ -312,25 +277,22 @@ export default function CommunityPage() {
 
           {/* Staff note about moderation powers */}
           {(user?.roles?.includes('teacher') || user?.roles?.includes('admin') || user?.roles?.includes('super_admin')) && (
-            <p className="text-[11px] text-slate-400 text-right">
+            <R1Note className="text-right">
               Faculty tools are available on each contribution: pin highlights and hide inappropriate content.
-            </p>
+            </R1Note>
           )}
         </TabsContent>
 
         {/* ════════ SAVED ════════ */}
         <TabsContent value="saved" className="space-y-4">
           {savedLoading ? (
-            <div className="flex items-center justify-center py-16 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden /> Loading saved items…
-            </div>
+            <R1Loading label="Loading saved items" rows={3} />
           ) : savedError ? (
-            <EmptyState icon={AlertCircle} title="Could not load saved items" body={savedError} />
+            <R1Error message={savedError} onRetry={loadSaved} />
           ) : saved.length === 0 ? (
-            <EmptyState
-              icon={Bookmark}
-              title="No saved posts yet"
-              body="Save papers, projects, tutorials and useful discussions with the bookmark button — they will be collected here."
+            <R1Empty
+              title="No saved posts yet."
+              body="Save papers, projects, tutorials and useful discussions with the bookmark button."
             />
           ) : (
             saved.map((post) => (

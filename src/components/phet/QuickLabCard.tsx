@@ -19,7 +19,7 @@ export function QuickLabCard({ sim, relevance, compact = false }: QuickLabCardPr
         href={href}
         className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 hover:bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/80 transition-colors"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900">
           <Beaker className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -32,15 +32,15 @@ export function QuickLabCard({ sim, relevance, compact = false }: QuickLabCardPr
   }
 
   return (
-    <div className="rounded-xl border border-slate-200/70 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900 shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div className="h-[3px] w-full bg-slate-900 dark:bg-slate-100" />
-      <div className="p-5 sm:p-6 space-y-3.5">
+      <div className="space-y-3.5 p-5 sm:p-6">
         <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-            <Beaker className="h-3 w-3" />
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+            <Beaker className="h-3 w-3" aria-hidden="true" />
           </span>
           Quick Lab
-          <span className="ml-1 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white dark:bg-white dark:text-slate-900">
+          <span className="ml-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
             Hands-on
           </span>
         </div>
@@ -55,7 +55,7 @@ export function QuickLabCard({ sim, relevance, compact = false }: QuickLabCardPr
           </p>
         </div>
         {/* Preview — lightweight, not heavy */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-slate-800">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-950 dark:border-slate-800">
           <div className="aspect-[16/9] relative flex items-center justify-center bg-slate-900">
             {/* Use PhET static thumbnail as lightweight preview */}
             <img
@@ -65,8 +65,8 @@ export function QuickLabCard({ sim, relevance, compact = false }: QuickLabCardPr
               className="h-full w-full object-cover opacity-90"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
             />
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="rounded-[6px] border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                 Interactive simulation
               </span>
             </div>

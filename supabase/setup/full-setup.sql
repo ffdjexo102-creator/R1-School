@@ -1341,7 +1341,7 @@ BEGIN
     JOIN public.chat_participants cp2 ON cp2.room_id = cp1.room_id
     WHERE cp1.user_id = auth.uid()
       AND cp2.user_id = p_target_user_id
-      AND cp1.room_id IN (SELECT room_id FROM public.chat_rooms WHERE is_group = false)
+      AND cp1.room_id IN (SELECT cr.id FROM public.chat_rooms cr WHERE cr.is_group = false)
     LIMIT 1;
 
     IF v_room_id IS NULL THEN

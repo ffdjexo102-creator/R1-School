@@ -12,11 +12,11 @@ import {
   Pencil,
   Pin,
   PinOff,
-  AlertCircle,
 } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { R1Empty, R1Loading, R1Error } from '@/components/r1/R1';
+import { R1Textarea } from '@/components/r1/R1Forms';
 import { PaperBody } from '@/components/community/PaperBody';
 import CommentThread from '@/components/community/CommentThread';
 import CommunityImage from '@/components/community/CommunityImage';
@@ -117,18 +117,21 @@ export default function PostDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto flex items-center justify-center py-24 text-xs text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden /> Loading…
+      <div className="mx-auto max-w-6xl space-y-10 pb-10">
+        <R1Loading label="Loading post" rows={3} />
       </div>
     );
   }
 
   if (error || !post) {
     return (
-      <div className="max-w-3xl mx-auto py-24 space-y-4 text-center">
-        <AlertCircle className="h-8 w-8 text-slate-300 mx-auto" aria-hidden />
-        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{error || 'Not found.'}</p>
-        <Link href="/community" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+      <div className="mx-auto max-w-6xl space-y-10 pb-10">
+        {error ? (
+          <R1Error message={error} />
+        ) : (
+          <R1Empty title="Not found." body="This post may have been removed." />
+        )}
+        <Link href="/community" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">
           <ArrowLeft className="h-3 w-3" /> Back to community
         </Link>
       </div>
@@ -140,9 +143,9 @@ export default function PostDetailPage() {
   const isPaper = post.post_type === 'paper';
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 md:pb-12">
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-2 text-xs text-slate-400">
-        <Link href="/community" className="inline-flex items-center gap-1 hover:text-primary font-semibold">
+        <Link href="/community" className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 dark:hover:text-slate-100">
           <ArrowLeft className="h-3 w-3" /> Community
         </Link>
         <span className="flex items-center gap-1.5">
@@ -178,12 +181,12 @@ export default function PostDetailPage() {
       </nav>
 
       {isPaper ? (
-        <Card className="p-5 md:p-9 dark:bg-slate-900 dark:border-slate-800">
+        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           <PaperBody post={post} />
-        </Card>
+        </div>
       ) : (
-        <Card className="p-5 md:p-7 dark:bg-slate-900 dark:border-slate-800 space-y-4">
-          <header className="space-y-1.5 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="space-y-4 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <header className="space-y-1.5 border-b border-slate-200 dark:border-slate-800 pb-4">
             {isTeacherRole(
               Array.isArray((post as unknown as { author_role?: unknown }).author_role)
                 ? (post as unknown as { author_role: string[] }).author_role
@@ -194,7 +197,7 @@ export default function PostDetailPage() {
               </p>
             )}
             {post.title && (
-              <h1 className="text-xl md:text-2xl font-bold leading-snug tracking-tight text-slate-900 dark:text-slate-100">
+              <h1 className="r1-display text-[22px] font-normal leading-snug text-slate-900 dark:text-slate-100 sm:text-[24px]">
                 {post.title}
               </h1>
             )}
@@ -223,12 +226,11 @@ export default function PostDetailPage() {
                   placeholder="keywords, comma separated"
                 />
               )}
-              <textarea
+              <R1Textarea
                 rows={10}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 aria-label="Content"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <div className="flex gap-2 justify-end">
                 <Button size="sm" variant="ghost" className="text-xs" onClick={() => setEditing(false)}>
@@ -255,7 +257,7 @@ export default function PostDetailPage() {
           )}
 
           {isOwner && !editing && (
-            <footer className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
               <span className="text-[11px] text-slate-400">You wrote this contribution.</span>
               <Button
                 size="sm"
@@ -272,7 +274,7 @@ export default function PostDetailPage() {
               </Button>
             </footer>
           )}
-        </Card>
+        </div>
       )}
 
       <CommentThread

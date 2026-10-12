@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, Phone, Loader2, Sparkles } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, Phone, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import AuthShell from '@/components/auth/AuthShell';
@@ -11,10 +11,10 @@ import { getProviderSettings, type ProviderSettings } from '@/lib/auth/provider-
 import {
   alertError,
   alertSuccess,
-  btnPrimary,
+  btnInkPrimary as btnPrimary,
   btnSocial,
-  inputGlass,
-} from '@/components/landing/glass';
+  inputInk as inputGlass,
+} from '@/components/landing/ink';
 
 type AuthTab = 'email' | 'phone';
 
@@ -133,10 +133,7 @@ function LoginPageContent() {
       subtitle="Sign in to continue your learning journey."
       brandTitle={
         <>
-          Learn without{' '}
-          <span className="bg-gradient-to-r from-blue-300 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-            limits.
-          </span>
+          Learn without <em className="not-italic text-ember">limits.</em>
         </>
       }
       brandSub="Access world-class courses, AI-powered tutoring, and a vibrant learning community — all in one platform."
@@ -146,14 +143,14 @@ function LoginPageContent() {
             {['YS', 'KM', 'FZ', 'OH'].map((initials, i) => (
               <div
                 key={i}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-xs font-bold text-white backdrop-blur-md"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-bone-4 bg-ink-100 text-[11px] font-bold text-bone-2"
               >
                 {initials}
               </div>
             ))}
           </div>
-          <p className="text-sm text-white/50">
-            Join <span className="font-semibold text-white">12,400+</span> students already learning
+          <p className="text-sm text-bone-3">
+            Join <span className="font-semibold text-bone">12,400+</span> students already learning
           </p>
         </div>
       }
@@ -194,23 +191,23 @@ function LoginPageContent() {
       )}
 
       <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/10" />
-        <span className="text-xs text-white/40">or continue with email</span>
-        <div className="h-px flex-1 bg-white/10" />
+        <div className="h-px flex-1 bg-bone-4" />
+        <span className="text-xs text-bone-3">or continue with email</span>
+        <div className="h-px flex-1 bg-bone-4" />
       </div>
 
       {/* Method tab switcher */}
       {showPhone && (
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/[0.05] p-1">
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-bone-4 bg-ink-050 p-1">
           <button
             onClick={() => { setTab('email'); setError(''); setOtpSent(false); }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${tab === 'email' ? 'bg-white text-slate-950' : 'text-white/50 hover:text-white'}`}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${tab === 'email' ? 'bg-bone text-ink-0' : 'text-bone-3 hover:text-bone'}`}
           >
             <Mail className="h-3.5 w-3.5" /> Email & Password
           </button>
           <button
             onClick={() => { setTab('phone'); setError(''); }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${tab === 'phone' ? 'bg-white text-slate-950' : 'text-white/50 hover:text-white'}`}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${tab === 'phone' ? 'bg-bone text-ink-0' : 'text-bone-3 hover:text-bone'}`}
           >
             <Phone className="h-3.5 w-3.5" /> Phone Number
           </button>
@@ -221,23 +218,23 @@ function LoginPageContent() {
       {tab === 'email' && (
         <form className="space-y-4" onSubmit={handleEmailLogin}>
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-white/60">Email Address</label>
+            <label className="text-xs font-semibold text-bone-2">Email Address</label>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+              <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
               <Input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputGlass} pl-10`} />
             </div>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-white/60">Password</label>
-              <Link href="/auth/reset" className="text-xs font-medium text-blue-300 hover:underline">
+              <label className="text-xs font-semibold text-bone-2">Password</label>
+              <Link href="/auth/reset" className="text-xs font-medium text-ember hover:underline">
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+              <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
               <Input type={showPassword ? 'text' : 'password'} required placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputGlass} pl-10 pr-10`} />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white">
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-bone-3 hover:text-bone">
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
@@ -252,12 +249,12 @@ function LoginPageContent() {
       {showPhone && tab === 'phone' && !otpSent && (
         <form className="space-y-4" onSubmit={handleSendOtp}>
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-white/60">Phone Number</label>
+            <label className="text-xs font-semibold text-bone-2">Phone Number</label>
             <div className="relative">
-              <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+              <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
               <Input type="tel" required placeholder="+213 555 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputGlass} pl-10`} />
             </div>
-            <p className="text-[10px] text-white/35">Include your country code (e.g. +213 for Algeria).</p>
+            <p className="text-[10px] text-bone-4">Include your country code (e.g. +213 for Algeria).</p>
           </div>
           <button type="submit" disabled={loading} className={`${btnPrimary} h-12 w-full`}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send Verification Code'}
@@ -269,31 +266,27 @@ function LoginPageContent() {
       {showPhone && tab === 'phone' && otpSent && (
         <form className="space-y-4" onSubmit={handleVerifyOtp}>
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-white/60">Verification Code</label>
-            <Input type="text" required placeholder="123456" maxLength={6} value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="h-12 rounded-xl border-white/10 bg-white/[0.05] text-center font-mono text-lg tracking-[0.5em] text-white focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-blue-400/40" />
-            <p className="text-[10px] text-white/35">
-              Enter the 6-digit code sent to <span className="font-semibold text-white/70">{phone}</span>.
+            <label className="text-xs font-semibold text-bone-2">Verification Code</label>
+            <Input type="text" required placeholder="123456" maxLength={6} value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="h-12 rounded-lg border border-bone-4 bg-ink-050 text-center font-mono text-lg tracking-[0.5em] text-bone focus:outline-none focus:ring-2 focus:ring-ember/50" />
+            <p className="text-[10px] text-bone-4">
+              Enter the 6-digit code sent to <span className="font-semibold text-bone-2">{phone}</span>.
             </p>
           </div>
           <button type="submit" disabled={loading} className={`${btnPrimary} h-12 w-full`}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Verify & Sign In'}
           </button>
-          <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="w-full text-xs font-medium text-white/50 hover:text-white">
+          <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="w-full text-xs font-medium text-bone-3 hover:text-bone">
             ← Change phone number
           </button>
         </form>
       )}
 
-      <p className="text-center text-sm text-white/50">
+      <p className="text-center text-sm text-bone-3">
         Don&apos;t have an account?{' '}
-        <Link href="/auth/signup" className="font-semibold text-blue-300 hover:underline">
+        <Link href="/auth/signup" className="font-semibold text-ember hover:underline">
           Create account
         </Link>
       </p>
-
-      <div className="flex items-center justify-center gap-2 text-[0.65rem] uppercase tracking-[0.25em] text-white/30">
-        <Sparkles className="h-3 w-3 text-blue-300" /> Cinematic experience
-      </div>
     </AuthShell>
   );
 }

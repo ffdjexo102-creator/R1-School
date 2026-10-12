@@ -14,17 +14,20 @@
 import React, { useRef, useState } from 'react';
 import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
-import { getComponentDef } from '@/lib/presentations/registry';
+import { getComponentDef, DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
 import { R1_THEMES } from '@/lib/presentations/themes';
 import type { Capability } from '@/lib/presentations/registry';
 import type { PresentationElement } from '@/lib/presentations/schema';
 import {
-  AlignHorizontalJustifyCenter, Bold, Italic, Underline,
+  Bold, Italic, Underline,
 } from 'lucide-react';
 import {
   CheckField, ColorField, EmptyHint, Field, NumberField, PanelSection, Row, Segmented, SelectField, TextField, ToolButton,
 } from './editor-ui';
 import { CodeSourceEditor } from './SourceEditor';
+import { AlignmentGrid, AlignIcon } from './align-grid';
+import { ToolPanelContent, useToolPanel, kindLabel } from './tool-panels';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 const FONT_OPTIONS = [
@@ -105,7 +108,7 @@ function NarrativeField({ slideId, field, label, placeholder, value }: {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+        className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
       />
     </Field>
   );
@@ -126,15 +129,23 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
   return (
     <div className="space-y-2">
       {text.paragraphs.map((p, pi) => (
-        <div key={pi} className="rounded-[6px] border border-neutral-200 p-1.5 dark:border-neutral-800">
+        <div key={pi} className="rounded-[6px] border border-slate-200 p-1.5 dark:border-slate-800">
           <div className="mb-1 flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-400">¶ {pi + 1}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">¶ {pi + 1}</span>
             <span className="flex items-center gap-0.5">
               <ToolButton
                 label="Add run"
                 size="xs"
                 onClick={() => commitText((t) => {
-                  t.paragraphs[pi].runs.push({ text: 'new', weight: 'normal', italic: false, underline: false });
+                  const src = t.paragraphs[pi].runs[0];
+                  t.paragraphs[pi].runs.push({
+                    text: 'new', weight: 'normal', italic: false, underline: false,
+                    // Inherit the paragraph's ink — a colourless run renders black
+                    // on a white slide but invisible in .dark preview surfaces.
+                    color: src?.color ?? DEFAULT_TEXT_COLOR,
+                    fontSize: src?.fontSize,
+                    fontFamily: src?.fontFamily,
+                  });
                 })}
               />
               <ToolButton
@@ -158,8 +169,8 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
                 className={cn(
                   'max-w-full truncate rounded-[4px] border px-1.5 py-0.5 text-[11px] transition-colors',
                   sel?.p === pi && sel?.r === ri
-                    ? 'border-neutral-900 bg-neutral-100 dark:border-neutral-100 dark:bg-neutral-800'
-                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600',
+                    ? 'border-slate-900 bg-slate-100 dark:border-slate-100 dark:bg-slate-800'
+                    : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
                 )}
                 style={{ fontWeight: r.weight === 'bold' ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal', color: r.color }}
               >
@@ -182,7 +193,7 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
         )}
       </div>
       {run && sel && (
-        <div className="space-y-2 rounded-[6px] bg-neutral-100/70 p-2 dark:bg-neutral-900/70">
+        <div className="space-y-2 rounded-[6px] bg-slate-100/70 p-2 dark:bg-slate-900/70">
           <textarea
             value={run.text}
             rows={2}
@@ -193,7 +204,7 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
               next.paragraphs[sel.p].runs[sel.r].text = v;
               dispatch({ type: 'update_text', label: 'Edit run text', payload: { slideId, elementId: el.id, text: next } });
             }}
-            className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+            className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
           />
           <div className="flex items-center gap-1">
             <ToolButton
@@ -290,12 +301,12 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
     <div className="space-y-1.5">
       <TextField label="Headers" value={headers} onChange={setHeaders} placeholder="Stage | Owner" />
       <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Rows</span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Rows</span>
         <textarea
           value={rows}
           rows={4}
           onChange={(e) => setRows(e.target.value)}
-          className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 font-mono text-[11px] dark:border-neutral-800 dark:bg-neutral-950"
+          className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-950"
         />
       </label>
       <EmptyHint>One row per line, cells split by |.</EmptyHint>
@@ -321,9 +332,9 @@ function TimelineEditor({ el, slideId }: { el: PresentationElement; slideId: str
     <div className="space-y-1.5">
       <TextField label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
       {data.events.map((e, i) => (
-        <div key={e.id} className="space-y-1 rounded-[6px] border border-neutral-200 p-1.5 dark:border-neutral-800">
+        <div key={e.id} className="space-y-1 rounded-[6px] border border-slate-200 p-1.5 dark:border-slate-800">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-400">Event {i + 1}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Event {i + 1}</span>
             <span className="flex items-center gap-0.5">
               <ToolButton label="Move earlier" size="xs" disabled={i === 0} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i - 1, 0, m); set({ ...data, events: ev }); }} />
               <ToolButton label="Move later" size="xs" disabled={i === data.events.length - 1} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i + 1, 0, m); set({ ...data, events: ev }); }} />
@@ -361,7 +372,7 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
               value={n.label}
               aria-label="Node label"
               onChange={(e) => set({ ...data, nodes: data.nodes.map((x) => x.id === n.id ? { ...x, label: e.target.value } : x) })}
-              className="h-7 w-full min-w-0 rounded-[5px] border border-neutral-200 bg-white px-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+              className="h-7 w-full min-w-0 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs dark:border-slate-800 dark:bg-slate-950"
             />
             <ToolButton
               label="Remove node"
@@ -395,7 +406,7 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
       {data.edges.length > 0 && (
         <ul className="space-y-0.5">
           {data.edges.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-1 text-[11px] text-neutral-500">
+            <li key={e.id} className="flex items-center justify-between gap-1 text-[11px] text-slate-500">
               <span className="truncate">
                 {data.nodes.find((n) => n.id === e.from)?.label ?? '?'} → {data.nodes.find((n) => n.id === e.to)?.label ?? '?'}
               </span>
@@ -410,105 +421,25 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
 
 // ─── Align / distribute cluster (multi-selection) ───────────────────────────
 
-function AlignmentGrid({ slideId, ids }: { slideId: string; ids: string[] }) {
-  const { doc, dispatch } = usePresentationStore();
-  const slide = doc.slides.find((s) => s.id === slideId);
-  const centreOnSlide = (): Record<string, { x: number; y: number }> => {
-    const moves: Record<string, { x: number; y: number }> = {};
-    for (const e of slide?.elements ?? []) {
-      if (!ids.includes(e.id) || e.locked) continue;
-      moves[e.id] = { x: Math.round(640 - e.w / 2), y: Math.round(360 - e.h / 2) };
-    }
-    return moves;
-  };
-  const boxes: { op: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom'; icon: React.ReactNode; title: string }[] = [
-    { op: 'left', icon: <AlignIcon d="M1 1h3v14H1zM6 4h3v8H6z" />, title: 'Align left' },
-    { op: 'center-h', icon: <AlignIcon d="M3.5 1h3v14h-3zM1 4h8v8H1z" />, title: 'Align centre horizontally' },
-    { op: 'right', icon: <AlignIcon d="M6 1h3v14H6zM1 4h3v8H1z" />, title: 'Align right' },
-    { op: 'top', icon: <AlignIcon d="M1 1h14v3H1zM4 6h8v3H4z" />, title: 'Align top' },
-    { op: 'center-v', icon: <AlignIcon d="M1 3.5h14v3H1zM4 1h8v8H4z" />, title: 'Align centre vertically' },
-    { op: 'bottom', icon: <AlignIcon d="M1 6h14v3H1zM4 1h8v3H4z" />, title: 'Align bottom' },
-  ];
-  return (
-    <div className="grid grid-cols-3 gap-1">
-      {boxes.map((b) => (
-        <ToolButton
-          key={b.op}
-          label={b.title}
-          iconOnly
-          tip="top"
-          onClick={() => dispatch({ type: 'align', label: `Align ${b.op}`, payload: { slideId, elementIds: ids, op: b.op } })}
-          icon={b.icon}
-        />
-      ))}
-      <ToolButton
-        label="Distribute horizontally"
-        iconOnly
-        tip="top"
-        disabled={ids.length < 3}
-        icon={<AlignIcon d="M1 1v14M15 1v14M7 4h2v8H7z" />}
-        onClick={() => dispatch({ type: 'distribute', label: 'Distribute horizontally', payload: { slideId, elementIds: ids, orientation: 'horizontal' } })}
-      />
-      <ToolButton
-        label="Distribute vertically"
-        iconOnly
-        tip="top"
-        disabled={ids.length < 3}
-        icon={<AlignIcon d="M1 1h14M1 15h14M4 7h8v2H4z" />}
-        onClick={() => dispatch({ type: 'distribute', label: 'Distribute vertically', payload: { slideId, elementIds: ids, orientation: 'vertical' } })}
-      />
-      <ToolButton
-        label="Stack into a row"
-        iconOnly
-        tip="top"
-        icon={<AlignIcon d="M1 3h4v10H1zM11 3h4v10h-4zM6 7h4v2H6z" />}
-        onClick={() => dispatch({ type: 'stack', label: 'Stack horizontally', payload: { slideId, elementIds: ids, direction: 'row', gap: 16, align: 'start' } })}
-      />
-      <ToolButton
-        label="Stack into a column"
-        iconOnly
-        tip="top"
-        icon={<AlignIcon d="M3 1h10v4H3zM3 11h10v4H3zM7 6h2v4H7z" />}
-        onClick={() => dispatch({ type: 'stack', label: 'Stack vertically', payload: { slideId, elementIds: ids, direction: 'column', gap: 16, align: 'start' } })}
-      />
-      <ToolButton
-        label="Centre on slide"
-        iconOnly
-        tip="top"
-        icon={<AlignHorizontalJustifyCenter size={13} aria-hidden="true" />}
-        onClick={() => dispatch({ type: 'move_element', label: 'Centre on slide', payload: { slideId, moves: centreOnSlide() } })}
-      />
-      <span />
-    </div>
-  );
-}
-
-function AlignIcon({ d }: { d: string }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-
 // ─── Panel content ──────────────────────────────────────────────────────────
 
 function InspectorPanels() {
   const { doc, selection, dispatch } = usePresentationStore();
   const studio = useStudio();
+  const { t } = useI18n();
   const replaceInput = useRef<HTMLInputElement>(null);
   const slide = doc.slides.find((s) => s.id === selection.slideId) ?? null;
   const els = (slide?.elements ?? []).filter((e) => selection.elementIds.includes(e.id));
 
   if (!slide) {
-    return <p className="px-3 py-4 text-sm text-neutral-500">No slide selected.</p>;
+    return <p className="px-3 py-4 text-sm text-slate-500">{t('studio.empty.noSlide')}</p>;
   }
 
   // ── no selection: the slide itself is the subject ───────────────────────
   if (els.length === 0) {
     return (
       <>
-        <Section title="Slide">
+        <Section title={t('studio.section.slide')}>
           <div className="space-y-1.5">
             <TextField label="Name" value={slide.name} onChange={(v) => dispatch({ type: 'rename_slide', label: 'Rename slide', payload: { slideId: slide.id, name: v } })} />
             <ColorField label="Background" value={slide.background?.fill ?? '#ffffff'} onChange={(v) => dispatch({ type: 'set_slide_background', label: 'Slide background', payload: { slideId: slide.id, fill: v } })} />
@@ -539,12 +470,12 @@ function InspectorPanels() {
               onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
             />
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Speaker notes</span>
+              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Speaker notes</span>
               <textarea
                 value={slide.notes}
                 rows={3}
                 onChange={(e) => dispatch({ type: 'set_slide_notes', label: 'Slide notes', payload: { slideId: slide.id, notes: e.target.value } })}
-                className="w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+                className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
               />
             </label>
             <div className="flex items-center gap-1">
@@ -561,7 +492,7 @@ function InspectorPanels() {
           </div>
         </Section>
 
-        <Section title="Story" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.story')} collapsible defaultOpen={false}>
           <div className="space-y-1.5">
             <NarrativeField key={`${slide.id}-role`} slideId={slide.id} field="role" label="Role" placeholder="e.g. problem, evidence, conclusion" value={slide.narrative?.role ?? ''} />
             <NarrativeField key={`${slide.id}-keyMessage`} slideId={slide.id} field="keyMessage" label="Key message" placeholder="One sentence this slide must land" value={slide.narrative?.keyMessage ?? ''} />
@@ -572,41 +503,41 @@ function InspectorPanels() {
           <EmptyHint>Story metadata travels with the slide and guides AI edits — it never renders.</EmptyHint>
         </Section>
 
-        <Section title="Theme">
+        <Section title={t('studio.section.theme')}>
           <div className="grid grid-cols-2 gap-1">
-            {R1_THEMES.map((t) => (
+            {R1_THEMES.map((theme) => (
               <button
-                key={t.name}
+                key={theme.name}
                 type="button"
-                title={`Apply ${t.name} (explicit overrides preserved)`}
+                title={`Apply ${theme.name} (explicit overrides preserved)`}
                 onClick={() => {
-                  if (confirm(`Apply "${t.name}"? Elements you styled explicitly are preserved.`)) {
-                    dispatch({ type: 'apply_theme', label: `Apply theme ${t.name}`, payload: { theme: t.name } });
+                  if (confirm(`Apply "${theme.name}"? Elements you styled explicitly are preserved.`)) {
+                    dispatch({ type: 'apply_theme', label: `Apply theme ${theme.name}`, payload: { theme: theme.name } });
                   }
                 }}
                 className={cn(
-                  'rounded-[6px] border p-1.5 text-left text-[11px] transition-colors',
-                  doc.theme?.name === t.name
-                    ? 'border-neutral-900 bg-neutral-50 dark:border-neutral-100 dark:bg-neutral-900'
-                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600',
+                  'rounded-[6px] border p-1.5 text-start text-[11px] transition-colors',
+                  doc.theme?.name === theme.name
+                    ? 'border-slate-900 bg-slate-50 dark:border-slate-100 dark:bg-slate-900'
+                    : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
                 )}
               >
                 <span className="mb-1 flex gap-0.5" aria-hidden="true">
-                  {[t.slideBackground, t.surfaceColor, t.accentColor, t.textColor].map((c) => (
+                  {[theme.slideBackground, theme.surfaceColor, theme.accentColor, theme.textColor].map((c) => (
                     <span key={c} className="h-3 w-3 rounded-[2px] border border-black/10" style={{ background: c }} />
                   ))}
                 </span>
-                <span className="block truncate font-medium">{t.name}</span>
+                <span className="block truncate font-medium">{theme.name}</span>
               </button>
             ))}
           </div>
           <EmptyHint>Themes recolor untouched elements only — your own styling survives.</EmptyHint>
         </Section>
 
-        <Section title="Document">
+        <Section title={t('studio.section.document')}>
           <div className="space-y-1.5">
             <TextField label="Title" value={doc.title} onChange={(v) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: v } })} />
-            <p className="text-[11px] text-neutral-400">
+            <p className="text-[11px] text-slate-400">
               {doc.slides.length} slide{doc.slides.length === 1 ? '' : 's'} ·{' '}
               {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements
             </p>
@@ -622,7 +553,7 @@ function InspectorPanels() {
     const groupable = els.filter((e) => !e.groupId);
     return (
       <>
-        <Section title={`${els.length} elements`}>
+        <Section title={t('studio.section.elements', { count: els.length })}>
           <div className="space-y-2">
             <AlignmentGrid slideId={slide.id} ids={ids} />
             {groupable.length >= 2 && (
@@ -637,7 +568,7 @@ function InspectorPanels() {
             )}
           </div>
         </Section>
-        <Section title="State">
+        <Section title={t('studio.section.state')}>
           <Row>
             <ToolButton label="Lock" size="sm" onClick={() => dispatch({ type: 'set_lock', label: 'Lock', payload: { slideId: slide.id, elementIds: ids, locked: true } })} />
             <ToolButton label="Hide" size="sm" onClick={() => dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId: slide.id, elementIds: ids, hidden: true } })} />
@@ -674,7 +605,7 @@ function InspectorPanels() {
 
   return (
     <>
-      <Section title={def.label}>
+      <Section title={kindLabel(t, el.kind)}>
         <div className="space-y-1.5">
           <Row>
             <NumberField label="X" value={el.x} onChange={(v) => dispatch({ type: 'move_element', label: 'Move (properties)', payload: { slideId: slide.id, moves: { [el.id]: { x: v, y: el.y } } } })} />
@@ -709,7 +640,7 @@ function InspectorPanels() {
         </div>
       </Section>
 
-      <Section title="Transform">
+      <Section title={t('studio.section.transform')}>
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <input
@@ -721,7 +652,7 @@ function InspectorPanels() {
               onChange={(e) => dispatch({ type: 'update_appearance', label: 'Opacity', payload: { slideId: slide.id, elementIds: [el.id], appearance: { opacity: Number(e.target.value) / 100 } } })}
               className="r1-range h-1 flex-1 cursor-pointer"
             />
-            <span className="w-9 shrink-0 text-right font-mono text-[11px] text-neutral-500">
+            <span className="w-9 shrink-0 text-right font-mono text-[11px] text-slate-500">
               {Math.round((el.appearance?.opacity ?? 1) * 100)}%
             </span>
           </div>
@@ -729,7 +660,7 @@ function InspectorPanels() {
       </Section>
 
       {(can('fill') || can('stroke') || can('color')) && (
-        <Section title="Appearance">
+        <Section title={t('studio.section.appearance')}>
           <div className="space-y-1.5">
             {(can('fill') || can('color')) && (
               <ColorField
@@ -772,7 +703,7 @@ function InspectorPanels() {
                 onChange={(v) => dispatch({ type: 'update_appearance', label: 'Radius', payload: { slideId: slide.id, elementIds: [el.id], appearance: { radius: v } } })}
               />
             )}
-            <div className="border-t border-neutral-200 pt-1.5 dark:border-neutral-800">
+            <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
               <CheckField
                 label="Shadow"
                 checked={shadow?.enabled ?? false}
@@ -793,7 +724,7 @@ function InspectorPanels() {
       )}
 
       {can('typography') && firstRun && (
-        <Section title="Typography">
+        <Section title={t('studio.section.typography')}>
           <div className="space-y-1.5">
             <SelectField
               label="Font"
@@ -849,7 +780,7 @@ function InspectorPanels() {
                 onChange={(v) => setText('Letter spacing', (t) => { t.letterSpacing = v; })}
               />
             </Row>
-            <div className="flex items-center gap-0.5 border-t border-neutral-200 pt-1.5 dark:border-neutral-800">
+            <div className="flex items-center gap-0.5 border-t border-slate-200 pt-1.5 dark:border-slate-800">
               <ToolButton
                 label="Bold all"
                 size="xs"
@@ -878,13 +809,13 @@ function InspectorPanels() {
       )}
 
       {can('typography') && el.text && (
-        <Section title="Rich text" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.richText')} collapsible defaultOpen={false}>
           <RunEditor el={el} slideId={slide.id} />
         </Section>
       )}
 
       {(el.kind === 'image' || el.kind === 'image-slot') && (
-        <Section title="Image">
+        <Section title={t('studio.section.image')}>
           <div className="space-y-1.5">
             <Row>
               <SelectField
@@ -929,27 +860,27 @@ function InspectorPanels() {
       )}
 
       {can('chart-data') && (
-        <Section title="Chart data" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.chartData')} collapsible defaultOpen={false}>
           <ChartEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('table-data') && (
-        <Section title="Table" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.table')} collapsible defaultOpen={false}>
           <TableEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('timeline-data') && (
-        <Section title="Timeline" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.timeline')} collapsible defaultOpen={false}>
           <TimelineEditor el={el} slideId={slide.id} />
         </Section>
       )}
       {can('diagram-data') && (
-        <Section title="Diagram" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.diagram')} collapsible defaultOpen={false}>
           <DiagramEditor el={el} slideId={slide.id} />
         </Section>
       )}
 
-      <Section title="Layout">
+      <Section title={t('studio.section.layout')}>
         <div className="space-y-1.5">
           <AlignmentGrid slideId={slide.id} ids={[el.id]} />
           <SelectField
@@ -959,7 +890,7 @@ function InspectorPanels() {
             onChange={(v) => dispatch({ type: 'update_constraints', label: 'Anchor', payload: { slideId: slide.id, elementId: el.id, constraints: { anchor: v } } })}
           />
           <div>
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400">Size limits</p>
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Size limits</p>
             <div className="grid grid-cols-4 gap-1">
               <NumberField
                 title="Minimum width (0 = no limit)"
@@ -990,7 +921,7 @@ function InspectorPanels() {
         </div>
       </Section>
 
-      <Section title="Motion" collapsible defaultOpen={false}>
+      <Section title={t('studio.section.motion')} collapsible defaultOpen={false}>
         <div className="space-y-1.5">
           <Row>
             <SelectField
@@ -1064,7 +995,7 @@ function InspectorPanels() {
       </Section>
 
       {el.kind === 'html' && can('custom-code') && (
-        <Section title="Source" collapsible defaultOpen={false}>
+        <Section title={t('studio.section.source')} collapsible defaultOpen={false}>
           <CodeSourceEditor
             key={el.id}
             elementId={el.id}
@@ -1077,7 +1008,7 @@ function InspectorPanels() {
         </Section>
       )}
 
-      <Section title="Arrange">
+      <Section title={t('studio.section.arrange')}>
         <div className="grid grid-cols-4 gap-1">
           {(
             [
@@ -1099,7 +1030,7 @@ function InspectorPanels() {
         </div>
       </Section>
 
-      <Section title="State">
+      <Section title={t('studio.section.state')}>
         <div className="grid grid-cols-2 gap-1">
           <ToolButton
             label={el.locked ? 'Unlock' : 'Lock'}
@@ -1156,9 +1087,10 @@ function InspectorPanels() {
  * region. `Inspector` is the same surface under its original name.
  */
 export function PropertiesBar() {
+  const { panel, setPanel } = useToolPanel();
   return (
     <div className="h-full w-full overflow-y-auto overscroll-contain" data-testid="properties-bar">
-      <InspectorPanels />
+      {panel ? <ToolPanelContent panel={panel} onClose={() => setPanel(null)} /> : <InspectorPanels />}
     </div>
   );
 }

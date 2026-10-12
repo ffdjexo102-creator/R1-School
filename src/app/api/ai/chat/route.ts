@@ -373,7 +373,9 @@ export async function POST(req: NextRequest) {
     }
     console.error('Server AI Route Exception:', err);
     if (err?.status && err?.message) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+      // PH25: never echo the upstream provider's raw message to the client
+      // (it can carry provider internals); the status is safe to preserve.
+      return NextResponse.json({ error: 'The AI service returned an error. Please try again.' }, { status: err.status });
     }
     return NextResponse.json(
       { error: 'Internal Server Error during Gemini API execution' },

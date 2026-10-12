@@ -15,7 +15,9 @@ vi.mock('@/lib/work/zen', () => ({
 }));
 
 vi.mock('@/lib/auth/rbac', () => ({
-  requireAuth: vi.fn(async () => ({ ok: true as const, user: { id: 'user-1' } })),
+  // Work Mode is admin-only beta: tests authenticate as an admin so the
+  // beta gate passes and the DB/Zen contracts under test are exercised.
+  requireAuth: vi.fn(async () => ({ ok: true as const, user: { id: 'user-1' }, roles: ['admin'] })),
 }));
 
 vi.mock('@/lib/auth/origin', () => ({

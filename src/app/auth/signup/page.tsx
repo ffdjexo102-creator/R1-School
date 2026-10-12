@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
@@ -12,11 +12,11 @@ import { getProviderSettings, type ProviderSettings } from '@/lib/auth/provider-
 import {
   alertError,
   alertSuccess,
-  btnPrimary,
+  btnInkPrimary as btnPrimary,
   btnSocial,
-  inputGlass,
-  selectGlass,
-} from '@/components/landing/glass';
+  inputInk as inputGlass,
+  selectInk as selectGlass,
+} from '@/components/landing/ink';
 
 export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +49,7 @@ export default function SignupPage() {
   const showGoogle = providers === null || providers.google;
 
   const getStrength = (p: string) => {
-    if (!p) return { label: '', score: 0, color: 'bg-white/15' };
+    if (!p) return { label: '', score: 0, color: 'bg-bone-4' };
     let s = 0;
     if (p.length >= 6) s++;
     if (p.length >= 10) s++;
@@ -106,27 +106,20 @@ export default function SignupPage() {
       subtitle="Start learning in under 60 seconds."
       brandTitle={
         <>
-          Start your{' '}
-          <span className="bg-gradient-to-r from-blue-300 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-            journey
-          </span>{' '}
-          today.
+          Start your <em className="not-italic text-ember">journey</em> today.
         </>
       }
       brandSub="Join thousands of students mastering courses with AI-powered tutoring, gamified progress, and a vibrant community."
       brandFooter={
-        <div className="flex gap-5">
+        <div className="grid grid-cols-3 gap-3">
           {[
-            { value: '15+', label: 'Levels' },
-            { value: '200+', label: 'Courses' },
-            { value: '12k+', label: 'Students' },
+            { value: '4', label: 'Stages' },
+            { value: '5', label: 'Domains' },
+            { value: '15', label: 'Levels' },
           ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border border-white/10 bg-white/[0.05] px-6 py-4 text-center backdrop-blur-md"
-            >
-              <p className="text-2xl font-extrabold tracking-tight">{stat.value}</p>
-              <p className="mt-0.5 text-xs text-white/45">{stat.label}</p>
+            <div key={stat.label} className="border border-bone-4 bg-ink-100 px-4 py-3.5 text-center">
+              <p className="text-xl font-extrabold tracking-tight text-bone">{stat.value}</p>
+              <p className="mt-0.5 text-[11px] text-bone-3">{stat.label}</p>
             </div>
           ))}
         </div>
@@ -162,9 +155,9 @@ export default function SignupPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-white/40">or sign up with email</span>
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-bone-4" />
+            <span className="text-xs text-bone-3">or sign up with email</span>
+            <div className="h-px flex-1 bg-bone-4" />
           </div>
         </>
       )}
@@ -172,50 +165,50 @@ export default function SignupPage() {
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-white/60">Full Name</label>
+            <label className="text-xs font-semibold text-bone-2">Full Name</label>
             <Input required placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputGlass} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-white/60">Username</label>
+            <label className="text-xs font-semibold text-bone-2">Username</label>
             <Input placeholder="@username" value={username} onChange={(e) => setUsername(e.target.value)} className={inputGlass} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-white/60">Email Address</label>
+          <label className="text-xs font-semibold text-bone-2">Email Address</label>
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+            <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
             <Input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputGlass} pl-10`} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-white/60">Educational Stage</label>
+          <label className="text-xs font-semibold text-bone-2">Educational Stage</label>
           <Select value={stage} onChange={(e) => setStage(e.target.value)} className={selectGlass}>
-            <option value="Stage 1" className="bg-[#171717]">Stage 1 (Primary / Early Secondary)</option>
-            <option value="Stage 2" className="bg-[#171717]">Stage 2 (Middle Secondary)</option>
-            <option value="Stage 3" className="bg-[#171717]">Stage 3 (Advanced Secondary)</option>
-            <option value="Stage 4" className="bg-[#171717]">Stage 4 (University / Professional)</option>
+            <option value="Stage 1" className="bg-ink-100">Stage 1 (Primary / Early Secondary)</option>
+            <option value="Stage 2" className="bg-ink-100">Stage 2 (Middle Secondary)</option>
+            <option value="Stage 3" className="bg-ink-100">Stage 3 (Advanced Secondary)</option>
+            <option value="Stage 4" className="bg-ink-100">Stage 4 (University / Professional)</option>
           </Select>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-white/60">Password</label>
+          <label className="text-xs font-semibold text-bone-2">Password</label>
           <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+            <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
             <Input type={showPassword ? 'text' : 'password'} required placeholder="Min 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputGlass} pl-10 pr-10`} />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white">
+            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-bone-3 hover:text-bone">
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {password && (
             <div className="space-y-1 pt-1">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-bone-4">
                 <div className={`h-full transition-all duration-300 ${str.color}`} style={{ width: `${str.score}%` }} />
               </div>
-              <p className="flex justify-between text-[10px] font-medium text-white/40">
+              <p className="flex justify-between text-[10px] font-medium text-bone-3">
                 <span>Strength</span>
-                <span className="font-semibold text-white/70">{str.label}</span>
+                <span className="font-semibold text-bone-2">{str.label}</span>
               </p>
             </div>
           )}
@@ -226,16 +219,12 @@ export default function SignupPage() {
         </button>
       </form>
 
-      <p className="text-center text-sm text-white/50">
+      <p className="text-center text-sm text-bone-3">
         Already have an account?{' '}
-        <Link href="/auth/login" className="font-semibold text-blue-300 hover:underline">
+        <Link href="/auth/login" className="font-semibold text-ember hover:underline">
           Sign in
         </Link>
       </p>
-
-      <div className="flex items-center justify-center gap-2 text-[0.65rem] uppercase tracking-[0.25em] text-white/30">
-        <Sparkles className="h-3 w-3 text-blue-300" /> Cinematic experience
-      </div>
     </AuthShell>
   );
 }

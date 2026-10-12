@@ -8,51 +8,39 @@ import {
 } from '@/lib/beta/beta-access';
 
 describe('beta access — registry', () => {
-  it('registers Curriculum (Infinite Tower) as Admin-only Beta — /tower is now beta', () => {
-    const curriculum = BETA_FEATURES.find((f) => f.key === 'curriculum');
-    expect(curriculum).toBeDefined();
-    expect(curriculum?.paths).toContain('/tower');
-    expect(curriculum?.apiPrefixes).toContain('/api/tower');
-    expect(isBetaPath('/tower')).toBe(true);
-    expect(isBetaPath('/tower/mathematics')).toBe(true);
-    expect(isBetaApiPath('/api/tower/join')).toBe(true);
-    expect(isBetaApiPath('/api/tower/exercise')).toBe(true);
-    expect(isBetaApiPath('/api/tower/submit')).toBe(true);
+  it('registers Work Mode as Admin-only Beta', () => {
+    const work = BETA_FEATURES.find((f) => f.key === 'work');
+    expect(work).toBeDefined();
+    expect(work?.apiPrefixes).toContain('/api/work');
   });
 
   it('beta role policy stays teachers + admins (+ super_admin) — never students', () => {
     expect(BETA_ACCESS_ROLES).toEqual(['teacher', 'admin', 'super_admin']);
   });
 
-  it('Curriculum beta is Admin-only (teachers blocked, students blocked)', async () => {
-    const { canAccessBetaForPath, CURRICULUM_BETA_ROLES } = await import('@/lib/beta/beta-access');
-    expect(CURRICULUM_BETA_ROLES).toEqual(['admin', 'super_admin']);
-    expect(canAccessBetaForPath('/tower', ['admin'])).toBe(true);
-    expect(canAccessBetaForPath('/tower', ['super_admin'])).toBe(true);
-    expect(canAccessBetaForPath('/tower', ['teacher'])).toBe(false);
-    expect(canAccessBetaForPath('/tower', ['student'])).toBe(false);
-    expect(canAccessBetaForPath('/tower', [])).toBe(false);
-    expect(canAccessBetaForPath('/api/tower/join', ['teacher'])).toBe(false);
-    expect(canAccessBetaForPath('/api/tower/join', ['admin'])).toBe(true);
+  it('Work Mode beta is Admin-only (teachers blocked, students blocked)', async () => {
+    const { canAccessBetaForPath, WORK_BETA_ROLES } = await import('@/lib/beta/beta-access');
+    expect(WORK_BETA_ROLES).toEqual(['admin', 'super_admin']);
+    expect(canAccessBetaForPath('/api/work/projects', ['admin'])).toBe(true);
+    expect(canAccessBetaForPath('/api/work/projects', ['super_admin'])).toBe(true);
+    expect(canAccessBetaForPath('/api/work/projects', ['teacher'])).toBe(false);
+    expect(canAccessBetaForPath('/api/work/projects', ['student'])).toBe(false);
+    expect(canAccessBetaForPath('/api/work/projects', [])).toBe(false);
   });
 });
 
 describe('beta access — path detection', () => {
-  it('does not flag core paths (tower is now beta, so excluded)', () => {
-    for (const p of ['/dashboard', '/lessons', '/']) {
+  it('does not flag core paths', () => {
+    for (const p of ['/dashboard', '/lessons', '/', '/tower', '/tower/mathematics']) {
       expect(isBetaPath(p), p).toBe(false);
-    }
-    // Curriculum paths are beta — must be flagged
-    for (const p of ['/tower', '/tower/mathematics']) {
-      expect(isBetaPath(p), p).toBe(true);
     }
   });
 
-  it('does not flag core API paths (tower APIs are beta)', () => {
-    for (const p of ['/api/lessons', '/api/r1/me', '/api/towerx']) {
+  it('does not flag removed tower API paths, still flags work APIs', () => {
+    for (const p of ['/api/lessons', '/api/r1/me', '/api/towerx', '/api/tower/join', '/api/tower/exercise', '/api/tower/submit']) {
       expect(isBetaApiPath(p), p).toBe(false);
     }
-    for (const p of ['/api/tower/join', '/api/tower/exercise', '/api/tower/submit']) {
+    for (const p of ['/api/work/projects', '/api/faat/connect']) {
       expect(isBetaApiPath(p), p).toBe(true);
     }
   });

@@ -10,7 +10,7 @@ function exists(rel: string): boolean {
   return existsSync(path.join(ROOT, rel));
 }
 
-describe('Work Mode — OpenCode as engine, Assistant as UI', () => {
+describe('Work Assistance — native direct-Zen agent, Assistant as UI', () => {
   it('no separate Studio product remains', () => {
     expect(exists('r1-studio')).toBe(false);
     expect(exists('src-gen')).toBe(false);
@@ -36,47 +36,41 @@ describe('Work Mode — OpenCode as engine, Assistant as UI', () => {
     expect(preview).not.toMatch(/terminal|xterm/i);
   });
 
-  it('OpenCode engine routes are preserved', () => {
-    const agent = read('src/app/api/faat/agent/route.ts');
-    expect(agent).toContain('@opencode-ai/sdk');
-    expect(agent).toContain('createOpencode');
-    expect(agent).toContain('createSession');
-    expect(agent).toContain('listSessions');
-    expect(agent).toContain("action === 'abort'");
-    expect(agent).toContain('session.abort');
-    expect(agent).toContain('diff');
-    expect(agent).toContain('sanitizeWorkspace');
-    expect(agent).not.toMatch(/git commit|git push|force-push/i);
+  it('ONE authoritative Work agent: direct-Zen route only, legacy local agent removed', () => {
+    const agent = read('src/app/api/work/projects/[id]/agent/route.ts');
+    expect(agent).toContain('runZenTurn');
+    expect(agent).toContain('loadUserZenKey');
+    expect(agent).not.toContain('getWorkClient');
+    expect(agent).not.toContain('@opencode-ai/sdk');
+    expect(agent).not.toContain('127.0.0.1');
+    // Legacy local-workspace agent endpoint is gone (410, no SDK/workspace).
+    const legacy = read('src/app/api/faat/agent/route.ts');
+    expect(legacy).toContain('410');
+    expect(legacy).not.toContain('@opencode-ai/sdk');
+    expect(legacy).not.toContain('createOpencode');
+    expect(legacy).not.toContain('sanitizeWorkspace');
+    expect(legacy).not.toContain('process.cwd()');
+    expect(exists('src/lib/work/opencode.ts')).toBe(false);
     expect(exists('src/app/api/faat/connect/route.ts')).toBe(true);
-    expect(exists('src/app/api/faat/models/route.ts')).toBe(true);
     expect(exists('src/lib/faat/key-store.ts')).toBe(true);
+    expect(exists('src/lib/work/zen-client.ts')).toBe(true);
   });
 
-  it('OpenCode SDK dependency is preserved', () => {
-    const pkg = JSON.parse(read('package.json')) as { dependencies?: Record<string, string> };
-    expect(pkg.dependencies?.['@opencode-ai/sdk']).toBeTruthy();
-  });
-
-  it('Work agent disables native OpenCode tools and uses R1 tools only', () => {
-    const driver = read('src/lib/work/opencode.ts');
-    expect(driver).toContain('nativeToolsDisabled');
-    expect(driver).toMatch(/bash.*false/i);
-    expect(driver).toContain('tools,');
+  it('Work agent uses scoped R1 tools only (no shell, no host access)', () => {
     const agent = read('src/app/api/work/projects/[id]/agent/route.ts');
     expect(agent).toContain('R1ToolCall');
     expect(agent).toContain('executeTool');
     expect(agent).not.toMatch(/exec\(|spawn\(|child_process/i);
+    expect(agent).not.toContain('process.cwd()');
+    const client = read('src/lib/work/zen-client.ts');
+    expect(client).toContain('https://opencode.ai/zen/v1');
+    expect(client).not.toContain('127.0.0.1');
+    expect(client).not.toContain('@opencode-ai/sdk');
+    expect(client).not.toContain('GEMINI');
+    expect(client).not.toContain('openrouter');
   });
 
-  it('FAAT backend reuses OpenCode SDK (not TUI)', () => {
-    const agent = read('src/app/api/faat/agent/route.ts');
-    expect(agent).toContain('@opencode-ai/sdk');
-    expect(agent).toContain('createOpencode');
-    expect(agent).not.toMatch(/opencode.*TUI|terminal UI|ncurses/i);
-    expect(agent).not.toMatch(/exec.*opencode$/m);
-  });
-
-  it('FAAT key flow is secure (per-user, not in URLs/logs)', () => {
+  it('FAAT key flow is secure (per-user, real Zen verification, not in URLs/logs)', () => {
     const ks = read('src/lib/faat/key-store.ts');
     expect(ks).toContain('has_my_faat_key');
     expect(ks).toContain('save_my_faat_key');
@@ -85,12 +79,13 @@ describe('Work Mode — OpenCode as engine, Assistant as UI', () => {
     expect(ks).not.toMatch(/console\.log.*apiKey/i);
     const connect = read('src/app/api/faat/connect/route.ts');
     expect(connect).toContain('saveMyFaatKey');
+    expect(connect).toContain('verifyZenKey');
     expect(connect).not.toMatch(/\?apiKey=|query.*apiKey/i);
     const mig = read('supabase/migrations/20260823000001_faat_keys.sql');
     expect(mig).toContain('auth.uid()');
   });
 
-  it('Work model catalog is the controlled 4-model Zen Free set (never user config)', () => {
+  it('Work model catalog is the controlled 4-model Zen set (never user config)', () => {
     const catalog = read('src/lib/work/catalog.ts');
     expect(catalog).toContain('WORK_MODEL_CATALOG');
     expect(catalog).toContain('Muse Spark 1.2');
@@ -130,29 +125,30 @@ describe('FAAT security', () => {
       'src/app/api/faat/connect/route.ts',
       'src/app/api/faat/models/route.ts',
       'src/app/api/faat/agent/route.ts',
-      'src/lib/faat/key-store.ts'
+      'src/lib/faat/key-store.ts',
+      'src/lib/work/zen-client.ts',
     ].map(read).join('\n');
     expect(files).not.toMatch(/console\.log.*apiKey/i);
     expect(files).not.toMatch(/\?apiKey=/);
     expect(files).not.toMatch(/localStorage.*faat/i);
+    expect(files).not.toMatch(/localStorage.*zen.*key/i);
   });
 
-  it('workspace traversal blocked', () => {
-    const agent = read('src/app/api/faat/agent/route.ts');
-    expect(agent).toContain('sanitizeWorkspace');
-    expect(agent).toContain("..");
-    expect(agent).toContain('process.cwd()');
+  it('direct-Zen client has no host workspace and no local daemon', () => {
+    const client = read('src/lib/work/zen-client.ts');
+    expect(client).not.toContain('process.cwd()');
+    expect(client).not.toContain('sanitizeWorkspace');
+    expect(client).not.toContain('127.0.0.1');
+    expect(client).not.toContain('localhost');
+    expect(client).toContain('Authorization');
+    expect(client).toContain('Bearer');
   });
 
-  it('session isolation per-user', () => {
-    const agent = read('src/app/api/faat/agent/route.ts');
-    expect(agent).toContain('getUserSessions');
-    expect(agent).toContain('auth.user.id');
-  });
-
-  it('no Pro bypass (FAAT requires auth)', () => {
-    const agent = read('src/app/api/faat/agent/route.ts');
+  it('Work agent requires auth + server-side Zen key (fail-closed)', () => {
+    const agent = read('src/app/api/work/projects/[id]/agent/route.ts');
     expect(agent).toContain('requireAuth');
-    expect(agent).toContain('hasMyFaatKey');
+    expect(agent).toContain('requireZen');
+    expect(agent).toContain('loadUserZenKey');
+    expect(agent).toContain('zen_key_required');
   });
 });

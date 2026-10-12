@@ -9,11 +9,15 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { Menu, MenuDivider, MenuItem, MenuLabel } from '@/components/ui/menu';
+import { LanguageMenu } from './LanguageMenu';
+import { useI18n } from '@/lib/i18n/provider';
 
 export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed: boolean; onToggleSidebar: () => void }) {
   const { user, isAuthenticated, signOut, allAccounts, switchAccount } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const { t } = useI18n();
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -48,26 +52,33 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
           size="icon"
           onClick={onToggleSidebar}
           className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
-          title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          aria-label={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          title={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
+          aria-label={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           aria-expanded={!sidebarCollapsed}
         >
           {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </Button>
         <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
         <span className="hidden lg:inline text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Academic year 2025–2026
+          {t('header.academicYear')}
         </span>
       </div>
 
       {/* Right Controls */}
       <div className="flex items-center gap-3">
+        {/* Language lives in the nav bar, not the sidebar: the sidebar is a
+            68px icon rail when collapsed, where the control had nowhere to go,
+            and the nav bar is visible in every sidebar state. Icon-only, beside
+            the theme toggle. */}
+        <LanguageMenu compact />
+
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
           className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          title={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
+          aria-label={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
         >
           {theme === 'dark' ? (
             <Sun className="h-4 w-4 text-slate-400" />
@@ -85,86 +96,103 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
             </div>
 
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-
-            {/* User Profile Menu */}
-            <div className="relative">
-              <Button 
-                variant="ghost" 
-                className="flex items-center gap-2 pl-1.5 pr-2.5 h-8 dark:text-slate-200 dark:hover:bg-slate-800"
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-              >
-                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-7 w-7 rounded border border-slate-200 dark:border-slate-700" />
-                <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{user.displayName.split(' ')[0]}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              </Button>
-
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-elevated z-50 space-y-1">
-                  <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{user.displayName}</p>
+            {/* Account menu - shared Menu primitive: portalled, Escape,
+                outside-click and roving focus all come from the primitive. */}
+            <Menu
+              label={t('account.menu')}
+              open={userMenuOpen}
+              onOpenChange={setUserMenuOpen}
+              align="end"
+              width="w-64"
+              // The trigger carries an avatar, a first name and a chevron, so it
+              // sizes itself instead of inheriting the icon-only square.
+              triggerClassName="h-9 px-1.5"
+              trigger={
+                <span className="flex items-center gap-2">
+                  <UserAvatar
+                    src={user.avatarUrl}
+                    name={user.displayName}
+                    size="sm"
+                    className="h-7 w-7 rounded border border-slate-200 dark:border-slate-700"
+                  />
+                  <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {user.displayName.split(' ')[0]}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                </span>
+              }
+            >
+              {(closeMenu) => (
+                <>
+                  <div className="px-2 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {user.displayName}
+                    </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
                   </div>
 
-                  <Link 
-                    href="/profile" 
-                    onClick={() => setUserMenuOpen(false)} 
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <User className="h-4 w-4 text-slate-400 dark:text-slate-500" /> My Profile
-                  </Link>
+                  <MenuItem
+                    label={t('nav.profile')}
+                    icon={<User className="h-4 w-4" />}
+                    onSelect={() => {
+                      closeMenu();
+                      router.push('/profile');
+                    }}
+                  />
+                  <MenuItem
+                    label={t('nav.settings')}
+                    icon={<SettingsIcon className="h-4 w-4" />}
+                    onSelect={() => {
+                      closeMenu();
+                      router.push('/settings');
+                    }}
+                  />
 
-                  <Link 
-                    href="/settings" 
-                    onClick={() => setUserMenuOpen(false)} 
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <SettingsIcon className="h-4 w-4 text-slate-400 dark:text-slate-500" /> Account Settings
-                  </Link>
+                  <MenuDivider />
+                  <LanguageMenu />
+                  <MenuDivider />
 
-                  {/* Account Switcher Section */}
                   {otherAccounts.length > 0 && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 mt-1">
-                      <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Switch Account</p>
+                    <>
+                      <MenuLabel>{t('account.switchAccount')}</MenuLabel>
                       {otherAccounts.map((acc) => (
-                        <button
+                        <MenuItem
                           key={acc.email}
-                          onClick={() => handleSwitchAccount(acc.email)}
-                          className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-left"
-                        >
-                          <div className="h-6 w-6 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold flex items-center justify-center">
-                            {getInitials(acc.displayName)}
-                          </div>
-                          <div className="truncate flex-1">
-                            <p className="font-semibold truncate leading-none">{acc.displayName}</p>
-                            <p className="text-[10px] text-slate-400 truncate">{acc.email}</p>
-                          </div>
-                        </button>
+                          label={acc.displayName}
+                          hint={acc.email}
+                          onSelect={() => {
+                            closeMenu();
+                            handleSwitchAccount(acc.email);
+                          }}
+                        />
                       ))}
-                    </div>
+                      <MenuDivider />
+                    </>
                   )}
 
-                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800 mt-1">
-                    <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                    >
-                      <LogOut className="h-4 w-4 text-red-500 dark:text-red-400" /> Log Out
-                    </button>
-                  </div>
-                </div>
+                  <MenuItem
+                    label={t('account.signOut')}
+                    icon={<LogOut className="h-4 w-4" />}
+                    danger
+                    onSelect={() => {
+                      closeMenu();
+                      void handleLogout();
+                    }}
+                  />
+                </>
               )}
-            </div>
+            </Menu>
           </>
         ) : (
           <div className="flex items-center gap-3">
             <Link href="/auth/login">
               <Button variant="ghost" className="font-semibold text-xs gap-1.5 dark:text-slate-300">
-                <LogIn className="h-4 w-4" /> Sign In
+                <LogIn className="h-4 w-4" /> {t('header.signIn')}
               </Button>
             </Link>
             <Link href="/auth/signup">
               <Button className="font-semibold text-xs shadow-sm">
-                Create Account
+                {t('header.createAccount')}
               </Button>
             </Link>
           </div>

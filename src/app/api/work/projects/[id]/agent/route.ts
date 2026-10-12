@@ -7,9 +7,10 @@ import { newRequestId, resolveProject, workLog } from '@/lib/work/authz';
 import { projectStorage, serverFileClient } from '@/lib/work/storage';
 import { buildTree, executeTool } from '@/lib/work/tools';
 import { WORK_SYSTEM_PROMPT, extractToolCalls, type R1ToolCall } from '@/lib/work/protocol';
-import { ensureWorkSession, getWorkClient, runWorkTurn } from '@/lib/work/opencode';
 import { requireZen } from '@/lib/work/zen';
 import { resolveAllowedModel } from '@/lib/work/catalog';
+import { ZenAuthError, loadUserZenKey, runZenTurn } from '@/lib/work/zen-client';
+import { canAccessWorkBeta, WORK_BETA_FORBIDDEN } from '@/lib/beta/beta-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,10 +25,15 @@ const MAX_CONTEXT_BYTES = 40000;
  * POST /api/work/projects/[id]/agent
  * Body: { message: string, sessionId?: string, model?: string (catalog id) }
  *
- * OpenCode is the reasoning engine (user's Zen key, FREE catalog model).
- * Native OpenCode tools are disabled on every call; the model may only
- * propose R1 tool calls, which R1 executes with project-scoped
- * authorization. Gemini is never consulted.
+ * NATIVE R1 Work agent — direct OpenCode Zen, no local provider:
+ *   UI → this route → authenticated user → user's Zen key (server-side) →
+ *   https://opencode.ai/zen/* → approved Zen model → R1 tool calls →
+ *   project-scoped filesystem → updated files/preview → UI.
+ *
+ * There is deliberately NO local OpenCode daemon/CLI/SDK, NO local provider
+ * configuration, NO Gemini, NO OpenRouter, and NO fallback provider anywhere
+ * in this path. A missing/invalid/revoked Zen key fails closed with
+ * `zen_key_required` and zero model requests are sent.
  */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const requestId = newRequestId();
@@ -35,10 +41,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const limited = await rateLimit({ request: req, namespace: 'work-agent', limit: 20, windowMs: 60_000, userId: auth.user.id });
   if (limited.response) return limited.response;
 
-  // Zen key is MANDATORY (server-side, never client flags).
+  // Zen key is MANDATORY (server-side presence gate, never client flags).
   // Gemini never unlocks Work Mode.
   const zen = await requireZen();
   if (zen) return zen;
@@ -64,17 +74,18 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'File storage is temporarily unavailable.', code: 'storage_unavailable' }, { status: 503 });
   }
 
-  const client = await getWorkClient();
-  if (!client) {
-    workLog(requestId, 'agent.engine.unavailable', { project: project.id });
+  // KEYLESS GUARANTEE: the user's own Zen key is loaded server-side BEFORE
+  // any model/provider/tool work. Empty key → 401, zero outbound requests.
+  const zenKey = await loadUserZenKey();
+  if (!zenKey) {
     return NextResponse.json(
-      { error: 'The agent engine is unavailable. Please try again shortly.', code: 'engine_unavailable' },
-      { status: 503 }
+      { error: 'Work Mode requires your OpenCode API key. Connect it to continue.', code: 'zen_key_required' },
+      { status: 401 }
     );
   }
 
-  // The requested model must be one of R1's approved Zen Free catalog
-  // entries. Anything else is rejected — never passed to OpenCode.
+  // The requested model must be one of R1's approved Zen catalog entries.
+  // Anything else is rejected — never sent to Zen.
   // Accepts the catalog id ("big-pickle") or a {providerID,modelID} pair.
   const rawModel = body.model as string | { providerID?: string; modelID?: string } | undefined;
   const requestedId =
@@ -88,9 +99,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     workLog(requestId, 'agent.model.rejected', { project: project.id });
     return NextResponse.json({ error: allowed.error, code: allowed.code }, { status: 400 });
   }
-  const model = { providerID: allowed.model.providerID, modelID: allowed.model.modelID };
+  const model = allowed.model;
 
-  // Resolve or create the OpenCode session, bound to this project+user.
+  // Session binding: Work-owned UUID sessions in work_agent_sessions
+  // (continuity key only — reasoning is stateless Zen HTTPS per request).
   let sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
   if (sessionId) {
     const { data } = await supabase
@@ -103,20 +115,17 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!data) sessionId = '';
   }
   if (!sessionId) {
-    const created = await ensureWorkSession(client, `Work: ${project.name}`.slice(0, 120));
-    if (!created) {
-      return NextResponse.json(
-        { error: 'Could not start an agent session. Please try again.', code: 'engine_unavailable' },
-        { status: 503 }
-      );
+    try {
+      sessionId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    } catch {
+      sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     }
-    sessionId = created;
     await supabase.from('work_agent_sessions').insert({
       project_id: project.id,
       owner_id: auth.user.id,
       opencode_session_id: sessionId,
-      model_provider: model?.providerID ?? null,
-      model_id: model?.modelID ?? null,
+      model_provider: model.providerID ?? null,
+      model_id: model.modelID ?? null,
     });
   }
 
@@ -161,7 +170,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     let turnText: string;
     try {
-      const res = await runWorkTurn({ client, sessionId, system: WORK_SYSTEM_PROMPT, message: current, model });
+      // DIRECT Zen call with the user's own key. No daemon, no SDK, no
+      // local config, no other provider — see lib/work/zen-client.ts.
+      const res = await runZenTurn({ apiKey: zenKey, model, system: WORK_SYSTEM_PROMPT, user: current });
       turnText = res.text;
       usage.input += res.usage.input;
       usage.output += res.usage.output;
@@ -170,6 +181,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       if (res.usage.model) usedModel = res.usage.model;
     } catch (e) {
       workLog(requestId, 'agent.turn.failed', { project: project.id, turn });
+      if (e instanceof ZenAuthError) {
+        return NextResponse.json(
+          {
+            error: 'Your OpenCode key is no longer valid. Reconnect it to keep using Work.',
+            code: 'zen_key_required',
+          },
+          { status: 401 }
+        );
+      }
       const text = e instanceof Error ? `${e.message} ${(e as { cause?: unknown }).cause ?? ''}` : String(e ?? '');
       // Expired/revoked/quota-exhausted Zen credentials re-lock Work.
       if (/401|unauthorized|forbidden|invalid[^a-z]*key|expired|quota|402|payment/i.test(text)) {
@@ -195,9 +215,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     for (const call of batch) {
       const outcome = await executeTool(supabase, storage, project, call as R1ToolCall);
       if (call.name === 'request_preview' && outcome.ok) previewRequested = true;
-      const summary = outcome.ok ? 'OK' : `FAILED: ${outcome.error ?? 'error'}`;
       executed.push({ name: call.name, ok: outcome.ok, summary: summarizeCall(call, outcome.ok, outcome.result) });
-      results.push(`Tool ${call.name} ${summary}${outcome.ok && outcome.result ? ` ${JSON.stringify(outcome.result).slice(0, 2000)}` : ''}`);
+      results.push(`Tool ${call.name} ${outcome.ok ? 'OK' : `FAILED: ${outcome.error ?? 'error'}`}${outcome.ok && outcome.result ? ` ${JSON.stringify(outcome.result).slice(0, 2000)}` : ''}`);
       workLog(requestId, 'agent.tool', { project: project.id, tool: call.name, ok: outcome.ok });
     }
     if (batch.length < calls.length) {
@@ -222,7 +241,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     sessionId,
     tree,
     usage,
-    model: usedModel ?? (model ? `${model.providerID}/${model.modelID}` : undefined),
+    model: usedModel ?? `opencode/${model.modelID}`,
   });
 }
 
@@ -256,9 +275,13 @@ function summarizeCall(call: R1ToolCall, ok: boolean, result?: Record<string, un
 }
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  // Session history for a project (OpenCode session ids bound to this project).
+  // Session history for a project (Work-owned session ids bound to this project).
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const resolved = await resolveProject(params.id, auth.user.id, 'read');
   if (!resolved.ok) return NextResponse.json({ error: resolved.error, code: resolved.code }, { status: resolved.status });
   void req;

@@ -5,6 +5,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { newRequestId, resolveProject, workLog } from '@/lib/work/authz';
 import { requireZen } from '@/lib/work/zen';
+import { canAccessWorkBeta, WORK_BETA_FORBIDDEN } from '@/lib/beta/beta-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,10 @@ interface Params {
 export async function GET(_req: NextRequest, { params }: Params) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const zen = await requireZen();
   if (zen) return zen;
   const resolved = await resolveProject(params.id, auth.user.id, 'read');
@@ -31,6 +36,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const zen = await requireZen();
   if (zen) return zen;
   const limited = await rateLimit({ request: req, namespace: 'work-projects', limit: 60, windowMs: 60_000, userId: auth.user.id });
@@ -83,6 +92,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const zen = await requireZen();
   if (zen) return zen;
   const limited = await rateLimit({ request: req, namespace: 'work-projects', limit: 30, windowMs: 60_000, userId: auth.user.id });
@@ -94,6 +107,26 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'Only the project owner can delete it.', code: 'forbidden' }, { status: 403 });
   }
   const supabase = createServerSupabaseClient();
+  // D3: remove bucket objects BEFORE the DB delete (FK cascade drops rows).
+  // Strict: storage failure aborts with 503 and keeps the project — never a
+  // false success with orphaned objects. Missing objects tolerated (no-op).
+  try {
+    const { deleteProjectObjects } = await import('@/lib/work/storage');
+    const { data: rows } = await supabase
+      .from('work_files')
+      .select('storage_key')
+      .eq('project_id', resolved.value.project.id);
+    await deleteProjectObjects(
+      resolved.value.project,
+      ((rows ?? []) as { storage_key?: string | null }[]).map((r) => r.storage_key)
+    );
+  } catch {
+    workLog(requestId, 'project.delete.storage_failed', { project: resolved.value.project.id });
+    return NextResponse.json(
+      { error: 'Project storage cleanup failed. Nothing was deleted — please retry.', code: 'storage_cleanup_failed' },
+      { status: 503 }
+    );
+  }
   const { error } = await supabase.from('work_projects').delete().eq('id', resolved.value.project.id);
   if (error) {
     workLog(requestId, 'project.delete.failed', { project: resolved.value.project.id });

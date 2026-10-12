@@ -1,0 +1,1831 @@
+/**
+ * R1 Circuit Lab — native stylesheet.
+ * Written for R1 University (flat surfaces, hairlines, tabular numerals).
+ * Instrument-domain rules (schematic SVG, scope, inspector fields) carry the
+ * verified bench values; all application chrome is R1-native.
+ */
+
+.rlab-circuit {
+  --rlab-paper: #f7f8f4;
+  --rlab-ink: #263b34;
+  --rlab-canvas-bg: #fbfcfa;
+}
+
+.rlab-masthead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rlab-projectline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.rlab-title-input {
+  max-width: 22rem;
+  height: 2.25rem;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+
+.rlab-live {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Workspace: full grid on desktop, stacked tabs below lg. */
+.rlab-workspace {
+  display: none;
+  margin-top: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .rlab-workspace {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr) 308px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+.rlab-mobile { margin-top: 1.25rem; }
+@media (min-width: 1024px) {
+  .rlab-mobile { display: none; }
+}
+.rlab-mobile-panel { margin-top: 1rem; }
+
+/* Palette */
+.rlab-palette { display: flex; flex-direction: column; gap: 0.75rem; }
+.rlab-search { position: relative; display: flex; align-items: center; }
+.rlab-search > svg {
+  position: absolute; left: 0.6rem;
+  color: hsl(var(--muted-foreground)); pointer-events: none;
+}
+.rlab-search .rlab-search-input, .rlab-search input { padding-left: 2rem; padding-right: 2rem; }
+.rlab-search kbd {
+  position: absolute; right: 0.6rem;
+  font-family: monospace; font-size: 10px;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: 4px; padding: 0 4px;
+}
+.rlab-caption {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.14em; color: hsl(var(--muted-foreground));
+  margin: 0.5rem 0 0;
+}
+.rlab-parts, .rlab-probes { display: flex; flex-direction: column; gap: 2px; }
+.rlab-part {
+  display: flex; align-items: center; gap: 0.65rem;
+  width: 100%; text-align: left;
+  padding: 0.45rem 0.55rem; border-radius: var(--radius);
+  border: 1px solid transparent; background: transparent;
+  cursor: pointer; color: hsl(var(--foreground));
+}
+.rlab-part:hover { background: hsl(var(--muted)); }
+.rlab-part-active {
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border));
+}
+.rlab-part-symbol {
+  width: 40px; height: 30px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border: 1px solid hsl(var(--border)); border-radius: 6px;
+  background: hsl(var(--card)); color: hsl(var(--foreground));
+}
+.rlab-part-symbol > svg { width: 36px; height: 26px; }
+.rlab-part-text { display: flex; flex-direction: column; min-width: 0; }
+.rlab-part-name { font-size: 13px; font-weight: 600; }
+.rlab-part-detail { font-size: 11px; color: hsl(var(--muted-foreground)); }
+.rlab-part kbd {
+  margin-left: auto; font-family: monospace; font-size: 10px;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: 4px; padding: 0 4px;
+}
+
+/* Schematic */
+.rlab-schematic { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.rlab-canvasbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+}
+.rlab-tools { display: flex; align-items: center; gap: 2px; }
+.rlab-vrule { width: 1px; height: 1.25rem; background: hsl(var(--border)); margin: 0 0.35rem; }
+.rlab-runbar { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.rlab-notice-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+.rlab-progress { max-width: 32rem; }
+.rlab-canvas-frame {
+  position: relative;
+  height: 62dvh; min-height: 420px;
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  background: var(--rlab-canvas-bg);
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .rlab-canvas-frame { height: 640px; }
+}
+.rlab-canvas-frame .schematic-region,
+.rlab-canvas-frame > div { position: absolute; inset: 0; }
+
+/* Inspector (native section; inner field rules below in domain block) */
+.rlab-inspector { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.rlab-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.rlab-field-label { font-size: 12px; font-weight: 500; }
+.rlab-field-control { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-field-unit { font-size: 12px; color: hsl(var(--muted-foreground)); font-family: monospace; }
+
+/* Examples dialog */
+.rlab-examples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rlab-examples > li + li { border-top: 1px solid hsl(var(--border)); }
+.rlab-example {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%;
+  padding: 0.9rem 0.25rem; text-align: left; background: none; border: 0; cursor: pointer;
+}
+.rlab-example:hover .rlab-example-title { text-decoration: underline; text-underline-offset: 4px; }
+.rlab-example-symbol {
+  width: 52px; height: 36px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border: 1px solid hsl(var(--border)); border-radius: 6px;
+  background: hsl(var(--card));
+}
+.rlab-example-symbol > svg { width: 46px; height: 30px; }
+.rlab-example-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rlab-example-title { font-size: 14px; font-weight: 600; }
+.rlab-example-desc { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.rlab-example-open {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); flex-shrink: 0;
+}
+
+/* Netlist + guide dialogs */
+.rlab-netlist {
+  font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.6;
+  background: hsl(var(--muted)); border: 1px solid hsl(var(--border));
+  border-radius: var(--radius); padding: 0.9rem; overflow: auto; max-height: 50dvh;
+  margin: 0;
+}
+.rlab-dialog-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.rlab-guide { font-size: 13.5px; }
+.rlab-guide pre {
+  font-size: 11.5px; background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  padding: 0.75rem; overflow: auto;
+}
+
+/* ── Dark: bench after hours. Scope screen stays dark in both themes. ── */
+.dark .rlab-circuit {
+  --rlab-paper: #101715;
+  --rlab-ink: #d9e2dc;
+  --rlab-canvas-bg: #0e1412;
+}
+.dark .rlab-circuit .wire-line { stroke: #9db8a8; }
+.dark .rlab-circuit .wire.highlighted .wire-line { stroke: #d8a86e; }
+.dark .rlab-circuit .wire.selected .wire-line { stroke: #e8936b; }
+.dark .rlab-circuit .pin-dot { fill: #0e1412; stroke: #c9a06a; }
+.dark .rlab-circuit .pin.connected .pin-dot { stroke: #8fb59c; fill: #8fb59c; }
+.dark .rlab-circuit .pin:hover .pin-dot,
+.dark .rlab-circuit .pin.wiring .pin-dot { stroke: #e8936b; fill: #e8936b; }
+.dark .rlab-circuit .junction-dot { fill: #8fb59c; stroke: #0e1412; }
+.dark .rlab-circuit .junction.selected .junction-dot { fill: #e8936b; }
+.dark .rlab-circuit .net-label { fill: #93a898; }
+.dark .rlab-circuit .net-label > rect { fill: #16211d; stroke: #2c3a35; }
+.dark .rlab-circuit .net-label:hover > rect { stroke: #4a6157; }
+.dark .rlab-circuit .component-value { fill: #93a898; }
+.dark .rlab-circuit .component-label { fill: #c4d2c8; }
+.dark .rlab-circuit .component-id { fill: #7d9087; }
+/* Dark Mode symbol contrast: light-neutral strokes on the dark canvas.
+   The hit rect stays a transparent interaction area in every state —
+   hover/selection show as a dashed outline only, never a solid box — so
+   every Symbol.tsx path/circle floats directly on the dark canvas. */
+.dark .rlab-circuit .schematic { color: #E5E7EB; }
+.dark .rlab-circuit .component { color: #E5E7EB; }
+.dark .rlab-circuit .component-hit { fill: transparent; stroke: transparent; }
+.dark .rlab-circuit .component:hover .component-hit { stroke: #4a6157; fill: transparent; }
+.dark .rlab-circuit .component.selected .component-hit { stroke: #8fb59c; fill: transparent; }
+.dark .rlab-circuit .bend-handle { fill: #1e2b26; stroke: #e8936b; }
+.dark .rlab-circuit .crossing-halo { fill: #0e1412; }
+.dark .rlab-circuit .crossing-hop { stroke: #9db8a8; }
+.dark .rlab-circuit .empty-canvas { color: #5f7269; }
+.dark .rlab-circuit .empty-canvas h2 { color: #93a898; }
+.dark .rlab-circuit .canvas-hint { color: #7d9087; background: #101715e8; }
+.dark .rlab-circuit .canvas-chip { color: #7d9087; border-color: #2c3a35; background: #101715b8; }
+.dark .rlab-circuit .eyebrow { color: #5f7269; }
+.dark .rlab-circuit .part-symbol { background: hsl(var(--muted)); border-color: hsl(var(--border)); color: hsl(var(--foreground)); }
+.dark .rlab-circuit .part-summary h2 { color: hsl(var(--foreground)); }
+.dark .rlab-circuit .part-summary > div > span { color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .small-badge { border-color: hsl(var(--border)); color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .field-note { color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .part-actions { border-color: hsl(var(--border)); }
+.dark .rlab-circuit .connection-row:hover { background: hsl(var(--muted)); }
+.dark .rlab-circuit .pin-number { border-color: hsl(var(--border)); color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .readings-table th { color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .readings-table td { border-color: hsl(var(--border)); }
+.dark .rlab-circuit .section-caption { color: hsl(var(--muted-foreground)); }
+.dark .rlab-circuit .canvas-zoom { background: #16211d; border-color: #2c3a35; }
+.dark .rlab-circuit .canvas-zoom > button { color: #8fb59c; }
+.dark .rlab-circuit .canvas-zoom > button:hover { background: #1e2b26; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rlab-circuit *, .rlab-circuit *::before, .rlab-circuit *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── Verified instrument-domain rules (values from the bench) ── */
+.rlab-circuit .status-dot{
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: #78996a;
+  border-radius: 50%;
+}
+
+.rlab-circuit .status-dot.error{
+  background: #be593e;
+}
+
+.rlab-circuit .status-dot.stale{
+  background: #c88a40;
+}
+
+.rlab-circuit .library-symbol .symbol-small{
+  display: none;
+}
+
+.rlab-circuit .schematic-region{
+  flex: 1;
+  min-height: 285px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.rlab-circuit .schematic{
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+}
+
+.rlab-circuit .canvas-heading{
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 20px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.rlab-circuit .eyebrow{
+  font-size: 8px;
+  letter-spacing: 1.5px;
+  color: #8a9688;
+  font-weight: 500;
+}
+
+.rlab-circuit .canvas-chip{
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8px;
+  border: 1px solid #e1e6dc;
+  padding: 5px 8px;
+  border-radius: 4px;
+  color: #8b9785;
+  background: #f8faf3b8;
+}
+
+.rlab-circuit .canvas-chip .status-dot{
+  width: 4px;
+  height: 4px;
+}
+
+.rlab-circuit .canvas-bottom{
+  position: absolute;
+  bottom: 12px;
+  left: 17px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  pointer-events: none;
+}
+
+.rlab-circuit .canvas-hint{
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: #929c8d;
+  background: #f6f7f2e8;
+  padding: 5px 4px;
+  max-width: 70%;
+}
+
+.rlab-circuit .canvas-zoom{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fcfdf8;
+  border: 1px solid #dde4d5;
+  border-radius: 5px;
+  box-shadow: 0 2px 6px #233d252;
+  pointer-events: auto;
+  height: 30px;
+  padding: 0 3px;
+}
+
+.rlab-circuit .canvas-zoom > button{
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 25px;
+  color: #76876c;
+}
+
+.rlab-circuit .canvas-zoom > button:hover{
+  background: #e9efdf;
+}
+
+.rlab-circuit .canvas-zoom > span{
+  font-size: 9px;
+  font-family: monospace;
+  color: #7b8874;
+  min-width: 32px;
+  text-align: center;
+}
+
+.rlab-circuit .canvas-zoom > button:last-child{
+  border-left: 1px solid #e1e7da;
+  margin-left: 3px;
+  padding-left: 6px;
+  width: 29px;
+}
+
+.rlab-circuit .wire-line{
+  fill: none;
+  stroke: #789087;
+  stroke-width: 2;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes electronFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rlab-circuit .wire-electrons {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 3;
+  stroke-dasharray: 4 8;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: electronFlow 0.6s linear infinite;
+  opacity: 0.9;
+}
+
+.dark .rlab-circuit .wire-electrons {
+  stroke: #fbbf24;
+  opacity: 0.95;
+}
+
+.rlab-circuit .wire-hit{
+  fill: none;
+  stroke: transparent;
+  stroke-width: 13;
+  cursor: pointer;
+}
+
+.rlab-circuit .wire.highlighted .wire-line{
+  stroke: #cd9663;
+  stroke-width: 3;
+}
+
+.rlab-circuit .wire.selected .wire-line{
+  stroke: #dc7955;
+  stroke-width: 3;
+}
+
+.rlab-circuit .bend-handle{
+  stroke: #ce7755;
+  stroke-width: 1.5;
+  fill: #fff8eb;
+  cursor: move;
+}
+
+/* Unconnected-wire crossing hop: halo masks the lower wire so the hop
+   reads as a bridge. Halo tracks the canvas background per theme. */
+.rlab-circuit .crossing-halo{
+  fill: #fbfcfa;
+}
+.rlab-circuit .crossing-hop{
+  fill: none;
+  stroke: #6c827b;
+  stroke-width: 2;
+}
+
+.rlab-circuit .component-hit{
+  /* Hit/drag area only: transparent fill still receives pointer events
+     (painted `transparent` counts for hit-testing) but renders nothing,
+     so symbols float directly on the canvas with no card behind them. */
+  fill: transparent;
+  stroke: transparent;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.3;
+}
+
+/* Schematic symbols paint with `currentColor` (see Symbol.tsx), so the
+   inherited text color IS the symbol stroke color. Pin it explicitly to
+   keep the stroke dark-on-light in Light Mode; Dark Mode override below
+   flips it to a high-contrast light neutral. Covers every component type
+   (resistor, capacitor, inductor, diode, sources, switch, ground) plus the
+   wire-placement ghost, without touching geometry. */
+.rlab-circuit .schematic{
+  color: var(--rlab-ink);
+}
+.rlab-circuit .component{
+  color: var(--rlab-ink);
+}
+
+.rlab-circuit .component:hover .component-hit{
+  stroke: #bdcbb1;
+}
+
+.rlab-circuit .component.selected .component-hit{
+  stroke: #a3b883;
+  fill: transparent;
+}
+
+.rlab-circuit .component-id{
+  font-size: 12px;
+  font-family: Consolas, "Liberation Mono", monospace;
+  fill: #4b6255;
+  font-weight: 600;
+}
+
+.rlab-circuit .component-value{
+  font-size: 10px;
+  fill: #869381;
+  font-family: Consolas, "Liberation Mono", monospace;
+}
+
+.rlab-circuit .reference-arrow{
+  stroke: #9fa996;
+  stroke-width: 1;
+  fill: none;
+}
+
+.rlab-circuit .reference-arrow > text{
+  font: italic 9px Georgia;
+  fill: #9fa996;
+  stroke: none;
+}
+
+.rlab-circuit .symbol-small{
+  font-size: 8px;
+  stroke: none;
+  fill: currentColor;
+}
+
+.rlab-circuit .pin-dot{
+  fill: #f6f7f2;
+  stroke: #b68f61;
+  stroke-width: 1.5;
+}
+
+.rlab-circuit .pin.connected .pin-dot{
+  stroke: #71897a;
+  fill: #71897a;
+}
+
+.rlab-circuit .pin:hover .pin-dot, .rlab-circuit .pin.wiring .pin-dot{
+  stroke: #dd784f;
+  fill: #dd784f;
+  r: 5;
+}
+
+.rlab-circuit .junction-dot{
+  fill: #6d8875;
+  stroke: #f6f7f2;
+  stroke-width: 1;
+}
+
+.rlab-circuit .junction.selected .junction-dot{
+  fill: #dc7f58;
+}
+
+.rlab-circuit .net-label{
+  cursor: pointer;
+  font-family: Consolas, "Liberation Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  fill: #788870;
+}
+
+.rlab-circuit .net-label > rect{
+  fill: #e9eee1;
+  stroke: #d6dfcd;
+  stroke-width: 0.7;
+}
+
+.rlab-circuit .net-label:hover > rect{
+  stroke: #b3c49f;
+}
+
+.rlab-circuit .probe-overlay{
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 8px;
+}
+
+.rlab-circuit .probe-overlay > circle{
+  fill: currentColor;
+  fill-opacity: 0.13;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.rlab-circuit .probe-overlay > text{
+  fill: currentColor;
+  font-weight: 600;
+}
+
+.rlab-circuit .probe-overlay .probe-reading{
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.rlab-circuit .wire-preview{
+  stroke: #d88e58;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  fill: none;
+  pointer-events: none;
+}
+
+.rlab-circuit .tool-pan .component, .rlab-circuit .tool-pan .wire-hit{
+  cursor: grab;
+}
+
+.rlab-circuit .empty-canvas{
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #9ba58f;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.rlab-circuit .empty-canvas h2{
+  font-family: Georgia, serif;
+  font-size: 24px;
+  font-weight: 400;
+  color: #62755b;
+  margin: 20px 0 12px;
+}
+
+.rlab-circuit .empty-canvas p{
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.rlab-circuit .statusbar > .status-dot{
+  width: 4px;
+  height: 4px;
+}
+
+.rlab-circuit .canvas-heading{
+    left: 15px;
+    right: 15px;
+  }
+
+.rlab-circuit .schematic-region{
+    min-height: 260px;
+  }
+
+.rlab-circuit .schematic-region{
+    flex: 1;
+    min-height: 290px;
+  }
+
+.rlab-circuit .canvas-heading{
+    top: 14px;
+    left: 13px;
+    right: 13px;
+  }
+
+.rlab-circuit .canvas-chip{
+    font-size: 7px;
+    padding: 4px 6px;
+  }
+
+.rlab-circuit .eyebrow{
+    font-size: 7px;
+  }
+
+.rlab-circuit .canvas-hint{
+    font-size: 8px;
+    max-width: 60%;
+    gap: 5px;
+  }
+
+.rlab-circuit .canvas-bottom{
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+  }
+
+.rlab-circuit .canvas-zoom{
+    height: 27px;
+  }
+
+.rlab-circuit .canvas-zoom > button{
+    width: 21px;
+    height: 22px;
+  }
+
+.rlab-circuit .canvas-zoom > span{
+    font-size: 8px;
+    min-width: 28px;
+  }
+
+.rlab-circuit .empty-canvas h2{
+    font-size: 22px;
+  }
+
+.rlab-circuit .empty-canvas p{
+    font-size: 10px;
+  }
+
+.rlab-circuit .empty-canvas{
+    white-space: normal;
+    width: 90%;
+  }
+
+.rlab-circuit .scope-header,
+.scope-heading,
+.scope-controls,
+.scope-button-group {
+  display: flex;
+  align-items: center;
+}
+
+.rlab-circuit .scope-header {
+  min-height: 47px;
+  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.rlab-circuit .scope-heading {
+  gap: 9px;
+  min-width: 0;
+}
+
+.rlab-circuit .scope-mark {
+  display: grid;
+  place-items: center;
+  color: var(--scope-sage);
+}
+
+.rlab-circuit .scope-heading h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.35px;
+}
+
+.rlab-circuit .scope-controls {
+  gap: 9px;
+  /* Without this the flex row refuses to shrink, so Fit / CSV and the rest
+     were pushed a couple of hundred pixels past the right edge of the window
+     instead of wrapping. */
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.rlab-circuit .scope-button-group {
+  gap: 2px;
+}
+
+.rlab-circuit .scope-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  min-width: 29px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--scope-ink);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.rlab-circuit .scope-controls button:hover:not(:disabled) {
+  background: #2232320a;
+  border-color: #2232321f;
+}
+
+.rlab-circuit .scope-control-divider {
+  width: 1px;
+  height: 14px;
+  background: #22323224;
+  margin: 0 4px;
+}
+
+.rlab-circuit .scope-controls .scope-export {
+  padding: 0 11px;
+  border-color: #2232322b;
+  background: #fff9;
+}
+
+.rlab-circuit .scope-controls .scope-export:hover:not(:disabled) {
+  background: #e4ece4;
+  border-color: var(--scope-sage);
+}
+
+.rlab-circuit .scope-instrument {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 237px;
+  overflow: hidden;
+  color: #d9e2d9;
+  background: var(--scope-screen);
+  border: 1px solid #0c1817;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 #ffffff0a,
+    0 2px 4px #1523220a;
+}
+
+.rlab-circuit .scope-channel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 33px;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #d5e2d412;
+}
+
+.rlab-circuit .scope-channels {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #42564c transparent;
+  padding: 3px 1px;
+}
+
+.rlab-circuit .scope-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 24px;
+  max-width: 210px;
+  padding: 2px 7px;
+  color: #e1e8e0;
+  background: #d7e4d308;
+  border: 1px solid #d7e4d319;
+  border-radius: 4px;
+  font-size: 10px;
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+
+.rlab-circuit .scope-channel:hover {
+  background: #d7e4d316;
+  border-color: #d7e4d344;
+}
+
+.rlab-circuit .scope-channel[aria-pressed="false"] {
+  color: #93a29a;
+  background: transparent;
+  border-color: transparent;
+}
+
+.rlab-circuit .scope-channel[aria-pressed="false"] .scope-channel-name {
+  text-decoration: line-through;
+}
+
+.rlab-circuit .scope-channel[aria-pressed="false"] .scope-channel-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--channel-color, #9fc5a5);
+}
+
+.rlab-circuit .scope-channel-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--channel-color, #9fc5a5);
+}
+
+.rlab-circuit .scope-channel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rlab-circuit .scope-channel-number,
+.scope-channel-unit {
+  color: #9bab9f;
+  font-size: 9px;
+}
+
+.rlab-circuit .scope-channel-unit {
+  margin-left: 4px;
+}
+
+.rlab-circuit .scope-capture-info,
+.scope-no-probes {
+  color: #9dac9f;
+  font-size: 9px;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+}
+
+.rlab-circuit .scope-no-probes {
+  letter-spacing: 1px;
+}
+
+.rlab-circuit .scope-capture-info {
+  flex-shrink: 0;
+}
+
+.rlab-circuit .scope-capture-info > span {
+  margin: 0 4px;
+  color: #6c8072;
+}
+
+.rlab-circuit .scope-capture-info .scope-gesture-hint {
+  margin: 0 18px 0 0;
+  color: #9dac9f;
+}
+
+.rlab-circuit .scope-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 114px;
+}
+
+.rlab-circuit .scope-plot {
+  position: relative;
+  min-width: 0;
+  min-height: 114px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 45%, #223a2c24, transparent 75%);
+}
+
+.rlab-circuit .scope-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.rlab-circuit .scope-svg:focus-visible {
+  outline-offset: -3px !important;
+}
+
+.rlab-circuit .scope-grid-minor {
+  stroke: #b6cba4;
+  stroke-opacity: 0.045;
+  stroke-width: 0.6;
+}
+
+.rlab-circuit .scope-grid-major {
+  stroke: #b6cba4;
+  stroke-opacity: 0.12;
+  stroke-width: 0.7;
+}
+
+.rlab-circuit .scope-axis {
+  fill: #9cac9d;
+  font-size: 9px;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .scope-axis line:not(.scope-grid-major) {
+  stroke: #9cac9d;
+  stroke-opacity: 0.35;
+}
+
+.rlab-circuit .scope-axis-title {
+  fill: #a6b8a9;
+  font-size: 7px;
+  letter-spacing: 0.55px;
+}
+
+.rlab-circuit .scope-trace {
+  fill: none;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rlab-circuit .scope-cursor-hit {
+  fill: transparent;
+}
+
+.rlab-circuit .scope-cursor-label {
+  fill: var(--cursor-color);
+}
+
+.rlab-circuit .scope-cursor-point {
+  stroke: #152322;
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+
+.rlab-circuit .scope-empty {
+  position: absolute;
+  inset: 20px 55px 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rlab-circuit .scope-empty svg {
+  color: #829d83;
+  margin-bottom: 1px;
+}
+
+.rlab-circuit .scope-empty strong {
+  color: #d3dfd0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.15px;
+}
+
+.rlab-circuit .scope-empty > span {
+  max-width: 360px;
+  color: #9daa9e;
+  font-size: 10px;
+  text-wrap: balance;
+}
+
+.rlab-circuit .scope-stale-overlay {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: #152322e8;
+  color: #edaa8c;
+  font-size: 8px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rlab-circuit .scope-readouts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 12px;
+  border-left: 1px solid #d5e2d417;
+  background: #0b151315;
+}
+
+.rlab-circuit .scope-readout-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #afbeb1;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.rlab-circuit .scope-readout-heading > span:last-child {
+  color: #9daa9e;
+  font-size: 9px;
+  letter-spacing: 0;
+  cursor: help;
+}
+
+.rlab-circuit .scope-cursor-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rlab-circuit .scope-time-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid #d5e2d41c;
+}
+
+.rlab-circuit .scope-time-input input {
+  width: 100%;
+  min-width: 0;
+  height: 23px;
+  padding: 2px 0;
+  color: #e0e6da;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.rlab-circuit .scope-time-input input::-webkit-inner-spin-button,
+.scope-time-input input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.rlab-circuit .scope-time-input input::placeholder {
+  color: #89978d;
+}
+
+.rlab-circuit .scope-time-input > span:last-child {
+  padding-right: 2px;
+  color: #9daa9e;
+  font-size: 10px;
+}
+
+.rlab-circuit .scope-outside {
+  position: absolute;
+  right: 12px;
+  top: -6px;
+  background: var(--scope-screen);
+  color: #edaa8c;
+  font-size: 7px;
+  line-height: 1;
+}
+
+.rlab-circuit .scope-delta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+  color: #a5b3a6;
+}
+
+.rlab-circuit .scope-delta > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.rlab-circuit .scope-delta > span + span {
+  padding-left: 12px;
+  border-left: 1px solid #d5e2d417;
+}
+
+.rlab-circuit .scope-delta small {
+  font-size: 8px;
+  color: #9daa9e;
+  margin-left: 3px;
+}
+
+.rlab-circuit .scope-delta output {
+  display: block;
+  margin-top: 1px;
+  color: #e0e6da;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .scope-measurements {
+  flex: 0 0 auto;
+  max-height: 88px;
+  min-height: 47px;
+  overflow: auto;
+  border-top: 1px solid #d5e2d41c;
+  scrollbar-width: thin;
+  scrollbar-color: #42564c #152322;
+}
+
+.rlab-circuit .scope-measurements:focus-visible {
+  outline-offset: -2px !important;
+}
+
+.rlab-circuit .scope-measurements table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: right;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .scope-measurements th,
+.scope-measurements td {
+  height: 22px;
+  padding: 3px 12px;
+  white-space: nowrap;
+  border-bottom: 1px solid #d5e2d409;
+  font-weight: 400;
+}
+
+.rlab-circuit .scope-measurements thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 21px;
+  background: #192826;
+  color: #a9b9ab;
+  font-size: 9px;
+}
+
+.rlab-circuit .scope-measurements th:first-child {
+  text-align: left;
+}
+
+.rlab-circuit .scope-measurements tbody th {
+  max-width: 220px;
+  color: #d3dfd0;
+}
+
+.rlab-circuit .scope-measurements tbody th > span:nth-child(2) {
+  display: inline-block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.rlab-circuit .scope-measurements td {
+  color: #d3dfd0;
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+.rlab-circuit .scope-measurements tbody tr:hover {
+  background: #d5e2d405;
+}
+
+.rlab-circuit .scope-table-note {
+  margin-left: 5px;
+  color: #96a699;
+  font-size: 8px;
+  font-weight: 400;
+}
+
+.rlab-circuit .scope-table-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.rlab-circuit .scope-measurements thead .scope-a-heading {
+  color: #b8cba2;
+}
+
+.rlab-circuit .scope-measurements thead .scope-b-heading {
+  color: #ed9a76;
+}
+
+.rlab-circuit .scope-measurement--hidden .scope-table-dot {
+  opacity: 0.4;
+}
+
+.rlab-circuit .scope-measurements .scope-table-empty {
+  color: #9daa9e;
+  text-align: left;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.rlab-circuit .scope-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rlab-circuit .scope-readouts {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+
+.rlab-circuit .scope-capture-info {
+    font-size: 8px;
+  }
+
+.rlab-circuit .scope-capture-info .scope-gesture-hint {
+    display: none;
+  }
+
+.rlab-circuit .scope-measurements th,
+  .scope-measurements td {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+.rlab-circuit .scope-heading {
+    flex: 1 0 100%;
+  }
+
+.rlab-circuit .scope-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+.rlab-circuit .scope-controls button {
+    height: 32px;
+    min-width: 32px;
+  }
+
+.rlab-circuit .scope-instrument {
+    flex: 1 0 auto;
+  }
+
+.rlab-circuit .scope-channel-bar {
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 5px 8px;
+  }
+
+.rlab-circuit .scope-channels {
+    flex: 1 0 100%;
+  }
+
+.rlab-circuit .scope-capture-info {
+    padding-left: 4px;
+  }
+
+.rlab-circuit .scope-display {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+.rlab-circuit .scope-plot {
+    min-height: 175px;
+  }
+
+.rlab-circuit .scope-readouts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 14px;
+    padding: 9px 12px;
+    border-left: 0;
+    border-top: 1px solid #d5e2d417;
+  }
+
+.rlab-circuit .scope-readout-heading {
+    grid-column: 1 / -1;
+  }
+
+.rlab-circuit .scope-time-input input {
+    height: 26px;
+    font-size: 11px;
+  }
+
+.rlab-circuit .scope-delta {
+    align-items: center;
+  }
+
+.rlab-circuit .scope-delta > span + span {
+    padding-left: 8px;
+  }
+
+.rlab-circuit .scope-delta output {
+    font-size: 10px;
+  }
+
+.rlab-circuit .scope-measurements {
+    max-height: 98px;
+  }
+
+.rlab-circuit .scope-measurements th,
+  .scope-measurements td {
+    height: 27px;
+  }
+
+.rlab-circuit .scope-empty {
+    left: 40px;
+    right: 40px;
+  }
+
+.rlab-circuit .scope-empty strong {
+    font-size: 12px;
+  }
+
+.rlab-circuit .section-caption{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 13px;
+}
+
+.rlab-circuit .section-caption > span{
+  letter-spacing: 0.45px;
+  font-size: 8px;
+  font-weight: 400;
+}
+
+.rlab-circuit .part-summary{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 27px;
+}
+
+.rlab-circuit .part-symbol{
+  width: 42px;
+  height: 44px;
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--foreground));
+}
+
+.rlab-circuit .part-symbol > svg{
+  width: 39px;
+  height: 34px;
+}
+
+.rlab-circuit .part-summary h2{
+  font-family: Consolas, monospace;
+  font-size: 18px;
+  margin: 0 0 4px;
+  font-weight: 500;
+}
+
+.rlab-circuit .part-summary > div > span{
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.rlab-circuit .small-badge{
+  margin-left: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.rlab-circuit .property-form{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rlab-circuit .field-note{
+  font-size: 11px;
+  line-height: 1.8;
+  color: hsl(var(--muted-foreground));
+  margin: 0 0 10px;
+}
+
+.rlab-circuit .field-note code{
+  font-size: 10px;
+  color: hsl(var(--foreground));
+}
+
+.rlab-circuit .property-form .field-note{
+  margin: 0;
+}
+
+.rlab-circuit .part-actions{
+  display: flex;
+  align-items: center;
+  margin-top: 16px;
+  padding-bottom: 19px;
+  border-bottom: 1px solid hsl(var(--border));
+  gap: 9px;
+}
+
+.rlab-circuit .separated{
+  margin-top: 24px;
+}
+
+.rlab-circuit .connection-row{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  min-height: 34px;
+  font-size: 9px;
+}
+
+.rlab-circuit .connection-row:hover{
+  background: hsl(var(--muted));
+}
+
+.rlab-circuit .pin-number{
+  border: 1px solid hsl(var(--border));
+  border-radius: 3px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  font-family: monospace;
+  color: hsl(var(--muted-foreground));
+  font-size: 8px;
+}
+
+.rlab-circuit .connection-row > code{
+  margin-left: auto;
+  color: hsl(var(--muted-foreground));
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rlab-circuit .current-readout{
+  margin-top: 20px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted));
+  padding: 14px;
+}
+
+.rlab-circuit .current-readout span{
+  font-size: 8px;
+  color: hsl(var(--muted-foreground));
+  display: block;
+}
+
+.rlab-circuit .current-readout strong{
+  display: block;
+  margin-top: 10px;
+  font-size: 21px;
+  font-family: Consolas, monospace;
+  font-weight: 400;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .entity-title{
+  font-size: 16px;
+  letter-spacing: -0.4px;
+  font-weight: 500;
+  margin: 20px 0;
+}
+
+.rlab-circuit .model-note{
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 10px;
+  line-height: 1.8;
+  color: hsl(var(--muted-foreground));
+  margin: 19px 0;
+}
+
+.rlab-circuit .model-note strong{
+  font-size: 11px;
+  color: hsl(var(--foreground));
+  font-weight: 550;
+}
+
+.rlab-circuit .model-note p{
+  margin: 9px 0;
+}
+
+.rlab-circuit .model-note p:last-child{
+  margin-bottom: 0;
+}
+
+.rlab-circuit .model-note code{
+  font-size: 10px;
+  display: inline-block;
+  margin: 5px 0;
+}
+
+.rlab-circuit .checkbox-field{
+  font-size: 13px;
+  color: hsl(var(--foreground));
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.rlab-circuit .checkbox-field input{
+  height: 1rem;
+  width: 1rem;
+  flex-shrink: 0;
+  cursor: pointer;
+  appearance: none;
+  border-radius: 4px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+.rlab-circuit .checkbox-field input:checked{
+  border-color: hsl(var(--foreground));
+  background-color: hsl(var(--foreground));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
+  background-size: 11px 11px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.rlab-circuit .checkbox-field input:focus-visible{
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+.rlab-circuit .checkbox-field input:disabled{
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ── R1 unified inspector controls ──────────────────────────────
+   Native form elements inside `.field` labels previously rendered as
+   unstyled browser UI. They now carry the exact R1 field tokens
+   (h-8, rounded-lg, 13px Inter, slate borders, ring focus) while
+   remaining native elements so FormData submission keeps working. */
+.rlab-circuit label.field{
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.rlab-circuit label.field > span{
+  font-size: 12px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.rlab-circuit label.field > input,
+.rlab-circuit label.field > select,
+.rlab-circuit label.field > textarea{
+  height: 2rem;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  padding: 0 0.75rem;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  color: hsl(var(--foreground));
+}
+.rlab-circuit label.field > input::placeholder,
+.rlab-circuit label.field > textarea::placeholder{
+  color: hsl(var(--muted-foreground));
+  opacity: 0.7;
+}
+.rlab-circuit label.field > textarea{
+  height: auto;
+  min-height: 5rem;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+.rlab-circuit label.field > input:focus,
+.rlab-circuit label.field > select:focus,
+.rlab-circuit label.field > textarea:focus{
+  outline: none;
+  border-color: transparent;
+  box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+.rlab-circuit label.field > input:disabled,
+.rlab-circuit label.field > select:disabled,
+.rlab-circuit label.field > textarea:disabled{
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.rlab-circuit label.field > input[type='color']{
+  height: 2rem;
+  width: 3.5rem;
+  padding: 2px;
+  cursor: pointer;
+}
+.rlab-circuit label.field > input[type='number']{
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .resource-note{
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.rlab-circuit .resource-note strong{
+  font-family: Consolas, monospace;
+  font-size: 22px;
+  color: hsl(var(--foreground));
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .readings-table > button, .rlab-circuit .readings-table > div{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 35px;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: left;
+  font-size: 10px;
+  padding: 5px;
+}
+
+.rlab-circuit .readings-table > button:hover{
+  background: hsl(var(--muted));
+}
+
+.rlab-circuit .readings-table code{
+  color: hsl(var(--foreground));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rlab-circuit .property-form{
+    max-width: 530px;
+  }
+
+.rlab-circuit .field, .rlab-circuit 
+  .field-note{
+    font-size: 11px;
+  }
+
+.rlab-circuit .part-summary{
+    max-width: 530px;
+  }
+
+.rlab-circuit .part-actions, .rlab-circuit 
+  .connection-row, .rlab-circuit 
+  .current-readout{
+    max-width: 530px;
+  }
+/* ── Fixed desktop workspace (viewport geometry, not page flow) ── */
+@media (min-width: 1024px) {
+  .rlab-circuit .rlab-mobile { display: none; }
+  .rlab-circuit .rlab-ws-main { display: grid; }
+}
+@media (max-width: 1023.98px) {
+  .rlab-circuit .rlab-ws-bar,
+  .rlab-circuit .rlab-ws-main,
+  .rlab-circuit .rlab-ws-dock { display: none; }
+  .rlab-circuit .rlab-ws { height: auto; }
+  .rlab-circuit .rlab-ws-head { flex-wrap: wrap; height: auto; min-height: 52px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .rlab-circuit .rlab-mobile { display: block; padding: 0.9rem; }
+}
+
+/* title input inside the compact toolbar */
+.rlab-circuit .rlab-ws-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 300px;
+  height: 2rem;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+.rlab-circuit .rlab-ws-dock-meta {
+  margin-left: auto;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rlab-circuit .rlab-notice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+}
+.rlab-circuit .rlab-notice-row progress {
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: 4px;
+}
+
+/* scope fills the fixed dock: header pinned, instrument flexes, plot flexes */
+.rlab-circuit .rlab-ws-dock-body > section.scope {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.45rem 0.9rem 0.6rem;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.rlab-circuit .rlab-ws-dock-body > section.scope > header { flex: none; }
+.rlab-circuit .rlab-ws-dock-body .scope-instrument {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rlab-circuit .rlab-ws-dock-body .scope-display { min-height: 0; }
+.rlab-circuit .rlab-ws-dock-body .scope-readouts,
+.rlab-circuit .rlab-ws-dock-body .scope-measurements {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rlab-circuit .rlab-note {
+  font-size: 11px;
+  line-height: 1.6;
+  color: hsl(var(--muted-foreground));
+  margin: 0.25rem 0 0;
+}
+.rlab-circuit .rlab-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-circuit .rlab-progress progress { flex: 1 1 auto; min-width: 60px; height: 4px; }
+
+/**
+ * Circuit Lab — browser-zoom responsiveness layer (50%–150%+).
+ * Shared toolbar/grid/dock/mobile rules live in ../shared/workspace.css;
+ * only bench-specific pressure points are handled here. All desktop rules
+ * below are gated below 1366px / 1024px, so the 100% baseline on a
+ * standard desktop viewport (1440px+) is pixel-identical.
+ */
+@media (max-width: 1365.98px) {
+  /* Shorter title input hands horizontal room back to the run + file
+     actions once the workspace bar starts wrapping (see shared layer). */
+  .rlab-circuit .rlab-ws-title { max-width: 12rem; }
+}
+@media (max-width: 1023.98px) {
+  /* Mobile schematic toolbar: the editing-tool row and the run bar wrap
+     instead of pushing Delete/Reset off the visible strip. The desktop
+     workspace bar (hidden below lg) is untouched. */
+  .rlab-circuit .rlab-tools { flex-wrap: wrap; row-gap: 4px; }
+  .rlab-circuit .rlab-runbar { margin-left: 0; flex-wrap: wrap; row-gap: 4px; }
+  /* Keep the definite workspace height (instead of the height:auto rule
+     above) so the shared mobile internal-scroll rule applies: tall
+     zoomed content scrolls instead of being cut off below the fold. */
+  .rlab-circuit .rlab-ws { height: 100%; }
+}
+@media (max-height: 700px) {
+  /* Short zoomed viewports: let the scope instrument shrink with the
+     capped dock (shared layer) instead of forcing an inner overflow —
+     the plot SVG scales, readouts keep their own scroll. */
+  .rlab-circuit .scope-instrument { min-height: 0; }
+}

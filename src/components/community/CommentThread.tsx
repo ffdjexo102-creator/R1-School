@@ -6,6 +6,7 @@ import { Heart, Loader2, MessageSquare, Pencil, Flag, Trash2, CornerDownRight, G
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import ReportDialog from './ReportDialog';
+import { R1Textarea } from '@/components/r1/R1Forms';
 import { cn } from '@/lib/utils';
 import {
   addComment,
@@ -173,12 +174,12 @@ export default function CommentThread({
     if (editingId === c.id) {
       return (
         <div className="mt-2 space-y-2">
-          <textarea
+          <R1Textarea
             rows={3}
             value={editDraft}
             onChange={(e) => setEditDraft(e.target.value)}
             aria-label="Edit your comment"
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="text-xs"
           />
           <div className="flex gap-2">
             <Button size="sm" className="h-7 text-[11px] font-semibold" disabled={busy || !editDraft.trim()} onClick={() => saveEdit(c)}>
@@ -209,7 +210,7 @@ export default function CommentThread({
     ) || c.author_role === 'teacher' || c.author_role === 'admin';
     return (
       <li key={c.id} className="space-y-2">
-        <article className="rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
+        <article className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
           <header className="flex items-center gap-2 flex-wrap">
             <UserAvatar
               src={c.author_avatar || undefined}
@@ -246,13 +247,13 @@ export default function CommentThread({
             <label htmlFor={`reply-${c.id}`} className="sr-only">
               Write a reply
             </label>
-            <textarea
+            <R1Textarea
               id={`reply-${c.id}`}
               rows={2}
               value={replyDraft}
               onChange={(e) => setReplyDraft(e.target.value)}
               placeholder="Write a scholarly reply…"
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="flex-1 text-xs"
             />
             <Button type="submit" size="sm" disabled={busy || !replyDraft.trim()} className="text-[11px] font-semibold shrink-0">
               Reply
@@ -292,13 +293,13 @@ export default function CommentThread({
         <label htmlFor="new-comment" className="sr-only">
           Write a comment
         </label>
-        <textarea
+        <R1Textarea
           id="new-comment"
           rows={3}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Contribute to the discussion…"
-          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary"
+          className="text-xs"
         />
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={busy || !draft.trim()} className="text-xs font-semibold">

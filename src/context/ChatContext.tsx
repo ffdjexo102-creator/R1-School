@@ -299,7 +299,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     senderName: m.sender_id === myId ? 'You' : senderNames.get(m.sender_id) || '',
     text: m.message_text,
     mediaUrl: m.media_url || undefined,
-    isRead: m.sender_id === myId || m.is_read,
+    // The row's is_read is authoritative in BOTH directions: incoming messages
+    // are unread until the room is opened, and my own sent messages stay
+    // unread until the peer opens the conversation (real read receipts —
+    // rendered as single/double check marks on the bubble).
+    isRead: m.is_read,
     timestamp: m.created_at,
     displayTime: formatTime(new Date(m.created_at)),
   });
@@ -500,10 +504,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setMessages((prev) => {
         if (prev.some((x) => x.id === m.id)) {
           trace('echo:dup', m.id);
-          // Already have this id: only refresh read state
+          // Already have this id: only refresh read state (the fresh row is
+          // authoritative — this is what flips a sent message to "read").
           return prev.map((x) =>
             x.id === m.id
-              ? { ...x, isRead: m.sender_id === myId || x.isRead }
+              ? { ...x, isRead: m.is_read }
               : x,
           );
         }
@@ -524,7 +529,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           setMessages((prev) =>
             prev.map((x) =>
               x.id === (payload.new as SocialMessage).id
-                ? { ...x, isRead: (payload.new as SocialMessage).is_read || x.senderId === myId }
+                ? { ...x, isRead: (payload.new as SocialMessage).is_read }
                 : x,
             ),
             'echo:UPDATE',
@@ -749,7 +754,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           text: text.trim(),
           mediaUrl,
           previewMediaUrl,
-          isRead: true,
+          // Unread until the peer opens the conversation (single check = sent).
+          isRead: false,
           timestamp: now.toISOString(),
           displayTime: formatTime(now),
         };
@@ -855,7 +861,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         text: text.trim(),
         mediaUrl,
         previewMediaUrl,
-        isRead: true,
+        // Local mode has no peer to read it — "sent", never "read".
+        isRead: false,
         timestamp: now.toISOString(),
         displayTime: formatTime(now),
       };

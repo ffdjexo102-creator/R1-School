@@ -15,21 +15,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Presentation } from '@/lib/presentations/schema';
 import { newId } from '@/lib/presentations/schema';
+import { cn } from '@/lib/utils';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { SlideCanvas } from './SlideCanvas';
-import { HtmlModePanel } from './HtmlModePanel';
+import { CodingWorkspace } from './ide/CodingWorkspace';
+import { CodingContextPanel } from './ide/ContextPanel';
 import { SlideNavigator } from './SlideNavigator';
 import { PropertiesBar } from './Inspector';
 import { AgentPanel } from './AgentPanel';
 import { PresentationMode, requestFullscreenBestEffort } from './PresentationMode';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
+import { ToolPanelContext, type ToolPanelId } from './tool-panels';
 import { SHORTCUTS, isTextEditingTarget } from './shortcuts';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { loadPortableFile, portableFilename } from '@/lib/presentations/portable';
 import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
+import { useI18n } from '@/lib/i18n/provider';
 import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Upload } from 'lucide-react';
 
 export interface StudioContextValue {
@@ -60,21 +64,46 @@ const DOCK_MAX = 460;
 
 function Shell({ presentationId }: { presentationId: string }) {
   const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
+  const { t } = useI18n();
   const { status, saveNow, lastSaved } = useAutosave(presentationId);
   const [presenting, setPresenting] = useState(false);
-  const [dockTab, setDockTab] = useState<'properties' | 'agent'>('agent');
+  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context'>('agent');
   const [dockOpen, setDockOpen] = useState(true);
   const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
-  // HTML Mode is viewport-local Studio state (like cropId): the same slide,
+  // Which contextual tool panel (Insert / By type / Align / Arrange) the
+  // properties dock is showing. Opening one always raises the dock, so a click
+  // on a toolbar tool is never silently swallowed by a closed panel.
+  const [toolPanel, setToolPanelState] = useState<ToolPanelId | null>(null);
+  const setToolPanel = useCallback((next: ToolPanelId | null) => {
+    setToolPanelState(next);
+    if (next) {
+      setDockTab('properties');
+      setDockOpen(true);
+    }
+  }, []);
+  // Coding Mode is viewport-local Studio state (like cropId): the same slide,
   // same store, same presentation — only the canvas cell changes.
-  const [mode, setMode] = useState<'slide' | 'html'>('slide');
+  const [mode, setMode] = useState<'slide' | 'code'>('slide');
   const [importError, setImportError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+
+  // ── Coding Mode asks for the agent over a DOM event ────────────────────
+  // The agent is docked HERE, on the right, in both modes. Coding Mode has no
+  // bottom panel for it, so a click on its activity-bar entry (or its palette
+  // command) requests this dock instead of owning a second copy of the panel.
+  const openAgentDock = useCallback(() => {
+    setDockTab('agent');
+    setDockOpen(true);
+  }, []);
+  useEffect(() => {
+    window.addEventListener('r1-ide:open-agent', openAgentDock);
+    return () => window.removeEventListener('r1-ide:open-agent', openAgentDock);
+  }, [openAgentDock]);
 
   // ── dock resizing: a real editor panel, not a fixed column ──────────────
   const onDockResize = useCallback((e: React.PointerEvent) => {
@@ -246,7 +275,7 @@ function Shell({ presentationId }: { presentationId: string }) {
         }
         case 'html-mode': {
           e.preventDefault();
-          setMode((m) => (m === 'slide' ? 'html' : 'slide'));
+          setMode((m) => (m === 'slide' ? 'code' : 'slide'));
           return;
         }
         default:
@@ -335,26 +364,27 @@ function Shell({ presentationId }: { presentationId: string }) {
   const currentIndex = doc.slides.findIndex((s) => s.id === selection.slideId) + 1;
 
   return (
+    <ToolPanelContext.Provider value={{ panel: toolPanel, setPanel: setToolPanel }}>
     <StudioContext.Provider value={studioCtx}>
       <div
-        className="relative grid h-full min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-neutral-100 dark:bg-neutral-950"
+        className="relative grid h-full min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-white dark:bg-slate-950"
         data-testid="studio-shell"
       >
         {/* ── header ─────────────────────────────────────────────────────── */}
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 dark:border-slate-800 dark:bg-slate-950">
           <input
             value={doc.title}
             onChange={(e) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: e.target.value } })}
-            aria-label="Presentation title"
-            className="h-7 min-w-0 max-w-[22rem] flex-1 rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] font-semibold tracking-[-0.01em] text-neutral-900 transition-colors hover:border-neutral-200 focus:border-neutral-400 focus:outline-none dark:text-neutral-50 dark:hover:border-neutral-700 dark:focus:border-neutral-600"
+            aria-label={t('studio.chrome.title')}
+            className="h-7 min-w-0 max-w-[22rem] flex-1 rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] font-semibold tracking-[-0.01em] text-slate-900 transition-colors hover:border-slate-200 focus:border-slate-400 focus:outline-none dark:text-slate-50 dark:hover:border-slate-700 dark:focus:border-slate-600"
           />
-          <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-neutral-400 sm:flex">
+          <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-slate-400 sm:flex">
             <StatusDot tone={status === 'saving' ? 'busy' : status === 'error' ? 'error' : 'ok'} />
             <span className="tabular-nums" aria-live="polite">
               {status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : lastSaved ? `Saved ${lastSaved}` : 'Local changes'}
             </span>
           </span>
-          <span className="hidden shrink-0 tabular-nums text-[11px] text-neutral-400 md:inline" aria-label="Slide position">
+          <span className="hidden shrink-0 tabular-nums text-[11px] text-slate-400 md:inline" aria-label={t('studio.chrome.slidePosition')}>
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
 
@@ -421,7 +451,7 @@ function Shell({ presentationId }: { presentationId: string }) {
         </header>
 
         {/* ── tools ──────────────────────────────────────────────────────── */}
-        <div className="shrink-0 border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="shrink-0 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
           <Toolbar
             onPresent={() => {
           requestFullscreenBestEffort();
@@ -439,7 +469,12 @@ function Shell({ presentationId }: { presentationId: string }) {
             }}
             agentOpen={dockOpen && dockTab === 'agent'}
             mode={mode}
-            onToggleMode={() => setMode((m) => (m === 'slide' ? 'html' : 'slide'))}
+            onToggleMode={() =>
+              // The agent lives in the right dock in BOTH modes, so the dock is
+              // never collapsed for a mode switch: the conversation and the
+              // editor stay exactly where the user left them.
+              setMode((m) => (m === 'slide' ? 'code' : 'slide'))
+            }
           />
         </div>
 
@@ -448,16 +483,29 @@ function Shell({ presentationId }: { presentationId: string }) {
           className="grid min-h-0"
           style={{ gridTemplateColumns: dockOpen ? 'minmax(0,1fr) auto' : 'minmax(0,1fr) 0' }}
         >
-          <div className="grid min-h-0 min-w-0 grid-cols-[minmax(148px,182px)_minmax(0,1fr)]">
-            <aside
-              className="min-h-0 overflow-hidden border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
-              data-testid="workspace-left"
-              aria-label="Slides"
+          {/* Coding Mode takes the whole workspace cell: its own activity bar
+              and explorer replace the filmstrip, so the editor gets the space
+              the filmstrip would have used. The dock, header and toolbar are
+              untouched, and the same store serves both modes. */}
+          <div
+            className="grid min-h-0 min-w-0"
+            style={{ gridTemplateColumns: mode === 'code' ? 'minmax(0,1fr)' : 'minmax(148px,182px) minmax(0,1fr)' }}
+          >
+            {mode !== 'code' && (
+              <aside
+                className="min-h-0 overflow-hidden border-e border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                data-testid="workspace-left"
+                aria-label={t('studio.chrome.slidesRegion')}
+              >
+                <SlideNavigator />
+              </aside>
+            )}
+            <main
+              className="min-h-0 min-w-0 overflow-hidden"
+              data-testid="workspace-canvas"
+              aria-label={mode === 'code' ? 'Coding Mode' : t('studio.chrome.canvasRegion')}
             >
-              <SlideNavigator />
-            </aside>
-            <main className="min-h-0 min-w-0 overflow-hidden" data-testid="workspace-canvas" aria-label="Slide canvas">
-              {mode === 'html' ? <HtmlModePanel /> : <SlideCanvas />}
+              {mode === 'code' ? <CodingWorkspace saveState={status} /> : <SlideCanvas />}
             </main>
           </div>
 
@@ -467,21 +515,34 @@ function Shell({ presentationId }: { presentationId: string }) {
                 <div
                   role="separator"
                   aria-orientation="vertical"
-                  aria-label="Resize panel"
+                  aria-label={t('studio.chrome.resizePanel')}
                   onPointerDown={onDockResize}
-                  className="absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize"
+                  className="absolute -start-1 top-0 z-10 h-full w-2 cursor-col-resize"
                 >
-                  <span className="absolute left-1 top-0 h-full w-px bg-neutral-200 transition-colors hover:bg-neutral-900 dark:bg-neutral-800 dark:hover:bg-neutral-100" />
+                  <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-100" />
                 </div>
                 <aside
-                  className="flex min-h-0 w-full flex-col border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+                  className="flex min-h-0 w-full flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
                   data-testid="workspace-dock"
-                  aria-label="Properties and AI Agent"
+                  aria-label={t('studio.chrome.dockRegion')}
                 >
-                  <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-neutral-200 px-1.5 dark:border-neutral-800">
-                    <ToolButton label="Properties" size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
-                    <ToolButton label="Agent" size="sm" active={dockTab === 'agent'} onClick={() => setDockTab('agent')} />
-                    <span className="ml-auto">
+                  <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-slate-200 px-1.5 dark:border-slate-800">
+                    <ToolButton label={t('studio.dock.properties')} size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
+                    <ToolButton
+                      label={t('studio.dock.agent')}
+                      size="sm"
+                      active={dockTab === 'agent'}
+                      onClick={() => setDockTab('agent')}
+                    />
+                    {mode === 'code' && (
+                      <ToolButton
+                        label="Slide context"
+                        size="sm"
+                        active={dockTab === 'context'}
+                        onClick={() => setDockTab('context')}
+                      />
+                    )}
+                    <span className="ms-auto">
                       <ToolButton
                         label="Collapse panel"
                         iconOnly
@@ -493,7 +554,16 @@ function Shell({ presentationId }: { presentationId: string }) {
                     </span>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
-                    {dockTab === 'properties' ? <PropertiesBar /> : <AgentPanel />}
+                    {/* One AgentPanel, one place: the right dock, in both modes.
+                        Mounting it twice would fork its transcript, so Coding
+                        Mode requests this dock instead of owning a copy. */}
+                    {dockTab === 'properties' ? (
+                      <PropertiesBar />
+                    ) : dockTab === 'context' ? (
+                      <CodingContextPanel />
+                    ) : (
+                      <AgentPanel />
+                    )}
                   </div>
                 </aside>
               </>
@@ -501,11 +571,19 @@ function Shell({ presentationId }: { presentationId: string }) {
           </div>
         </div>
 
-        {/* Collapsed dock leaves a small, predictable affordance. */}
+        {/* Collapsed dock leaves a small, predictable affordance. In Coding
+            Mode the top-right corner belongs to the editor toolbar, so the
+            affordance sits at the bottom of the workspace instead of floating
+            over Apply/Reload and swallowing their clicks. */}
         {!dockOpen && (
-          <div className="absolute right-2 top-[5.25rem] z-20 flex flex-col items-center gap-1">
+          <div
+            className={cn(
+              'absolute z-20 flex flex-col items-center gap-1',
+              mode === 'code' ? 'bottom-2 end-2' : 'end-2 top-[5.25rem]',
+            )}
+          >
             <ToolButton
-              label="Show properties"
+              label={t('studio.chrome.showProperties')}
               iconOnly
               tip="left"
               onClick={() => { setDockTab('properties'); setDockOpen(true); }}
@@ -528,11 +606,11 @@ function Shell({ presentationId }: { presentationId: string }) {
             className="fixed inset-0 z-40 flex justify-end bg-black/30"
             role="dialog"
             aria-modal="true"
-            aria-label="Version history"
+            aria-label={t('studio.chrome.versionHistory')}
             onClick={() => setHistoryOpen(false)}
           >
             <div
-              className="h-full w-80 overflow-y-auto border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+              className="h-full w-80 overflow-y-auto border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
               onClick={(e) => e.stopPropagation()}
             >
               <VersionHistory />
@@ -542,6 +620,7 @@ function Shell({ presentationId }: { presentationId: string }) {
         {presenting && <PresentationMode onExit={() => setPresenting(false)} />}
       </div>
     </StudioContext.Provider>
+    </ToolPanelContext.Provider>
   );
 }
 

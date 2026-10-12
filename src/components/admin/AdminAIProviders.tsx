@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Loader2, Plus, Pencil, Trash2, Shield, ExternalLink, EyeOff } from 'lucide-react';
+import { R1Section, R1Empty, R1Loading, R1Error, R1Index } from '@/components/r1/R1';
+import { R1Field, R1Checkbox, R1Switch } from '@/components/r1/R1Forms';
+import { Loader2, Plus, Pencil, Trash2 } from 'lucide-react';
 import { PROVIDERS, type ProviderId } from '@/lib/ai/provider-config';
 
 type MaskedProvider = {
@@ -27,13 +27,6 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
   openrouter: 'OpenRouter',
   nvidia: 'NVIDIA',
   gemini: 'Gemini',
-};
-
-const PROVIDER_COLORS: Record<ProviderId, string> = {
-  openai: 'bg-emerald-500',
-  openrouter: 'bg-violet-500',
-  nvidia: 'bg-green-600',
-  gemini: 'bg-blue-500',
 };
 
 function maskForDisplay(p: MaskedProvider): string {
@@ -179,135 +172,98 @@ export default function AdminAIProviders() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading AI providers…
-      </div>
-    );
+    return <R1Loading label="Loading AI providers" rows={3} />;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" /> AI Providers
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            System-wide model registry — admin only. Students cannot view or modify these settings.
-          </p>
-        </div>
-        <Button onClick={openAdd} size="sm" className="gap-1.5">
-          <Plus className="h-4 w-4" /> Add Provider
+    <R1Section
+      label="AI Providers"
+      hint={`${providers.length} configured`}
+      action={
+        <Button onClick={openAdd} size="sm" className="gap-1.5 text-xs">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add provider
         </Button>
-      </div>
+      }
+    >
+      <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        System-wide model registry — admin only. Students cannot view or modify these settings.
+      </p>
 
-      {error && (
-        <div className="rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <R1Error message={error} />}
       {success && (
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+        <p className="mt-3 border-t border-slate-200 pt-3 text-xs font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300" role="status">
           {success}
-        </div>
+        </p>
       )}
 
       {/* List */}
       {providers.length === 0 ? (
-        <Card className="dark:bg-slate-900 dark:border-slate-800">
-          <CardContent className="py-12 text-center space-y-3">
-            <Shield className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No providers configured</p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Add your first provider to enable centralized model selection. Students will continue to use the current runtime until you activate a new configuration.
-            </p>
-            <Button onClick={openAdd} size="sm" variant="outline" className="mt-2 gap-1.5">
-              <Plus className="h-4 w-4" /> Add Provider
+        <R1Empty
+          title="No providers configured."
+          body="Add your first provider to enable centralized model selection. Students will continue to use the current runtime until you activate a new configuration."
+          action={
+            <Button onClick={openAdd} size="sm" variant="outline" className="gap-1.5 text-xs">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add provider
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {providers.map((p) => (
-            <Card key={p.id} className="dark:bg-slate-900 dark:border-slate-800 overflow-hidden">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`h-2.5 w-2.5 rounded-full ${PROVIDER_COLORS[p.provider]}`} aria-hidden />
-                      <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{p.name}</CardTitle>
-                      <Badge variant={p.enabled ? 'success' : 'secondary'} className="text-[10px]">
-                        {p.enabled ? 'Enabled' : 'Disabled'}
-                      </Badge>
-                    </div>
-                    <CardDescription className="text-[11px] mt-1 flex items-center gap-1.5">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{PROVIDER_LABELS[p.provider]}</span>
-                      <span className="text-slate-400">•</span>
-                      <span className="font-mono truncate">{p.model_id}</span>
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(p)} aria-label="Edit">
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10" onClick={() => handleDelete(p)} aria-label="Delete">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+        <ol className="mt-1">
+          {providers.map((p, i) => (
+            <li key={p.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+              <div className="flex items-start gap-4">
+                <R1Index n={i + 1} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.name}</p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500" dir="ltr">
+                    {PROVIDER_LABELS[p.provider]} · <span className="tabular-nums">{p.model_id}</span> · {p.enabled ? 'Enabled' : 'Disabled'}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] tabular-nums text-slate-400" dir="ltr" title={p.base_url}>
+                    {p.base_url} · API key {maskForDisplay(p)}{p.has_api_key ? ' · set' : ''}
+                  </p>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-0">
-                <div className="flex items-center gap-2 text-xs">
-                  <ExternalLink className="h-3 w-3 text-slate-400 shrink-0" />
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate" title={p.base_url}>
-                    {p.base_url}
-                  </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700" onClick={() => openEdit(p)} aria-label={`Edit ${p.name}`}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-red-600" onClick={() => handleDelete(p)} aria-label={`Delete ${p.name}`}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <EyeOff className="h-3 w-3 text-slate-400 shrink-0" />
-                  <span className="font-mono text-[11px] tracking-widest text-slate-600 dark:text-slate-400">
-                    API Key: {maskForDisplay(p)}
-                  </span>
-                  {p.has_api_key && <Badge variant="secondary" className="text-[9px]">set</Badge>}
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] font-medium text-slate-500">Enabled</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={p.enabled}
-                    onClick={() => toggleEnabled(p)}
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${p.enabled ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`}
-                  >
-                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${p.enabled ? 'translate-x-4' : 'translate-x-1'}`} />
-                  </button>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+              <div className="mt-2 flex items-center gap-2 pl-11">
+                <R1Switch
+                  checked={p.enabled}
+                  onCheckedChange={() => toggleEnabled(p)}
+                  label={p.enabled ? 'Enabled' : 'Disabled'}
+                  ariaLabel={`Enable ${p.name}`}
+                />
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
 
       {/* Form modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeForm} aria-hidden />
-          <Card className="relative w-full max-w-lg max-h-[90vh] overflow-auto dark:bg-slate-900 dark:border-slate-800">
-            <CardHeader>
-              <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
-                {editing ? 'Edit Provider' : 'Add Provider'}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {editing ? 'Update the system-wide provider configuration.' : 'Create a new system-wide provider configuration.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Provider *</label>
+          <div className="absolute inset-0 bg-slate-900/60" onClick={closeForm} aria-hidden />
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">AI Providers</p>
+            <h2 className="r1-display mt-1 text-[22px] text-slate-900 dark:text-white">
+              {editing ? 'Edit provider' : 'Add provider'}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              {editing ? 'Update the system-wide provider configuration.' : 'Create a new system-wide provider configuration.'}
+            </p>
+            <div className="mt-4 space-y-[3px]" aria-hidden="true">
+              <div className="r1-rule" />
+              <div className="r1-rule-sub" />
+            </div>
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                <R1Field label="Provider *" htmlFor="ai-provider-kind">
                   <Select
+                    id="ai-provider-kind"
                     value={form.provider}
                     onChange={(e) => setForm({ ...form, provider: e.target.value as ProviderId })}
                   >
@@ -317,87 +273,82 @@ export default function AdminAIProviders() {
                       </option>
                     ))}
                   </Select>
-                </div>
+                </R1Field>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Name *</label>
+                <R1Field label="Name *" htmlFor="ai-provider-name">
                   <Input
+                    id="ai-provider-name"
                     placeholder="R1 Main Model"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     required
                     maxLength={100}
                   />
-                </div>
+                </R1Field>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Model ID *</label>
+                <R1Field label="Model ID *" htmlFor="ai-provider-model">
                   <Input
+                    id="ai-provider-model"
                     placeholder="google/gemma-4-26b-a4b-it:free"
                     value={form.model_id}
                     onChange={(e) => setForm({ ...form, model_id: e.target.value })}
                     required
                     maxLength={200}
-                    className="font-mono text-xs"
+                    className="text-xs tabular-nums"
+                    dir="ltr"
                   />
-                </div>
+                </R1Field>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Base URL *</label>
+                <R1Field label="Base URL *" htmlFor="ai-provider-url">
                   <Input
+                    id="ai-provider-url"
                     placeholder="https://openrouter.ai/api/v1"
                     value={form.base_url}
                     onChange={(e) => setForm({ ...form, base_url: e.target.value })}
                     required
-                    className="font-mono text-xs"
+                    className="text-xs tabular-nums"
+                    dir="ltr"
                   />
-                </div>
+                </R1Field>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    API Key {editing && form.api_key === '' ? <span className="font-normal text-slate-500">(leave blank to keep existing)</span> : null}
-                  </label>
+                <R1Field
+                  label="API Key"
+                  htmlFor="ai-provider-key"
+                  hint={editing && form.api_key === '' ? 'Leave blank to keep existing. Stored securely server-side — never shown in plaintext.' : 'Stored securely server-side. Never shown in plaintext.'}
+                >
                   <Input
+                    id="ai-provider-key"
                     type="password"
                     placeholder={editing ? '•••••••••••• (unchanged)' : 'sk-...'}
                     value={form.api_key}
                     onChange={(e) => setForm({ ...form, api_key: e.target.value })}
-                    className="font-mono text-xs"
+                    className="text-xs tabular-nums"
                     autoComplete="off"
+                    dir="ltr"
                   />
-                  <p className="text-[10px] text-slate-500">Stored securely server-side. Never shown in plaintext.</p>
-                </div>
+                </R1Field>
 
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={form.enabled}
-                    onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
-                  Enabled
-                </label>
+                <R1Checkbox
+                  checked={form.enabled}
+                  onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                  label="Enabled"
+                />
 
-                {formError && (
-                  <div className="rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-400">
-                    {formError}
-                  </div>
-                )}
+                {formError && <R1Error message={formError} />}
 
-                <div className="flex gap-2 justify-end pt-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={closeForm} disabled={submitting}>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="ghost" size="sm" className="text-xs" onClick={closeForm} disabled={submitting}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" disabled={submitting} className="gap-1.5">
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {editing ? 'Save Changes' : 'Add Provider'}
+                  <Button type="submit" size="sm" disabled={submitting} className="gap-1.5 text-xs">
+                    {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    {editing ? 'Save changes' : 'Add provider'}
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+          </div>
         </div>
       )}
-    </div>
+    </R1Section>
   );
 }

@@ -1,4 +1,4 @@
-// ─── R1 Presentation Studio: tool + arrange toolbar ─────────────────────────
+// ─── R1 Presentation Studio: tool + arrange toolbar ──────────────────────────
 // "What I can do" in one dense, quiet row, grouped by intent:
 //
 //   insert · history · align · arrange · select state · view · present
@@ -6,94 +6,25 @@
 // Icon-led, tooltipped, one primary action (Present). Every button dispatches
 // the same commands the editor has always used, so the tool surface grows
 // without a second code path.
+//
+// Insert / By type / Align / Arrange do not open floating dropdowns — they
+// open a panel in the right-hand properties surface (see tool-panels.tsx), so
+// the controls stay visible while they are used and never clip against the
+// toolbar's horizontal scroll.
 
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { listComponentDefs } from '@/lib/presentations/registry';
 import type { ComponentKind } from '@/lib/presentations/schema';
 import { usePresentationStore } from './store';
 import {
-  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter,
-  AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ArrowRight, MoveDown, MoveHorizontal,
-  MoveUp, MoveVertical, BarChart3, BoxSelect, Circle, Copy, Eye, GripVertical, Image as ImageIcon, ImageOff,
-  LayoutGrid, ListOrdered, List as ListIcon, Lock, LockOpen, Minus, PenLine, PieChart, Plus, Redo2,
-  ScanLine, Spline, Square, Table as TableIcon, Trash2, Undo2, Waypoints, Workflow,
+  AlignCenterHorizontal, Eye, GripVertical, LayoutGrid, MoveUp,
+  Redo2, ScanLine, Trash2, Undo2,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { Menu, MenuDivider, MenuItem, MenuLabel, ToolButton, ToolDivider } from './editor-ui';
-
-type IconComponent = LucideIcon;
-
-/** Icon per creation tool, so the primary row is recognisable at a glance. */
-const KIND_ICONS: Partial<Record<ComponentKind, IconComponent>> = {
-  heading: PenLine,
-  subheading: PenLine,
-  paragraph: ListIcon,
-  list: ListIcon,
-  'numbered-list': ListOrdered,
-  caption: ListIcon,
-  quote: ListIcon,
-  label: ListIcon,
-  image: ImageIcon,
-  'image-slot': ImageIcon,
-  'media-frame': ImageIcon,
-  rect: Square,
-  'rounded-rect': Square,
-  circle: Circle,
-  ellipse: Circle,
-  polygon: Circle,
-  line: Spline,
-  arrow: Waypoints,
-  divider: Minus,
-  table: TableIcon,
-  'bar-chart': BarChart3,
-  'line-chart': Spline,
-  'pie-chart': PieChart,
-  'donut-chart': PieChart,
-  'area-chart': Spline,
-  timeline: Workflow,
-  flowchart: Workflow,
-  'diagram-node': BoxSelect,
-  'diagram-connector': Waypoints,
-};
-
-const PRIMARY_TOOLS: ComponentKind[] = [
-  'heading',
-  'subheading',
-  'paragraph',
-  'list',
-  'image',
-  'rect',
-  'ellipse',
-  'line',
-  'arrow',
-  'table',
-  'bar-chart',
-  'timeline',
-  'flowchart',
-];
-
-const CATEGORIES = ['text', 'shape', 'media', 'data', 'chrome', 'diagram'] as const;
-type Category = (typeof CATEGORIES)[number];
-
-const CATEGORY_LABEL: Record<Category, string> = {
-  text: 'Text',
-  shape: 'Shapes',
-  media: 'Media',
-  data: 'Data',
-  chrome: 'Slide furniture',
-  diagram: 'Diagrams',
-};
-
-const ALIGN_OPS = [
-  { op: 'left', label: 'Align left', icon: AlignStartVertical },
-  { op: 'center-h', label: 'Align centre horizontally', icon: AlignCenterVertical },
-  { op: 'right', label: 'Align right', icon: AlignEndVertical },
-  { op: 'top', label: 'Align top', icon: AlignStartHorizontal },
-  { op: 'center-v', label: 'Align centre vertically', icon: AlignCenterHorizontal },
-  { op: 'bottom', label: 'Align bottom', icon: AlignEndHorizontal },
-] as const;
+import { ToolButton, ToolDivider } from './editor-ui';
+import { useI18n } from '@/lib/i18n/provider';
+import { KIND_ICONS, PRIMARY_TOOLS, kindLabel, useToolPanel, type ToolPanelId } from './tool-panels';
 
 export interface ToolbarProps {
   onPresent?: () => void;
@@ -102,8 +33,17 @@ export interface ToolbarProps {
   propertiesOpen?: boolean;
   onToggleAgent?: () => void;
   agentOpen?: boolean;
-  mode?: 'slide' | 'html';
+  mode?: 'slide' | 'code';
   onToggleMode?: () => void;
+}
+
+/** Reveals the tool panel; the studio shell also raises the properties dock. */
+function useToolPanelDisclosure() {
+  const { panel, setPanel } = useToolPanel();
+  return {
+    panel,
+    toggle: (id: ToolPanelId) => setPanel(panel === id ? null : id),
+  };
 }
 
 export function Toolbar({
@@ -117,31 +57,15 @@ export function Toolbar({
   onToggleMode,
 }: ToolbarProps) {
   const { doc, selection, dispatch, undo, redo, canUndo, canRedo, guidesVisible, setGuidesVisible } = usePresentationStore();
-  // One menu at a time: opening a second toolbar menu closes the first, so two
-  // dropdowns can never stack on top of each other.
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const toggleMenu = (id: string) => setOpenMenu((cur) => (cur === id ? null : id));
-  const closeMenu = () => setOpenMenu(null);
-  const insertOpen = openMenu === 'insert';
-  const byTypeOpen = openMenu === 'by-type';
-  const alignOpen = openMenu === 'align';
-  const arrangeOpen = openMenu === 'arrange';
+  const { t } = useI18n();
+  const { panel, toggle } = useToolPanelDisclosure();
 
   const defs = listComponentDefs();
-  const labelOf = (kind: ComponentKind) => defs.find((d) => d.kind === kind)?.label ?? kind;
   const primary = PRIMARY_TOOLS.filter((k) => defs.some((d) => d.kind === k));
-  const rest = defs.filter((d) => !PRIMARY_TOOLS.includes(d.kind as ComponentKind));
 
   const slideId = selection.slideId;
   const ids = selection.elementIds;
   const hasSelection = ids.length > 0;
-  const single = ids.length === 1;
-
-  const anyUnlocked = useMemo(() => {
-    const slide = doc.slides.find((s) => s.id === selection.slideId);
-    if (!slide || ids.length === 0) return true;
-    return slide.elements.some((e) => ids.includes(e.id) && !e.locked);
-  }, [doc.slides, selection.slideId, ids]);
 
   const insert = (kind: ComponentKind) => {
     if (!slideId) return;
@@ -151,26 +75,31 @@ export function Toolbar({
       // Cascade slightly so repeated inserts never land invisibly on top.
       payload: { slideId, kind, x: 160 + (ids.length % 5) * 24, y: 140 + (ids.length % 4) * 24 },
     });
-    closeMenu();
   };
 
-  const kinds = (c: Category) => defs.filter((d) => d.category === c);
+  /** Shared attributes so a panel button reads as a disclosure, not a menu. */
+  const disclosure = (id: ToolPanelId) => ({
+    'aria-expanded': panel === id,
+    'aria-controls': `studio-tool-${id}`,
+    onClick: () => toggle(id),
+  });
 
   return (
     <div
-      className="flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto px-2"
+      className="r1-scroll-none flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto px-2"
       data-testid="studio-toolbar"
       role="toolbar"
-      aria-label="Editor tools"
+      aria-label={t('studio.tools.toolbar')}
     >
-      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Insert ▾">
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('studio.tools.insert')}>
         {primary.map((kind) => {
           const Icon = KIND_ICONS[kind];
+          const name = kindLabel(t, kind);
           return (
             <ToolButton
               key={kind}
-              label={labelOf(kind)}
-              ariaLabel={`Insert ${labelOf(kind)}`}
+              label={name}
+              ariaLabel={t('studio.tools.insertItem', { name })}
               iconOnly
               disabled={!slideId}
               onClick={() => insert(kind)}
@@ -178,83 +107,29 @@ export function Toolbar({
             />
           );
         })}
+        <ToolButton
+          label={t('studio.tools.insert')}
+          iconOnly
+          {...disclosure('insert')}
+          icon={
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          }
+        />
+        <ToolButton
+          label={t('studio.tools.byType')}
+          iconOnly
+          disabled={!slideId}
+          {...disclosure('by-type')}
+          icon={<LayoutGrid size={14} strokeWidth={1.75} />}
+        />
       </div>
-
-      <Menu
-        label="Insert ▾"
-        open={insertOpen}
-        onOpenChange={(v) => (v ? toggleMenu('insert') : closeMenu())}
-        width="w-52"
-        trigger={
-          <ToolButton
-            label="Insert ▾"
-            aria-expanded={insertOpen}
-            aria-haspopup="menu"
-            onClick={() => toggleMenu('insert')}
-            icon={<Plus size={14} strokeWidth={2} />}
-          />
-        }
-      >
-        {(close) => (
-          <>
-            <MenuLabel>More components</MenuLabel>
-            {rest.map((d) => {
-              const Icon = KIND_ICONS[d.kind as ComponentKind];
-              return (
-                <MenuItem
-                  key={d.kind}
-                  label={d.label}
-                  icon={Icon ? <Icon size={13} strokeWidth={1.75} /> : undefined}
-                  onClick={() => { insert(d.kind as ComponentKind); close(); }}
-                />
-              );
-            })}
-          </>
-        )}
-      </Menu>
-
-      <Menu
-        label="By type ▾"
-        open={byTypeOpen}
-        onOpenChange={(v) => (v ? toggleMenu('by-type') : closeMenu())}
-        width="w-56"
-        trigger={
-          <ToolButton
-            label="By type ▾"
-            aria-expanded={byTypeOpen}
-            aria-haspopup="menu"
-            onClick={() => toggleMenu('by-type')}
-            icon={<LayoutGrid size={14} strokeWidth={1.75} />}
-          />
-        }
-      >
-        {(close) => (
-          <>
-            {CATEGORIES.map((c, i) => (
-              <div key={c}>
-                {i > 0 && <MenuDivider />}
-                <MenuLabel>{CATEGORY_LABEL[c]}</MenuLabel>
-                {kinds(c).map((d) => {
-                  const Icon = KIND_ICONS[d.kind as ComponentKind];
-                  return (
-                    <MenuItem
-                      key={d.kind}
-                      label={d.label}
-                      icon={Icon ? <Icon size={13} strokeWidth={1.75} /> : undefined}
-                      onClick={() => { insert(d.kind as ComponentKind); close(); }}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </>
-        )}
-      </Menu>
 
       <ToolDivider />
 
       <ToolButton
-        label="Undo"
+        label={t('studio.tools.undo')}
         keys="Ctrl+Z"
         iconOnly
         disabled={!canUndo}
@@ -262,7 +137,7 @@ export function Toolbar({
         icon={<Undo2 size={15} strokeWidth={1.75} />}
       />
       <ToolButton
-        label="Redo"
+        label={t('studio.tools.redo')}
         keys="Ctrl+Shift+Z"
         iconOnly
         disabled={!canRedo}
@@ -272,177 +147,56 @@ export function Toolbar({
 
       <ToolDivider />
 
-      <Menu
-        label="Align and distribute"
-        open={alignOpen}
-        onOpenChange={(v) => (v ? toggleMenu('align') : closeMenu())}
-        width="w-[15.5rem]"
-        trigger={
-          <ToolButton
-            label="Align and distribute"
-            iconOnly
-            disabled={!hasSelection}
-            aria-haspopup="menu"
-            aria-expanded={alignOpen}
-            onClick={() => toggleMenu('align')}
-            icon={<AlignCenterHorizontal size={15} strokeWidth={1.75} />}
-          />
-        }
-      >
-        {(close) => (
-          <>
-            <MenuLabel>Align</MenuLabel>
-            <div className="grid grid-cols-3 gap-0.5 pb-1">
-              {ALIGN_OPS.map((a) => (
-                <ToolButton
-                  key={a.op}
-                  label={a.label}
-                  iconOnly
-                  variant="subtle"
-                  onClick={() => {
-                    if (slideId) dispatch({ type: 'align', label: `Align ${a.op}`, payload: { slideId, elementIds: ids, op: a.op } });
-                    close();
-                  }}
-                  icon={<a.icon size={15} strokeWidth={1.75} />}
-                />
-              ))}
-            </div>
-            <MenuDivider />
-            <MenuItem
-              label="Distribute horizontally"
-              icon={<AlignHorizontalDistributeCenter size={13} strokeWidth={1.75} />}
-              disabled={ids.length < 3}
-              onClick={() => { if (slideId) dispatch({ type: 'distribute', label: 'Distribute horizontally', payload: { slideId, elementIds: ids, orientation: 'horizontal' } }); close(); }}
-            />
-            <MenuItem
-              label="Distribute vertically"
-              icon={<AlignVerticalDistributeCenter size={13} strokeWidth={1.75} />}
-              disabled={ids.length < 3}
-              onClick={() => { if (slideId) dispatch({ type: 'distribute', label: 'Distribute vertically', payload: { slideId, elementIds: ids, orientation: 'vertical' } }); close(); }}
-            />
-            <MenuDivider />
-            <MenuItem
-              label="Stack into a row"
-              icon={<MoveHorizontal size={13} strokeWidth={1.75} />}
-              disabled={ids.length < 2}
-              onClick={() => { if (slideId) dispatch({ type: 'stack', label: 'Stack horizontally', payload: { slideId, elementIds: ids, direction: 'row', gap: 16, align: 'start' } }); close(); }}
-            />
-            <MenuItem
-              label="Stack into a column"
-              icon={<MoveVertical size={13} strokeWidth={1.75} />}
-              disabled={ids.length < 2}
-              onClick={() => { if (slideId) dispatch({ type: 'stack', label: 'Stack vertically', payload: { slideId, elementIds: ids, direction: 'column', gap: 16, align: 'start' } }); close(); }}
-            />
-          </>
-        )}
-      </Menu>
+      <ToolButton
+        label={t('studio.tools.align')}
+        iconOnly
+        disabled={!hasSelection}
+        {...disclosure('align')}
+        icon={<AlignCenterHorizontal size={15} strokeWidth={1.75} />}
+      />
 
       <ToolButton
-        label="Group"
-        ariaLabel="Group selected elements"
+        label={t('studio.tools.group')}
+        ariaLabel={t('studio.tools.groupAll')}
         keys="Ctrl+G"
         iconOnly
         disabled={ids.length < 2}
-        onClick={() => slideId && dispatch({ type: 'group', label: 'Group', payload: { slideId, elementIds: ids } })}
+        onClick={() => slideId && dispatch({ type: 'group', label: t('studio.tools.group'), payload: { slideId, elementIds: ids } })}
         icon={<GripVertical size={15} strokeWidth={1.75} />}
       />
 
-      <Menu
-        label="Arrange"
-        open={arrangeOpen}
-        onOpenChange={(v) => (v ? toggleMenu('arrange') : closeMenu())}
-        width="w-52"
-        trigger={
-          <ToolButton
-            label="Arrange"
-            iconOnly
-            disabled={!hasSelection}
-            aria-haspopup="menu"
-            aria-expanded={arrangeOpen}
-            onClick={() => toggleMenu('arrange')}
-            icon={<MoveUp size={15} strokeWidth={1.75} />}
-          />
-        }
-      >
-        {(close) => (
-          <>
-            <MenuLabel>Order</MenuLabel>
-            <MenuItem
-              label="Bring to front"
-              icon={<MoveUp size={13} strokeWidth={1.75} />}
-              disabled={!single}
-              onClick={() => { if (slideId) dispatch({ type: 'set_layer', label: 'Bring to front', payload: { slideId, elementId: ids[0], op: 'front' } }); close(); }}
-            />
-            <MenuItem
-              label="Bring forward"
-              hint="Ctrl+]"
-              icon={<ArrowRight size={13} strokeWidth={1.75} />}
-              disabled={!single}
-              onClick={() => { if (slideId) dispatch({ type: 'set_layer', label: 'Bring forward', payload: { slideId, elementId: ids[0], op: 'forward' } }); close(); }}
-            />
-            <MenuItem
-              label="Send backward"
-              hint="Ctrl+["
-              icon={<ArrowRight size={13} strokeWidth={1.75} className="-scale-x-100" />}
-              disabled={!single}
-              onClick={() => { if (slideId) dispatch({ type: 'set_layer', label: 'Send backward', payload: { slideId, elementId: ids[0], op: 'backward' } }); close(); }}
-            />
-            <MenuItem
-              label="Send to back"
-              icon={<MoveDown size={13} strokeWidth={1.75} />}
-              disabled={!single}
-              onClick={() => { if (slideId) dispatch({ type: 'set_layer', label: 'Send to back', payload: { slideId, elementId: ids[0], op: 'back' } }); close(); }}
-            />
-            <MenuDivider />
-            <MenuLabel>Selection</MenuLabel>
-            <MenuItem
-              label="Duplicate"
-              hint="Ctrl+D"
-              icon={<Copy size={13} strokeWidth={1.75} />}
-              disabled={!hasSelection}
-              onClick={() => { if (slideId) dispatch({ type: 'duplicate_element', label: 'Duplicate', payload: { slideId, elementIds: ids } }); close(); }}
-            />
-            <MenuItem
-              label={anyUnlocked ? 'Lock' : 'Unlock'}
-              hint="Ctrl+L"
-              icon={anyUnlocked ? <Lock size={13} strokeWidth={1.75} /> : <LockOpen size={13} strokeWidth={1.75} />}
-              disabled={!slideId || !hasSelection}
-              onClick={() => { if (slideId) dispatch({ type: 'set_lock', label: anyUnlocked ? 'Lock' : 'Unlock', payload: { slideId, elementIds: ids, locked: anyUnlocked } }); close(); }}
-            />
-            <MenuItem
-              label="Hide"
-              icon={<ImageOff size={13} strokeWidth={1.75} />}
-              disabled={!slideId || !hasSelection}
-              onClick={() => { if (slideId) dispatch({ type: 'set_hidden', label: 'Hide', payload: { slideId, elementIds: ids, hidden: true } }); close(); }}
-            />
-          </>
-        )}
-      </Menu>
+      <ToolButton
+        label={t('studio.tools.arrange')}
+        iconOnly
+        disabled={!hasSelection}
+        {...disclosure('arrange')}
+        icon={<MoveUp size={15} strokeWidth={1.75} />}
+      />
 
       <ToolButton
-        label="Delete"
+        label={t('studio.tools.delete')}
         keys="Del"
         iconOnly
         variant="danger"
         disabled={!slideId || !hasSelection}
-        onClick={() => slideId && dispatch({ type: 'remove_element', label: 'Delete', payload: { slideId, elementIds: ids } })}
+        onClick={() => slideId && dispatch({ type: 'remove_element', label: t('studio.tools.delete'), payload: { slideId, elementIds: ids } })}
         icon={<Trash2 size={15} strokeWidth={1.75} />}
       />
 
       <ToolDivider />
 
       <ToolButton
-        label="Snap guides"
+        label={t('studio.tools.snapGuides')}
         iconOnly
         active={guidesVisible}
         onClick={() => setGuidesVisible(!guidesVisible)}
         icon={<ScanLine size={15} strokeWidth={1.75} />}
       />
 
-      <span className="ml-auto flex shrink-0 items-center gap-1 pl-2">
+      <span className="ms-auto flex shrink-0 items-center gap-1 ps-2">
         {onToggleAgent && (
           <ToolButton
-            label="AI Agent"
+            label={t('studio.tools.agent')}
             iconOnly
             active={agentOpen}
             onClick={onToggleAgent}
@@ -452,7 +206,7 @@ export function Toolbar({
         )}
         {onToggleProperties && (
           <ToolButton
-            label="Properties"
+            label={propertiesOpen ? t('studio.chrome.hideProperties') : t('studio.tools.properties')}
             iconOnly
             active={propertiesOpen}
             onClick={onToggleProperties}
@@ -462,7 +216,7 @@ export function Toolbar({
         )}
         {onOpenHistory && (
           <ToolButton
-            label="Version history"
+            label={t('studio.tools.history')}
             iconOnly
             onClick={onOpenHistory}
             tip="left"
@@ -471,9 +225,9 @@ export function Toolbar({
         )}
         {onToggleMode && (
           <ToolButton
-            label={mode === 'html' ? 'Slide mode' : 'HTML mode'}
+            label={mode === 'code' ? t('studio.tools.slideMode') : t('studio.tools.codingMode')}
             keys="Ctrl+E"
-            active={mode === 'html'}
+            active={mode === 'code'}
             onClick={onToggleMode}
             tip="left"
             icon={<CodeIcon />}
@@ -481,7 +235,7 @@ export function Toolbar({
         )}
         {onPresent && (
           <ToolButton
-            label="Present"
+            label={t('studio.tools.present')}
             keys="F5"
             variant="primary"
             onClick={onPresent}

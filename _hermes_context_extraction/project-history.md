@@ -1,0 +1,17 @@
+# Project History — R1 University (from sessions + git log)
+
+- **08-12/13 — Physics engine era.** `Promte.md` (840 KB) master spec: machine-readable physics capability registry (laws/equations/solvers/visualizations). `ses_00984c7d`: capability-readiness layer, syllabus-readiness badges (Covered/Engine-Ready/Knowledge-Only/Missing), `/api/lab/generate` + AI World Builder. [CONFIRMED]
+- **08-13→21 — PhET migration era.** `ses_00374f6d` full-migration directive (perennial/scenery/axon/dot/sun/joist). Old custom physics lab ordered removed/deprecated. Later superseded: current labs are native R1 (`src/lib/labs/*`, routes `/lab/circuits`, `/lab/cad`, `/lab/destruction`, `/lab/sim/[simId]`). [STRONGLY SUPPORTED]
+- **08-21 — v0.8.0 multi-agent day.** Agent-1 Studio Phase 3, Agent-2 master overhaul, Agent-3 Lab expansion (48→121+ experiments), Agent-4 Community 2.0, final verify + release commit. Git: `e1ce9ac v0.8.0 — Infinite Tower, R1 Studio, Lab & Community`. [CONFIRMED]
+- **08-22 — Fix day.** Teacher review queue, AI 429s, Studio redesign + Gemini key/model fixes. Most fix todos left open (S11–S13). [CONFIRMED]
+- **08-24/25 — Studio blank-screen fix** (`ses_fca32f55`), close-out report missing. [CONFIRMED]
+- **08-27 — Theia decision + rebuild.** Custom IDE abandoned for Eclipse Theia 1.55.0 (`ses_fbf52916`, 6 phases). Same day: OpenRouter→Gemini migration starts (truncated). GitHub repo `ffdjexo102-creator/R1-School`. [CONFIRMED]
+- **08-27/28 — UI reconstruction (navy/indigo) + PhET 167.** All todos done. [CONFIRMED]
+- **08-28→09-01 — Theia runtime pain.** Backend unreachable, white/black screens, `0.0.0.0` URL bug, FAAT claimed-complete ×2 and refuted ×2 by user in running app, Supabase `save_my_gemini_key` RPC missing. [CONFIRMED]
+- **09-01 — Orchestrator honesty fixes** (`ses_fa20b715`): no "continues" on crash, space-path handling, Theia spawn. [CONFIRMED]
+- **09-02 — Welcome upgrade (PROMPT 02) + Studio admin-only beta.** [CONFIRMED]
+- **09-02→09 —coat: biggest session `f9cf40aa` (Welcome, 65 turns).** [CONFIRMED]
+- **09-09 — Anti-AI-look redesign; RSTUDIO decision.** Theia/VSIA ordered fully removed; RStudio = OpenCode engine + new R1 UI. [CONFIRMED]
+- **09-09→13 — RStudio + Work Assistance Zen rebuild.** Local OpenCode daemon removed; user's Zen key direct; fail-closed BYOK. Verified closed (`f656de6f`), consistency-audited (`f64fca5a`). Git: `12f0bad feat(work): Zen-gated Supabase-only production`. [CONFIRMED]
+- **09-13→15 (now) — Labs QA sprint.** Circuit dark-mode (2 rejected fixes), CAD refinement, CAD viewport, prod 404, 3-lab QA plan. Git HEAD: `a34aaa7 assets(tower): seven faculty illustrations`; working tree has UNCOMMITTED changes incl. Work routes, Sidebar, WelcomeGate, orchestrator. [CONFIRMED]
+- **Releases in git:** 0.6 → 0.7.x → 0.8.0 → 0.9.3 → 1.0.0 V4 → blocker-elimination 1.0.0 → Plans 1.0.2. Reports in repo root (`R1_FULL_AUDIT_REPORT*.md`, `R1_PRODUCTION_BROWSER_QA_REPORT_1.0.0.md`) corroborate release-QA culture. [CONFIRMED]

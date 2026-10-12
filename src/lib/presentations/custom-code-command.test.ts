@@ -162,3 +162,27 @@ describe('agent ops reach the same command', () => {
     }
   });
 });
+
+describe('doctype residue stored by an older sanitizer', () => {
+  it('keeps the deck valid so the block can be edited and healed', () => {
+    const doc = deck();
+    doc.slides[0].elements[0].code = { html: '<!DOCTYPE html>\n', css: '', js: '' };
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
+
+  it('still rejects a block storing markup the allowlist refuses', () => {
+    const doc = deck();
+    doc.slides[0].elements[0].code = { html: '<script>alert(1)</script>', css: '', js: '' };
+    const check = validatePresentation(doc);
+    expect(check.valid).toBe(false);
+    expect(check.issues.some((i) => /not in sanitized form/.test(i.message))).toBe(true);
+  });
+
+  it('still rejects a block with nothing in it', () => {
+    const doc = deck();
+    doc.slides[0].elements[0].code = { html: '', css: '', js: '' };
+    const check = validatePresentation(doc);
+    expect(check.valid).toBe(false);
+    expect(check.issues.some((i) => /no markup or script/.test(i.message))).toBe(true);
+  });
+});

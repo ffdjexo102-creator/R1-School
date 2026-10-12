@@ -3,23 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
-  BookOpen,
-  CheckCircle2,
-  FolderKanban,
-  GraduationCap,
-  HelpCircle,
   Loader2,
-  Megaphone,
-  MessageSquare,
-  Newspaper,
-  RotateCw,
   Send,
 } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { R1Section, R1Empty, R1Loading, R1Error, R1Note, R1StatLedger } from '@/components/r1/R1';
+import { R1Textarea } from '@/components/r1/R1Forms';
 import { useAuth } from '@/context/AuthContext';
 import {
   addComment,
@@ -30,23 +20,18 @@ import {
   type TeacherCommunityStats,
 } from '@/lib/community/api';
 
-const fieldCls =
-  'w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary';
-
 function Stat({
-  icon: Icon,
   value,
   label,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
   value: number;
   label: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-1">
-      <Icon className="h-4 w-4 text-primary" aria-hidden />
-      <p className="text-xl font-bold text-slate-900 dark:text-slate-100">{value}</p>
-      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</p>
+    <div>
+      <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{label}</dt>
+      <dd className="font-display text-[20px] tabular-nums text-slate-900 dark:text-white">{value}</dd>
     </div>
   );
 }
@@ -140,91 +125,70 @@ export default function TeacherCommunity() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Analytics */}
-      <Card className="dark:bg-slate-900 dark:border-slate-800" >
-        <CardHeader>
-          <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">Community Pulse</CardTitle>
-          <CardDescription className="dark:text-slate-400">
-            Live academic-activity numbers across R1 University.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <R1Section label="Community pulse" hint="Live academic-activity numbers">
           {statsError ? (
-            <p role="alert" className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
-              <AlertCircle className="h-3.5 w-3.5" /> {statsError}
-            </p>
+            <R1Error message={statsError} />
           ) : !stats ? (
-            <div className="flex items-center justify-center py-6 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading statistics…
-            </div>
+            <R1Loading label="Loading statistics" rows={2} />
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <Stat icon={GraduationCap} value={stats.activeAuthors7d} label="Active students (7 days)" />
-                <Stat icon={HelpCircle} value={stats.questionsUnanswered} label="Unanswered questions" />
-                <Stat icon={MessageSquare} value={stats.questionsTotal} label="Questions asked" />
-                <Stat icon={BookOpen} value={stats.papersCount} label="Scientific papers" />
-                <Stat icon={FolderKanban} value={stats.projectsCount} label="Projects shared" />
-              </div>
+              <dl className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-left lg:grid-cols-5">
+                <Stat value={stats.activeAuthors7d} label="Active students (7 days)" />
+                <Stat value={stats.questionsUnanswered} label="Unanswered questions" />
+                <Stat value={stats.questionsTotal} label="Questions asked" />
+                <Stat value={stats.papersCount} label="Scientific papers" />
+                <Stat value={stats.projectsCount} label="Projects shared" />
+              </dl>
               {stats.popularSubjects.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Most active subjects this week</p>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <div className="mt-4">
+                  <p className="r1-section-label text-slate-400 dark:text-slate-500">Most active subjects this week</p>
+                  <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                     {stats.popularSubjects.map((s) => (
-                      <li key={s.subject}>
-                        {s.subject} · <span className="font-bold">{s.count}</span>
+                      <li key={s.subject} className="tabular-nums">
+                        {s.subject} · <span className="font-semibold">{s.count}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
               {stats.activeAuthors7d === 0 && (
-                <p className="text-[11px] text-slate-400">
+                <R1Note className="mt-3">
                   No community activity in the last 7 days yet — encourage your students to publish and ask.
-                </p>
+                </R1Note>
               )}
             </>
           )}
-        </CardContent>
-      </Card>
+      </R1Section>
 
       {/* Publish */}
-      <Card className="dark:bg-slate-900 dark:border-slate-800">
-        <CardHeader>
-          <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-primary" /> Publish to the community
-          </CardTitle>
-          <CardDescription className="dark:text-slate-400">
+      <R1Section label="Publish to the community" hint="Faculty attribution">
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
             Announcements reach everyone; your name appears with a restrained Faculty attribution.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">
+          </p>
+          <div role="radiogroup" aria-label="Post type" className="mt-3 flex flex-wrap gap-1.5">
             {(
               [
-                ['announcement', 'Announcement', Megaphone],
-                ['discussion', 'Educational discussion', Newspaper],
-                ['tutorial', 'Tutorial', CheckCircle2],
+                ['announcement', 'Announcement'],
+                ['discussion', 'Educational discussion'],
+                ['tutorial', 'Tutorial'],
               ] as const
-            ).map(([value, label, Icon]) => (
-              <button
+            ).map(([value, label]) => (
+              <Button
                 key={value}
                 type="button"
-                role="radio"
-                aria-checked={pubType === value}
+                size="sm"
+                variant={pubType === value ? 'default' : 'outline'}
                 onClick={() => setPubType(value)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
-                  pubType === value
-                    ? 'border-primary bg-primary/5 text-primary'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300',
-                )}
+                aria-pressed={pubType === value}
+                className="text-xs"
               >
-                <Icon className="h-3 w-3" /> {label}
-              </button>
+                {label}
+              </Button>
             ))}
           </div>
+          <div className="mt-3 space-y-3">
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -238,101 +202,84 @@ export default function TeacherCommunity() {
             }
             aria-label="Title"
           />
-          <textarea
+          <R1Textarea
             rows={4}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={20000}
             placeholder="Write your message to students…"
             aria-label="Content"
-            className={fieldCls}
           />
           {publishMsg && (
-            <p role="status" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{publishMsg}</p>
+            <p role="status" className="border-t border-slate-200 pt-3 text-xs font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300">{publishMsg}</p>
           )}
-          {publishError && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{publishError}</p>
-          )}
+          {publishError && <R1Error message={publishError} />}
           <div className="flex justify-end">
-            <Button size="sm" className="text-xs font-semibold gap-1.5" onClick={publish} disabled={publishing || !title.trim() || !body.trim()}>
-              {publishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Publish
+            <Button size="sm" className="gap-1.5 text-xs font-semibold" onClick={publish} disabled={publishing || !title.trim() || !body.trim()}>
+              {publishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} Publish
             </Button>
           </div>
-        </CardContent>
-      </Card>
+          </div>
+      </R1Section>
 
       {/* Open student questions */}
-      <Card className="dark:bg-slate-900 dark:border-slate-800">
-        <CardHeader>
-          <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <HelpCircle className="h-5 w-5 text-amber-500" /> Student questions awaiting an answer
-          </CardTitle>
-          <CardDescription className="dark:text-slate-400">
+      <R1Section label="Student questions" hint="Awaiting an answer">
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
             Respond directly in the community thread. Answers carry Faculty attribution.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </p>
           {questionsLoading ? (
-            <div className="flex items-center justify-center py-8 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading questions…
-            </div>
+            <R1Loading label="Loading questions" rows={2} />
           ) : questions.length === 0 ? (
-            <p className="text-center py-8 text-xs italic text-slate-400">
-              No unanswered questions right now.
-            </p>
+            <R1Empty title="No unanswered questions right now." />
           ) : (
-            questions.map((q) => (
-              <article key={q.id} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <Link href={`/community/${q.id}`} className="text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-primary line-clamp-1">
+            <ol className="mt-1">
+            {questions.map((q, i) => (
+              <li key={q.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                <div className="flex items-start gap-4">
+                  <span className="w-7 shrink-0 font-display text-[13px] tabular-nums text-slate-300 dark:text-slate-600" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/community/${q.id}`} className="block truncate text-[14px] font-semibold text-slate-900 hover:underline hover:underline-offset-4 dark:text-slate-100">
                       {q.title || q.content.slice(0, 80)}
                     </Link>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-slate-400">
                       {q.author_name} · {q.subject || 'General'}
                     </p>
+                    {!q.title && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{q.content}</p>
+                    )}
                   </div>
-                  <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px] font-semibold" onClick={() => { setReplyTo(replyTo === q.id ? null : q.id); setReplyDraft(q.id === replyTo ? '' : replyDraft); }}>
+                  <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" onClick={() => { setReplyTo(replyTo === q.id ? null : q.id); setReplyDraft(q.id === replyTo ? '' : replyDraft); }}>
                     Respond
                   </Button>
                 </div>
-                {!q.title && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{q.content}</p>
-                )}
                 {replyTo === q.id && (
-                  <div className="space-y-2 pt-1">
-                    <label htmlFor={`teacher-reply-${q.id}`} className="sr-only">
-                      Your response
-                    </label>
-                    <textarea
+                  <div className="mt-3 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                    <R1Textarea
                       id={`teacher-reply-${q.id}`}
                       rows={3}
                       value={replyDraft}
                       onChange={(e) => setReplyDraft(e.target.value)}
                       placeholder="Give a precise, encouraging answer…"
-                      className={fieldCls}
+                      aria-label="Your response"
                     />
                     <div className="flex justify-end gap-2">
                       <Button size="sm" variant="ghost" className="text-xs" onClick={() => setReplyTo(null)}>
                         Cancel
                       </Button>
                       <Button size="sm" className="text-xs font-semibold" disabled={replyBusy || !replyDraft.trim()} onClick={() => sendReply(q)}>
-                        {replyBusy && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />} Send response
+                        {replyBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Send response
                       </Button>
                     </div>
                   </div>
                 )}
-              </article>
-            ))
+              </li>
+            ))}
+            </ol>
           )}
-          {replyError && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
-              <AlertCircle className="h-3.5 w-3.5" /> {replyError}{' '}
-              <button type="button" onClick={load} className="inline-flex items-center gap-1 font-semibold underline"><RotateCw className="h-3 w-3" /> Retry</button>
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          {replyError && <R1Error message={replyError} onRetry={load} />}
+      </R1Section>
     </div>
   );
 }

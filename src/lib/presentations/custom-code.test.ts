@@ -1,14 +1,17 @@
 // ─── M10 custom HTML/CSS/JS blocks ───────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import {
+  ERASED_SCENE_ERROR,
   buildCustomCodeSandbox,
   checkCustomJs,
   customCodeScope,
+  erasedScene,
   isCanonicalCustomCode,
   sanitizeCustomCode,
   sanitizeCustomCss,
   sanitizeCustomHtml,
   scopeSelector,
+  stripDocTypes,
 } from './custom-code';
 
 const scope = customCodeScope('el-1');
@@ -181,5 +184,76 @@ describe('sandbox runtime', () => {
     expect(html).not.toContain('parent.location');
     // The block's own CSS is applied inside the sandbox document.
     expect(html).toContain('.bar{color:red}');
+  });
+});
+
+describe('pasted HTML documents', () => {
+  const document = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Deck</title>
+<style>h1 { color: red; }</style>
+</head>
+<body>
+<div class="hero"><h1>Hello</h1><p>World</p></div>
+<script>console.log(1)</script>
+</body>
+</html>`;
+
+  it('keeps the body of a full document, doctype and all', () => {
+    const out = sanitizeCustomHtml(document);
+    expect(out.html).toContain('<div class="hero"><h1>Hello</h1><p>World</p></div>');
+    // The document shell is not slide markup, and a fragment cannot carry a
+    // doctype: it is dropped, never stored as the whole scene.
+    expect(out.html).not.toContain('<!DOCTYPE');
+    expect(out.html).not.toContain('<meta');
+    expect(out.html).not.toContain('<html');
+    expect(out.html).not.toContain('<body');
+    // What the allowlist refuses with its content is still reported, honestly.
+    expect(out.notes).toContain('dropped <style> element');
+    expect(out.notes).toContain('dropped <script> element');
+  });
+
+  it('a void element does not swallow the rest of the document', () => {
+    // Regression: <meta> is void, so it never closes. Skipping until a closer
+    // that never arrives used to discard everything after it — which for a
+    // pasted document meant the entire body.
+    const out = sanitizeCustomHtml('<html><head><meta charset="utf-8"></head><body><p>Hi</p></body></html>');
+    expect(out.html).toBe('<p>Hi</p>');
+    expect(out.notes).toContain('dropped <meta> element');
+  });
+
+  it('strips the doctype declaration itself', () => {
+    expect(sanitizeCustomHtml('<!DOCTYPE html><p>Hi</p>').html).toBe('<p>Hi</p>');
+    expect(stripDocTypes('<!DOCTYPE html>\n<p>Hi</p>')).toBe('<p>Hi</p>');
+    expect(stripDocTypes('<!DOCTYPE html>\n')).toBe('');
+    expect(stripDocTypes('<p>not a declaration</p>')).toBe('<p>not a declaration</p>');
+  });
+
+  it('is stable: sanitizing the result again changes nothing', () => {
+    const once = sanitizeCustomHtml(document).html;
+    expect(sanitizeCustomHtml(once).html).toBe(once);
+    expect(isCanonicalCustomCode({ html: once, css: '', js: '' }, scope)).toBe(true);
+  });
+
+  it('leaves an incomplete document intact rather than truncating it', () => {
+    expect(sanitizeCustomHtml('<div class="a"><h1>Partial').html).toBe('<div class="a"><h1>Partial');
+  });
+});
+
+describe('erasedScene guard', () => {
+  it('fires only when markup was written and none of it survived', () => {
+    expect(erasedScene('<iframe src="https://evil.test"></iframe>', '')).toBe(true);
+    expect(erasedScene('<!DOCTYPE html>\n', '')).toBe(true);
+    expect(erasedScene('  ', '')).toBe(false); // an explicit clear is not erasure
+    expect(erasedScene('', '')).toBe(false);
+    expect(erasedScene('<iframe></iframe>', '<p>kept</p>')).toBe(false);
+    expect(erasedScene(undefined, '')).toBe(false);
+  });
+
+  it('names the reason without promising an empty scene', () => {
+    expect(ERASED_SCENE_ERROR).toMatch(/None of your HTML survived sanitization/);
+    expect(ERASED_SCENE_ERROR).toMatch(/the slide is untouched/);
   });
 });

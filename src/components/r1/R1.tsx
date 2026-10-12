@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/provider';
 
 /**
  * R1 University — shared editorial primitives.
@@ -147,5 +148,138 @@ export function R1Note({ children, className }: { children: React.ReactNode; cla
     <p className={cn('text-[11px] leading-relaxed text-slate-400 dark:text-slate-500', className)}>
       {children}
     </p>
+  );
+}
+
+/**
+ * Standard document page shell — the Tier 1 rhythm.
+ * `max-w-6xl mx-auto px-0 space-y-10 pb-10`. Route-group layouts already
+ * supply outer padding; this keeps every document page on one register.
+ */
+export function R1Page({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('mx-auto max-w-6xl space-y-10 pb-10', className)}>{children}</div>;
+}
+
+/** Quiet empty state — hairline entry, no dashed cards or theatrics. */
+export function R1Empty({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="border-t border-slate-200 py-6 dark:border-slate-800">
+      <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{title}</p>
+      {body && <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">{body}</p>}
+      {action && <div className="mt-3">{action}</div>}
+    </div>
+  );
+}
+
+/** Quiet loading state — hairline skeleton bars, matching Dashboard/Lessons. */
+export function R1Loading({ label, rows = 3 }: { label?: string; rows?: number }) {
+  const { t } = useI18n();
+  return (
+    <ol className="mt-1" aria-live="polite" aria-label={label ?? t('r1.loading')}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <li
+          key={i}
+          className="flex items-center gap-4 border-t border-slate-200 py-4 last:border-b dark:border-slate-800"
+        >
+          <span className="h-3 w-7 bg-slate-100 dark:bg-slate-800" aria-hidden="true" />
+          <span className="flex-1 space-y-2" aria-hidden="true">
+            <span className="block h-3.5 w-2/3 bg-slate-100 dark:bg-slate-800" />
+            <span className="block h-2.5 w-1/3 bg-slate-100 dark:bg-slate-800" />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Quiet inline error — hairline rule, matching Dashboard. */
+export function R1Error({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div
+      className="flex items-center gap-2 border-b border-red-200 pb-3 text-xs font-medium text-red-700 dark:border-red-900/40 dark:text-red-300"
+      role="alert"
+    >
+      <span className="flex-1">{message}</span>
+      {onRetry && (
+        <button
+          onClick={onRetry}
+          className="font-semibold underline underline-offset-2 hover:no-underline"
+        >
+          {t('r1.retry')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Ledger table — the Dashboard "Recent activity" language.
+ * Thin 2px header rule, 10px uppercase headings, hairline rows.
+ */
+export function R1LedgerTable({
+  columns,
+  children,
+  minWidth = 560,
+}: {
+  columns: string[];
+  children: React.ReactNode;
+  minWidth?: number;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left" style={{ minWidth }}>
+        <thead>
+          <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+            {columns.map((c, i) => (
+              <th
+                key={c}
+                scope="col"
+                className={cn(
+                  'py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400',
+                  i === 0 && 'w-24',
+                  i === columns.length - 1 && 'text-right',
+                )}
+              >
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Ledger stat row — Dashboard "Standing" subordinate ledger. */
+export function R1StatLedger({ stats }: { stats: { v: string; l: string }[] }) {
+  return (
+    <dl className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-left">
+      {stats.map((s) => (
+        <div key={s.l}>
+          <dt className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            {s.l}
+          </dt>
+          <dd className="font-display text-[20px] tabular-nums text-slate-900 dark:text-white">
+            {s.v}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

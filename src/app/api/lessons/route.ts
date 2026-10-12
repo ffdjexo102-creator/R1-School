@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/supabase/server';
 import { originGuard } from '@/lib/auth/origin';
 import { AiLesson } from '@/lib/lessons/types';
 import { resolveWelcomeCompleted, WELCOME_REQUIRED_MESSAGE } from '@/lib/r1/guard';
@@ -102,16 +102,28 @@ export async function POST(req: NextRequest) {
     const yearRaw = String(body.academicYear || body.academic_year || '').trim();
     if (['1','2','3','4','5','6','master','phd'].includes(yearRaw)) academic_year = yearRaw;
 
-    // If not provided, try to enrich from Welcome snapshot (best-effort, no failure)
+    // Welcome snapshot enrichment: education_* columns revoked from
+    // anon/authenticated (20260902000001/00000002), so RLS-subject read
+    // always 42501s. Service-role scoped to own row, same as entitlements.ts.
+    // Best-effort for lesson creation, but failures logged not swallowed.
     if (!education_level || !specialization || !academic_year) {
       try {
-        const { data: prof } = await supabase.from('profiles').select('education_level, education_specialization, academic_year').eq('id', user.id).maybeSingle();
-        if (prof) {
+        const svc = createServiceSupabaseClient();
+        const { data: prof, error: profError } = await (svc as any)
+          .from('profiles')
+          .select('education_level, education_specialization, academic_year')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profError) {
+          console.warn('[lessons] Welcome profile enrichment failed', profError.code ?? profError.message);
+        } else if (prof) {
           if (!education_level && prof.education_level) education_level = prof.education_level as string;
           if (!specialization && (prof as any).education_specialization) specialization = (prof as any).education_specialization as string;
           if (!academic_year && (prof as any).academic_year) academic_year = (prof as any).academic_year as string;
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[lessons] Welcome profile enrichment threw', err instanceof Error ? err.message : err);
+      }
     }
 
     const baseRow: Record<string, unknown> = {

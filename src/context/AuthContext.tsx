@@ -460,9 +460,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ── Update Profile Metadata ───────────────────────────────────────────────
+  // Header-overflow guard: these fields are mirrored into Supabase Auth
+  // user_metadata, which is embedded in the JWT and persisted by @supabase/ssr
+  // as Cookie header(s) on EVERY request (including /_next/static assets). An
+  // unbounded bio or a pasted data:image URL as avatarUrl inflates the session
+  // cookie past Node's 16 KB header limit, and the custom server then rejects
+  // requests with `clientError Parse Error: Header overflow` before Next.js
+  // even runs. Caps below keep the session cookie small; photo uploads go to
+  // Supabase Storage (uploadProfileAvatar) and only the short public URL is
+  // stored here.
+  const PROFILE_FIELD_LIMITS = { displayName: 80, username: 40, bio: 500, avatarUrl: 2048 };
+
+  function sanitizeProfileUpdates(updates: Partial<UserProfile>): { clean: Partial<UserProfile>; error?: string } {
+    const clean: Partial<UserProfile> = { ...updates };
+    if (typeof clean.displayName === 'string') clean.displayName = clean.displayName.trim().slice(0, PROFILE_FIELD_LIMITS.displayName);
+    if (typeof clean.username === 'string') clean.username = clean.username.replace('@', '').trim().toLowerCase().slice(0, PROFILE_FIELD_LIMITS.username);
+    if (typeof clean.bio === 'string') clean.bio = clean.bio.slice(0, PROFILE_FIELD_LIMITS.bio);
+    if (typeof clean.avatarUrl === 'string') {
+      const url = clean.avatarUrl.trim();
+      if (url.length > PROFILE_FIELD_LIMITS.avatarUrl) {
+        return { clean, error: 'Profile photo URL is too long. Upload the photo instead of pasting its data.' };
+      }
+      // Only remote http(s) URLs belong in auth metadata. data:/blob: URLs are
+      // megabytes of base64 that would blow up the session cookie for every request.
+      if (url !== '' && !/^https?:\/\//i.test(url)) {
+        return { clean, error: 'That photo value cannot be saved to your profile (pasted image data is too large). Use Upload Photo instead.' };
+      }
+      clean.avatarUrl = url;
+    }
+    return { clean };
+  }
+
   const updateProfile = async (updates: Partial<UserProfile>): Promise<{ success: boolean; error?: string }> => {
     if (user) {
-      const updated = { ...user, ...updates };
+      const { clean, error: sanitizeError } = sanitizeProfileUpdates(updates);
+      if (sanitizeError) return { success: false, error: sanitizeError };
+      const updated = { ...user, ...clean };
       setCurrentUserSession(updated);
       const realSession = !!session?.user && session.user.id === updated.id;
       if (realSession) {
@@ -487,10 +520,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const { error } = await supabase.auth.updateUser({
             data: {
-              full_name: updates.displayName,
-              username: updates.username,
-              bio: updates.bio,
-              avatar_url: updates.avatarUrl ?? '',
+              full_name: clean.displayName,
+              username: clean.username,
+              bio: clean.bio,
+              avatar_url: clean.avatarUrl ?? '',
             },
           });
           if (error) {

@@ -1,0 +1,783 @@
+/**
+ * R1 CAD Lab — native stylesheet.
+ * Written for R1 University (flat white surfaces, hairlines, navy accent,
+ * serif display, tabular numerals). Application chrome uses R1 tokens;
+ * the sketch-plane rules below carry the drafting chalk language:
+ * whiteboard (light) surfaces with ink geometry, blackboard (dark)
+ * surfaces with chalk geometry. The --cad-* variables are the single
+ * mechanism the SVG surface reads (see Canvas.tsx grid patterns).
+ */
+
+.rlab-cad {
+  --cad-grid-dot: #d8dcd9;
+  --cad-grid-line: #e7e9e6;
+  --cad-canvas-bg: #f8f9f5;
+}
+
+.rlab-cad kbd {
+  font-family: inherit;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 4px;
+  min-width: 18px;
+  padding: 1px 4px;
+  text-align: center;
+  white-space: nowrap;
+  background: hsl(var(--muted));
+}
+
+/* ── Masthead actions / project line ─────────────────────── */
+.rlab-masthead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rlab-projectline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.rlab-title-input {
+  max-width: 22rem;
+  height: 2.25rem;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+
+.rlab-live {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Workspace: tabbed below lg, three columns on desktop ── */
+.rlab-workspace {
+  display: none;
+  margin-top: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .rlab-workspace {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr) 308px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+.rlab-mobile { margin-top: 1.25rem; }
+@media (min-width: 1024px) {
+  .rlab-mobile { display: none; }
+}
+.rlab-mobile-panel { margin-top: 1rem; }
+.rlab-mobile-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.rlab-toolscroll { overflow-x: auto; }
+
+/* ── Toolbar ─────────────────────────────────────────────── */
+.rlab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.75rem 1rem;
+  overflow-x: auto;
+  padding: 0.4rem 0.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.rlab-toolgroup {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 0.25rem;
+}
+.rlab-toolrow { display: flex; align-items: center; gap: 2px; }
+.rlab-toollabel {
+  user-select: none;
+  padding: 0 0.25rem;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-toolbtn {
+  height: 2rem;
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  font-size: 11px;
+  font-weight: 500;
+}
+.rlab-toolbtn-active {
+  background: hsl(var(--muted));
+}
+
+/* ── Sketch / canvas frame ───────────────────────────────── */
+.rlab-sketch { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.rlab-canvas-frame {
+  position: relative;
+  height: 62dvh;
+  min-height: 420px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: var(--cad-canvas-bg);
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .rlab-canvas-frame { height: 640px; }
+}
+/* The SketchCanvas root (.canvas-wrap) must fill the frame exactly: it is the
+   measured CAD viewport (ResizeObserver) and the pointer surface for the
+   whole sketch plane. This selector intentionally carries three classes so
+   it keeps winning over `.rlab-cad .canvas-wrap` (position: relative) —
+   that rule previously won on specificity, collapsed the viewport into a
+   ~150px strip (SVG default height), and left the rest of the frame as a
+   dead area below the X axis. Do not weaken this selector. */
+.rlab-cad .rlab-canvas-frame > .canvas-wrap { position: absolute; inset: 0; }
+
+.rlab-notice-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; width: 100%; }
+.rlab-notice-body { min-width: 0; flex: 1; }
+.rlab-notice-body p { margin: 2px 0 0; }
+.rlab-mono { font-family: Consolas, monospace; font-size: 11px; }
+.rlab-mono-strong { font-family: Consolas, monospace; color: hsl(var(--foreground)); }
+.rlab-quiet { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.rlab-code { font-family: Consolas, monospace; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.rlab-truncate { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rlab-ok { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgb(22 101 52); }
+.dark .rlab-ok { color: rgb(134 239 172); }
+
+/* ── Sketch browser ──────────────────────────────────────── */
+.rlab-browser { display: flex; flex-direction: column; gap: 0.75rem; }
+.rlab-browsertabs {
+  display: flex;
+  gap: 2px;
+  border-radius: var(--radius);
+  background: hsl(var(--muted));
+  padding: 2px;
+}
+.rlab-browsertab {
+  flex: 1;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.rlab-browsertab:hover { color: hsl(var(--foreground)); }
+.rlab-browsertab-active {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.rlab-browserlist { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.rlab-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  font-size: 12px;
+  color: hsl(var(--foreground));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.rlab-row:hover { background: hsl(var(--muted)); }
+.rlab-row-active { background: hsl(var(--muted)); box-shadow: inset 0 0 0 1px hsl(var(--border)); }
+.rlab-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-weight: 600; }
+.rlab-row-meta { font-family: Consolas, monospace; font-size: 10px; font-weight: 400; opacity: 0.6; }
+.rlab-dot { height: 6px; width: 6px; border-radius: 50%; background: currentColor; opacity: 0.4; flex-shrink: 0; }
+.rlab-dot-ok { background: rgb(34 197 94); opacity: 1; }
+.rlab-dot-error { background: rgb(239 68 68); opacity: 1; }
+.rlab-wide { width: 100%; }
+
+/* ── Inspector ───────────────────────────────────────────── */
+.rlab-inspector { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.rlab-solver { display: flex; flex-direction: column; gap: 0.5rem; }
+.rlab-solver-head { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-solver-icon {
+  display: flex; align-items: center; justify-content: center;
+  height: 1.75rem; width: 1.75rem; border-radius: 8px;
+  background: hsl(var(--muted)); color: hsl(var(--muted-foreground));
+}
+.rlab-solver-head strong { font-size: 13px; }
+.rlab-solver-badge { margin-left: auto; }
+.rlab-solver-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: Consolas, monospace; font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-solver-foot b { color: hsl(var(--foreground)); }
+
+.rlab-card {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  background: hsl(var(--card)); padding: 0.75rem;
+}
+.rlab-card-head { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-card-head strong { font-size: 13px; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rlab-mini { height: 1.75rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.rlab-danger { color: rgb(220 38 38); }
+.rlab-danger:hover { background: rgb(254 242 242); color: rgb(185 28 28); }
+.dark .rlab-danger { color: rgb(248 113 113); }
+.dark .rlab-danger:hover { background: rgb(127 29 29 / 0.3); }
+
+.rlab-axisrow { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-axislabel { width: 1rem; font-size: 11px; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.rlab-axisfield { flex: 1; min-width: 0; }
+
+.rlab-field { display: flex; flex-direction: column; gap: 0.35rem; font-size: 12px; font-weight: 500; }
+.rlab-field-control { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-field-unit { font-size: 12px; color: hsl(var(--muted-foreground)); font-family: Consolas, monospace; }
+.rlab-number {
+  height: 2rem; width: 100%; min-width: 0;
+  border: 1px solid hsl(var(--border)); border-radius: 8px;
+  background: hsl(var(--background)); padding: 0 0.5rem;
+  font-family: Consolas, monospace; font-size: 12px; color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+.rlab-number:focus { outline: none; border-color: transparent; box-shadow: 0 0 0 2px hsl(var(--ring)); }
+.rlab-number:disabled { cursor: not-allowed; opacity: 0.5; }
+.rlab-number-lg { height: 2.25rem; font-size: 13px; padding: 0 0.65rem; }
+
+.rlab-check { display: flex; align-items: center; gap: 0.5rem; font-size: 13px; cursor: pointer; }
+.rlab-check input {
+  height: 1rem; width: 1rem; flex-shrink: 0; cursor: pointer;
+  appearance: none; border-radius: 4px;
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card));
+}
+.rlab-check input:checked {
+  border-color: hsl(var(--foreground)); background-color: hsl(var(--foreground));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
+  background-size: 11px 11px; background-position: center; background-repeat: no-repeat;
+}
+.rlab-check input:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.rlab-check input:disabled { cursor: not-allowed; opacity: 0.5; }
+.rlab-check-text { flex: 1; }
+
+/* Collapsible tablet panels: native details, hairline rows */
+.rlab-details {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+.rlab-details > summary {
+  cursor: pointer;
+  padding: 0.6rem 0.75rem;
+  font-size: 12px;
+  font-weight: 700;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.rlab-details > summary::-webkit-details-marker { display: none; }
+.rlab-details > summary::before {
+  content: '›';
+  display: inline-block;
+  transition: transform 0.15s ease;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-details[open] > summary::before { transform: rotate(90deg); }
+.rlab-details > summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rlab-dimlist { display: flex; flex-direction: column; gap: 0.5rem; padding: 0 0.75rem 0.75rem; }
+.rlab-dim {
+  display: flex; flex-direction: column; gap: 0.4rem;
+  border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 0.65rem;
+  background: hsl(var(--background));
+}
+.rlab-dim-active { border-color: hsl(var(--border)); background: hsl(var(--muted)); }
+.rlab-dim-head { display: flex; align-items: center; gap: 0.4rem; }
+.rlab-dim-name {
+  min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: left; font-size: 12px; font-weight: 600;
+  background: none; border: 0; cursor: pointer; color: hsl(var(--foreground)); padding: 0;
+}
+.rlab-dim-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rlab-driving { height: 6px; width: 6px; border-radius: 50%; background: rgb(34 197 94); flex-shrink: 0; }
+.rlab-dim-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-constraintlist { display: flex; flex-direction: column; gap: 2px; padding: 0 0.5rem 0.5rem; }
+.rlab-constraint-row { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.rlab-constraint-active { background: hsl(var(--muted)); }
+.rlab-constraint-conflict { background: rgb(254 242 242); }
+.dark .rlab-constraint-conflict { background: rgb(127 29 29 / 0.3); }
+.rlab-constraint-btn {
+  display: flex; align-items: center; gap: 0.5rem;
+  min-width: 0; flex: 1; border-radius: 6px; padding: 0.4rem 0.5rem;
+  text-align: left; font-size: 12px;
+  background: none; border: 0; cursor: pointer; color: hsl(var(--foreground));
+}
+.rlab-constraint-btn:hover { background: hsl(var(--muted)); }
+.rlab-check-icon { color: rgb(22 163 74); }
+.rlab-conflict-icon { color: rgb(239 68 68); }
+
+/* ── Status bar + notes ──────────────────────────────────── */
+.rlab-statusbar {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1.5rem; padding-top: 0.75rem;
+  border-top: 1px solid hsl(var(--border));
+  font-size: 11px; color: hsl(var(--muted-foreground));
+}
+.rlab-status-item { display: flex; align-items: center; gap: 0.4rem; }
+.rlab-status-right { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.rlab-status-right b { color: hsl(var(--foreground)); }
+.rlab-status-gap { margin-left: 0.5rem; }
+.rlab-sep { opacity: 0.4; }
+.rlab-shortcuts { display: flex; align-items: center; gap: 0.25rem; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; padding: 0; }
+.rlab-shortcuts:hover { color: hsl(var(--foreground)); }
+
+/* ── Dialogs: examples / import / help / dimension ───────── */
+.rlab-examples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rlab-examples > li + li { border-top: 1px solid hsl(var(--border)); }
+.rlab-example {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%;
+  padding: 0.9rem 0.25rem; text-align: left; background: none; border: 0; cursor: pointer;
+  color: hsl(var(--foreground));
+}
+.rlab-example:hover .rlab-example-title { text-decoration: underline; text-underline-offset: 4px; }
+.rlab-example-thumb {
+  width: 120px; height: 58px; flex-shrink: 0;
+  display: grid; place-items: center; overflow: hidden;
+  border: 1px solid hsl(var(--border)); border-radius: 6px;
+  background: hsl(var(--muted));
+}
+.rlab-example-thumb > svg { width: 100%; height: 100%; }
+.rlab-example-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rlab-example-title { font-size: 14px; font-weight: 600; }
+.rlab-example-desc { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.rlab-example-open {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); flex-shrink: 0;
+}
+.rlab-dialog-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.5rem; margin-top: 0.9rem;
+}
+.rlab-import { display: flex; flex-direction: column; gap: 0.75rem; }
+.rlab-dropzone {
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  border: 1px dashed hsl(var(--border)); border-radius: var(--radius);
+  padding: 1.5rem 1rem; color: hsl(var(--muted-foreground));
+  background: none; cursor: pointer; font-size: 12px;
+}
+.rlab-dropzone:hover { border-color: hsl(var(--ring)); color: hsl(var(--foreground)); }
+.rlab-dropzone strong { font-size: 13px; color: hsl(var(--foreground)); }
+.rlab-or {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-or > span { height: 1px; flex: 1; background: hsl(var(--border)); }
+.rlab-textarea {
+  width: 100%; border: 1px solid hsl(var(--border)); border-radius: 8px;
+  background: hsl(var(--background)); padding: 0.6rem 0.75rem;
+  font-family: Consolas, monospace; font-size: 12px; color: hsl(var(--foreground));
+}
+.rlab-textarea::placeholder { color: hsl(var(--muted-foreground)); opacity: 0.7; }
+.rlab-textarea:focus { outline: none; border-color: transparent; box-shadow: 0 0 0 2px hsl(var(--ring)); }
+.rlab-textarea:disabled { cursor: not-allowed; opacity: 0.5; }
+.rlab-help { display: flex; flex-direction: column; gap: 0.75rem; }
+.rlab-shortcut-grid { display: grid; gap: 0.35rem 1.5rem; }
+@media (min-width: 640px) {
+  .rlab-shortcut-grid { grid-template-columns: 1fr 1fr; }
+}
+.rlab-shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 12px; }
+.rlab-dimform { display: flex; flex-direction: column; gap: 0.75rem; }
+
+/* ── Sketch plane: whiteboard chalk language ─────────────── */
+.rlab-cad .canvas-wrap {
+  position: relative;
+  overflow: hidden;
+  background: var(--cad-canvas-bg);
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.rlab-cad .sketch-canvas {
+  width: 100%; height: 100%; display: block;
+  touch-action: none; outline: none;
+}
+.rlab-cad .tool-point .sketch-canvas { cursor: crosshair; }
+.rlab-cad .tool-pan .sketch-canvas { cursor: grab; }
+.rlab-cad .tool-pan .sketch-canvas:active { cursor: grabbing; }
+.rlab-cad .canvas-heading {
+  position: absolute; left: 22px; top: 19px; z-index: 1;
+  display: flex; align-items: center; gap: 9px;
+  font-size: 11px; color: #63745e; pointer-events: none;
+}
+.rlab-cad .plane-mark {
+  font-family: Consolas, monospace; font-size: 9px; font-weight: 600;
+  border: 1px solid #dce2d3; background: #f9fbf4; border-radius: 4px;
+  padding: 4px; color: #899c7a;
+}
+.rlab-cad .canvas-heading-divider { height: 10px; width: 1px; background: #dce2d4; margin: 0 2px; }
+.rlab-cad .subtle { color: #9ea895; }
+.rlab-cad .canvas-hint {
+  position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 1;
+  background: #ffffffcf; border: 1px solid #e7eae0; border-radius: 20px;
+  padding: 7px 12px; display: flex; align-items: center; gap: 7px;
+  white-space: nowrap; font-size: 10px; color: #768867; pointer-events: none;
+  box-shadow: 0 2px 6px #43552602;
+}
+.rlab-cad .canvas-hint > svg { color: #9a8bbd; }
+.rlab-cad .axis { fill: none; stroke-width: 1.2; }
+.rlab-cad .axis-x { stroke: #9a683c; }
+.rlab-cad .axis-y { stroke: #4f7d66; }
+.rlab-cad .axis-head { stroke: none; }
+.rlab-cad .axis-head-x { fill: #9a683c; }
+.rlab-cad .axis-head-y { fill: #4f7d66; }
+.rlab-cad .axis-tag {
+  font-family: Consolas, monospace; font-size: 11px; font-weight: 700;
+  pointer-events: none;
+  paint-order: stroke; stroke: var(--cad-canvas-bg); stroke-width: 3px;
+}
+.rlab-cad .axis-tag-x { fill: #9a683c; }
+.rlab-cad .axis-tag-y { fill: #4f7d66; }
+.rlab-cad .grid-label {
+  font-family: Consolas, monospace; font-size: 9px;
+  fill: #66765d; pointer-events: none;
+  paint-order: stroke; stroke: var(--cad-canvas-bg); stroke-width: 3px;
+}
+.rlab-cad .origin-circle { stroke: #55645c; fill: var(--cad-canvas-bg); stroke-width: 1.2; }
+.rlab-cad .origin-cross { stroke: #55645c; stroke-width: 1.2; fill: none; }
+.rlab-cad .origin-label {
+  font-family: Consolas, monospace; font-size: 9px; font-weight: 700;
+  fill: #55645c; pointer-events: none;
+  paint-order: stroke; stroke: var(--cad-canvas-bg); stroke-width: 3px;
+}
+.rlab-cad .geometry { fill: none; stroke: #5c7d64; stroke-width: 1.8; }
+.rlab-cad .entity:not(.constrained) .geometry { stroke: #7d72b0; }
+.rlab-cad .entity .selection-halo { fill: none; stroke: transparent; stroke-width: 7; pointer-events: none; }
+.rlab-cad .entity.selected .selection-halo { stroke: #c6b6ef70; }
+.rlab-cad .entity.selected .geometry { stroke: #8460d5; stroke-width: 2; }
+.rlab-cad .entity.construction .geometry { stroke-dasharray: 7 5; stroke: #969baf; stroke-width: 1.5; }
+.rlab-cad .endpoint { fill: #fbfcf7; stroke: #8b77b9; stroke-width: 1.5; }
+.rlab-cad .fixed-point { fill: #6a8867; stroke: #5f7a5c; stroke-width: 1; }
+.rlab-cad .selected .endpoint { stroke: #8b64cc; fill: #faf6ff; }
+.rlab-cad .selected .fixed-point { fill: #a28bc5; }
+.rlab-cad .target-ring { fill: #ede5fa80; stroke: #a089ca; stroke-width: 1; }
+.rlab-cad .picked .endpoint { fill: #9974d2; }
+.rlab-cad .construction .endpoint { stroke-dasharray: 2 2; fill: transparent; }
+.rlab-cad .center-cross { stroke: #b4a5cc; stroke-width: 0.8; }
+.rlab-cad .conflict .geometry { stroke: #c76355 !important; stroke-dasharray: 4 3 !important; }
+.rlab-cad .conflict-label { fill: #c76355; font-weight: 800; font-size: 17px; }
+.rlab-cad .dimension { color: #a68cce; cursor: pointer; stroke: #aa94cb; stroke-width: 1; }
+.rlab-cad .dimension .extension { stroke: #c6b6dd; stroke-width: 0.8; }
+.rlab-cad .dimension > rect { fill: #f6f2fc; stroke: #ece5f4; stroke-width: 0.8; }
+.rlab-cad .dimension > text {
+  stroke: none; fill: #8660b1; font-size: 12px;
+  font-family: 'SFMono-Regular', Consolas, monospace; letter-spacing: 0.2px;
+}
+.rlab-cad .dimension:hover > rect,
+.rlab-cad .dimension.active > rect { fill: #e7dcf7; stroke: #baa0db; }
+.rlab-cad .dimension:hover > text,
+.rlab-cad .dimension.active > text { fill: #7350a6; }
+.rlab-cad .constraint-glyph { cursor: pointer; }
+.rlab-cad .constraint-glyph rect { fill: #f0f3eaf0; stroke: #dce5d2; stroke-width: 0.6; }
+.rlab-cad .constraint-glyph text { fill: #6c845b; font-size: 9px; font-family: Arial, sans-serif; font-weight: 500; }
+.rlab-cad .constraint-glyph.active rect { fill: #eae1f7; stroke: #b8a0d4; }
+.rlab-cad .constraint-glyph.active text { fill: #8761b7; }
+.rlab-cad .constraint-glyph.conflict rect { stroke: #d58d7c; fill: #fbece6; }
+.rlab-cad .constraint-glyph.conflict text { fill: #be6250; }
+.rlab-cad .preview { fill: none; stroke: #9c80c6; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
+.rlab-cad .preview text { stroke: none; fill: #9c80c6; font: 11px Consolas, monospace; }
+.rlab-cad .cursor-cross { fill: none; stroke: #aa91c5; stroke-width: 1; pointer-events: none; }
+.rlab-cad .cursor-cross > rect { fill: #f5effc80; stroke: #9a75c2; stroke-width: 1.4; }
+.rlab-cad .cursor-cross .snap-label-bg { fill: #fff; stroke: #decde9; stroke-width: 1; }
+.rlab-cad .cursor-cross text { fill: #9065b8; stroke: none; font-size: 10px; }
+.rlab-cad .marquee { stroke: #9574c7; fill: #c5b3e333; stroke-dasharray: 4 3; stroke-width: 1; }
+.rlab-cad .canvas-legend {
+  position: absolute; bottom: 20px; left: 21px;
+  display: flex; gap: 16px; font-size: 9px; color: #78896b; pointer-events: none;
+}
+.rlab-cad .canvas-legend span { display: flex; align-items: center; gap: 5px; }
+.rlab-cad .canvas-legend i { display: inline-block; }
+.rlab-cad .legend-free { width: 5px; height: 5px; border: 1px solid #a192bb; border-radius: 50%; }
+.rlab-cad .legend-fixed { width: 5px; height: 5px; background: #829677; }
+.rlab-cad .legend-construction { width: 13px; border-top: 1px dashed #9eaaa0; }
+.rlab-cad .view-controls {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; height: 32px;
+  border: 1px solid #e0e4d8; border-radius: 7px;
+  background: #fffffff5; box-shadow: 0 3px 8px #354c2604; color: #93a080;
+}
+.rlab-cad .view-controls button { height: 30px; width: 30px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: inherit; }
+.rlab-cad .view-controls button:hover { background: #f4f1f9; }
+.rlab-cad .view-controls span { font-size: 9px; min-width: 45px; text-align: center; font-family: Consolas, monospace; }
+.rlab-cad .view-controls i { height: 14px; width: 1px; background: #e1e6d8; margin: 0 2px; }
+.rlab-cad .orientation {
+  position: absolute; right: 16px; bottom: 16px;
+  width: 48px; height: 48px; pointer-events: none;
+  background: transparent; border: 0;
+}
+.rlab-cad .orientation > svg { display: block; overflow: visible; }
+.rlab-cad .orientation .ox { fill: none; stroke: #9a683c; stroke-width: 1.5; stroke-linecap: round; }
+.rlab-cad .orientation .oy { fill: none; stroke: #4f7d66; stroke-width: 1.5; stroke-linecap: round; }
+.rlab-cad .orientation .ox-head { fill: #9a683c; stroke: none; }
+.rlab-cad .orientation .oy-head { fill: #4f7d66; stroke: none; }
+.rlab-cad .orientation .o-origin { fill: #55645c; }
+.rlab-cad .orientation .o-label {
+  font-family: Consolas, monospace; font-size: 10px; font-weight: 700;
+  paint-order: stroke; stroke: var(--cad-canvas-bg); stroke-width: 3px;
+}
+.rlab-cad .orientation .o-label-x { fill: #9a683c; }
+.rlab-cad .orientation .o-label-y { fill: #4f7d66; }
+.rlab-cad .empty-canvas {
+  position: absolute; top: 43%; left: 50%; transform: translate(-50%, -50%);
+  text-align: center; pointer-events: none; width: 90%;
+}
+.rlab-cad .empty-icon {
+  height: 55px; width: 55px; background: #f1eee8aa; border: 1px solid #e9e3ed;
+  border-radius: 14px; display: grid; place-items: center; margin: 0 auto 18px; color: #b09bc5;
+}
+.rlab-cad .empty-canvas h2 { font-size: 19px; font-weight: 500; letter-spacing: -0.5px; color: #7a8270; }
+.rlab-cad .empty-canvas p { font-size: 11px; line-height: 1.9; color: #9aa38d; }
+.rlab-cad .empty-canvas > span { font-size: 9px; color: #b0b7a4; display: block; margin-top: 21px; }
+.rlab-cad .empty-canvas kbd { margin: 0 3px; }
+.rlab-cad .mini-sketch { width: 100%; height: 100%; stroke: #9b88b8; stroke-width: 1.4; fill: none; }
+.rlab-cad .mini-point { fill: #f7f8f1; }
+
+/* ── Blackboard: true dark drafting surface ──────────────── */
+.dark .rlab-cad {
+  --cad-grid-dot: #33413c;
+  --cad-grid-line: #24312d;
+  --cad-canvas-bg: #101715;
+}
+.dark .rlab-cad .canvas-heading { color: #8fa098; }
+.dark .rlab-cad .plane-mark { border-color: #2c3a35; background: #16211d; color: #8fa098; }
+.dark .rlab-cad .canvas-heading-divider { background: #2c3a35; }
+.dark .rlab-cad .subtle { color: #5f7269; }
+.dark .rlab-cad .canvas-hint { background: #16211df0; border-color: #2c3a35; color: #8fa098; }
+.dark .rlab-cad .canvas-hint > svg { color: #a78bfa; }
+.dark .rlab-cad .axis-x { stroke: #d29a6b; }
+.dark .rlab-cad .axis-y { stroke: #7fb294; }
+.dark .rlab-cad .axis-head-x { fill: #d29a6b; }
+.dark .rlab-cad .axis-head-y { fill: #7fb294; }
+.dark .rlab-cad .axis-tag-x { fill: #d29a6b; }
+.dark .rlab-cad .axis-tag-y { fill: #7fb294; }
+.dark .rlab-cad .grid-label { fill: #7d938a; }
+.dark .rlab-cad .origin-circle { stroke: #9fb3a4; fill: #101715; }
+.dark .rlab-cad .origin-cross { stroke: #9fb3a4; }
+.dark .rlab-cad .origin-label { fill: #9fb3a4; }
+.dark .rlab-cad .orientation .ox { stroke: #d29a6b; }
+.dark .rlab-cad .orientation .oy { stroke: #7fb294; }
+.dark .rlab-cad .orientation .ox-head { fill: #d29a6b; }
+.dark .rlab-cad .orientation .oy-head { fill: #7fb294; }
+.dark .rlab-cad .orientation .o-origin { fill: #9fb3a4; }
+.dark .rlab-cad .orientation .o-label-x { fill: #d29a6b; }
+.dark .rlab-cad .orientation .o-label-y { fill: #7fb294; }
+.dark .rlab-cad .geometry { stroke: #cfe3d4; }
+.dark .rlab-cad .entity:not(.constrained) .geometry { stroke: #b7a6ec; }
+.dark .rlab-cad .entity.selected .selection-halo { stroke: #a78bfa55; }
+.dark .rlab-cad .entity.selected .geometry { stroke: #c4b5fd; }
+.dark .rlab-cad .entity.construction .geometry { stroke: #7d8a86; }
+.dark .rlab-cad .endpoint { fill: #101715; stroke: #a78bfa; }
+.dark .rlab-cad .fixed-point { fill: #7fb294; stroke: #7fb294; }
+.dark .rlab-cad .selected .endpoint { stroke: #c4b5fd; fill: #241f3a; }
+.dark .rlab-cad .target-ring { fill: #a78bfa26; stroke: #a78bfa; }
+.dark .rlab-cad .picked .endpoint { fill: #a78bfa; }
+.dark .rlab-cad .center-cross { stroke: #8b7cc4; }
+.dark .rlab-cad .conflict .geometry { stroke: #f08570 !important; }
+.dark .rlab-cad .conflict-label { fill: #f08570; }
+.dark .rlab-cad .dimension { color: #c4b5fd; stroke: #8b7cc4; }
+.dark .rlab-cad .dimension .extension { stroke: #5f5491; }
+.dark .rlab-cad .dimension > rect { fill: #1c1a2e; stroke: #3b3560; }
+.dark .rlab-cad .dimension > text { fill: #c4b5fd; }
+.dark .rlab-cad .dimension:hover > rect,
+.dark .rlab-cad .dimension.active > rect { fill: #2a2547; stroke: #6d5fb5; }
+.dark .rlab-cad .dimension:hover > text,
+.dark .rlab-cad .dimension.active > text { fill: #d8ccff; }
+.dark .rlab-cad .constraint-glyph rect { fill: #1a2422f0; stroke: #2c3a35; }
+.dark .rlab-cad .constraint-glyph text { fill: #9fb3a4; }
+.dark .rlab-cad .constraint-glyph.active rect { fill: #2a2547; stroke: #6d5fb5; }
+.dark .rlab-cad .constraint-glyph.active text { fill: #c4b5fd; }
+.dark .rlab-cad .constraint-glyph.conflict rect { stroke: #8a4a3d; fill: #2b1a15; }
+.dark .rlab-cad .constraint-glyph.conflict text { fill: #f08570; }
+.dark .rlab-cad .preview { stroke: #a78bfa; }
+.dark .rlab-cad .preview text { fill: #a78bfa; }
+.dark .rlab-cad .cursor-cross { stroke: #a78bfa; }
+.dark .rlab-cad .cursor-cross > rect { fill: #a78bfa26; stroke: #a78bfa; }
+.dark .rlab-cad .cursor-cross .snap-label-bg { fill: #1c1a2e; stroke: #3b3560; }
+.dark .rlab-cad .cursor-cross text { fill: #c4b5fd; }
+.dark .rlab-cad .canvas-legend span { color: #8fa098; }
+.dark .rlab-cad .view-controls { border-color: #2c3a35; background: #16211df5; color: #8fa098; }
+.dark .rlab-cad .view-controls button:hover { background: #1e2b28; }
+.dark .rlab-cad .view-controls i { background: #2c3a35; }
+.dark .rlab-cad .empty-icon { background: #16211daa; border-color: #2c3a35; color: #8b7cc4; }
+.dark .rlab-cad .empty-canvas h2 { color: #9fb3a4; }
+.dark .rlab-cad .empty-canvas p,
+.dark .rlab-cad .empty-canvas > span { color: #5f7269; }
+.dark .rlab-cad .rlab-example-thumb { background: #101715; }
+.dark .rlab-cad .mini-sketch { stroke: #8b7cc4; }
+.dark .rlab-cad .mini-point { fill: #101715; }
+
+/* ── Responsive + motion ─────────────────────────────────── */
+@media (max-width: 800px) {
+  .rlab-cad .canvas-heading { font-size: 9px; top: 15px; left: 15px; }
+  .rlab-cad .canvas-hint { font-size: 9px; top: 55px; padding: 6px 9px; max-width: 95%; }
+  .rlab-cad .canvas-legend { bottom: 59px; font-size: 8px; gap: 12px; left: 15px; }
+  .rlab-cad .view-controls { left: 16px; transform: none; }
+  .rlab-cad .orientation { right: 13px; width: 44px; height: 44px; }
+  .rlab-cad .orientation > svg { width: 44px; height: 44px; }
+  .rlab-title-input { max-width: 12rem; }
+  .rlab-live { display: none; }
+}
+@media (max-width: 620px) {
+  .rlab-cad .canvas-hint { top: 60px; }
+  .rlab-cad .canvas-legend { bottom: 19px; left: 15px; gap: 11px; }
+  .rlab-cad .view-controls { bottom: 50px; left: 15px; height: 30px; }
+  .rlab-cad .orientation { width: 40px; height: 40px; bottom: 14px; }
+  .rlab-cad .orientation > svg { width: 40px; height: 40px; }
+  .rlab-cad .view-controls button { height: 28px; width: 27px; }
+  .rlab-cad .view-controls span { min-width: 42px; }
+  .rlab-cad .empty-canvas h2 { font-size: 18px; }
+  .rlab-cad .empty-canvas p { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rlab-cad *,
+  .rlab-cad *::before,
+  .rlab-cad *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+.rlab-cad button:focus-visible,
+.rlab-cad a:focus-visible,
+.rlab-cad summary:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* ── Workspace bar: grouped compact toolbar (icon buttons + group captions) ── */
+.rlab-cad .rlab-ws-bar .rlab-toolbtn {
+  height: 1.75rem;
+  width: 1.75rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: hsl(var(--muted-foreground));
+}
+.rlab-cad .rlab-ws-bar .rlab-toolbtn:hover {
+  color: hsl(var(--foreground));
+}
+.rlab-cad .rlab-ws-bar .rlab-toolbtn-active {
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+  box-shadow: inset 0 0 0 1px hsl(var(--border));
+}
+.rlab-cad .rlab-ws-glabel {
+  user-select: none;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: hsl(var(--muted-foreground));
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+/* ── Fixed desktop workspace (viewport geometry, not page flow) ── */
+.rlab-cad .rlab-ws-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 280px;
+  height: 2rem;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+.rlab-cad .rlab-ws-coords {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rlab-cad .rlab-ws-coords b { color: hsl(var(--foreground)); font-weight: 600; }
+.rlab-cad .rlab-notice-body { min-width: 0; }
+
+@media (min-width: 1024px) {
+  .rlab-cad .rlab-mobile { display: none; }
+  .rlab-cad .rlab-ws-canvas > .rlab-sketch {
+    position: absolute;
+    inset: 0;
+    gap: 0.5rem;
+  }
+  .rlab-cad .rlab-ws-canvas .rlab-canvas-frame {
+    flex: 1 1 auto;
+    height: auto;
+    /* The frame's only child (.canvas-wrap) is absolutely positioned, so it
+       contributes zero intrinsic height: without this floor the sketch plane
+       collapses into a thin strip whenever the flex height chain above it is
+       indefinite. Capped against the viewport so it can never push the
+       workspace past the visible area. */
+    min-height: min(560px, calc(100dvh - 260px));
+  }
+  .rlab-cad .rlab-ws-side .rlab-browserlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+}
+@media (max-width: 1023.98px) {
+  .rlab-cad .rlab-ws-bar,
+  .rlab-cad .rlab-ws-main { display: none; }
+  .rlab-cad .rlab-ws { height: auto; }
+  .rlab-cad .rlab-ws-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .rlab-cad .rlab-mobile { display: block; }
+}
+
+/**
+ * CAD Lab — browser-zoom responsiveness layer (50%–150%+).
+ * Shared toolbar/grid/dock/mobile rules live in ../shared/workspace.css;
+ * only CAD-specific pressure points are handled here. All desktop rules
+ * below are gated below 1366px / 1024px, so the 100% baseline on a
+ * standard desktop viewport (1440px+) is pixel-identical.
+ */
+@media (max-width: 1365.98px) {
+  /* Shorter title input hands horizontal room back to the file actions
+     once the workspace bar starts wrapping (see shared layer). */
+  .rlab-cad .rlab-ws-title { max-width: 11rem; }
+  /* Floating canvas hint wraps instead of overflowing a zoom-narrowed
+     sketch plane. Single-line rendering on wide stages is unchanged. */
+  .rlab-cad .canvas-hint {
+    white-space: normal;
+    text-align: center;
+    max-width: calc(100% - 2rem);
+  }
+}
+@media (max-width: 1023.98px) {
+  /* Mobile geometry tool rows wrap instead of scrolling clipped into
+     the hidden-overflow tool scroller. */
+  .rlab-cad .rlab-toolrow { flex-wrap: wrap; row-gap: 4px; }
+  /* Keep the definite workspace height (instead of height:auto above)
+     so the shared mobile internal-scroll rule applies: tall zoomed
+     content scrolls instead of being cut off below the fold. */
+  .rlab-cad .rlab-ws { height: 100%; }
+}
+@media (max-width: 1023.98px) and (max-height: 700px) {
+  /* Short zoomed phone viewports: lower the sketch floor so tabs,
+     toolbar, and canvas all stay reachable by scrolling. */
+  .rlab-cad .rlab-canvas-frame { min-height: 320px; height: 56dvh; }
+}

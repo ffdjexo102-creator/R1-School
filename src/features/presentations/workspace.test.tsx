@@ -7,6 +7,7 @@ import { PropertiesBar, Inspector } from './Inspector';
 import { Toolbar } from './Toolbar';
 import { PresentationStoreProvider, usePresentationStore } from './store';
 import { StudioContext } from './Studio';
+import { ToolPanelContext, type ToolPanelId } from './tool-panels';
 import { applyCommand } from '@/lib/presentations/ops';
 import { createPresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
@@ -47,6 +48,24 @@ function renderWith(ui: React.ReactNode) {
       </StudioContext.Provider>
     </PresentationStoreProvider>,
   );
+}
+
+/**
+ * The toolbar discloses tool panels into the properties surface, so the two are
+ * mounted together under one panel context — exactly how the studio shell does
+ * it. Panel state is driven by clicking the toolbar button under test.
+ */
+function renderToolsWithPanel(ui: React.ReactNode) {
+  function Harness() {
+    const [panel, setPanel] = React.useState<ToolPanelId | null>(null);
+    return (
+      <ToolPanelContext.Provider value={{ panel, setPanel }}>
+        {ui}
+        <PropertiesBar />
+      </ToolPanelContext.Provider>
+    );
+  }
+  return renderWith(<Harness />);
 }
 
 beforeEach(() => { doc = seeded(); });
@@ -144,13 +163,14 @@ describe('contextual properties (docked panel)', () => {
 });
 
 describe('organized toolbar', () => {
-  it('exposes the primary creation tools and the insert menus', () => {
+  it('exposes the primary creation tools and the tool panel disclosures', () => {
     renderWith(<Toolbar />);
     const bar = screen.getByTestId('studio-toolbar');
     for (const label of ['Heading', 'Paragraph', 'Image', 'Rectangle', 'Table', 'Bar chart', 'Timeline', 'Flowchart']) {
       expect(within(bar).getByRole('button', { name: `Insert ${label}` })).toBeTruthy();
     }
     expect(within(bar).getByRole('button', { name: 'Insert ▾' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'By type ▾' })).toBeTruthy();
     expect(within(bar).getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(within(bar).getByRole('button', { name: 'Group selected elements' })).toBeTruthy();
   });
@@ -161,9 +181,12 @@ describe('organized toolbar', () => {
     expect(screen.getByTestId('probe').dataset.count).toBe('2');
   });
 
-  it('lists every registry kind through the Insert menu', () => {
-    renderWith(<Toolbar />);
+  it('lists every registry kind through the Insert panel', () => {
+    renderToolsWithPanel(<Toolbar />);
     fireEvent.click(screen.getByRole('button', { name: 'Insert ▾' }));
+    // The panel replaces the inspector body instead of floating over it.
+    expect(screen.getByTestId('tool-panel')).toBeTruthy();
+    expect(within(screen.getByTestId('properties-bar')).queryByText('Slide')).toBeNull();
     // Every kind not promoted to the primary row is reachable here.
     expect(screen.getByText('Quote')).toBeTruthy();
     expect(screen.getByText('Page number')).toBeTruthy();

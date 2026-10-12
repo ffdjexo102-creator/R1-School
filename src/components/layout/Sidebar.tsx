@@ -4,49 +4,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  GraduationCap,
-  Award, 
-  BookOpenCheck, 
-  MessageSquare, 
-  Users, 
-  User, 
-  Settings, 
-  ClipboardCheck,
-  Shield,
-  ChevronRight,
-  FlaskConical,
-  Building2,
-  CreditCard,
-  Presentation,
-} from 'lucide-react';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { activeNavHref, visibleSections, type NavItem } from '@/lib/navigation';
+import { useI18n } from '@/lib/i18n/provider';
 
-const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Lessons', href: '/lessons', icon: GraduationCap },
-  { name: 'Curriculum', href: '/tower', icon: Building2, allowed: ['admin', 'super_admin'], isBeta: true },
-  { name: 'Simulation Library', href: '/lab', icon: FlaskConical },
-  { name: 'Presentation Studio', href: '/presentations', icon: Presentation },
-  { name: 'Progress', href: '/gamification', icon: Award },
-  { name: 'Plans', href: '/plans', icon: CreditCard },
-  { name: 'Study Assistant', href: '/ai-tutor', icon: BookOpenCheck, isAI: true },
-  { name: 'Chat', href: '/chat', icon: MessageSquare },
-  { name: 'Community', href: '/community', icon: Users },
-];
-
-const secondaryNavigation = [
-  { name: 'Profile', href: '/profile', icon: User },
-  { name: 'Settings', href: '/settings', icon: Settings },
-];
-
-const staffNavigation = [
-  { name: 'Teacher Dashboard', href: '/teacher', icon: ClipboardCheck, allowed: ['teacher', 'admin', 'super_admin'] },
-  { name: 'Admin Panel', href: '/admin', icon: Shield, allowed: ['admin', 'super_admin'] },
-];
+// The navigation itself lives in @/lib/navigation so the sidebar, the mobile
+// bar and the mobile 'More' sheet can never drift apart again. This file is
+// the desktop presentation of it: a 256px column, or a 68px icon rail.
 
 /**
  * Icon rail tooltip: rendered through a portal so the sidebar's scroll
@@ -102,30 +69,29 @@ function RailTooltip({ label, children }: { label: string; children: React.React
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const { t, isRtl } = useI18n();
 
-  const isItemActive = (href: string) =>
-    pathname === href || pathname.startsWith(href + '/');
+  // One registry, filtered by role. The sidebar no longer owns its list, so
+  // it cannot disagree with the mobile bar.
+  const sections = visibleSections(user?.roles);
+  // One active row for the whole sidebar, not one per matching prefix.
+  const activeHref = activeNavHref(pathname);
+
+  const variantFor = (sectionId: string): 'main' | 'account' | 'staff' =>
+    sectionId === 'account' ? 'account' : sectionId === 'faculty' ? 'staff' : 'main';
 
   /** Shared link renderer — expanded mode is untouched; collapsed mode turns
    *  every row into a centered 44×44 icon tile with a rail tooltip. */
-  const renderNavLink = (
-    item: {
-      name: string;
-      href: string;
-      icon: React.ComponentType<{ className?: string }>;
-      isAI?: boolean;
-      isBeta?: boolean;
-    },
-    variant: 'main' | 'account' | 'staff'
-  ) => {
-    const isActive = isItemActive(item.href);
+  const renderNavLink = (item: NavItem, variant: 'main' | 'account' | 'staff') => {
+    const isActive = item.href === activeHref;
+    const label = t(item.labelKey);
     const Icon = item.icon;
 
     const link = (
       <Link
-        key={item.name}
+        key={item.id}
         href={item.href}
-        aria-label={item.name}
+        aria-label={t('nav.goTo', { name: label })}
         className={cn(
           "flex items-center justify-between px-3 py-1.5 rounded-md text-sm font-medium transition-colors group",
           collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0",
@@ -177,24 +143,24 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           />
           </span>
           <span className={cn("whitespace-nowrap transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-            {item.name}
+            {label}
           </span>
         </div>
         {!collapsed && item.isAI && (
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-            Assist
+            {t('nav.aiBadge')}
           </span>
         )}
-        {!collapsed && (item as { isBeta?: boolean }).isBeta && (
+        {!collapsed && item.beta && (
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-            In dev
+            {t('nav.beta')}
           </span>
         )}
       </Link>
     );
 
     return collapsed ? (
-      <RailTooltip key={item.name} label={item.name}>{link}</RailTooltip>
+      <RailTooltip key={item.id} label={label}>{link}</RailTooltip>
     ) : (
       link
     );
@@ -202,16 +168,16 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
+      "hidden md:flex border-e border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
       collapsed ? "w-[68px]" : "w-64"
     )}>
       {/* Brand — institutional lockup */}
-      <div className={cn("h-14 flex items-center border-b border-slate-200 dark:border-slate-800 justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-5")}>
-        <Link href="/dashboard" className={cn("flex items-center gap-3 overflow-hidden", collapsed && "justify-center gap-0")} title="R1 University">
-          <img src="/logo.png" alt="R1 University" className={cn("object-contain shrink-0 bg-transparent transition-all duration-300", collapsed ? "h-9 w-9" : "h-9 w-9")} />
+      <div className={cn("h-14 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
+        <Link href="/dashboard" className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", collapsed && "flex-none justify-center gap-0")} title={t('app.name')}>
+          <img src="/logo.png" alt={t('app.name')} className="h-9 w-9 shrink-0 object-contain bg-transparent transition-all duration-300" />
           <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-            <span className="font-semibold text-slate-900 dark:text-slate-100 text-[15px] tracking-tight block leading-none whitespace-nowrap">R1 University</span>
-            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-[0.14em] block mt-0.5 whitespace-nowrap">Academic Platform</span>
+            <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-slate-900 dark:text-slate-100">{t('app.name')}</span>
+            <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{t('app.platform')}</span>
           </div>
         </Link>
       </div>
@@ -219,57 +185,39 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {/* Navigation */}
       <div className={cn(
         "flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-3 py-4 space-y-6",
-        collapsed && "px-2 py-4 space-y-4"
+        // In the 68px rail the list still scrolls (a role with many items must
+        // stay reachable) but a visible 6px bar eats a tenth of the rail and
+        // collides with the 44px tiles, so the bar is suppressed there.
+        collapsed && "px-2 py-4 space-y-4 r1-scroll-none"
       )}>
-        {/* Primary academic navigation */}
-        <div>
-          {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Academics</p>
-          )}
-          <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-            {navigation
-              .filter((item) => !(item as { allowed?: string[] }).allowed || (item as { allowed?: string[] }).allowed!.some((r) => user?.roles?.includes(r)))
-              .map((item) => renderNavLink(item, 'main'))}
-          </nav>
-        </div>
-
-        {/* Account */}
-        <div>
-          {collapsed && (
-            <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
-          )}
-          {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Account</p>
-          )}
-          <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-            {secondaryNavigation.map((item) => renderNavLink(item, 'account'))}
-          </nav>
-        </div>
-
-        {/* Staff navigation — role-gated */}
-        {(() => {
-          const visible = staffNavigation.filter((item) => item.allowed.some((r) => user?.roles?.includes(r)));
-          if (visible.length === 0) return null;
-          return (
-            <div>
-              {collapsed && (
-                <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
-              )}
-              {!collapsed && (
-                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Faculty</p>
-              )}
-              <nav className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}>
-                {visible.map((item) => renderNavLink(item, 'staff'))}
-              </nav>
-            </div>
-          );
-        })()}
+        {/* Sections come from the shared registry, so the sidebar, the
+            mobile bar and the mobile More sheet can never disagree. */}
+        {sections.map((section, index) => (
+          <div key={section.id}>
+            {collapsed && index > 0 && (
+              <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
+            )}
+            {!collapsed && (
+              <p
+                className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5"
+              >
+                {t(section.labelKey)}
+              </p>
+            )}
+            <nav
+              aria-label={t(section.labelKey)}
+              className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}
+            >
+              {section.items.map((item) => renderNavLink(item, variantFor(section.id)))}
+            </nav>
+          </div>
+        ))}
       </div>
 
       {/* User footer */}
       {user && (
         <div className={cn(
-          "border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50",
+          "border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950",
           collapsed ? "px-2 py-3" : "p-2"
         )}>
           <Link href="/profile" className={cn(
@@ -287,7 +235,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate leading-none">{user.displayName}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">{user.email}</p>
             </div>
-            {!collapsed && <ChevronRight className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />}
+            {!collapsed && (
+              isRtl ? (
+                <ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              ) : (
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              )
+            )}
           </Link>
         </div>
       )}

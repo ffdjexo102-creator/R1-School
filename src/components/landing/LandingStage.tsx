@@ -95,13 +95,25 @@ function VirtualStage({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // ── Continuous outer position → stage transform (per frame) ────────────
+  // The same frame also publishes each panel's distance from the centre of
+  // the viewport as `--dist` (0 = the panel fills the screen, 1 = one screen
+  // away), which the panel's CSS uses to sink and fade it. Writing two
+  // custom properties per panel keeps every panel effect inside one
+  // transform/opacity pass.
   useEffect(() => {
     if (!active) return;
     const stage = stageRef.current;
     if (!stage) return;
     const unreg = registerRenderHook(() => {
-      const { position } = getScrollState();
+      const { position, vh } = getScrollState();
       stage.style.transform = `translate3d(0, ${-position}px, 0)`;
+      const panels = stage.children;
+      for (let i = 0; i < panels.length; i++) {
+        const panel = panels[i] as HTMLElement | null;
+        if (!panel) continue;
+        const dist = vh > 0 ? Math.min(1, Math.abs(position - i * vh) / vh) : 0;
+        panel.style.setProperty('--dist', dist.toFixed(4));
+      }
     });
     return unreg;
   }, [active]);

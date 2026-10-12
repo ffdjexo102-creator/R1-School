@@ -20,15 +20,25 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { LessonSectionRenderer } from '@/components/lessons/LessonSectionRenderer';
+import { VisualObjectBlock } from '@/components/lessons/visuals/VisualObjectBlock';
 import { useAuth } from '@/context/AuthContext';
 import { detectContentDir, isRtlLanguage } from '@/lib/i18n/direction';
 import {
+  createVisualObject,
+  deleteEmbeddedVisual,
+  deleteVisualObject,
   getLessonById,
   getLessonParts,
+  getVisualObjects,
+  refineVisualObject,
   requestLessonBlueprint,
   requestLessonPart,
+  updateVisualObject,
 } from '@/lib/supabase/lessons';
 import { AiLesson, AiLessonPart } from '@/lib/lessons/types';
+import type { VisualBlock } from '@/lib/lessons/visual-objects/types';
+import { dedupeVisualBlocks, withStableIds } from '@/lib/lessons/visual-objects/engine';
+import { validateVisuals } from '@/lib/lessons/visual-objects/types';
 
 export default function LessonReaderPage() {
   const params = useParams<{ id: string }>();
@@ -46,6 +56,11 @@ export default function LessonReaderPage() {
   const [generating, setGenerating] = useState<number | null>(null);
   const [genError, setGenError] = useState('');
   const [notFound, setNotFound] = useState(false);
+  // Visual Learning Objects: embedded (AI-generated, inside part content) +
+  // table rows (teacher-saved), merged with signature dedupe at render time.
+  const [embeddedVisuals, setEmbeddedVisuals] = useState<VisualBlock[]>([]);
+  const [tableVisuals, setTableVisuals] = useState<VisualBlock[]>([]);
+  const [visualsLoading, setVisualsLoading] = useState(false);
 
   const totalParts = Array.isArray(lesson?.blueprint) ? lesson.blueprint.length : 0;
   const hasPlan = totalParts > 0;
@@ -174,6 +189,125 @@ export default function LessonReaderPage() {
     setCurrentPart(parts.find((p) => p.part_number === currentPart.part_number - 1) ?? null);
   };
 
+  // ── Visual Learning Objects for the visible part ──────────────────────────
+  // Embedded AI visuals render instantly from part content; teacher-saved rows
+  // load alongside (silently skipped when storage is not yet provisioned).
+  const currentPartNumber = currentPart?.part_number;
+  const currentPartId = currentPart?.id;
+  useEffect(() => {
+    if (!currentPart || !lessonId) return;
+    const partNumber = currentPart.part_number;
+    let cancelled = false;
+    setVisualsLoading(true);
+    setEmbeddedVisuals(
+      withStableIds(validateVisuals((currentPart.content as { visuals?: unknown })?.visuals), partNumber),
+    );
+    setTableVisuals([]);
+    getVisualObjects(lessonId, partNumber)
+      .then((rows) => {
+        if (!cancelled) setTableVisuals(rows);
+      })
+      .catch((err) => {
+        console.warn('[lessons:reader] visuals unavailable', err instanceof Error ? err.message : err);
+      })
+      .finally(() => {
+        if (!cancelled) setVisualsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonId, currentPartId, currentPartNumber]);
+
+  const visuals = React.useMemo(
+    () => dedupeVisualBlocks([...embeddedVisuals, ...tableVisuals]),
+    [embeddedVisuals, tableVisuals],
+  );
+
+  const lessonCreator = (lesson as AiLesson & { creator_id?: string })?.creator_id;
+  const canEditVisuals = !!user && (!lessonCreator || lessonCreator === user.id);
+
+  const handleVisualSave = useCallback(
+    async (block: VisualBlock): Promise<VisualBlock> => {
+      if (!lesson || !currentPart) throw new Error('Lesson not loaded.');
+      const partNumber = currentPart.part_number;
+      const style = (block as { style?: Record<string, unknown> }).style ?? {};
+      if (!block.id || block.id.startsWith('embedded-')) {
+        // Promote an AI-embedded visual to owned storage (or embed it back
+        // pre-migration), then drop the local embedded copy.
+        const saved = await createVisualObject({
+          lessonId: lesson.id,
+          partNumber,
+          type: block.type,
+          data: block.data,
+          style,
+        });
+        setTableVisuals((prev) => [...prev.filter((v) => v.id !== saved.id), saved]);
+        setEmbeddedVisuals((prev) => prev.filter((v) => v.id !== block.id));
+        return saved;
+      }
+      const saved = await updateVisualObject({
+        id: block.id,
+        type: block.type,
+        version: block.version,
+        data: block.data,
+        style,
+      });
+      setTableVisuals((prev) => prev.map((v) => (v.id === saved.id ? saved : v)));
+      return saved;
+    },
+    [lesson, currentPart],
+  );
+
+  const handleVisualSaved = useCallback((saved: VisualBlock) => {
+    setTableVisuals((prev) =>
+      prev.some((v) => v.id === saved.id)
+        ? prev.map((v) => (v.id === saved.id ? saved : v))
+        : [...prev, saved],
+    );
+  }, []);
+
+  const handleVisualRefine = useCallback(
+    async (block: VisualBlock, instruction: string): Promise<VisualBlock> => {
+      if (!block.id || block.id.startsWith('embedded-')) {
+        throw new Error('Save this visual first to enable AI refinement.');
+      }
+      const refined = await refineVisualObject({
+        id: block.id,
+        instruction,
+        language: lesson?.language,
+      });
+      setTableVisuals((prev) => prev.map((v) => (v.id === refined.id ? refined : v)));
+      return refined;
+    },
+    [lesson?.language],
+  );
+
+  const handleVisualDelete = useCallback(
+    async (block: VisualBlock): Promise<void> => {
+      if (!currentPart) return;
+      if (!block.id || block.id.startsWith('embedded-')) {
+        const idx = embeddedVisuals.findIndex((v) => v.id === block.id);
+        if (idx === -1) return;
+        try {
+          await deleteEmbeddedVisual({
+            id: block.id,
+            lessonId,
+            partNumber: currentPart.part_number,
+            index: idx,
+          });
+        } catch (err) {
+          console.warn('[lessons:reader] embedded delete not persisted', err instanceof Error ? err.message : err);
+        }
+        setEmbeddedVisuals((prev) => prev.filter((v) => v.id !== block.id));
+        return;
+      }
+      await deleteVisualObject(block.id);
+      setTableVisuals((prev) => prev.filter((v) => v.id !== block.id));
+    },
+    [currentPart, embeddedVisuals, lessonId],
+  );
+
   // ── Loading skeleton ────────────────────────────────────────────────────────
   if (loading || !lesson) {
     return (
@@ -264,12 +398,16 @@ export default function LessonReaderPage() {
           <p className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 flex items-center gap-1.5">
             <ListChecks className="h-3 w-3" /> Contents
           </p>
+          {/* Outline index — flows with the page on mobile; on desktop it is
+              sticky, so it is capped to the visible viewport height (not an
+              arbitrary pixel value) and scrolls internally only when the
+              outline genuinely exceeds the available space. */}
           {!hasPlan ? (
             <div className="px-2 py-3 text-[11px] text-slate-400 flex items-center gap-2">
               <Loader2 className="h-3 w-3 animate-spin" /> Planning the outline…
             </div>
           ) : (
-          <div className="space-y-0.5 max-h-[400px] overflow-y-auto">
+          <div className="space-y-0.5 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain">
             {blueprint.map((bp, i) => {
               const n = i + 1;
               const isActive = currentPart?.part_number === n;
@@ -391,6 +529,34 @@ export default function LessonReaderPage() {
                   {currentPart?.content?.sections?.map((section, i) => (
                     <LessonSectionRenderer key={i} section={section} language={lesson.language} />
                   ))}
+
+                  {/* Visual Learning Objects — first-class visual blocks */}
+                  {visualsLoading && (
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4" aria-live="polite">
+                      <div className="h-4 w-40 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                      <div className="h-24 bg-slate-100 dark:bg-slate-800 rounded-md animate-pulse mt-3" />
+                    </div>
+                  )}
+                  {!visualsLoading &&
+                    currentPart &&
+                    visuals.map((visual) => (
+                      <VisualObjectBlock
+                        key={visual.id || `${visual.type}-${(visual.data as { title?: string }).title}`}
+                        initial={visual}
+                        lessonId={lesson.id}
+                        partNumber={currentPart.part_number}
+                        language={lesson.language}
+                        canEdit={canEditVisuals}
+                        onSaved={handleVisualSaved}
+                        onDeleted={(id) => {
+                          setTableVisuals((prev) => prev.filter((v) => v.id !== id));
+                          setEmbeddedVisuals((prev) => prev.filter((v) => v.id !== id));
+                        }}
+                        onSave={handleVisualSave}
+                        onRefine={handleVisualRefine}
+                        onDelete={handleVisualDelete}
+                      />
+                    ))}
 
                   {/* next-part generation stripping while keeping this part visible */}
                   {generating !== null && currentPart && (

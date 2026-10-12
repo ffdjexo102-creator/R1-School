@@ -1,0 +1,358 @@
+/**
+ * R1 Laboratory workspace system — ONE spatial philosophy for every lab.
+ *
+ * Desktop fixed-viewport application geometry (≥1024px):
+ *   .rlab-ws (fills the (app) main content box exactly, no page scroll)
+ *    ├─ .rlab-ws-head  (52px: product identity + status + primary actions)
+ *    ├─ .rlab-ws-bar   (46px: compact domain toolbar)
+ *    ├─ .rlab-ws-main  (flex-1, min-height 0: bounded panel grid)
+ *    │    ├─ .rlab-ws-side  (clamped width, internal scroll)
+ *    │    ├─ .rlab-ws-stage (flex-1, min-width/height 0, canvas fills)
+ *    │    └─ .rlab-ws-side
+ *    └─ .rlab-ws-dock  (fixed height bottom region: scope / timeline)
+ *
+ * Rules: every flex/grid child on the shrink path carries min-width:0 /
+ * min-height:0. Renderers measure their own containers (ResizeObserver).
+ * Geometry is solved with flex + grid + clamps — never overflow hacks.
+ * Below 1024px the legacy stacked layouts take over untouched.
+ */
+
+.rlab-ws {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ── Header: 52px product row ─────────────────────────────── */
+.rlab-ws-head {
+  flex: none;
+  height: 52px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0 0.9rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  min-width: 0;
+}
+.rlab-ws-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.rlab-ws-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.rlab-ws-context {
+  font-size: 11.5px;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.rlab-ws-actions {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* ── Toolbar: 46px compact domain controls ────────────────── */
+.rlab-ws-bar {
+  flex: none;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.9rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rlab-ws-bar::-webkit-scrollbar { display: none; }
+.rlab-ws-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rlab-ws-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: hsl(var(--border));
+}
+.rlab-ws-bar-end {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* ── Main: bounded 3-column grid ──────────────────────────── */
+.rlab-ws-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns:
+    clamp(196px, 17%, 248px)
+    minmax(0, 1fr)
+    clamp(248px, 23%, 328px);
+}
+.rlab-ws-main.rlab-ws-two {
+  grid-template-columns:
+    clamp(208px, 19%, 272px)
+    minmax(0, 1fr)
+    clamp(248px, 23%, 328px);
+}
+.rlab-ws-side {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.rlab-ws-side.rlab-ws-left { border-right: 1px solid hsl(var(--border)); }
+.rlab-ws-side.rlab-ws-right { border-left: 1px solid hsl(var(--border)); }
+.rlab-ws-stage {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--background));
+}
+.rlab-ws-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+/* renderer roots fill the canvas box and measure it themselves */
+.rlab-ws-canvas > .canvas-wrap,
+.rlab-ws-canvas > section.scope,
+.rlab-ws-canvas > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Dock: fixed bottom region (scope / timeline) ─────────── */
+.rlab-ws-dock {
+  flex: none;
+  height: var(--rlab-dock-h, 232px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  min-width: 0;
+}
+.rlab-ws-dock-head {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  border-bottom: 1px solid hsl(var(--border));
+  min-width: 0;
+}
+.rlab-ws-dock-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+.rlab-ws-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Floating notices over the stage (no layout shift) ───── */
+.rlab-ws-float {
+  position: absolute;
+  top: 0.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(560px, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  pointer-events: auto;
+}
+
+/* ── Section label inside panels (shared treatment) ───────── */
+.rlab-ws-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: hsl(var(--muted-foreground));
+  margin: 0;
+}
+
+/* The lab route group hands the workspace a definite-height flex box;
+   fill it rather than relying on a percentage chain. */
+main > .rlab-ws {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+/**
+ * R1 labs — browser-zoom responsiveness layer (50%–150%+).
+ *
+ * Browser zoom scales CSS pixels uniformly, so a zoomed layout is
+ * equivalent to a narrower/shorter viewport (e.g. 1440px at 125% zoom
+ * behaves like a 1152px-wide viewport). Zoom adaptation is therefore
+ * expressed as viewport media queries.
+ *
+ * Baseline guarantee: every rule below is either
+ *  (a) gated behind a max-width / max-height query that never matches the
+ *      100% baseline (viewport >= 1366px wide and > 700px tall), or
+ *  (b) marked [flow]: a text-flow-only fix that solely releases clipped
+ *      overflow inside an already-scrollable side panel. [flow] rules never
+ *      move, resize, or reposition any structural element (sidebar, header,
+ *      toolbar, stage, dock, panels) — they only let clipped text wrap.
+ */
+
+/* [flow] Tab rows inside side panels wrap instead of overflowing
+   horizontally. The shared TabsList is a single-row flex row with
+   nowrap triggers; in a ~250px inspector column ("Impact Object Camera
+   Settings", "Inspect Analysis Readings") it otherwise forces a
+   horizontal overflow of the whole panel. */
+.rlab-ws-side [role='tablist'] {
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+
+/* ── Zoom tier 1: effective width below 1366px (≈110%+ zoom on a ──
+   1440px screen, or a smaller laptop window at 100%). The desktop
+   three-column grid is still active here; only the crowded regions
+   reflow. */
+@media (max-width: 1365.98px) {
+  /* Toolbar groups wrap onto additional rows so every action stays
+     visible and clickable instead of scrolling into the
+     hidden-scrollbar overflow region. The bar keeps its 46px minimum
+     height and grows only by as many rows as the width requires;
+     .rlab-ws-main below has flex:1/min-height:0, so the stage absorbs
+     the difference and renderers re-measure via ResizeObserver. */
+  .rlab-ws-bar {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 0.4rem;
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+  .rlab-ws-tools,
+  .rlab-ws-bar-end {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    row-gap: 0.35rem;
+  }
+  .rlab-ws-sep {
+    align-self: center;
+  }
+  /* Narrower side columns + tighter gaps hand width back to the stage. */
+  .rlab-ws-main,
+  .rlab-ws-main.rlab-ws-two {
+    grid-template-columns:
+      clamp(184px, 20%, 224px)
+      minmax(0, 1fr)
+      clamp(224px, 27%, 296px);
+    gap: 1rem;
+  }
+  .rlab-ws-side {
+    padding: 0.6rem;
+  }
+  /* Secondary readouts shrink with ellipsis instead of pushing actions
+     off the bar. */
+  .rlab-ws-coords,
+  .rlab-ws-dock-meta {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ── Zoom tier 2: effective width below 1152px (≈125%+ zoom). ── */
+@media (max-width: 1151.98px) {
+  .rlab-ws-main,
+  .rlab-ws-main.rlab-ws-two {
+    grid-template-columns:
+      clamp(168px, 23%, 200px)
+      minmax(0, 1fr)
+      clamp(200px, 30%, 264px);
+    gap: 0.75rem;
+  }
+  .rlab-ws-bar {
+    gap: 0.5rem;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+}
+
+/* ── Short viewports (high zoom also shrinks height): cap the fixed ──
+   dock so the stage keeps a usable height. Above 700px the dock keeps
+   its exact configured height. */
+@media (max-height: 700px) {
+  .rlab-ws-dock {
+    height: min(var(--rlab-dock-h, 232px), 32dvh);
+  }
+  .rlab-ws-dock-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-height: 560px) {
+  .rlab-ws-dock {
+    height: min(var(--rlab-dock-h, 232px), 30dvh);
+  }
+}
+
+/* ── Below the desktop breakpoint the labs use their stacked/tabbed ──
+   layouts inside a fixed-height workspace whose ancestors hide page
+   overflow, so tall zoomed content would be cut off with no way to
+   reach it. Let the workspace column itself scroll: everything stays
+   reachable, nothing overlaps, and the desktop fixed-viewport geometry
+   above 1024px is untouched. */
+@media (max-width: 1023.98px) {
+  .rlab-ws {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

@@ -96,10 +96,10 @@ export default function NotificationBell({ userId }: { userId: string }) {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl"
+          className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
         >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+            <p className="r1-section-label text-slate-400 dark:text-slate-500">
               Notifications
             </p>
             {unread > 0 && (
@@ -109,13 +109,13 @@ export default function NotificationBell({ userId }: { userId: string }) {
                   setItems((prev) => prev.map((x) => ({ ...x, is_read: true })));
                   markAllNotificationsRead(userId).catch(() => {});
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
               >
                 <CheckCheck className="h-3 w-3" /> Mark all read
               </button>
             )}
           </div>
-          <ul className="max-h-80 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto">
+          <ul className="r1-scroll-none max-h-80 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto">
             {loading ? (
               <li className="flex items-center justify-center py-8 text-xs text-slate-400">
                 <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…

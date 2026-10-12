@@ -10,11 +10,11 @@ import {
   Loader2,
   Megaphone,
   X,
-  AlertCircle,
 } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { R1Error } from '@/components/r1/R1';
+import { R1Field, R1Textarea } from '@/components/r1/R1Forms';
 import { cn } from '@/lib/utils';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
 import { uploadCommunityImage } from '@/lib/supabase/social';
@@ -46,9 +46,6 @@ interface StagedImage {
 
 const STEPS = ['Metadata', 'Content', 'Preview & publish'] as const;
 
-const fieldCls =
-  'w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary';
-
 function Field({
   label,
   hint,
@@ -61,13 +58,9 @@ function Field({
   htmlFor?: string;
 }) {
   return (
-    <div className="space-y-1">
-      <label htmlFor={htmlFor} className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-        {label}
-      </label>
+    <R1Field label={label} hint={hint} htmlFor={htmlFor}>
       {children}
-      {hint && <p className="text-[10px] text-slate-400">{hint}</p>}
-    </div>
+    </R1Field>
   );
 }
 
@@ -257,29 +250,25 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
   const steps = STEPS;
 
   return (
-    <Card className="p-5 md:p-8 dark:bg-slate-900 dark:border-slate-800 space-y-6">
+    <div className="space-y-6 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
       {/* Type selection */}
       <section aria-labelledby="composer-type" className="space-y-3">
-        <h2 id="composer-type" className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <h2 id="composer-type" className="r1-section-label text-slate-400 dark:text-slate-500">
           Contribution type
         </h2>
-        <div role="radiogroup" aria-label="Contribution type" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label="Contribution type" className="flex flex-wrap gap-1.5">
           {availableTypes.map((t) => (
-            <button
+            <Button
               key={t}
               type="button"
-              role="radio"
-              aria-checked={type === t}
+              size="sm"
+              variant={type === t ? 'default' : 'outline'}
               onClick={() => setType(t)}
-              className={cn(
-                'rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
-                type === t
-                  ? 'border-primary bg-primary/5 text-primary dark:bg-primary/10'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300',
-              )}
+              aria-pressed={type === t}
+              className="text-xs"
             >
               {POST_TYPE_LABELS[t]}
-            </button>
+            </Button>
           ))}
         </div>
         {type === 'announcement' && (
@@ -297,18 +286,18 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
               <span
                 aria-current={step === i ? 'step' : undefined}
                 className={cn(
-                  'inline-flex items-center gap-1.5 text-[11px] font-bold',
-                  i === step ? 'text-primary' : i < step ? 'text-emerald-600' : 'text-slate-400',
+                  'inline-flex items-center gap-1.5 text-[11px] font-semibold',
+                  i === step ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400',
                 )}
               >
                 <span
                   className={cn(
-                    'h-5 w-5 rounded-full border flex items-center justify-center text-[9px]',
+                    'flex h-5 w-5 items-center justify-center rounded-full border text-[10px] tabular-nums',
                     i === step
-                      ? 'border-primary text-primary'
+                      ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
                       : i < step
-                        ? 'border-emerald-500 bg-emerald-500 text-white'
-                        : 'border-slate-300 dark:border-slate-600',
+                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                        : 'border-slate-300 text-slate-400 dark:border-slate-600',
                   )}
                 >
                   {i < step ? <Check className="h-3 w-3" /> : i + 1}
@@ -331,7 +320,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
           </div>
           <div className="md:col-span-2">
             <Field label="Abstract *" htmlFor="paper-abstract" hint="40–4000 characters summarizing method and findings">
-              <textarea id="paper-abstract" rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} maxLength={4000} className={fieldCls} placeholder="We study…" />
+              <R1Textarea id="paper-abstract" rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} maxLength={4000} placeholder="We study…" />
             </Field>
           </div>
           <Field label="Subject *" htmlFor="paper-subject">
@@ -420,13 +409,12 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
             htmlFor="post-content"
             hint={isPaper ? 'Sections, methods, results — plain text preserved line by line' : undefined}
           >
-            <textarea
+            <R1Textarea
               id="post-content"
               rows={isPaper ? 12 : 7}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               maxLength={20000}
-              className={fieldCls}
               placeholder={
                 isPaper
                   ? '1. Introduction…\n\n2. Methodology…\n\n3. Results…'
@@ -462,11 +450,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
               <span className="text-[10px] text-slate-400">{images.length}/{MAX_IMAGES_PER_MESSAGE}</span>
             </div>
           )}
-          {imageError && (
-            <p role="alert" className="text-[11px] text-red-500 flex items-center gap-1">
-              <AlertCircle className="h-3 w-3" /> {imageError}
-            </p>
-          )}
+          {imageError && <R1Error message={imageError} />}
 
           {isPaper && (
             <div className="space-y-1">
@@ -477,9 +461,10 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
         </section>
       )}
 
-      {/* ── Paper: Preview ── */}
+      {/* ── Paper: Preview — flows with the page scroll (the page is the
+          single vertical scroll owner; no capped inner scroll region). ── */}
       {isPaper && step === 2 && (
-        <section aria-label="Paper preview" className="border border-slate-100 dark:border-slate-800 rounded-xl p-5 md:p-7 max-h-[70vh] overflow-y-auto">
+        <section aria-label="Paper preview" className="border border-slate-200 dark:border-slate-800 rounded-lg p-5 md:p-7">
           <PaperPreview
             title={title.trim()}
             abstract={abstract.trim()}
@@ -497,11 +482,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
 
       {/* ── Navigation ── */}
       <footer className="space-y-3">
-        {error && (
-          <p role="alert" className="flex items-start gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" /> {error}
-          </p>
-        )}
+        {error && <R1Error message={error} />}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <Button variant="ghost" size="sm" className="text-xs gap-1" onClick={() => router.push('/community')}>
             <ArrowLeft className="h-3.5 w-3.5" /> Back to community
@@ -548,9 +529,9 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
           </div>
         </div>
         {(!isPaper || step < 2) && !canAdvance() && (
-          <p className="text-[11px] text-slate-400 text-right">{stepError()}</p>
+          <p className="text-right text-[11px] text-slate-400">{stepError()}</p>
         )}
       </footer>
-    </Card>
+    </div>
   );
 }

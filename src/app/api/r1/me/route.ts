@@ -4,6 +4,7 @@ import { buildR1Me, r1TablesAvailable } from '@/lib/r1/engine';
 import { apiError } from '@/lib/api-error';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/r1/me — the learner's R1 snapshot (profile/placement/strategy/path).

@@ -2,7 +2,7 @@
  * R1 University — Canonical Gemini Provider
  *
  * Single source of truth for all AI calls. Every feature (Chat, Tutor,
- * Lessons, Tower, Studio) goes through this layer:
+ * Lessons, Studio) goes through this layer:
  *
  *   R1 Application → R1 AI abstraction → Gemini provider → Google Gemini API
  *
@@ -629,23 +629,60 @@ export async function sendGeminiStreamingMessage(
 
 
 // ── Probe (key validation) ──────────────────────────────────────────────────
+// Key-only validation via the list-models endpoint — deliberately NOT a
+// generateContent call. A generateContent probe couples key validity to a
+// specific model AND to generation params (temperature/topP/maxOutputTokens),
+// which vary across Gemini 3.x models: a valid key could 400 on params the
+// key check should never depend on, and the route then misreported it as
+// "invalid key". List-models validates ONLY the key (200 = valid,
+// 400 API_KEY_INVALID = bad key), with no model or sampling params involved.
+// The optional `model` arg is kept for signature compatibility and ignored.
+// Returns an optional `reason` so callers map accurately instead of guessing
+// from status alone. Never logs or returns key material.
 
-export async function probeGeminiKey(apiKey: string, model?: string): Promise<{ ok: boolean; status: number }> {
-  const m = model || getGeminiModel();
+export async function probeGeminiKey(
+  apiKey: string,
+  model?: string,
+): Promise<{ ok: boolean; status: number; reason?: 'invalid_key' | 'rate_limited' | 'not_found' | 'transient' | 'unknown' }> {
+  void model; // signature compatibility — key validation is model-independent
+  const key = apiKey.trim();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const result = await callGemini({
-      apiKey,
-      model: m,
-      messages: [{ role: 'user', content: 'Respond with OK' }],
-      max_tokens: 8,
-      temperature: 0.1,
-      timeoutMs: 30000,
-    });
-    return { ok: true, status: 200 };
+    let res: Response;
+    try {
+      res = await fetch(`${GEMINI_API_BASE}/models?pageSize=1&key=${encodeURIComponent(key)}`, {
+        method: 'GET',
+        headers: { 'x-goog-api-key': key },
+        signal: controller.signal,
+      });
+    } catch (e: any) {
+      clearTimeout(timeout);
+      if (e?.name === 'AbortError') {
+        console.error('[gemini-probe] list-models probe timed out');
+        return { ok: false, status: 408, reason: 'transient' };
+      }
+      console.error(`[gemini-probe] list-models probe network error: ${e?.message ?? 'unknown'}`);
+      return { ok: false, status: 0, reason: 'transient' };
+    }
+    clearTimeout(timeout);
+    if (res.ok) return { ok: true, status: 200 };
+    const text = await res.text().catch(() => '');
+    const low = text.toLowerCase();
+    // Log server-side only: status + upstream snippet (never the key).
+    console.error(`[gemini-probe] list-models probe failed (${res.status}): ${text.slice(0, 160) || 'empty body'}`);
+    if (low.includes('api_key_invalid') || low.includes('api key not valid')) {
+      return { ok: false, status: res.status || 400, reason: 'invalid_key' };
+    }
+    if (res.status === 401) return { ok: false, status: 401, reason: 'invalid_key' };
+    if (res.status === 429) return { ok: false, status: 429, reason: 'rate_limited' };
+    if (res.status === 404) return { ok: false, status: 404, reason: 'not_found' };
+    if (res.status === 403) return { ok: false, status: 403, reason: 'unknown' };
+    if (res.status >= 500) return { ok: false, status: res.status, reason: 'transient' };
+    return { ok: false, status: res.status || 400, reason: 'unknown' };
   } catch (err: any) {
-    const status = typeof err?.status === 'number' ? err.status : 0;
-    // Log server-side only (never expose key)
-    console.error(`[gemini-probe] probe failed (${status}): ${err?.message ?? 'unknown'}`);
-    return { ok: false, status: status || 0 };
+    clearTimeout(timeout);
+    console.error(`[gemini-probe] list-models probe threw: ${err?.message ?? 'unknown'}`);
+    return { ok: false, status: 0, reason: 'transient' };
   }
 }

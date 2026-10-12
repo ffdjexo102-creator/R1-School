@@ -22,9 +22,10 @@ function cssAppearance(el: PresentationElement): React.CSSProperties {
 }
 
 export function TextView({ content, kind }: { content: TextContent; kind: string }) {
-  const align = content.alignment === 'start' ? 'left' : content.alignment === 'end' ? 'right' : content.alignment;
+  // `start`/`end` stay logical — each block sets dir="auto", so Arabic text
+  // aligns to the right while Latin text keeps aligning to the left.
   const style: React.CSSProperties = {
-    textAlign: align as React.CSSProperties['textAlign'],
+    textAlign: content.alignment,
     lineHeight: content.lineHeight,
     letterSpacing: content.letterSpacing,
     width: '100%',
@@ -53,12 +54,12 @@ export function TextView({ content, kind }: { content: TextContent; kind: string
       {p.runs.every((r) => r.text === '') ? '\u00a0' : null}
     </span>
   ));
-  if (kind === 'heading') return <h1 style={style}>{paras}</h1>;
-  if (kind === 'subheading') return <h2 style={style}>{paras}</h2>;
-  if (kind === 'quote') return <blockquote style={style}>{paras}</blockquote>;
+  if (kind === 'heading') return <h1 dir="auto" style={style}>{paras}</h1>;
+  if (kind === 'subheading') return <h2 dir="auto" style={style}>{paras}</h2>;
+  if (kind === 'quote') return <blockquote dir="auto" style={style}>{paras}</blockquote>;
   if (kind === 'list') {
     return (
-      <ul style={{ ...style, paddingLeft: 24, margin: 0 }}>
+      <ul dir="auto" style={{ ...style, paddingInlineStart: 24, margin: 0 }}>
         {content.paragraphs.map((p, i) => (
           <li key={i}>
             {p.runs.map((r, j) => (
@@ -71,7 +72,7 @@ export function TextView({ content, kind }: { content: TextContent; kind: string
   }
   if (kind === 'numbered-list') {
     return (
-      <ol style={{ ...style, paddingLeft: 24, margin: 0 }}>
+      <ol dir="auto" style={{ ...style, paddingInlineStart: 24, margin: 0 }}>
         {content.paragraphs.map((p, i) => (
           <li key={i}>
             {p.runs.map((r, j) => (
@@ -82,7 +83,7 @@ export function TextView({ content, kind }: { content: TextContent; kind: string
       </ol>
     );
   }
-  return <div style={style}>{paras}</div>;
+  return <div dir="auto" style={style}>{paras}</div>;
 }
 
 /**

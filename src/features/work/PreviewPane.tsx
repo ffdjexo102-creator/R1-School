@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { R1Checkbox } from '@/components/r1/R1Forms';
 import { cn } from '@/lib/utils';
 import { listWorkFiles, readWorkFile } from '@/features/work/api';
 import {
@@ -164,17 +165,13 @@ export function PreviewPane({ projectId, refreshSignal }: Props) {
           aria-label="Preview entry file"
           className="h-7 min-w-[120px] flex-1 font-mono text-[11px]"
         />
-        <label className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400" title="Inject a React 18 runtime (esm.sh CDN) for React projects">
-          <input
-            type="checkbox"
-            checked={reactCdn}
-            onChange={(e) => {
-              setReactCdn(e.target.checked);
-            }}
-            className="h-3.5 w-3.5 rounded"
-          />
-          React
-        </label>
+        <R1Checkbox
+          checked={reactCdn}
+          onChange={(e) => {
+            setReactCdn(e.target.checked);
+          }}
+          label="React"
+        />
         <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => void build()} aria-label="Reload preview" title="Reload preview">
           <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
         </Button>

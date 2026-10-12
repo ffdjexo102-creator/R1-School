@@ -16,7 +16,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: authMock.user, isLoading: authMock.isLoading }),
+  // Mirror the real AuthContext shape: `supabaseUser` is the server identity
+  // the page gates on (local `user` stubs alone must not unlock the form).
+  useAuth: () => ({ user: authMock.user, supabaseUser: authMock.user, isLoading: authMock.isLoading }),
 }));
 
 const VALID_KEY = 'sk-or-v1-' + 'x'.repeat(30);

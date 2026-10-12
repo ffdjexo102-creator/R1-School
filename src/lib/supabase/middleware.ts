@@ -16,7 +16,7 @@ const HARDENED_COOKIE_OPTIONS: CookieOptions = {
 // and writes the session exclusively through document.cookie, which cannot see
 // httpOnly cookies. An httpOnly session cookie makes every browser-side
 // Supabase call lose its Authorization header — PostgREST then treats the
-// request as the anon role and answers 401 (the live tower regression).
+// request as the anon role and answers 401.
 // All other cookies keep the hardened flags.
 function isSessionCookie(name: string): boolean {
   return /^sb-.+-auth-token(\.\d+)?$/.test(name);

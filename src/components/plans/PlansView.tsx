@@ -7,6 +7,7 @@ import BillingToggle from './BillingToggle';
 import CurrentPlanBanner from './CurrentPlanBanner';
 import PlanCard from './PlanCard';
 import FeatureComparison from './FeatureComparison';
+import { R1Section, R1Note } from '@/components/r1/R1';
 
 const DEFAULT_MOBILE_PLAN: PlanId =
   PLAN_IDS.find((id) => PLANS[id].recommended) ?? 'X-MAX';
@@ -130,28 +131,29 @@ export default function PlansPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-10">
-        {/* NOTE: header, page padding, scroll container, and mobile clearance
-            all come from the shared shell ((app)/layout main). This component
-            renders content only — no viewport, header, or scroll of its own. */}
-        {/* 01 — Intro */}
+    <div className="mx-auto w-full max-w-6xl space-y-10 pb-10">
+        {/* 01 — Intro (Tier 1 type register, content-only: no page header element) */}
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+          <p className="r1-kicker text-slate-400 dark:text-slate-500">
             Plans
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] tracking-tight text-slate-900 dark:text-white">
             Choose the right R1 University plan.
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
             Start free. Upgrade when you need more lessons, unlimited AI Tutor,
             and full lab access. Change or cancel anytime — Free is always available.
           </p>
           {launchActive && (
-            <p className="mt-4 border-l-2 border-amber-400 pl-3 text-[13px] font-medium leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               7-Day Launch Trial — all paid plans free during launch (Sept 7–14, 2026).
               No payment required.
             </p>
           )}
+          <div className="mt-4 space-y-[3px]" aria-hidden="true">
+            <div className="r1-rule" />
+            <div className="r1-rule-sub" />
+          </div>
         </div>
 
         {/* 02 — Current plan */}
@@ -166,9 +168,11 @@ export default function PlansPage() {
         )}
 
         {/* 03 — Billing period */}
-        <div className="mt-8">
-          <BillingToggle period={period} onChange={setPeriod} />
-        </div>
+        <R1Section label="Billing period" hint="Monthly · 3 months · Yearly">
+          <div className="mt-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <BillingToggle period={period} onChange={setPeriod} />
+          </div>
+        </R1Section>
 
         {/* 04 — Plan grid (desktop / tablet) */}
         <div
@@ -228,46 +232,25 @@ export default function PlansPage() {
         )}
 
         {/* 05 — Comparison */}
-        <section id="compare" aria-labelledby="compare-heading" className="mt-16 scroll-mt-20">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-              Comparison
-            </p>
-            <h2
-              id="compare-heading"
-              className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
-            >
-              Compare plans
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              Every plan side by side — price, usage limits, and included features
-              for the selected billing period.
-            </p>
-          </div>
-          <div className="mt-6">
+        <R1Section
+          label="Comparison"
+          hint="Every plan side by side"
+        >
+          <div className="mt-3">
             <FeatureComparison period={period} />
           </div>
-        </section>
+        </R1Section>
 
         {/* 06 — Billing transparency */}
-        <section aria-labelledby="billing-heading" className="mt-16 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-            Billing
-          </p>
-          <h2
-            id="billing-heading"
-            className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
-          >
-            How billing works
-          </h2>
-          <ul className="mt-4 space-y-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
+        <R1Section label="Billing" hint="How billing works">
+          <ul className="mt-3 space-y-2 border-t border-slate-200 pt-4 text-[13px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <li>3 Months: monthly price × 3 with a 3% discount.</li>
             <li>Yearly: monthly price × 12 with a 5% discount.</li>
             <li>All prices in DH, billed as whole cents — no rounding surprises.</li>
             <li>Launch trial: Sept 7–14, 2026 — all paid plans free to try, no payment method required, no auto-charge.</li>
             <li>After launch: standard pricing applies. Upgrading is explicit, and Free remains available.</li>
           </ul>
-        </section>
+        </R1Section>
     </div>
   );
 }

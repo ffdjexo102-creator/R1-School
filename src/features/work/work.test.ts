@@ -151,25 +151,50 @@ describe('Work Mode security contracts', () => {
     expect(agent).toContain('401');
   });
 
-  it('selected model is forwarded to the OpenCode engine', () => {
+  it('selected model is forwarded DIRECTLY to Zen (no local daemon)', () => {
     const agent = readSrc('src/app/api/work/projects/[id]/agent/route.ts');
     expect(agent).toContain('providerID');
     expect(agent).toContain('modelID');
-    expect(agent).toContain('runWorkTurn');
+    expect(agent).toContain('runZenTurn');
+    expect(agent).toContain('loadUserZenKey');
+    expect(agent).not.toContain('getWorkClient');
+    expect(agent).not.toContain('@opencode-ai/sdk');
+    expect(agent).not.toContain('127.0.0.1');
   });
 
   it('engine token usage is surfaced (never invented)', () => {
     const agent = readSrc('src/app/api/work/projects/[id]/agent/route.ts');
     expect(agent).toContain('usage');
-    const driver = readSrc('src/lib/work/opencode.ts');
-    expect(driver).toContain('tokens');
+    const driver = readSrc('src/lib/work/zen-client.ts');
+    expect(driver).toContain('prompt_tokens');
     expect(driver).toContain('cost');
+    expect(driver).not.toContain('127.0.0.1');
+    expect(driver).not.toContain('@opencode-ai/sdk');
+  });
+
+  it('no local OpenCode daemon remains in the Work stack', () => {
+    for (const rel of [
+      'src/app/api/work/projects/[id]/agent/route.ts',
+      'src/lib/work/zen-client.ts',
+      'src/lib/work/catalog.ts',
+    ]) {
+      const src = readSrc(rel);
+      expect(src).not.toContain('getWorkClient');
+      expect(src).not.toContain('createOpencode');
+      expect(src).not.toContain('127.0.0.1');
+      expect(src).not.toContain('localhost:4096');
+    }
+    expect(readSrc('src/lib/work/zen-client.ts')).toContain('https://opencode.ai/zen/v1');
   });
 
   it('Work UI gates on Zen before rendering any workspace', () => {
     const ui = readSrc('src/features/work/WorkMode.tsx');
     expect(ui).toContain('Mandatory Zen gate');
     expect(ui).toContain('Connect OpenCode Zen to enter Work');
+    // Fail-closed: the gate hides the workspace while the connection state
+    // is still being checked (no workspace on slow networks/hangs/refresh).
+    expect(ui).toContain('if (!zenConnected)');
+    expect(ui).toContain('Checking OpenCode Zen connection');
     // Chat-first with the inspector on the right, R1 Work branding.
     expect(ui).toContain('R1 Work');
     expect(ui).toContain('Powered by OpenCode');
@@ -188,6 +213,69 @@ describe('Work Mode security contracts', () => {
       expect(src).not.toMatch(/client-s3|R2_BUCKET|R2_ACCOUNT|r2_key/);
     }
     expect(readSrc('src/lib/work/storage.ts')).toContain('work-files');
+  });
+});
+
+describe('Zen BYOK gate + send guard', () => {
+  const ui = () => readSrc('src/features/work/WorkMode.tsx');
+  const api = () => readSrc('src/features/work/api.ts');
+
+  it('A: keyless setup — official key URL, masked input with show/hide, Gemini denial', () => {
+    const s = ui();
+    expect(s).toContain('https://opencode.ai/auth');
+    expect(s).toContain('Get OpenCode Zen API Key');
+    expect(s).toContain("type={zenKeyVisible ? 'text' : 'password'}");
+    expect(s).toContain('Show API key');
+    expect(s).toContain('Hide API key');
+    expect(s).toContain('Your Gemini key');
+    expect(s).toContain('cannot unlock Work');
+  });
+
+  it('A/B/C: locked while checking or failed — workspace never renders unverified', () => {
+    const s = ui();
+    expect(s).toContain('if (!zenConnected)');
+    expect(s).not.toContain('if (!zenConnected && !zenChecking)');
+    expect(s).toContain('Checking OpenCode Zen connection');
+  });
+
+  it('A: composer cannot send without a verified key — one char or long, Enter or Send', () => {
+    const s = ui();
+    expect(s).toContain('if (!zenConnected)');
+    expect(s).toContain('Connect your OpenCode Zen key to use the Work Mode agent.');
+    // Exactly two submission call sites (Enter key + Send button): no
+    // auto-submit anywhere, especially not in the connect flow.
+    expect(s.match(/void handleSend\(\)/g)).toHaveLength(2);
+  });
+
+  it('revoked key re-locks and preserves text without auto-submit', () => {
+    const s = ui();
+    expect(s).toContain("res.error?.code === 'zen_key_required'");
+    expect(s).toContain('setPendingComposer(text)');
+    expect(s).toContain('setZenConnected(false)');
+    expect(s).toContain('setComposer(pendingComposer)');
+    expect(s).toContain('was kept');
+  });
+
+  it('raw key is never persisted client-side; it travels only via the secure connect route', () => {
+    const s = ui();
+    expect(s).not.toMatch(/localStorage\s*\.\s*setItem\([^)]*(key|token|secret)/i);
+    expect(api()).toContain("fetch('/api/faat/connect'");
+  });
+
+  it('E/F: Gemini state and foreign providers never unlock Work', () => {
+    const s = ui();
+    expect(s).not.toContain('hasApiKey');
+    expect(s).not.toContain('/api/ai/connect');
+    expect(s).not.toContain('GEMINI');
+    // The ONLY credential channel is the Zen helpers (server-side store).
+    expect(s).toContain('checkZenConnection');
+    expect(s).toContain('connectZen');
+    expect(api()).toContain("fetch('/api/faat/connect'");
+    expect(api()).toContain("fetch('/api/work/models'");
+  });
+
+  it('B/C: status check fails closed — HTTP error or exception means locked', () => {
+    expect(api()).toContain('if (!res.ok) return false');
   });
 });
 
@@ -326,7 +414,6 @@ const FAKE_PROJECT: WorkProject = {
   name: 'P',
   description: '',
   visibility: 'private',
-  storage_account_id: null,
   storage_provider: 'db',
   created_at: '',
   updated_at: '',

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function getInitials(name?: string) {
@@ -44,7 +43,8 @@ export default function ChatAvatar({
       ) : (
         <div
           className={cn(
-            'rounded-full bg-blue-100 dark:bg-blue-950 text-primary dark:text-blue-400 border border-blue-200 dark:border-blue-900 font-bold flex items-center justify-center',
+            'rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold flex items-center justify-center select-none',
+            'dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/70',
             className,
           )}
         >
@@ -52,7 +52,10 @@ export default function ChatAvatar({
         </div>
       )}
       {online && (
-        <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 text-emerald-500 fill-emerald-500 stroke-white stroke-2" />
+        <span
+          aria-label="Online"
+          className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+        />
       )}
     </div>
   );

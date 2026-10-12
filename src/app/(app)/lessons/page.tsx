@@ -22,8 +22,10 @@ import {
 } from '@/lib/supabase/lessons';
 import { AiLesson } from '@/lib/lessons/types';
 import type { R1Me } from '@/lib/r1/types';
+import { fetchR1Me } from '@/lib/r1/me-client';
 import { getSpecialization } from '@/lib/r1/education';
 import { R1Index, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
+import { useI18n, type MessageKey, type TranslateFn } from '@/lib/i18n/provider';
 
 const SUBJECT_OPTIONS = [
   'Any subject',
@@ -46,22 +48,50 @@ const LANG_OPTIONS = [
   { value: 'fr', label: 'Français (French)' },
 ];
 
-function lessonState(lesson: AiLesson): { label: string; ready: boolean } {
+// The subject list is sent to the API verbatim (it is matched against the R1
+// domain name), so the *value* must stay the stable English key. Only the
+// visible label is localized — hence a separate table rather than translating
+// the constant in place.
+const SUBJECT_LABEL_KEYS: Record<string, MessageKey> = {
+  'Any subject': 'lessons.anySubject',
+  Mathematics: 'lessons.subject.mathematics',
+  Physics: 'lessons.subject.physics',
+  Chemistry: 'lessons.subject.chemistry',
+  Biology: 'lessons.subject.biology',
+  'Computer Science': 'lessons.subject.computerScience',
+  English: 'lessons.subject.english',
+  History: 'lessons.subject.history',
+  Geography: 'lessons.subject.geography',
+  'General Studies': 'lessons.subject.generalStudies',
+};
+
+const STAGE_LABEL_KEYS: Record<string, MessageKey> = {
+  'Stage 1': 'courses.stage1',
+  'Stage 2': 'courses.stage2',
+  'Stage 3': 'courses.stage3',
+  'Stage 4': 'courses.stage4',
+};
+
+function lessonState(lesson: AiLesson, t: TranslateFn): { label: string; ready: boolean } {
   const parts = Array.isArray(lesson.blueprint) ? lesson.blueprint : [];
   if (lesson.status === 'planning' || parts.length === 0) {
-    return { label: 'Not planned yet', ready: false };
+    return { label: t('lessons.notPlanned'), ready: false };
   }
-  return { label: `${parts.length} part${parts.length === 1 ? '' : 's'}`, ready: true };
+  return {
+    label: parts.length === 1 ? t('lessons.part', { count: parts.length }) : t('lessons.parts', { count: parts.length }),
+    ready: true,
+  };
 }
 
 function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: number; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState(false);
-  const state = lessonState(lesson);
+  const { t, formatNumber } = useI18n();
+  const state = lessonState(lesson, t);
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm(`Delete "${lesson.title}"? Generated parts will be removed.`)) return;
+    if (!confirm(t('lessons.deleteConfirm', { title: lesson.title }))) return;
     setDeleting(true);
     try {
       await deleteLesson(lesson.id);
@@ -84,7 +114,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
             {lesson.title}
           </span>
           <span className="mt-0.5 block truncate text-xs text-slate-500">
-            {lesson.subject} · {lesson.stage} · Level {lesson.level} · {state.label}
+            {lesson.subject} · {lesson.stage} · {t('lessons.levelOf', { level: formatNumber(lesson.level) })} · {state.label}
             {' · '}
             {new Date(lesson.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
           </span>
@@ -94,8 +124,8 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
           onClick={handleDelete}
           disabled={deleting}
           className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-red-500 disabled:opacity-50"
-          title="Delete lesson"
-          aria-label={`Delete ${lesson.title}`}
+          title={t('lessons.deleteLesson')}
+          aria-label={t('lessons.deleteLessonAria', { title: lesson.title })}
         >
           {deleting ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -119,6 +149,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
 export default function LessonsPage() {
   const { user } = useAuth();
   const router = useRouter();
+  const { t, formatNumber } = useI18n();
 
   const [topic, setTopic] = useState('');
   const [subject, setSubject] = useState('Any subject');
@@ -154,7 +185,8 @@ export default function LessonsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/r1/me');
+        // Shared single-flight client with the gate fetches.
+        const res = await fetchR1Me();
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled) setR1(data.r1 ?? data);
@@ -224,7 +256,7 @@ export default function LessonsPage() {
       setResult(lesson);
       void refreshLessons();
     } catch (err: any) {
-      setCreateError(err?.message || 'Could not create the lesson. Please try again.');
+      setCreateError(err?.message || t('lessons.createFailed'));
     } finally {
       setCreating(false);
     }
@@ -237,29 +269,29 @@ export default function LessonsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
       <R1Masthead
-        kicker="R1 University · Study library"
-        title="Lessons"
-        lede="A structured course on any topic — planned to your education level, stage and language. Enter a topic below; R1 writes it as a textbook you can read part by part."
+        kicker={t('lessons.kicker')}
+        title={t('nav.lessons')}
+        lede={t('lessons.lede')}
         meta={
           specName
-            ? `${specName}${welcomeInfo?.educationLevel ? ` · ${welcomeInfo.educationLevel}` : ''} · ${stage} · Level ${level}`
-            : `${stage} · Level ${level}`
+            ? `${specName}${welcomeInfo?.educationLevel ? ` · ${welcomeInfo.educationLevel}` : ''} · ${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
+            : `${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
         }
       />
 
       {/* ── New lesson — the single primary action, flat register entry ── */}
-      <R1Section label="New lesson">
+      <R1Section label={t('lessons.newLesson')}>
         <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <Input
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                placeholder="What do you want to learn — e.g. “Complex Numbers”"
-                aria-label="Lesson topic"
-                className="h-12 bg-white pl-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
+                placeholder={t('lessons.topicPlaceholder')}
+                aria-label={t('lessons.topicLabel')}
+                className="h-12 bg-white ps-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
               />
             </div>
             <Button
@@ -270,14 +302,14 @@ export default function LessonsPage() {
               {creating ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : null}
-              {creating ? 'Creating…' : 'Create lesson'}
+              {creating ? t('lessons.creating') : t('lessons.createLesson')}
             </Button>
           </div>
 
           {/* Academic context — quiet control row on a hairline */}
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
             <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-              Context
+              {t('lessons.context')}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               <Select
@@ -285,10 +317,10 @@ export default function LessonsPage() {
                 className="min-w-[128px]"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                aria-label="Subject"
+                aria-label={t('common.subject')}
               >
                 {SUBJECT_OPTIONS.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>{t(SUBJECT_LABEL_KEYS[s] ?? 'common.subject')}</option>
                 ))}
               </Select>
               <Select
@@ -296,10 +328,10 @@ export default function LessonsPage() {
                 className="min-w-[104px]"
                 value={stage}
                 onChange={(e) => setStage(e.target.value)}
-                aria-label="Stage"
+                aria-label={t('common.stage')}
               >
                 {STAGE_OPTIONS.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>{t(STAGE_LABEL_KEYS[s] ?? 'common.stage')}</option>
                 ))}
               </Select>
               <Select
@@ -307,7 +339,7 @@ export default function LessonsPage() {
                 className="min-w-[124px]"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                aria-label="Language"
+                aria-label={t('common.language')}
               >
                 {LANG_OPTIONS.map((l) => (
                   <option key={l.value} value={l.value}>
@@ -319,10 +351,14 @@ export default function LessonsPage() {
             <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
               {r1MatchesSubject && r1Snapshot ? (
                 <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  R1 placement: {r1Snapshot.domain.name} — Stage {r1Snapshot.placement.stage_number} · Level {r1Snapshot.placement.level_number}
+                  {t('lessons.r1Placement', {
+                    domain: r1Snapshot.domain.name,
+                    stage: formatNumber(r1Snapshot.placement.stage_number),
+                    level: formatNumber(r1Snapshot.placement.level_number),
+                  })}
                 </span>
               ) : (
-                <>Level {level} · {stage}</>
+                <>{t('lessons.levelLabel', { level: formatNumber(level), stage })}</>
               )}
             </span>
           </div>
@@ -332,7 +368,7 @@ export default function LessonsPage() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p className="flex-1">{createError}</p>
               <button onClick={handleSearch} className="shrink-0 text-xs font-semibold underline underline-offset-4 hover:no-underline">
-                Retry
+                {t('common.retry')}
               </button>
             </div>
           )}
@@ -346,7 +382,11 @@ export default function LessonsPage() {
                     {result.title}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {result.subject} · {result.stage} · Level {result.level} — planned when you open it.
+                    {t('lessons.plannedWhenOpen', {
+                      subject: result.subject,
+                      stage: result.stage,
+                      level: formatNumber(result.level),
+                    })}
                   </p>
                 </div>
                 <Button
@@ -354,7 +394,7 @@ export default function LessonsPage() {
                   size="sm"
                   className="shrink-0 gap-1.5 text-xs"
                 >
-                  Open <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('lessons.open')} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
                 </Button>
               </div>
             </div>
@@ -364,11 +404,11 @@ export default function LessonsPage() {
 
       {/* ── My lessons — register ledger, not a card grid ── */}
       <R1Section
-        label="My lessons"
-        hint={loadingLessons ? undefined : `${myLessons.length} lesson${myLessons.length === 1 ? '' : 's'}`}
+        label={t('lessons.myLessons')}
+        hint={loadingLessons ? undefined : (myLessons.length === 1 ? t('lessons.part', { count: formatNumber(1) }) : t('lessons.parts', { count: formatNumber(myLessons.length) }))}
       >
         {loadingLessons ? (
-          <ol className="mt-1" aria-live="polite" aria-label="Loading lessons">
+          <ol className="mt-1" aria-live="polite" aria-label={t('lessons.loadingLessons')}>
             {[0, 1, 2].map((i) => (
               <li key={i} className="flex items-center gap-4 border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
                 <span className="h-3 w-7 bg-slate-100 dark:bg-slate-800" aria-hidden="true" />
@@ -381,9 +421,9 @@ export default function LessonsPage() {
           </ol>
         ) : myLessons.length === 0 ? (
           <div className="border-t border-slate-200 py-8 dark:border-slate-800">
-            <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">No lessons yet.</p>
+            <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('lessons.noLessons')}</p>
             <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">
-              Search a topic above and R1 will write your first lesson, set to your stage and level.
+              {t('lessons.noLessonsBody')}
             </p>
           </div>
         ) : (
@@ -395,7 +435,7 @@ export default function LessonsPage() {
         )}
         {myLessons.length > 0 && (
           <R1Note className="mt-3">
-            Lessons are planned once and written part by part — opening a lesson resumes where you left off.
+            {t('lessons.lessonsPlannedNote')}
           </R1Note>
         )}
       </R1Section>

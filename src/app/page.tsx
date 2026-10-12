@@ -1,58 +1,37 @@
+import CursorGlow from '@/components/landing/CursorGlow';
+import LandingNav from '@/components/landing/LandingNav';
+import LandingStage from '@/components/landing/LandingStage';
 import HeroSection from '@/components/landing/HeroSection';
-import AISection from '@/components/landing/AISection';
-import GamificationSection from '@/components/landing/GamificationSection';
-import PlatformSection from '@/components/landing/PlatformSection';
+import ProductSection from '@/components/landing/ProductSection';
+import TutorSection from '@/components/landing/TutorSection';
+import LearnSection from '@/components/landing/LearnSection';
+import ProgressSection from '@/components/landing/ProgressSection';
 import CreatorSection from '@/components/landing/CreatorSection';
 import FinalSection from '@/components/landing/FinalSection';
-import LandingStage from '@/components/landing/LandingStage';
-import InteractiveGlass from '@/components/landing/InteractiveGlass';
-import { glassSurface, btnGhostSm, btnPrimarySm } from '@/components/landing/glass';
 
+/**
+ * The R1 University landing page — ink on paper.
+ *
+ * Seven panels on a continuous virtual scroll: hero, the four product
+ * surfaces shown running, the creator dossier, and the closing register.
+ * All motion runs through the scroll controller and is skipped entirely
+ * for reduced-motion users.
+ */
 export default function LandingPage() {
   return (
-    <main className="relative isolate min-h-screen overflow-x-clip bg-[#0A0A0A] text-white">
-      {/* Static background: layered radial glows + film grain, no motion */}
+    <main className="ink-scope relative isolate min-h-screen overflow-x-clip bg-ink-000 text-bone">
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(60% 50% at 50% 0%, rgba(59,130,246,0.14), transparent 70%), radial-gradient(45% 40% at 85% 90%, rgba(37,99,235,0.07), transparent 70%), radial-gradient(35% 35% at 8% 65%, rgba(99,102,241,0.05), transparent 70%)',
-        }}
+        className="bg-noise pointer-events-none fixed inset-0 opacity-[0.035]"
       />
-      <div aria-hidden="true" className="bg-noise pointer-events-none fixed inset-0 opacity-[0.04]" />
+      <CursorGlow />
 
-      {/* Continuous scroll stage: sections + persistent logo */}
-      <LandingStage
-        nav={
-          <header className="px-3 pt-4 sm:px-4">
-            <nav className="mx-auto w-full max-w-6xl">
-              <InteractiveGlass method="sheen" className={`${glassSurface} flex items-center justify-between gap-2 rounded-full px-4 py-2.5 sm:px-5`}>
-                <a href="/" className="flex items-center gap-2.5">
-                  <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
-                  <span className="hidden text-sm font-bold tracking-tight min-[420px]:inline">R1 University</span>
-                </a>
-
-                <div className="hidden items-center gap-8 text-sm text-white/60 md:flex">
-                  <a href="#ai" className="nav-link transition-colors hover:text-white">AI Tutor</a>
-                  <a href="#gamification" className="nav-link transition-colors hover:text-white">Gamification</a>
-                  <a href="#platform" className="nav-link transition-colors hover:text-white">Platform</a>
-                  <a href="#creator" className="nav-link transition-colors hover:text-white">Creator</a>
-                </div>
-
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <a href="/auth/login" className={btnGhostSm}>Sign In</a>
-                  <a href="/auth/signup" className={btnPrimarySm}>Get Started</a>
-                </div>
-              </InteractiveGlass>
-            </nav>
-          </header>
-        }
-      >
+      <LandingStage nav={<LandingNav />}>
         <HeroSection />
-        <AISection />
-        <GamificationSection />
-        <PlatformSection />
+        <ProductSection />
+        <TutorSection />
+        <LearnSection />
+        <ProgressSection />
         <CreatorSection />
         <FinalSection />
       </LandingStage>

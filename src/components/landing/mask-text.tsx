@@ -4,6 +4,16 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { isMotionReduced } from './pointer-motion';
 
 /**
+ * Words are only pre-hidden when a reveal will actually play for them:
+ * the desktop virtual stage (≥768px) with motion enabled. On the mobile
+ * flow stage the section choreography never fires, so words must start
+ * visible — otherwise a phone would show an empty headline.
+ */
+function desktopStage(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+}
+
+/**
  * Splits its text into individually masked words (`mask-line` / `mask-word`
  * spans) so a parent timeline can reveal the headline word-by-word — the
  * premium "text rises through a window" effect used on award-style sites.
@@ -65,7 +75,7 @@ export default function MaskText({
 
     Array.from(el.childNodes).forEach(walk);
 
-    if (!isMotionReduced()) {
+    if (!isMotionReduced() && desktopStage()) {
       words.forEach((w) => {
         w.style.transform = 'translateY(118%) rotate(4deg)';
       });

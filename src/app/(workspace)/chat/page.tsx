@@ -5,9 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Search,
   Send,
-  Phone,
-  Video,
   MoreHorizontal,
+  Pencil,
   Plus,
   X,
   Users,
@@ -30,12 +29,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { R1Error } from '@/components/r1/R1';
 import { cn } from '@/lib/utils';
 import { useChat, ChatContact } from '@/context/ChatContext';
 import { useAuth } from '@/context/AuthContext';
 import { getAllRegisteredAccounts } from '@/lib/user-registry';
-import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isChatImageMedia } from '@/lib/supabase/social';
+import { uploadChatAudio, getChatAudioUrl, uploadChatImage, getChatImageUrl, isChatImageMedia, isChatRoomId } from '@/lib/supabase/social';
 import ChatAvatar, { getInitials } from '@/components/chat/ChatAvatar';
 import Lightbox from '@/components/ui/Lightbox';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
@@ -47,6 +46,44 @@ interface ImageAttachment {
   file: File;
   dataUrl: string;
 }
+
+// ─── Auto-growing composer textarea ───────────────────────────────────────────
+// Enter = send, Shift + Enter = newline (Messenger/WhatsApp behaviour). The
+// field grows with its content up to ~5 lines, then scrolls internally.
+
+const AutoGrowTextarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function AutoGrowTextarea({ className, value, ...props }, ref) {
+  const innerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [value]);
+
+  const setRefs = (node: HTMLTextAreaElement | null) => {
+    innerRef.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) (ref as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
+  };
+
+  return (
+    <textarea
+      ref={setRefs}
+      value={value}
+      rows={1}
+      spellCheck
+      className={cn(
+        'max-h-32 min-h-[36px] w-full resize-none rounded-[18px] bg-slate-100 px-3.5 py-[8px] text-[13.5px] leading-[1.4] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500',
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 
 // ─── New Chat / Add Contact Modal ──────────────────────────────────────────────────
 
@@ -193,19 +230,22 @@ function NewChatModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full space-y-5 border border-slate-200 dark:border-slate-800 shadow-elevated relative animate-in fade-in zoom-in-95 max-h-[85vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-black">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          aria-label="Close dialog"
+          className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-black dark:hover:text-slate-200"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
 
         <div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            {modalMode === 'group' ? 'Create a Group Chat' : 'Start New Conversation'}
+          <p className="r1-kicker text-emerald-600 dark:text-emerald-400">R1 University · Messages</p>
+          <h3 className="r1-display mt-1 text-[22px] text-slate-900 dark:text-white">
+            {modalMode === 'group' ? 'Create a group chat' : 'Start new conversation'}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             {modalMode === 'group'
               ? byRealtime
                 ? 'Pick friends to add — you become the group creator.'
@@ -217,7 +257,7 @@ function NewChatModal({
         </div>
 
         {/* Mode tabs */}
-        <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
+        <div className="flex rounded-full bg-slate-100 p-1 text-xs font-semibold dark:bg-black">
           {(['dm', 'group'] as const).map((m) => (
             <button
               key={m}
@@ -226,11 +266,12 @@ function NewChatModal({
                 setModalMode(m);
                 setErrorMsg('');
               }}
+              aria-pressed={modalMode === m}
               className={cn(
-                'flex-1 py-2 rounded-lg transition-colors',
+                'flex-1 rounded-full py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 modalMode === m
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200',
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-100 dark:text-slate-900'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
               )}
             >
               {m === 'dm' ? 'Direct message' : 'New group'}
@@ -238,12 +279,7 @@ function NewChatModal({
           ))}
         </div>
 
-        {errorMsg && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+        {errorMsg && <R1Error message={errorMsg} />}
 
         {/* Group name input */}
         {modalMode === 'group' && (
@@ -252,9 +288,10 @@ function NewChatModal({
               placeholder="Group name (e.g. Math Study Group)…"
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
-              className="h-11 text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
+              aria-label="Group name"
+              className="h-10 text-[13px]"
             />
-            <p className="text-[10px] text-slate-400 mt-1">
+            <p className="mt-1 text-[11px] tabular-nums text-slate-400">
               {selectedMembers.size > 0
                 ? `${selectedMembers.size} member${selectedMembers.size === 1 ? '' : 's'} selected`
                 : 'Select members below'}
@@ -264,17 +301,19 @@ function NewChatModal({
 
         {/* Contact search */}
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
             placeholder="Search by name or username (@username)..."
             value={contactSearch}
             onChange={(e) => setContactSearch(e.target.value)}
-            className="pl-10 h-11 text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
+            aria-label="Search contacts"
+            className="h-10 rounded-full bg-slate-100 border-transparent pl-10 text-[13px] dark:bg-black"
           />
         </div>
 
-        {/* Contact list */}
-        <div className="flex-1 overflow-y-auto space-y-2 min-h-0 max-h-64 pr-1">
+        {/* Contact list — fills the modal body via flex; the modal's own
+            max-height bounds it, so no arbitrary height cap is needed. */}
+        <div className="flex-1 overflow-y-auto min-h-0 pr-1">
           {filteredUsers.length > 0 ? (
             filteredUsers.map((regUser: any) => {
               const name =
@@ -284,50 +323,47 @@ function NewChatModal({
                 regUser.username ||
                 'Student';
               return (
-                <div
+                <button
                   key={regUser.id}
-                  className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all"
+                  type="button"
+                  onClick={() => modalMode === 'dm' ? handleStartDM(regUser) : toggleMember(regUser.id)}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-black/60"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex min-w-0 items-center gap-3">
                     <ChatAvatar
                       name={name}
                       avatarUrl={regUser.avatarUrl || regUser.avatar_url}
                       className="h-10 w-10 text-xs"
                     />
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
                         {name}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                         @{regUser.username || 'student'}
                       </p>
                     </div>
                   </div>
 
                   {modalMode === 'dm' ? (
-                    <Button
-                      size="sm"
-                      onClick={() => handleStartDM(regUser)}
-                      className="h-9 text-xs font-semibold px-3 gap-1 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
-                    >
-                      <MessageSquarePlus className="h-3.5 w-3.5" /> Start Chat
-                    </Button>
+                    <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white">
+                      <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /> Chat
+                    </span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => toggleMember(regUser.id)}
-                      aria-label="Toggle member"
+                    <span
+                      aria-label={`Toggle ${name}`}
+                      aria-pressed={selectedMembers.has(regUser.id)}
                       className={cn(
-                        'h-8 w-8 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors',
+                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
                         selectedMembers.has(regUser.id)
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600 text-transparent hover:border-indigo-400',
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : 'border-slate-300 text-transparent hover:border-emerald-400 dark:border-slate-600',
                       )}
                     >
                       <Check className="h-4 w-4" />
-                    </button>
+                    </span>
                   )}
-                </div>
+                </button>
               );
             })
           ) : listLoading ? (
@@ -351,23 +387,23 @@ function NewChatModal({
 
         {/* Custom invitation option (only in offline mode - real users must be registered) */}
         {modalMode === 'dm' && contactSearch.trim() && !byRealtime && (
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
             <Button
               onClick={handleAddCustomContact}
-              className="w-full h-10 font-semibold text-xs gap-2"
+              className="h-10 w-full gap-2 rounded-full bg-emerald-600 text-xs font-semibold hover:bg-emerald-700"
             >
-              <UserPlus className="h-4 w-4" /> Start Direct Chat with "{contactSearch.trim()}"
+              <UserPlus className="h-4 w-4" aria-hidden="true" /> Start Direct Chat with "{contactSearch.trim()}"
             </Button>
           </div>
         )}
 
         {/* Group footer */}
         {modalMode === 'group' && (
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
             <Button
               onClick={handleCreateGroup}
               disabled={creatingGroup || !groupName.trim() || selectedMembers.size === 0}
-              className="w-full h-10 font-semibold text-xs gap-2"
+              className="w-full h-10 rounded-full bg-emerald-600 font-semibold text-xs gap-2 hover:bg-emerald-700"
             >
               {creatingGroup ? (
                 <>
@@ -406,10 +442,10 @@ function EmojiPicker({
 }) {
   if (!isOpen) return null;
   return (
-    <div className="absolute bottom-full mb-2 left-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-elevated p-3 w-64 z-50">
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Emoji</span>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+    <div className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-black">
+      <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-700">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Emoji</span>
+        <button onClick={onClose} aria-label="Close emoji picker" className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-black dark:hover:text-slate-200">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -421,7 +457,7 @@ function EmojiPicker({
               onSelect(em);
               onClose();
             }}
-            className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-base transition-colors"
+            className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-black flex items-center justify-center text-base transition-colors"
           >
             {em}
           </button>
@@ -449,9 +485,9 @@ function RoomMenu({
   if (!isOpen) return null;
   const isOwner = !room.isGroup || (!!room.creatorId && room.creatorId === currentUserId);
   return (
-    <div className="absolute right-0 top-full mt-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-elevated p-2 w-52 z-50 space-y-1">
-      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+    <div className="absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-700 dark:bg-black">
+      <div className="mb-1 border-b border-slate-200 px-3.5 py-2 dark:border-slate-700">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           {room.isGroup ? 'Group Options' : 'Chat Options'}
         </p>
         {room.isGroup && (
@@ -466,7 +502,7 @@ function RoomMenu({
           onClose();
         }}
         disabled={!isOwner}
-        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors text-left disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors text-left disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
       >
         <Trash2 className="h-3.5 w-3.5 text-red-500" /> Delete {room.isGroup ? 'Group' : 'Conversation'}
       </button>
@@ -618,7 +654,7 @@ function VoiceMessagePlayer({
     duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
 
   return (
-    <div className="flex items-center gap-2.5 select-none min-w-[200px] sm:min-w-[240px]">
+    <div className="flex box-border w-[200px] min-w-0 max-w-full items-center gap-2.5 select-none py-0.5 sm:w-[240px]">
       <button
         type="button"
         onClick={togglePlay}
@@ -627,8 +663,8 @@ function VoiceMessagePlayer({
         className={cn(
           'h-9 w-9 shrink-0 rounded-full flex items-center justify-center transition-all active:scale-95',
           isMe
-            ? 'bg-white/25 text-white hover:bg-white/35 backdrop-blur-sm'
-            : 'bg-primary text-white shadow-sm hover:bg-primary/90',
+            ? 'bg-white/20 text-white hover:bg-white/30'
+            : 'bg-black text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900',
           status !== 'ready' && 'opacity-60',
         )}
       >
@@ -661,57 +697,40 @@ function VoiceMessagePlayer({
               onClick={handleSeek}
               title={status === 'ready' ? 'Seek' : undefined}
               className={cn(
-                'relative h-5 flex items-center',
+                'flex h-7 w-full min-w-0 flex-1 items-center gap-[2px]',
                 status === 'ready' ? 'cursor-pointer' : 'cursor-default',
+                status === 'loading' && 'animate-pulse',
               )}
             >
-              <div
-                className={cn(
-                  'relative w-full h-1.5 rounded-full overflow-visible',
-                  status === 'loading' &&
-                    'bg-white/15 dark:bg-slate-600/40 animate-pulse',
-                  status === 'ready' &&
-                    (isMe
-                      ? 'bg-white/25'
-                      : 'bg-slate-200 dark:bg-slate-600'),
-                )}
-              >
-                {status === 'ready' && (
-                  <>
-                    <div
+              {[9, 14, 20, 12, 17, 24, 11, 18, 22, 15, 9, 19, 26, 13, 18, 10, 22, 16, 9, 20, 14, 24, 11, 17].map(
+                (h, i, arr) => {
+                  const filled =
+                    status === 'ready' && ((i + 1) / arr.length) * 100 <= progressPct;
+                  return (
+                    <span
+                      key={i}
+                      aria-hidden
                       className={cn(
-                        'absolute inset-y-0 left-0 rounded-full h-full',
-                        isMe ? 'bg-white' : 'bg-primary dark:bg-blue-400',
+                        'min-w-[2px] flex-1 rounded-full transition-colors duration-150',
+                        isMe
+                          ? filled
+                            ? 'bg-white'
+                            : 'bg-white/30'
+                          : filled
+                          ? 'bg-black dark:bg-slate-100'
+                          : 'bg-slate-200 dark:bg-white/20',
                       )}
-                      style={{ width: `${progressPct}%`, transition: 'width 0.15s linear' }}
+                      style={{ height: `${h}px` }}
                     />
-                    <div
-                      className={cn(
-                        'absolute top-1/2 -translate-y-1/2 rounded-full shadow-sm',
-                        isMe ? 'bg-white' : 'bg-primary dark:bg-blue-400',
-                      )}
-                      style={{
-                        left: `${progressPct}%`,
-                        transform: 'translate(-50%, -50%)',
-                        width: 8,
-                        height: 8,
-                      }}
-                    />
-                  </>
-                )}
-              </div>
+                  );
+                },
+              )}
             </div>
-            <div className="flex justify-between text-[9px] tabular-nums mt-0.5">
+            <div className="mt-1 flex items-center text-[10px] tabular-nums">
               <span className={isMe ? 'text-white/75' : 'text-slate-400 dark:text-slate-500'}>
-                {status === 'ready' ? formatClock(current) : '--:--'}
-              </span>
-              <span
-                className={cn(
-                  isMe ? 'text-white/75' : 'text-slate-400 dark:text-slate-500',
-                  status !== 'ready' && 'opacity-0',
-                )}
-              >
-                {formatClock(duration)}
+                {status === 'ready'
+                  ? `${formatClock(current)} / ${formatClock(duration)}`
+                  : '--:--'}
               </span>
             </div>
           </>
@@ -780,7 +799,7 @@ function ChatImageBubble({
   return (
     <div className="relative">
       {status === 'loading' ? (
-        <div className="w-52 sm:w-60 h-40 rounded-xl bg-slate-200 dark:bg-slate-700 animate-pulse flex items-center justify-center">
+        <div className="flex h-40 w-52 animate-pulse items-center justify-center rounded-md bg-slate-100 dark:bg-black/60 sm:w-60">
           <ImageIcon
             className={cn(
               'h-6 w-6',
@@ -797,10 +816,10 @@ function ChatImageBubble({
             onClick={() => setMaximized(true)}
             title="Click to maximize"
             className={cn(
-              'max-h-72 w-full max-w-[280px] object-cover rounded-xl border cursor-zoom-in transition-transform hover:scale-[1.01]',
+              'max-h-72 w-full max-w-[280px] cursor-zoom-in rounded-md object-cover transition-transform hover:scale-[1.01]',
               isMe
-                ? 'border-white/20'
-                : 'border-slate-200 dark:border-slate-700',
+                ? 'border border-white/20'
+                : 'border border-slate-200 dark:border-slate-700',
             )}
           />
           <Lightbox
@@ -967,6 +986,19 @@ function ChatPageInner() {
   const audioChunksRef = useRef<BlobPart[]>([]);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const discardRef = useRef(false);
+  // Room the current recording was started in. `recorder.onstop` fires
+  // asynchronously (seconds after `handleMicClick`), so it must use this
+  // snapshot — never the live `activeRoomId` closure, which may already
+  // point at a different conversation if the user switched rooms
+  // mid-recording or a pending DM creation just resolved.
+  const recordingRoomIdRef = useRef<string | null>(null);
+  // Live mirror of the active room. `handleMicClick` awaits getUserMedia
+  // (the permission prompt can take seconds), so the render-time
+  // `activeRoomId` closure may be stale by the time the recorder is created.
+  // Always re-read the room from this ref after awaits, and snapshot the
+  // post-await value — never send audio into a room that moved on.
+  const activeRoomIdLiveRef = useRef<string | null>(null);
+  activeRoomIdLiveRef.current = activeRoomId;
 
   // Live recording timer
   useEffect(() => {
@@ -979,7 +1011,7 @@ function ChatPageInner() {
     return () => window.clearInterval(id);
   }, [isRecording]);
 
-  // Kill any active recording when the room changes or the component unmounts
+  // Release mic resources when the component unmounts
   useEffect(() => {
     return () => {
       audioChunksRef.current = [];
@@ -988,11 +1020,12 @@ function ChatPageInner() {
         mediaStreamRef.current = null;
       }
       recorderRef.current = null;
+      recordingRoomIdRef.current = null;
     };
   }, []);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Open a direct chat referenced from another page (Community → Message,
   // or a direct link). This makes the SAME shared DM flow usable from the URL:
@@ -1082,6 +1115,25 @@ function ChatPageInner() {
     setEmojiOpen(false);
   };
 
+  // Unified send: text alone, or pending images with the typed caption.
+  const handleSubmit = () => {
+    if (imageAttachments.length === 0) {
+      handleSend();
+      return;
+    }
+    const caption = messageInput.trim();
+    setMessageInput('');
+    void handleSendImages(caption);
+  };
+
+  // Enter = send · Shift + Enter = newline
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (messageInput.trim() || imageAttachments.length > 0) handleSubmit();
+    }
+  };
+
   const handleEmojiSelect = (emoji: string) => {
     setMessageInput((prev) => prev + emoji);
     inputRef.current?.focus();
@@ -1124,6 +1176,14 @@ function ChatPageInner() {
     }
     if (!activeRoomId || audioSending) return;
     setRecordingError('');
+    // Voice notes upload into the room's storage folder, which requires a
+    // real server-issued room id. Offline/local conversations (`room_dm_*`)
+    // have none — fail fast here instead of recording audio that can never
+    // be sent.
+    if (!isChatRoomId(activeRoomId)) {
+      setRecordingError('Voice messages need an online conversation. Reconnect and try again.');
+      return;
+    }
     // Secure-context and API availability checks (getUserMedia requires HTTPS)
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setRecordingError('Audio recording not supported in this browser.');
@@ -1137,6 +1197,22 @@ function ChatPageInner() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
+      // Re-validate against the LIVE room: the permission prompt above may
+      // have taken seconds, during which the user could switch rooms, delete
+      // the room, or a pending DM creation could have resolved. Starting a
+      // recorder against the stale click-time room would capture audio that
+      // can never be sent (or worse, send it into the wrong conversation).
+      const liveRoomId = activeRoomIdLiveRef.current;
+      if (!liveRoomId || !isChatRoomId(liveRoomId)) {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        setRecordingError(
+          liveRoomId
+            ? 'Voice messages need an online conversation. Reconnect and try again.'
+            : 'Voice message failed to send. Select a conversation and try again.',
+        );
+        return;
+      }
       const mimeType = pickSupportedMimeType();
       let recorder: MediaRecorder;
       try {
@@ -1153,6 +1229,12 @@ function ChatPageInner() {
       }
       recorderRef.current = recorder;
       audioChunksRef.current = [];
+      // Snapshot the validated post-permission room (see above): onstop fires
+      // long after this click, and activeRoomId may have moved on (room
+      // switch / DM creation resolving). A fresh press always arms a fresh
+      // recording — clear any stale discard flag from a prior cancel.
+      recordingRoomIdRef.current = liveRoomId;
+      discardRef.current = false;
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
       };
@@ -1164,6 +1246,9 @@ function ChatPageInner() {
         // Capture mimeType before clearing the ref — recorderRef is nulled below
         const mime = recorder.mimeType || mimeType || 'audio/webm';
         recorderRef.current = null;
+        // Use the room snapshot from recording start, not the live closure.
+        const roomId = recordingRoomIdRef.current;
+        recordingRoomIdRef.current = null;
         mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
         mediaStreamRef.current = null;
         setIsRecording(false);
@@ -1173,6 +1258,10 @@ function ChatPageInner() {
         discardRef.current = false;
         const blob = new Blob(parts, { type: mime });
         if (discarded) return;
+        if (!roomId || !isChatRoomId(roomId)) {
+          setRecordingError('Voice message failed to send. Try again.');
+          return;
+        }
         if (blob.size === 0) {
           setRecordingError('Recording too short or empty. Hold the mic and try again.');
           return;
@@ -1189,8 +1278,8 @@ function ChatPageInner() {
         setAudioSending(true);
         let uploadedPath: string | null = null;
         try {
-          uploadedPath = await uploadChatAudio(activeRoomId, blob);
-          await sendMessage(activeRoomId, '', uploadedPath, previewUrl);
+          uploadedPath = await uploadChatAudio(roomId, blob);
+          await sendMessage(roomId, '', uploadedPath, previewUrl);
         } catch (err) {
           console.error('[chat:audio] upload/send failed', err);
           // Orphan cleanup: if upload succeeded but send failed, remove the object
@@ -1224,6 +1313,7 @@ function ChatPageInner() {
         mediaStreamRef.current = null;
       }
       recorderRef.current = null;
+      recordingRoomIdRef.current = null;
       setIsRecording(false);
       const e = err as Error & { name?: string };
       const name = e?.name || '';
@@ -1270,65 +1360,102 @@ function ChatPageInner() {
     return cur !== prev;
   };
 
+  // ── Messenger-style run grouping ──────────────────────────────────────────
+  // Consecutive messages from one sender collapse into a run: avatars and
+  // timestamps render only on the run's boundary, so the thread stays dense
+  // instead of repeating the same meta on every line.
+  const GROUP_GAP_MS = 5 * 60 * 1000;
+
+  const isFirstInRun = (idx: number): boolean => {
+    if (idx === 0) return true;
+    const cur = activeMessages[idx];
+    const before = activeMessages[idx - 1];
+    if (before.senderId !== cur.senderId) return true;
+    return new Date(cur.timestamp).getTime() - new Date(before.timestamp).getTime() > GROUP_GAP_MS;
+  };
+
+  const isLastInRun = (idx: number): boolean => {
+    const cur = activeMessages[idx];
+    const after = activeMessages[idx + 1];
+    if (!after) return true;
+    if (after.senderId !== cur.senderId) return true;
+    return new Date(after.timestamp).getTime() - new Date(cur.timestamp).getTime() > GROUP_GAP_MS;
+  };
+
+  const hasComposerInput = messageInput.trim().length > 0 || imageAttachments.length > 0;
+
   return (
     <>
       <div
-  className="h-full flex bg-white dark:bg-slate-900 overflow-hidden workspace-mobile-bottom"
-  style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
->
-        {/* ═══════════ LEFT SIDEBAR ═══════════ */}
-        <div
+        className="flex h-full w-full overflow-hidden bg-white dark:bg-slate-950 workspace-mobile-bottom"
+        style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
+      >
+        {/* ═══════════ LEFT — CONVERSATIONS ═══════════ */}
+        <aside
           className={cn(
-            'w-80 border-r border-slate-200 dark:border-slate-800 flex flex-col bg-white dark:bg-slate-900 shrink-0 transition-all',
-            activeRoomId ? 'hidden md:flex' : 'flex w-full md:w-80',
+            'h-full w-full flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 md:flex md:w-[340px] md:shrink-0',
+            activeRoomId ? 'hidden md:flex' : 'flex',
           )}
         >
-          {/* Sidebar Header with Prominent Blue New Chat Button */}
-          <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3 shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-slate-900 dark:text-slate-100 text-base">Messages</h2>
-                {totalUnread > 0 && (
-                  <span className="h-5 min-w-[20px] px-1 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
-                    {totalUnread}
-                  </span>
-                )}
-              </div>
-
-              {/* Blue New Chat Button */}
-              <Button
-                onClick={() => setNewChatOpen(true)}
-                className="bg-primary hover:bg-blue-700 text-white font-semibold text-xs gap-1.5 px-3 py-1.5 rounded-xl shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" /> New Chat
-              </Button>
+          {/* Sidebar Header */}
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[16px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                Messages
+              </h2>
+              {totalUnread > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold tabular-nums text-white">
+                  {totalUnread}
+                </span>
+              )}
             </div>
 
-            {/* Conversation Search Input */}
+            <button
+              type="button"
+              onClick={() => setNewChatOpen(true)}
+              title="Start a new conversation"
+              aria-label="Start a new conversation"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-300 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
+            >
+              <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Conversation Search */}
+          <div className="shrink-0 px-3 pb-2.5">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
                 type="search"
-                placeholder="Search conversations..."
+                placeholder="Search conversations"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-9 text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
+                aria-label="Search conversations"
+                className="h-9 w-full rounded-full bg-slate-100 pl-9 pr-3 text-[13px] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
           </div>
 
           {/* Conversations List */}
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="flex-1 overflow-y-auto pb-2">
             {previews.length === 0 ? (
-              <div className="p-8 text-center space-y-3">
-                <p className="text-xs text-slate-400">No conversations yet.</p>
-                <Button
-                  size="sm"
+              <div className="px-4 py-10 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  <MessageSquarePlus className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <p className="mt-3 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">
+                  No conversations yet
+                </p>
+                <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+                  Start a chat with a friend or classmate.
+                </p>
+                <button
+                  type="button"
                   onClick={() => setNewChatOpen(true)}
-                  className="text-xs font-semibold gap-1.5 bg-primary text-white"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-emerald-700"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Start First Chat
-                </Button>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New conversation
+                </button>
               </div>
             ) : (
               previews.map(({ room, lastMessage, lastMessageTime, unreadCount }) => {
@@ -1339,38 +1466,53 @@ function ChatPageInner() {
                   <button
                     key={room.id}
                     onClick={() => setActiveRoomId(room.id)}
+                    aria-current={isActive ? 'true' : undefined}
                     className={cn(
-                      'w-full p-3.5 flex items-start gap-3 text-left transition-colors relative',
+                      'relative flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors',
                       isActive
-                        ? 'bg-blue-50/70 dark:bg-blue-950/40 border-l-4 border-primary'
-                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50 border-l-4 border-transparent',
+                        ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
+                        : 'hover:bg-slate-50 dark:hover:bg-black/50',
                     )}
                   >
+                    {isActive && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 left-0 w-[3px] rounded-r-full bg-emerald-600"
+                      />
+                    )}
+
                     {/* Room Avatar */}
                     <ChatAvatar
                       name={room.name}
                       avatarUrl={room.avatarUrl}
-                      className="h-10 w-10 text-xs"
+                      className="h-11 w-11 text-[13px]"
                       online={!room.isGroup && online}
                     />
 
                     {/* Room Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100 text-xs truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">
                           {room.name}
                         </p>
-                        <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                        <span className="shrink-0 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
                           {lastMessageTime}
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate pr-2">
+                      <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <p
+                          className={cn(
+                            'truncate text-[12.5px]',
+                            unreadCount > 0
+                              ? 'font-medium text-slate-700 dark:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400',
+                          )}
+                        >
                           {lastMessage}
                         </p>
                         {unreadCount > 0 && (
-                          <span className="h-4 min-w-[16px] px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold tabular-nums text-white">
                             {unreadCount}
                           </span>
                         )}
@@ -1381,50 +1523,58 @@ function ChatPageInner() {
               })
             )}
           </div>
-        </div>
+        </aside>
 
-        {/* ═══════════ MAIN CHAT THREAD ═══════════ */}
+        {/* ═══════════ RIGHT — CONVERSATION THREAD ═══════════ */}
         {activeRoom ? (
-          <div className="flex-1 flex flex-col bg-slate-50/30 dark:bg-slate-950/30 min-w-0">
+          <section className="flex h-full min-w-0 flex-1 flex-col bg-slate-50 dark:bg-slate-950">
             {/* Header */}
-            <div className="h-16 px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <button
-                  onClick={() => setActiveRoomId(null)}
-                  className="md:hidden text-slate-400 hover:text-slate-600 mr-1"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <ChatAvatar
-                  name={activeRoom.name}
-                  avatarUrl={activeRoom.avatarUrl}
-                  className="h-9 w-9 text-xs"
-                  online={!activeRoom.isGroup && isContactOnline(activeRoom.id)}
-                />
-                <div className="min-w-0">
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
-                    {activeRoom.name}
-                  </h3>
-                  <p className="text-[10px] text-slate-400 truncate">
-                    {activeRoom.isGroup
-                      ? `${activeRoom.participants.length} members`
-                      : isContactOnline(activeRoom.id)
-                      ? 'Online'
-                      : 'Offline'}
-                  </p>
-                </div>
+            <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 bg-white/95 px-2 backdrop-blur sm:px-4 dark:border-slate-800 dark:bg-slate-950/95">
+              <button
+                onClick={() => setActiveRoomId(null)}
+                aria-label="Back to conversations"
+                className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-black"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+
+              <ChatAvatar
+                name={activeRoom.name}
+                avatarUrl={activeRoom.avatarUrl}
+                className="h-9 w-9 text-[12px]"
+                online={!activeRoom.isGroup && isContactOnline(activeRoom.id)}
+              />
+
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-[14.5px] font-semibold text-slate-900 dark:text-slate-100">
+                  {activeRoom.name}
+                </h3>
+                <p className="truncate text-[11.5px]">
+                  {activeRoom.isGroup ? (
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {activeRoom.participants.length} members
+                    </span>
+                  ) : isContactOnline(activeRoom.id) ? (
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      Active now
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500">Offline</span>
+                  )}
+                </p>
               </div>
 
               {/* Room Actions */}
-              <div className="flex items-center gap-1 relative">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-slate-400 hover:text-slate-600"
+              <div className="relative flex items-center">
+                <button
+                  type="button"
                   onClick={() => setRoomMenuOpen(!roomMenuOpen)}
+                  aria-label="Conversation options"
+                  aria-expanded={roomMenuOpen}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                 >
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
+                  <MoreHorizontal className="h-5 w-5" />
+                </button>
                 <RoomMenu
                   isOpen={roomMenuOpen}
                   onClose={() => setRoomMenuOpen(false)}
@@ -1433,19 +1583,24 @@ function ChatPageInner() {
                   currentUserId={user?.id}
                 />
               </div>
-            </div>
+            </header>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5">
               {activeMessages.map((msg, idx) => {
                 const isMe = user?.id ? msg.senderId === user.id : msg.senderId === 'me';
                 const showDate = shouldShowDateSeparator(idx);
+                const firstInRun = isFirstInRun(idx);
+                const lastInRun = isLastInRun(idx);
+                const sameSenderAsPrev =
+                  idx > 0 && activeMessages[idx - 1].senderId === msg.senderId;
+                const isImage = !!msg.mediaUrl && isChatImageMedia(msg.mediaUrl);
 
                 return (
                   <React.Fragment key={msg.id}>
                     {showDate && (
-                      <div className="flex items-center justify-center my-4">
-                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full uppercase tracking-wider">
+                      <div className="flex justify-center py-3">
+                        <span className="rounded-full bg-slate-200/70 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-black dark:text-slate-400">
                           {getDateLabel(msg.timestamp)}
                         </span>
                       </div>
@@ -1453,40 +1608,59 @@ function ChatPageInner() {
 
                     <div
                       className={cn(
-                        'flex gap-2.5 max-w-[80%] group/message',
-                        isMe ? 'ml-auto flex-row-reverse' : '',
+                        'flex items-end gap-2',
+                        isMe ? 'justify-end' : 'justify-start',
+                        sameSenderAsPrev ? 'mt-1' : 'mt-3.5',
                       )}
                     >
-                      {!isMe && (
-                        <ChatAvatar
-                          name={msg.senderName || activeRoom.name}
-                          avatarUrl={senderAvatarUrl(msg.senderId)}
-                          className="h-7 w-7 text-[10px] mt-1"
-                        />
-                      )}
+                      {!isMe &&
+                        (lastInRun ? (
+                          <ChatAvatar
+                            name={msg.senderName || activeRoom.name}
+                            avatarUrl={senderAvatarUrl(msg.senderId)}
+                            className="h-7 w-7 text-[10px]"
+                          />
+                        ) : (
+                          <span className="h-7 w-7 shrink-0" aria-hidden />
+                        ))}
 
-                      <div className="space-y-1">
-                        {isMe && (
-                          <button
-                            type="button"
-                            onClick={() => deleteMessage(msg.id, activeRoomId!, msg.mediaUrl)}
-                            className="float-right -mt-0.5 -mr-1 md:opacity-0 md:group-hover/message:opacity-100 text-slate-400 hover:text-red-500 transition-opacity p-1"
-                            title="Delete message"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                      <div
+                        className={cn(
+                          'flex min-w-0 max-w-[82%] flex-col sm:max-w-[68%]',
+                          isMe ? 'items-end' : 'items-start',
                         )}
-<div
+                      >
+                        {activeRoom.isGroup && !isMe && firstInRun && msg.senderName && (
+                          <span className="mb-1 px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            {msg.senderName}
+                          </span>
+                        )}
+
+                        <div className="group/msg relative w-fit max-w-full">
+                          {isMe && (
+                            <button
+                              type="button"
+                              onClick={() => deleteMessage(msg.id, activeRoomId!, msg.mediaUrl)}
+                              className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 opacity-70 shadow-sm transition-all hover:border-red-200 hover:text-red-500 active:opacity-100 dark:border-slate-700 dark:bg-black dark:text-slate-500 dark:hover:text-red-400 md:opacity-0 md:group-hover/msg:opacity-100"
+                              title="Delete message"
+                              aria-label="Delete message"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+
+                          <div
                             className={cn(
-                              'p-3.5 rounded-2xl text-xs leading-relaxed shadow-xs',
+                              'relative min-w-0 max-w-full text-[13.5px] leading-[1.45] whitespace-pre-line break-words',
+                              isImage ? 'p-1' : 'px-3 py-[7px]',
                               isMe
-                                ? 'bg-primary text-white rounded-br-none'
-                                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-100 dark:border-slate-700 rounded-bl-none',
+                                ? 'bg-emerald-600 text-white rounded-[16px] rounded-br-[5px]'
+                                : 'bg-white text-slate-800 border border-slate-200 rounded-[16px] rounded-bl-[5px] dark:bg-black dark:text-slate-100 dark:border-slate-700',
                             )}
                           >
-                            {msg.mediaUrl && isChatImageMedia(msg.mediaUrl) ? (
+                            {isImage ? (
                               <ChatImageBubble
-                                mediaUrl={msg.mediaUrl}
+                                mediaUrl={msg.mediaUrl!}
                                 isMe={isMe}
                                 previewMediaUrl={msg.previewMediaUrl}
                               />
@@ -1500,30 +1674,36 @@ function ChatPageInner() {
                               )
                             )}
                             {msg.text && (
-                              <p dir={detectContentDir(msg.text)} className="whitespace-pre-line break-words">
+                              <p
+                                dir={detectContentDir(msg.text)}
+                                className={msg.mediaUrl ? 'mt-1.5 px-1 pb-0.5' : ''}
+                              >
                                 {msg.text}
                               </p>
                             )}
                           </div>
-                        <div
-                          className={cn(
-                            'flex items-center gap-1 text-[9px] text-slate-400',
-                            isMe ? 'justify-end' : '',
-                          )}
-                        >
-                          <span>{msg.displayTime}</span>
-                          {isMe && (
-                            <CheckCheck className="h-3 w-3 text-blue-300" />
-                          )}
                         </div>
+
+                        {lastInRun && (
+                          <div
+                            className={cn(
+                              'mt-1 flex items-center gap-1 px-1 text-[10.5px] tabular-nums text-slate-400 dark:text-slate-500',
+                              isMe ? 'flex-row-reverse' : 'flex-row',
+                            )}
+                          >
+                            <span>{msg.displayTime}</span>
+                            {isMe &&
+                              (msg.isRead ? (
+                                <CheckCheck
+                                  className="h-3 w-3 text-emerald-500"
+                                  aria-label="Read"
+                                />
+                              ) : (
+                                <Check className="h-3 w-3" aria-label="Sent" />
+                              ))}
+                          </div>
+                        )}
                       </div>
-                      {isMe && (
-                        <ChatAvatar
-                          name={user?.displayName || 'You'}
-                          avatarUrl={user?.avatarUrl}
-                          className="h-7 w-7 text-[10px] mt-1"
-                        />
-                      )}
                     </div>
                   </React.Fragment>
                 );
@@ -1532,203 +1712,192 @@ function ChatPageInner() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input Bar */}
-            <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
+            {/* Composer */}
+            <div className="shrink-0 border-t border-slate-200 bg-white/95 px-2.5 pb-2.5 pt-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-4">
               {/* Image previews */}
               {imageAttachments.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pb-2.5">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
                   {imageAttachments.map((a) => (
-                    <div key={a.id} className="relative group/att">
+                    <div key={a.id} className="group/att relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={a.dataUrl}
                         alt={a.file.name}
-                        className="h-14 w-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+                        className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                       />
                       <button
                         type="button"
                         onClick={() => removeImageAttachment(a.id)}
-                        className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-red-600"
                         title="Remove image"
+                        aria-label="Remove image"
                       >
                         <X className="h-3 w-3" />
                       </button>
                     </div>
                   ))}
-                  <span className="text-[10px] text-slate-400 font-medium">
-                    {imageAttachments.length}/{MAX_IMAGES_PER_MESSAGE} images • each under 20 MB
+                  <span className="text-[10.5px] font-medium text-slate-400">
+                    {imageAttachments.length}/{MAX_IMAGES_PER_MESSAGE} images · each under 20 MB
                   </span>
                 </div>
               )}
-              {imageError && (
-                <p className="pb-2 text-[10px] text-red-500 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" /> {imageError}
-                </p>
-              )}
+              {imageError && <R1Error message={imageError} />}
 
-              <div className="flex items-center gap-2 relative">
-                <div className="relative">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 text-slate-400 hover:text-slate-600"
-                    onClick={() => setEmojiOpen(!emojiOpen)}
-                  >
-                    <Smile className="h-5 w-5" />
-                  </Button>
-                  <EmojiPicker
-                    isOpen={emojiOpen}
-                    onSelect={handleEmojiSelect}
-                    onClose={() => setEmojiOpen(false)}
-                  />
-                </div>
-
-                {/* Attach images (≤ 20 MB each, max 4) */}
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => handleImageFiles(e.target.files)}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-10 w-10 text-slate-400 hover:text-slate-600"
-                  title="Send images (max 4, each under 20 MB)"
-                  onClick={() => imageInputRef.current?.click()}
-                  disabled={isRecording || imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
-                >
-                  <Paperclip className="h-5 w-5" />
-                </Button>
-
-                {isRecording ? (
-                  <div className="flex-1 flex items-center gap-3 h-12 px-4 rounded-2xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/70 shadow-sm">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
-                    </span>
-                    <div className="flex items-end gap-[3px] h-4 shrink-0" aria-hidden>
-                      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-                        <span
-                          key={i}
-                          className="eq-bar-fast w-[3px] h-full bg-red-500 rounded-full"
-                          style={{
-                            animationDelay: `${(i % 4) * 0.15}s`,
-                            animationDuration: `${0.5 + (i % 3) * 0.18}s`,
-                          }}
-                        />
-                      ))}
-                    </div>
-                    <span className="text-xs font-bold text-red-600 dark:text-red-400 tabular-nums shrink-0">
-                      {formatClock(recSeconds)}
-                    </span>
-                    <span className="hidden sm:inline-block text-[10px] font-medium uppercase tracking-widest text-red-500/90 shrink-0">
-                      Recording
-                    </span>
-                    <span className="flex-1" />
-                    <button
-                      type="button"
-                      onClick={handleCancelRecording}
-                      title="Discard recording"
-                      className="h-8 w-8 rounded-full flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors shrink-0"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleMicClick}
-                      title="Stop and send"
-                      className="h-9 w-9 rounded-full bg-red-500 text-white hover:bg-red-600 shadow-sm active:scale-95 transition-all flex items-center justify-center shrink-0"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                    </button>
+              {isRecording ? (
+                <div className="flex h-11 items-center gap-3 rounded-full border border-red-200 bg-red-50 px-3 dark:border-red-900/70 dark:bg-red-950/50">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                  </span>
+                  <div className="flex items-end gap-[3px] h-4 shrink-0" aria-hidden>
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                      <span
+                        key={i}
+                        className="eq-bar-fast w-[3px] h-full bg-red-500 rounded-full"
+                        style={{
+                          animationDelay: `${(i % 4) * 0.15}s`,
+                          animationDuration: `${0.5 + (i % 3) * 0.18}s`,
+                        }}
+                      />
+                    ))}
                   </div>
-                ) : (
-                  <>
-                    <Input
-                      ref={inputRef}
-                      value={messageInput}
-                      onChange={(e) => setMessageInput(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                      placeholder={
-                        audioSending
-                          ? 'Sending voice message…'
-                          : 'Type a message...'
-                      }
-                      readOnly={audioSending}
-                      className="flex-1 h-10 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-xs"
-                    />
+                  <span className="text-xs font-bold text-red-600 dark:text-red-400 tabular-nums shrink-0">
+                    {formatClock(recSeconds)}
+                  </span>
+                  <span className="hidden sm:inline-block text-[10px] font-medium uppercase tracking-widest text-red-500/90 shrink-0">
+                    Recording
+                  </span>
+                  <span className="flex-1" />
+                  <button
+                    type="button"
+                    onClick={handleCancelRecording}
+                    title="Discard recording"
+                    aria-label="Discard recording"
+                    className="h-8 w-8 rounded-full flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors shrink-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleMicClick}
+                    title="Stop and send"
+                    aria-label="Stop and send"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition-all hover:bg-red-600 active:scale-95"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-end gap-1">
+                  {/* Attach images (≤ 20 MB each, max 4) */}
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    onChange={(e) => handleImageFiles(e.target.files)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
+                    title="Attach images (max 4, each under 20 MB)"
+                    aria-label="Attach images"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                  >
+                    <Paperclip className="h-[18px] w-[18px]" />
+                  </button>
 
-                    <Button
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setEmojiOpen(!emojiOpen)}
+                      title="Emoji"
+                      aria-label="Emoji"
+                      aria-expanded={emojiOpen}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                    >
+                      <Smile className="h-[18px] w-[18px]" />
+                    </button>
+                    <EmojiPicker
+                      isOpen={emojiOpen}
+                      onSelect={handleEmojiSelect}
+                      onClose={() => setEmojiOpen(false)}
+                    />
+                  </div>
+
+                  <AutoGrowTextarea
+                    ref={inputRef}
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={audioSending ? 'Sending voice message…' : 'Message…'}
+                    readOnly={audioSending}
+                    aria-label="Type a message"
+                    className="flex-1"
+                  />
+
+                  {hasComposerInput ? (
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={imageSending}
+                      title={
+                        imageAttachments.length > 0
+                          ? `Send ${imageAttachments.length} image${imageAttachments.length > 1 ? 's' : ''}`
+                          : 'Send'
+                      }
+                      aria-label="Send"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {imageSending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4 translate-x-px" />
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
                       onClick={handleMicClick}
-                      variant="outline"
-                      size="icon"
-                      title="Record a voice message"
                       disabled={audioSending}
-                      className="h-10 w-10 shrink-0 border-slate-200 dark:border-slate-700 text-primary dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-primary"
+                      title="Record a voice message"
+                      aria-label="Record a voice message"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                     >
                       {audioSending ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
-                        <Mic className="h-4 w-4" />
+                        <Mic className="h-[18px] w-[18px]" />
                       )}
-                    </Button>
-
-                    <Button
-                      onClick={() => {
-                        if (imageAttachments.length === 0) {
-                          handleSend();
-                          return;
-                        }
-                        const caption = messageInput.trim();
-                        setMessageInput('');
-                        void handleSendImages(caption);
-                      }}
-                      title={imageAttachments.length > 0 ? 'Send images (and text)' : 'Send'}
-                      disabled={
-                        (!messageInput.trim() && imageAttachments.length === 0) ||
-                        imageSending
-                      }
-                      className="h-10 px-4 font-semibold text-xs gap-1.5 shadow-sm"
-                    >
-                      {imageSending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Send className="h-3.5 w-3.5" />
-                      )}{' '}
-                      {imageAttachments.length > 0
-                        ? `Send ${imageAttachments.length}`
-                        : 'Send'}
-                    </Button>
-                  </>
-                )}
-              </div>
-              {recordingError && (
-                <p className="mt-2 text-[10px] text-red-500 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" /> {recordingError}
-                </p>
+                    </button>
+                  )}
+                </div>
               )}
+              {recordingError && <R1Error message={recordingError} />}
             </div>
-          </div>
+          </section>
         ) : (
-          /* Empty Active State */
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4 bg-slate-50/30 dark:bg-slate-950/30">
-            <div className="h-16 w-16 rounded-3xl bg-blue-50 dark:bg-blue-950 text-primary dark:text-blue-400 border border-blue-100 dark:border-blue-900 flex items-center justify-center shadow-subtle">
-              <MessageSquarePlus className="h-8 w-8" />
+          /* Empty Active State — desktop only (mobile shows the list full-bleed) */
+          <div className="hidden flex-1 flex-col items-center justify-center bg-slate-50 px-8 text-center md:flex dark:bg-slate-950">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <MessageSquarePlus className="h-7 w-7" aria-hidden="true" />
             </div>
-            <div className="space-y-1 max-w-sm">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Your Messages</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Select a conversation from the sidebar or click <span className="font-semibold text-primary">+ New Chat</span> to message a registered user.
+            <div className="mt-4 max-w-sm space-y-1.5">
+              <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Messages</p>
+              <h3 className="r1-display text-[22px] text-slate-900 dark:text-white">Your messages</h3>
+              <p className="text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Select a conversation from the list, or start a new chat to message a friend or classmate.
               </p>
             </div>
-            <Button
+            <button
+              type="button"
               onClick={() => setNewChatOpen(true)}
-              className="font-semibold text-xs gap-2 bg-primary text-white shadow-sm"
+              className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-emerald-600 px-5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Start New Conversation
-            </Button>
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Start new conversation
+            </button>
           </div>
         )}
       </div>

@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-// Work agent boundaries: Zen gate, free-model validation, engine propagation.
-// Supabase + engine are stubbed; no production data or quota is touched.
+// Work agent boundaries: Zen gate, user-key loading, free-model validation,
+// DIRECT Zen HTTPS (no local daemon/SDK), tool execution.
+// Supabase + Zen are stubbed; no production data, quota, or network is touched.
 
 const PROJ = '11111111-1111-4111-8111-111111111111';
 
 const mocks = vi.hoisted(() => ({
   zenResponse: null as null | Response,
-  promptCalls: [] as unknown[],
+  userZenKey: 'zen-test-key',
+  zenCalls: [] as unknown[],
+  zenError: null as null | Error,
   tables: {} as Record<string, Record<string, unknown>[]>,
 }));
 
@@ -48,7 +51,9 @@ function makeDb() {
 }
 
 vi.mock('@/lib/auth/rbac', () => ({
-  requireAuth: vi.fn(async () => ({ ok: true as const, user: { id: 'user-1' }, roles: [] })),
+  // Work Mode is admin-only beta: tests authenticate as an admin so the
+  // beta gate passes and the Zen/model contracts under test are exercised.
+  requireAuth: vi.fn(async () => ({ ok: true as const, user: { id: 'user-1' }, roles: ['admin'] })),
 }));
 
 vi.mock('@/lib/auth/origin', () => ({
@@ -68,42 +73,21 @@ vi.mock('@/lib/supabase/server', () => ({
   createServiceSupabaseClient: vi.fn(() => makeDb()),
 }));
 
-const FREE_PROVIDERS = [
-  {
-    id: 'opencode',
-    models: {
-      'm-free': { id: 'm-free', name: 'M Free', cost: { input: 0, output: 0 } },
-      'm-paid': { id: 'm-paid', name: 'M Paid', cost: { input: 1, output: 2 } },
-    },
-  },
-];
-
-vi.mock('@/lib/work/opencode', async (importOriginal) => {
+vi.mock('@/lib/work/zen-client', async (importOriginal) => {
   const real = (await importOriginal()) as Record<string, unknown>;
   return {
     ...real,
-    getWorkClient: vi.fn(async () => ({
-      tool: { ids: async () => ({ data: ['bash', 'edit', 'read'] }) },
-      config: { providers: async () => ({ data: { providers: FREE_PROVIDERS } }) },
-      session: {
-        create: async () => ({ data: { id: 'sess-1' } }),
-        prompt: async (arg: unknown) => {
-          (mocks.promptCalls as unknown[]).push(arg);
-          const requested = (arg as { body?: { model?: { providerID?: string; modelID?: string } } }).body?.model;
-          return {
-            data: {
-              info: {
-                tokens: { input: 12, output: 7, reasoning: 0 },
-                cost: 0,
-                modelID: requested?.modelID ?? 'muse-spark-1.2',
-                providerID: requested?.providerID ?? 'opencode',
-              },
-              parts: [{ type: 'text', text: 'Done.' }],
-            },
-          };
-        },
-      },
-    })),
+    loadUserZenKey: vi.fn(async () => mocks.userZenKey),
+    runZenTurn: vi.fn(async (arg: { model?: { providerID?: string; modelID?: string } }) => {
+      if (mocks.zenError) throw mocks.zenError;
+      (mocks.zenCalls as unknown[]).push(arg);
+      const modelID = arg?.model?.modelID ?? 'muse-spark-1.2';
+      const providerID = arg?.model?.providerID ?? 'opencode';
+      return {
+        text: 'Done.',
+        usage: { input: 12, output: 7, reasoning: 0, cost: 0, model: `${providerID}/${modelID}` },
+      };
+    }),
   };
 });
 
@@ -119,7 +103,9 @@ describe('POST /api/work/projects/[id]/agent', () => {
   beforeEach(() => {
     vi.resetModules();
     mocks.zenResponse = null;
-    mocks.promptCalls = [];
+    mocks.userZenKey = 'zen-test-key';
+    mocks.zenCalls = [];
+    mocks.zenError = null;
     mocks.tables = {
       work_projects: [
         {
@@ -128,7 +114,6 @@ describe('POST /api/work/projects/[id]/agent', () => {
           name: 'P',
           description: '',
           visibility: 'private',
-          storage_account_id: null,
           storage_provider: 'db',
         },
       ],
@@ -142,7 +127,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('A: no Zen key → 401 zen_key_required, engine never runs', async () => {
+  it('A: no Zen gate → 401 zen_key_required, Zen never runs', async () => {
     mocks.zenResponse = new Response(
       JSON.stringify({ error: 'Work Mode requires your OpenCode API key.', code: 'zen_key_required' }),
       { status: 401 }
@@ -151,7 +136,17 @@ describe('POST /api/work/projects/[id]/agent', () => {
     const res = await POST(makeRequest({ message: 'hi' }), { params: { id: PROJ } });
     expect(res.status).toBe(401);
     expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
-    expect(mocks.promptCalls).toHaveLength(0);
+    expect(mocks.zenCalls).toHaveLength(0);
+  });
+
+  it('A2: keyless (empty user key) → 401 zen_key_required, ZERO Zen requests', async () => {
+    mocks.userZenKey = '';
+    const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
+    // Task keyless test: typing "a" + Enter with no key sends nothing.
+    const res = await POST(makeRequest({ message: 'a' }), { params: { id: PROJ } });
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
+    expect(mocks.zenCalls).toHaveLength(0);
   });
 
   it('B: valid key + task → 200 with reply, session bound, usage echoed', async () => {
@@ -165,29 +160,55 @@ describe('POST /api/work/projects/[id]/agent', () => {
       model?: string;
     };
     expect(body.reply).toBe('Done.');
-    expect(body.sessionId).toBe('sess-1');
+    expect(typeof body.sessionId).toBe('string');
+    expect(body.sessionId?.length).toBeGreaterThan(0);
     expect(body.usage?.input).toBe(12);
     expect(body.usage?.output).toBe(7);
     // Empty selection pins the first approved model — never a silent default.
     expect(body.model).toBe('opencode/muse-spark-1.2');
   });
 
-  it('F: paid/foreign model id → 400 invalid_model, engine never runs', async () => {
+  it('G2: revoked/expired key at Zen → 401 zen_key_required (re-lock)', async () => {
+    const { ZenAuthError } = await import('@/lib/work/zen-client');
+    mocks.zenError = new ZenAuthError();
+    const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
+    const res = await POST(makeRequest({ message: 'hi' }), { params: { id: PROJ } });
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
+  });
+
+  it('F: paid/foreign model id → 400 invalid_model, Zen never runs', async () => {
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
     for (const bad of ['opencode/gpt-5', 'claude-opus-5', 'muse-spark-1.3-contributor-free']) {
       const res = await POST(makeRequest({ message: 'hi', model: bad }), { params: { id: PROJ } });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code?: string }).code).toBe('invalid_model');
     }
-    expect(mocks.promptCalls).toHaveLength(0);
+    expect(mocks.zenCalls).toHaveLength(0);
   });
 
-  it('G: approved model actually reaches OpenCode with exact Zen identifiers', async () => {
+  it('G: approved model reaches Zen DIRECTLY with exact model id (no local daemon)', async () => {
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
     const res = await POST(makeRequest({ message: 'hi', model: 'big-pickle' }), { params: { id: PROJ } });
     expect(res.status).toBe(200);
-    expect(mocks.promptCalls).toHaveLength(1);
-    const arg = mocks.promptCalls[0] as { body?: { model?: { providerID?: string; modelID?: string } } };
-    expect(arg.body?.model).toEqual({ providerID: 'opencode', modelID: 'big-pickle' });
+    expect(mocks.zenCalls).toHaveLength(1);
+    const arg = mocks.zenCalls[0] as { model?: { providerID?: string; modelID?: string } };
+    expect(arg.model?.providerID).toBe('opencode');
+    expect(arg.model?.modelID).toBe('big-pickle');
+  });
+
+  it('H: route never touches a local OpenCode daemon or SDK', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { default: path } = await import('node:path');
+    const src = readFileSync(
+      path.resolve(process.cwd(), 'src/app/api/work/projects/[id]/agent/route.ts'),
+      'utf8'
+    );
+    expect(src).not.toContain('getWorkClient');
+    expect(src).not.toContain('@opencode-ai/sdk');
+    expect(src).not.toContain('127.0.0.1');
+    expect(src).not.toContain('localhost:4096');
+    expect(src).toContain('runZenTurn');
+    expect(src).toContain('loadUserZenKey');
   });
 });

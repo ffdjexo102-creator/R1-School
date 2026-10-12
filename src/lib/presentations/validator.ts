@@ -6,7 +6,7 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH, parsePresentation } from './schema';
 import type { Presentation } from './schema';
 import { COMPONENT_KINDS } from './schema';
 import { getComponentDef } from './registry';
-import { customCodeScope, isCanonicalCustomCode, sanitizeCustomCode, sanitizeSlideSource, slideSourceScope } from './custom-code';
+import { customCodeScope, isCanonicalCustomCode, sanitizeCustomCode, sanitizeSlideSource, slideSourceScope, stripDocTypes } from './custom-code';
 
 export interface ValidationIssue {
   path: string;
@@ -45,8 +45,14 @@ export function validatePresentation(raw: unknown): ValidationResult {
         issues.push({ path: `${spath}.source`, message: `slide source rejected: ${res.errors[0]}` });
       } else {
         const s = slide.source;
+        // Tolerance for documents written before the sanitizer stripped doctype
+        // declarations: a residue like `<!DOCTYPE html>` alone used to be stored
+        // verbatim, and rejecting it would freeze every command on that deck.
+        // Compare against the stored value as it would be written today —
+        // doctype declarations removed. The next write stores the canonical
+        // form and heals it.
         if (
-          res.value.html !== s.html || res.value.css !== s.css || res.value.js !== s.js ||
+          res.value.html !== stripDocTypes(s.html) || res.value.css !== s.css || res.value.js !== s.js ||
           (!s.html.trim() && !s.js.trim())
         ) {
           issues.push({ path: `${spath}.source`, message: 'slide source is not in sanitized form' });
@@ -132,10 +138,17 @@ export function validatePresentation(raw: unknown): ValidationResult {
           const clean = sanitizeCustomCode(el.code, scope);
           if (!clean.ok) {
             for (const err of clean.errors) issues.push({ path: `${epath}.code`, message: err });
-          } else if (!isCanonicalCustomCode(el.code, scope)) {
-            issues.push({ path: `${epath}.code`, message: 'custom code is not in sanitized form' });
-          } else if (clean.value.html.trim().length === 0 && clean.value.js.trim().length === 0) {
-            issues.push({ path: `${epath}.code`, message: 'custom block has no markup or script' });
+          } else {
+            // Same doctype tolerance as slide source: a block stored before the
+            // sanitizer stripped declarations carries a residue that must not
+            // invalidate the whole deck. Everything else still has to be
+            // byte-for-byte canonical.
+            const codeWithoutDocTypes = { ...el.code, html: stripDocTypes(el.code.html) };
+            if (!isCanonicalCustomCode(codeWithoutDocTypes, scope)) {
+              issues.push({ path: `${epath}.code`, message: 'custom code is not in sanitized form' });
+            } else if (el.code.html.trim().length === 0 && el.code.js.trim().length === 0) {
+              issues.push({ path: `${epath}.code`, message: 'custom block has no markup or script' });
+            }
           }
         }
       } else if (el.kind === 'html') {

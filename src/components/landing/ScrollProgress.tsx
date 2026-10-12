@@ -22,10 +22,10 @@ export default function ScrollProgress() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] bg-white/[0.06]">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] bg-bone-4/50">
       <div
         ref={fillRef}
-        className="h-full w-full origin-left scale-x-0 bg-gradient-to-r from-blue-400 via-sky-400 to-indigo-400"
+        className="h-full w-full origin-left scale-x-0 bg-ember"
       />
     </div>
   );

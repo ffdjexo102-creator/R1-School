@@ -141,7 +141,7 @@ apiFiles.forEach((file) => {
   );
 });
 assert(tutorSrc.includes('POWER_PRESETS'), 'AI Tutor page loads the six UI presets');
-assert(tutorSrc.includes('presentation only'), 'AI Tutor labels modes as UI-only presets');
+assert(tutorSrc.includes('presentation style only'), 'AI Tutor labels modes as UI-only presets');
 
 // 6b. CHAT MULTIMODAL (IMAGE) AUDIT — ≤ 20 MB per image, max 4 per message
 console.log('\nStep 6b: Chat Multimodal (Image) Audit');

@@ -3,19 +3,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Users, Shield, Activity, CheckCircle2, FolderOpen,
-  ClipboardCheck, Loader2, AlertCircle, RotateCw, GraduationCap, Star,
-  XCircle, Send, Search, PartyPopper, BookOpen, Flag, MessageSquare, Sparkles,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Search,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Input } from '@/components/ui/input';
+import { R1Masthead, R1Section, R1Meter, R1Note, R1Empty, R1Loading, R1Error, R1Index, R1StatLedger } from '@/components/r1/R1';
+import { R1Textarea } from '@/components/r1/R1Forms';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import UserManagement from '@/components/admin/UserManagement';
 import R1ReviewQueue from '@/components/review/R1ReviewQueue';
-import { AdminTowerConsole } from '@/components/admin/AdminTowerConsole';
 import AdminCommunityModeration from '@/components/admin/AdminCommunityModeration';
 import AdminAIProviders from '@/components/admin/AdminAIProviders';
 import { useAuth } from '@/context/AuthContext';
@@ -23,21 +21,13 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
   getUsersWithRoles, getAllProjectsAdmin, getPublicationQueue,
   markProjectUnderReview, reviewPublication,
-  getAllProfiles, type ProjectRow, type ProjectStatus,
+  getAllProfiles, type ProjectRow,
   type AdminUserWithRoles, type SocialProfile,
 } from '@/lib/supabase/social';
 import {
   getTeacherCommunityStats, getOpenReportsCount,
   type TeacherCommunityStats,
 } from '@/lib/community/api';
-
-const STATUS_VARIANT: Record<ProjectStatus, 'secondary' | 'warning' | 'ai' | 'success' | 'destructive'> = {
-  draft: 'secondary',
-  submitted: 'warning',
-  under_review: 'ai',
-  published: 'success',
-  rejected: 'destructive',
-};
 
 function formatRelative(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -203,193 +193,151 @@ export default function AdminDashboard() {
 
   if (!user) {
     return (
-      <div className="p-8 text-center space-y-4">
-        <p className="text-slate-500 dark:text-slate-400">Please sign in to view the admin dashboard.</p>
-        <Link href="/auth/login"><Button>Sign In</Button></Link>
+      <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
+        <p className="r1-kicker text-slate-400">R1 University</p>
+        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">Please sign in to view the admin dashboard.</p>
+        <Link href="/auth/login" className="mt-6 inline-flex"><Button>Sign in</Button></Link>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Admin Control Panel</h1>
-          <p className="text-sm text-slate-500 mt-1">Platform administration & moderation center.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <UserAvatar
-            src={user.avatarUrl}
-            name={user.displayName}
-            size="sm"
-            className="rounded-full border"
-          />
-          <div>
-            <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{user.displayName}</p>
-            <Badge variant="ai" className="text-[9px] capitalize">Admin</Badge>
-          </div>
-        </div>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Administration"
+        title="Admin"
+        lede="Platform administration and moderation center."
+        meta={`${user.displayName} · Admin`}
+        action={
+          <span className="inline-flex items-center gap-2">
+            <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Admin</span>
+          </span>
+        }
+      />
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-          <button onClick={() => { setLoading(true); load(); }} className="ml-auto inline-flex items-center gap-1 font-semibold hover:underline"><RotateCw className="h-3 w-3" /> Retry</button>
-        </div>
-      )}
+      {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          <CheckCircle2 className="h-4 w-4 shrink-0" /> {successMsg}
+        <div className="border-t border-slate-200 py-4 dark:border-slate-800">
+          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">{successMsg}</p>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading platform data…
-        </div>
+        <R1Loading label="Loading platform data" rows={4} />
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="projects">Projects</TabsTrigger>
-            <TabsTrigger value="publications">Publication Requests {queue.length > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[9px] px-1.5 py-0.5 font-bold">{queue.length}</span>}</TabsTrigger>
-            <TabsTrigger value="community" className="gap-1.5">
-              <MessageSquare className="h-3 w-3" /> Community
-              {openReports > 0 && <span className="ml-1 rounded-full bg-red-500 text-white text-[9px] px-1.5 py-0.5 font-bold">{openReports}</span>}
+            <TabsTrigger value="publications">
+              Publication requests{queue.length > 0 && <span className="ml-1.5 tabular-nums text-slate-400">· {queue.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="community">
+              Community{openReports > 0 && <span className="ml-1.5 tabular-nums text-slate-400">· {openReports}</span>}
             </TabsTrigger>
             <TabsTrigger value="teachers">Teachers</TabsTrigger>
             <TabsTrigger value="students">Students</TabsTrigger>
             <TabsTrigger value="diagnostics">R1 Diagnostics</TabsTrigger>
-            <TabsTrigger value="tower">Infinite Tower</TabsTrigger>
-            <TabsTrigger value="ai-providers" className="gap-1.5">
-              <Sparkles className="h-3 w-3" /> AI Providers
-            </TabsTrigger>
+            <TabsTrigger value="ai-providers">AI Providers</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
-          <TabsContent value="overview" className="space-y-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-                <Users className="h-5 w-5 text-primary" />
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.totalUsers}</p>
-                <p className="text-xs text-slate-500 font-medium">Total users</p>
-                <p className="text-[11px] text-slate-400">{stats.students} students • {stats.teachers} teachers • {stats.admins} admins</p>
-              </Card>
-              <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-                <FolderOpen className="h-5 w-5 text-amber-500" />
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.totalProjects}</p>
-                <p className="text-xs text-slate-500 font-medium">Total projects</p>
-              </Card>
-              <Card className="p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800">
-                <ClipboardCheck className="h-5 w-5 text-amber-500" />
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.pendingPublications}</p>
-                <p className="text-xs text-slate-500 font-medium">Pending publication requests</p>
-              </Card>
-              <Card className={communityStats && communityStats.questionsUnanswered > 0 ? 'p-5 space-y-1 border-amber-300/60' : 'p-5 space-y-1 dark:bg-slate-900 dark:border-slate-800'}>
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{stats.published}</p>
-                <p className="text-xs text-slate-500 font-medium">Published projects</p>
-                <p className="text-[11px] text-slate-400">{stats.evaluated} evaluated</p>
-              </Card>
-            </div>
+          <TabsContent value="overview" className="space-y-10">
+            <R1Section label="Platform" hint={`${stats.totalUsers} users · ${stats.totalProjects} projects`}>
+              <R1StatLedger
+                stats={[
+                  { v: String(stats.totalUsers), l: `${stats.students} students · ${stats.teachers} teachers` },
+                  { v: String(stats.totalProjects), l: 'Total projects' },
+                  { v: String(stats.pendingPublications), l: 'Pending publications' },
+                ]}
+              />
+              <R1Note className="mt-3">
+                {stats.published} published · {stats.evaluated} evaluated
+                {communityStats && communityStats.questionsUnanswered > 0 && ` · ${communityStats.questionsUnanswered} unanswered questions`}.
+              </R1Note>
+            </R1Section>
 
             {/* Needs attention — the two queues that actually require a decision */}
             {(openReports > 0 || stats.pendingPublications > 0) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {openReports > 0 && (
-                  <button type="button" onClick={() => setTab('community')} className="text-left rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30 p-4 flex items-center gap-3 hover:border-amber-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <Flag className="h-5 w-5 text-amber-600 shrink-0" aria-hidden />
-                    <span>
-                      <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{openReports} report{openReports !== 1 ? 's' : ''} need attention</span>
-                      <span className="block text-xs text-slate-500 dark:text-slate-400">Review reported posts and comments in Community.</span>
-                    </span>
-                  </button>
-                )}
-                {stats.pendingPublications > 0 && (
-                  <button type="button" onClick={() => setTab('publications')} className="text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 flex items-center gap-3 hover:border-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <ClipboardCheck className="h-5 w-5 text-amber-600 shrink-0" aria-hidden />
-                    <span>
-                      <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{stats.pendingPublications} publication request{stats.pendingPublications !== 1 ? 's' : ''} waiting</span>
-                      <span className="block text-xs text-slate-500 dark:text-slate-400">Approve or reject student publication requests.</span>
-                    </span>
-                  </button>
-                )}
-              </div>
+              <R1Section label="Needs attention" hint="Queues awaiting a decision">
+                <ol className="mt-1">
+                  {openReports > 0 && (
+                    <li className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                      <button type="button" onClick={() => setTab('community')} className="group flex w-full items-center gap-4 py-3.5 text-left">
+                        <R1Index n={1} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+                            {openReports} report{openReports !== 1 ? 's' : ''} need attention
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">Review reported posts and comments in Community.</span>
+                        </span>
+                        <span className="shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true">→</span>
+                      </button>
+                    </li>
+                  )}
+                  {stats.pendingPublications > 0 && (
+                    <li className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                      <button type="button" onClick={() => setTab('publications')} className="group flex w-full items-center gap-4 py-3.5 text-left">
+                        <R1Index n={openReports > 0 ? 2 : 1} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+                            {stats.pendingPublications} publication request{stats.pendingPublications !== 1 ? 's' : ''} waiting
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">Approve or reject student publication requests.</span>
+                        </span>
+                        <span className="shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true">→</span>
+                      </button>
+                    </li>
+                  )}
+                </ol>
+              </R1Section>
             )}
 
             {/* Community health */}
             {communityStats && (
-              <Card className="dark:bg-slate-900 dark:border-slate-800">
-                <CardHeader>
-                  <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <MessageSquare className="h-4.5 w-4.5 text-primary" /> Academic Community
-                  </CardTitle>
-                  <CardDescription className="dark:text-slate-400">Live totals across all contributions.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
-                  {[
-                    ['Contributions', communityStats.questionsTotal + communityStats.papersCount + communityStats.projectsCount + communityStats.discussionsCount + communityStats.tutorialsCount],
-                    ['Questions', communityStats.questionsTotal],
-                    ['Unanswered', communityStats.questionsUnanswered],
-                    ['Papers', communityStats.papersCount],
-                    ['Projects', communityStats.projectsCount],
-                    ['Active authors (7d)', communityStats.activeAuthors7d],
-                  ].map(([label, value]) => (
-                    <div key={String(label)} className="rounded-xl border border-slate-100 dark:border-slate-800 py-3 px-2">
-                      <p className="text-lg font-bold text-slate-900 dark:text-slate-100">{value as number}</p>
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label as string}</p>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+              <R1Section label="Academic community" hint="Live totals across all contributions">
+                <R1StatLedger
+                  stats={[
+                    { v: String(communityStats.questionsTotal + communityStats.papersCount + communityStats.projectsCount + communityStats.discussionsCount + communityStats.tutorialsCount), l: 'Contributions' },
+                    { v: String(communityStats.questionsUnanswered), l: 'Unanswered' },
+                    { v: String(communityStats.activeAuthors7d), l: 'Active authors (7d)' },
+                  ]}
+                />
+                <R1Note className="mt-3">
+                  {communityStats.questionsTotal} questions · {communityStats.papersCount} papers · {communityStats.projectsCount} projects.
+                </R1Note>
+              </R1Section>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <Card className="lg:col-span-2 dark:bg-slate-900 dark:border-slate-800">
-                <CardHeader>
-                  <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Activity className="h-5 w-5 text-primary" /> Platform Activity
-                  </CardTitle>
-                  <CardDescription className="dark:text-slate-400">Recent submissions, publications and evaluations.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
+              <R1Section label="Platform activity" hint="Latest events" className="lg:col-span-2">
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">Recent submissions, publications and evaluations.</p>
                   {platformActivity.length === 0 ? (
-                    <div className="text-center py-10">
-                      <Activity className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                      <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-2">No platform activity yet</p>
-                    </div>
+                    <R1Empty title="No platform activity yet." />
                   ) : (
-                    platformActivity.map((e) => (
-                      <div key={e.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                        <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${e.kind === 'pub' ? 'bg-emerald-500/10 text-emerald-500' : e.kind === 'eval' ? 'bg-primary/10 text-primary' : 'bg-amber-500/10 text-amber-500'}`}>
-                          {e.kind === 'pub' ? <PartyPopper className="h-3.5 w-3.5" /> : e.kind === 'eval' ? <Star className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+                    <ol className="mt-1">
+                    {platformActivity.map((e, i) => (
+                      <li key={e.id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                        <div className="flex items-baseline gap-4 py-3">
+                          <R1Index n={i + 1} />
+                          <p className="min-w-0 flex-1 truncate text-[13px] text-slate-700 dark:text-slate-300" title={e.label}>{e.label}</p>
+                          <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{formatRelative(e.at)}</span>
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 flex-1 min-w-0">{e.label}</p>
-                        <span className="text-[10px] text-slate-400 shrink-0">{formatRelative(e.at)}</span>
-                      </div>
-                    ))
+                      </li>
+                    ))}
+                    </ol>
                   )}
-                </CardContent>
-              </Card>
+              </R1Section>
 
-              <Card className="dark:bg-slate-900 dark:border-slate-800">
-                <CardHeader>
-                  <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">Project Status</CardTitle>
-                  <CardDescription className="dark:text-slate-400">Platform-wide distribution.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
+              <R1Section label="Project status" hint="Platform-wide distribution">
+                  <div className="mt-3 space-y-3 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
                   {(['draft', 'submitted', 'under_review', 'published', 'rejected'] as const).map((s) => (
-                    <div key={s} className="space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-slate-600 dark:text-slate-300 capitalize">{s.replace('_', ' ')}</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{stats.byStatus[s] ?? 0}</span>
-                      </div>
-                      <Progress value={Math.min(100, ((stats.byStatus[s] ?? 0) / Math.max(1, stats.totalProjects)) * 100)} className="h-1.5 bg-slate-100 dark:bg-slate-800" indicatorClassName={s === 'published' ? 'bg-emerald-500' : s === 'rejected' ? 'bg-red-500' : 'bg-primary'} />
-                    </div>
+                    <R1Meter key={s} value={Math.min(100, ((stats.byStatus[s] ?? 0) / Math.max(1, stats.totalProjects)) * 100)} label={s.replace('_', ' ')} detail={String(stats.byStatus[s] ?? 0)} />
                   ))}
-                </CardContent>
-              </Card>
+                  </div>
+              </R1Section>
             </div>
           </TabsContent>
 
@@ -400,119 +348,108 @@ export default function AdminDashboard() {
 
           {/* ── Projects ──────────────────────────────────────────────────── */}
           <TabsContent value="projects">
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <FolderOpen className="h-5 w-5 text-primary" /> All Projects
-                </CardTitle>
-                <CardDescription className="dark:text-slate-400">Everything students have created.</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <R1Section label="All projects" hint={`${projects.length} created`}>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">Everything students have created.</p>
                 {projects.length === 0 ? (
-                  <div className="text-center py-10">
-                    <FolderOpen className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-2">No projects yet</p>
-                  </div>
+                  <R1Empty title="No projects yet." />
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-slate-600 min-w-[560px]">
-                      <thead className="bg-slate-50 dark:bg-slate-800/70 uppercase text-[10px] text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
-                        <tr>
-                          <th className="px-4 py-3">Project</th>
-                          <th className="px-4 py-3">Student</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-4 py-3">Submitted</th>
-                          <th className="px-4 py-3">Evaluation</th>
+                    <table className="w-full min-w-[560px] border-collapse text-left">
+                      <thead>
+                        <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Project</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Status</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Submitted</th>
+                          <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Evaluation</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody>
                         {projects.map((p) => (
-                          <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                            <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100 max-w-[240px]">
-                              <p className="truncate">{p.title}</p>
+                          <tr key={p.id} className="border-t border-slate-200 dark:border-slate-800">
+                            <td className="max-w-[240px] py-3 pr-4 text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                              <p className="truncate" title={p.title}>{p.title}</p>
                               {p.rejection_reason && p.status === 'rejected' && (
-                                <p className="text-[10px] text-red-500 truncate" title={p.rejection_reason}>Reason: {p.rejection_reason}</p>
+                                <p className="truncate text-[11px] text-red-600 dark:text-red-400" title={p.rejection_reason}>Reason: {p.rejection_reason}</p>
                               )}
                             </td>
-                            <td className="px-4 py-3">{profileOf(p.student_id)?.display_name || '—'}</td>
-                            <td className="px-4 py-3"><Badge variant={STATUS_VARIANT[p.status]} className="text-[10px] capitalize">{p.status.replace('_', ' ')}</Badge></td>
-                            <td className="px-4 py-3">{p.submitted_at ? formatRelative(p.submitted_at) : '—'}</td>
-                            <td className="px-4 py-3">{p.evaluated_at ? `${p.evaluation_score}/100 • +${p.xp_awarded} XP` : '—'}</td>
+                            <td className="py-3 pr-4 text-xs text-slate-500">{profileOf(p.student_id)?.display_name || '-'}</td>
+                            <td className="py-3 pr-4 text-xs capitalize text-slate-500">{p.status.replace('_', ' ')}</td>
+                            <td className="py-3 pr-4 text-xs tabular-nums text-slate-400">{p.submitted_at ? formatRelative(p.submitted_at) : '-'}</td>
+                            <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{p.evaluated_at ? `${p.evaluation_score}/100` : '-'}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </R1Section>
           </TabsContent>
 
           {/* ── Publication Requests ──────────────────────────────────────── */}
           <TabsContent value="publications" className="space-y-4">
+            <R1Section label="Publication requests" hint={`${queue.length} pending`}>
             {queue.length === 0 ? (
-              <Card className="dark:bg-slate-900 dark:border-slate-800">
-                <CardContent className="py-12 text-center space-y-2">
-                  <CheckCircle2 className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No pending publication requests</p>
-                  <p className="text-xs text-slate-500">Submitted projects appear here for approval or rejection.</p>
-                </CardContent>
-              </Card>
+              <R1Empty
+                title="No pending publication requests."
+                body="Submitted projects appear here for approval or rejection."
+              />
             ) : (
-              queue.map((p) => {
+              <ol className="mt-1">
+              {queue.map((p, i) => {
                 const student = profileOf(p.student_id);
                 return (
-                  <Card key={p.id} className="dark:bg-slate-900 dark:border-slate-800">
-                    <CardContent className="p-5 space-y-3">
-                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{p.title}</p>
-                            <Badge variant={STATUS_VARIANT[p.status]} className="text-[10px] capitalize">{p.status.replace('_', ' ')}</Badge>
-                          </div>
-                          {p.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{p.description}</p>}
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
-                            <span className="flex items-center gap-1"><GraduationCap className="h-3 w-3" /> {student?.display_name || 'Student'}</span>
-                            {p.submitted_at && <span>Submitted {formatRelative(p.submitted_at)}</span>}
-                          </div>
+                  <li key={p.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                      <div className="flex flex-wrap items-start gap-4">
+                        <R1Index n={i + 1} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {student?.display_name || 'Student'}
+                            {p.submitted_at && ` · submitted ${formatRelative(p.submitted_at)}`}
+                            {' · '}{p.status.replace('_', ' ')}
+                          </p>
+                          {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           {p.status === 'submitted' && (
-                            <Button size="sm" variant="outline" className="text-xs font-semibold" disabled={busy === `rev_${p.id}`} onClick={() => doMarkReview(p.id)}>
-                              {busy === `rev_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />} Review
+                            <Button size="sm" variant="outline" className="gap-1.5 text-xs font-semibold" disabled={busy === `rev_${p.id}`} onClick={() => doMarkReview(p.id)}>
+                              {busy === `rev_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />} Review
                             </Button>
                           )}
-                          <Button size="sm" className="text-xs font-semibold gap-1.5" disabled={busy === `app_${p.id}`} onClick={() => doApprove(p.id)}>
-                            {busy === `app_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Approve
+                          <Button size="sm" className="gap-1.5 text-xs font-semibold" disabled={busy === `app_${p.id}`} onClick={() => doApprove(p.id)}>
+                            {busy === `app_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />} Approve
                           </Button>
-                          <Button size="sm" variant="destructive" className="text-xs font-semibold gap-1.5" disabled={busy === `rej_${p.id}`} onClick={() => setRejectingId(p.id)}>
-                            <XCircle className="h-3.5 w-3.5" /> Reject
+                          <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold" disabled={busy === `rej_${p.id}`} onClick={() => setRejectingId(p.id)}>
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Reject
                           </Button>
                         </div>
                       </div>
                       {rejectingId === p.id && (
-                        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3">
-                          <p className="text-xs font-bold text-slate-900 dark:text-slate-100">Reject “{p.title}”</p>
-                          <textarea
+                        <div className="mt-3 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Reject “{p.title}”</p>
+                          <R1Textarea
                             rows={2}
                             placeholder="Reason for rejection (shown to the student)…"
                             value={rejectReason}
                             onChange={(e) => setRejectReason(e.target.value)}
-                            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
+                            aria-label={`Rejection reason for ${p.title}`}
+                            className="text-xs"
                           />
                           <div className="flex gap-2">
-                            <Button size="sm" variant="destructive" className="text-xs font-semibold" disabled={!rejectReason.trim() || busy === `rej_${p.id}`} onClick={() => doReject(p.id)}>
-                              {busy === `rej_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />} Confirm Rejection
+                            <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold" disabled={!rejectReason.trim() || busy === `rej_${p.id}`} onClick={() => doReject(p.id)}>
+                              {busy === `rej_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5" aria-hidden="true" />} Confirm rejection
                             </Button>
                             <Button size="sm" variant="ghost" className="text-xs font-semibold" onClick={() => { setRejectingId(null); setRejectReason(''); }}>Cancel</Button>
                           </div>
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
+                  </li>
                 );
-              })
+              })}
+              </ol>
             )}
+            </R1Section>
           </TabsContent>
 
           {/* ── Community moderation ─────────────────────────────────────── */}
@@ -522,112 +459,79 @@ export default function AdminDashboard() {
 
           {/* ── Teachers ──────────────────────────────────────────────────── */}
           <TabsContent value="teachers">
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-primary" /> Teachers
-                </CardTitle>
-                <CardDescription className="dark:text-slate-400">Teachers and their evaluation activity.</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <R1Section label="Teachers" hint={`${teacherRows.length} faculty`}>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">Teachers and their evaluation activity.</p>
                 {teacherRows.length === 0 ? (
-                  <div className="text-center py-10">
-                    <Shield className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-2">No teachers yet</p>
-                    <p className="text-xs text-slate-500 mt-1">Assign the Teacher role from the Users tab.</p>
-                  </div>
+                  <R1Empty
+                    title="No teachers yet."
+                    body="Assign the Teacher role from the Users tab."
+                  />
                 ) : (
-                  <div className="space-y-2">
-                    {teacherRows.map((t) => (
-                      <div key={t.user_id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                        <div className="h-9 w-9 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-xs flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
-                          {t.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
+                  <ol className="mt-1">
+                    {teacherRows.map((t, i) => (
+                      <li key={t.user_id} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
+                        <div className="flex items-baseline gap-4">
+                          <R1Index n={i + 1} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{t.display_name}</p>
+                            <p className="mt-0.5 truncate text-xs text-slate-500">{t.email}</p>
+                          </div>
+                          <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
+                            {t.evaluatedCount} evaluations · +{t.xpAwarded} XP
+                          </span>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{t.display_name}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{t.email}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{t.evaluatedCount}</p>
-                          <p className="text-[11px] text-slate-500">evaluations</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">+{t.xpAwarded}</p>
-                          <p className="text-[11px] text-slate-500">XP awarded</p>
-                        </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ol>
                 )}
-              </CardContent>
-            </Card>
+            </R1Section>
           </TabsContent>
 
           {/* ── Students ──────────────────────────────────────────────────── */}
           <TabsContent value="students">
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <GraduationCap className="h-5 w-5 text-primary" /> Students
-                </CardTitle>
-                <CardDescription className="dark:text-slate-400">Students ranked by XP, with project activity.</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <R1Section label="Students" hint={`${studentRows.length} learners`}>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">Students ranked by XP, with project activity.</p>
                 {studentRows.length === 0 ? (
-                  <div className="text-center py-10">
-                    <GraduationCap className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-2">No students yet</p>
-                  </div>
+                  <R1Empty title="No students yet." />
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-slate-600 min-w-[560px]">
-                      <thead className="bg-slate-50 dark:bg-slate-800/70 uppercase text-[10px] text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
-                        <tr>
-                          <th className="px-4 py-3">Student</th>
-                          <th className="px-4 py-3">Level</th>
-                          <th className="px-4 py-3">XP</th>
-                          <th className="px-4 py-3">Projects</th>
-                          <th className="px-4 py-3">Published</th>
+                    <table className="w-full min-w-[560px] border-collapse text-left">
+                      <thead>
+                        <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Level</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">XP</th>
+                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Projects</th>
+                          <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Published</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody>
                         {studentRows.map((s) => (
-                          <tr key={s.user_id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-[10px] flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0">
-                                  {s.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{s.display_name}</p>
-                                  <p className="text-[10px] text-slate-400 truncate">{s.email}</p>
-                                </div>
-                              </div>
+                          <tr key={s.user_id} className="border-t border-slate-200 dark:border-slate-800">
+                            <td className="max-w-0 py-3 pr-4">
+                              <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200" title={s.display_name}>{s.display_name}</p>
+                              <p className="truncate text-[11px] text-slate-400">{s.email}</p>
                             </td>
-                            <td className="px-4 py-3">Level {s.level}</td>
-                            <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">{s.xpTotal.toLocaleString()}</td>
-                            <td className="px-4 py-3">{s.projectsCount}</td>
-                            <td className="px-4 py-3"><Badge variant={s.publishedCount > 0 ? 'success' : 'secondary'} className="text-[10px]">{s.publishedCount}</Badge></td>
+                            <td className="py-3 pr-4 text-xs text-slate-500">Level {s.level}</td>
+                            <td className="py-3 pr-4 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.xpTotal.toLocaleString()}</td>
+                            <td className="py-3 pr-4 text-xs tabular-nums text-slate-500">{s.projectsCount}</td>
+                            <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.publishedCount}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </R1Section>
           </TabsContent>
 
           {/* ── R1 Diagnostics review ────────────────────────────────────── */}
           <TabsContent value="diagnostics" className="space-y-6">
-            <Card className="p-5 dark:bg-slate-900 dark:border-slate-800">
-              <R1ReviewQueue />
-            </Card>
-          </TabsContent>
-
-          {/* ── Infinite Tower console ───────────────────────────────────── */}
-          <TabsContent value="tower" className="space-y-6">
-            <AdminTowerConsole />
+            <R1Section label="R1 Diagnostics" hint="Review queue">
+              <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+                <R1ReviewQueue />
+              </div>
+            </R1Section>
           </TabsContent>
 
           {/* ── AI Providers (admin-only) ────────────────────────────────── */}

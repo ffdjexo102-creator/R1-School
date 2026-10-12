@@ -92,11 +92,14 @@ export function getAllowedContexts(kind: ComponentKind): AllowedContext[] {
   return ['slide', 'any'];
 }
 
+/** Ink colour every new text run falls back to — slides are always light. */
+export const DEFAULT_TEXT_COLOR = '#111111';
+
 function textDefaults(
   content: string,
   fontSize: number,
   weight: 'normal' | 'bold',
-  color = '#111111',
+  color = DEFAULT_TEXT_COLOR,
 ): Partial<PresentationElement> {
   const text = textFromString(content);
   text.paragraphs[0].runs[0].fontSize = fontSize;

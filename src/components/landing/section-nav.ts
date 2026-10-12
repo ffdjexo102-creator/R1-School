@@ -17,9 +17,10 @@ import { createContext, useContext } from 'react';
 
 export const SECTION_IDS = [
   'hero',
-  'ai',
-  'gamification',
-  'platform',
+  'product',
+  'tutor',
+  'learn',
+  'progress',
   'creator',
   'final',
 ] as const;

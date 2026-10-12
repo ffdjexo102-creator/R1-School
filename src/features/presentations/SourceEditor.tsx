@@ -14,8 +14,10 @@ import { ToolButton } from './editor-ui';
 import { ElementView, SlideSourceView } from './ElementView';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '@/lib/presentations/schema';
 import {
+  ERASED_SCENE_ERROR,
   buildCustomCodeSandbox,
   customCodeScope,
+  erasedScene,
   extractSemanticIds,
   sanitizeCustomCode,
   sanitizeSlideSource,
@@ -24,9 +26,9 @@ import {
 } from '@/lib/presentations/custom-code';
 
 const FIELD_CLASS =
-  'w-full rounded-[5px] border border-neutral-200 bg-white px-2 py-1 font-mono text-[11px] leading-relaxed dark:border-neutral-800 dark:bg-neutral-950';
+  'w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] leading-relaxed dark:border-slate-800 dark:bg-slate-950';
 const LABEL_CLASS =
-  'text-[10px] font-medium uppercase tracking-[0.1em] text-neutral-400';
+  'text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400';
 
 /**
  * Scale that fits the real 1280×720 slide box into the available width — the
@@ -142,7 +144,7 @@ export function SourceFeedback({
         </ul>
       )}
       {notes.length > 0 && errors.length === 0 && (
-        <p className="text-[11px] text-neutral-500">
+        <p className="text-[11px] text-slate-500">
           Sanitizer: {notes.join(' ')}
         </p>
       )}
@@ -157,7 +159,7 @@ export function SourceFeedback({
 
 export function SourceRunPreview({ title, srcDoc }: { title: string; srcDoc: string }) {
   return (
-    <div className="overflow-hidden rounded-[5px] border border-neutral-200 dark:border-neutral-800">
+    <div className="overflow-hidden rounded-[5px] border border-slate-200 dark:border-slate-800">
       <iframe
         title={title}
         sandbox="allow-scripts"
@@ -196,8 +198,17 @@ export function CodeSourceEditor({
   const dirty =
     html !== initial.html || css !== initial.css || js !== initial.js;
 
-  const apply = () => {
+  // Sanitize, then refuse a draft the allowlist emptied: writing that would
+  // silently delete the block's markup (the same rule SlideSourceEditor has).
+  const prepared = () => {
     const res = sanitizeCustomCode({ html, css, js }, scope);
+    if (!res.ok) return { ok: false as const, errors: res.errors };
+    if (erasedScene(html, res.value.html)) return { ok: false as const, errors: [ERASED_SCENE_ERROR] };
+    return { ok: true as const, value: res.value, notes: res.notes };
+  };
+
+  const apply = () => {
+    const res = prepared();
     if (!res.ok) {
       setErrors(res.errors);
       setNotes([]);
@@ -218,7 +229,7 @@ export function CodeSourceEditor({
     if (!running) {
       // Preview exactly what would be stored — sanitize first so the frame
       // can never run un-sanitized markup, even before Apply.
-      const res = sanitizeCustomCode({ html, css, js }, scope);
+      const res = prepared();
       if (!res.ok) {
         setErrors(res.errors);
         setNotes([]);
@@ -231,7 +242,7 @@ export function CodeSourceEditor({
 
   const preview = running
     ? (() => {
-        const res = sanitizeCustomCode({ html, css, js }, scope);
+        const res = prepared();
         if (!res.ok) return null;
         return buildCustomCodeSandbox({
           code: res.value,
@@ -273,14 +284,14 @@ export function CodeSourceEditor({
           onClick={toggleRun}
         />
         {dirty && !applied && (
-          <span className="text-[11px] text-neutral-400">Unsaved edits</span>
+          <span className="text-[11px] text-slate-400">Unsaved edits</span>
         )}
       </div>
 
       {preview !== null && (
         <SourceRunPreview title={`Sandboxed preview of ${elementId}`} srcDoc={preview} />
       )}
-      <p className="text-[11px] leading-snug text-neutral-400">
+      <p className="text-[11px] leading-snug text-slate-400">
         Scripts run only in the sandboxed preview above — never in the editor.
       </p>
     </div>
@@ -309,15 +320,23 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
   const [running, setRunning] = useState(false);
   const [previewRef, previewScale] = useFitScale();
 
-  if (!slide) return <p className="px-3 py-4 text-sm text-neutral-500">No slide selected.</p>;
+  if (!slide) return <p className="px-3 py-4 text-sm text-slate-500">No slide selected.</p>;
   const scope = slideSourceScope(slide.id);
   const dirty =
     html !== (stored?.html ?? '') || css !== (stored?.css ?? '') || js !== (stored?.js ?? '');
 
-  const check = () => sanitizeSlideSource({ html, css, js }, scope);
+  // Sanitize, then refuse a draft the allowlist emptied: writing that would
+  // store an empty scene (or drop the layer) and erase the slide's content.
+  // One helper so Validate, Apply, Run and both previews can never disagree.
+  const prepared = () => {
+    const res = sanitizeSlideSource({ html, css, js }, scope);
+    if (!res.ok) return { ok: false as const, errors: res.errors };
+    if (erasedScene(html, res.value.html)) return { ok: false as const, errors: [ERASED_SCENE_ERROR] };
+    return { ok: true as const, value: res.value, notes: res.notes };
+  };
 
   const validate = () => {
-    const res = check();
+    const res = prepared();
     if (!res.ok) {
       setErrors(res.errors);
       setNotes([]);
@@ -364,7 +383,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
       setApplied(false);
       return;
     }
-    const res = check();
+    const res = prepared();
     if (!res.ok) {
       setErrors(res.errors);
       setNotes([]);
@@ -390,7 +409,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
 
   const toggleRun = () => {
     if (!running) {
-      const res = check();
+      const res = prepared();
       if (!res.ok) {
         setErrors(res.errors);
         setNotes([]);
@@ -403,7 +422,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
 
   const preview = running
     ? (() => {
-        const res = check();
+        const res = prepared();
         if (!res.ok) return null;
         return buildCustomCodeSandbox({
           code: res.value,
@@ -422,7 +441,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
   // So what you see while typing is what the slide becomes — one renderer, one
   // artifact, no second preview implementation to drift.
   const draftPreview = (() => {
-    const res = check();
+    const res = prepared();
     if (!res.ok) return null;
     return { html: res.value.html, css: res.value.css, js: res.value.js };
   })();
@@ -450,13 +469,13 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
           <ToolButton label="Reset" size="sm" onClick={reset} />
         )}
         {dirty && !applied && (
-          <span className="text-[11px] text-neutral-400">Unsaved edits · rev {stored?.sourceVersion ?? 1}</span>
+          <span className="text-[11px] text-slate-400">Unsaved edits · rev {stored?.sourceVersion ?? 1}</span>
         )}
       </div>
 
       {draftPreview && (
-        <div className="overflow-hidden rounded-[8px] border border-neutral-200 dark:border-neutral-800" data-testid="slide-source-live-preview">
-          <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1 text-[10px] uppercase tracking-wider text-neutral-400 dark:border-neutral-800">
+        <div className="overflow-hidden rounded-[8px] border border-slate-200 dark:border-slate-800" data-testid="slide-source-live-preview">
+          <div className="flex items-center justify-between border-b border-slate-200 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-800">
             <span>Live preview</span>
             <span>{dirty ? 'unsaved draft' : `rev ${stored?.sourceVersion ?? 1}`}</span>
           </div>
@@ -503,7 +522,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
       {preview !== null && (
         <SourceRunPreview title={`Sandboxed preview of slide ${slideIndex + 1}`} srcDoc={preview} />
       )}
-      <p className="text-[11px] leading-snug text-neutral-400">
+      <p className="text-[11px] leading-snug text-slate-400">
         This is the slide&apos;s canonical scene — the canvas, present mode and export render this source.
         The preview above is the draft as it will be stored; scripts run only in the sandboxed preview.
       </p>

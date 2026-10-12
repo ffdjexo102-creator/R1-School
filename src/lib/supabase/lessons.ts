@@ -5,6 +5,7 @@
 import { createClient } from '@/lib/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiLesson, AiLessonPart } from '@/lib/lessons/types';
+import type { VisualBlock } from '@/lib/lessons/visual-objects/types';
 
 let _client: SupabaseClient | null = null;
 function getSupabase(): SupabaseClient {
@@ -123,4 +124,88 @@ export async function requestLessonPart(lessonId: string, partNumber: number): P
 export async function deleteLesson(id: string): Promise<void> {
   const { error } = await getSupabase().from('ai_lessons').delete().eq('id', id);
   if (error) throw error;
+}
+
+// ─── Visual Learning Objects (client data access) ────────────────────────────
+
+export async function getVisualObjects(lessonId: string, partNumber?: number): Promise<VisualBlock[]> {
+  const params = new URLSearchParams({ lessonId });
+  if (typeof partNumber === 'number') params.set('partNumber', String(partNumber));
+  const res = await fetch(`/api/lessons/visuals?${params.toString()}`);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || 'Could not load visual objects.');
+  return (json.visuals || []) as VisualBlock[];
+}
+
+export async function createVisualObject(input: {
+  lessonId: string;
+  partNumber?: number | null;
+  type: VisualBlock['type'];
+  data: unknown;
+  style?: Record<string, unknown>;
+}): Promise<VisualBlock> {
+  const res = await fetch('/api/lessons/visuals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.visual) throw new Error(json.error || 'Could not save the visual object.');
+  return json.visual as VisualBlock;
+}
+
+export async function updateVisualObject(input: {
+  id: string;
+  lessonId?: string;
+  partNumber?: number;
+  type: VisualBlock['type'];
+  version?: number;
+  data: unknown;
+  style?: Record<string, unknown>;
+}): Promise<VisualBlock> {
+  const res = await fetch('/api/lessons/visuals', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.visual) throw new Error(json.error || 'Could not update the visual object.');
+  return json.visual as VisualBlock;
+}
+
+export async function deleteVisualObject(id: string): Promise<void> {
+  const res = await fetch(`/api/lessons/visuals?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || 'Could not delete the visual object.');
+}
+
+/** Remove a pre-migration embedded visual from the part content array. */
+export async function deleteEmbeddedVisual(input: {
+  id: string;
+  lessonId: string;
+  partNumber: number;
+  index: number;
+}): Promise<void> {
+  const res = await fetch('/api/lessons/visuals', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...input, deleteEmbedded: true, deleteEmbeddedIndex: input.index }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || 'Could not delete the visual object.');
+}
+
+export async function refineVisualObject(input: {
+  id: string;
+  instruction: string;
+  language?: string;
+}): Promise<VisualBlock> {
+  const res = await fetch('/api/lessons/visuals/refine', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.visual) throw new Error(json.error || 'Could not refine the visual object.');
+  return json.visual as VisualBlock;
 }

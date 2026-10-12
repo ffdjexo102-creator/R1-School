@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { generateJson, resolveApiKey } from '@/lib/lessons/llm';
+import { buildExamAnalysisPrompt, validateExam } from '@/lib/courses/prompts';
+import { fail, guard, readString } from '../guard';
+
+/** A data-URL PDF is the largest thing a user may attach; keep it bounded. */
+const MAX_PDF_CHARS = 16_000_000;
+
+export async function POST(req: NextRequest) {
+  const g = await guard(req, 'courses-quiz', 5);
+  if (!g.ok) return g.response;
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const topic = readString(body.topic, 200);
+    const referencePdf = readString(body.referencePdf, MAX_PDF_CHARS);
+    if (!topic && !referencePdf) return fail('Give a topic, attach a reference paper, or both.');
+    if (referencePdf && !referencePdf.startsWith('data:application/pdf')) {
+      return fail('The reference paper must be a PDF.');
+    }
+
+    const { systemPrompt, userPrompt } = buildExamAnalysisPrompt({
+      hasReference: referencePdf.length > 0,
+      language: readString(body.language, 8) || 'en',
+      level: readString(body.level, 60) || 'Secondary',
+      topic,
+      extraInstructions: readString(body.instructions, 600),
+    });
+
+    const raw = await generateJson<unknown>({
+      systemPrompt,
+      userPrompt,
+      apiKey: await resolveApiKey(),
+      temperature: 0.45,
+      maxTokens: 8000,
+      // The reference paper is attached natively as PDF bytes. The model reads
+      // the pedagogy itself; nothing is extracted by a local parser.
+      ...(referencePdf ? { attachments: [{ dataUrl: referencePdf, mimeType: 'application/pdf' }] } : {}),
+    });
+    const document = validateExam(raw);
+    return NextResponse.json({ document, analysis: document.analysis });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : 'Exam generation failed.', 502);
+  }
+}

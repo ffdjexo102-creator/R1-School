@@ -281,12 +281,18 @@ async function app(pathname, { method = 'GET', body, headers = {}, origin } = {}
 console.log('\nStep 5: Static source assertions (Phase 25 code)');
 
 // Phase 25: no raw error.message / err.message reaches a client response.
+// Server-side console.* logging is excluded: logging the real error to the
+// server log is the intended behavior, not a client leak.
 {
   const leaks = [];
   for (const f of files) {
     if (!f.includes(`${path.sep}api${path.sep}`)) continue;
     const s = fs.readFileSync(f, 'utf8');
-    if (/error\.message\s*\}|:\s*err\.message|instanceof\s+Error\s*\?\s*err\.message/.test(s)) {
+    const nonLog = s
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*console\.(log|warn|error|info|debug)\b/.test(line))
+      .join('\n');
+    if (/error\.message\s*\}|:\s*err\.message|instanceof\s+Error\s*\?\s*err\.message/.test(nonLog)) {
       leaks.push(f.replace(srcDir + path.sep, ''));
     }
   }
@@ -297,7 +303,7 @@ console.log('\nStep 5: Static source assertions (Phase 25 code)');
 {
   const p = path.join(srcDir, 'lib', 'api-error.ts');
   const s = fs.readFileSync(p, 'utf8');
-  assert(s.includes('apiError') && s.includes('{ error: fallback }') && s.includes('status: 500') && s.includes('err.stack'),
+  assert(s.includes('apiError') && s.includes('{ error: fallback') && s.includes('status: 500') && s.includes('err.stack'),
     'PH25: src/lib/api-error.ts sanitizes errors (generic 500 body, stack logged server-side)');
 }
 

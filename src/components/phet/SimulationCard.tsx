@@ -127,31 +127,31 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
             (e.target as HTMLImageElement).style.display = 'none';
           }}
         />
-        {/* Origin — mono, top-left */}
+        {/* Origin — R1 label treatment, no blur */}
         <span
           className={cn(
-            'absolute left-2 top-2 rounded px-1.5 py-0.5 text-[10px] font-medium tracking-wide border backdrop-blur',
+            'absolute left-2 top-2 rounded-[6px] border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]',
             sim.origin === 'r1'
-              ? 'bg-white/95 text-slate-700 border-slate-200 dark:bg-slate-900/90 dark:text-slate-200 dark:border-slate-700'
-              : 'bg-slate-900/90 text-white border-slate-900 dark:bg-white/90 dark:text-slate-900 dark:border-white'
+              ? 'bg-white text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700'
+              : 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
           )}
         >
-          {sim.origin === 'r1' ? 'R1 · ORIGINAL' : 'PHET · BUILD'}
+          {sim.origin === 'r1' ? 'R1 · Original' : 'PhET · Build'}
         </span>
         {sim.verified && (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200 dark:bg-slate-900/90 dark:text-emerald-300 dark:border-emerald-900">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" /> Verified
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" /> Verified
           </span>
         )}
       </div>
 
       {/* Body */}
       <div className="flex flex-1 flex-col gap-3 p-4">
-        {/* Meta line — mono */}
+        {/* Meta line — R1 section-label treatment */}
         <div className="flex items-start justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
             <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span className="uppercase tracking-widest">
+            <span>
               {sim.discipline} · {physicsGroup ?? categoryLabel(sim.category)}
             </span>
           </span>
@@ -159,11 +159,11 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
         </div>
 
         <div>
-          <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-slate-900 dark:text-white">
+          <h3 className="line-clamp-2 text-[14px] font-semibold leading-snug tracking-tight text-slate-900 dark:text-white">
             {sim.title}
           </h3>
           {catalogNo && (
-            <span className="mt-1 block font-mono text-[11px] tracking-wide text-slate-400">CAT {catalogNo}</span>
+            <span className="mt-1 block text-[11px] tabular-nums text-slate-400">№ {catalogNo}</span>
           )}
         </div>
 
@@ -183,21 +183,21 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
           ))}
         </div>
 
-        <div className="mt-1 flex items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <span>6 activities</span>
           <span className="text-slate-300">·</span>
           <span>{sim.screens.length} screens</span>
         </div>
-        <div className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">{sim.educationalLevel}</div>
+        <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{sim.educationalLevel}</div>
 
         {/* Footer — rule + action */}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-          <span className="font-mono text-[11px] text-slate-400">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <span className="text-[11px] tabular-nums text-slate-400">
             v{sim.version} · {sim.verified ? 'PhET verified' : 'R1 original'}
           </span>
           <Link
             href={`/lab/sim/${sim.id}`}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-slate-900 px-2.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] bg-slate-900 px-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
           >
             Open
             <span className="translate-x-0 transition-transform group-hover:translate-x-0.5">→</span>

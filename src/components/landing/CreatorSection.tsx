@@ -1,249 +1,210 @@
 'use client';
 
-import {
-  ArrowRight,
-  Code2,
-  GraduationCap,
-  Instagram,
-  MapPin,
-  Sparkles,
-  Wrench,
-  Youtube,
-} from 'lucide-react';
 import gsap from 'gsap';
-import MaskText from './mask-text';
+import { ArrowUpRight } from 'lucide-react';
 import { CREATOR } from '@/data/creator';
-import { useSectionReveal } from './useSectionReveal';
-
-const card = 'rounded-2xl border border-white/10 bg-white/[0.03] p-5';
-const label = 'text-[0.65rem] font-medium uppercase tracking-[0.22em] text-white/40';
-const chip = 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65';
-
-const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtube };
+import MaskText from './mask-text';
+import Section from './Section';
+import { SectionLabel, Split } from './section-copy';
+import { useMagnetic } from './use-scroll-drive';
 
 /**
- * Premium founder / technical identity card. Structured profile data
- * presented like an engineering identity card — portrait, identity,
- * focus areas, stack, projects, socials — with a restrained reveal.
+ * 05 — The creator. Treated as data, never as a biography: an identity
+ * dossier set on the same hairline register as the product pages, with
+ * the facts in the margin and the stack in chips.
  */
 export default function CreatorSection() {
-  const sec = useSectionReveal((el) => {
-    const tl = gsap.timeline();
-    tl.fromTo(
-      '[data-reveal="eyebrow"]',
-      { autoAlpha: 0, y: 16 },
-      { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out' },
-      0
-    )
+  const portfolio = useMagnetic<HTMLAnchorElement>(10);
+
+  const reveal = (el: HTMLElement) => {
+    gsap.set('[data-reveal="label"]', { autoAlpha: 0, y: 14 });
+    gsap.set('[data-reveal="lede"]', { autoAlpha: 0, y: 18 });
+    gsap.set('[data-reveal="dossier"]', { autoAlpha: 0, y: 64 });
+    gsap.set('[data-reveal="facts"] > *', { autoAlpha: 0, y: 14 });
+
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+    tl.to('[data-reveal="label"]', { autoAlpha: 1, y: 0, duration: 0.55 }, 0)
       .to(
-        el.querySelectorAll('.mask-word'),
-        { yPercent: 0, rotate: 0, duration: 1.1, ease: 'power4.inOut', stagger: 0.09 },
+        el.querySelectorAll('[data-reveal="title"] .mask-word'),
+        { y: 0, yPercent: 0, rotate: 0, duration: 1, ease: 'power4.inOut', stagger: 0.06 },
         0.15
       )
-      .fromTo(
-        '[data-reveal="sub"]',
-        { autoAlpha: 0, y: 20 },
-        { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power3.out' },
-        0.9
-      )
-      .fromTo(
-        '[data-reveal="portrait"]',
-        { autoAlpha: 0, y: 52, scale: 0.96 },
-        { autoAlpha: 1, y: 0, scale: 1, duration: 1.1, ease: 'power3.out' },
-        0.8
-      )
-      .fromTo(
-        '[data-reveal="data"] > *',
-        { autoAlpha: 0, y: 36 },
-        { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out', stagger: 0.1 },
-        1.0
-      );
-  });
+      .to('[data-reveal="dossier"]', { autoAlpha: 1, y: 0, duration: 1.05, ease: 'power4.out' }, 0.3)
+      .to('[data-reveal="lede"]', { autoAlpha: 1, y: 0, duration: 0.7 }, 0.5)
+      .to('[data-reveal="facts"] > *', { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.06 }, 0.7);
+  };
+
+  const facts: { k: string; v: string }[] = [
+    { k: 'Name', v: CREATOR.name },
+    { k: 'Also known as', v: CREATOR.creatorName },
+    { k: 'Age', v: String(CREATOR.age) },
+    { k: 'Country', v: CREATOR.country },
+    { k: 'Education', v: CREATOR.grade },
+    { k: 'Role', v: CREATOR.role },
+  ];
+
+  const stackGroups = [
+    { k: 'Languages', v: CREATOR.stack.languages },
+    { k: 'Frameworks', v: CREATOR.stack.frameworks },
+    { k: 'Tools', v: CREATOR.stack.tools },
+  ];
 
   return (
-    <section
-      id="creator"
-      ref={sec}
-      className="relative flex h-full items-center overflow-hidden px-6 py-8 md:px-16"
-    >
-      <div className="mx-auto w-full max-w-7xl">
-        {/* Section header */}
-        <div className="mb-8 max-w-2xl">
-          <p data-reveal="eyebrow" className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
-            The Creator
-          </p>
-          <h2 className="mt-2 text-3xl font-bold leading-tight tracking-tight md:text-4xl">
-            <MaskText>Built by Youssouf R1</MaskText>
-          </h2>
-          <p data-reveal="sub" className="mt-3 text-base text-white/60 md:text-lg">
-            AI engineer, independent builder and student — the mind behind R1 School.
-          </p>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-          {/* ── Portrait card ─────────────────────────────────────────── */}
-          <div data-reveal="portrait" className="lg:self-start">
-            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0D0E12]">
-              <img
-                src="/Owner.jpg"
-                alt={`${CREATOR.name} — ${CREATOR.role}`}
-                className="aspect-square w-full object-cover"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0A0A0A]/95 via-[#0A0A0A]/45 to-transparent px-5 pb-4 pt-16">
-                <p className="text-[0.65rem] font-medium uppercase tracking-[0.25em] text-blue-300">
-                  Creator Profile
-                </p>
-                <h3 className="mt-1 text-xl font-bold tracking-tight">{CREATOR.name}</h3>
-                <p className="mt-0.5 text-sm text-white/60">
-                  {CREATOR.creatorName} · {CREATOR.role}
-                </p>
-              </div>
+    <Section id="creator" reveal={reveal} className="flex items-center overflow-hidden">
+      <Split
+        copy={
+          <div className="ink-scroll-fade">
+            <div data-reveal="label">
+              <SectionLabel index="05">The creator</SectionLabel>
             </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div className={card}>
-                <p className={label}>Origin</p>
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/85">
-                  <MapPin className="h-3.5 w-3.5 text-white/40" />
-                  {CREATOR.age} · {CREATOR.country}
-                </p>
-              </div>
-              <div className={card}>
-                <p className={label}>Education</p>
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/85">
-                  <GraduationCap className="h-3.5 w-3.5 text-white/40" />
-                  {CREATOR.grade}
-                </p>
-              </div>
+            <div data-reveal="title" className="mt-5">
+              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-bone">
+                <MaskText>Built by a student, for students.</MaskText>
+              </h2>
             </div>
-          </div>
+            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-bone-2">
+              R1 University is designed, engineered and maintained by {CREATOR.creatorName} —{' '}
+              {CREATOR.age}, {CREATOR.country}, {CREATOR.grade.toLowerCase()}. Every screen in
+              this page comes from the product he ships.
+            </p>
 
-          {/* ── Structured data column ───────────────────────────────── */}
-          <div data-reveal="data" className="flex flex-col gap-3">
-            {/* Identity */}
-            <div className={`${card} grid gap-4 sm:grid-cols-3`}>
-              <div>
-                <p className={label}>Role</p>
-                <p className="mt-1.5 text-sm font-semibold text-white">{CREATOR.role}</p>
-              </div>
-              <div>
-                <p className={label}>Education</p>
-                <p className="mt-1.5 text-sm text-white/85">{CREATOR.education}</p>
-              </div>
-              <div>
-                <p className={label}>Also</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {CREATOR.otherRoles.map((r) => (
-                    <span key={r} className={chip}>
-                      {r}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Focus areas */}
-            <div className={card}>
-              <p className={label}>Focus</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {CREATOR.interests.map((i) => (
-                  <span key={i} className={chip}>
-                    {i}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Stack */}
-            <div className={`${card} grid gap-4 sm:grid-cols-3`}>
-              <div>
-                <p className={`${label} flex items-center gap-1.5`}>
-                  <Code2 className="h-3 w-3" /> Languages
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {CREATOR.stack.languages.map((l) => (
-                    <span key={l} className={chip}>
-                      {l}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className={label}>Frameworks</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {CREATOR.stack.frameworks.map((f) => (
-                    <span key={f} className={chip}>
-                      {f}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className={`${label} flex items-center gap-1.5`}>
-                  <Wrench className="h-3 w-3" /> Tools
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {CREATOR.stack.tools.map((t) => (
-                    <span key={t} className={chip}>
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Projects */}
-            <div className={`${card} space-y-3`}>
-              <p className={label}>Projects</p>
-              {CREATOR.projects.map((p) => (
+            <div data-reveal="facts" className="mt-8 max-w-md border-t border-bone-4">
+              {facts.map((f) => (
                 <div
-                  key={p.name}
-                  className="group flex items-center justify-between gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-3.5 transition-colors duration-300 hover:border-white/15"
+                  key={f.k}
+                  className="flex items-baseline justify-between gap-4 border-b border-bone-4 py-2.5"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-white/90">{p.name}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-white/45">{p.description}</p>
-                  </div>
-                  <span className="shrink-0 text-[0.6rem] font-medium uppercase tracking-[0.18em] text-white/30">
-                    {p.tag}
-                  </span>
+                  <span className="ink-kicker">{f.k}</span>
+                  <span className="text-right text-[13.5px] font-medium text-bone">{f.v}</span>
                 </div>
               ))}
             </div>
 
-            {/* Connect + CTA */}
-            <div className={`${card} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
-              <div className="flex items-center gap-3">
-                {CREATOR.socials.map((s) => {
-                  const Icon = SOCIAL_ICONS[s.label];
-                  if (!Icon) return null;
-                  return (
+            <div className="mt-6 flex flex-wrap gap-2">
+              {CREATOR.otherRoles.map((r) => (
+                <span
+                  key={r}
+                  className="rounded-full border border-bone-4 px-3 py-1 text-[11px] text-bone-2"
+                >
+                  {r}
+                </span>
+              ))}
+            </div>
+
+            <a
+              ref={portfolio}
+              href={CREATOR.portfolioUrl}
+              className="ink-underline mt-7 inline-flex items-center gap-2 text-[13px] font-semibold text-ember"
+            >
+              View the full portfolio
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+        }
+        preview={
+          <div className="ink-scroll-shift">
+            <div data-reveal="dossier" className="ink-plate-raised relative overflow-hidden rounded-xl p-5 sm:p-7">
+              <div className="flex items-center justify-between gap-3">
+                <span className="ink-kicker">Identity dossier</span>
+                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-bone-3">
+                  R1 · 05
+                </span>
+              </div>
+              <div className="ink-rule-strong mt-3" />
+              <div className="ink-rule mt-[3px]" />
+
+              <div className="mt-5 grid gap-6 sm:grid-cols-2">
+                <div>
+                  <p className="r1-display text-[26px] leading-tight text-bone sm:text-[30px]">
+                    {CREATOR.name}
+                  </p>
+                  <p className="ink-mono mt-1 text-[11px] text-ember">{CREATOR.creatorName}</p>
+                  <p className="mt-3 text-[13px] leading-relaxed text-bone-2">{CREATOR.role}</p>
+
+                  <div className="mt-5">
+                    <p className="ink-kicker">Interests</p>
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {CREATOR.interests.map((i) => (
+                        <li
+                          key={i}
+                          className="rounded-full border border-bone-4 px-2.5 py-1 text-[10.5px] text-bone-2"
+                        >
+                          {i}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="min-w-0">
+                  <p className="ink-kicker">Stack</p>
+                  <dl className="mt-2 space-y-3">
+                    {stackGroups.map((g) => (
+                      <div key={g.k}>
+                        <dt className="text-[11px] font-semibold text-bone-3">{g.k}</dt>
+                        <dd className="mt-1 flex flex-wrap gap-1.5">
+                          {g.v.map((t) => (
+                            <span
+                              key={t}
+                              className="rounded border border-bone-4 px-2 py-[3px] text-[10.5px] text-bone-2"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <p className="ink-kicker">Projects</p>
+                <div className="ink-rule mt-2" />
+                <ul>
+                  {CREATOR.projects.map((p, i) => (
+                    <li
+                      key={p.name}
+                      className="flex items-baseline gap-3 border-b border-bone-4 py-3"
+                    >
+                      <span className="ink-mono text-[11px] text-bone-4">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-semibold text-bone">{p.name}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-bone-3">
+                          {p.description}
+                        </span>
+                      </span>
+                      <span className="ink-kicker shrink-0 text-ember">{p.tag}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-4">
+                  {CREATOR.socials.map((s) => (
                     <a
                       key={s.label}
                       href={s.url}
                       target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-white/70 transition-colors duration-300 hover:border-white/25 hover:text-white"
+                      rel="noreferrer"
+                      className="ink-underline text-[12.5px] font-semibold text-bone-2 hover:text-bone"
                     >
-                      <Icon className="h-3.5 w-3.5 text-white/50 transition-colors group-hover:text-blue-300" />
-                      {s.handle}
+                      {s.label} <span className="ink-mono text-bone-3">{s.handle}</span>
                     </a>
-                  );
-                })}
+                  ))}
+                </div>
+                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-bone-3">
+                  {CREATOR.education} · {CREATOR.country}
+                </span>
               </div>
-
-              <a
-                href={CREATOR.portfolioUrl}
-                className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_10px_30px_-10px_rgba(255,255,255,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-slate-100 active:translate-y-0 active:scale-[0.98]"
-              >
-                <Sparkles className="h-4 w-4" />
-                View Portfolio
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </a>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
+        }
+      />
+    </Section>
   );
 }

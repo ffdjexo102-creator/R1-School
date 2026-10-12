@@ -6,7 +6,14 @@ import type { Command } from './commands';
 import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
 import { createSlide, newId } from './schema';
 import { createElement, getComponentDef } from './registry';
-import { customCodeScope, sanitizeCustomCode, sanitizeSlideSource, slideSourceScope } from './custom-code';
+import {
+  ERASED_SCENE_ERROR,
+  customCodeScope,
+  erasedScene,
+  sanitizeCustomCode,
+  sanitizeSlideSource,
+  slideSourceScope,
+} from './custom-code';
 import { alignElements, applyGroupMove, childOffsets, clampGeometry, distributeElements, rotateGroupChildren, scaleGroupChildren, unionBounds } from './geometry';
 import type { AlignOp } from './geometry';
 import { stackLayout } from './layout';
@@ -146,6 +153,13 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       const js = typeof raw.js === 'string' ? raw.js : current?.js ?? '';
       const clean = sanitizeSlideSource({ html, css, js }, slideSourceScope(s.id));
       if (!clean.ok) throw new Error(`Slide source rejected: ${clean.errors[0]}`);
+      // The payload carried markup the allowlist refused entirely. Writing it
+      // would empty the scene (or drop the layer), so refuse: clearing a scene
+      // must be an explicit empty field, never the result of a paste the
+      // sanitizer could not accept.
+      if (typeof raw.html === 'string' && erasedScene(raw.html, clean.value.html)) {
+        throw new Error(`Slide source rejected: ${ERASED_SCENE_ERROR}`);
+      }
       const blank = !clean.value.html.trim() && !clean.value.js.trim();
       const sourceChanged =
         !current ||

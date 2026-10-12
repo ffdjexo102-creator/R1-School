@@ -10,9 +10,11 @@
 -- only the service role (server-side, after Work authorization) can read or
 -- write objects. Browsers never touch Supabase Storage directly.
 --
--- Retired columns (drive_folder_id, drive_file_id, r2_key) and the
--- drive-pool storage_accounts table are dropped ONLY when they hold no
--- data; otherwise they are left untouched for a manual decision.
+-- Retired columns (drive_folder_id, drive_file_id, r2_key), the
+-- work_projects.storage_account_id link (FK work_projects_storage_account_id_fkey
+-- dropped before its column), and the drive-pool storage_accounts table are
+-- dropped ONLY when they hold no data; otherwise they are left untouched
+-- for a manual decision.
 
 -- New columns for the Supabase storage layout.
 alter table public.work_files
@@ -55,6 +57,26 @@ begin
     select 1 from public.work_projects where drive_folder_id is not null
   ) then
     alter table public.work_projects drop column drive_folder_id;
+  end if;
+
+  -- Retire the Drive-pool link on work_projects (FK + column) ONLY when
+  -- unused. Dropping the constraint first is required before the pool
+  -- table below can be dropped (else ERROR 2BP01: other objects depend
+  -- on table storage_accounts).
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'work_projects' and column_name = 'storage_account_id'
+  ) and not exists (
+    select 1 from public.work_projects where storage_account_id is not null
+  ) then
+    if exists (
+      select 1 from information_schema.table_constraints
+      where table_schema = 'public' and table_name = 'work_projects'
+        and constraint_name = 'work_projects_storage_account_id_fkey'
+    ) then
+      alter table public.work_projects drop constraint work_projects_storage_account_id_fkey;
+    end if;
+    alter table public.work_projects drop column storage_account_id;
   end if;
 
   if exists (

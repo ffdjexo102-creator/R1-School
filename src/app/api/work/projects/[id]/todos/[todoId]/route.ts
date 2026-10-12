@@ -6,6 +6,7 @@ import { newRequestId, resolveProject, workLog } from '@/lib/work/authz';
 import { requireZen } from '@/lib/work/zen';
 import { projectStorage, serverFileClient } from '@/lib/work/storage';
 import { executeTool } from '@/lib/work/tools';
+import { canAccessWorkBeta, WORK_BETA_FORBIDDEN } from '@/lib/beta/beta-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const zen = await requireZen();
   if (zen) return zen;
   const limited = await rateLimit({ request: req, namespace: 'work-todos', limit: 120, windowMs: 60_000, userId: auth.user.id });
@@ -61,6 +66,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
   const zen = await requireZen();
   if (zen) return zen;
   const limited = await rateLimit({ request: req, namespace: 'work-todos', limit: 120, windowMs: 60_000, userId: auth.user.id });

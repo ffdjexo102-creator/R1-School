@@ -129,6 +129,48 @@ describe('slide source guards + validator', () => {
   });
 });
 
+describe('pasted documents through the command layer', () => {
+  it('stores a pasted document as a fragment, without the doctype', () => {
+    const doc = setSource(deck(), { html: '<!DOCTYPE html>\n<body><p>Hi</p></body>', css: '', js: '' });
+    expect(doc.slides[0].source?.html).toBe('<p>Hi</p>');
+    expect(validatePresentation(doc).valid).toBe(true);
+  });
+
+  it('refuses a write the allowlist emptied, leaving the scene intact', () => {
+    const doc = setSource(deck(), { html: '<p>Good</p>', css: '', js: '' });
+    expect(() => setSource(doc, { html: '<iframe src="https://evil.test"></iframe>', css: '', js: '' }))
+      .toThrow(/None of your HTML survived sanitization/);
+    expect(doc.slides[0].source?.html).toBe('<p>Good</p>');
+    expect(doc.slides[0].source?.sourceVersion).toBe(1);
+  });
+
+  it('still allows the explicit clear', () => {
+    const doc = setSource(deck(), { html: '<p>Good</p>', css: '', js: '' });
+    const cleared = setSource(doc, { html: '', css: '', js: '' });
+    expect(cleared.slides[0].source).toBeUndefined();
+    expect(validatePresentation(cleared).valid).toBe(true);
+  });
+
+  it('keeps a deck carrying doctype residue valid so it can heal', () => {
+    // Older builds stored `<!DOCTYPE html>` verbatim when a pasted document
+    // lost everything after it. Rejecting that residue would freeze every
+    // command on those decks.
+    const raw = JSON.parse(JSON.stringify(deck())) as Presentation;
+    (raw.slides[0] as unknown as Record<string, unknown>).source = {
+      html: '<!DOCTYPE html>\n', css: '', js: '', sourceVersion: 1,
+    };
+    expect(validatePresentation(raw).valid).toBe(true);
+  });
+
+  it('does not use that tolerance to accept unsafe stored source', () => {
+    const raw = JSON.parse(JSON.stringify(deck())) as Presentation;
+    (raw.slides[0] as unknown as Record<string, unknown>).source = {
+      html: '<script>alert(1)</script>', css: '', js: '', sourceVersion: 1,
+    };
+    expect(validatePresentation(raw).valid).toBe(false);
+  });
+});
+
 describe('semantic identity registry', () => {
   it('extracts data-r1-id and id attributes, capped and deduped', () => {
     const html = '<h1 data-r1-id="title-main">A</h1><div id="hero-image"></div><p data-r1-id="title-main">dup</p>';

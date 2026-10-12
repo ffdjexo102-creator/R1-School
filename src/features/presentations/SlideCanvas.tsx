@@ -10,6 +10,7 @@ import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { ElementView, SlideSourceView } from './ElementView';
 import { ToolButton } from './editor-ui';
+import { DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
 import { cn } from '@/lib/utils';
 
 interface LiveBounds { x: number; y: number; w: number; h: number; rotation: number }
@@ -131,7 +132,8 @@ export function SlideCanvas() {
       const content = textFromString(editText);
       if (style) {
         content.paragraphs.forEach((p) => p.runs.forEach((r) => {
-          r.fontSize = style.fontSize; r.weight = style.weight; r.color = style.color;
+          r.fontSize = style.fontSize; r.weight = style.weight;
+          r.color = style.color ?? DEFAULT_TEXT_COLOR;
           r.fontFamily = style.fontFamily; r.italic = style.italic; r.underline = style.underline;
         }));
         content.alignment = el.text?.alignment ?? 'start';
@@ -139,7 +141,7 @@ export function SlideCanvas() {
       }
       // Split lines into paragraphs.
       const lines = editText.split('\n');
-      content.paragraphs = lines.map(() => ({ id: '', runs: [{ text: '', weight: style?.weight ?? 'normal', italic: style?.italic ?? false, underline: style?.underline ?? false, fontSize: style?.fontSize, color: style?.color, fontFamily: style?.fontFamily }] }));
+      content.paragraphs = lines.map(() => ({ id: '', runs: [{ text: '', weight: style?.weight ?? 'normal', italic: style?.italic ?? false, underline: style?.underline ?? false, fontSize: style?.fontSize, color: style?.color ?? DEFAULT_TEXT_COLOR, fontFamily: style?.fontFamily }] }));
       lines.forEach((ln, i) => { content.paragraphs[i].runs[0].text = ln; });
       dispatch({ type: 'update_text', label: 'Edit text', payload: { slideId: slide.id, elementId: editingId, text: content } });
     }
@@ -558,7 +560,7 @@ export function SlideCanvas() {
 
   if (!slide) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-neutral-500">
+      <div className="flex h-full items-center justify-center text-sm text-slate-500">
         No slides yet — add one to begin.
       </div>
     );
@@ -570,7 +572,7 @@ export function SlideCanvas() {
         <div className="flex h-8 shrink-0 items-center justify-between gap-2 bg-emerald-900 px-2.5 text-[11px] text-white">
           <span className="truncate">
             {studio.cropId ? 'Crop mode — drag to reposition, corners to resize' : `Editing group · ${isolatedGroup?.children.length ?? 0} items`}
-            <span className="ml-1.5 text-white/60">Esc to exit</span>
+            <span className="ms-1.5 text-white/60">Esc to exit</span>
           </span>
           <button
             type="button"
@@ -581,7 +583,7 @@ export function SlideCanvas() {
           </button>
         </div>
       )}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-neutral-200 dark:bg-neutral-900" style={{ minHeight: 0 }}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950" style={{ minHeight: 0 }}>
       <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-5">
       <div
         data-surface
@@ -597,6 +599,8 @@ export function SlideCanvas() {
             if (el.hidden) return null;
             const b = boundsOf(el.id) ?? { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation ?? 0 };
             const selected = selection.elementIds.includes(el.id);
+            const editing = editingId === el.id ? el.text ?? null : null;
+            const editingRun = editing?.paragraphs[0]?.runs[0];
             return (
               <div
                 key={el.id}
@@ -615,6 +619,9 @@ export function SlideCanvas() {
                     return;
                   }
                   if (el.text) {
+                    // Already editing this block: leave the in-progress text alone,
+                    // otherwise a second double-click silently reverts it.
+                    if (editingId === el.id) return;
                     setEditingId(el.id);
                     setEditText(textToPlain(el.text));
                   }
@@ -630,9 +637,10 @@ export function SlideCanvas() {
                   touchAction: 'none',
                 }}
               >
-                {editingId === el.id && el.text ? (
+                {editing && editingRun ? (
                   <textarea
                     autoFocus
+                    dir="auto"
                     value={editText}
                     onChange={(ev) => setEditText(ev.target.value)}
                     onBlur={commitTextEdit}
@@ -642,14 +650,43 @@ export function SlideCanvas() {
                       if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) commitTextEdit();
                     }}
                     onPointerDown={(ev) => ev.stopPropagation()}
-                    style={{ width: '100%', height: '100%', fontSize: 20, resize: 'none' }}
+                    style={{
+                      // Mirror the rendered text exactly so typing never changes
+                      // how the block looks — including in .dark, where the UA
+                      // textarea colours used to win over the white slide.
+                      boxSizing: 'border-box',
+                      width: '100%',
+                      height: '100%',
+                      padding: 0,
+                      margin: 0,
+                      border: 'none',
+                      outline: 'none',
+                      background: 'transparent',
+                      resize: 'none',
+                      overflow: 'auto',
+                      color: editingRun.color ?? DEFAULT_TEXT_COLOR,
+                      fontFamily: editingRun.fontFamily,
+                      fontSize: editingRun.fontSize ?? 20,
+                      fontWeight: editingRun.weight === 'bold' ? 700 : 400,
+                      fontStyle: editingRun.italic ? 'italic' : 'normal',
+                      textDecoration: editingRun.underline ? 'underline' : 'none',
+                      textAlign: editing.alignment,
+                      lineHeight: editing.lineHeight,
+                      letterSpacing: editing.letterSpacing,
+                      whiteSpace: 'pre-wrap',
+                      overflowWrap: 'break-word',
+                      cursor: 'text',
+                      userSelect: 'text',
+                      touchAction: 'auto',
+                      caretColor: '#1d4ed8',
+                    }}
                     aria-label="Edit text"
                   />
                 ) : (
                   <ElementView el={{ ...el, x: b.x, y: b.y, w: b.w, h: b.h }} />
                 )}
                 {el.locked && (
-                  <span style={{ position: 'absolute', top: -20, right: 0, fontSize: 11, color: '#6b7280' }}>locked</span>
+                  <span style={{ position: 'absolute', top: -20, insetInlineEnd: 0, fontSize: 11, color: '#6b7280' }}>locked</span>
                 )}
                 {selected && !el.locked && editingId !== el.id && (
                   <>
@@ -750,7 +787,7 @@ export function SlideCanvas() {
       </div>
       <div
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1 border-t border-neutral-200 bg-white px-2 dark:border-neutral-800 dark:bg-neutral-900',
+          'flex h-8 shrink-0 items-center gap-1 border-t border-slate-200 bg-white px-2 dark:border-slate-800 dark:bg-slate-950',
           // Scrolling only appears when the user deliberately zooms past fit.
           scale > fitScale + 0.001 && 'overflow-x-auto overflow-y-auto',
           scale <= fitScale + 0.001 && 'overflow-hidden',
@@ -770,11 +807,11 @@ export function SlideCanvas() {
         <ToolButton label="Fit selection" size="xs" tip="top" disabled={selection.elementIds.length === 0} onClick={zoomToFitSelection}>
           Fit
         </ToolButton>
-        <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-800" aria-hidden="true" />
+        <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
         <ToolButton label="Snap guides" size="xs" tip="top" active={guidesVisible} onClick={() => setGuidesVisible(!guidesVisible)}>
           Guides
         </ToolButton>
-        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-[10px] text-neutral-400">
+        <span className="ms-auto flex shrink-0 items-center gap-2 ps-2 text-[10px] text-slate-400">
           <span className="hidden tabular-nums lg:inline">
             {selected.length === 0 ? 'Nothing selected' : `${selected.length} selected`}
           </span>

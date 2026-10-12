@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { DIMENSION_LABELS, R1_DIMENSIONS } from '@/lib/r1/dimensions';
+import { fetchR1Me } from '@/lib/r1/me-client';
 import type { R1Me } from '@/lib/r1/types';
 
 /**
@@ -21,7 +22,8 @@ export function R1PlacementCard({ variant = 'compact' }: { variant?: 'compact' |
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/r1/me')
+    // Shared single-flight client with the gate/page fetches.
+    fetchR1Me()
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => {
         if (cancelled) return;

@@ -1,8 +1,13 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import '@/styles/globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { CookieJanitor } from '@/components/r1/CookieJanitor';
+import { I18nProvider } from '@/lib/i18n/provider';
+import { COOKIE_KEY, LOCALE_META, resolveLocale } from '@/lib/i18n/config';
+import { fontVariables } from './fonts';
 
 export const metadata: Metadata = {
   title: 'R1 University - Next-Generation Educational Platform',
@@ -30,15 +35,30 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Read the locale on the server so the very first paint already has the
+  // right `lang` and `dir`. Without this the page renders left-to-right and
+  // then flips, which is visible as a jump when switching to Arabic.
+  const locale = resolveLocale(cookies().get(COOKIE_KEY)?.value);
+  const meta = LOCALE_META[locale];
+
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+    <html
+      lang={meta.htmlLang}
+      dir={meta.dir}
+      data-locale={locale}
+      className={fontVariables}
+      suppressHydrationWarning
+    >
+      <body className="bg-slate-50 font-sans dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+        <CookieJanitor />
         <ThemeProvider>
-          <AuthProvider>
-            <AppShell>
-              {children}
-            </AppShell>
-          </AuthProvider>
+          <I18nProvider initialLocale={locale}>
+            <AuthProvider>
+              <AppShell>
+                {children}
+              </AppShell>
+            </AuthProvider>
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -17,6 +17,9 @@ import {
   Bot,
   Check,
   Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
   FileCode2,
   FolderPlus,
   Key,
@@ -103,7 +106,12 @@ export function WorkMode({ onExit }: Props) {
   const [zenConnected, setZenConnected] = useState(false);
   const [zenChecking, setZenChecking] = useState(true);
   const [zenKey, setZenKey] = useState('');
+  const [zenKeyVisible, setZenKeyVisible] = useState(false);
   const [zenError, setZenError] = useState<string | null>(null);
+  // Message typed before a verified key existed (or after the key was
+  // revoked mid-session). Kept verbatim and NEVER auto-submitted: the user
+  // must explicitly press Send after connecting.
+  const [pendingComposer, setPendingComposer] = useState<string | null>(null);
   const [models, setModels] = useState<ZenModel[]>([]);
   const [selectedModelId, setSelectedModelId] = useState('');
 
@@ -319,9 +327,15 @@ export function WorkMode({ onExit }: Props) {
     }
     setZenKey('');
     setZenConnected(true);
+    // Restore text the user typed while locked. Deliberately NOT submitted:
+    // the user must explicitly press Send again. No API request happens here.
+    if (pendingComposer) {
+      setComposer(pendingComposer);
+      setPendingComposer(null);
+    }
     const { models: ms } = await listZenModels();
     setModels(ms);
-  }, [zenKey]);
+  }, [zenKey, pendingComposer]);
 
   /* ── Chat ───────────────────────────────────────────────────────── */
   const appendMessage = useCallback(
@@ -354,6 +368,12 @@ export function WorkMode({ onExit }: Props) {
     });
     setWorking(false);
     if (res.error || !res.data) {
+      // Key removed/revoked/expired mid-session: re-lock immediately so the
+      // setup UI returns; the typed text is preserved, never auto-sent.
+      if (res.error?.code === 'zen_key_required') {
+        setPendingComposer(text);
+        setZenConnected(false);
+      }
       setChatError(res.error?.message ?? 'The agent did not respond.');
       return;
     }
@@ -603,7 +623,7 @@ export function WorkMode({ onExit }: Props) {
 
           <div className="shrink-0">
             <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2 sm:px-6">
-              <div className="rounded-md border border-slate-200 bg-white shadow-lg shadow-slate-900/5 focus-within:border-blue-400/70 focus-within:ring-4 focus-within:ring-blue-500/10 dark:border-slate-700/70 dark:bg-slate-800/60">
+              <div className="rounded-lg border border-slate-200 bg-white transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring dark:border-slate-700 dark:bg-slate-900">
                 <textarea
                   rows={1}
                   value={composer}
@@ -710,14 +730,23 @@ export function WorkMode({ onExit }: Props) {
     </aside>
   );
 
-  // ── Mandatory Zen gate: without a valid key there is no workspace ──────
-  // No project UI, no composer, no agent requests — only the setup state.
-  if (!zenConnected && !zenChecking) {
+  // ── Mandatory Zen gate: without a VERIFIED key there is no workspace ───
+  // Fail-closed: while the connection state is still being checked we know
+  // nothing, so the workspace stays hidden here as well (no flash of the
+  // workspace on slow networks, hangs, refresh, or stale state).
+  // No project UI, no composer, no agent requests — only the locked state.
+  if (!zenConnected) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800">
           <span className="flex items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
             <FileCode2 className="h-3.5 w-3.5" /> R1 Work
+          </span>
+          <span
+            className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500"
+            title="Work Mode · Beta"
+          >
+            Beta
           </span>
           <div className="flex-1" />
           <button
@@ -729,6 +758,14 @@ export function WorkMode({ onExit }: Props) {
           </button>
         </div>
         <div className="work-scroll min-h-0 flex-1 overflow-y-auto">
+          {zenChecking ? (
+            <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 px-4 py-10 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                Checking OpenCode Zen connection…
+              </p>
+            </div>
+          ) : (
           <div className="mx-auto w-full max-w-md px-4 py-10">
             <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
               <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
@@ -739,20 +776,44 @@ export function WorkMode({ onExit }: Props) {
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
                 R1 Work is powered by the OpenCode agent using your own Zen key and quota. Your Gemini key
-                cannot unlock Work. Get a key at opencode.ai — it is validated and stored server-side, never
+                cannot unlock Work Assistance. The key is validated and stored server-side, never
                 in your browser.
               </p>
+              <a
+                href="https://opencode.ai/auth"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+              >
+                Get OpenCode Zen API Key <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              {pendingComposer != null && (
+                <p className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                  Your message was kept — connect your key, then press Send to run it. Nothing has been sent.
+                </p>
+              )}
               <div className="mt-4 flex gap-2">
                 <Input
-                  type="password"
+                  type={zenKeyVisible ? 'text' : 'password'}
                   aria-label="OpenCode Zen API key"
                   placeholder="Paste Zen key…"
                   value={zenKey}
+                  autoComplete="off"
+                  spellCheck={false}
                   onChange={(e) => setZenKey(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleConnectZen();
                   }}
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setZenKeyVisible((v) => !v)}
+                  aria-label={zenKeyVisible ? 'Hide API key' : 'Show API key'}
+                  title={zenKeyVisible ? 'Hide API key' : 'Show API key'}
+                >
+                  {zenKeyVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
                 <Button onClick={() => void handleConnectZen()} disabled={!zenKey.trim()}>
                   Connect
                 </Button>
@@ -764,6 +825,7 @@ export function WorkMode({ onExit }: Props) {
               )}
             </div>
           </div>
+          )}
         </div>
         <p className="shrink-0 border-t border-slate-200/60 py-1 text-center text-[10px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
           Powered by OpenCode
@@ -778,6 +840,12 @@ export function WorkMode({ onExit }: Props) {
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800">
         <span className="flex items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
           <FileCode2 className="h-3.5 w-3.5" /> R1 Work
+        </span>
+        <span
+          className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500"
+          title="Work Mode · Beta"
+        >
+          Beta
         </span>
         <span className="hidden truncate text-xs text-slate-400 sm:inline">
           {activeProject ? activeProject.name : 'Build web projects with the agent'}

@@ -152,7 +152,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
             <div className="flex items-start justify-between gap-3 flex-wrap">
               {detailLink(
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary dark:text-blue-400">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                     Scientific Paper
                   </span>
                   <h3 className="font-serif text-lg md:text-xl font-semibold leading-snug text-slate-900 dark:text-slate-100 hover:underline decoration-slate-300 underline-offset-4">
@@ -248,7 +248,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 <GraduationCap className="h-3.5 w-3.5" /> Helpful · {helpfuls}
               </button>
               {detailLink(
-                <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary">
+                <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
                   <MessageCircle className="h-3.5 w-3.5" /> {post.comments_count}
                 </span>,
               )}
@@ -270,7 +270,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 onClick={toggleSave}
                 aria-pressed={saved}
                 aria-label={saved ? 'Remove from saved' : 'Save paper'}
-                className={cn('p-1 rounded', saved ? 'text-primary' : 'hover:text-primary')}
+                className={cn('rounded p-1', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200')}
               >
                 {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
               </button>
@@ -333,12 +333,12 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                     await api.setPostPinned(post.id, !post.is_pinned);
                   })
                 }
-                className="h-8 w-8 text-slate-400 hover:text-primary"
+                className="h-8 w-8 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 {busy === 'pin' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : post.is_pinned ? (
-                  <PinOff className="h-4 w-4 text-primary" />
+                  <PinOff className="h-4 w-4 text-slate-900 dark:text-slate-100" />
                 ) : (
                   <Pin className="h-4 w-4" />
                 )}
@@ -447,7 +447,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               <GraduationCap className="h-3.5 w-3.5" /> Helpful · {helpfuls}
             </button>
             {detailLink(
-              <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary">
+              <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
                 <MessageCircle className="h-3.5 w-3.5" /> {post.comments_count}{' '}
                 {post.comments_count === 1 ? 'comment' : 'comments'}
               </span>,
@@ -471,7 +471,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               variant="ghost"
               onClick={toggleSave}
               aria-pressed={saved}
-              className={cn('h-8 gap-1.5 text-[11px] font-semibold', saved ? 'text-primary' : 'text-slate-500')}
+              className={cn('h-8 gap-1.5 text-[11px] font-semibold', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500')}
             >
               {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
               {saved ? 'Saved' : 'Save'}

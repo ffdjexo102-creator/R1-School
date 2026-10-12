@@ -12,6 +12,22 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+// Launch-trial copy is date-gated (Sept 7–14, 2026). Pin the launch module to
+// active so these structural assertions don't expire when wall-clock time
+// moves past the trial window.
+vi.mock('@/lib/plans/launch', () => ({
+  isLaunchTrialActive: () => true,
+  getLaunchTrialInfo: () => ({
+    active: true,
+    start: '2026-09-07T00:00:00.000Z',
+    end: '2026-09-14T00:00:00.000Z',
+    enabled: true,
+    daysLeft: 7,
+    hoursLeft: 168,
+  }),
+  getLaunchTrialRemaining: () => ({ active: true, daysLeft: 7, hoursLeft: 168 }),
+}));
+
 import PlansView from './PlansView';
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -222,11 +238,14 @@ describe('PlansView — comparison table', () => {
 
 describe('Plans wiring — nav and server enforcement (source)', () => {
   it('sidebar links to /plans', () => {
-    expect(read('src/components/layout/Sidebar.tsx')).toContain('/plans');
+    // Navigation is declared once in the shared registry; the sidebar and the
+    // mobile bar both render from it, so the entry is asserted there.
+    expect(read('src/lib/navigation.ts')).toContain("href: '/plans'");
   });
 
   it('mobile bottom nav links to /plans (parity with sidebar)', () => {
-    expect(read('src/components/layout/MobileBottomNav.tsx')).toContain('/plans');
+    expect(read('src/lib/navigation.ts')).toContain("href: '/plans'");
+    expect(read('src/components/layout/MobileBottomNav.tsx')).toContain('visibleSections');
   });
 
   it('lessons creation enforces server-side plan limits', () => {

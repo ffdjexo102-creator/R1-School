@@ -1,5 +1,5 @@
 // ─── Central AI key resolver — single source of truth (P1-03) ───────────────
-// All Gemini consumers (Chat, Lessons, Welcome, Tower) MUST use this
+// All Gemini consumers (Chat, Lessons, Welcome) MUST use this
 // resolver so precedence is identical everywhere. No caller may reimplement
 // its own getMyGeminiKey+admin+env+client chain.
 // (Work Mode uses the OpenCode Zen key via src/lib/faat/key-store, not this resolver.)

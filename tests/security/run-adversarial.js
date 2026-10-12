@@ -339,13 +339,32 @@ console.log('\nStep 5: Static source assertions');
   assert(clean, 'HI-06: no NEXT_PUBLIC_NVIDIA_API_KEY fallback in client/server key resolution');
 }
 
-// XSS: no dangerouslySetInnerHTML / eval / new Function in src.
+// XSS: no eval / new Function anywhere in src (zero exceptions), and
+// dangerouslySetInnerHTML only in the single audited chart renderer.
+// ElementView.tsx injects SVG built by renderChartSvg(), whose every dynamic
+// interpolation is escapeHtml()-escaped or schema-validated numeric (see the
+// stored-XSS regression test "neutralizes attribute-breakout payloads" in
+// src/lib/presentations/html-mapping.test.ts). Any NEW dangerouslySetInnerHTML
+// site fails this gate until it is audited the same way.
 {
-  const bad = files.filter((f) => {
+  const dynamicCode = files.filter((f) => {
     const s = fs.readFileSync(f, 'utf8');
-    return /dangerouslySetInnerHTML|\beval\s*\(|new\s+Function\s*\(/.test(s);
+    return /\beval\s*\(|new\s+Function\s*\(/.test(s);
   });
-  assert(bad.length === 0, 'XSS: no dangerouslySetInnerHTML/eval/new Function in src', bad.join(', ') || undefined);
+  assert(dynamicCode.length === 0, 'XSS: no eval/new Function in src', dynamicCode.join(', ') || undefined);
+  // Match actual JSX prop usage (dangerouslySetInnerHTML={...}), not mere
+  // mentions of the name in comments or test descriptions.
+  const htmlInjection = files.filter((f) => {
+    const s = fs.readFileSync(f, 'utf8');
+    return /dangerouslySetInnerHTML\s*=\s*\{/.test(s);
+  });
+  const allowedHtmlInjection = [
+    `src${path.sep}features${path.sep}presentations${path.sep}ElementView.tsx`,
+  ];
+  const unaudited = htmlInjection.filter(
+    (f) => !allowedHtmlInjection.some((a) => f.endsWith(a))
+  );
+  assert(unaudited.length === 0, 'XSS: dangerouslySetInnerHTML only in audited ElementView.tsx', unaudited.join(', ') || undefined);
 }
 
 // ME-01/ME-10: hardened cookie options in both supabase adapters.

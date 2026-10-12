@@ -1,7 +1,25 @@
 node_modules/
 .next/
+.next-dev/
+.next.bak/
 *.log
+*.err
 .env*.local
 .env
+# Local debug/probe artifacts (Supabase inspection, ad-hoc scripts output)
+.tmp_*
+*.tmp.mjs
+build*.txt
+ts*.txt
+m2-test.txt
+d_lessons.txt
+final_status.txt
+dev-server*
+e2e-server*
+server.dev*
+server.live*
+server.prod*
+server.out.log
+server.err.log
 # Large local-only assets (over GitHub's 100MB limit)
 public/modelToUsed.glb

@@ -2,12 +2,10 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, Clock, CheckCircle2, XCircle, Sparkles, ArrowRight } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import { R1Masthead, R1Section, R1Meter, R1Index } from '@/components/r1/R1';
 
 const questions = [
   {
@@ -102,51 +100,56 @@ export default function QuizPage() {
 
   if (submitted) {
     return (
-      <div className="max-w-2xl mx-auto space-y-8">
-        <Card className="p-5 sm:p-10 text-center space-y-6">
-          <div className={cn(
-            'h-20 w-20 rounded-full mx-auto flex items-center justify-center',
-            percentage >= 75 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
-          )}>
-            {percentage >= 75 ? <CheckCircle2 className="h-10 w-10" /> : <XCircle className="h-10 w-10" />}
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">{percentage >= 75 ? 'Excellent!' : 'Keep Practicing!'}</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">You scored {score} out of {questions.length} questions correctly.</p>
-          </div>
-
-          <div className="text-5xl font-bold text-slate-900">{percentage}%</div>
-
-          <div className="flex items-center justify-center gap-3">
-            <Badge variant={percentage >= 75 ? 'success' : 'warning'} className="text-xs gap-1">
-              <Sparkles className="h-3 w-3" /> +15 XP Earned
-            </Badge>
-            {percentage >= 75 && <Badge variant="success" className="text-xs">Passed</Badge>}
+      <div className="mx-auto max-w-6xl space-y-10 pb-10">
+        <R1Masthead
+          kicker="R1 University · Quiz result"
+          title={percentage >= 75 ? 'Excellent.' : 'Keep practicing.'}
+          lede={`You scored ${score} out of ${questions.length} questions correctly.`}
+          meta={`Mathematics · Calculus: Derivatives Quiz · ${percentage}%`}
+        />
+        <R1Section label="Result" hint={`${score}/${questions.length} correct`}>
+          <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+            <p className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">{percentage}%</p>
+            <div className="mt-4 max-w-md">
+              <R1Meter value={percentage} label="Score" detail={`${score}/${questions.length}`} />
+            </div>
+            <p className="mt-2 text-[11px] tabular-nums text-slate-500">
+              +15 XP earned{percentage >= 75 && ' · Passed'}
+            </p>
           </div>
 
-          {/* Answers Review */}
-          <div className="text-left space-y-3 pt-4 border-t border-slate-100">
-            {questions.map((q, i) => (
-              <div key={q.id} className={cn(
-                'p-4 rounded-xl border text-sm',
-                selected[i] === q.correctIndex ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'
-              )}>
-                <p className="font-semibold text-slate-900 mb-1">Q{i + 1}: {q.text}</p>
-                <p className="text-xs">
-                  Your answer: <span className="font-medium">{q.options[selected[i] ?? 0]}</span>
-                  {selected[i] !== q.correctIndex && (
-                    <span className="text-emerald-700 ml-2">• Correct: {q.options[q.correctIndex]}</span>
-                  )}
-                </p>
-              </div>
-            ))}
-          </div>
+          {/* Answers Review — ledger rows */}
+          <h3 className="r1-section-label mt-8 text-slate-400 dark:text-slate-500">Answers review</h3>
+          <ol className="mt-1">
+            {questions.map((q, i) => {
+              const correct = selected[i] === q.correctIndex;
+              return (
+                <li key={q.id} className="border-t border-slate-200 py-3.5 last:border-b dark:border-slate-800">
+                  <div className="flex items-baseline gap-4">
+                    <R1Index n={i + 1} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{q.text}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Your answer: <span className="font-medium text-slate-700 dark:text-slate-300">{q.options[selected[i] ?? 0]}</span>
+                        {!correct && (
+                          <span className="ml-2">• Correct: {q.options[q.correctIndex]}</span>
+                        )}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-semibold text-slate-400">
+                      {correct ? 'Correct' : 'Review'}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
 
-          <div className="flex items-center justify-center gap-3 pt-4">
-            <Link href="/lessons"><Button variant="outline">Browse Lessons</Button></Link>
-            <Link href="/dashboard"><Button className="gap-1.5">Dashboard <ArrowRight className="h-4 w-4" /></Button></Link>
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+            <Link href="/lessons"><Button variant="outline" size="sm" className="text-xs">Browse lessons</Button></Link>
+            <Link href="/dashboard"><Button size="sm" className="gap-1.5 text-xs">Dashboard <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
           </div>
-        </Card>
+        </R1Section>
       </div>
     );
   }
@@ -154,70 +157,65 @@ export default function QuizPage() {
   const q = questions[currentQ];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Quiz Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <Link href="/lessons" aria-label="Back to lessons"><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0"><ChevronLeft className="h-5 w-5" /></Button></Link>
-          <div className="min-w-0">
-            <Badge variant="default" className="text-[10px]">Mathematics</Badge>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 mt-1 truncate">Calculus: Derivatives Quiz</h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <Badge variant="secondary" className="gap-1.5 text-xs"><Clock className="h-3 w-3" /> 12:34</Badge>
-          <Badge variant="outline" className="text-xs whitespace-nowrap">Question {currentQ + 1} / {questions.length}</Badge>
-        </div>
-      </div>
-
-      <Progress value={((currentQ + 1) / questions.length) * 100} className="h-2" />
-
-      {/* Question Card */}
-      <Card className="p-5 sm:p-8 space-y-8">
-        <div>
-          <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">Question {currentQ + 1}</p>
-          <h2 className="text-xl font-bold text-slate-900 leading-relaxed">{q.text}</h2>
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Quiz"
+        title="Calculus: Derivatives Quiz"
+        lede="Mathematics · Timed quiz · Answer each question, then submit for grading."
+        meta={`Mathematics · Question ${currentQ + 1} of ${questions.length}`}
+        action={
+          <Link href="/lessons" aria-label="Back to lessons"><Button variant="outline" size="sm" className="text-xs font-medium">Back to lessons</Button></Link>
+        }
+      />
+      <R1Section label={`Question ${currentQ + 1}`} hint={`${currentQ + 1} of ${questions.length}`}>
+        <R1Meter value={((currentQ + 1) / questions.length) * 100} label="Quiz progress" detail={`${currentQ + 1} / ${questions.length}`} />
+        <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <h2 className="r1-display text-[22px] leading-snug text-slate-900 dark:text-slate-100">{q.text}</h2>
         </div>
 
-        <div className="space-y-3">
+        <ol className="mt-1">
           {q.options.map((opt, i) => (
-            <button
-              key={i}
-              onClick={() => handleSelect(i)}
-              className={cn(
-                'w-full text-left p-4 rounded-xl border-2 text-sm font-medium transition-all',
-                selected[currentQ] === i
-                  ? 'border-primary bg-blue-50 dark:bg-blue-500/15 text-primary'
-                  : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:text-slate-300'
-              )}
-            >
-              <span className={cn(
-                'inline-flex h-6 w-6 rounded-full text-xs font-bold items-center justify-center mr-3',
-                selected[currentQ] === i ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-              )}>
-                {String.fromCharCode(65 + i)}
-              </span>
-              {opt}
-            </button>
+            <li key={i} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+              <button
+                onClick={() => handleSelect(i)}
+                aria-pressed={selected[currentQ] === i}
+                className={cn(
+                  'group flex w-full items-center gap-4 px-1 py-3.5 text-left text-[14px] font-medium transition-colors',
+                  selected[currentQ] === i
+                    ? 'text-slate-900 dark:text-slate-100'
+                    : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+                )}
+              >
+                <R1Index n={i + 1} />
+                <span className="min-w-0 flex-1 group-hover:underline group-hover:underline-offset-4">
+                  {opt}
+                </span>
+                <span className={cn(
+                  'h-2 w-2 shrink-0 rounded-full',
+                  selected[currentQ] === i ? 'bg-slate-900 dark:bg-white' : 'bg-slate-200 dark:bg-slate-700'
+                )} aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
-      </Card>
+        </ol>
 
       {/* Navigation Buttons */}
-      <div className="flex items-center justify-between">
-        <Button variant="outline" disabled={currentQ === 0} onClick={() => setCurrentQ(currentQ - 1)}>
+      <div className="flex items-center justify-between border-t border-slate-200 pt-5 dark:border-slate-800">
+        <Button variant="outline" size="sm" className="text-xs font-semibold" disabled={currentQ === 0} onClick={() => setCurrentQ(currentQ - 1)}>
           Previous
         </Button>
+        <span className="text-[11px] tabular-nums text-slate-400">Question {currentQ + 1} of {questions.length}</span>
         {currentQ < questions.length - 1 ? (
-          <Button onClick={() => setCurrentQ(currentQ + 1)} disabled={selected[currentQ] === null}>
-            Next Question <ArrowRight className="h-4 w-4 ml-1.5" />
+          <Button size="sm" className="text-xs font-semibold" onClick={() => setCurrentQ(currentQ + 1)} disabled={selected[currentQ] === null}>
+            Next <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
           </Button>
         ) : (
-          <Button onClick={handleSubmit} disabled={selected.some((s) => s === null)} className="bg-emerald-600 hover:bg-emerald-700">
-            Submit Quiz <CheckCircle2 className="h-4 w-4 ml-1.5" />
+          <Button size="sm" className="text-xs font-semibold" onClick={handleSubmit} disabled={selected.some((s) => s === null)}>
+            Submit <CheckCircle2 className="ml-1.5 h-3.5 w-3.5" />
           </Button>
         )}
       </div>
+      </R1Section>
     </div>
   );
 }

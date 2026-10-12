@@ -5,13 +5,12 @@ import { probeGeminiKey } from '@/lib/ai/gemini';
 export interface ProbeResult {
   ok: boolean;
   status: number;
+  reason?: 'invalid_key' | 'rate_limited' | 'not_found' | 'transient' | 'unknown';
 }
 
 export async function probeGeminiKeyWithFallback(apiKey: string): Promise<ProbeResult> {
   const first = await probeGeminiKey(apiKey);
-  if (first.ok) return first;
-  if (first.status === 401 || first.status === 403) return first;
-  // No second model fallback needed for key check; one attempt is enough.
+  // Key-only list-models probe is definitive — no model fallback needed.
   return first;
 }
 

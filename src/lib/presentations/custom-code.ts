@@ -231,6 +231,35 @@ export function escapeAttr(value: string): string {
 }
 
 /**
+ * A doctype belongs to a DOCUMENT, not to a slide fragment: the renderers
+ * inject slide source into a `<div>`, where `<!DOCTYPE …>` is ignored. Keeping
+ * it would store markup nothing renders — and for a pasted document whose body
+ * never made it through the allowlist it would be the ONLY stored content.
+ * Dropped on the way in with the same rule the HTML tokenizer uses: a doctype
+ * declaration ends at the first `>`.
+ */
+export function stripDocTypes(value: string): string {
+  return String(value ?? '').replace(/<!doctype\b[^>]*>[ \t\r\n]*/gi, '');
+}
+
+/** Shown when the allowlist refused every element the author wrote. */
+export const ERASED_SCENE_ERROR =
+  'None of your HTML survived sanitization, so nothing was written — the slide is untouched. ' +
+  'Only allowlisted markup can be stored (div, section, h1–p, img, svg…). ' +
+  'Clear the HTML field entirely if you mean to remove its content.';
+
+/**
+ * True when the author wrote markup but sanitizing removed ALL of it. The
+ * write path refuses this instead of storing an empty scene: dropping a
+ * slide's source must be something the author asks for (a cleared field),
+ * never the side effect of a paste the allowlist could not accept.
+ */
+export function erasedScene(rawHtml: unknown, cleanHtml: string): boolean {
+  const raw = typeof rawHtml === 'string' ? rawHtml : '';
+  return raw.trim().length > 0 && String(cleanHtml ?? '').trim().length === 0;
+}
+
+/**
  * Rebuild authored markup from the allowlist. Disallowed elements are dropped
  * with their content; unknown/disallowed attributes are dropped. The result is
  * stable: sanitizing it again is a no-op, which is what lets the validator
@@ -238,7 +267,7 @@ export function escapeAttr(value: string): string {
  */
 export function sanitizeCustomHtml(input: string): { html: string; notes: string[] } {
   const notes: string[] = [];
-  const src = String(input ?? '');
+  const src = stripDocTypes(String(input ?? ''));
   const out: string[] = [];
   const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>])*)>/g;
   let skipTag: string | null = null;
@@ -265,7 +294,10 @@ export function sanitizeCustomHtml(input: string): { html: string; notes: string
     }
     if (DROP_WITH_CONTENT.has(tag)) {
       notes.push(`dropped <${tag}> element`);
-      if (!closing) {
+      // VOID elements (meta, link, …) are never closed, so entering skip mode
+      // for one would swallow the rest of the document: the closing tag that
+      // would end the skip never arrives.
+      if (!closing && !VOID_TAGS.has(tag)) {
         skipTag = tag;
         skipDepth = 1;
       }
@@ -452,6 +484,56 @@ const BANNED_CALL_RE = new RegExp(
 export interface JsCheck {
   ok: boolean;
   errors: string[];
+}
+
+/** One located occurrence of a banned global or property. */
+export interface JsPolicyHit {
+  /** The banned token, as the author wrote it (e.g. `fetch`, `.parent`). */
+  token: string;
+  /** Character offset into the source. */
+  index: number;
+}
+
+/**
+ * The same policy `checkCustomJs` enforces, but with the position of every hit.
+ * Diagnostics need to point a caret at the offending call, which the flat
+ * `errors: string[]` contract cannot express — so the two share these regexes
+ * rather than restating the ban list in a second place.
+ */
+export function locateJsPolicyHits(input: string): JsPolicyHit[] {
+  const src = String(input ?? '');
+  const hits: JsPolicyHit[] = [];
+  let m: RegExpExecArray | null;
+  BANNED_CALL_RE.lastIndex = 0;
+  while ((m = BANNED_CALL_RE.exec(src)) !== null) hits.push({ token: m[1], index: m.index });
+  BANNED_PROPS_RE.lastIndex = 0;
+  while ((m = BANNED_PROPS_RE.exec(src)) !== null) hits.push({ token: m[0].trim(), index: m.index });
+  return hits;
+}
+
+/** Character offset of the first `</script` (case-insensitive), or -1. */
+export function locateClosingScriptTag(input: string): number {
+  const m = /<\/script/i.exec(String(input ?? ''));
+  return m ? m.index : -1;
+}
+
+/**
+ * Compile-only syntax check that reports the message. V8 does not put a line or
+ * column on a `new Function` SyntaxError, so callers get no position and must
+ * not pretend otherwise. Never executes the body.
+ */
+export function jsSyntaxErrorMessage(input: string): string | null {
+  const src = String(input ?? '');
+  if (src.trim().length === 0) return null;
+  try {
+    // Compiling never runs the body; a SyntaxError here is a real defect the
+    // agent can fix, so it is worth surfacing.
+    // eslint-disable-next-line no-new-func
+    new Function(src);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message.slice(0, 160) : 'invalid';
+  }
 }
 
 /**

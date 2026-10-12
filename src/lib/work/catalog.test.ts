@@ -98,3 +98,16 @@ describe('resolveAllowedModel', () => {
     });
   });
 });
+
+// I: the approved catalog is EXACTLY these four — no more, no less, exact labels.
+describe('approved four-model catalog', () => {
+  it('contains exactly Muse Spark 1.2 / 1.3, Big Pickle, Nemotron 3 Ultra', () => {
+    expect(WORK_MODEL_CATALOG.map((m) => m.label)).toEqual([
+      'Muse Spark 1.2',
+      'Muse Spark 1.3',
+      'Big Pickle',
+      'Nemotron 3 Ultra',
+    ]);
+    for (const m of WORK_MODEL_CATALOG) expect(m.providerID).toBe('opencode');
+  });
+});

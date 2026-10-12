@@ -1,5 +1,5 @@
 // ─── Shared Exercise Model — Multiple Choice / Ordering / Matching ─────────
-// Reused by BOTH Welcome Experience and Infinity Tower (Curriculum).
+// Reused by the Welcome Experience.
 // Keep this small — no DB migration required (payloads live in JSONB).
 
 export type ExerciseType = 'multiple_choice' | 'passage' | 'ordering' | 'matching';

@@ -151,6 +151,36 @@ const supabaseProvider: StorageProvider = {
   },
 };
 
+/**
+ * D3: strict project-wide object cleanup for project deletion.
+ * Call ONLY after resolveProject owner check passed (route does this).
+ * - Source keys come from work_files rows (DB truth) — caller passes them.
+ * - Prefix-guarded: only `projects/<id>/` keys touched, never cross-project.
+ * - Missing objects tolerated: Supabase remove() is idempotent; empty → no-op.
+ * - Strict errors: remove() failure THROWS (StorageUnavailableError), so the
+ *   caller must abort the DB delete and report honestly — never claim success
+ *   when objects remain. Idempotent: retry after partial failure removes rest.
+ */
+export async function deleteProjectObjects(
+  project: WorkProject,
+  storageKeys: Array<string | null | undefined>
+): Promise<{ attempted: number }> {
+  const expectedPrefix = `projects/${project.id}/`;
+  const keys = Array.from(
+    new Set((storageKeys ?? []).filter((k): k is string => typeof k === 'string' && k.startsWith(expectedPrefix)))
+  );
+  if (keys.length === 0) return { attempted: 0 };
+  let objects;
+  try {
+    objects = serviceStorage();
+  } catch {
+    throw new StorageUnavailableError('Project storage cleanup failed.');
+  }
+  const { error } = await objects.remove(keys);
+  if (error) throw new StorageUnavailableError('Project storage cleanup failed.');
+  return { attempted: keys.length };
+}
+
 /** Sum of stored bytes for quota accounting (metadata only — cheap). */
 export async function projectUsageBytes(
   supabase: ReturnType<typeof createServerSupabaseClient>,

@@ -3,6 +3,7 @@ import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/s
 import { apiError } from '@/lib/api-error';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/r1/welcome/status — welcome profile snapshot for the dashboard.
@@ -29,8 +30,11 @@ export async function GET() {
       .maybeSingle();
 
     if (error) {
-      // Graceful degradation if columns missing (pre-migration)
-      return NextResponse.json({ welcome: null, error: error.message }, { status: 200 });
+      // Graceful degradation if columns missing (pre-migration). PH25: the
+      // raw PostgREST message stays server-side — the client only learns
+      // that no welcome snapshot is available.
+      console.error('[r1:welcome:status] profiles read failed:', error);
+      return NextResponse.json({ welcome: null }, { status: 200 });
     }
 
     if (!data) return NextResponse.json({ welcome: null });

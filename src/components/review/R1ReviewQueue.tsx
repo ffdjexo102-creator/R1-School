@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardCheck, Loader2, RotateCw, XCircle, MinusCircle, Clock } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { CheckCircle2, Loader2, XCircle, MinusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { R1Empty, R1Loading, R1Error } from '@/components/r1/R1';
+import { R1Textarea } from '@/components/r1/R1Forms';
 
 export interface R1ReviewItem {
   id: string;
@@ -41,20 +40,13 @@ const STATUS_LABEL: Record<string, string> = {
   reviewed_partial: 'Partial',
 };
 
-const STATUS_VARIANT: Record<string, 'warning' | 'success' | 'destructive' | 'secondary'> = {
-  pending: 'warning',
-  reviewed_correct: 'success',
-  reviewed_incorrect: 'destructive',
-  reviewed_partial: 'secondary',
-};
-
 /**
  * R1 diagnostic review queue (spec Parts 7, 24). Teachers and admins inspect
  * submitted IMPOSSIBLE (free-text) answers and issue a verdict: correct,
  * incorrect or partial. The verdict, note, reviewer and timestamp are
  * persisted server-side; auto-graded items never appear here.
  */
-export default function R1ReviewQueue({ compact = false }: { compact?: boolean }) {
+export default function R1ReviewQueue() {
   const [items, setItems] = useState<R1ReviewItem[]>([]);
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [loading, setLoading] = useState(true);
@@ -111,138 +103,114 @@ export default function R1ReviewQueue({ compact = false }: { compact?: boolean }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <ClipboardCheck className="h-4 w-4 text-primary" />
-        <h2 className="font-bold text-sm text-slate-900 dark:text-slate-100">R1 Diagnostic Review</h2>
-        <span className="text-xs text-slate-400 ml-auto">
+      <div className="flex items-baseline gap-2">
+        <h2 className="r1-section-label text-slate-500 dark:text-slate-400">R1 Diagnostic Review</h2>
+        <span className="ml-auto text-[11px] tabular-nums text-slate-400">
           {loading ? 'Loading…' : `${items.length} item${items.length === 1 ? '' : 's'}`}
         </span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {(['pending', 'reviewed_correct', 'reviewed_incorrect', 'reviewed_partial'] as StatusFilter[]).map((s) => (
-          <button
+          <Button
             key={s}
-            type="button"
+            size="sm"
+            variant={status === s ? 'default' : 'outline'}
             onClick={() => setStatus(s)}
-            className={cn(
-              'text-[11px] font-semibold rounded-full px-3 py-1.5 border transition-all',
-              status === s
-                ? 'bg-primary text-white border-primary'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
-            )}
+            className="text-[11px]"
           >
             {STATUS_LABEL[s]}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-          <button onClick={() => { setLoading(true); load(status); }} className="ml-auto inline-flex items-center gap-1 font-semibold hover:underline">
-            <RotateCw className="h-3 w-3" /> Retry
-          </button>
-        </div>
-      )}
+      {error && <R1Error message={error} onRetry={() => { setLoading(true); load(status); }} />}
 
+      {/* The queue always flows with the page scroll — never a fixed-height
+          inner scroll box. The page (app layout main) is the single
+          vertical scroll owner. */}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading review queue…
-        </div>
+        <R1Loading label="Loading review queue" rows={2} />
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 py-10 text-center">
-          <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto mb-2" />
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-            {status === 'pending' ? 'No answers waiting for review' : `No ${STATUS_LABEL[status].toLowerCase()} items`}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            IMPOSSIBLE-tier answers appear here the moment a learner submits them.
-          </p>
-        </div>
+        <R1Empty
+          title={status === 'pending' ? 'No answers waiting for review.' : `No ${STATUS_LABEL[status].toLowerCase()} items.`}
+          body="IMPOSSIBLE-tier answers appear here the moment a learner submits them."
+        />
       ) : (
-        <div className={cn('space-y-3', compact && 'max-h-[480px] overflow-y-auto pr-1')}>
-          {items.map((item) => (
-            <Card key={item.id} className="p-4 dark:bg-slate-900 dark:border-slate-800">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge variant="ai" className="text-[9px] capitalize">{item.question.domain_slug}</Badge>
-                  <Badge variant="secondary" className="text-[9px]">{item.question.skill_code}</Badge>
-                  <Badge variant="secondary" className="text-[9px]">Difficulty {item.question.difficulty}/5</Badge>
-                  <Badge variant={STATUS_VARIANT[item.response.review_status] ?? 'secondary'} className="text-[9px]">
-                    {STATUS_LABEL[item.response.review_status] ?? item.response.review_status}
-                  </Badge>
-                </div>
-                <span className="flex items-center gap-1 text-[10px] text-slate-400 shrink-0">
-                  <Clock className="h-3 w-3" />
-                  {Math.round(item.response.response_time_ms / 1000)}s • conf {item.response.confidence}/5
-                  {item.response.timed_out && <span className="text-amber-600 font-semibold">timed out</span>}
-                </span>
-              </div>
-
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 leading-snug">
+        <ol className="mt-1">
+          {items.map((item, i) => (
+            <li key={item.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">
+                {item.question.domain_slug} · {item.question.skill_code} · Difficulty {item.question.difficulty}/5 · {STATUS_LABEL[item.response.review_status] ?? item.response.review_status}
+              </p>
+              <p className="mt-1.5 text-[14px] font-semibold leading-snug text-slate-900 dark:text-slate-100">
                 {item.question.prompt}
               </p>
+              <p className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                {Math.round(item.response.response_time_ms / 1000)}s · confidence {item.response.confidence}/5
+                {item.response.timed_out && ' · timed out'}
+              </p>
 
-              <div className="mt-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="mt-2.5 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                   Learner&apos;s answer
                 </p>
-                <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">
                   {item.response.answer || '(no answer submitted)'}
                 </p>
               </div>
 
               {item.response.review_note && (
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 italic">
+                <p className="mt-2 text-xs italic leading-relaxed text-slate-500 dark:text-slate-400">
                   Note: {item.response.review_note}
                 </p>
               )}
 
               {item.response.review_status === 'pending' && (
                 <div className="mt-3 space-y-2">
-                  <textarea
+                  <R1Textarea
                     value={notes[item.id] ?? ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
                     rows={2}
                     maxLength={2000}
                     placeholder="Optional review note (feedback to the learner)…"
-                    className="w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs resize-y focus:outline-none focus:border-primary/60"
+                    aria-label={`Review note for answer ${i + 1}`}
+                    className="text-xs"
                   />
                   <div className="flex items-center gap-2 flex-wrap">
                     <Button
                       size="sm"
-                      className="text-xs"
+                      className="gap-1 text-xs"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'correct')}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Correct
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Correct
                     </Button>
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="text-xs"
+                      className="gap-1 text-xs"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'incorrect')}
                     >
-                      <XCircle className="h-3.5 w-3.5 mr-1" /> Incorrect
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Incorrect
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
-                      className="text-xs"
+                      variant="outline"
+                      className="gap-1 text-xs"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'partial')}
                     >
-                      <MinusCircle className="h-3.5 w-3.5 mr-1" /> Partial
+                      <MinusCircle className="h-3.5 w-3.5" aria-hidden="true" /> Partial
                     </Button>
-                    {busyId === item.id && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
+                    {busyId === item.id && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" />}
                   </div>
                 </div>
               )}
-            </Card>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </div>
   );

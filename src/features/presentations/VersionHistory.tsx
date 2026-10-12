@@ -139,7 +139,7 @@ export function VersionHistory() {
       </ul>
       {restored && (
         <p className="rounded bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" role="status">
-          {restored} {canUndo && <button onClick={undo} className="ml-2 underline">Undo</button>}
+          {restored} {canUndo && <button onClick={undo} className="ms-2 underline">Undo</button>}
         </p>
       )}
       {error && (

@@ -10,7 +10,7 @@ import type { R1Question } from '../types';
  *   - one question per tier 1..4 (EASY, STABLE, MEDIUM, HARD);
  *   - a fifth "stretch" question — the next-best item, preferring HARD,
  *     then MEDIUM, STABLE, EASY (deterministic, never difficulty 5);
- *   - the IMPOSSIBLE (difficulty 5) tier is reserved for cycle and tower
+ *   - the IMPOSSIBLE (difficulty 5) tier is reserved for cycle
  *     assessments and NEVER appears randomly in the Welcome Experience —
  *     a fresh student must not meet a research-level capstone in their
  *     first diagnostic, no matter what the item bank contains;

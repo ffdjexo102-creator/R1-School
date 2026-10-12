@@ -40,6 +40,7 @@ export function isConnectAiPath(pathname: string): boolean {
 export const WELCOME_GATED_PREFIXES = [
   '/dashboard',
   '/lessons',
+  '/courses',
   '/quizzes',
   '/chat',
   '/ai-tutor',
@@ -51,7 +52,6 @@ export const WELCOME_GATED_PREFIXES = [
   '/teacher',
   '/admin',
   '/assessments',
-  '/tower',
 ] as const;
 
 /** Is this path part of the normal application (i.e. subject to the gate)? */

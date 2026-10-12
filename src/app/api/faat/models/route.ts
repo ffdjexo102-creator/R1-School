@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/rbac';
 import { hasMyFaatKey } from '@/lib/faat/key-store';
+import { canAccessWorkBeta, WORK_BETA_FORBIDDEN } from '@/lib/beta/beta-access';
 
 export const runtime = 'nodejs';
 
@@ -12,6 +13,11 @@ export const runtime = 'nodejs';
 export async function GET() {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+
+  // Work Mode private Beta — admin-only (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
 
   const connected = await hasMyFaatKey();
   if (!connected) {

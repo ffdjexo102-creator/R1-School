@@ -26,7 +26,13 @@ const STEP_BY_ID = new Map(ONBOARDING_STEPS.map((s) => [s.id, s]));
 
 export default function ConnectAiPage() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  // NOTE: `user` may be a localStorage stub (multi-account switching keeps a
+  // local profile even with no Supabase session). Server identity for
+  // POST /api/ai/connect is the Supabase session cookie only — gating and
+  // submitting on `user` alone sends key material with no session and the
+  // server correctly answers 401 "Authentication required", which the UI then
+  // misreported as a key error. Gate on the REAL session (`supabaseUser`).
+  const { user, supabaseUser, isLoading } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [checking, setChecking] = useState(true);
@@ -37,17 +43,18 @@ export default function ConnectAiPage() {
   const [onboarded, setOnboarded] = useState(false);
   const authChecked = useRef(false);
 
-  // Authentication: server-side identity only. No session → login.
+  // Authentication: server-side identity only (real Supabase session).
+  // No session → login. Never gate on the local `user` stub alone.
   useEffect(() => {
-    if (!isLoading && !user && !authChecked.current) {
+    if (!isLoading && !supabaseUser && !authChecked.current) {
       authChecked.current = true;
       router.replace('/auth/login?next=/connect-ai');
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, supabaseUser, router]);
 
   // Already connected → skip the whole onboarding (first-entry behavior).
   useEffect(() => {
-    if (!user || !checking) return;
+    if (!supabaseUser || !checking) return;
     let cancelled = false;
     (async () => {
       try {
@@ -56,6 +63,13 @@ export default function ConnectAiPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ check: true }),
         });
+        if (res.status === 401) {
+          // No server session (stale local stub / expired token) — the key
+          // was never tested. Send the user to sign in instead of showing
+          // the form as if the key had failed.
+          if (!cancelled) router.replace('/auth/login?next=/connect-ai');
+          return;
+        }
         const data = await res.json().catch(() => ({}));
         if (!cancelled) {
           if (res.ok && data.connected) {
@@ -71,10 +85,14 @@ export default function ConnectAiPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, checking, router]);
+  }, [supabaseUser, checking, router]);
 
   const handleTest = useCallback(async () => {
-    if (!user) return;
+    // Require the real session — never submit a key with a local stub alone.
+    if (!supabaseUser) {
+      router.replace('/auth/login?next=/connect-ai');
+      return;
+    }
     setTesting(true);
     setError('');
     try {
@@ -83,6 +101,12 @@ export default function ConnectAiPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey: apiKey.trim() }),
       });
+      if (res.status === 401) {
+        // R1 session failure, NOT a key failure — never blame the key.
+        setError('Your session has expired. Please sign in again, then retry.');
+        router.replace('/auth/login?next=/connect-ai');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.connected) {
         setOnboarded(data.onboarded === true);
@@ -96,7 +120,7 @@ export default function ConnectAiPage() {
     } finally {
       setTesting(false);
     }
-  }, [user, apiKey]);
+  }, [supabaseUser, apiKey, router]);
 
   const current = STEP_BY_ID.get(step)!;
 

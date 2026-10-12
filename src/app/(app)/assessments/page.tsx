@@ -3,23 +3,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   ArrowRight,
-  CalendarCheck,
-  CheckCircle2,
-  Flag,
-  LineChart,
   Loader2,
-  Sparkles,
-  Target,
-  TrendingUp,
-  XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
+import { R1Masthead, R1Section, R1Meter, R1Index, R1Loading, R1Error } from '@/components/r1/R1';
+import { R1Textarea } from '@/components/r1/R1Forms';
 import type { R1ClientQuestion } from '@/lib/r1/assessment/integrity';
 
 interface CycleStatus {
@@ -208,236 +197,189 @@ export default function AssessmentsPage() {
   const canStart = (c: CycleStatus) => c.status !== 'completed' || c.cycle_key !== c.current_key;
 
   return (
-    <div className="max-w-4xl mx-auto py-8 space-y-6">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={() => router.push('/dashboard')}
-          aria-label="Back to dashboard"
-          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-300 dark:hover:bg-slate-800 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
-            <LineChart className="h-6 w-6 text-primary shrink-0" /> R1 Assessments
-            {domainName && (
-              <Badge variant="secondary" className="text-[10px] uppercase tracking-wider">
-                {domainName}
-              </Badge>
-            )}
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Deterministic cycles drawn from the item bank — results feed your mastery,
-            progression and XP. Each cycle is limited to one attempt per period.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Assessment cycles"
+        title="Assessments"
+        lede="Deterministic cycles drawn from the item bank — results feed your mastery, progression and XP. Each cycle is limited to one attempt per period."
+        meta={domainName ? domainName : undefined}
+        action={
+          <Button variant="outline" size="sm" className="text-xs font-medium" onClick={() => router.push('/dashboard')}>
+            Back to overview
+          </Button>
+        }
+      />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-3 text-sm text-rose-600 dark:text-rose-400">
-          {error}
-        </div>
-      )}
+      {error && <R1Error message={error} onRetry={load} />}
 
-      {loading && (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading assessment cycles…
-        </div>
-      )}
+      {loading && <R1Loading label="Loading assessment cycles" rows={3} />}
 
-      {/* ── Cycle cards ────────────────────────────────────────────────────── */}
+      {/* ── Cycles — R1 ledger ─────────────────────────────────────────────── */}
       {!loading && quizState === 'idle' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {cycles.map((c) => {
-            const info = CYCLE_INFO[c.cycle_type];
-            const current = c.cycle_key === c.current_key;
-            const done = c.status === 'completed' && current;
-            return (
-              <Card key={c.cycle_type} className="dark:bg-slate-900 dark:border-slate-800">
-                <CardHeader>
-                  <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    {c.cycle_type === 'weekly' ? (
-                      <CalendarCheck className="h-4 w-4 text-primary" />
-                    ) : c.cycle_type === 'monthly' ? (
-                      <Target className="h-4 w-4 text-indigo-500" />
-                    ) : (
-                      <Flag className="h-4 w-4 text-amber-500" />
-                    )}
-                    {info.label}
-                    <span className="text-[10px] font-medium text-slate-400 normal-case">
-                      {info.cadence}
-                    </span>
-                  </CardTitle>
-                  <CardDescription className="dark:text-slate-400">{info.blurb}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {c.status === 'completed' ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Badge variant={c.passed ? 'success' : 'destructive'} className="text-xs">
-                        {c.passed ? 'Passed' : 'Failed'} · {c.score}%
-                      </Badge>
-                      {!current && <span className="text-xs text-slate-400">({c.cycle_key})</span>}
+        <R1Section label="Cycles" hint={`${cycles.length} assessment windows`}>
+          <ol className="mt-1">
+            {cycles.map((c, i) => {
+              const info = CYCLE_INFO[c.cycle_type];
+              const current = c.cycle_key === c.current_key;
+              const done = c.status === 'completed' && current;
+              return (
+                <li key={c.cycle_type} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                  <div className="flex items-start gap-4">
+                    <R1Index n={i + 1} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                        {info.label}{' '}
+                        <span className="ml-1 text-[11px] font-medium normal-case tracking-normal text-slate-400">
+                          {info.cadence}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{info.blurb}</p>
+                      <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+                        {c.status === 'completed' ? (
+                          <>{c.passed ? 'Passed' : 'Failed'} · {c.score}%{!current && ` · ${c.cycle_key}`}</>
+                        ) : c.status === 'open' ? (
+                          <>In progress — resume to continue.</>
+                        ) : (
+                          <>Not taken this {c.cycle_type} period.</>
+                        )}
+                      </p>
                     </div>
-                  ) : c.status === 'open' ? (
-                    <p className="text-xs text-amber-600 dark:text-amber-400">In progress — resume to continue.</p>
-                  ) : (
-                    <p className="text-xs text-slate-400">Not taken this {c.cycle_type} period.</p>
-                  )}
-                  <Button
-                    className="w-full text-xs font-semibold"
-                    variant={done ? 'outline' : 'default'}
-                    disabled={done}
-                    onClick={() => start(c.cycle_type)}
-                  >
-                    {done ? 'Completed' : c.status === 'open' ? 'Resume' : 'Start'} <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-                  </Button>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                    <Button
+                      size="sm"
+                      className="shrink-0 gap-1.5 text-xs"
+                      variant={done ? 'outline' : 'default'}
+                      disabled={done}
+                      onClick={() => start(c.cycle_type)}
+                    >
+                      {done ? 'Completed' : c.status === 'open' ? 'Resume' : 'Start'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </R1Section>
       )}
 
       {/* ── Quiz ───────────────────────────────────────────────────────────── */}
       {quizState !== 'idle' && quizState !== 'done' && q && (
-        <Card className="max-w-2xl mx-auto dark:bg-slate-900 dark:border-slate-800">
-          <CardContent className="p-6 space-y-5">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-semibold uppercase tracking-wider">
-                {CYCLE_INFO[cycleType].label} assessment — {cycleKey}
-              </span>
-              <span>
-                {index + 1} / {questions.length}
-              </span>
-            </div>
-            <Progress
+        <R1Section label={`${CYCLE_INFO[cycleType].label} assessment`} hint={`${index + 1} / ${questions.length} · ${cycleKey}`}>
+          <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+            <div className="space-y-5">
+            <R1Meter
               value={((index + (quizState === 'submitting' ? 1 : 0)) / questions.length) * 100}
-              className="h-1.5"
+              label={`${CYCLE_INFO[cycleType].label} assessment`}
+              detail={`${index + 1} / ${questions.length}`}
             />
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">
+            <h2 className="r1-display text-[22px] leading-snug text-slate-900 dark:text-white">
               {q.prompt}
             </h2>
 
             {q.question_type === 'multiple_choice' && (
-              <div className="space-y-2">
+              <ol className="mt-1">
                 {q.options.map((opt, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={quizState === 'submitting'}
-                    onClick={() => answerCurrent(i)}
-                    className={cn(
-                      'w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-colors',
-                      'border-slate-200 dark:border-slate-700 hover:border-primary/60',
-                      'text-slate-700 dark:text-slate-200'
-                    )}
-                  >
-                    {opt}
-                  </button>
+                  <li key={i} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                    <button
+                      type="button"
+                      disabled={quizState === 'submitting'}
+                      onClick={() => answerCurrent(i)}
+                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-left disabled:opacity-50"
+                    >
+                      <R1Index n={i + 1} />
+                      <span className="min-w-0 flex-1 text-[14px] font-medium text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
+                        {opt}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
 
             {q.question_type === 'true_false' && (
-              <div className="grid grid-cols-2 gap-3">
-                {[true, false].map((v) => (
-                  <button
-                    key={String(v)}
-                    type="button"
-                    disabled={quizState === 'submitting'}
-                    onClick={() => answerCurrent(v)}
-                    className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:border-primary/60"
-                  >
-                    {v ? 'True' : 'False'}
-                  </button>
+              <ol className="mt-1">
+                {[true, false].map((v, i) => (
+                  <li key={String(v)} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                    <button
+                      type="button"
+                      disabled={quizState === 'submitting'}
+                      onClick={() => answerCurrent(v)}
+                      className="group flex w-full items-center gap-4 px-1 py-3.5 text-left disabled:opacity-50"
+                    >
+                      <R1Index n={i + 1} />
+                      <span className="min-w-0 flex-1 text-[14px] font-semibold text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
+                        {v ? 'True' : 'False'}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
 
             {q.grading_mode === 'human_review' && (
-              <div className="space-y-2">
-                <textarea
+              <div className="space-y-3">
+                <R1Textarea
                   value={freeText}
                   onChange={(e) => setFreeText(e.target.value.slice(0, 4000))}
                   rows={5}
                   placeholder="Write your answer — a teacher will review it. It never counts against you until it has a verdict."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent p-3 text-sm outline-none focus:border-primary/60"
+                  aria-label="Written answer"
                 />
                 <Button
-                  className="w-full text-xs font-semibold"
+                  className="w-full gap-1.5 text-xs font-semibold"
                   disabled={freeText.trim().length === 0 || quizState === 'submitting'}
                   onClick={() => answerCurrent(freeText.trim())}
                 >
-                  {isLast ? 'Finish' : 'Next'} <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                  {isLast ? 'Finish' : 'Next'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </div>
             )}
 
             {quizState === 'submitting' && (
               <p className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" /> Grading server-side…
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Grading server-side…
               </p>
             )}
-          </CardContent>
-        </Card>
+            </div>
+          </div>
+        </R1Section>
       )}
 
       {/* ── Result ─────────────────────────────────────────────────────────── */}
       {quizState === 'done' && result && (
-        <div className="max-w-2xl mx-auto space-y-5">
-          <Card className="p-5 sm:p-8 text-center dark:bg-slate-900 dark:border-slate-800">
-            <div
-              className={cn(
-                'h-16 w-16 rounded-full mx-auto flex items-center justify-center',
-                result.passed
-                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
-              )}
-            >
-              {result.passed ? <CheckCircle2 className="h-8 w-8" /> : <XCircle className="h-8 w-8" />}
-            </div>
-            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-4">
+        <R1Section label="Result" hint={`${result.correct} of ${result.total} correct`}>
+          <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
               {result.passed ? 'Assessment passed' : 'Keep practising'}
-            </h2>
-            <p className="text-4xl font-extrabold text-slate-900 dark:text-slate-100 mt-2">
+            </p>
+            <p className="r1-display mt-1.5 text-[30px] leading-tight tabular-nums text-slate-900 dark:text-white">
               {result.score}%
             </p>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="mt-1 text-xs text-slate-500">
               {result.correct} of {result.total} auto-graded questions correct
+              {result.decision === 'level_up' && ` · Level ${result.from_level} → ${result.to_level}`}
+              {result.decision === 'stage_up' && ` · Stage advance — now Stage ${result.to_stage} · Level ${result.to_level}`}
+              {result.xp_awarded != null && ' · XP awarded (server-validated)'}
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-              {result.decision === 'level_up' && (
-                <Badge variant="success">
-                  <TrendingUp className="h-3 w-3 mr-1" /> Level {result.from_level} → {result.to_level}
-                </Badge>
-              )}
-              {result.decision === 'stage_up' && (
-                <Badge variant="success">
-                  <TrendingUp className="h-3 w-3 mr-1" /> Stage advance — now Stage {result.to_stage} · Level {result.to_level}
-                </Badge>
-              )}
-              {result.xp_awarded != null && (
-                <Badge variant="secondary">
-                  <Sparkles className="h-3 w-3 mr-1" /> +XP awarded (server-validated)
-                </Badge>
-              )}
+            <div className="mt-4 max-w-md">
+              <R1Meter value={result.score} label="Assessment score" detail={`${result.score}%`} />
             </div>
             {result.decision === 'none' && result.reasons.length > 0 && (
-              <div className="text-left mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <p className="r1-section-label text-slate-400 dark:text-slate-500">
                   Why no advancement yet
                 </p>
                 {result.reasons.map((r) => (
-                  <p key={r} className="text-xs text-slate-500 dark:text-slate-400">• {r}</p>
+                  <p key={r} className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">• {r}</p>
                 ))}
               </div>
             )}
-          </Card>
-          <Button className="w-full" onClick={() => setQuizState('idle')}>
-            Back to assessments
-          </Button>
-        </div>
+            <Button className="mt-5 w-full gap-1.5 text-xs font-semibold" onClick={() => setQuizState('idle')}>
+              Back to assessments
+            </Button>
+          </div>
+        </R1Section>
       )}
     </div>
   );

@@ -435,12 +435,12 @@ export function AgentPanel() {
   // ── composer ────────────────────────────────────────────────────────────
 
   const composer = (
-    <div className={started ? 'shrink-0 border-t border-neutral-200 px-3 py-2.5 dark:border-neutral-800' : 'px-5'}>
+    <div className={started ? 'shrink-0 border-t border-slate-200 px-3 py-2.5 dark:border-slate-800' : 'px-5'}>
       <div
         className={
           started
-            ? 'flex items-end gap-1 rounded-[8px] border border-neutral-200 bg-white p-1.5 focus-within:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:focus-within:border-neutral-600'
-            : 'flex items-end gap-1 rounded-[10px] border border-neutral-300 bg-white p-2 shadow-elevated focus-within:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:focus-within:border-neutral-500'
+            ? 'flex items-end gap-1 rounded-[8px] border border-slate-200 bg-white p-1.5 focus-within:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:focus-within:border-slate-600'
+            : 'flex items-end gap-1 rounded-[10px] border border-slate-300 bg-white p-2 shadow-elevated focus-within:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:focus-within:border-slate-500'
         }
       >
         <textarea
@@ -457,7 +457,7 @@ export function AgentPanel() {
           rows={started ? 1 : 2}
           placeholder={started ? 'Discuss, refine, or say “do it”' : 'Describe a change, or ask about this deck…'}
           aria-label="Agent instruction"
-          className="max-h-32 min-h-[26px] w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-neutral-800 outline-none placeholder:text-neutral-400 dark:text-neutral-100"
+          className="max-h-32 min-h-[26px] w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
         />
         <ToolButton
           label={busy ? 'Working' : 'Send'}
@@ -469,12 +469,12 @@ export function AgentPanel() {
         />
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
-        <span className="truncate text-[10px] text-neutral-400">Enter sends · Shift+Enter for a new line</span>
+        <span className="truncate text-[10px] text-slate-400">Enter sends · Shift+Enter for a new line</span>
         {proposal && !busy && (
           <button
             type="button"
             onClick={() => submit('do it')}
-            className="inline-flex items-center gap-1 rounded-[5px] bg-neutral-900 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900"
+            className="inline-flex items-center gap-1 rounded-[5px] bg-slate-900 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
           >
             <Check size={12} strokeWidth={2.4} aria-hidden="true" />
             Do it
@@ -485,13 +485,13 @@ export function AgentPanel() {
   );
 
   const contextBar = (
-    <div className="flex shrink-0 items-center gap-1.5 border-b border-neutral-200 px-3 py-1.5 text-[11px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-      <Crosshair size={12} strokeWidth={1.75} className="shrink-0 text-neutral-400" aria-hidden="true" />
+    <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <Crosshair size={12} strokeWidth={1.75} className="shrink-0 text-slate-400" aria-hidden="true" />
       <span className="truncate">
         {slideIndex > 0 ? `Slide ${slideIndex}` : 'No slide'}
-        {slide?.name ? <span className="text-neutral-400"> · {slide.name}</span> : null}
+        {slide?.name ? <span className="text-slate-400"> · {slide.name}</span> : null}
       </span>
-      <span className="text-neutral-300 dark:text-neutral-700" aria-hidden="true">·</span>
+      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
       <span className="truncate">
         {selectedKinds.length === 0
           ? 'whole slide'
@@ -499,7 +499,7 @@ export function AgentPanel() {
       </span>
       {/* Model picker: one control, always visible, so it is clear which model
           the agent will use before anything is sent. */}
-      <div className="ml-auto shrink-0">
+      <div className="ms-auto shrink-0">
         <Segmented
           size="xs"
           ariaLabel="Agent model"
@@ -524,12 +524,12 @@ export function AgentPanel() {
         {contextBar}
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 px-5 py-6">
           <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-900 dark:text-neutral-50">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-slate-50">
               What should we change?
             </h2>
-            <p className="mt-1 text-[12px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
               The agent reads this deck before it answers. Agree the plan, then say
-              <span className="mx-1 font-medium text-neutral-700 dark:text-neutral-200">do it</span>
+              <span className="mx-1 font-medium text-slate-700 dark:text-slate-200">do it</span>
               to apply it.
             </p>
           </div>
@@ -540,7 +540,7 @@ export function AgentPanel() {
                 key={s}
                 type="button"
                 onClick={() => submit(s)}
-                className="rounded-[6px] border border-neutral-200 px-2 py-1 text-left text-[11px] leading-tight text-neutral-600 transition-colors hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 dark:border-neutral-800 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
+                className="rounded-[6px] border border-slate-200 px-2 py-1 text-start text-[11px] leading-tight text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-100"
               >
                 {s}
               </button>
@@ -570,7 +570,7 @@ export function AgentPanel() {
                     className={
                       t.mode === 'execute'
                         ? 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[13px] leading-snug text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100'
-                        : 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] bg-neutral-100 px-2.5 py-1.5 text-[13px] leading-snug text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100'
+                        : 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] bg-slate-100 px-2.5 py-1.5 text-[13px] leading-snug text-slate-800 dark:bg-slate-800 dark:text-slate-100'
                     }
                   >
                     {t.text}
@@ -580,7 +580,7 @@ export function AgentPanel() {
 
               {t.kind === 'agent' && (
                 <div className="space-y-2">
-                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-300">
+                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">
                     {t.text}
                   </p>
                   {t.needsInput && (
@@ -591,19 +591,19 @@ export function AgentPanel() {
                   )}
                   {t.proposal && (
                     <div
-                      className="space-y-2 rounded-[8px] border border-neutral-200 bg-neutral-50 px-2.5 py-2 dark:border-neutral-800 dark:bg-neutral-900/60"
+                      className="space-y-2 rounded-[8px] border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900/60"
                       role="region"
                       aria-label="Proposed change awaiting approval"
                     >
-                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
                         <Sparkles size={12} strokeWidth={1.75} aria-hidden="true" />
                         Proposed plan{t.proposal.destructive ? ' · destructive' : ''}
                       </p>
                       {t.proposal.steps.length > 0 && (
-                        <ol className="space-y-1 text-[12px] leading-snug text-neutral-700 dark:text-neutral-300">
+                        <ol className="space-y-1 text-[12px] leading-snug text-slate-700 dark:text-slate-300">
                           {t.proposal.steps.map((s, i) => (
                             <li key={i} className="flex gap-1.5">
-                              <span className="mt-px shrink-0 font-mono text-[10px] text-neutral-400">{i + 1}</span>
+                              <span className="mt-px shrink-0 font-mono text-[10px] text-slate-400">{i + 1}</span>
                               <span>{s}</span>
                             </li>
                           ))}
@@ -620,7 +620,7 @@ export function AgentPanel() {
                             void execute(t.proposal!.intent, 'do it');
                           }}
                         />
-                        <span className="text-[10px] text-neutral-400">or type “do it”</span>
+                        <span className="text-[10px] text-slate-400">or type “do it”</span>
                       </div>
                     </div>
                   )}
@@ -722,15 +722,15 @@ function RunStrip({ phase, detail }: { phase: RunPhase; detail?: string }) {
   const index = PHASES.indexOf(phase);
   return (
     <div
-      className="rounded-[8px] border border-neutral-200 px-2.5 py-2 dark:border-neutral-800"
+      className="rounded-[8px] border border-slate-200 px-2.5 py-2 dark:border-slate-800"
       data-testid="agent-run"
       data-phase={phase}
       aria-live="polite"
     >
-      <p className="flex items-center gap-1.5 text-[12px] font-medium text-neutral-700 dark:text-neutral-300">
-        <Loader2 size={12} strokeWidth={2} className="shrink-0 animate-spin text-neutral-400" aria-hidden="true" />
+      <p className="flex items-center gap-1.5 text-[12px] font-medium text-slate-700 dark:text-slate-300">
+        <Loader2 size={12} strokeWidth={2} className="shrink-0 animate-spin text-slate-400" aria-hidden="true" />
         {PHASE_COPY[phase]}
-        {detail ? <span className="truncate font-normal text-neutral-400">· {detail}</span> : null}
+        {detail ? <span className="truncate font-normal text-slate-400">· {detail}</span> : null}
       </p>
       <ol className="mt-1.5 flex items-center gap-1" aria-hidden="true">
         {PHASES.map((p, i) => (
@@ -738,10 +738,10 @@ function RunStrip({ phase, detail }: { phase: RunPhase; detail?: string }) {
             key={p}
             className={
               i < index
-                ? 'h-0.5 flex-1 rounded-full bg-neutral-400 dark:bg-neutral-600'
+                ? 'h-0.5 flex-1 rounded-full bg-slate-400 dark:bg-slate-600'
                 : i === index
-                  ? 'h-0.5 flex-1 rounded-full bg-neutral-900 dark:bg-neutral-100'
-                  : 'h-0.5 flex-1 rounded-full bg-neutral-200 dark:bg-neutral-800'
+                  ? 'h-0.5 flex-1 rounded-full bg-slate-900 dark:bg-slate-100'
+                  : 'h-0.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-800'
             }
           />
         ))}

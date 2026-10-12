@@ -3,6 +3,8 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { hasMyFaatKey, saveMyFaatKey, clearMyFaatKey } from '@/lib/faat/key-store';
+import { verifyZenKey } from '@/lib/work/zen-client';
+import { canAccessWorkBeta, WORK_BETA_FORBIDDEN } from '@/lib/beta/beta-access';
 
 export const runtime = 'nodejs';
 
@@ -14,10 +16,16 @@ function isValidFaatKeyFormat(key: string): boolean {
 }
 
 /**
- * FAAT connect — OpenCode Zen per-user credential
- *   POST { check: true } → { connected }
+ * FAAT connect — OpenCode Zen per-user credential (native R1 Work BYOK).
+ *   POST { check: true } → { connected }            (server-side presence only)
  *   POST { clear: true } → disconnect
- *   POST { apiKey }      → validate format → save → { connected: true }
+ *   POST { apiKey }      → format check → REAL server-side Zen verification →
+ *                          save server-side → { connected: true }
+ *
+ * Security: auth required, per-user isolation via SECURITY DEFINER RPCs, no
+ * key logging, no key in URLs, no key in client responses, fail-closed.
+ * A key is stored ONLY after Zen itself accepts it. Network/upstream
+ * failures never unlock Work and never store an unverified key.
  */
 export async function POST(req: NextRequest) {
   const csrf = originGuard(req);
@@ -25,6 +33,12 @@ export async function POST(req: NextRequest) {
 
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+
+  // Work Mode private Beta — the Zen key unlocks Work only, so the
+  // connect endpoint is admin-only too (403 for students/teachers).
+  if (!canAccessWorkBeta(auth.roles)) {
+    return NextResponse.json({ error: WORK_BETA_FORBIDDEN.error, code: WORK_BETA_FORBIDDEN.code }, { status: 403 });
+  }
 
   const limited = await rateLimit({
     request: req,
@@ -53,19 +67,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: INVALID_KEY_MSG, code: 'invalid_key' }, { status: 400 });
     }
 
-    // Optional: probe Zen endpoint to verify key (best-effort, no hard failure on network)
-    // We do a lightweight HEAD to the Zen models endpoint with the key as Bearer.
-    // If it returns 401/403 we reject; otherwise we store.
-    try {
-      const probe = await fetch('https://opencode.ai/zen/v1/models', {
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => null);
-      if (probe && (probe.status === 401 || probe.status === 403)) {
+    // REAL server-side Zen verification with the candidate key. The key is
+    // sent ONLY server → Zen (never echoed back). Invalid → 401. Upstream
+    // failure → 502 and nothing is stored (fail closed).
+    const verdict = await verifyZenKey(apiKey);
+    if (!verdict.ok) {
+      if (verdict.code === 'invalid_key') {
         return NextResponse.json({ error: 'Invalid OpenCode Zen API key.', code: 'unauthorized' }, { status: 401 });
       }
-    } catch {
-      // Network probe failure is not fatal — store the key anyway if format is valid
+      return NextResponse.json({ error: verdict.error, code: 'upstream_error' }, { status: 502 });
     }
 
     const saved = await saveMyFaatKey(apiKey);

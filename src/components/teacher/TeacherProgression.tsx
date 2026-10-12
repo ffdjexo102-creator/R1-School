@@ -3,10 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Flag, Loader2, Map, ShieldCheck, Target, TrendingUp } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { R1Masthead, R1Section, R1Meter, R1Note, R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 
 interface Snapshot {
   ok: boolean;
@@ -50,177 +48,124 @@ export default function TeacherProgression() {
   }, [userId]);
 
   return (
-    <div className="max-w-4xl mx-auto py-8 space-y-6">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <Link
-          href="/teacher"
-          aria-label="Back to teacher panel"
-          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-300 dark:hover:bg-slate-800 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-primary shrink-0" /> Learner Progression
-            {snap?.learner.full_name && (
-              <Badge variant="secondary" className="text-[10px] break-all whitespace-normal max-w-full">{snap.learner.full_name}</Badge>
-            )}
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Evidence-based view of the learner&apos;s R1 journey — every decision is explainable.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+      <R1Masthead
+        kicker="R1 University · Faculty"
+        title="Learner progression"
+        lede="Evidence-based view of the learner's R1 journey — every decision is explainable."
+        meta={snap?.learner.full_name ? snap.learner.full_name : userId ? 'Learner record' : undefined}
+        action={
+          <Link href="/teacher">
+            <Button variant="outline" size="sm" className="text-xs font-medium">Back to teacher panel</Button>
+          </Link>
+        }
+      />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-3 text-sm text-rose-600 dark:text-rose-400">
-          {error}
-        </div>
-      )}
+      {error && <R1Error message={error} />}
 
-      {!snap && !error && (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading progression…
-        </div>
-      )}
+      {!snap && !error && <R1Loading label="Loading progression" rows={4} />}
 
       {snap && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5" /> Academic (placement)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {snap.stages.academic ? (
-                  <>
-                    <p className="text-3xl font-extrabold text-primary">
-                      Stage {snap.stages.academic.stage_number} · L{snap.stages.academic.level_number}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Mastery {snap.stages.academic.mastery_pct}% — {snap.domain?.name ?? ''}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm text-slate-400">No placement yet.</p>
-                )}
-              </CardContent>
-            </Card>
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Flag className="h-3.5 w-3.5" /> Declared stage (intent)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">
-                  {snap.stages.declared_stage ? `Stage ${snap.stages.declared_stage}` : '—'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Self-declared — shown for comparison only.
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="dark:bg-slate-900 dark:border-slate-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5" /> XP (engagement only)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">
-                  {snap.xp.xp_total.toLocaleString()}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  XP Level {snap.xp.xp_level} — never drives academic advancement.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {snap.next_milestone && (
-            <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4">
-              <Map className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Next milestone</p>
-                <p className="text-sm text-slate-700 dark:text-slate-200 mt-0.5">{snap.next_milestone}</p>
+          <R1Section label="Placement" hint={snap.domain?.name ?? 'R1 assessment'}>
+            <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+              <div className="grid gap-10 sm:grid-cols-3 lg:gap-12">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Academic (placement)</p>
+                  {snap.stages.academic ? (
+                    <>
+                      <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+                        Stage {snap.stages.academic.stage_number} · L{snap.stages.academic.level_number}
+                      </p>
+                      <div className="mt-3 max-w-xs">
+                        <R1Meter value={snap.stages.academic.mastery_pct} label="Mastery" detail={`${snap.stages.academic.mastery_pct}%`} />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-1.5 text-[13px] text-slate-500">No placement yet.</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Declared stage (intent)</p>
+                  <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+                    {snap.stages.declared_stage ? `Stage ${snap.stages.declared_stage}` : '—'}
+                  </p>
+                  <R1Note className="mt-2">Self-declared — shown for comparison only.</R1Note>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">XP (engagement only)</p>
+                  <p className="r1-display mt-1.5 text-[22px] leading-tight tabular-nums text-slate-900 dark:text-white">
+                    {snap.xp.xp_total.toLocaleString()}
+                  </p>
+                  <R1Note className="mt-2">XP Level {snap.xp.xp_level} — never drives academic advancement.</R1Note>
+                </div>
               </div>
             </div>
+          </R1Section>
+
+          {snap.next_milestone && (
+            <R1Section label="Next milestone">
+              <div className="border-t border-slate-200 py-4 dark:border-slate-800">
+                <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{snap.next_milestone}</p>
+              </div>
+            </R1Section>
           )}
 
-          <Card className="dark:bg-slate-900 dark:border-slate-800">
-            <CardHeader>
-              <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" /> Progression decisions
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {snap.decisions.length === 0 ? (
-                <p className="text-xs text-slate-400">No progression decisions yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {snap.decisions.map((d) => (
-                    <div key={d.created_at + d.decision_type} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge
-                          variant={d.decision_type === 'none' ? 'secondary' : 'success'}
-                          className="text-[10px] capitalize"
-                        >
-                          {d.decision_type === 'none'
-                            ? 'No advancement'
-                            : d.decision_type === 'level_up'
-                              ? `Level ${d.from_level} → ${d.to_level}`
-                              : `Stage ${d.from_stage} → ${d.to_stage}`}
-                        </Badge>
-                        <span className="text-[10px] text-slate-400">
-                          {new Date(d.created_at).toLocaleString()}
-                        </span>
-                      </div>
-                      <ul className="mt-2 space-y-1">
-                        {(d.reasons ?? []).map((r) => (
-                          <li key={r} className="text-xs text-slate-500 dark:text-slate-400">• {r}</li>
-                        ))}
-                      </ul>
+          <R1Section label="Progression decisions" hint={`${snap.decisions.length} recorded`}>
+            {snap.decisions.length === 0 ? (
+              <R1Empty title="No progression decisions yet." />
+            ) : (
+              <ol className="mt-1">
+                {snap.decisions.map((d) => (
+                  <li key={d.created_at + d.decision_type} className="border-t border-slate-200 py-3.5 last:border-b dark:border-slate-800">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-[14px] font-semibold capitalize text-slate-900 dark:text-slate-100">
+                        {d.decision_type === 'none'
+                          ? 'No advancement'
+                          : d.decision_type === 'level_up'
+                            ? `Level ${d.from_level} → ${d.to_level}`
+                            : `Stage ${d.from_stage} → ${d.to_stage}`}
+                      </span>
+                      <span className="text-[11px] tabular-nums text-slate-400">
+                        {new Date(d.created_at).toLocaleString()}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    <ul className="mt-1.5 space-y-1">
+                      {(d.reasons ?? []).map((r) => (
+                        <li key={r} className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">• {r}</li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </R1Section>
 
-          <Card className="dark:bg-slate-900 dark:border-slate-800">
-            <CardHeader>
-              <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" /> Timeline
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {snap.timeline.length === 0 ? (
-                <p className="text-xs text-slate-400">No progression events yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {snap.timeline.map((e) => (
-                    <div key={e.created_at + e.event_type} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                      <span className="capitalize text-slate-700 dark:text-slate-200">
+          <R1Section label="Timeline" hint={`${snap.timeline.length} events`}>
+            {snap.timeline.length === 0 ? (
+              <R1Empty title="No progression events yet." />
+            ) : (
+              <ol className="mt-1">
+                {snap.timeline.map((e) => (
+                  <li key={e.created_at + e.event_type} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-[13px] font-medium capitalize text-slate-800 dark:text-slate-200">
                         {e.event_type.replace(/_/g, ' ')}
                       </span>
-                      {Object.keys(e.payload).length > 0 && (
-                        <code className="min-w-0 flex-1 basis-48 break-all whitespace-pre-wrap text-[10px] text-slate-400">
-                          {JSON.stringify(e.payload)}
-                        </code>
-                      )}
-                      <span className="text-[10px] text-slate-400 ml-auto shrink-0">
+                      <span className="ml-auto text-[11px] tabular-nums text-slate-400">
                         {new Date(e.created_at).toLocaleString()}
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    {Object.keys(e.payload).length > 0 && (
+                      <code className="mt-1 block break-all text-[11px] leading-relaxed text-slate-400" dir="ltr">
+                        {JSON.stringify(e.payload)}
+                      </code>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </R1Section>
         </>
       )}
     </div>

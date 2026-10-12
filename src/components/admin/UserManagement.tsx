@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Search, AlertCircle, Loader2, Trash2 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Search, X, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { R1Section, R1Empty, R1Loading, R1Error } from '@/components/r1/R1';
 
 interface AdminUser {
   user_id: string;
@@ -16,9 +15,6 @@ interface AdminUser {
 }
 
 const ROLE_OPTIONS = ['student', 'teacher', 'admin'];
-
-const roleBadgeVariant = (role: string): 'ai' | 'warning' | 'secondary' =>
-  role === 'admin' ? 'ai' : role === 'teacher' ? 'warning' : 'secondary';
 
 function initialsOf(name: string) {
   return name
@@ -112,83 +108,76 @@ export default function UserManagement() {
   );
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <CardTitle>User Role & Access Management</CardTitle>
-          <CardDescription>
-            Assign roles server-side. Students cannot change their own role.
-          </CardDescription>
-        </div>
+    <R1Section
+      label="Users"
+      hint={`${filtered.length} accounts`}
+      action={
         <div className="relative w-full md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            placeholder="Search users..."
+            placeholder="Search users…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-xs bg-slate-50"
+            aria-label="Search users"
+            className="h-8 pl-9 text-xs"
           />
         </div>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-400">
-            <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-          </div>
-        )}
+      }
+    >
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        Assign roles server-side. Students cannot change their own role.
+      </p>
+      {error && <R1Error message={error} />}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading users…
-          </div>
+          <R1Loading label="Loading users" rows={4} />
         ) : (
           <>
-            {/* Mobile: card rows instead of the wide table (table stays for ≥md) */}
-            <div className="md:hidden space-y-3 p-4">
+            {/* Mobile: ledger rows instead of the wide table (table stays for ≥md) */}
+            <ol className="mt-1 md:hidden">
             {filtered.map((u) => {
               const available = ROLE_OPTIONS.filter((r) => !u.roles.includes(r));
               const busyKey = (a: string, r: string) => `${a}:${u.user_id}:${r}`;
               return (
-                <div
+                <li
                   key={u.user_id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+                  className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-xs flex items-center justify-center border text-slate-700 dark:text-slate-300 dark:border-slate-700 shrink-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       {initialsOf(u.display_name)}
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
                         {u.display_name}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                         {u.email || '—'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {u.roles.map((r) => (
-                      <span key={r} className="inline-flex items-center gap-1">
-                        <Badge variant={roleBadgeVariant(r)} className="text-[10px] capitalize">
-                          {r}
-                        </Badge>
+                      <span key={r} className="inline-flex items-center gap-1 text-[11px] capitalize text-slate-600 dark:text-slate-300">
+                        {r}
                         <button
                           type="button"
                           disabled={busy === busyKey('remove', r)}
                           onClick={() => changeRole(u, r, 'remove')}
-                          className="-m-1 flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-semibold text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:hover:bg-red-950/40"
+                          className="flex h-6 w-6 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
                           title={`Remove ${r} role`}
-                          aria-label={`Remove ${r} role`}
+                          aria-label={`Remove ${r} role from ${u.display_name}`}
                         >
-                          ✕
+                          <X className="h-3 w-3" />
                         </button>
                       </span>
                     ))}
-                    {u.roles.length === 0 && <span className="text-[10px] text-slate-400">no roles</span>}
+                    {u.roles.length === 0 && <span className="text-[11px] text-slate-400">no roles</span>}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="mt-2 flex items-center gap-2">
                     <Select
+                      size="sm"
                       value=""
                       onChange={(e) => {
                         if (e.target.value) {
@@ -196,6 +185,7 @@ export default function UserManagement() {
                           e.target.value = '';
                         }
                       }}
+                      aria-label={`Assign role to ${u.display_name}`}
                       className="flex-1"
                     >
                       <option value="">Assign role…</option>
@@ -208,19 +198,20 @@ export default function UserManagement() {
                     {!u.roles.includes('admin') && (
                       <Button
                         size="sm"
-                        variant="destructive"
+                        variant="outline"
                         onClick={() => setDeleteConfirm(u.user_id)}
-                        className="h-10"
+                        className="h-8 w-8 p-0 text-slate-400 hover:text-red-600"
                         title="Delete user account"
+                        aria-label={`Delete ${u.display_name}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}
                   </div>
 
                   {deleteConfirm === u.user_id && (
-                    <div className="rounded-xl bg-red-50/60 dark:bg-red-500/10 p-3 space-y-3">
-                      <p className="text-[11px] text-red-700 dark:text-red-400">
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                      <p className="text-xs font-medium text-red-700 dark:text-red-300">
                         Permanently delete <strong>{u.display_name}</strong>? Their profile, roles, XP,
                         projects, community posts, chats and lessons are removed forever. This cannot be
                         undone.
@@ -229,7 +220,7 @@ export default function UserManagement() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1"
+                          className="flex-1 text-xs"
                           disabled={deleting !== null}
                           onClick={() => setDeleteConfirm(null)}
                         >
@@ -238,79 +229,69 @@ export default function UserManagement() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="flex-1"
+                          className="flex-1 text-xs"
                           disabled={deleting !== null}
                           onClick={() => handleDelete(u)}
                         >
-                          {deleting === u.user_id ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Deleting…
-                            </>
-                          ) : (
-                            'Delete account'
-                          )}
+                          {deleting === u.user_id ? 'Deleting…' : 'Delete account'}
                         </Button>
                       </div>
                     </div>
                   )}
-                </div>
+                </li>
               );
             })}
             {filtered.length === 0 && (
-              <p className="py-8 text-center text-xs text-slate-400">
-                {search ? 'No users match your search.' : 'No users found.'}
-              </p>
+              <R1Empty title={search ? 'No users match your search.' : 'No users found.'} />
             )}
-          </div>
+          </ol>
 
           {/* Desktop: wide table (unchanged) */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 uppercase text-[10px] text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
-                <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Roles</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+            <table className="w-full min-w-[560px] border-collapse text-left">
+              <thead>
+                <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+                  <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">User</th>
+                  <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Email</th>
+                  <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Roles</th>
+                  <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody>
                 {filtered.map((u) => {
                   const available = ROLE_OPTIONS.filter((r) => !u.roles.includes(r));
                   const busyKey = (a: string, r: string) => `${a}:${u.user_id}:${r}`;
                   return (
                     <React.Fragment key={u.user_id}>
-                      <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                        <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-[10px] flex items-center justify-center border text-slate-700 dark:text-slate-300 dark:border-slate-700">
+                      <tr className="border-t border-slate-200 dark:border-slate-800">
+                      <td className="flex items-center gap-2 py-3 pr-4 text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-slate-100 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {initialsOf(u.display_name)}
                         </div>
-                        {u.display_name}
+                        <span className="truncate" title={u.display_name}>{u.display_name}</span>
                       </td>
-                      <td className="px-4 py-3">{u.email || '—'}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
+                      <td className="py-3 pr-4 text-xs text-slate-500">{u.email || '-'}</td>
+                      <td className="py-3 pr-4">
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {u.roles.map((r) => (
-                            <span key={r} className="inline-flex items-center gap-1">
-                              <Badge variant={roleBadgeVariant(r)} className="text-[10px] capitalize">
-                                {r}
-                              </Badge>
+                            <span key={r} className="inline-flex items-center gap-1 text-xs capitalize text-slate-700 dark:text-slate-300">
+                              {r}
                               <button
                                 type="button"
                                 disabled={busy === busyKey('remove', r)}
                                 onClick={() => changeRole(u, r, 'remove')}
-                                className="-m-1 flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-semibold text-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:hover:bg-red-950/40"
+                                className="flex h-6 w-6 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
                                 title={`Remove ${r} role`}
-                                aria-label={`Remove ${r} role`}
+                                aria-label={`Remove ${r} role from ${u.display_name}`}
                               >
-                                ✕
+                                <X className="h-3 w-3" />
                               </button>
                             </span>
                           ))}
-                          {u.roles.length === 0 && <span className="text-[10px] text-slate-400">no roles</span>}
+                          {u.roles.length === 0 && <span className="text-[11px] text-slate-400">no roles</span>}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Select
                             size="sm"
@@ -345,10 +326,10 @@ export default function UserManagement() {
                       </td>
                     </tr>
                     {deleteConfirm === u.user_id && (
-                      <tr className="bg-red-50/60 dark:bg-red-500/10">
-                        <td colSpan={4} className="px-4 py-3">
+                      <tr className="border-t border-slate-200 dark:border-slate-800">
+                        <td colSpan={4} className="py-3">
                           <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-[11px] text-red-700 dark:text-red-400 max-w-xl">
+                            <p className="max-w-xl text-xs font-medium text-red-700 dark:text-red-300">
                               Permanently delete <strong>{u.display_name}</strong>? Their profile, roles, XP,
                               projects, community posts, chats and lessons are removed forever. This cannot be
                               undone.
@@ -357,6 +338,7 @@ export default function UserManagement() {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                className="text-xs"
                                 disabled={deleting !== null}
                                 onClick={() => setDeleteConfirm(null)}
                               >
@@ -365,16 +347,11 @@ export default function UserManagement() {
                               <Button
                                 size="sm"
                                 variant="destructive"
+                                className="text-xs"
                                 disabled={deleting !== null}
                                 onClick={() => handleDelete(u)}
                               >
-                                {deleting === u.user_id ? (
-                                  <>
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Deleting…
-                                  </>
-                                ) : (
-                                  'Delete account'
-                                )}
+                                {deleting === u.user_id ? 'Deleting…' : 'Delete account'}
                               </Button>
                             </div>
                           </div>
@@ -386,8 +363,10 @@ export default function UserManagement() {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
-                      {search ? 'No users match your search.' : 'No users found.'}
+                    <td colSpan={4} className="border-t border-slate-200 py-6 dark:border-slate-800">
+                      <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
+                        {search ? 'No users match your search.' : 'No users found.'}
+                      </p>
                     </td>
                   </tr>
                 )}
@@ -396,7 +375,6 @@ export default function UserManagement() {
           </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </R1Section>
   );
 }

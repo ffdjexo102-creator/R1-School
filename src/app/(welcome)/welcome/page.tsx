@@ -565,7 +565,7 @@ export default function WelcomePage() {
                   </>
                 ) : (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-auto pr-1 border rounded-xl p-2 bg-slate-50 dark:bg-slate-900/50 dark:border-slate-800">
+                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto overflow-x-hidden overscroll-contain pr-1 border rounded-xl p-2 bg-slate-50 dark:bg-slate-900/50 dark:border-slate-800">
                       {SPECIALIZATIONS.map((s) => (
                         <button key={s.slug} type="button" onClick={() => setSpecialization(s.slug)} className={cn('text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-white dark:hover:bg-slate-800 border', specialization === s.slug ? 'bg-white dark:bg-slate-800 border-slate-900 font-medium text-slate-900 dark:text-white' : 'bg-transparent border-transparent text-slate-700 dark:text-slate-300')}>
                           <span className="flex h-6 w-6 items-center justify-center rounded text-xs" style={{ backgroundColor: `${s.color}14`, color: s.color }}>{s.icon}</span><span className="flex-1 truncate">{s.name}</span><span className="text-[10px] text-slate-500">{s.category}</span>

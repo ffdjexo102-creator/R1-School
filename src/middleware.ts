@@ -43,7 +43,6 @@ export async function middleware(request: NextRequest) {
   const onWelcomePage = isWelcomeExperiencePath(pathname);
   const protectedRoute = PROTECTED_ROUTES.find((r) => pathname.startsWith(r.prefix));
   // Beta features — registered centrally in src/lib/beta/beta-access.ts.
-  // Curriculum (Infinite Tower) is now Admin-only Beta (under development).
   const betaRoute = isBetaPath(pathname);
 
   // Nothing to enforce for this path — short-circuit before any auth call.
@@ -168,7 +167,7 @@ export async function middleware(request: NextRequest) {
         return r;
       }
     } else if (!canAccessBetaForPath(pathname, userRoles)) {
-      // Beta feature — per-feature allowed roles (Curriculum is admin-only)
+      // Beta feature — per-feature allowed roles
       const r = NextResponse.rewrite(new URL('/forbidden', request.url));
       r.headers.set('X-Request-Id', requestId);
       return r;

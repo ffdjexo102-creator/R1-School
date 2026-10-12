@@ -11,6 +11,7 @@ import { usePresentationStore } from './store';
 import type { PresentationElement, Slide } from '@/lib/presentations/schema';
 import { slideSourceScope } from '@/lib/presentations/custom-code';
 import { ToolButton } from './editor-ui';
+import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
 const SLIDE_W = 1280;
@@ -95,6 +96,7 @@ interface SlideRowProps {
 const SlideRow = memo(function SlideRow({
   slide, index, total, active, flashing, onSelect, onReorder, onDuplicate, onToggleHidden, onDelete,
 }: SlideRowProps) {
+  const { t } = useI18n();
   return (
     <li data-slide-id={slide.id} data-slide-index={index + 1} data-active={active} data-flash={flashing || undefined}>
       <div
@@ -103,25 +105,25 @@ const SlideRow = memo(function SlideRow({
         onClick={onSelect}
         onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onSelect(); } }}
         className={cn(
-          'group block w-full cursor-pointer rounded-[6px] border p-1 text-left transition-colors duration-100',
+          'group block w-full cursor-pointer rounded-[6px] border p-1 text-start transition-colors duration-100',
           active
-            ? 'border-neutral-900 bg-neutral-50 dark:border-neutral-100 dark:bg-neutral-800'
-            : 'border-transparent hover:border-neutral-200 hover:bg-neutral-50 dark:hover:border-neutral-800 dark:hover:bg-neutral-900',
+            ? 'border-slate-900 bg-slate-50 dark:border-slate-100 dark:bg-slate-800'
+            : 'border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-900',
           flashing && 'border-emerald-500 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950/40',
         )}
-        aria-label={`Slide ${index + 1}${slide.name ? `: ${slide.name}` : ''}`}
+        aria-label={`${t('studio.filmstrip.aria', { n: index + 1 })}${slide.name ? `: ${slide.name}` : ''}`}
         aria-pressed={active}
         aria-current={active ? 'true' : undefined}
       >
         <span className="mb-1 flex items-center gap-1">
-          <span className={cn('w-4 shrink-0 text-center text-[10px] tabular-nums', active ? 'font-semibold text-neutral-900 dark:text-neutral-100' : 'text-neutral-400')}>
+          <span className={cn('w-4 shrink-0 text-center text-[10px] tabular-nums', active ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-400')}>
             {index + 1}
           </span>
-          <span className={cn('min-w-0 flex-1 truncate text-[11px]', active ? 'font-medium text-neutral-900 dark:text-neutral-100' : 'text-neutral-500')}>
-            {slide.name || 'Untitled'}
+          <span className={cn('min-w-0 flex-1 truncate text-[11px]', active ? 'font-medium text-slate-900 dark:text-slate-100' : 'text-slate-500')}>
+            {slide.name || t('studio.filmstrip.untitled')}
           </span>
           {slide.hidden && (
-            <span className="shrink-0 text-[9px] font-medium uppercase tracking-wide text-neutral-400">hidden</span>
+            <span className="shrink-0 text-[9px] font-medium uppercase tracking-wide text-slate-400">{t('studio.filmstrip.hidden')}</span>
           )}
         </span>
         <SlideThumb slide={slide} />
@@ -130,13 +132,13 @@ const SlideRow = memo(function SlideRow({
           className="mt-0.5 flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100"
           onClick={(ev) => ev.stopPropagation()}
         >
-          <ToolButton label="Move slide up" size="xs" iconOnly disabled={index === 0} onClick={() => onReorder(Math.max(0, index - 1))} icon={<ArrowGlyph dir="up" />} />
-          <ToolButton label="Move slide down" size="xs" iconOnly disabled={index === total - 1} onClick={() => onReorder(index + 1)} icon={<ArrowGlyph dir="down" />} />
-          <ToolButton label="Duplicate slide" size="xs" onClick={onDuplicate}>Duplicate</ToolButton>
-          <ToolButton label={slide.hidden ? 'Show slide' : 'Hide slide'} size="xs" onClick={onToggleHidden}>
-            {slide.hidden ? 'Show' : 'Hide'}
+          <ToolButton label={t('studio.filmstrip.moveUp')} size="xs" iconOnly disabled={index === 0} onClick={() => onReorder(Math.max(0, index - 1))} icon={<ArrowGlyph dir="up" />} />
+          <ToolButton label={t('studio.filmstrip.moveDown')} size="xs" iconOnly disabled={index === total - 1} onClick={() => onReorder(index + 1)} icon={<ArrowGlyph dir="down" />} />
+          <ToolButton label={t('studio.filmstrip.duplicate')} size="xs" onClick={onDuplicate}>{t('studio.filmstrip.duplicateShort')}</ToolButton>
+          <ToolButton label={t(slide.hidden ? 'studio.filmstrip.show' : 'studio.filmstrip.hide')} size="xs" onClick={onToggleHidden}>
+            {t(slide.hidden ? 'studio.filmstrip.showShort' : 'studio.filmstrip.hideShort')}
           </ToolButton>
-          <ToolButton label="Delete slide" size="xs" iconOnly variant="danger" onClick={onDelete} icon={<TrashGlyph />} />
+          <ToolButton label={t('studio.filmstrip.delete')} size="xs" iconOnly variant="danger" onClick={onDelete} icon={<TrashGlyph />} />
         </span>
       </div>
     </li>
@@ -145,14 +147,15 @@ const SlideRow = memo(function SlideRow({
 
 export function SlideNavigator() {
   const { doc, selection, select, dispatch, flashSlideId } = usePresentationStore();
+  const { t } = useI18n();
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="slide-filmstrip">
-      <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-neutral-200 px-2 dark:border-neutral-800">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
-          Slides · {doc.slides.length}
+      <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          {t('studio.filmstrip.title')} · {doc.slides.length}
         </span>
         <ToolButton
-          label="+ Slide"
+          label={t('studio.filmstrip.add')}
           size="xs"
           variant="subtle"
           onClick={() => dispatch({ type: 'create_slide', label: 'Add slide', payload: { afterSlideId: selection.slideId } })}
@@ -162,7 +165,7 @@ export function SlideNavigator() {
       <ol
         className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-1.5 py-1.5"
         data-testid="filmstrip-list"
-        aria-label="Slides in order"
+        aria-label={t('studio.filmstrip.list')}
       >
         {doc.slides.map((s, i) => (
           <SlideRow
@@ -177,7 +180,7 @@ export function SlideNavigator() {
             onDuplicate={() => dispatch({ type: 'duplicate_slide', label: 'Duplicate slide', payload: { slideId: s.id } })}
             onToggleHidden={() => dispatch({ type: 'toggle_slide_hidden', label: s.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: s.id, hidden: !s.hidden } })}
             onDelete={() => {
-              if (confirm(`Delete slide ${i + 1}?`)) dispatch({ type: 'delete_slide', label: 'Delete slide', payload: { slideId: s.id } });
+              if (confirm(t('studio.filmstrip.confirmDelete', { n: i + 1 }))) dispatch({ type: 'delete_slide', label: 'Delete slide', payload: { slideId: s.id } });
             }}
           />
         ))}

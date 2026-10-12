@@ -32,29 +32,31 @@ function runStyle(run: { fontSize?: number; weight?: string; italic?: boolean; u
 }
 
 export function renderTextContent(kind: string, text: TextContent): string {
-  const align = `text-align:${text.alignment === 'start' ? 'left' : text.alignment === 'end' ? 'right' : text.alignment};line-height:${text.lineHeight};letter-spacing:${text.letterSpacing}px`;
+  // Logical alignment + dir="auto" mirrors the canvas renderer: `start`/`end`
+  // resolve against each block's own direction, so Arabic exports RTL too.
+  const align = `text-align:${text.alignment};line-height:${text.lineHeight};letter-spacing:${text.letterSpacing}px`;
   const paras = text.paragraphs
     .map((p) => p.runs.map((r) => `<span${runStyle(r)}>${escapeHtml(r.text)}</span>`).join(''))
     .join('<br/>');
   switch (kind) {
     case 'heading':
     case 'slide-title':
-      return `<h1 style="${align}">${paras}</h1>`;
+      return `<h1 dir="auto" style="${align}">${paras}</h1>`;
     case 'subheading':
-      return `<h2 style="${align}">${paras}</h2>`;
+      return `<h2 dir="auto" style="${align}">${paras}</h2>`;
     case 'caption':
     case 'label':
     case 'citation':
     case 'page-number':
-      return `<h3 style="${align}">${paras}</h3>`;
+      return `<h3 dir="auto" style="${align}">${paras}</h3>`;
     case 'list':
-      return `<ul style="${align}">${text.paragraphs.map((p) => `<li>${p.runs.map((r) => `<span${runStyle(r)}>${escapeHtml(r.text)}</span>`).join('')}</li>`).join('')}</ul>`;
+      return `<ul dir="auto" style="${align}">${text.paragraphs.map((p) => `<li>${p.runs.map((r) => `<span${runStyle(r)}>${escapeHtml(r.text)}</span>`).join('')}</li>`).join('')}</ul>`;
     case 'numbered-list':
-      return `<ol style="${align}">${text.paragraphs.map((p) => `<li>${p.runs.map((r) => `<span${runStyle(r)}>${escapeHtml(r.text)}</span>`).join('')}</li>`).join('')}</ol>`;
+      return `<ol dir="auto" style="${align}">${text.paragraphs.map((p) => `<li>${p.runs.map((r) => `<span${runStyle(r)}>${escapeHtml(r.text)}</span>`).join('')}</li>`).join('')}</ol>`;
     case 'quote':
-      return `<blockquote style="${align}">${paras}</blockquote>`;
+      return `<blockquote dir="auto" style="${align}">${paras}</blockquote>`;
     default:
-      return `<p style="${align}">${paras}</p>`;
+      return `<p dir="auto" style="${align}">${paras}</p>`;
   }
 }
 

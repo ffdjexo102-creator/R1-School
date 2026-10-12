@@ -717,14 +717,26 @@ export async function getMessagesForRooms(roomIds: string[]): Promise<SocialMess
 
 const AUDIO_BUCKET = 'chat-audio';
 
+/**
+ * True only for a well-formed room id: a 5-group UUID `8-4-4-4-12`.
+ * Rejects local/offline rooms (`room_dm_*`, `room_group_*`), nullish
+ * values and path-traversal input. (A target *user* id is also a UUID —
+ * passing the wrong UUID still fails later at the RLS storage check.)
+ */
+export function isChatRoomId(roomId: unknown): boolean {
+  return (
+    typeof roomId === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)
+  );
+}
+
 /** Uploads an audio Blob into this room's folder; returns the storage path (media_url). */
 export async function uploadChatAudio(
   roomId: string,
   blob: Blob,
 ): Promise<string> {
   // Validate roomId is a UUID to prevent path traversal and satisfy RLS `is_room_participant` check
-  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (!uuidRe.test(roomId)) throw new Error('Invalid room id');
+  if (!isChatRoomId(roomId)) throw new Error('Invalid room id');
   // Validate audio blob
   if (!blob || blob.size === 0) throw new Error('Empty audio recording');
   // 10 MB limit — ~5 minutes of opus at 128k, prevents abuse

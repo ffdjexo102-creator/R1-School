@@ -18,6 +18,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import {
+  acquireBuildLock,
+  isDistBuildValid,
+  lockPath,
+  prodDistDir,
+  releaseBuildLock,
+  verifyWebpackRuntimeChunks,
+} from './r1-build-lock.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -26,14 +34,13 @@ const mode = process.argv[2] || 'dev'; // 'dev' | 'start'
 const isDev = mode === 'dev';
 
 function isProductionBuildValid() {
-  const buildId = path.join(repoRoot, '.next', 'BUILD_ID');
-  const required = path.join(repoRoot, '.next', 'required-server-files.json');
-  const prerender = path.join(repoRoot, '.next', 'prerender-manifest.json');
-  try {
-    if (!fs.existsSync(buildId) || !fs.existsSync(required) || !fs.existsSync(prerender)) return false;
-    const id = fs.readFileSync(buildId, 'utf-8').trim();
-    return id.length > 0;
-  } catch { return false; }
+  // Production output lives in `.next` (dev uses `.next-dev` since the
+  // build-directory isolation fix). A dev-polluted or torn `.next` — e.g.
+  // `static/development` present, unhashed-only chunks, or a
+  // `webpack-runtime.js` referencing `./<id>.js` files that were never
+  // flushed because another writer touched `.next` mid-build — is invalid
+  // and must trigger a locked rebuild, never a server start.
+  return isDistBuildValid(prodDistDir(repoRoot));
 }
 
 /**
@@ -46,44 +53,76 @@ function isProductionBuildValid() {
  */
 async function ensureProductionBuild() {
   if (isDev) return true;
+  const distDir = prodDistDir(repoRoot);
   if (isProductionBuildValid()) {
     try {
-      const id = fs.readFileSync(path.join(repoRoot, '.next', 'BUILD_ID'), 'utf-8').trim();
+      const id = fs.readFileSync(path.join(distDir, 'BUILD_ID'), 'utf-8').trim();
       console.log(`[r1-orchestrator] Found production build ${id.slice(0, 12)} — skipping build`);
     } catch {}
     return true;
   }
-  console.log('[r1-orchestrator] Production build not found or incomplete — running "next build" (this may take 1-2 minutes)...');
-  const nextBin = path.join(repoRoot, 'node_modules', 'next', 'dist', 'bin', 'next');
-  let buildCmd, buildArgs;
-  if (fs.existsSync(nextBin)) {
-    buildCmd = process.execPath;
-    buildArgs = [nextBin, 'build'];
-  } else {
-    const isWin = process.platform === 'win32';
-    const npx = isWin ? 'npx.cmd' : 'npx';
-    buildCmd = npx;
-    buildArgs = ['next', 'build'];
+  // Exclusive build lock: never run `next build` while another build holds
+  // `.next`. Concurrent writers are the root cause of torn output where
+  // `server/webpack-runtime.js` references `./<id>.js` chunks that do not
+  // exist (`Cannot find module './1682.js'`). Wait for an in-flight build,
+  // then re-check — it may have produced the valid build we need.
+  console.log('[r1-orchestrator] Production build not found or incomplete — acquiring build lock...');
+  const locked = await acquireBuildLock(repoRoot, { waitMs: 10 * 60 * 1000, pollMs: 1000 });
+  if (!locked) {
+    console.error(
+      `[r1-orchestrator] Another build holds the lock (${lockPath(repoRoot)}). ` +
+        'Refusing to build concurrently to avoid a corrupted .next — retry once that build finishes.'
+    );
+    return false;
   }
-  const buildEnv = { ...process.env, NODE_ENV: 'production' };
-  const code = await new Promise((resolve) => {
-    const child = spawn(buildCmd, buildArgs, { cwd: repoRoot, env: buildEnv, stdio: 'inherit', shell: false });
-    child.on('exit', (c) => resolve(c ?? 1));
-    child.on('error', (err) => {
-      console.error(`[r1-orchestrator] Failed to spawn build: ${err.message}`);
-      resolve(1);
+  try {
+    if (isProductionBuildValid()) {
+      try {
+        const id = fs.readFileSync(path.join(distDir, 'BUILD_ID'), 'utf-8').trim();
+        console.log(`[r1-orchestrator] Found production build ${id.slice(0, 12)} after lock wait — skipping build`);
+      } catch {}
+      return true;
+    }
+    console.log('[r1-orchestrator] Production build not found or incomplete — running "next build" (this may take 1-2 minutes)...');
+    const nextBin = path.join(repoRoot, 'node_modules', 'next', 'dist', 'bin', 'next');
+    let buildCmd, buildArgs;
+    if (fs.existsSync(nextBin)) {
+      buildCmd = process.execPath;
+      buildArgs = [nextBin, 'build'];
+    } else {
+      const isWin = process.platform === 'win32';
+      const npx = isWin ? 'npx.cmd' : 'npx';
+      buildCmd = npx;
+      buildArgs = ['next', 'build'];
+    }
+    // Keep R1_DIST_DIR so the child build resolves the same distDir verified below.
+    const buildEnv = { ...process.env, NODE_ENV: 'production' };
+    const code = await new Promise((resolve) => {
+      const child = spawn(buildCmd, buildArgs, { cwd: repoRoot, env: buildEnv, stdio: 'inherit', shell: false });
+      child.on('exit', (c) => resolve(c ?? 1));
+      child.on('error', (err) => {
+        console.error(`[r1-orchestrator] Failed to spawn build: ${err.message}`);
+        resolve(1);
+      });
     });
-  });
-  if (code !== 0) {
-    console.error(`[r1-orchestrator] "next build" failed (code=${code}). Fix build errors above before "npm run start".`);
-    return false;
+    if (code !== 0) {
+      console.error(`[r1-orchestrator] "next build" failed (code=${code}). Fix build errors above before "npm run start".`);
+      return false;
+    }
+    if (!isProductionBuildValid()) {
+      const check = verifyWebpackRuntimeChunks(distDir);
+      console.error(
+        '[r1-orchestrator] Build finished but production output failed integrity verification' +
+          (check.missing.length > 0 ? ` (missing server chunks: ${check.missing.join(', ')})` : ' (.next/BUILD_ID still missing)') +
+          ' — aborting instead of starting on a corrupted build.'
+      );
+      return false;
+    }
+    console.log('[r1-orchestrator] Production build ready.');
+    return true;
+  } finally {
+    releaseBuildLock(repoRoot);
   }
-  if (!isProductionBuildValid()) {
-    console.error('[r1-orchestrator] Build finished but .next/BUILD_ID still missing — aborting.');
-    return false;
-  }
-  console.log('[r1-orchestrator] Production build ready.');
-  return true;
 }
 
 async function main() {

@@ -9,6 +9,7 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ChatProvider } from '@/context/ChatContext';
 import { WelcomeGate } from '@/components/r1/WelcomeGate';
 import { GlobalQuickAI } from '@/components/ai/GlobalQuickAI';
+import { GlobalQuickNote } from '@/components/quick-note/GlobalQuickNote';
 
 const SIDEBAR_STORAGE_KEY = 'r1-sidebar-collapsed';
 
@@ -20,6 +21,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Standalone public pages with their own full-bleed design (no app chrome,
   // no sidebar, body-level scroll). Same branch as the landing page.
   const isStandalonePage = pathname === '/portfolio';
+  // The presentation editor is a full-viewport workspace that owns its own AI
+  // agent. The global floating AI/note triggers would sit on top of the editor's
+  // docked composer — covering its Send control — and would offer a second,
+  // competing way into the same agent, so they are suppressed there.
+  const isEditorWorkspace = !!pathname && pathname.startsWith('/presentations/');
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -57,7 +63,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
           <MobileBottomNav />
-          <GlobalQuickAI />
+          {!isEditorWorkspace && <GlobalQuickAI />}
+          {!isEditorWorkspace && <GlobalQuickNote />}
         </div>
       </WelcomeGate>
     </ChatProvider>

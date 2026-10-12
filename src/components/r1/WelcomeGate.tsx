@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { evaluateWelcomeGate, type WelcomeGateDecision } from '@/lib/r1/guard';
+import { fetchR1Me } from '@/lib/r1/me-client';
 
 /**
  * Mandatory R1 Welcome gate (client-side safety net).
@@ -35,7 +36,9 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        const res = await fetch('/api/r1/me');
+        // Shared single-flight client: concurrent gate/page fetches collapse
+        // into one request; fresh snapshots stay live (no stale redirects).
+        const res = await fetchR1Me();
         if (res.status === 401) {
           if (!cancelled) {
             setDecision('login');

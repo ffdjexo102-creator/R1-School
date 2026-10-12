@@ -1,0 +1,517 @@
+/**
+ * R1 Destruction Lab — native stylesheet.
+ * Written for R1 University (flat surfaces, hairlines, tabular numerals).
+ * The 3D stage stays dark and immersive in BOTH themes — a stage is a
+ * stage, like the Circuit Lab's scope screen. All surrounding chrome is
+ * clean-academic light / sophisticated dark via R1 tokens.
+ */
+
+.rlab-destruction {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+/* ── Masthead actions ─────────────────────────────── */
+.rlab-masthead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rlab-projectline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  flex-wrap: wrap;
+}
+
+.rlab-project-name {
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rlab-live {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rlab-history {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ── Flow: single mount for the WebGL stage. Full grid on desktop,
+   active panel only below lg (CSS switching keeps the canvas mounted). */
+.rlab-flow {
+  display: flex; flex-direction: column; gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+@media (min-width: 1024px) {
+  .rlab-flow {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr) 320px;
+    gap: 1.5rem;
+    align-items: start;
+    margin-top: 1.5rem;
+  }
+}
+@media (max-width: 1023.98px) {
+  .rlab-flow[data-active='scene'] > :not(.rlab-col-stage),
+  .rlab-flow[data-active='build'] > :not(.rlab-col-build),
+  .rlab-flow[data-active='inspector'] > :not(.rlab-col-inspector) {
+    display: none;
+  }
+}
+.rlab-mobile { margin-top: 1.25rem; }
+@media (min-width: 1024px) {
+  .rlab-mobile { display: none; }
+}
+
+/* ── Build column: materials, hierarchy, budgets ── */
+.rlab-build { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.rlab-caption {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.14em; color: hsl(var(--muted-foreground));
+  margin: 0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.rlab-materials {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+}
+.rlab-material {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  padding: 0.6rem 0.4rem; border-radius: var(--radius);
+  border: 1px solid transparent; background: transparent;
+  cursor: pointer; color: hsl(var(--foreground));
+  font-size: 12px; font-weight: 600;
+}
+.rlab-material:hover { background: hsl(var(--muted)); }
+.rlab-material:disabled { opacity: 0.45; cursor: default; }
+.rlab-material svg { display: block; }
+.rlab-hierarchy { display: flex; flex-direction: column; gap: 2px; }
+.rlab-object-row {
+  display: flex; align-items: center; gap: 0.5rem;
+  width: 100%; text-align: left;
+  padding: 0.35rem 0.5rem; border-radius: var(--radius);
+  border: 1px solid transparent; background: transparent;
+  cursor: pointer; color: hsl(var(--foreground)); font-size: 13px;
+}
+.rlab-object-row:hover { background: hsl(var(--muted)); }
+.rlab-object-row-selected {
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border));
+}
+.rlab-object-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  flex: 1;
+}
+.rlab-object-index {
+  font-family: monospace; font-size: 10px; color: hsl(var(--muted-foreground));
+}
+.rlab-connect { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
+.rlab-budget { display: flex; flex-direction: column; gap: 0.35rem; }
+.rlab-budget-row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-size: 12px; color: hsl(var(--muted-foreground));
+}
+.rlab-budget-row b {
+  font-family: monospace; color: hsl(var(--foreground));
+}
+.rlab-budget-bar {
+  height: 4px; border-radius: 2px; overflow: hidden;
+  background: hsl(var(--muted));
+}
+.rlab-budget-bar > span { display: block; height: 100%; background: hsl(var(--foreground)); opacity: 0.55; }
+
+/* ── Stage: always dark + immersive ── */
+.rlab-stage { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.rlab-stage-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+}
+.rlab-stage-tools { display: flex; align-items: center; gap: 2px; }
+.rlab-vrule { width: 1px; height: 1.25rem; background: hsl(var(--border)); margin: 0 0.35rem; }
+.rlab-stage-runbar { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: wrap; }
+.rlab-stage-frame {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid #222825;
+  background: #101312;
+  min-height: 380px;
+  height: clamp(380px, 52dvh, 560px);
+}
+.rlab-stage-canvas { position: absolute; inset: 0; }
+.rlab-stage-canvas canvas { display: block; width: 100% !important; height: 100% !important; }
+.rlab-stage-loading {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  color: #9aa5a0; background: #101312;
+  font-size: 13px;
+}
+.rlab-stage-hud {
+  position: absolute; left: 0.75rem; top: 0.65rem;
+  display: flex; align-items: center; gap: 0.45rem;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+  color: #cfd6d2; pointer-events: none;
+}
+.rlab-stage-hud .rlab-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #7fa36a;
+}
+.rlab-stage-hud .rlab-dot-paused { background: #c8a24a; }
+.rlab-stage-take {
+  font-weight: 600; letter-spacing: 0.08em;
+}
+.rlab-stage-time {
+  font-family: monospace; font-weight: 500; letter-spacing: 0;
+}
+.rlab-stage-scale {
+  position: absolute; left: 0.75rem; bottom: 0.65rem;
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 10px; color: #9aa5a0; pointer-events: none;
+  font-family: monospace;
+}
+.rlab-stage-scale .rlab-bracket {
+  display: inline-block; height: 5px;
+  border-left: 1px solid #9aa5a0; border-right: 1px solid #9aa5a0;
+  border-bottom: 1px solid #9aa5a0;
+}
+.rlab-stage-legend {
+  position: absolute; right: 0.75rem; bottom: 0.65rem;
+  display: flex; align-items: center; gap: 0.75rem;
+  font-size: 10px; color: #9aa5a0; pointer-events: none;
+}
+.rlab-stage-legend i {
+  display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px;
+}
+.rlab-legend-intact { background: #7fa36a; }
+.rlab-legend-released { background: #b25f33; }
+.rlab-stage-aim {
+  position: absolute; left: 50%; top: 0.65rem; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 12px; color: #e6ece8;
+  background: #1a201cd9; border: 1px solid #333b36; border-radius: var(--radius);
+  padding: 0.35rem 0.6rem;
+}
+.rlab-stage-exit {
+  position: absolute; right: 0.75rem; top: 0.65rem;
+}
+
+/* ── Timeline ── */
+.rlab-timeline { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.rlab-transport { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.rlab-timecode {
+  font-family: monospace; font-size: 12px; color: hsl(var(--foreground));
+  margin-left: 0.5rem;
+}
+.rlab-timecode span { color: hsl(var(--muted-foreground)); }
+.rlab-timeline-tracks { position: relative; padding-top: 1.1rem; }
+.rlab-timeline-ruler {
+  position: absolute; top: 0; left: 0; right: 0; height: 1rem;
+  font-size: 9px; font-family: monospace; color: hsl(var(--muted-foreground));
+}
+.rlab-timeline-ruler span { position: absolute; transform: translateX(-50%); }
+.rlab-physics-track {
+  position: relative; height: 1.6rem; border-radius: 4px;
+  background: hsl(var(--muted)); overflow: hidden;
+}
+.rlab-recorded-range {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: hsl(var(--foreground)); opacity: 0.28;
+}
+.rlab-impact-marker {
+  position: absolute; top: 2px; transform: translateX(-50%);
+  color: hsl(var(--foreground));
+  display: flex; align-items: center;
+}
+.rlab-break-tick {
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: #b25f33; opacity: 0.8;
+}
+.rlab-camera-track { position: relative; height: 1.1rem; margin-top: 4px; }
+.rlab-camera-track-line {
+  position: absolute; left: 0; top: 50%; height: 2px; transform: translateY(-50%);
+  background: hsl(var(--border));
+}
+.rlab-camera-diamond {
+  position: absolute; top: 50%; width: 10px; height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: hsl(var(--card)); border: 1px solid hsl(var(--border));
+  cursor: pointer; padding: 0;
+}
+.rlab-camera-diamond:hover { background: hsl(var(--muted)); }
+.rlab-playhead-line {
+  position: absolute; top: -2px; bottom: 0; width: 2px;
+  background: hsl(var(--foreground)); opacity: 0.7; pointer-events: none;
+}
+.rlab-scrubber { width: 100%; margin-top: 2px; accent-color: hsl(var(--foreground)); }
+.rlab-timeline-hint { font-size: 12px; color: hsl(var(--muted-foreground)); }
+
+/* ── Inspector ── */
+.rlab-inspector { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.rlab-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.rlab-field > span {
+  font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground));
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.rlab-number-shell { display: flex; align-items: center; gap: 0.5rem; }
+.rlab-number-shell input { flex: 1; min-width: 0; }
+
+/* ── R1 unified inspector controls ──────────────────────────────
+   Native inputs/selects/textareas previously rendered as unstyled
+   browser UI. They now carry the exact R1 field tokens (h-8,
+   rounded-lg, 13px Inter, theme borders, ring focus) while remaining
+   native elements so commit-on-blur / FormData behavior is unchanged. */
+.rlab-destruction .rlab-field input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.rlab-destruction .rlab-field select,
+.rlab-destruction .rlab-field textarea,
+.rlab-destruction .rlab-number-shell input[type='number'],
+.rlab-destruction .rlab-number-shell input:not([type]) {
+  height: 2rem;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  padding: 0 0.75rem;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+.rlab-destruction .rlab-field textarea {
+  height: auto;
+  min-height: 5rem;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+.rlab-destruction .rlab-field input::placeholder,
+.rlab-destruction .rlab-field textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.7;
+}
+.rlab-destruction .rlab-field input:focus,
+.rlab-destruction .rlab-field select:focus,
+.rlab-destruction .rlab-field textarea:focus {
+  outline: none;
+  border-color: transparent;
+  box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+.rlab-destruction .rlab-field input:disabled,
+.rlab-destruction .rlab-field select:disabled,
+.rlab-destruction .rlab-field textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.rlab-destruction .rlab-field input[type='checkbox'],
+.rlab-destruction .rlab-field input[type='radio'] {
+  height: 1rem;
+  width: 1rem;
+  accent-color: hsl(var(--foreground));
+}
+.rlab-destruction .rlab-scrubber {
+  accent-color: hsl(var(--foreground));
+}
+.rlab-unit { font-size: 11px; color: hsl(var(--muted-foreground)); font-family: monospace; }
+.rlab-vector-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+.rlab-segmented { display: flex; gap: 4px; }
+.rlab-segmented button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  padding: 0.45rem; border-radius: var(--radius); font-size: 12px; font-weight: 600;
+  border: 1px solid transparent; background: transparent; cursor: pointer;
+  color: hsl(var(--foreground));
+}
+.rlab-segmented button:hover { background: hsl(var(--muted)); }
+.rlab-segmented-active { background: hsl(var(--muted)) !important; border-color: hsl(var(--border)) !important; }
+.rlab-energy {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  padding: 0.45rem 0.6rem;
+}
+.rlab-energy strong { font-family: monospace; color: hsl(var(--foreground)); }
+.rlab-helper { font-size: 12px; line-height: 1.55; color: hsl(var(--muted-foreground)); margin: 0; }
+.rlab-rule { border-top: 1px solid hsl(var(--border)); }
+.rlab-details {
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  padding: 0.5rem 0.65rem; font-size: 13px;
+}
+.rlab-details summary { cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.rlab-details summary span { color: hsl(var(--muted-foreground)); font-weight: 500; }
+.rlab-facts { display: flex; flex-direction: column; }
+.rlab-facts > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  font-size: 12px; padding: 0.3rem 0; border-top: 1px solid hsl(var(--border));
+}
+.rlab-facts > div:first-child { border-top: 0; }
+.rlab-facts span { color: hsl(var(--muted-foreground)); }
+.rlab-facts b { font-family: monospace; font-weight: 600; }
+.rlab-launch { display: flex; flex-direction: column; gap: 0.4rem; }
+.rlab-full { width: 100%; }
+.rlab-dialog-actions {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem;
+}
+.rlab-export-preview {
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+  min-height: 160px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0.5rem;
+  color: hsl(var(--muted-foreground)); font-size: 13px; padding: 1rem;
+  background: hsl(var(--muted) / 0.4);
+}
+.rlab-export-preview video { width: 100%; border-radius: calc(var(--radius) - 2px); }
+.rlab-export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+.rlab-export-progress { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.rlab-guide-steps { display: flex; flex-direction: column; gap: 0.9rem; }
+.rlab-guide-step { display: flex; gap: 0.75rem; align-items: flex-start; }
+.rlab-guide-step h3 { font-size: 13.5px; margin: 0 0 0.15rem; }
+.rlab-guide-step p { font-size: 12.5px; color: hsl(var(--muted-foreground)); margin: 0; line-height: 1.55; }
+.rlab-shortcuts {
+  display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 12px;
+  color: hsl(var(--muted-foreground)); margin-top: 1rem;
+}
+.rlab-shortcuts kbd, .rlab-kbd {
+  font-family: monospace; font-size: 10px;
+  border: 1px solid hsl(var(--border)); border-radius: 4px; padding: 0 4px;
+}
+.rlab-attribution { margin-top: 1rem; }
+.rlab-projects { display: flex; flex-direction: column; gap: 0.5rem; }
+.rlab-project-option { display: flex; align-items: center; gap: 0.75rem; width: 100%; justify-content: flex-start; }
+.rlab-project-option-text { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
+.rlab-project-option-text small { font-weight: 400; color: hsl(var(--muted-foreground)); }
+.rlab-toast-wrap {
+  position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%);
+  z-index: 60; width: min(560px, calc(100vw - 2rem));
+}
+.rlab-toast-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+.rlab-fragment-box { font-size: 12px; }
+.rlab-fragment-box code { font-family: monospace; font-size: 11px; }
+.rlab-fragment-box dl {
+  display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0.5rem 0;
+}
+.rlab-fragment-box dt { color: hsl(var(--muted-foreground)); }
+.rlab-fragment-box dd { margin: 0; font-family: monospace; }
+.rlab-notice-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+
+/* Presentation mode: stage takes over, chrome hides */
+.rlab-presentation .rlab-chrome-hide { display: none !important; }
+.rlab-presentation .rlab-stage-frame {
+  height: calc(100dvh - 14rem);
+  min-height: 480px;
+}
+
+@media (max-width: 900px) {
+  .rlab-stage-frame { min-height: 320px; height: 52dvh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rlab-destruction *, .rlab-destruction *::before, .rlab-destruction *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── Fixed desktop workspace: the WebGL stage box fills the stage cell ── */
+.rlab-destruction.rlab-presentation .rlab-ws-head,
+.rlab-destruction.rlab-presentation .rlab-ws-bar,
+.rlab-destruction.rlab-presentation .rlab-ws-side,
+.rlab-destruction.rlab-presentation .rlab-ws-dock { display: none !important; }
+.rlab-destruction.rlab-presentation .rlab-ws-main { grid-template-columns: minmax(0, 1fr); }
+.rlab-destruction .rlab-ws-coords {
+  font-family: monospace;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .rlab-destruction .rlab-ws-stage { position: relative; }
+  .rlab-destruction .rlab-ws-canvas > .rlab-stage-frame {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+  .rlab-destruction .rlab-mobile { display: none; }
+  .rlab-destruction .rlab-ws-dock-body > .rlab-timeline {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 1023.98px) {
+  .rlab-destruction.rlab-presentation .rlab-ws-head,
+  .rlab-destruction.rlab-presentation .rlab-ws-bar,
+  .rlab-destruction.rlab-presentation .rlab-ws-side { display: flex !important; }
+  .rlab-destruction.rlab-presentation .rlab-ws-dock { display: flex !important; }
+  .rlab-destruction.rlab-presentation .rlab-ws-main { grid-template-columns: minmax(0, 1fr); }
+  .rlab-destruction .rlab-ws-bar,
+  .rlab-destruction .rlab-ws-main,
+  .rlab-destruction .rlab-ws-dock { display: none; }
+  .rlab-destruction .rlab-ws { height: auto; }
+  .rlab-destruction .rlab-ws-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .rlab-destruction .rlab-mobile { display: block; }
+}
+
+/**
+ * Destruction Lab — browser-zoom responsiveness layer (50%–150%+).
+ * Shared toolbar/grid/dock/mobile rules live in ../shared/workspace.css;
+ * only stage-specific pressure points are handled here.
+ *
+ * [flow] Long action labels inside the build column wrap instead of
+ * forcing horizontal overflow of the whole panel (the shared Button is
+ * whitespace-nowrap; e.g. "Make a little history — first impact in four
+ * steps" overflowed its column by 30px+). Single-line labels render
+ * exactly as before; only overflowing text reflows, and only inside the
+ * already-scrollable panel — no structural element moves.
+ */
+.rlab-destruction .rlab-build .rlab-full {
+  white-space: normal;
+  text-align: center;
+}
+@media (max-width: 1365.98px) {
+  /* Section header rows (label + hint + icon actions) wrap instead of
+     forcing horizontal overflow in zoom-narrowed build columns. Wide
+     columns render exactly as before. */
+  .rlab-destruction .rlab-build section > div:first-child {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    row-gap: 0.25rem;
+  }
+  .rlab-destruction .rlab-build section h2 { min-width: 0; }
+}
+@media (max-width: 1023.98px) {
+  /* Keep the definite workspace height (instead of the height:auto rule
+     above) so the shared mobile internal-scroll rule applies: tall
+     zoomed content scrolls instead of being cut off below the fold. */
+  .rlab-destruction .rlab-ws { height: 100%; }
+}
+@media (max-height: 700px) {
+  /* Short zoomed viewports: the take timeline scrolls inside the capped
+     dock (shared layer) instead of pushing the transport off-screen. */
+  .rlab-destruction .rlab-ws-dock-body > .rlab-timeline {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

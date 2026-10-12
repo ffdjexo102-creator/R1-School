@@ -1,0 +1,145 @@
+// ─── R1Tube video card ──────────────────────────────────────────────────────
+// Shared by the discovery grid, library pages and the related-videos rail.
+// Presentational only: every number and flag arrives already resolved by the
+// server (access verdict, like/save state, signed thumbnail).
+
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { Lock, Play } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/provider';
+import { formatCompactCount, formatDurationBadge, formatRelativeTime } from '@/lib/r1tube/relative-time';
+import type { PublicVideo } from '@/lib/r1tube/types';
+
+/** Price in whole MAD, always two decimals (cents are the source of truth). */
+export function formatMad(cents: number): string {
+  return `${(cents / 100).toFixed(2)} MAD`;
+}
+
+/** Deterministic subtle avatar tint from the teacher id (no gradients). */
+const AVATAR_TONES = [
+  'bg-slate-700 text-white dark:bg-slate-500',
+  'bg-emerald-800 text-white dark:bg-emerald-700',
+  'bg-slate-600 text-white dark:bg-slate-400 dark:text-slate-900',
+  'bg-emerald-900 text-white dark:bg-emerald-800',
+];
+
+export function TeacherAvatar({
+  teacherId,
+  name,
+  size = 36,
+}: {
+  teacherId: string;
+  name: string | null;
+  size?: number;
+}) {
+  const tone = AVATAR_TONES[Math.abs(hashCode(teacherId)) % AVATAR_TONES.length];
+  const initial = (name ?? '·').trim().charAt(0).toUpperCase();
+  return (
+    <span
+      className={`inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold ${tone}`}
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      aria-hidden="true"
+    >
+      {initial}
+    </span>
+  );
+}
+
+function hashCode(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return h;
+}
+
+type CardLayout = 'grid' | 'row';
+
+export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layout?: CardLayout }) {
+  const { t, locale } = useI18n();
+  const locked = video.accessMode === 'paid' && !video.access.allowed;
+  const duration = formatDurationBadge(video.durationSeconds);
+  const views = t('r1tube.card.views', { count: formatCompactCount(video.viewCount, locale) });
+  const date = formatRelativeTime(video.publishedAt, Date.now(), locale);
+
+  const thumbnail = (
+    <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-900">
+      {video.thumbnailUrl ? (
+        // Provider thumbnails (https only — enforced server-side at import).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={video.thumbnailUrl}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-slate-300 dark:text-slate-600">
+          <Play className="h-8 w-8" aria-hidden="true" />
+        </div>
+      )}
+      {duration && (
+        <span className="absolute bottom-1.5 end-1.5 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+          {duration}
+        </span>
+      )}
+      {locked ? (
+        <span className="absolute start-1.5 top-1.5 flex items-center gap-1 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
+          <Lock className="h-3 w-3" aria-hidden="true" />
+          {formatMad(video.priceCents)}
+        </span>
+      ) : video.accessMode === 'paid' ? (
+        <span className="absolute start-1.5 top-1.5 rounded-md bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
+          {formatMad(video.priceCents)}
+        </span>
+      ) : null}
+    </div>
+  );
+
+  const meta = (
+    <div className="min-w-0 flex-1">
+      <h3
+        className={
+          layout === 'grid'
+            ? 'line-clamp-2 text-[15px] font-medium leading-snug text-slate-900 dark:text-white'
+            : 'line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-white'
+        }
+      >
+        {video.title}
+      </h3>
+      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
+        {video.teacherName ?? '—'}
+      </p>
+      <p className="mt-0.5 truncate text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+        {views}
+        {date ? ` · ${date}` : ''}
+        {video.subject ? ` · ${video.subject}` : ''}
+      </p>
+    </div>
+  );
+
+  if (layout === 'row') {
+    return (
+      <Link
+        href={`/r1tube/${video.id}`}
+        className="group flex gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+      >
+        <div className="w-40 shrink-0">{thumbnail}</div>
+        {meta}
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      href={`/r1tube/${video.id}`}
+      className="group flex flex-col gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+    >
+      {thumbnail}
+      <div className="flex gap-3">
+        <TeacherAvatar teacherId={video.teacherId} name={video.teacherName} />
+        {meta}
+      </div>
+    </Link>
+  );
+}

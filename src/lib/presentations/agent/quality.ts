@@ -301,6 +301,11 @@ export interface RefineOptions {
   /** Stop refining below this many outstanding weaknesses. */
   targetWeaknesses?: number;
   /**
+   * Request-budget gate, checked before every pass. When it returns false the
+   * loop keeps the last validated document and records why it stopped — a new
+   * refinement round is never started without time to finish it.
+   */
+  shouldContinue?: () => boolean;  /**
    * Additional deterministic issues measured outside geometry inspection —
    * unmet user requirements, authored-scene defects. The loop keeps refining
    * while either the weaknesses or these remain above target, and a pass is
@@ -334,6 +339,10 @@ export async function runRefineLoop(
 
   for (let round = 1; round <= maxPasses; round += 1) {
     if (inspection.weaknesses.length <= target && extra.length === 0) break;
+    if (options.shouldContinue && !options.shouldContinue()) {
+      notes.push('refinement stopped: execution budget exhausted — keeping the validated result');
+      break;
+    }
     let ops: AgentOp[] | null = null;
     try {
       ops = await options.refiner({

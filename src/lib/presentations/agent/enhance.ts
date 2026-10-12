@@ -187,6 +187,10 @@ export interface EnhanceOptions {
   maxTokens?: number;
   /** The model the user picked, forwarded to the transport. */
   model?: string;
+  /** Per-call ceiling, clamped to the remaining request budget by the caller. */
+  timeoutMs?: number;
+  /** Request-level cancellation; aborts the enhancement call. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -209,6 +213,9 @@ export async function enhancePrompt(
   };
   const transport = options.transport ?? generateJson;
   try {
+    // No budget left (or already cancelled): skip the model call entirely and
+    // use the deterministic spec — enhancement is advisory, never required.
+    if (options.signal?.aborted) return fallback();
     const apiKey = await resolveAiKey();
     if (!apiKey) return fallback();
     const inventory = options.doc
@@ -238,7 +245,8 @@ Return the JSON specification now.`,
       apiKey,
       temperature: 0.4,
       maxTokens: options.maxTokens ?? 2000,
-      timeoutMs: 60000,
+      timeoutMs: options.timeoutMs ?? 60000,
+      ...(options.signal ? { signal: options.signal } : {}),
       // The user's model pick applies to the enhancement turn too, so the whole
       // request is served by the model they chose.
       ...(options.model ? { model: options.model } : {}),

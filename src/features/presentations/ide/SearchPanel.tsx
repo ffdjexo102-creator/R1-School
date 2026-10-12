@@ -1,8 +1,8 @@
 // ─── R1 Presentation Studio: Coding Mode source search ─────────────────────────
-// Searches the three source fields of every slide, in memory, on the canonical
-// document. There is no index to build and nothing to invalidate: results are
-// computed from the same values the editor and the explorer are showing, so a
-// result can never point at text that has since been rewritten.
+// Searches the three source fields of every slide, in memory. Unsaved buffer
+// text wins over the canonical document wherever a slide has an open draft, so
+// a result always points at what the editor is actually showing — never at
+// text the author already rewrote.
 
 'use client';
 
@@ -25,11 +25,16 @@ export interface SearchPanelProps {
   query: string;
   onQueryChange: (value: string) => void;
   onOpen: (slideId: string, file: SourceFile, line: number, column: number) => void;
+  /**
+   * Unsaved buffer text by slide id. When a slide has an entry, its text is
+   * searched instead of the canonical source, so hits track dirty buffers.
+   */
+  drafts?: Record<string, { html: string; css: string; js: string } | null | undefined>;
 }
 
 const MAX_HITS = 200;
 
-export function SearchPanel({ query, onQueryChange, onOpen }: SearchPanelProps) {
+export function SearchPanel({ query, onQueryChange, onOpen, drafts }: SearchPanelProps) {
   const { doc } = usePresentationStore();
   const [caseSensitive, setCaseSensitive] = useState(false);
 
@@ -40,9 +45,11 @@ export function SearchPanel({ query, onQueryChange, onOpen }: SearchPanelProps) 
     const out: SearchHit[] = [];
     doc.slides.forEach((slide, i) => {
       const source = slide.source;
-      if (!source) return;
+      const draft = drafts?.[slide.id];
       for (const file of SOURCE_FILE_ORDER) {
-        const text = source[file];
+        // A draft, when open, is what the editor shows — search that. An empty
+        // draft field still counts: the author may have cleared the layer.
+        const text = draft ? draft[file] : (source?.[file] ?? '');
         if (!text) continue;
         const haystack = caseSensitive ? text : text.toLowerCase();
         const lines = text.split('\n');
@@ -66,7 +73,7 @@ export function SearchPanel({ query, onQueryChange, onOpen }: SearchPanelProps) 
       }
     });
     return out;
-  }, [caseSensitive, doc.slides, query]);
+  }, [caseSensitive, doc.slides, drafts, query]);
 
   return (
     <div

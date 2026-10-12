@@ -92,3 +92,22 @@ export const CODING_SHORTCUTS: CodingShortcut[] = [
 /** Bindings CodeMirror already owns. Listed so the UI can say so truthfully
  *  instead of advertising a shortcut the editor would intercept anyway. */
 export const EDITOR_OWNED_KEYS = ['Ctrl+A', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+Z', 'Ctrl+Shift+Z'];
+
+/**
+ * True when a window-level Coding Mode shortcut may handle this key event.
+ *
+ * The workspace listens in the capture phase, so without a target check it
+ * would hijack keys typed anywhere in the Studio — the agent composer, the
+ * search box, the command palette. Those targets keep their keys; only the
+ * CodeMirror editor (content and its own find panel, both inside `.cm-editor`)
+ * and non-editable chrome hand keys to the workspace.
+ */
+export function shouldHandleCodingKey(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  if (!t || typeof t.closest !== 'function') return true;
+  if (t.closest('.cm-editor')) return true;
+  if (t.isContentEditable) return false;
+  const tag = t.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+  return true;
+}

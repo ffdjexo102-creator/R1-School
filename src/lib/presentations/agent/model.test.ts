@@ -35,8 +35,7 @@ function callCount(t: { mock?: { calls: unknown[] } }): number {
   return t.mock?.calls.length ?? 0;
 }
 
-describe('runAgentTurn recovery', () => {
-  it('returns the first valid answer without a second call', async () => {
+describe('runAgentTurn recovery', () => {  it('returns the first valid answer without a second call', async () => {
     const t = vi.fn(transportThat('ok')) as unknown as ModelTransport & { mock: { calls: unknown[] } };
     const result = await runAgentTurn('sys', 'user', t);
     expect((result.response as { operations: unknown[] }).operations).toHaveLength(1);
@@ -128,5 +127,34 @@ describe('runAgentTurn recovery', () => {
   it('surfaces a safety block as such, never as a JSON problem', async () => {
     const t = (async () => { throw new Error('Gemini safety block triggered'); }) as unknown as ModelTransport;
     await expect(runAgentTurn('sys', 'user', t)).rejects.toMatchObject({ code: 'safety' });
+  });
+
+  it('rejects immediately with a timeout error when the budget already expired', async () => {
+    const t = vi.fn(transportThat('ok')) as unknown as ModelTransport & { mock: { calls: unknown[] } };
+    const controller = new AbortController();
+    controller.abort();
+    const err = await runAgentTurn('sys', 'user', t, undefined, 1000, {
+      parse: (raw: unknown) => raw as never,
+      signal: controller.signal,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentError);
+    expect((err as AgentError).code).toBe('timeout');
+    expect((err as AgentError).message).toMatch(/timed out/i);
+    expect((err as AgentError).message).not.toMatch(/succeed/i);
+    expect(t).not.toHaveBeenCalled();
+  });
+
+  it('maps an aborted in-flight turn to timeout, never to transport', async () => {
+    const controller = new AbortController();
+    const t = (async () => {
+      controller.abort();
+      throw new Error('fetch aborted');
+    }) as unknown as ModelTransport;
+    const err = await runAgentTurn('sys', 'user', t, undefined, 1000, {
+      parse: (raw: unknown) => raw as never,
+      signal: controller.signal,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentError);
+    expect((err as AgentError).code).toBe('timeout');
   });
 });

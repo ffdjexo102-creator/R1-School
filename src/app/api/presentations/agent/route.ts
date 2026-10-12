@@ -9,7 +9,15 @@ import type { Presentation } from '@/lib/presentations/schema';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
 import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildAgentUserPrompt, buildRefinementUserPrompt } from '@/lib/presentations/agent/prompts';
-import { runAgentTurn, AgentError } from '@/lib/presentations/agent/model';
+import { runAgentTurn, AgentError, AGENT_TIMEOUT_MESSAGE } from '@/lib/presentations/agent/model';
+import {
+  AGENT_REQUEST_TIMEOUT_MS,
+  StaleVersionError,
+  acquireLock,
+  createAgentBudget,
+  releaseLock,
+  type AgentBudget,
+} from '@/lib/presentations/agent/execution-budget';
 import { runPipeline } from '@/lib/presentations/agent/pipeline';
 import type { PipelineSuccess } from '@/lib/presentations/agent/pipeline';
 import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agent/ops-schema';
@@ -67,19 +75,33 @@ const RequestSchema = z.object({
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
-const LOCKS = new Map<string, number>();
-const LOCK_TTL_MS = 90_000;
+// The lock is advisory (in-memory, single instance) — correctness of the
+// commit itself does NOT depend on it (see saveDocument's compare-and-swap).
+// Ownership: acquire returns a token; only the holder may release. A TTL
+// expiry lets a new holder in, but the old holder can never release (or
+// commit through) the new holder's work.
+// (Implementation lives in ./execution-budget — see AGENT_REQUEST_TIMEOUT_MS
+// for the documented request-level budget.)
 
-function acquireLock(id: string): boolean {
-  const now = Date.now();
-  const held = LOCKS.get(id);
-  if (held && now - held < LOCK_TTL_MS) return false;
-  LOCKS.set(id, now);
-  return true;
+function timeoutResponse(): NextResponse {
+  return NextResponse.json(
+    { status: 'error', errors: [{ index: -1, op: '*', message: AGENT_TIMEOUT_MESSAGE }] },
+    { status: 504 },
+  );
 }
 
-function releaseLock(id: string): void {
-  LOCKS.delete(id);
+function cancelledResponse(): NextResponse {
+  return NextResponse.json(
+    { status: 'error', errors: [{ index: -1, op: '*', message: 'The request was cancelled before anything was committed. Nothing was saved.' }] },
+    { status: 499 },
+  );
+}
+
+function staleResponse(): NextResponse {
+  return NextResponse.json(
+    { status: 'error', errors: [{ index: -1, op: '*', message: 'This presentation changed while the AI was working. Nothing was overwritten — retry against the latest version.' }] },
+    { status: 409 },
+  );
 }
 
 /**
@@ -140,27 +162,29 @@ async function saveDocument(
   userId: string,
   doc: Presentation,
   label: string,
+  expectedVersion: number,
 ): Promise<{ version: number }> {
-  const { data: row } = await supabase
+  // Fencing: the update only lands when the row is still at the version this
+  // request read. A worker that outlived its lock (or lost a race) gets zero
+  // rows back instead of overwriting the newer version — the commit is safe
+  // even when the advisory lock has expired.
+  const nextVersion = expectedVersion + 1;
+  const { data, error } = await supabase
     .from('presentations')
-    .select('version')
+    .update({ document: doc, theme: doc.theme, title: doc.title, version: nextVersion })
     .eq('id', id)
     .eq('creator_id', userId)
-    .maybeSingle();
-  const version = ((row as { version?: number } | null)?.version ?? 1) + 1;
-  const { error } = await supabase
-    .from('presentations')
-    .update({ document: doc, theme: doc.theme, title: doc.title, version })
-    .eq('id', id)
-    .eq('creator_id', userId);
+    .eq('version', expectedVersion)
+    .select('version');
   if (error) throw new Error('Could not save the AI result.');
+  if (!data || data.length === 0) throw new StaleVersionError(expectedVersion);
   await supabase.from('presentation_versions').insert({
     presentation_id: id,
-    version,
+    version: nextVersion,
     label: label.slice(0, 200),
     snapshot: doc,
   });
-  return { version };
+  return { version: nextVersion };
 }
 
 export async function POST(req: NextRequest) {
@@ -189,16 +213,29 @@ export async function POST(req: NextRequest) {
   }
   const model = modelSelection.model ?? DEFAULT_AGENT_MODEL;
 
-  if (!acquireLock(presentationId)) {
+  const owner = acquireLock(presentationId);
+  if (!owner) {
     return NextResponse.json(
       { status: 'error', errors: [{ index: -1, op: '*', message: 'An AI transaction is already running for this presentation. Wait for it to finish.' }] },
       { status: 409 },
     );
   }
+  // The execution budget starts with the agent operation. It aborts on
+  // deadline expiry or client disconnect; every model leg below receives the
+  // remaining time and the shared signal.
+  const budget = createAgentBudget(
+    AGENT_REQUEST_TIMEOUT_MS,
+    (req as { signal?: AbortSignal }).signal,
+  );
   try {
     const supabase = createServerSupabaseClient();
     const row = await loadOwned(supabase, presentationId, auth.user.id);
     if (!row) return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Not found.' }] }, { status: 404 });
+    // Fencing base: the version this request read. commitResult refuses to
+    // persist unless the row is still here, so a stale worker can never
+    // overwrite a newer transaction — even one that committed after this
+    // request's lock expired.
+    const baseVersion = row.version;
 
     let doc: Presentation;
     try {
@@ -218,19 +255,22 @@ export async function POST(req: NextRequest) {
       }
       const ctx = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
       try {
+        if (!budget.canStartLeg()) return timeoutResponse();
         const { response } = await runAgentTurn(
           buildDiscussionSystemPrompt(buildAgentSystemPrompt()),
           buildDiscussionUserPrompt(intent, ctx, history ?? []),
           undefined,
           undefined,
           2000,
-          { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.', model },
+          { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.', model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
         );
         // Re-parse at the boundary: the discussion envelope is what reaches the
         // client, so it is validated here even if a transport skipped it.
         return NextResponse.json({ status: 'discuss' as const, ...parseAgentDiscussion(response) });
       } catch (e) {
         if (e instanceof AgentError) {
+          if (e.code === 'timeout') return timeoutResponse();
+          if (budget.signal.aborted) return cancelledResponse();
           const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : 502;
           return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
         }
@@ -257,10 +297,12 @@ export async function POST(req: NextRequest) {
         : detectDesignIntent(intent, elementIds.length > 0);
 
       if (routing.route === 'design') {
-        return generateDesign({
+        // Awaited (not floating): generateDesign's commit must stay inside
+        // this try so fencing failures map to 409 instead of escaping.
+        return await generateDesign({
           supabase, presentationId, userId: auth.user.id, doc, intent,
           slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120), model,
-          renderProblems,
+          renderProblems, budget, baseVersion,
         });
       }
 
@@ -269,7 +311,9 @@ export async function POST(req: NextRequest) {
       // only improve the request, never replace it (the original intent is kept
       // verbatim in the spec), and it degrades to a deterministic spec when the
       // enhancement model is unavailable, so it is never a point of failure.
-      const enhanced = await enhancePrompt(intent, { doc, model });
+      // The enhancement call is clamped to the remaining budget; when none
+      // remains it resolves deterministically without a model call.
+      const enhanced = await enhancePrompt(intent, { doc, model, timeoutMs: budget.timeoutMsFor(60000), signal: budget.signal });
       const ctx = ctx0;
       // Deterministic, verbatim requirement extraction — independent of any
       // model, so requirements exist even when enhancement is unavailable.
@@ -279,27 +323,36 @@ export async function POST(req: NextRequest) {
       // for complete JSON; truncation otherwise fails extraction).
       const slideAsk = intent.match(/(\d+)\s*-?\s*slides?/i);
       const requested = slideAsk ? Math.max(1, Math.min(20, parseInt(slideAsk[1], 10))) : 0;
-      const budget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
+      const tokenBudget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
 
       let modelOps;
       let modelDestructive = false;
       try {
+        if (!budget.canStartLeg()) return timeoutResponse();
         const { response } = await runAgentTurn(
           buildAgentSystemPrompt(),
           buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec)),
           undefined,
           AGENT_FIELD_GUIDE,
-          budget,
-          { model },
+          tokenBudget,
+          { model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
         );
         modelOps = response.operations;
         modelDestructive = response.destructive;
       } catch (e) {
         if (e instanceof AgentError) {
+          if (e.code === 'timeout') return timeoutResponse();
+          if (budget.signal.aborted) return cancelledResponse();
           const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : e.code === 'bad_response' ? 422 : 502;
           return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
         }
         throw e;
+      }
+      // A text-only reply with no operations must never become a "successful"
+      // commit: persisting an unchanged document as a new AI version looks
+      // like success while creating no slides.
+      if (!modelOps || modelOps.length === 0) {
+        return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'The AI returned no usable operations, so nothing was created.' }] }, { status: 422 });
       }
       const result = runPipeline(doc, modelOps, defaultSlideId, modelDestructive);
       if (!result.ok) {
@@ -347,6 +400,9 @@ export async function POST(req: NextRequest) {
           return refined.document;
         }, {
           maxPasses: 2,
+          // A refinement round never starts without time left in the request
+          // budget; the loop then keeps the last validated document.
+          shouldContinue: () => budget.canStartLeg(),
           // Unmet requirements and authored-scene defects keep the loop alive
           // just like geometry weaknesses do.
           recheck: (d) => [
@@ -369,7 +425,7 @@ export async function POST(req: NextRequest) {
               undefined,
               AGENT_FIELD_GUIDE,
               4000,
-              { model },
+              { model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
             );
             return response.operations;
           },
@@ -398,12 +454,24 @@ export async function POST(req: NextRequest) {
       const finalReq = inspectRequirements(finalResult.document, requirements);
       quality.requirements = { checked: finalReq.checked, unmet: finalReq.unmet };
 
+      // Commit policy on budget expiry (explicit): cancellation before a
+      // commit never persists anything (499). A deadline expiry after a valid
+      // result was built still ships that validated result — the same commit
+      // the path would have made — with the shortfall recorded in quality
+      // notes, rather than discarding proven work. Anything earlier is a 504
+      // with nothing saved.
+      if (budget.signal.aborted) {
+        return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+      }
+
       if (finalResult.needsPreview) {
         return NextResponse.json(
           { status: 'preview' as const, operations: finalOps, summary: finalResult.summary, quality, enhanced: enhanced.enhanced },
         );
       }
-      return commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), { quality, enhanced: enhanced.enhanced });
+      // Awaited: the fenced commit below must stay inside this try so a stale
+      // row maps to 409 instead of escaping as an unhandled rejection.
+      return await commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), baseVersion, { quality, enhanced: enhanced.enhanced });
     }
 
     // action === 'apply': client sends back preview ops; NEVER trust them —
@@ -434,9 +502,17 @@ export async function POST(req: NextRequest) {
     if (!result.ok) {
       return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
     }
-    return commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit');
+    if (budget.signal.aborted) {
+      return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+    }
+    return await commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit', baseVersion);
+  } catch (e) {
+    // Fencing: the row moved underneath this worker — report, never overwrite.
+    if (e instanceof StaleVersionError) return staleResponse();
+    throw e;
   } finally {
-    releaseLock(presentationId);
+    budget.dispose();
+    releaseLock(presentationId, owner);
   }
 }
 
@@ -467,8 +543,11 @@ async function generateDesign(args: {
   model?: string;
   /** Problems measured on the previous design once it actually rendered. */
   renderProblems?: string[];
+  budget: AgentBudget;
+  /** Row version read at request start — the commit fence. */
+  baseVersion: number;
 }) {
-  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems } = args;
+  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems, budget, baseVersion } = args;
   const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
   // Requirements for this path: deterministic, verbatim — minus slide-count
   // asks, which are deck-level and cannot be judged from a single design.
@@ -484,12 +563,16 @@ async function generateDesign(args: {
   let planned: DesignPlan | null = null;
   try {
     // Same broker, same correction retry — planning adds no new transport.
+    // Skipped outright when the budget cannot start another leg.
+    if (!budget.canStartLeg()) throw new AgentError('timeout', AGENT_TIMEOUT_MESSAGE);
     planned = await planDesign(
       intent,
       async ({ systemPrompt, userPrompt }) => {
         const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 1600, {
           parse: (raw) => (raw as { plan?: unknown })?.plan ?? raw,
           ...(model ? { model } : {}),
+          timeoutMs: budget.timeoutMsFor(120000),
+          signal: budget.signal,
         });
         return response;
       },
@@ -518,8 +601,17 @@ async function generateDesign(args: {
         .join('\n\n')
     : '';
   let lastError = 'The design could not be generated.';
+  // Last fully-validated design, retained so a budget expiry still ships
+  // proven work instead of discarding it (commit policy: validated work is
+  // preserved; only unvalidated drafts are dropped).
+  let lastGood: { result: PipelineSuccess; artifact: { summary: unknown; plan: DesignPlan; design: { html: string; css?: string; js?: string } } } | null = null;
 
   for (let attempt = 0; attempt < MAX_DESIGN_ATTEMPTS; attempt += 1) {
+    // No new attempt starts without time left; cancellation stops immediately.
+    if (!budget.canStartLeg()) {
+      lastError = budget.timedOut() ? AGENT_TIMEOUT_MESSAGE : 'The request was cancelled before the design was finished.';
+      break;
+    }
     let artifact;
     try {
       const { response } = await runAgentTurn(
@@ -541,14 +633,19 @@ async function generateDesign(args: {
           parse: parseDesignArtifact,
           retryHint: `DESIGN MODE: reply with {"plan":{...},"design":{"html","css","js"},"summary":[...]}. The design must fill the ${1280}x${720} slide and use no external resources.`,
           ...(model ? { model } : {}),
+          timeoutMs: budget.timeoutMsFor(120000),
+          signal: budget.signal,
         },
       );
       artifact = response;
     } catch (e) {
       lastError = e instanceof AgentError ? e.message : String(e).slice(0, 200);
       // A malformed reply is worth one more try with the reason attached; a
-      // safety block or a missing key is not.
+      // safety block or a missing key is not. Timeouts/cancellation stop via
+      // the budget gate above instead of burning another attempt.
       if (e instanceof AgentError && (e.code === 'safety' || e.code === 'no_key')) break;
+      if (e instanceof AgentError && e.code === 'timeout') break;
+      if (budget.signal.aborted) break;
       problems = [`The previous reply was unusable: ${lastError}`];
       continue;
     }
@@ -612,13 +709,19 @@ async function generateDesign(args: {
     // (bounded by MAX_DESIGN_ATTEMPTS); on the final attempt the best design
     // we have ships with the gap reported — a heuristic never takes a slide away.
     const reqCheck = inspectRequirements(result.document, requirements, { structuralOnly: true });
+    lastGood = { result, artifact };
     if (reqCheck.unmet.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
       problems = reqCheck.unmet;
       lastError = `Requirement check: ${reqCheck.unmet[0]}`;
       continue;
     }
 
-    return commitResult(supabase, presentationId, userId, result, label, {
+    if (budget.signal.aborted) {
+      // Validated work exists but the request was cancelled: never commit
+      // unseen work — report, do not persist.
+      return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+    }
+    return await commitResult(supabase, presentationId, userId, result, label, baseVersion, {
       mode: 'design',
       designSummary: artifact.summary,
       designPlan: artifact.plan,
@@ -626,6 +729,22 @@ async function generateDesign(args: {
       requirements: { checked: reqCheck.checked, unmet: reqCheck.unmet },
     });
   }
+
+  // Budget expiry with a validated design in hand still ships it — the same
+  // commit the loop would have made — instead of discarding proven work.
+  // Cancellation, or expiry with nothing validated, saves nothing.
+  if (budget.signal.aborted && !budget.timedOut()) return cancelledResponse();
+  if (lastGood && budget.timedOut()) {
+    return await commitResult(supabase, presentationId, userId, lastGood.result, label, baseVersion, {
+      mode: 'design',
+      designSummary: lastGood.artifact.summary,
+      designPlan: lastGood.artifact.plan,
+      attempts: MAX_DESIGN_ATTEMPTS,
+      timedOut: true,
+      note: 'Refinement ran out of execution budget; the last validated design was kept.',
+    });
+  }
+  if (budget.timedOut()) return timeoutResponse();
 
   return NextResponse.json(
     {
@@ -641,6 +760,7 @@ async function commitResult(
   userId: string,
   result: PipelineSuccess,
   label: string,
+  baseVersion: number,
   extra?: Record<string, unknown>,
 ) {
   // Final whole-document gate before persistence.
@@ -651,6 +771,8 @@ async function commitResult(
       { status: 422 },
     );
   }
-  const { version } = await saveDocument(supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200));
+  // saveDocument throws StaleVersionError when the row moved: the POST
+  // handler maps it to 409 and nothing is overwritten.
+  const { version } = await saveDocument(supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200), baseVersion);
   return NextResponse.json({ status: 'applied' as const, document: result.document, summary: result.summary, version, ...(extra ?? {}) });
 }

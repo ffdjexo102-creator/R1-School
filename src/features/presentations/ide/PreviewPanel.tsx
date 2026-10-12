@@ -111,7 +111,7 @@ export function PreviewPanel({
           Preview
         </span>
         <span className="truncate text-[11px] text-slate-600 dark:text-slate-400">
-          {running ? 'Draft · sandboxed run' : `Slide ${slideIndex + 1} of ${totalSlides} · canonical`}
+          {running && runDoc ? 'Draft · sandboxed run' : `Slide ${slideIndex + 1} of ${totalSlides} · canonical`}
         </span>
         <button
           type="button"

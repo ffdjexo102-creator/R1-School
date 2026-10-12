@@ -30,7 +30,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "img-src 'self' data: blob: https://images.unsplash.com https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://*.supabase.co https://phet.colorado.edu https://phet-direct.colorado.edu",
   "font-src 'self' data:",
-  "media-src 'self' blob:",
+  "media-src 'self' blob: https://*.supabase.co",
   // Workers: RStudio code views use blob: workers for syntax highlighting.
   // Keep blob: allowed so editor workers are not blocked in some browsers.
   "worker-src 'self' blob:",
@@ -39,7 +39,7 @@ const contentSecurityPolicy = [
   // PhET simulations: primary HTML5 are same-origin under /phet/sims/,
   // prototype/cheerpj simulations are served from phet.colorado.edu (and phet-direct).
   // RStudio is rendered natively same-origin. Allow all trusted PhET origins.
-  "frame-src 'self' https://phet.colorado.edu https://phet-direct.colorado.edu",
+  "frame-src 'self' https://phet.colorado.edu https://phet-direct.colorado.edu https://www.youtube.com https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

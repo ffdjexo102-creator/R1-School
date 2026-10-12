@@ -161,6 +161,12 @@ interface LlmCallOptions {
   maxTokens?: number;
   timeoutMs?: number;
   /**
+   * Cooperative cancellation (request-level deadline, client disconnect).
+   * Forwarded to the provider-layer call and merged with the legacy fetch
+   * timeout below — an abort stops waiting without leaking key material.
+   */
+  signal?: AbortSignal;
+  /**
    * Explicit model override (a Presentation Agent selection). When present it
    * is the model actually used, and the configured env fallback chain still
    * backs it up, so a temporarily unavailable pick degrades instead of failing.
@@ -227,6 +233,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     timeoutMs = 90000,
     model: modelOverride,
     attachments,
+    signal,
   } = options;
 
   // ── Provider Layer (bounded combo execution) ──────────────────────────────
@@ -250,6 +257,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       topP: GEMINI_INFERENCE_DEFAULTS.top_p,
       maxTokens,
       timeoutMs,
+      ...(signal ? { signal } : {}),
     });
     if (outcome?.text?.trim()) return outcome.text;
     if (outcome) throw new Error('AI provider returned an empty completion.');
@@ -271,8 +279,15 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
   let lastStatus = 404;
 
   for (const model of candidateModels) {
+    if (signal?.aborted) {
+      const cancelled: unknown = new Error('AI request was cancelled.');
+      (cancelled as { name?: string }).name = 'AbortError';
+      throw cancelled;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const onOuterAbort = () => controller.abort();
+    signal?.addEventListener('abort', onOuterAbort, { once: true });
     try {
       const url = `${effectiveBase}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(url, {
@@ -330,6 +345,9 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       });
     } catch (err: any) {
       clearTimeout(timeout);
+      // Request-level cancellation wins over per-model fallback: an aborted
+      // operation must stop, not try the next model.
+      if (signal?.aborted) throw err;
       if (err?.name === 'AbortError' || err?.message?.includes('abort')) {
         lastStatus = 408;
         lastErrorText = 'Request timed out';
@@ -339,7 +357,16 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       if (err?.message?.includes('Gemini safety block') || lastStatus === 400 || lastStatus === 401) {
         throw err;
       }
-      throw err;
+      // Transport-level failures (DNS, reset connections, fetch failures) are
+      // transient by nature: try the next model instead of failing the whole
+      // request on the first unreachable attempt.
+      lastStatus = 503;
+      lastErrorText = String(err?.message ?? 'Network error').slice(0, 500);
+      console.warn(`[lessons:llm] Gemini model ${model} unreachable (${lastErrorText}); trying fallback`);
+      continue;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', onOuterAbort);
     }
   }
   console.error(`[lessons:llm] All Gemini models unavailable (last status ${lastStatus})`, lastErrorText);
@@ -347,6 +374,18 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
     { status: lastStatus },
   );
+}
+
+/** Terminal credential/rejection errors: retrying them is pointless — the second
+ *  attempt fails exactly like the first (this is the "two attempts failed
+ *  because the provider rejected its credentials" pattern). Everything else
+ *  gets the one bounded retry for genuinely transient faults. */
+function isTerminalLlmError(err: unknown): boolean {
+  if (err instanceof LlmProviderError) {
+    return err.status === 400 || err.status === 401 || err.status === 422;
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /safety/i.test(msg);
 }
 
 /** One-shot LLM call + strict JSON extraction (one internal retry on bad JSON). */
@@ -359,6 +398,8 @@ export async function generateJson<T>(options: LlmCallOptions): Promise<T> {
     } catch (err) {
       lastErr = err;
       console.error(`[lessons:llm] attempt ${attempt + 1} failed`, err);
+      if (options.signal?.aborted) break;
+      if (isTerminalLlmError(err)) break;
     }
   }
   throw lastErr instanceof Error

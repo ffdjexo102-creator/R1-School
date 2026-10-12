@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { CODING_SHORTCUTS, EDITOR_OWNED_KEYS } from './coding-shortcuts';
+import { CODING_SHORTCUTS, EDITOR_OWNED_KEYS, shouldHandleCodingKey } from './coding-shortcuts';
 import { SHORTCUTS, isTextEditingTarget } from '../shortcuts';
 
 /** Build a KeyboardEvent-shaped object the matchers can read. */
@@ -102,6 +102,42 @@ describe('Coding Mode shortcut registry', () => {
     expect(ids.has('copy')).toBe(false);
     expect(ids.has('undo')).toBe(false);
     expect(EDITOR_OWNED_KEYS).toContain('Ctrl+Z');
+  });
+});
+
+describe('shouldHandleCodingKey targets the editor, not the surrounding UI', () => {
+  function keyEvent(target: HTMLElement): KeyboardEvent {
+    return { target, key: 'f', ctrlKey: true } as unknown as KeyboardEvent;
+  }
+
+  it('handles keys from non-editable chrome', () => {
+    expect(shouldHandleCodingKey(keyEvent(document.createElement('div')))).toBe(true);
+  });
+
+  it('ignores keys typed in the agent composer and other text fields', () => {
+    for (const tag of ['textarea', 'input', 'select']) {
+      expect(shouldHandleCodingKey(keyEvent(document.createElement(tag)))).toBe(false);
+    }
+    const editable = document.createElement('div');
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    expect(shouldHandleCodingKey(keyEvent(editable))).toBe(false);
+  });
+
+  it('still handles keys inside CodeMirror, including its find panel', () => {
+    const editor = document.createElement('div');
+    editor.className = 'cm-editor';
+    const content = document.createElement('div');
+    Object.defineProperty(content, 'isContentEditable', { value: true });
+    editor.appendChild(content);
+    document.body.appendChild(editor);
+    try {
+      expect(shouldHandleCodingKey(keyEvent(content))).toBe(true);
+      const findInput = document.createElement('input');
+      editor.appendChild(findInput);
+      expect(shouldHandleCodingKey(keyEvent(findInput))).toBe(true);
+    } finally {
+      editor.remove();
+    }
   });
 });
 

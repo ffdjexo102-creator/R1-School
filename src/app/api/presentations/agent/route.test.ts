@@ -38,20 +38,31 @@ function builder(rows: Record<string, unknown>[]) {
   let current = rows;
   let eqCount = 0;
   let updating = false;
+  let pendingPatch: Record<string, unknown> | null = null;
   const b: Record<string, unknown> = {};
-  b.select = vi.fn(() => b);
+  b.select = vi.fn((..._args: unknown[]) => {
+    // Update terminal (compare-and-swap): the fence filters first, then the
+    // patch lands atomically — exactly like PostgREST. Zero matched rows
+    // means a newer version moved underneath the worker: nothing persists.
+    if (updating) {
+      if (current.length > 0 && pendingPatch) {
+        for (const r of current) Object.assign(r, pendingPatch);
+        mocks.saved.push(pendingPatch);
+      }
+      pendingPatch = null;
+      return Promise.resolve({ data: current, error: null });
+    }
+    return b;
+  });
   b.eq = vi.fn((k: string, v: unknown) => {
     current = current.filter((r) => r[k] === v);
     eqCount += 1;
-    // update().eq().eq() terminal: resolve like PostgREST.
-    if (updating && eqCount >= 2) return Promise.resolve({ data: null, error: null });
     return b;
   });
   b.maybeSingle = vi.fn(async () => ({ data: current[0] ?? null, error: null }));
   b.single = vi.fn(async () => ({ data: current[0] ?? null, error: null }));
   b.update = vi.fn((patch: Record<string, unknown>) => {
-    for (const r of current) Object.assign(r, patch);
-    mocks.saved.push(patch);
+    pendingPatch = patch;
     updating = true;
     return b;
   });
@@ -101,11 +112,12 @@ mocks.tables.versions = [];
 
 import { POST } from './route';
 
-function req(body: unknown) {
+function req(body: unknown, init?: { signal?: AbortSignal }) {
   return new NextRequest('http://localhost/api/presentations/agent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    ...(init?.signal ? { signal: init.signal } : {}),
   });
 }
 
@@ -285,6 +297,36 @@ describe('POST /api/presentations/agent', () => {
     const data = await res.json();
     expect(data.errors[0].message).toMatch(/boom/);
   });
+
+  it('rejects a text-only reply with no operations instead of committing nothing', async () => {
+    ownDoc();
+    mocks.modelResponse = { plan: ['Talk'], summary: ['No ops'], destructive: false, operations: [] };
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle the heading', slideId: 'slide-1' }));
+    expect(res.status).toBe(422);
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(data.errors[0].message).toMatch(/no usable operations/i);
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.versions).toHaveLength(0);
+  });
+
+  it('commits real slides for a successful generation request', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      plan: ['Build'], summary: ['Create 2 slides'], destructive: false,
+      operations: [
+        { op: 'create_slide', ref: 's1', name: 'Intro' },
+        { op: 'create_slide', ref: 's2', name: 'Body', after: '$s1' },
+      ],
+    };
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'add two slides named Intro and Body' }));
+    const data = await res.json();
+    // Two plain slides need no preview: the generation commits real slides.
+    expect(data.status).toBe('applied');
+    expect(data.document.slides).toHaveLength(3);
+    expect(data.document.slides.map((s: { name: string }) => s.name)).toContain('Intro');
+    expect(mocks.saved).toHaveLength(1);
+  });
 });
 
 describe('POST /api/presentations/agent · discuss', () => {
@@ -346,5 +388,107 @@ describe('POST /api/presentations/agent · discuss', () => {
     ownDoc();
     const res = await POST(req({ presentationId: PID, action: 'discuss' }));
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/presentations/agent · execution budget and fencing', () => {
+  function retitleResponse() {
+    return {
+      plan: ['Retitle'], summary: ['Edit text'],
+      destructive: false,
+      operations: [{ op: 'update_text', slideId: 'slide-1', elementId: 'el-1', text: { paragraphs: [{ runs: [{ text: 'Budgeted' }] }] } }],
+    };
+  }
+
+  it('lets a slow-but-within-budget generation call commit', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return { response: mocks.modelResponse, model: 'stub' };
+      },
+    );
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('applied');
+    expect(data.document.slides[0].elements[0].text.paragraphs[0].runs[0].text).toBe('Budgeted');
+    expect(mocks.saved).toHaveLength(1);
+  });
+
+  it('cancels before commit when the client disconnects mid-request', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    let releaseTurn!: (value: unknown) => void;
+    const gate = new Promise((resolve) => { releaseTurn = resolve; });
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      () => gate,
+    );
+    const controller = new AbortController();
+    const pending = POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }, { signal: controller.signal }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+    releaseTurn({ response: mocks.modelResponse, model: 'stub' });
+    const res = await pending;
+    // Cancelled, never success — and nothing was persisted.
+    expect(res.status).toBe(499);
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(data.errors[0].message).toMatch(/cancelled|nothing was saved/i);
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.versions).toHaveLength(0);
+    // The lock was released despite the abort: the deck accepts new work.
+    const { acquireLock, releaseLock } = await import('@/lib/presentations/agent/execution-budget');
+    const owner = acquireLock(PID);
+    expect(owner).toBeTruthy();
+    if (owner) releaseLock(PID, owner);
+  });
+
+  it('refuses a stale worker commit after a newer transaction (409, no overwrite)', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      async () => {
+        // A newer transaction lands while this worker awaits the model.
+        mocks.doc!.version = 4;
+        mocks.doc!.title = 'Newer title';
+        return { response: mocks.modelResponse, model: 'stub' };
+      },
+    );
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(409);
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(data.errors[0].message).toMatch(/changed while the AI was working/i);
+    expect(mocks.saved).toHaveLength(0);
+    expect(mocks.versions).toHaveLength(0);
+    // The newer version is untouched by the stale worker.
+    expect(mocks.doc!.title).toBe('Newer title');
+    expect(mocks.doc!.version).toBe(4);
+  });
+
+  it('rejects a second concurrent transaction while one holds the lock', async () => {
+    ownDoc();
+    const { acquireLock, releaseLock } = await import('@/lib/presentations/agent/execution-budget');
+    const holder = acquireLock(PID);
+    expect(holder).toBeTruthy();
+    try {
+      const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle' }));
+      expect(res.status).toBe(409);
+      const data = await res.json();
+      expect(data.errors[0].message).toMatch(/already running/);
+      expect(mocks.saved).toHaveLength(0);
+    } finally {
+      if (holder) releaseLock(PID, holder);
+    }
+    // After release the same request proceeds normally.
+    mocks.modelResponse = retitleResponse();
+    const res2 = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res2.status).toBe(200);
+    expect((await res2.json()).status).toBe('applied');
   });
 });

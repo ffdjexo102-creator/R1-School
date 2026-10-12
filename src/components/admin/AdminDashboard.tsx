@@ -18,6 +18,7 @@ import AdminCommunityModeration from '@/components/admin/AdminCommunityModeratio
 import AdminAIProviders from '@/components/admin/AdminAIProviders';
 import AdminPromotions from '@/components/admin/AdminPromotions';
 import AdminLaunchAccess from '@/components/admin/AdminLaunchAccess';
+import AdminR1Tube from '@/components/admin/AdminR1Tube';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
@@ -245,6 +246,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="ai-providers">AI Providers</TabsTrigger>
             <TabsTrigger value="promotions">Promotions</TabsTrigger>
             <TabsTrigger value="launch-access">Launch Access</TabsTrigger>
+            <TabsTrigger value="r1tube">R1Tube</TabsTrigger>
           </TabsList>
 
           {/* ── Overview ─────────────────────────────────────────────────── */}
@@ -557,6 +559,14 @@ export default function AdminDashboard() {
               plus the is_admin() RLS policies on the config and audit rows. */}
           <TabsContent value="launch-access" className="space-y-6">
             <AdminLaunchAccess />
+          </TabsContent>
+
+          {/* R1Tube — video moderation, creator reward policy, payout ledger.
+              All three panels talk to /api/admin/r1tube/* (requireAdmin +
+              is_admin() RLS); status changes run through SECURITY DEFINER
+              functions so the audit trail cannot be bypassed. */}
+          <TabsContent value="r1tube" className="space-y-6">
+            <AdminR1Tube />
           </TabsContent>
         </Tabs>
       )}

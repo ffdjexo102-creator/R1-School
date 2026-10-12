@@ -41,7 +41,7 @@ import { PreviewPanel } from './PreviewPanel';
 import { SearchPanel } from './SearchPanel';
 import { Splitter } from './Splitter';
 import { StatusBar, type SaveState } from './StatusBar';
-import { CODING_SHORTCUTS, type CodingCommand } from './coding-shortcuts';
+import { CODING_SHORTCUTS, shouldHandleCodingKey, type CodingCommand } from './coding-shortcuts';
 import { SOURCE_FILE_ORDER, useCodingSource } from './coding-buffer';
 
 const TAB_SIZE = 2;
@@ -68,6 +68,17 @@ export function CodingWorkspace({ saveState }: CodingWorkspaceProps) {
   const slideIndex = slide ? doc.slides.findIndex((s) => s.id === slide.id) : 0;
 
   const source = useCodingSource(slide?.id ?? null);
+
+  // Unsaved buffer text by slide, so the search panel finds what the editor
+  // shows — not the canonical text the author already rewrote.
+  const searchDrafts = useMemo(() => {
+    const map: Record<string, { html: string; css: string; js: string }> = {};
+    for (const s of doc.slides) {
+      const d = source.draftFor(s.id);
+      if (d) map[s.id] = d;
+    }
+    return map;
+  }, [doc.slides, source]);
 
   const [view, setView] = useState<ActivityView>('explorer');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -121,10 +132,14 @@ export function CodingWorkspace({ saveState }: CodingWorkspaceProps) {
     return () => window.removeEventListener('r1-ide:open-file', onOpen);
   }, [openFile]);
 
-  const runDoc = useMemo(
-    () => (running && slide ? source.buildRunDocument(slide.id) : null),
-    [running, slide, source],
-  );
+  const runDoc = useDebouncedRunDocument({
+    running,
+    slideId: slide?.id ?? null,
+    html: slide ? source.text('html') : '',
+    css: slide ? source.text('css') : '',
+    js: slide ? source.text('js') : '',
+    build: source.buildRunDocument,
+  });
 
   const toggleRun = useCallback(() => {
     setRunning((was) => {
@@ -245,6 +260,10 @@ export function CodingWorkspace({ saveState }: CodingWorkspaceProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (palette.open) return;
+      // The agent composer, search box and palette own their keys: a Ctrl+F
+      // typed there must not open the editor's find panel, and a Ctrl+Enter
+      // there must not toggle the Run preview.
+      if (!shouldHandleCodingKey(e)) return;
       const hit = CODING_SHORTCUTS.find((s) => {
         try {
           return s.match(e);
@@ -406,6 +425,7 @@ onChange={(v) => {
                   query={searchQuery}
                   onQueryChange={setSearchQuery}
                   onOpen={(slideId, f, line, column) => openFile(slideId, f, line, column)}
+                  drafts={searchDrafts}
                 />
               )}
               {view === 'source' && <SourceSummary sourceVersion={slide.source?.sourceVersion ?? null} />}
@@ -745,6 +765,37 @@ onChange={(v) => {
       />
     </div>
   );
+}
+
+/**
+ * The sandboxed Run document, rebuilt after a typing pause — never per
+ * keystroke. Rebuilding means reloading the frame and resetting script state,
+ * so a 350ms pause keeps the preview live without flicker or lost counters
+ * while the author types. Stopping clears the document immediately.
+ */
+export function useDebouncedRunDocument(args: {
+  running: boolean;
+  slideId: string | null;
+  html: string;
+  css: string;
+  js: string;
+  build: (slideId: string) => string | null;
+}): string | null {
+  const [runDoc, setRunDoc] = useState<string | null>(null);
+  const buildRef = useRef(args.build);
+  buildRef.current = args.build;
+  const { running, slideId, html, css, js } = args;
+  useEffect(() => {
+    if (!running || !slideId) {
+      setRunDoc(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setRunDoc(buildRef.current(slideId));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [running, slideId, html, css, js]);
+  return runDoc;
 }
 
 function IconAction({

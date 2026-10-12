@@ -101,12 +101,23 @@ export async function getUserEntitlement(
       ? 'expired'
       : ((data.status as any) || 'active');
 
+    // An expired subscription keeps its recorded plan for billing history, but
+    // confers no access. Without this the stored plan id leaked straight
+    // through effectivePlan into every entitlement check (lessons limits,
+    // R1Tube paid playback, …), so a cancelled subscriber kept ULTRA MAX.
+    // `trial` is live access; only `expired` is not.
+    const paidAccessLive = status !== 'expired';
+
     // During launch trial, effective access is the plan the user has selected,
     // but if they are FREE, they still get to TRY paid plans for free via UI.
     // For entitlement checks, we treat launch trial as if user has ULTRA MAX
     // for the purpose of accessing paid features, without persisting it.
     // During launch trial, everyone gets ULTRA MAX effective access for free
-    const effectivePlan: PlanId = launchActive ? 'ULTRA MAX' : plan;
+    const effectivePlan: PlanId = launchActive
+      ? 'ULTRA MAX'
+      : paidAccessLive
+        ? plan
+        : 'FREE';
 
     return {
       plan,

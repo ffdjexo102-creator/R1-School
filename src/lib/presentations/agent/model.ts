@@ -22,6 +22,8 @@ export type ModelTransport = <T>(options: {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  /** Cooperative cancellation from the request-level execution budget. */
+  signal?: AbortSignal;
   /** User-selected model, honored by the transport when it supports one. */
   model?: string;
 }) => Promise<T>;
@@ -36,12 +38,20 @@ export interface AgentModelResult<T = AgentResponse> {
  * failure (no key, safety block, bad JSON, transport outage).
  */
 export class AgentError extends Error {
-  code: 'no_key' | 'safety' | 'bad_response' | 'transport';
+  code: 'no_key' | 'safety' | 'bad_response' | 'transport' | 'timeout';
   constructor(code: AgentError['code'], message: string) {
     super(message);
     this.code = code;
   }
 }
+
+/**
+ * Sanitized request-budget message (no provider internals, no keys). Shared by
+ * the transport and the route so every timeout reads the same — and never
+ * claims that generation succeeded.
+ */
+export const AGENT_TIMEOUT_MESSAGE =
+  'The AI request timed out before producing a usable result. Nothing was saved. Try a smaller request or try again.';
 
 const VALID_OPS = [
   'create_slide', 'duplicate_slide', 'delete_slide', 'reorder_slide', 'rename_slide',
@@ -102,6 +112,17 @@ export interface AgentTurnOptions<T> {
    * so the correction retry uses the same model, never a different one.
    */
   model?: string;
+  /**
+   * Per-call ceiling for this turn. The route clamps it to the remaining
+   * request budget, so a slow turn cannot outlive the request deadline.
+   */
+  timeoutMs?: number;
+  /**
+   * Request-level cancellation (deadline expiry, client disconnect). Aborts
+   * the turn without starting another one; the route maps it to a timeout
+   * response that never claims success.
+   */
+  signal?: AbortSignal;
 }
 
 export async function runAgentTurn<T = AgentResponse>(
@@ -117,16 +138,25 @@ export async function runAgentTurn<T = AgentResponse>(
   if (!apiKey) {
     throw new AgentError('no_key', 'No AI key configured. Connect your Gemini key in AI settings first.');
   }
-  const call = (prompt: string, budget: number) =>
-    transport<unknown>({
+  const timeoutMessage = AGENT_TIMEOUT_MESSAGE;
+  if (options.signal?.aborted) {
+    throw new AgentError('timeout', timeoutMessage);
+  }
+  const call = (prompt: string, budget: number) => {
+    if (options.signal?.aborted) {
+      return Promise.reject(new AgentError('timeout', timeoutMessage));
+    }
+    return transport<unknown>({
       systemPrompt,
       userPrompt: prompt,
       apiKey,
       temperature: 0.3,
       maxTokens: budget,
-      timeoutMs: 120000,
+      timeoutMs: options.timeoutMs ?? 120000,
+      ...(options.signal ? { signal: options.signal } : {}),
       ...(options.model ? { model: options.model } : {}),
     });
+  };
 
   /** One correction turn, then a controlled error. Never loops. */
   const recover = async (reason: string): Promise<AgentModelResult<T>> => {
@@ -147,6 +177,8 @@ export async function runAgentTurn<T = AgentResponse>(
     try {
       corrected = await call(correction, maxTokens);
     } catch (e) {
+      if (e instanceof AgentError && e.code === 'timeout') throw e;
+      if (options.signal?.aborted) throw new AgentError('timeout', timeoutMessage);
       const msg = e instanceof Error ? e.message : String(e);
       if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
       // Still an unreadable answer: report the answer, not the wire.
@@ -165,6 +197,8 @@ export async function runAgentTurn<T = AgentResponse>(
   try {
     raw = await call(userPrompt, maxTokens);
   } catch (e) {
+    if (e instanceof AgentError && e.code === 'timeout') throw e;
+    if (options.signal?.aborted) throw new AgentError('timeout', timeoutMessage);
     const msg = e instanceof Error ? e.message : String(e);
     if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
     // A reply we cannot read is recovered once; anything else is a real outage.

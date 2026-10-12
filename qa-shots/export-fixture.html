@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Scaling QA</title>
+<style>
+:root {
+
+  --r1-font-body: Inter, system-ui, sans-serif;
+  --r1-font-display: Charter, Georgia, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--r1-font-body); background: #0a0a0a; color: #111; }
+.r1-deck { max-width: 1280px; margin: 0 auto; padding: 24px; }
+.r1-print-hint { color: #94a3b8; font-size: 12px; text-align: center; }
+section[data-slide-id] {
+  position: relative; width: 100%; aspect-ratio: 1280 / 720;
+  background: #fff; border-radius: 12px; overflow: hidden; margin: 0 0 24px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  container-type: inline-size;
+}
+/* The scene is authored on a fixed 1280x720 stage — px
+   geometry and px typography inside %-sized boxes — so it is scaled as one
+   unit to the container width. Without this the boxes shrink below 1280px
+   while the type does not, and text overflows and overlaps. */
+.r1-stage {
+  position: absolute; top: 0; left: 0;
+  width: 1280px; height: 720px;
+  transform-origin: top left;
+  transform: scale(calc(100cqw / 1280px));
+}
+section[data-slide-id] [data-r1-slide-source] {
+  position: absolute; inset: 0; overflow: hidden;
+}
+section[data-slide-id] .r1-stage > div[data-element-id] { position: absolute; }
+section[data-slide-id] [data-r1cc] { width: 100%; height: 100%; }
+.r1-img-slot { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  border: 2px dashed #9ca3af; background: #f9fafb; color: #4b5563; font-size: 20px; text-align: center; padding: 16px; }
+.r1-nav { position: sticky; bottom: 12px; display: flex; gap: 8px; justify-content: center; padding: 8px; }
+.r1-nav a { color: #fff; text-decoration: none; background: #1d4ed8; padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+h1, h2, h3 { font-family: var(--r1-font-display); margin: 0 0 .4em; }
+p, ul, ol, blockquote { margin: 0 0 .5em; }
+figure { margin: 0; } img { max-width: 100%; height: auto; display: block; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
+/* M9 production print pass: one slide per page at the exact slide size, no
+   chrome, every build step in its final visual state, and themes/backgrounds/
+   charts printed as authored. The browser's own print engine produces the PDF. */
+@page { size: 1280px 720px; margin: 0; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  .r1-deck { max-width: none; margin: 0; padding: 0; }
+  .r1-nav, .r1-enhance, .r1-notes { display: none !important; }
+  section[data-slide-id] {
+    width: 1280px; height: 720px; max-width: none; aspect-ratio: auto;
+    margin: 0; border: 0; border-radius: 0; box-shadow: none;
+    break-after: page; page-break-after: always; break-inside: avoid;
+  }
+  section[data-slide-id]:last-child { break-after: auto; page-break-after: auto; }
+  section[data-slide-id] [data-element-id] { display: block !important; animation: none !important; }
+}
+@media screen { .r1-print-hint { display: none; } }
+/* M4 motion (CSS-only; disabled for print + reduced-motion) */
+@keyframes r1-mo-fade{from{opacity:0}to{opacity:1}}
+@keyframes r1-mo-fade-out{from{opacity:1}to{opacity:0}}
+@keyframes r1-mo-slide-up{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:none}}
+@keyframes r1-mo-slide-left{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes r1-mo-zoom{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@keyframes r1-mo-wipe{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes r1-mo-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes r1-mo-highlight{from{filter:brightness(1.6)}to{filter:brightness(1)}}
+@keyframes r1-present-fade{from{opacity:0}to{opacity:1}}
+@keyframes r1-present-slide{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@media print { section[data-slide-id] [data-element-id] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { section[data-slide-id] [data-element-id] { animation: none !important; } }
+/* M6 presenter notes */
+.r1-notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto; margin: 0;
+  padding: 12px 16px; background: #0a0a0a; color: #f8fafc; font-size: 14px; line-height: 1.5; white-space: pre-wrap; z-index: 10; }
+.r1-notes[hidden] { display: none; }
+@media print { .r1-notes { display: none !important; } }
+</style>
+</head>
+<body>
+<main class="r1-deck" aria-label="Scaling QA">
+<section data-slide-id="slide-db0b64f0" data-slide-index="1" aria-label="Native" style="background:#ffffff"><div class="r1-stage"><div data-element-id="el-47ef4b35" data-element-kind="heading" data-x="96" data-y="96" data-w="640" data-h="96" data-rotation="0" style="left:7.500%;top:13.333%;width:50.000%;height:13.333%;"><h1 style="text-align:left;line-height:1.2;letter-spacing:0px"><span style="font-size:64px;font-weight:700;color:#111111">Heading</span></h1></div><div data-element-id="el-57dac1e3" data-element-kind="subheading" data-x="96" data-y="96" data-w="560" data-h="56" data-rotation="0" style="left:7.500%;top:13.333%;width:43.750%;height:7.778%;"><h2 style="text-align:left;line-height:1.2;letter-spacing:0px"><span style="font-size:32px;color:#374151">Subheading</span></h2></div></div></section>
+<section data-slide-id="slide-410fafdc" data-slide-index="2" aria-label="Source slide" style="background:#ffffff"><div class="r1-stage"><div data-r1-slide-source="slide-410fafdc"><style>.wrap{position:absolute;inset:0}.big{position:absolute;left:80px;top:300px;font:700 72px/1.1 sans-serif;color:#111}</style><div class="r1s-slide-410fafdc" data-r1-slide-root><div class="wrap"><h1 class="big">Source headline</h1></div></div></div></div></section>
+</main>
+<aside class="r1-notes" data-notes-for="1" hidden></aside>
+<aside class="r1-notes" data-notes-for="2" hidden></aside>
+
+
+
+<nav class="r1-nav" aria-label="Slides">
+<a href="#slide-1">1</a><a href="#slide-2">2</a>
+</nav>
+<p class="r1-print-hint">Printing this deck produces one page per slide. Press <kbd>N</kbd> for speaker notes, <kbd>→</kbd> to advance.</p>
+<script class="r1-enhance">
+(function(){var i=1-1;var secs=Array.prototype.slice.call(document.querySelectorAll('section[data-slide-id]'));
+var noteEls=Array.prototype.slice.call(document.querySelectorAll('.r1-notes'));var notesOn=false;
+// M8: manual build slides reveal one element per advance, in state order.
+var builds=secs.map(function(s){var raw=s.getAttribute('data-build');if(!raw){return [];}try{return JSON.parse(raw);}catch(e){return [];}});
+var at=builds.map(function(){return 0;});
+function paintBuild(k){var ids=builds[k];if(!ids.length){return;}var sec=secs[k];
+ids.forEach(function(id,n){var el=sec.querySelector('[data-element-id="'+id+'"]');if(el){el.style.display=(n<at[k])?'':'none';}});}
+function show(n){i=(n+secs.length)%secs.length;secs.forEach(function(s,k){s.style.display=k===i?'block':'none';paintBuild(k);});
+noteEls.forEach(function(el,k){el.hidden=!(notesOn&&k===i);});location.hash='slide-'+(i+1);}
+function advance(){if(at[i]<builds[i].length){at[i]=at[i]+1;paintBuild(i);}else{at[i]=0;show(i+1);}}
+addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){advance();}if(e.key==='ArrowLeft'||e.key==='PageUp'){if(at[i]>0){at[i]=at[i]-1;paintBuild(i);}else{show(i-1);}}
+if(e.key==='n'||e.key==='N'){notesOn=!notesOn;show(i);}});
+if(location.hash){var m=location.hash.match(/slide-(\d+)/);if(m){i=Math.min(secs.length-1,Math.max(0,parseInt(m[1],10)-1));}}
+show(i);})();
+</script>
+</body>
+</html>

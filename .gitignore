@@ -8,6 +8,7 @@ node_modules/
 .env
 # Local debug/probe artifacts (Supabase inspection, ad-hoc scripts output)
 .tmp_*
+.tmp/
 *.tmp.mjs
 build*.txt
 ts*.txt

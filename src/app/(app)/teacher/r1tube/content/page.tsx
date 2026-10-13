@@ -6,7 +6,7 @@
 
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, Pencil, Plus, Search, Trash2, Upload, Youtube } from 'lucide-react';
@@ -81,15 +81,16 @@ export default function StudioContentPage() {
   const [importing, setImporting] = useState(false);
   const [actionError, setActionError] = useState('');
 
-  const qRef = useRef(q);
-  qRef.current = q;
+  // Debounced copy of the search box — load() depends on this, so typing
+  // always refetches even when page is already 1 (setPage(1) is a no-op then).
+  const [qDebounced, setQDebounced] = useState(q);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const params = new URLSearchParams();
-      const term = qRef.current.trim();
+      const term = qDebounced.trim();
       if (term) params.set('q', term);
       if (status !== 'all') params.set('status', status);
       if (mediaKind !== 'all') params.set('mediaKind', mediaKind);
@@ -111,7 +112,7 @@ export default function StudioContentPage() {
     } finally {
       setLoading(false);
     }
-  }, [t, status, mediaKind, accessMode, sort, page]);
+  }, [t, status, mediaKind, accessMode, sort, page, qDebounced]);
 
   useEffect(() => {
     void load();
@@ -120,10 +121,14 @@ export default function StudioContentPage() {
   // Debounce typing into the search box.
   useEffect(() => {
     const handle = window.setTimeout(() => {
-      if (qRef.current !== q) setPage(1);
+      setQDebounced((prev) => (prev === q ? prev : q));
     }, 300);
     return () => window.clearTimeout(handle);
   }, [q]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [qDebounced]);
 
   const setStatus = (next: StatusFilter) => {
     const params = new URLSearchParams(searchParams.toString());

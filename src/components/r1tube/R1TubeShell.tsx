@@ -1,6 +1,7 @@
 // ─── R1Tube shell ───────────────────────────────────────────────────────────
 // The video-platform chrome inside the R1Tube routes only: a sticky top bar
-// (menu, wordmark, search, Studio link) and a collapsible guide with the
+// (menu, wordmark, search) and a collapsible guide with the
+// personal-library destinations (plus the Studio entry for creators).
 // personal-library destinations. Every destination maps to a real, shipped
 // data page — there are no decorative links. The global app sidebar stays
 // untouched; this shell lives inside the (app) content area.
@@ -58,14 +59,34 @@ function useGuideCollapsed() {
   return { collapsed, toggle };
 }
 
+/**
+ * Tracks the mobile breakpoint so the menu button can pick the right
+ * behavior: a slide-over drawer below `md`, the collapsible guide rail on
+ * desktop. Initialized to `false` (desktop) so server and first client paint
+ * agree — the correct value arrives after mount without a hydration mismatch.
+ */
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return isMobile;
+}
+
 function GuideNav({
   collapsed,
   onNavigate,
   showStudio,
+  id,
 }: {
   collapsed: boolean;
   onNavigate?: () => void;
   showStudio: boolean;
+  id?: string;
 }) {
   const { t } = useI18n();
   const pathname = usePathname();
@@ -82,7 +103,7 @@ function GuideNav({
   };
 
   return (
-    <nav aria-label={t('r1tube.nav.guide')} className="space-y-1">
+    <nav id={id} aria-label={t('r1tube.nav.guide')} className="space-y-1">
       {GUIDE_LINKS.map(({ href, labelKey, icon: Icon, exact }) => (
         <Link key={href} href={href} onClick={onNavigate} className={linkClass(href, exact)} title={collapsed ? t(labelKey) : undefined}>
           <Icon className="h-5 w-5 shrink-0" aria-hidden={true} />
@@ -107,6 +128,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const router = useRouter();
   const { collapsed, toggle } = useGuideCollapsed();
+  const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -133,6 +155,23 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
     setDrawerOpen(false);
   }, [pathname]);
 
+  // Close the mobile drawer when leaving the mobile layout (e.g. rotating a
+  // tablet or stretching the window past `md` while the drawer is open) so a
+  // hidden-but-open dialog never lingers into the desktop rail.
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
+
+  // Close the mobile drawer with Escape.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
@@ -142,41 +181,45 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="-mx-6 -mt-6 flex min-h-[calc(100vh-8rem)] flex-col md:-mx-8 md:-mt-8">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 md:px-4 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1.5 border-b border-slate-200 bg-slate-50/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 md:gap-2 md:px-4 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
         <button
           type="button"
           onClick={() => {
-            if (window.matchMedia('(max-width: 767px)').matches) setDrawerOpen((v) => !v);
+            if (isMobile) setDrawerOpen((v) => !v);
             else toggle();
           }}
           aria-label={t('r1tube.nav.menu')}
-          aria-expanded={drawerOpen}
-          className="rounded-full p-2 text-slate-700 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+          aria-expanded={isMobile ? drawerOpen : !collapsed}
+          aria-controls={isMobile ? 'r1tube-mobile-guide' : 'r1tube-guide'}
+          className="shrink-0 rounded-full p-2 text-slate-700 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
         >
-          {drawerOpen ? <X className="h-5 w-5" aria-hidden={true} /> : <Menu className="h-5 w-5" aria-hidden={true} />}
+          {isMobile && drawerOpen ? <X className="h-5 w-5" aria-hidden={true} /> : <Menu className="h-5 w-5" aria-hidden={true} />}
         </button>
 
-        <Link href="/r1tube" className="me-1 flex items-baseline gap-1.5 px-1">
+        <Link href="/r1tube" className="me-1 flex shrink-0 items-baseline gap-1.5 px-1">
           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">R1</span>
           <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">Tube</span>
         </Link>
 
-        <form onSubmit={submitSearch} role="search" className="mx-auto flex w-full max-w-xl items-center">
-          <div className="relative flex-1">
+        <form onSubmit={submitSearch} role="search" className="mx-auto flex min-w-0 flex-1 max-w-xl items-center">
+          <div className="relative min-w-0 flex-1">
             <input
               ref={searchRef}
               type="search"
+              name="q"
+              autoComplete="off"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('r1tube.search.placeholder')}
               aria-label={t('r1tube.search.placeholder')}
-              className="h-10 w-full rounded-s-2xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition-colors focus:border-slate-500 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-1 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+              className="h-10 w-full min-w-0 rounded-s-2xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition-colors focus:border-slate-500 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-1 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
             />
           </div>
           <button
             type="submit"
             aria-label={t('r1tube.search.button')}
-            className="flex h-10 w-14 items-center justify-center rounded-e-2xl border border-s-0 border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="flex h-10 w-12 shrink-0 items-center justify-center rounded-e-2xl border border-s-0 border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 md:w-14 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             <Search className="h-5 w-5" aria-hidden={true} />
           </button>
@@ -189,11 +232,11 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
         {/* Desktop guide */}
         <aside
           className={cn(
-            'sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 border-e border-slate-200 px-3 py-4 md:block dark:border-slate-800',
+            'sticky top-14 hidden h-[calc(100vh-7rem)] shrink-0 overflow-y-auto border-e border-slate-200 px-3 py-4 md:block dark:border-slate-800',
             collapsed ? 'w-20' : 'w-60'
           )}
         >
-          <GuideNav collapsed={collapsed} showStudio={!!showStudio} />
+          <GuideNav id="r1tube-guide" collapsed={collapsed} showStudio={!!showStudio} />
         </aside>
 
         {/* Mobile drawer */}
@@ -205,22 +248,23 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
               onClick={() => setDrawerOpen(false)}
               className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
             />
-            <aside className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-slate-200 bg-slate-50 p-4 md:hidden dark:border-slate-800 dark:bg-slate-950">
+            <aside role="dialog" aria-modal="true" aria-label={t('r1tube.nav.guide')} className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-slate-200 bg-slate-50 p-4 md:hidden dark:border-slate-800 dark:bg-slate-950">
               <div className="mb-4 flex items-center justify-between">
-                <Link href="/r1tube" className="flex items-baseline gap-1.5">
+                <Link href="/r1tube" className="flex shrink-0 items-baseline gap-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">R1</span>
                   <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">Tube</span>
                 </Link>
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => setDrawerOpen(false)}
                   aria-label={t('r1tube.nav.closeMenu')}
-                  className="rounded-full p-2 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+                  className="rounded-full p-2 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100"
                 >
                   <X className="h-5 w-5" aria-hidden={true} />
                 </button>
               </div>
-              <GuideNav collapsed={false} onNavigate={() => setDrawerOpen(false)} showStudio={!!showStudio} />
+              <GuideNav id="r1tube-mobile-guide" collapsed={false} onNavigate={() => setDrawerOpen(false)} showStudio={!!showStudio} />
             </aside>
           </>
         )}

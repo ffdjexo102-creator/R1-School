@@ -148,7 +148,9 @@ export default function StudioVideoEditPage() {
           subject: form.subject || null,
           educationLevel: form.level || null,
           accessMode: form.accessMode,
-          ...(form.accessMode === 'paid' ? { priceCents } : { priceCents: 0 }),
+          // priceCentsSchema rejects 0 (min is the 1 MAD floor); free rows are
+          // zeroed server-side when accessMode === 'free'.
+          ...(form.accessMode === 'paid' ? { priceCents } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));

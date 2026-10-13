@@ -63,6 +63,20 @@ export interface StudioVideoPage {
 }
 
 /**
+ * Pure status histogram for the Content tabs. Always includes an `all` key
+ * (total library size) plus one key per STUDIO_STATUSES entry — the UI reads
+ * `counts.all` for the ALL badge, so omitting it shows 0 even when rows exist.
+ */
+export function buildStatusHistogram(statuses: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = { all: statuses.length };
+  for (const s of STUDIO_STATUSES) counts[s] = 0;
+  for (const r of statuses) {
+    counts[r] = (counts[r] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
  * The creator's own library with search, filters, sorting and pagination.
  * `counts` is always computed over the whole library (unfiltered) so the
  * status tabs keep their badges while a filter is active.
@@ -77,15 +91,13 @@ export async function queryOwnVideos(
 
   // Status histogram over the whole library, ignoring every other filter, so
   // the content tabs keep their badges while a search or filter is active.
-  const counts: Record<string, number> = {};
-  for (const s of STUDIO_STATUSES) counts[s] = 0;
   const { data: allRows } = await supabase
     .from('r1tube_videos')
     .select('status')
     .in('owner_id', ownerIds);
-  for (const r of (allRows ?? []) as { status: VideoStatus }[]) {
-    counts[r.status] = (counts[r.status] ?? 0) + 1;
-  }
+  const counts = buildStatusHistogram(
+    ((allRows ?? []) as { status: VideoStatus }[]).map((r) => r.status)
+  );
 
   let filtered = supabase.from('r1tube_videos').select('*', { count: 'exact' });
   filtered =

@@ -216,4 +216,12 @@ describe('updateVideoSchema', () => {
     expect(updateVideoSchema.safeParse({ accessMode: 'paid', priceCents: 500 }).success).toBe(true);
     expect(updateVideoSchema.safeParse({ accessMode: 'bogus' }).success).toBe(false);
   });
+
+  // Regression: the Edit form used to send priceCents: 0 when saving a free
+  // video; priceCentsSchema rejects 0 (1 MAD floor), so every free save 400'd
+  // with price_below_minimum. Free patches must omit the field entirely.
+  it('rejects priceCents: 0 (free videos omit the field; server zeroes it)', () => {
+    expect(updateVideoSchema.safeParse({ title: 'ok', priceCents: 0 }).success).toBe(false);
+    expect(updateVideoSchema.safeParse({ accessMode: 'free' }).success).toBe(true);
+  });
 });

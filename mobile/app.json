@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "R1 University",
+    "slug": "r1-university-mobile",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/images/r1-logo.png",
+    "scheme": "r1university",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FAF7F1",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#12100E",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/r1-logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF7F1",
+          "image": "./assets/images/r1-logo.png",
+          "imageWidth": 148
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "fr",
+              "ar"
+            ],
+            "android": [
+              "en",
+              "fr",
+              "ar"
+            ]
+          }
+        }
+      ],
+      "expo-image"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

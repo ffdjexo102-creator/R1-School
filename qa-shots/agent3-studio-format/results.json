@@ -1,0 +1,254 @@
+{
+  "results": [
+    {
+      "name": "desktop header stays one 44px row",
+      "ok": true,
+      "detail": "44"
+    },
+    {
+      "name": "desktop toolbar stays 36px",
+      "ok": true,
+      "detail": "36"
+    },
+    {
+      "name": "desktop filmstrip is a visible column",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "native text keeps the authored newline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "native text renders with pre-wrap",
+      "ok": true,
+      "detail": "pre-wrap"
+    },
+    {
+      "name": "the two authored lines occupy two rendered lines",
+      "ok": true,
+      "detail": "[{\"y\":424,\"w\":392},{\"y\":423,\"w\":87},{\"y\":446,\"w\":87}]"
+    },
+    {
+      "name": "Coding Mode opens on the formatted HTML source",
+      "ok": true,
+      "detail": "5 lines"
+    },
+    {
+      "name": "HTML is one element per line",
+      "ok": true,
+      "detail": "[\"<section class=\\\"scene\\\">\",\"  <h1 class=\\\"title\\\">Quarter 3</h1>\",\"  <p class=\\\"lede\\\">Revenue grew across every region.\",\"  Margin held at 31%.</p>\"]"
+    },
+    {
+      "name": "HTML is indented per container",
+      "ok": true,
+      "detail": "[\"<section class=\\\"scene\\\">\",\"  <h1 class=\\\"title\\\">Quarter 3</h1>\",\"  <p class=\\\"lede\\\">Revenue grew across every region.\",\"  Margin held at 31%.</p>\"]"
+    },
+    {
+      "name": "no HTML line is a one-line blob",
+      "ok": true,
+      "detail": "max 51"
+    },
+    {
+      "name": "CSS tab shows the authored stylesheet with its comment",
+      "ok": true,
+      "detail": "[\".r1s-s0 .scene {\",\"  /* Stage layout\",\"     Keep the title anchored to the top. */\"]"
+    },
+    {
+      "name": "CSS is one declaration per line",
+      "ok": true,
+      "detail": "23 lines"
+    },
+    {
+      "name": "CSS keeps the multi-line comment readable",
+      "ok": true,
+      "detail": "[\".r1s-s0 .scene {\",\"  /* Stage layout\",\"     Keep the title anchored to the top. */\"]"
+    },
+    {
+      "name": "CSS has no one-line blob",
+      "ok": true,
+      "detail": "max 43"
+    },
+    {
+      "name": "CSS keeps canonical rule/close lines",
+      "ok": true,
+      "detail": "23 lines"
+    },
+    {
+      "name": "JS is one statement per line",
+      "ok": true,
+      "detail": "[\"const cards = document.querySelectorAll(\\\".scene\\\");\",\"cards.forEach((card, index) => {\",\"  card.style.transitionDelay = `${index * 80}ms`;\",\"});\"]"
+    },
+    {
+      "name": "leaving Coding Mode restores the canvas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: page never scrolls horizontally",
+      "ok": true,
+      "detail": "{\"scrollWidth\":390,\"innerWidth\":390}"
+    },
+    {
+      "name": "phone: toolbar meets the 44px touch floor",
+      "ok": true,
+      "detail": "44"
+    },
+    {
+      "name": "phone: zoom strip meets the 44px touch floor",
+      "ok": true,
+      "detail": "44"
+    },
+    {
+      "name": "phone: drawer opener is visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: drawer starts closed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: slide counter starts at 1 / 6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: drawer opens over the canvas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: drawer is a slide-over, not a full page",
+      "ok": true,
+      "detail": "{\"x\":0,\"y\":254,\"width\":264,\"height\":590}"
+    },
+    {
+      "name": "phone: slide row actions are visible without hover",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "phone: choosing a slide closes the drawer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: counter follows the selected slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: canvas shows the selected slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: navigating back to slide 1 closes the drawer again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: Coding Mode renders the formatted HTML",
+      "ok": true,
+      "detail": "5 lines"
+    },
+    {
+      "name": "phone: HTML stays one element per line",
+      "ok": true,
+      "detail": "[\"<section class=\\\"scene\\\">\",\"  <h1 class=\\\"title\\\">Quarter 3</h1>\",\"  <p class=\\\"lede\\\">Revenue grew across every region.\",\"  Margin held at 31%.</p>\"]"
+    },
+    {
+      "name": "phone: Coding Mode adds no horizontal page overflow",
+      "ok": true,
+      "detail": "{\"scrollWidth\":390,\"innerWidth\":390}"
+    },
+    {
+      "name": "phone: Present opens on slide 1",
+      "ok": true,
+      "detail": "Slide 1 of 6"
+    },
+    {
+      "name": "phone: a jump cancels the pending exit transition",
+      "ok": true,
+      "detail": "Slide 1 of 6"
+    },
+    {
+      "name": "phone: an unobstructed advance still changes slide",
+      "ok": true,
+      "detail": "Slide 2 of 6"
+    },
+    {
+      "name": "phone: Escape returns to the Studio",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: the agent pill returns after presenting",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: pill is anchored at the bottom-end corner",
+      "ok": true,
+      "detail": "{\"left\":258.1875,\"right\":378,\"top\":732,\"bottom\":776,\"width\":119.8125,\"height\":44,\"inlineLeft\":\"\",\"inlineTop\":\"\",\"inlineRight\":\"\",\"inlineBottom\":\"\",\"vw\":390,\"vh\":844,\"headerBottom\":209,\"zoomTop\":800}"
+    },
+    {
+      "name": "phone: pill does not sit over the app header",
+      "ok": true,
+      "detail": "{\"left\":258.1875,\"right\":378,\"top\":732,\"bottom\":776,\"width\":119.8125,\"height\":44,\"inlineLeft\":\"\",\"inlineTop\":\"\",\"inlineRight\":\"\",\"inlineBottom\":\"\",\"vw\":390,\"vh\":844,\"headerBottom\":209,\"zoomTop\":800}"
+    },
+    {
+      "name": "phone: pill clears the zoom strip",
+      "ok": true,
+      "detail": "{\"left\":258.1875,\"right\":378,\"top\":732,\"bottom\":776,\"width\":119.8125,\"height\":44,\"inlineLeft\":\"\",\"inlineTop\":\"\",\"inlineRight\":\"\",\"inlineBottom\":\"\",\"vw\":390,\"vh\":844,\"headerBottom\":209,\"zoomTop\":800}"
+    },
+    {
+      "name": "phone: stylesheet owns the pill anchor before any drag",
+      "ok": true,
+      "detail": "{\"left\":258.1875,\"right\":378,\"top\":732,\"bottom\":776,\"width\":119.8125,\"height\":44,\"inlineLeft\":\"\",\"inlineTop\":\"\",\"inlineRight\":\"\",\"inlineBottom\":\"\",\"vw\":390,\"vh\":844,\"headerBottom\":209,\"zoomTop\":800}"
+    },
+    {
+      "name": "phone: dragging moves the pill from the CSS anchor",
+      "ok": true,
+      "detail": "{\"x\":188.1875,\"y\":672,\"right\":308,\"bottom\":716,\"vw\":390,\"vh\":844,\"inlineRight\":\"auto\",\"inlineBottom\":\"auto\",\"stored\":\"{\\\"x\\\":188.1875,\\\"y\\\":672}\"}"
+    },
+    {
+      "name": "phone: a dragged pill stays inside the viewport",
+      "ok": true,
+      "detail": "{\"x\":188.1875,\"y\":672,\"right\":308,\"bottom\":716,\"vw\":390,\"vh\":844,\"inlineRight\":\"auto\",\"inlineBottom\":\"auto\",\"stored\":\"{\\\"x\\\":188.1875,\\\"y\\\":672}\"}"
+    },
+    {
+      "name": "phone: dragging clears the CSS anchor sides",
+      "ok": true,
+      "detail": "{\"x\":188.1875,\"y\":672,\"right\":308,\"bottom\":716,\"vw\":390,\"vh\":844,\"inlineRight\":\"auto\",\"inlineBottom\":\"auto\",\"stored\":\"{\\\"x\\\":188.1875,\\\"y\\\":672}\"}"
+    },
+    {
+      "name": "phone: the dragged position is persisted",
+      "ok": true,
+      "detail": "\"{\\\"x\\\":188.1875,\\\"y\\\":672}\""
+    },
+    {
+      "name": "phone: reload restores the dragged position",
+      "ok": true,
+      "detail": "{\"restoredGeo\":{\"x\":188.1875,\"y\":672,\"inlineRight\":\"auto\",\"inlineBottom\":\"auto\"},\"dragged\":{\"x\":188.1875,\"y\":672,\"right\":308,\"bottom\":716,\"vw\":390,\"vh\":844,\"inlineRight\":\"auto\",\"inlineBottom\":\"auto\",\"stored\":\"{\\\"x\\\":188.1875,\\\"y\\\":672}\"}}"
+    },
+    {
+      "name": "phone: keyboard nudges a pill that has a stored position",
+      "ok": true,
+      "detail": "188.188 → 184.188"
+    },
+    {
+      "name": "phone: restoring reopens the dock",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone: the pill disappears after restore",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

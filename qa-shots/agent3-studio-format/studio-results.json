@@ -1,0 +1,84 @@
+{
+  "results": [
+    {
+      "name": "320: deck title input is visible and usable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: Present action is fully inside the viewport",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: no header action is clipped",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: header wraps into two readable rows",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "320: AI Agent pill clears the zoom bar",
+      "ok": true,
+      "detail": "{\"pill\":{\"x\":188.1875,\"y\":528,\"width\":119.8125,\"height\":44,\"top\":528,\"right\":308,\"bottom\":572,\"left\":188.1875},\"zoom\":{\"x\":0,\"y\":596,\"width\":320,\"height\":44,\"top\":596,\"right\":320,\"bottom\":640,\"left\":0}}"
+    },
+    {
+      "name": "320: secondary tools live in the phone-only scroll row",
+      "ok": true,
+      "detail": "{\"tag\":\"DIV\",\"parentTag\":\"HEADER\"}"
+    },
+    {
+      "name": "390: deck title input is visible and usable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: Present action is fully inside the viewport",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: no header action is clipped",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: header wraps into two readable rows",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "390: AI Agent pill clears the zoom bar",
+      "ok": true,
+      "detail": "{\"pill\":{\"x\":258.1875,\"y\":732,\"width\":119.8125,\"height\":44,\"top\":732,\"right\":378,\"bottom\":776,\"left\":258.1875},\"zoom\":{\"x\":0,\"y\":800,\"width\":390,\"height\":44,\"top\":800,\"right\":390,\"bottom\":844,\"left\":0}}"
+    },
+    {
+      "name": "390: secondary tools live in the phone-only scroll row",
+      "ok": true,
+      "detail": "{\"tag\":\"DIV\",\"parentTag\":\"HEADER\"}"
+    },
+    {
+      "name": "1280: Studio header remains one 44px row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280: deck title remains editable in the header",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280: Studio header adds no wrapper node around the tools",
+      "ok": true,
+      "detail": "{\"tag\":\"SPAN\",\"parentTag\":\"HEADER\"}"
+    },
+    {
+      "name": "1280: desktop tool order ends with Share then Present",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

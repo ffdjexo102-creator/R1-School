@@ -1,0 +1,473 @@
+{
+  "passed": 93,
+  "total": 93,
+  "skipped": 0,
+  "results": [
+    {
+      "name": "QA student signed in",
+      "ok": true,
+      "detail": "http://localhost:3100/dashboard"
+    },
+    {
+      "name": "bar renders on /dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar has exactly 5 links",
+      "ok": true,
+      "detail": "[\"/community\",\"/ai-tutor\",\"/chat\",\"/presentations\",\"/profile\"]"
+    },
+    {
+      "name": "bar order is Community, AI Assistance, Chat, Presentation Studio, Profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar renders icon-only (no text)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar links expose accessible names",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar row is 56px tall (plus the 1px top border)",
+      "ok": true,
+      "detail": "nav=57px, slot=56px"
+    },
+    {
+      "name": "bar spans the full viewport width",
+      "ok": true,
+      "detail": "width=390"
+    },
+    {
+      "name": "bar is pinned to the bottom edge",
+      "ok": true,
+      "detail": "top=787"
+    },
+    {
+      "name": "every bar slot is ≥44px wide",
+      "ok": true,
+      "detail": "78,78,78,78,78"
+    },
+    {
+      "name": "no body hide class on a bar page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow at 390px",
+      "ok": true,
+      "detail": "overflow=0px"
+    },
+    {
+      "name": "standard page reserves bar clearance",
+      "ok": true,
+      "detail": "main padding-bottom=80px"
+    },
+    {
+      "name": "Community is aria-current on /community",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no bar item is active on /dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "header exposes a Search button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Search button is collapsed initially",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "search opens as a dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "search input is focused on open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "search reaches nested routes (/lab/circuits)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape closes the search sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape returns focus to the Search trigger",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chat list shows the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "chat list has no hide class",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "conversation hides the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "conversation fills the width (no side-by-side list)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "thread is full-width on mobile",
+      "ok": true,
+      "detail": "width=390"
+    },
+    {
+      "name": "composer reclaims the bar clearance",
+      "ok": true,
+      "detail": "68px -> 0px"
+    },
+    {
+      "name": "thread enters with the horizontal slide-in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "conversation exposes a Back control",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Back starts the opposite slide-out transition",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar returns after Back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar hidden on /ai-tutor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "body hide class set on /ai-tutor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI Assistance shows a Back control",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools toggle exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools panel is collapsed by default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools panel is not rendered by default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools toggle is distinct from Send",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools toggle expands the panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools panel is visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel carries the model selector",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel carries the Persona control",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel carries the Power control",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel carries the API key control",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI Assistance Back returns to the parent (/dashboard)",
+      "ok": true,
+      "detail": "http://localhost:3100/dashboard"
+    },
+    {
+      "name": "presentation list shows the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Presentation Studio is aria-current on its list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "presentation list has no hide class",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "presentation editor hides the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "presentation editor sets the hide class",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "presentation editor has no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px"
+    },
+    {
+      "name": "/dashboard fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/community fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/lessons fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/profile fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/presentations fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/chat fits at 320px",
+      "ok": true,
+      "detail": "overflow=0px widths=64,64,64,64,64"
+    },
+    {
+      "name": "/dashboard fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/community fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/lessons fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/profile fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/presentations fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/chat fits at 375px",
+      "ok": true,
+      "detail": "overflow=0px widths=75,75,75,75,75"
+    },
+    {
+      "name": "/dashboard fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "/community fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "/lessons fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "/profile fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "/presentations fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "/chat fits at 430px",
+      "ok": true,
+      "detail": "overflow=0px widths=86,86,86,86,86"
+    },
+    {
+      "name": "Community surfaces R1Tube on a phone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Community keeps R1 Q desktop-only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Lessons surfaces the Course Generator on a phone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Profile surfaces Progress on a phone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Settings hides the Dashboards tab from a student",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Student cannot reach the Teacher Dashboard (server guard)",
+      "ok": true,
+      "detail": "/teacher · R1 University QA  R1 UNIVERSITY  Access "
+    },
+    {
+      "name": "Teacher Dashboard carries the R1 Studio tab",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Arabic sets dir=rtl on <html>",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar stays 5 slots in RTL",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bar has no horizontal overflow in RTL",
+      "ok": true,
+      "detail": "overflow=0px"
+    },
+    {
+      "name": "bar keeps registry order in the RTL DOM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "RTL thread slides from the inline-start edge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "RTL back restores the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reduced motion disables the thread animation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reduced motion restores the bar without the 160ms delay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile bar is not visible on desktop",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /community",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /chat",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /lessons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /ai-tutor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /presentations",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop sidebar still links /dashboard",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "unexpectedErrors": []
+}

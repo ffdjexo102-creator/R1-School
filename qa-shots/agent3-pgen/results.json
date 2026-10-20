@@ -1,0 +1,835 @@
+{
+  "results": [
+    {
+      "name": "signed in once; the session is reused for every viewport",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop shows the inline create row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop shows the deck ledger",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop masthead present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone shelf is absent from the desktop DOM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone flow is absent from the desktop DOM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no phone-only model request on desktop",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor"
+    },
+    {
+      "name": "no phone-only model request on desktop",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor"
+    },
+    {
+      "name": "deck list fetched exactly once",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor"
+    },
+    {
+      "name": "both desktop sections render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the two sections keep the space-y-10 gap (40px)",
+      "ok": true,
+      "detail": "[[243,99],[381,102]]"
+    },
+    {
+      "name": "both sections share the page container (same left edge)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow at 1440",
+      "ok": true,
+      "detail": "doc 1440/1440, main 1184/1184 worst {\"right\":1824,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: desktop create row is not visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: primary creation action present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: real blank shortcut present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: existing decks listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: shelf — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 320/320, main 320/320 worst {\"right\":646,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: shelf — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: continue is blocked without a topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: short topic is rejected before any request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: valid topic enables continue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: brief — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 320/320, main 320/320 worst {\"right\":646,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: brief — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: theme swatches render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: real model control present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: model list came from the server",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: theme selection is reflected",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "320: only the selected theme wears the accent border",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "320: design — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 320/320, main 320/320 worst {\"right\":646,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: design — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: the route's own approval request is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: server summary lines are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: operation counters are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: exactly one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "320: review — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 320/320, main 320/320 worst {\"right\":646,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: preview renders the generated slides",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: one apply, no polling",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "320: the theme rode inside the apply (no extra PATCH)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: the generator loaded its model catalogue exactly once",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "320: no duplicate deck list fetch",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "320: preview — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 320/320, main 320/320 worst {\"right\":646,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "320: preview — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: the rail starts at the first chip",
+      "ok": true,
+      "detail": "{\"ok\":true,\"chip\":85,\"rail\":81}"
+    },
+    {
+      "name": "320: slide navigation moves the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: every slide chip renders its number",
+      "ok": true,
+      "detail": "[{\"w\":44,\"h\":44,\"text\":\"1\"},{\"w\":44,\"h\":44,\"text\":\"2\"},{\"w\":44,\"h\":44,\"text\":\"3\"}]"
+    },
+    {
+      "name": "320: the active slide stays visible in the rail",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":195,\"rail\":[81,239]}"
+    },
+    {
+      "name": "320: a hand-off into the Studio is present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: desktop create row is not visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: primary creation action present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: real blank shortcut present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: existing decks listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: shelf — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 375/375, main 375/375 worst {\"right\":762,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "375: shelf — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: continue is blocked without a topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: short topic is rejected before any request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: valid topic enables continue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: brief — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 375/375, main 375/375 worst {\"right\":762,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "375: brief — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: theme swatches render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: real model control present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: model list came from the server",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: theme selection is reflected",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "375: only the selected theme wears the accent border",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "375: design — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 375/375, main 375/375 worst {\"right\":762,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "375: design — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: the route's own approval request is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: server summary lines are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: operation counters are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: exactly one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "375: review — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 375/375, main 375/375 worst {\"right\":762,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "375: preview renders the generated slides",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: one apply, no polling",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "375: the theme rode inside the apply (no extra PATCH)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: the generator loaded its model catalogue exactly once",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "375: no duplicate deck list fetch",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "375: preview — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 375/375, main 375/375 worst {\"right\":762,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "375: preview — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: the rail starts at the first chip",
+      "ok": true,
+      "detail": "{\"ok\":true,\"chip\":85,\"rail\":81}"
+    },
+    {
+      "name": "375: slide navigation moves the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: every slide chip renders its number",
+      "ok": true,
+      "detail": "[{\"w\":44,\"h\":44,\"text\":\"1\"},{\"w\":44,\"h\":44,\"text\":\"2\"},{\"w\":44,\"h\":44,\"text\":\"3\"}]"
+    },
+    {
+      "name": "375: the active slide stays visible in the rail",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":235,\"rail\":[81,294]}"
+    },
+    {
+      "name": "375: a hand-off into the Studio is present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: desktop create row is not visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: primary creation action present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: real blank shortcut present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: existing decks listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: shelf — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390 worst {\"right\":778,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "390: shelf — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: continue is blocked without a topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: short topic is rejected before any request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: valid topic enables continue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: brief — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390 worst {\"right\":778,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "390: brief — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: theme swatches render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: real model control present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: model list came from the server",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: theme selection is reflected",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "390: only the selected theme wears the accent border",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "390: design — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390 worst {\"right\":778,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "390: design — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: the route's own approval request is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: server summary lines are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: operation counters are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: exactly one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "390: review — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390 worst {\"right\":778,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "390: preview renders the generated slides",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: one apply, no polling",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "390: the theme rode inside the apply (no extra PATCH)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: the generator loaded its model catalogue exactly once",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "390: no duplicate deck list fetch",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "390: preview — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390 worst {\"right\":778,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "390: preview — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: the rail starts at the first chip",
+      "ok": true,
+      "detail": "{\"ok\":true,\"chip\":85,\"rail\":81}"
+    },
+    {
+      "name": "390: slide navigation moves the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: every slide chip renders its number",
+      "ok": true,
+      "detail": "[{\"w\":44,\"h\":44,\"text\":\"1\"},{\"w\":44,\"h\":44,\"text\":\"2\"},{\"w\":44,\"h\":44,\"text\":\"3\"}]"
+    },
+    {
+      "name": "390: the active slide stays visible in the rail",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":235,\"rail\":[81,309]}"
+    },
+    {
+      "name": "390: a hand-off into the Studio is present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: desktop create row is not visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: primary creation action present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: real blank shortcut present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: existing decks listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: shelf — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 430/430, main 430/430 worst {\"right\":818,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "430: shelf — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: continue is blocked without a topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: short topic is rejected before any request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: valid topic enables continue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: brief — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 430/430, main 430/430 worst {\"right\":818,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "430: brief — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: theme swatches render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: real model control present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: model list came from the server",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: theme selection is reflected",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "430: only the selected theme wears the accent border",
+      "ok": true,
+      "detail": "[{\"id\":\"pgen-theme-r1-editorial\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-ink\",\"pressed\":\"true\",\"border\":\"rgb(5, 150, 105)\"},{\"id\":\"pgen-theme-r1-minimal\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"},{\"id\":\"pgen-theme-r1-data\",\"pressed\":\"false\",\"border\":\"rgb(229, 229, 229)\"}]"
+    },
+    {
+      "name": "430: design — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 430/430, main 430/430 worst {\"right\":818,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "430: design — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: the route's own approval request is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: server summary lines are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: operation counters are shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: exactly one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "430: review — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 430/430, main 430/430 worst {\"right\":818,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "430: preview renders the generated slides",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: one apply, no polling",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "430: the theme rode inside the apply (no extra PATCH)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: the generator loaded its model catalogue exactly once",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "430: no duplicate deck list fetch",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "430: preview — no horizontal overflow",
+      "ok": true,
+      "detail": "doc 430/430, main 430/430 worst {\"right\":818,\"who\":\"div.quick-note-animated.fixed.z-40\"}"
+    },
+    {
+      "name": "430: preview — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: the rail starts at the first chip",
+      "ok": true,
+      "detail": "{\"ok\":true,\"chip\":85,\"rail\":81}"
+    },
+    {
+      "name": "430: slide navigation moves the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: every slide chip renders its number",
+      "ok": true,
+      "detail": "[{\"w\":44,\"h\":44,\"text\":\"1\"},{\"w\":44,\"h\":44,\"text\":\"2\"},{\"w\":44,\"h\":44,\"text\":\"3\"}]"
+    },
+    {
+      "name": "430: the active slide stays visible in the rail",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":235,\"rail\":[81,349]}"
+    },
+    {
+      "name": "430: a hand-off into the Studio is present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html dir is rtl",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "brief is in Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "design step is in Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview is in Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "RTL draws the next-slide arrow pointing left",
+      "ok": true,
+      "detail": "m12 19-7-7 7-7"
+    },
+    {
+      "name": "RTL — no horizontal overflow at 390",
+      "ok": true,
+      "detail": "doc 390/390, main 390/390"
+    },
+    {
+      "name": "RTL — every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "progress bar renders",
+      "ok": true,
+      "detail": "{\"name\":\"none\",\"width\":\"135.891px\"}"
+    },
+    {
+      "name": "reduced motion stops the shimmer animation",
+      "ok": true,
+      "detail": "{\"name\":\"none\",\"width\":\"135.891px\"}"
+    }
+  ],
+  "errors": []
+}

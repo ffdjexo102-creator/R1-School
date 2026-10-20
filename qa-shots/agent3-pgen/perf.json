@@ -1,0 +1,72 @@
+{
+  "runs": 5,
+  "old": {
+    "created": {
+      "n": 5,
+      "median": 62,
+      "min": 62,
+      "max": 72,
+      "mean": 66
+    },
+    "canvas": {
+      "n": 5,
+      "median": 1076,
+      "min": 1050,
+      "max": 1082,
+      "mean": 1069
+    },
+    "agent": {
+      "n": 5,
+      "median": 1144,
+      "min": 1124,
+      "max": 1153,
+      "mean": 1141
+    },
+    "requests": [
+      "GET /api/presentations",
+      "GET /api/ai/selection?feature=tutor",
+      "POST /api/presentations",
+      "GET /api/presentations/11111111-2222-3333-4444-555555555555",
+      "GET /api/ai/selection?feature=presentation",
+      "POST /api/presentations/agent:plan"
+    ]
+  },
+  "new": {
+    "design": {
+      "n": 5,
+      "median": 135,
+      "min": 123,
+      "max": 145,
+      "mean": 134
+    },
+    "agent": {
+      "n": 5,
+      "median": 179,
+      "min": 169,
+      "max": 188,
+      "mean": 178
+    },
+    "planned": {
+      "n": 5,
+      "median": 284,
+      "min": 262,
+      "max": 396,
+      "mean": 301
+    },
+    "preview": {
+      "n": 5,
+      "median": 413,
+      "min": 389,
+      "max": 514,
+      "mean": 427
+    },
+    "requests": [
+      "GET /api/presentations",
+      "GET /api/ai/selection?feature=tutor",
+      "GET /api/ai/selection?feature=presentation",
+      "POST /api/presentations",
+      "POST /api/presentations/agent:plan",
+      "POST /api/presentations/agent:apply"
+    ]
+  }
+}

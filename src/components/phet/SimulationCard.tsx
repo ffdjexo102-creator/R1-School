@@ -141,7 +141,10 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
           {sim.origin === 'r1' ? t('lab.card.origin.r1') : t('lab.card.origin.phet')}
         </span>
         {sim.verified && (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+          /* Top-right on desktop (original). Bottom-right on mobile so it does
+             not collide with the catalog's Save (heart) button pinned at the
+             card's top-right corner. */
+          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 md:top-2 md:bottom-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" /> {t('lab.card.verified')}
           </span>
         )}

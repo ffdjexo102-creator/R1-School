@@ -18,6 +18,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
 import { useI18n } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 import { EDUCATION_LEVELS } from '@/lib/r1/education';
 import { ALLOWED_VIDEO_MIME_TYPES, MAX_PRICE_CENTS, MAX_VIDEO_BYTES, MIN_PRICE_CENTS } from '@/lib/r1tube/constants';
 
@@ -245,7 +246,7 @@ export default function StudioUploadPage() {
         </h2>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.title')}</span>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={180} className="h-10" />
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={180} enterKeyHint="next" className="h-10" />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-500">
@@ -256,7 +257,10 @@ export default function StudioUploadPage() {
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
             maxLength={5000}
-            className="w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            // Cap the height so the soft keyboard cannot push the Publish /
+            // Import button (the last control on a tall single-column form)
+            // out of reach; the field scrolls internally past this point.
+            className="max-h-[35dvh] w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -317,7 +321,7 @@ export default function StudioUploadPage() {
 
       {/* Source */}
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
             {t('r1studio.form.media')}
           </h2>
@@ -364,7 +368,7 @@ export default function StudioUploadPage() {
                   <button
                     onClick={() => setFile(null)}
                     aria-label={t('r1studio.cancel')}
-                    className="rounded p-1 text-slate-400 hover:text-red-500"
+                    className={iconTapTarget('-m-1 shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400')}
                   >
                     <X className="h-4 w-4" aria-hidden />
                   </button>
@@ -433,26 +437,29 @@ export default function StudioUploadPage() {
         </p>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] text-slate-400">
-          {file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB / 100 MB` : t('r1studio.upload.lede')}
-        </p>
-        {source === 'file' ? (
-          <Button onClick={() => void startUpload()} disabled={!canSubmit} className="gap-1.5">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
-            {t('studio.upload')}
-          </Button>
-        ) : (
-          <Button onClick={() => void startImport()} disabled={!canSubmit} className="gap-1.5">
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              <Youtube className="h-4 w-4" aria-hidden />
-            )}
-            {t('studio.import')}
-          </Button>
-        )}
-      </div>
+      {/* Publish / Import. On a phone this stacks so the primary action gets a
+          full-width, easy-to-reach target and the filename/size line can wrap
+          instead of forcing the row to overflow. */}
+        <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words text-[11px] text-slate-400 sm:truncate">
+            {file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB / 100 MB` : t('r1studio.upload.lede')}
+          </p>
+          {source === 'file' ? (
+            <Button onClick={() => void startUpload()} disabled={!canSubmit} className="w-full gap-1.5 sm:w-auto">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+              {t('studio.upload')}
+            </Button>
+          ) : (
+            <Button onClick={() => void startImport()} disabled={!canSubmit} className="w-full gap-1.5 sm:w-auto">
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <Youtube className="h-4 w-4" aria-hidden />
+              )}
+              {t('studio.import')}
+            </Button>
+          )}
+        </div>
 
       {source === 'file' && (
         <p className="text-[11px] leading-relaxed text-slate-400">

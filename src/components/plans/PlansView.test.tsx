@@ -243,9 +243,11 @@ describe('Plans wiring — nav and server enforcement (source)', () => {
     expect(read('src/lib/navigation.ts')).toContain("href: '/plans'");
   });
 
-  it('mobile bottom nav links to /plans (parity with sidebar)', () => {
+  it('mobile Quick Switcher indexes /plans (parity with sidebar)', () => {
     expect(read('src/lib/navigation.ts')).toContain("href: '/plans'");
-    expect(read('src/components/layout/MobileBottomNav.tsx')).toContain('visibleSections');
+    // /plans is not one of the five bar slots; it stays reachable because the
+    // switcher indexes every authorized registry item.
+    expect(read('src/lib/mobile-navigation.ts')).toContain('ALL_NAV_ITEMS');
   });
 
   it('lessons creation enforces server-side plan limits', () => {

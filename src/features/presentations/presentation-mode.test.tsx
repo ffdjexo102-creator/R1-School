@@ -2,11 +2,12 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act } from 'react';
 import { PresentationMode } from './PresentationMode';
 import { PresentationStoreProvider } from './store';
 import { applyCommand } from '@/lib/presentations/ops';
 import { createPresentation } from '@/lib/presentations/schema';
-import type { Presentation } from '@/lib/presentations/schema';
+import type { Presentation, PresentationElement } from '@/lib/presentations/schema';
 
 // Presentation mode is a real presentation environment: the deck is rendered
 // full-screen with the editor hidden, and navigation follows the conventions
@@ -41,6 +42,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -106,6 +108,39 @@ describe('presentation mode navigation', () => {
     renderMode();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('an explicit jump cancels a pending exit transition', () => {
+    // A slide with an exit animation waits LEAVE_MS before advancing. Jumping
+    // during that window (Home/End, a slide picker, a rapid key) must cancel
+    // the timer; otherwise it fires after the jump and navigates a second time.
+    vi.useFakeTimers();
+    const doc = seeded();
+    const exitElement: PresentationElement = {
+      id: 'exit-probe',
+      kind: 'rect',
+      x: 80, y: 80, w: 200, h: 100, rotation: 0, layerIndex: 0,
+      locked: false, hidden: false,
+      constraints: { anchor: 'top-left' },
+      appearance: { fill: '#111' },
+      metadata: {},
+      animation: { exit: { type: 'fade', duration: 0.2 } },
+    };
+    doc.slides[0].elements.push(exitElement);
+
+    render(
+      <PresentationStoreProvider initial={doc}>
+        <PresentationMode onExit={onExit} />
+      </PresentationStoreProvider>,
+    );
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' }); // queue the exit timer
+    fireEvent.keyDown(window, { key: 'Home' }); // explicit jump to the same slide
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(position()).toMatch(/^Slide 1 of 3/);
   });
 
   it('shows a live region so assistive tech follows along', () => {

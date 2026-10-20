@@ -188,9 +188,11 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)} data-testid="course-canvas">
       {/* Document toolbar — chrome, so it follows the INTERFACE direction even
-          when the document below it is right-to-left. */}
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-        <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+          when the document below it is right-to-left. On a phone the title
+          takes its own line and the actions wrap beneath it, so a 44px-tall
+          undo button is not squeezed against a truncated title. */}
+      <div className="flex h-auto shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-slate-200 px-3 py-1.5 md:h-8 md:flex-nowrap md:py-0 dark:border-slate-800">
+        <span className="min-w-0 w-full truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 md:w-auto">
           {doc.title}
         </span>
         <span className="shrink-0 font-mono text-[10px] text-slate-400">
@@ -201,7 +203,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
             type="button"
             onClick={undo}
             disabled={!canUndo}
-            className="rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded px-2 py-1 text-[12px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px] dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {t('courses.undo')}
           </button>
@@ -209,18 +211,18 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
             type="button"
             onClick={redo}
             disabled={!canRedo}
-            className="rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded px-2 py-1 text-[12px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px] dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {t('courses.redo')}
           </button>
           {showPageNav && pageCount > 1 && (
-            <span className="ms-2 flex items-center gap-1 text-[11px] text-slate-500">
+            <span className="ms-1.5 flex items-center gap-1 text-[12px] text-slate-500 md:ms-2 md:text-[11px]">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
                 aria-label={t('courses.previousPage')}
-                className="rounded px-1 hover:bg-slate-200 disabled:opacity-40 dark:hover:bg-slate-800"
+                className="rounded px-1.5 py-1 hover:bg-slate-200 disabled:opacity-40 md:px-1 md:py-0.5 dark:hover:bg-slate-800"
               >
                 <span aria-hidden>{uiIsRtl ? '→' : '←'}</span>
               </button>
@@ -235,7 +237,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                 disabled={page >= pageCount}
                 aria-label={t('courses.nextPage')}
-                className="rounded px-1 hover:bg-slate-200 disabled:opacity-40 dark:hover:bg-slate-800"
+                className="rounded px-1.5 py-1 hover:bg-slate-200 disabled:opacity-40 md:px-1 md:py-0.5 dark:hover:bg-slate-800"
               >
                 <span aria-hidden>{uiIsRtl ? '←' : '→'}</span>
               </button>

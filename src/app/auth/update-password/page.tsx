@@ -47,7 +47,7 @@ export default function UpdatePasswordPage() {
 
   if (isLoading) {
     return (
-      <div className="ink-scope flex min-h-screen items-center justify-center bg-ink-000 p-8">
+      <div className="ink-scope flex min-h-screen items-center justify-center bg-ink-0 p-8">
         <div className="h-6 w-6 border-2 border-bone-4 border-t-transparent rounded-full animate-spin" />
       </div>
     );

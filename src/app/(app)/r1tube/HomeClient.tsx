@@ -51,8 +51,8 @@ function HomeFeed() {
 
   const { items, loading, loadingMore, error, hasMore, loadMore, reload } = useVideoList(buildUrl, [q, subject, level, sort]);
 
-  const chipClass = (active: boolean) =>
-    `shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+const chipClass = (active: boolean) =>
+    `shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
       active
         ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
         : 'border-slate-300 text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500'
@@ -62,8 +62,15 @@ function HomeFeed() {
     <div className="space-y-5">
       <h1 className="sr-only">{t('nav.r1tube')}</h1>
 
-      {/* Subject chips */}
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label={t('r1tube.filter.allSubjects')}>
+      {/* Subject chips — a horizontal scroll strip with the shared safe-area
+          padding so the first/last chip clears a notched edge and the home
+          indicator. Snap so a partial chip stays legible while swiping. */}
+      <div
+        className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 pt-0.5"
+        style={{ scrollbarWidth: 'none' }}
+        role="group"
+        aria-label={t('r1tube.filter.allSubjects')}
+      >
         <button type="button" onClick={() => setSubject('')} className={chipClass(!subject)} aria-pressed={!subject}>
           {t('r1tube.filter.allSubjects')}
         </button>
@@ -74,13 +81,13 @@ function HomeFeed() {
         ))}
       </div>
 
-      {/* Level + sort */}
+{/* Level + sort */}
       <div className="flex flex-wrap items-center gap-2">
         <select
           value={level}
           onChange={(e) => setLevel(e.target.value)}
           aria-label={t('r1tube.filter.allLevels')}
-          className="h-9 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-300"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 sm:flex-none dark:border-slate-700 dark:text-slate-300"
         >
           <option value="">{t('r1tube.filter.allLevels')}</option>
           {EDUCATION_LEVELS.map((l) => (
@@ -94,7 +101,7 @@ function HomeFeed() {
           value={sort}
           onChange={(e) => setSort(e.target.value as Sort)}
           aria-label={t('r1tube.sort.newest')}
-          className="h-9 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-300"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 sm:flex-none dark:border-slate-700 dark:text-slate-300"
         >
           <option value="newest">{t('r1tube.sort.newest')}</option>
           <option value="popular">{t('r1tube.sort.popular')}</option>
@@ -111,7 +118,7 @@ function HomeFeed() {
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="rounded-full border border-slate-300 px-6 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500"
+            className="rounded-full border border-slate-300 px-6 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 min-h-[44px] w-full sm:w-auto"
           >
             {loadingMore ? t('r1tube.player.loading') : t('r1tube.loadMore')}
           </button>

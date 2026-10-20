@@ -264,6 +264,15 @@ export function erasedScene(rawHtml: unknown, cleanHtml: string): boolean {
  * with their content; unknown/disallowed attributes are dropped. The result is
  * stable: sanitizing it again is a no-op, which is what lets the validator
  * treat stored code as canonical.
+ *
+ * Formatting is content: the whitespace between tags (indentation, line
+ * breaks, and — inside <pre> or between inline elements — single spaces) is
+ * the author's layout. Dropping whitespace-only text nodes used to collapse
+ * every stored scene onto one line, making agent- and human-authored HTML
+ * unreadable and uneditedible in Code Mode; it also changed inline rendering
+ * (`<span>a</span> <span>b</span>` lost its space). Inter-tag whitespace is
+ * now kept exactly as written, and only the insignificant leading/trailing
+ * edges of the rebuilt fragment are trimmed.
  */
 export function sanitizeCustomHtml(input: string): { html: string; notes: string[] } {
   const notes: string[] = [];
@@ -277,7 +286,7 @@ export function sanitizeCustomHtml(input: string): { html: string; notes: string
 
   while ((m = tagRe.exec(src)) !== null) {
     const text = src.slice(cursor, m.index);
-    if (skipTag === null && text.trim().length > 0) out.push(text);
+    if (skipTag === null) out.push(text);
     cursor = m.index + m[0].length;
 
     const closing = m[1] === '/';
@@ -320,8 +329,10 @@ export function sanitizeCustomHtml(input: string): { html: string; notes: string
     out.push(`<${tag}${attrs ? ` ${attrs}` : ''}${selfClose}>`);
   }
   const tail = src.slice(cursor);
-  if (skipTag === null && tail.trim().length > 0) out.push(tail);
-  return { html: out.join(''), notes };
+  if (skipTag === null) out.push(tail);
+  // Trim only the fragment's insignificant edges: interior inter-tag
+  // whitespace is authored formatting and stays byte-exact.
+  return { html: out.join('').trim(), notes };
 }
 
 // ─── Stylesheet scoping ──────────────────────────────────────────────────────
@@ -405,6 +416,28 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Rewrite a stylesheet so every selector is scoped to the block, preserving
+ * the author's line structure.
+ *
+ * The previous implementation re-serialized every rule as `selectors{decls}`
+ * with the prelude trimmed and the declaration body rebuilt — all authored
+ * indentation, rule separation and declaration line-breaks were discarded, so
+ * an entire generated stylesheet collapsed onto one line. This version emits,
+ * for every block:
+ *
+ *   [whitespace before the rule][scoped selectors][whitespace before '{']'{'
+ *   [declaration body verbatim]'}'
+ *
+ * The body is rebuilt only when a declaration had to be dropped (the same
+ * `'; '`-joined repair as before); otherwise it is copied byte-exact, so the
+ * author's formatting survives storage, re-editing and export.
+ *
+ * Byte-compatibility: a stylesheet stored by the older flattening sanitizer
+ * contains none of that whitespace, so scoping it again reproduces its stored
+ * bytes exactly — legacy documents stay canonical under `isCanonicalCustomCode`
+ * instead of being invalidated (or silently reformatted) on the next write.
+ */
 function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframes: boolean): string {
   let out = '';
   let prelude = '';
@@ -413,15 +446,20 @@ function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframe
     const ch = src[i];
     if (ch === '{') {
       const block = readBlock(src, i + 1);
+      // prelude = [leading whitespace][selector text][whitespace before '{']
+      // — the leading run separates this block from the previous one, and the
+      // trailing run is the author's chosen spacing before the brace.
+      const leading = prelude.slice(0, prelude.length - prelude.trimStart().length);
       const head = prelude.trim();
+      const trailing = prelude.slice(prelude.trimEnd().length);
       prelude = '';
       i = block.end;
       if (head.startsWith('@')) {
         const name = (head.match(/^@([a-z-]+)/i)?.[1] ?? '').toLowerCase();
         if (KEYFRAME_AT_RULES.has(name)) {
-          out += `${head}{${block.body}}`;
+          out += `${leading}${head}${trailing}{${block.body}}`;
         } else if (NESTED_AT_RULES.has(name)) {
-          out += `${head}{${scopeStylesheet(block.body, scope, notes, inKeyframes)}}`;
+          out += `${leading}${head}${trailing}{${scopeStylesheet(block.body, scope, notes, inKeyframes)}}`;
         } else {
           notes.push(`dropped @${name}`);
         }
@@ -432,12 +470,18 @@ function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframe
         .map((s) => (inKeyframes ? s.trim() : scopeSelector(s, scope)))
         .filter((s) => s.length > 0);
       if (selectors.length === 0) continue;
-      const decls = filterDeclarations(block.body, notes);
-      out += `${selectors.join(',')}{${decls}}`;
+      const before = notes.length;
+      const filtered = filterDeclarations(block.body, notes);
+      // Keep the authored body verbatim unless sanitization removed something;
+      // the filtered repair preserves the previous normalization for that case.
+      const body = notes.length > before ? filtered : block.body;
+      out += `${leading}${selectors.join(',')}${trailing}{${body}}`;
       continue;
     }
     if (ch === ';' && prelude.trim().startsWith('@')) {
       notes.push(`dropped @${prelude.trim().slice(1).split(/\s/)[0] ?? ''}`);
+      // A dropped statement takes this line with it (interior whitespace after
+      // the ';' belongs to the next segment and is kept there).
       prelude = '';
       i += 1;
       continue;
@@ -448,7 +492,18 @@ function scopeStylesheet(src: string, scope: string, notes: string[], inKeyframe
   return out;
 }
 
-/** Scope authored CSS to one block and strip remote/executable rules. */
+/**
+ * Scope authored CSS to one block and strip remote/executable rules.
+ *
+ * One more repair happens here: every container stores/renders this stylesheet
+ * inside a `<style>` element (Studio views, present mode, the sandbox
+ * document, the exported deck), and a literal `</style` sequence in authored
+ * CSS would close that element early and inject the remainder as markup. The
+ * sequence is rewritten with a CSS hex escape that parses back to the same
+ * characters, so the intended rendering is unchanged but the terminator can
+ * never survive storage. Rewriting `.replace` twice must be a no-op — this is
+ * part of the canonical form `isCanonicalCustomCode` checks.
+ */
 export function sanitizeCustomCss(input: string, scope: string): { css: string; notes: string[] } {
   const notes: string[] = [];
   const css = scopeStylesheet(String(input ?? ''), scope, notes, false)
@@ -456,6 +511,9 @@ export function sanitizeCustomCss(input: string, scope: string): { css: string; 
       notes.push('dropped remote url()');
       return 'none';
     })
+    // `\3c` is `<`; the space after a CSS hex escape is a terminator that is
+    // consumed on parse, so `"\3c /style>"` parses as `"</style>"`.
+    .replace(/<\s*\/\s*style/gi, '\\3c /style')
     .trim();
   return { css, notes };
 }

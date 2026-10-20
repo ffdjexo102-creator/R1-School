@@ -9,12 +9,33 @@ import { getComponentDef } from '../registry';
 import { R1_THEMES } from '../themes';
 import type { Presentation } from '../schema';
 import { newId } from '../schema';
+import { CUSTOM_CODE_LIMITS, SLIDE_SOURCE_LIMITS } from '../custom-code';
+import { formatCodeWithinLimits } from '../code-format';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
 
 export interface RefScope {
   slides: Map<string, string>;
   elements: Map<string, string>;
+}
+
+/**
+ * Format an agent-authored code payload in place, bounded by the payload
+ * limits the op schema already validated for the RAW payload.
+ *
+ * Formatting is what makes agent output readable and consistently editable
+ * (the sanitizer preserves author bytes, so no later stage reprints). It can
+ * only grow a document — indentation and line breaks are added — so when the
+ * formatted form would no longer fit a field limit, the raw validated string
+ * ships instead. The exchange rate is deterministic: every agent path formats
+ * the same way, so a preview and its confirmed apply are identical.
+ */
+function formatCodePayload(
+  code: unknown,
+  limits: { html: number; css: number; js: number },
+): { html: string; css: string; js: string } {
+  assertCodePayloadIsBounded(code);
+  return formatCodeWithinLimits(code as { html?: unknown; css?: unknown; js?: unknown }, limits);
 }
 
 export function createRefScope(): RefScope {
@@ -208,10 +229,12 @@ export function translateOp(
       // enforced by the design pipeline, which inspects and refines its own
       // artifact before emitting this op. The security boundary is unchanged:
       // `set_slide_source` sanitizes and canonicalizes every payload.
+      // The source is formatted for the agent path (readable, replay-stable);
+      // a Coding-Mode edit of the same slide is stored exactly as written.
       return {
         type: 'set_slide_source', label: 'AI: author slide source',
         payload: {
-          slideId, source: op.source,
+          slideId, source: formatCodePayload(op.source, SLIDE_SOURCE_LIMITS),
           ...(op.expectedSourceVersion !== undefined ? { expectedSourceVersion: op.expectedSourceVersion } : {}),
           ...(op.narrative ? { narrative: op.narrative } : {}),
         },
@@ -237,6 +260,14 @@ export function translateOp(
           status: 'missing', fit: 'fill', focalX: 0.5, focalY: 0.5, aspect: '16:9',
           ...((op.props as { imageSlot?: Record<string, unknown> } | undefined)?.imageSlot ?? {}),
         };
+      }
+      // An html block the agent authored goes through the same formatting as
+      // every other agent code payload (reader-stable, replay-stable).
+      if (op.kind === 'html' && baseProps.code !== undefined) {
+        if (!baseProps.code || typeof baseProps.code !== 'object' || Array.isArray(baseProps.code)) {
+          throw new Error('add_element.html: props.code must be an authored {html, css, js} payload');
+        }
+        baseProps.code = formatCodePayload(baseProps.code, CUSTOM_CODE_LIMITS);
       }
       return {
         type: 'add_element', label: `AI: add ${op.kind}`,
@@ -391,7 +422,7 @@ export function translateOp(
       assertCodePayloadIsBounded(op.code);
       return {
         type: 'set_custom_code', label: 'AI: author code',
-        payload: { slideId, elementId: id, code: op.code },
+        payload: { slideId, elementId: id, code: formatCodePayload(op.code, CUSTOM_CODE_LIMITS) },
       };
     }
     case 'apply_theme': {

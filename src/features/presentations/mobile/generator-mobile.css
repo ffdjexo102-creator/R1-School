@@ -1,0 +1,171 @@
+/**
+ * R1 Presentation Generator — phone layer.
+ *
+ * Scope: everything under `.r1-pgen`, which only the phone creation flow
+ * renders (see `MobilePresentationGenerator.tsx`). The desktop Presentation
+ * Generator never mounts this tree, so no rule here can reach it — this file
+ * needs no media query to stay out of desktop.
+ *
+ * What lives here is only what Tailwind utilities cannot say here:
+ *
+ *   1. The ivory/charcoal ground the flow sits on. R1's editorial rhythm is
+ *      hairlines and one accent; the flow adds a warm paper surface so the deck
+ *      previews read against something quieter than pure white.
+ *   2. The indeterminate progress rule. `.r1-meter` is a real width meter and
+ *      must never be given a fake width, so the travelling bar is its own
+ *      element rather than a meter at an invented percentage.
+ *   3. One 16px input floor. iOS Safari zooms the viewport on focus for any
+ *      font-size below 16px, which strands the keyboard over the field the
+ *      reader is typing into; a phone-sized text field at 13px is unusable.
+ *      Scoped to `.r1-pgen` so no shared form control changes anywhere else.
+ *
+ * Reduced motion: the shimmer is the only animation and `.animate-preparing`
+ * (a global utility) already degrades to a static 40% bar under
+ * `prefers-reduced-motion`.
+ */
+
+.r1-pgen {
+  --r1-pgen-ink: #1c1917;
+  --r1-pgen-paper: #faf7f1;
+  --r1-pgen-line: #e7e1d6;
+  --r1-pgen-card: #ffffff;
+  --r1-pgen-accent: #047857;
+
+  background: var(--r1-pgen-paper);
+  border: 1px solid var(--r1-pgen-line);
+  border-radius: 12px;
+  color: var(--r1-pgen-ink);
+}
+
+.dark .r1-pgen {
+  --r1-pgen-ink: #f5f5f4;
+  --r1-pgen-paper: #17181b;
+  --r1-pgen-line: #2c2d31;
+  --r1-pgen-card: #1e1f23;
+  color: var(--r1-pgen-ink);
+}
+
+/* Register rule: a 2px line over a hairline, exactly like R1Masthead. */
+.r1-pgen-bar-top {
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.r1-pgen-bar-top::after {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-top: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.18;
+}
+
+/* Step indicator: four hairline segments — no numbers, no percentages. */
+.r1-pgen-steps {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+.r1-pgen-steps > li {
+  min-width: 0;
+}
+
+/* Field label — the R1 section label at reading size. */
+.r1-pgen-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: currentColor;
+  opacity: 0.55;
+}
+
+/*
+ * The one large input. Sized for a thumb and a soft keyboard; the global phone
+ * layer raises `min-height` to 44px, this adds the reading-size box.
+ */
+.r1-pgen-textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 104px;
+  resize: vertical;
+  border-radius: 8px;
+  border: 1px solid var(--r1-pgen-line);
+  background: var(--r1-pgen-card);
+  padding: 10px 12px;
+  color: inherit;
+}
+.r1-pgen-textarea::placeholder {
+  color: currentColor;
+  opacity: 0.4;
+}
+.r1-pgen-textarea:focus-visible {
+  outline: none;
+  border-color: var(--r1-pgen-accent);
+  box-shadow: 0 0 0 2px rgb(4 120 87 / 0.22);
+}
+.r1-pgen-textarea[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+/* The optional half of the brief: a hairline-bounded disclosure. */
+.r1-pgen-details {
+  border-top: 1px solid var(--r1-pgen-line);
+  border-bottom: 1px solid var(--r1-pgen-line);
+}
+
+/* Panel used by the running state, the approval card and the result ledger. */
+.r1-pgen-panel {
+  border-radius: 10px;
+  border: 1px solid var(--r1-pgen-line);
+  background: var(--r1-pgen-card);
+  padding: 14px;
+}
+
+/*
+ * Indeterminate progress. `overflow: hidden` clips the travelling bar to the
+ * track; the anchor is logical so the resting rail is correct in RTL. The
+ * keyframe animates `transform: translateX`, which is direction-agnostic, so
+ * the sweep reads the same in both directions.
+ */
+.r1-pgen-bar {
+  position: relative;
+  height: 3px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--r1-pgen-line);
+}
+.r1-pgen-bar > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  border-radius: inherit;
+  background: var(--r1-pgen-accent);
+}
+
+/* Slide rail under the preview: a horizontal strip, never a second page. */
+.r1-pgen-dots {
+  scrollbar-width: none;
+}
+.r1-pgen-dots::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS zoom-on-focus floor, scoped to this flow only. */
+.r1-pgen input,
+.r1-pgen textarea,
+.r1-pgen select {
+  font-size: 16px;
+}
+
+/* Nothing in this layer needs motion to be understood. */
+@media (prefers-reduced-motion: reduce) {
+  .r1-pgen * {
+    transition: none !important;
+  }
+}

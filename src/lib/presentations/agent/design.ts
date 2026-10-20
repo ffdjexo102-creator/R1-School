@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
 import { sanitizeCustomCode } from '../custom-code';
 import type { CustomCode } from '../custom-code';
+import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
 import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
 import { packIntent, renderRequirementList } from './intent-spec';
@@ -187,6 +188,20 @@ export interface PreparedDesign {
 }
 
 /**
+ * Models love `@import url(https://fonts.googleapis.com/…)` — but the deck
+ * must never fetch external styles, so inspection rejects it and the user sees
+ * "Couldn't complete… Your existing slide was left unchanged". The sanitizer
+ * already drops it on the way in; this strips it BEFORE inspection so one
+ * font line can't kill an otherwise good slide. The design keeps rendering
+ * with system fonts.
+ */
+export function stripBannedCssImports(css: string): string {
+  return String(css ?? '')
+    .replace(/@import\s+(url\([^)]*\)|["'][^"']*["'])[^;]*;?/gi, '')
+    .trim();
+}
+
+/**
  * Run a generated design through the ONE canonical sanitizer. Design mode has
  * no privileged path: the same allowlisted markup, the same block-scoped CSS
  * and the same offline script policy that protect a hand-written custom block
@@ -268,10 +283,55 @@ export function inspectDesign(design: { html: string; css?: string; js?: string 
   }
   if (/{[^}]*$/.test(css.trim())) problems.push('CSS ends inside an unclosed block');
 
+  // One-line scenes cannot be edited reliably in the Studio's code editor and
+  // are hostile to every later change. Agent output is formatted before this
+  // check runs, so a single-line artifact here means formatting bailed, the
+  // model squeezed an oversized scene through a form it cannot sustain, or the
+  // content is inline-only (an SVG artwork, a text run) where the printer
+  // rightly refuses to inject whitespace. Only the first two are actionable:
+  // the wouldReformat guard keeps a valid inline scene from being rejected
+  // forever for a shape the formatter itself chose to preserve.
+  const js = design.js ?? '';
+  if (html.length > 600 && !html.includes('\n') && wouldReformat('html', html)) {
+    problems.push('the HTML markup is a single unbroken line - one element per line, indented per container level');
+  }
+  if (css.length > 800 && !css.includes('\n') && wouldReformat('css', css)) {
+    problems.push('the stylesheet is a single unbroken line - one rule per line with declarations on their own lines');
+  }
+  if (js.length > 400 && !js.includes('\n') && wouldReformat('js', js)) {
+    problems.push('the script is a single unbroken line - one statement or function per line');
+  }
+
   return { ok: problems.length === 0, problems };
 }
 
-// ─── Prompt construction ─────────────────────────────────────────────────────
+// ─── DesignMode: edit-in-place vs full replacement ───────────────────────────
+// "Make the headline bigger and change the accent colour" must not rebuild the
+// slide: the agent should edit the existing scene's own CSS (and JS). "Redesign
+// this slide" should. The distinction decides how the previous design is shown
+// and which contract the user prompt states.
+
+/** Cues that the request targets how the current design LOOKS or BEHAVES. */
+const STYLE_ONLY_RE = /\b(restyl(e|ing)|recolou?r|recolor|typograph(y|ic)|typeface|font|colou?r|palette|spac(e|ing)|padding|margin|border|radius|shadow|gradient|contrast|alignment|kerning|leading|dark(er)?|light(er)?|polish|refine|improve|premium|elegant|beautif(y|ier)|look(s)? (better|cooler|nicer|cleaner|more)|make (it|this|the slide) look)\b/i;
+
+/** Cues that the request asks for a different composition altogether. */
+const NEW_COMPOSITION_RE = /\b(redesign|rebuild|recompos|rethink|reimagine|redraw|from scratch|start (over|fresh)|instead|replace|different (look|direction|design|composition|layout)|new (design|look|direction|layout)|turn (it|this|the slide) into)\b/i;
+
+/**
+ * Whether a design-mode turn should EDIT the existing scene in place (style/
+ * spacing/colour/typography/motion requests) rather than fully replace it.
+ * Deliberately conservative: without explicit style cues the historical
+ * replacement behavior applies.
+ */
+export function isRestyleIntent(intent: string, hasPrevious: boolean): boolean {
+  if (!hasPrevious) return false;
+  const text = intent.trim();
+  if (text.length === 0) return false;
+  if (NEW_COMPOSITION_RE.test(text)) return false;
+  return STYLE_ONLY_RE.test(text);
+}
+
+// ─── Design prompt construction ──────────────────────────────────────────────
 
 const CANVAS = `${SLIDE_WIDTH}x${SLIDE_HEIGHT}`;
 
@@ -325,13 +385,16 @@ DESIGN RULES — these decide the quality of the finished slide:
 11. Security and portability, both hard requirements:
    - no <script>, no iframe, no object/embed/form, no inline event handlers (onclick=…);
    - no external images, fonts, stylesheets or scripts — no URL may be fetched. Draw imagery with CSS and inline SVG instead, or leave the space elegantly empty;
+   - NEVER emit @import (including Google Fonts @import) — it fails inspection. Use system font stacks only (Inter, system-ui, -apple-system, Segoe UI, Arial, sans-serif / Georgia, serif);
    - \`js\` is normally empty. If interaction is genuinely requested, it may use only DOM inside the design plus the tiny \`r1cc\` helper (slideIndex/total/goTo/next/prev/ready), and it still cannot touch storage, the network, or the host page.
 
 12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.
 
 13. Motion is part of the design. Decide it in the plan's "motion" field and implement it: authored \`@keyframes\` in your CSS for reveals, staggers, draws and sequences (the slide is a real DOM, so CSS animation just works), inline \`transition\` for state changes, and the \`js\` field only when interaction is genuinely asked for. If the request asked for animation, motion, a reveal or a build, the slide must actually move — a static result for a motion request is a defect. If stillness is the right choice, write "static, no animation" in the plan and ship a still slide.
 
-14. No generic AI slop. Never write boilerplate copy — "Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level". Never use emoji as icons, bullets or decoration. Never fall back on the default patterns: three identical icon-title-text cards, a gradient orb behind centered text, a giant decorative quotation mark, a wall of near-identical feature tiles. Every line must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, it is wrong here. Specificity beats polish.`;
+14. No generic AI slop. Never write boilerplate copy — "Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level". Never use emoji as icons, bullets or decoration. Never fall back on the default patterns: three identical icon-title-text cards, a gradient orb behind centered text, a giant decorative quotation mark, a wall of near-identical feature tiles. Every line must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, it is wrong here. Specificity beats polish.
+
+15. Your code is stored as the slide's editable source — every future edit happens in it, by you and by the person reading this. Format it to be read: HTML with one element per line, indented one level per container; CSS as \`selector {\` on its own line, one declaration per line, then \`}\` on its own line; JS with one statement or one function per line (a tiny script may stay one line only when it is genuinely short; a script over ~240 characters never is). NEVER submit a markup block, stylesheet or script as one unbroken line. Indentation is only whitespace, but it is the difference between an asset and a liability.`;
 
 /** System prompt for a design-generation turn. */
 export function buildDesignSystemPrompt(): string {
@@ -365,6 +428,8 @@ export function buildDesignUserPrompt(args: {
   brief?: string;
   /** Existing design being replaced, summarised. */
   previous?: string;
+  /** True when the request edits how the design looks/behaves in place. */
+  restyle?: boolean;
   /** Deterministic findings from a previous attempt. */
   problems?: string[];
   /**
@@ -388,7 +453,19 @@ export function buildDesignUserPrompt(args: {
   }
   if (args.brief) parts.push(`DESIGN BRIEF (from the planning stage — design to this brief):\n${args.brief}`);
   if (args.previous) {
-    parts.push(`You are REPLACING an existing design on this slide. The new design must fully replace it: do not keep, restyle or layer on top of the old one, and do not leave any of the previous composition visible.\nPrevious design: ${args.previous.slice(0, 600)}`);
+    if (args.restyle) {
+      parts.push(
+        'EDIT THE EXISTING DESIGN IN PLACE. This slide already has a design the user wants kept; the request changes how it looks or behaves. Return the SAME scene again with the change applied in the code:\n' +
+        '  - keep the html structure, the text content, the ids and the class names; add or adjust classes only when the change needs a new hook;\n' +
+        '  - make a style change by REWRITING the actual CSS rules that produce the current look — never append override rules at the end of the stylesheet, never leave the CSS untouched and try to fake the change in the markup, never answer with a description instead of the code;\n' +
+        '  - if the request involves behaviour, edit the js accordingly and keep the window.r1cc usage as before;\n' +
+        '  - keep everything the request does not mention (palette rhythm, type scale, spacing system) as it is;\n' +
+        '  - keep the code formatted: one element per line indented per container, one rule and declaration per CSS line;\n' +
+        `The current scene, to edit:\n${args.previous}`,
+      );
+    } else {
+      parts.push(`You are REPLACING an existing design on this slide. The new design must fully replace it: do not keep, restyle or layer on top of the old one, and do not leave any of the previous composition visible.\nPrevious design: ${args.previous.slice(0, 600)}`);
+    }
   }
   if (args.problems && args.problems.length > 0) {
     parts.push(`A previous attempt was generated and REJECTED by inspection. Fix exactly these problems and keep everything that was already good:\n${args.problems.map((p) => `  - ${p}`).join('\n')}`);

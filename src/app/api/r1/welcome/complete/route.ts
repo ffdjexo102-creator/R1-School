@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/supabase/server';
+import { isRetryableSupabaseError, SUPABASE_RETRY_DELAY_MS, sleep } from '@/lib/supabase/retry';
+import { getVerifiedUser } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { apiError } from '@/lib/api-error';
@@ -86,13 +88,13 @@ export async function POST(req: NextRequest) {
     if (csrf) return csrf;
 
     const supabase = createServerSupabaseClient();
-    const getUserResult = await supabase.auth.getUser();
-    const gErr: any = (getUserResult as any).error;
-    if (gErr && gErr.name === 'AuthRetryableFetchError' && gErr.status === 0) {
+    // Transient-tolerant auth lookup (same convention as RBAC routes): a
+    // momentary Supabase network blip must not read as "Unauthorized".
+    const { user, unreachable } = await getVerifiedUser(supabase);
+    if (unreachable) {
       console.warn('[welcome/complete] Supabase Auth endpoint temporarily unreachable — returning 503');
       return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
     }
-    const user = getUserResult.data.user;
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const limited = await rateLimit({
@@ -199,27 +201,48 @@ export async function POST(req: NextRequest) {
       (fullUpdate as any).declared_stage_at = new Date().toISOString();
     }
 
-    // Use service role for the privileged update (scoped to user.id)
+    // Use service role for the privileged update (scoped to user.id).
+    // Transient outbound socket blips (fetch failed / UND_ERR_SOCKET) are
+    // retried ONCE — a momentary network hiccup used to 500 the whole
+    // completion and strand the user on /welcome with no visible error.
     const service = createServiceSupabaseClient();
-    let updateError: any = null;
-    try {
-      const { error } = await service.from('profiles').update(fullUpdate).eq('id', user.id);
-      updateError = error;
-    } catch (e) {
-      updateError = e;
+    const runFullUpdate = async () => {
+      try {
+        const { error } = await service.from('profiles').update(fullUpdate).eq('id', user.id);
+        return error;
+      } catch (e) {
+        return e;
+      }
+    };
+    let updateError: any = await runFullUpdate();
+    if (updateError && isRetryableSupabaseError(updateError)) {
+      await sleep(SUPABASE_RETRY_DELAY_MS);
+      updateError = await runFullUpdate();
     }
 
-    // If columns missing (42703 / PGRST204), retry with minimal known-good columns
+    // If columns missing (42703 / PGRST204 / PGRST205), retry with minimal known-good columns
     if (updateError && ['42703', 'PGRST204', 'PGRST205'].includes(String((updateError as any).code))) {
       const minimal: Record<string, unknown> = {
         r1_onboarded: true,
         r1_onboarded_at: new Date().toISOString(),
         welcome_assessment: welcomeSnapshot,
       };
-      const { error: minimalError } = await service
-        .from('profiles')
-        .update({ ...minimal, display_name: displayName })
-        .eq('id', user.id);
+      const runMinimalUpdate = async () => {
+        try {
+          const { error } = await service
+            .from('profiles')
+            .update({ ...minimal, display_name: displayName })
+            .eq('id', user.id);
+          return error;
+        } catch (e) {
+          return e;
+        }
+      };
+      let minimalError: any = await runMinimalUpdate();
+      if (minimalError && isRetryableSupabaseError(minimalError)) {
+        await sleep(SUPABASE_RETRY_DELAY_MS);
+        minimalError = await runMinimalUpdate();
+      }
       if (minimalError) {
         console.error('[welcome/complete] profile update failed (minimal):', minimalError);
         return NextResponse.json({ error: 'Failed to save welcome completion' }, { status: 500 });

@@ -173,13 +173,13 @@ export default function AdminCommunityModeration() {
                     </p>
                   </div>
                   {isOpen && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 r1-list-actions">
                       {r.status === 'pending' && (
-                        <Button size="sm" variant="outline" className="h-7 text-[11px] font-semibold" disabled={busy('under_review')} onClick={() => setStatus(r, 'under_review')}>
+                        <Button size="sm" variant="outline" className="h-7 text-[11px] font-semibold min-h-[44px]" disabled={busy('under_review')} onClick={() => setStatus(r, 'under_review')}>
                           {busy('under_review') && <Loader2 className="h-3 w-3 animate-spin mr-1" />} Under review
                         </Button>
                       )}
-                      <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px] font-semibold" disabled={busy('hide')} onClick={() => toggleContentVisibility(r)}>
+                      <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px] font-semibold min-h-[44px]" disabled={busy('hide')} onClick={() => toggleContentVisibility(r)}>
                         {busy('hide') ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : preview?.is_hidden ? (
@@ -200,21 +200,21 @@ export default function AdminCommunityModeration() {
                             onChange={(e) => setNoteDraft(e.target.value)}
                             placeholder="Moderator note (internal)"
                             aria-label="Moderator note"
-                            className="h-8 w-44 text-[11px]"
+                            className="h-8 w-44 text-[11px] min-h-[44px]"
                           />
-                          <Button size="sm" className="h-7 text-[11px] font-semibold" disabled={busy('resolve')} onClick={() => setStatus(r, 'resolved')}>
+                          <Button size="sm" className="h-7 text-[11px] font-semibold min-h-[44px]" disabled={busy('resolve')} onClick={() => setStatus(r, 'resolved')}>
                             Confirm
                           </Button>
-                          <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => { setNoteFor(null); setNoteDraft(''); }}>
+                          <Button size="sm" variant="ghost" className="h-7 text-[11px] min-h-[44px]" onClick={() => { setNoteFor(null); setNoteDraft(''); }}>
                             Cancel
                           </Button>
                         </span>
                       ) : (
                         <>
-                          <Button size="sm" className="h-7 text-[11px] font-semibold" disabled={busy('resolve')} onClick={() => setNoteFor(r.id)}>
+                          <Button size="sm" className="h-7 text-[11px] font-semibold min-h-[44px]" disabled={busy('resolve')} onClick={() => setNoteFor(r.id)}>
                             Resolve…
                           </Button>
-                          <Button size="sm" variant="ghost" className="h-7 text-[11px] text-slate-500" disabled={busy('dismiss')} onClick={() => setStatus(r, 'dismissed')}>
+                          <Button size="sm" variant="ghost" className="h-7 text-[11px] text-slate-500 min-h-[44px]" disabled={busy('dismiss')} onClick={() => setStatus(r, 'dismissed')}>
                             Dismiss
                           </Button>
                         </>

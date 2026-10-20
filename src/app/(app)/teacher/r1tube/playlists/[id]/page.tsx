@@ -29,6 +29,7 @@ import { StatusBadge } from '@/components/r1tube/studio/StatusBadge';
 import { formatDuration } from '@/components/r1tube/studio/format';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 import { useI18n } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 import type { PlaylistVisibility, StudioPlaylistDetail, StudioVideo } from '@/lib/r1tube/types';
 
 interface PlaylistItem {
@@ -486,12 +487,16 @@ export default function StudioPlaylistDetailPage() {
                     <StatusBadge status={item.status} />
                   </span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                {/* Three 44px hit boxes in a row: the reorder chevrons and the destructive
+                    remove sit next to each other, so narrow targets here mean a
+                    fat-finger tap reorders or removes the wrong item. The gap
+                    comes from the 44px boxes themselves. */}
+                <div className="flex shrink-0 items-center">
                   <button
                     onClick={() => move(index, -1)}
                     disabled={index === 0}
                     aria-label={t('r1studio.playlists.moveUp')}
-                    className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-slate-200"
+                    className={iconTapTarget('rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200')}
                   >
                     <ChevronUp className="h-4 w-4" aria-hidden />
                   </button>
@@ -499,14 +504,14 @@ export default function StudioPlaylistDetailPage() {
                     onClick={() => move(index, 1)}
                     disabled={index === order.length - 1}
                     aria-label={t('r1studio.playlists.moveDown')}
-                    className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-slate-200"
+                    className={iconTapTarget('rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200')}
                   >
                     <ChevronDown className="h-4 w-4" aria-hidden />
                   </button>
                   <button
                     onClick={() => setRemoveTarget(item)}
                     aria-label={t('r1studio.playlists.remove')}
-                    className="rounded p-1 text-slate-300 transition-colors hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className={iconTapTarget('rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>

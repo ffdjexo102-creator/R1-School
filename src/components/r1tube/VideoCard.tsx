@@ -124,7 +124,9 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
         href={`/r1tube/${video.id}`}
         className="group flex gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
       >
-        <div className="w-40 shrink-0">{thumbnail}</div>
+        {/* Compact thumbnail on a phone: a fixed 10rem box costs ~40% of a
+            360px row and squeezes the title into a 3-word column. */}
+        <div className="w-28 shrink-0 sm:w-40">{thumbnail}</div>
         {meta}
       </Link>
     );

@@ -183,6 +183,13 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
    * clicks behave, instead of queueing stale transitions.
    */
   const goTo = useCallback((nextIdx: number, nextStep: number) => {
+    // Never let a pending exit-animation timer fire after an explicit jump:
+    // it would navigate a second time and replay animations on the new slide.
+    if (leaveTimer.current) {
+      clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    setLeaving(false);
     const i = Math.max(0, Math.min(slides.length - 1, nextIdx));
     idxRef.current = i;
     stepRef.current = nextStep;

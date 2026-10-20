@@ -98,10 +98,12 @@ R1Textarea.displayName = 'R1Textarea';
 
 export interface R1CheckboxProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: React.ReactNode;
+  /** Extra classes for the wrapping <label> (e.g. to widen its tap area). */
+  labelClassName?: string;
 }
 
 const R1Checkbox = React.forwardRef<HTMLInputElement, R1CheckboxProps>(
-  ({ className, label, id: idProp, ...props }, ref) => {
+  ({ className, label, labelClassName, id: idProp, ...props }, ref) => {
     const autoId = React.useId();
     const id = idProp ?? autoId;
     const box = (
@@ -122,7 +124,10 @@ const R1Checkbox = React.forwardRef<HTMLInputElement, R1CheckboxProps>(
     return (
       <label
         htmlFor={id}
-        className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300"
+        className={cn(
+          'inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300',
+          labelClassName,
+        )}
       >
         {box}
         <span>{label}</span>
@@ -136,10 +141,12 @@ R1Checkbox.displayName = 'R1Checkbox';
 
 export interface R1RadioProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: React.ReactNode;
+  /** Extra classes for the wrapping <label> (e.g. to widen its tap area). */
+  labelClassName?: string;
 }
 
 const R1Radio = React.forwardRef<HTMLInputElement, R1RadioProps>(
-  ({ className, label, id: idProp, ...props }, ref) => {
+  ({ className, label, labelClassName, id: idProp, ...props }, ref) => {
     const autoId = React.useId();
     const id = idProp ?? autoId;
     const dot = (
@@ -160,7 +167,10 @@ const R1Radio = React.forwardRef<HTMLInputElement, R1RadioProps>(
     return (
       <label
         htmlFor={id}
-        className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300"
+        className={cn(
+          'inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300',
+          labelClassName,
+        )}
       >
         {dot}
         <span>{label}</span>

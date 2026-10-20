@@ -53,7 +53,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
       onClick={onCancel}
       role="presentation"
     >
@@ -61,7 +61,13 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-elevated dark:border-slate-700 dark:bg-slate-900"
+        // The global `[role='dialog'] { max-height: 90dvh }` alone clips the
+        // body on a phone (a localised message + 90dvh cap leaves the
+        // confirm/cancel row below the fold with no scroll path, so a
+        // destructive action becomes impossible to confirm). max-h + scroll +
+        // overscroll-contain makes the sheet genuinely scrollable; safe-area
+        // padding keeps the action row out of the home-indicator strip.
+        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-5 shadow-elevated sm:max-h-[90dvh] dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel();

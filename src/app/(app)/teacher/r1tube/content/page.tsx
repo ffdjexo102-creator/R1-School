@@ -20,6 +20,7 @@ import { formatDuration } from '@/components/r1tube/studio/format';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 import { formatMad } from '@/components/r1tube/VideoCard';
 import { useI18n, type MessageKey } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 import { MIN_PRICE_CENTS } from '@/lib/r1tube/constants';
 import type { StudioVideo } from '@/lib/r1tube/types';
 
@@ -302,7 +303,7 @@ export default function StudioContentPage() {
       />
 
       {/* Status tabs */}
-      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-px dark:border-slate-800">
+      <div className="r1-tab-scroll flex gap-1 overflow-x-auto border-b border-slate-200 pb-px dark:border-slate-800">
         {TAB_ORDER.map((key) => {
           const active = status === key;
           const count = key === 'all' ? (counts.all ?? 0) : (counts[key] ?? 0);
@@ -407,7 +408,7 @@ export default function StudioContentPage() {
           <span className="text-[12px] font-medium text-slate-700 dark:text-slate-300">
             {t('r1studio.content.selected', { count: String(selected.size) })}
           </span>
-          <div className="flex gap-2">
+          <div className="r1-list-actions flex gap-2 sm:flex-row">
             <Button size="sm" variant="secondary" disabled={bulkBusy} onClick={() => void bulkSubmit()}>
               {t('r1studio.content.bulkSubmit')}
             </Button>
@@ -475,18 +476,20 @@ export default function StudioContentPage() {
         )
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full min-w-[720px] text-start text-[13px]">
               <thead>
                 <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.1em] text-slate-400 dark:border-slate-800">
                   <th scope="col" className="w-10 px-3 py-2.5">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={toggleSelectAll}
-                      aria-label={t('r1studio.content.selectAll')}
-                      className="h-3.5 w-3.5 accent-primary"
-                    />
+                    <span className="flex min-h-[44px] min-w-[44px] items-center justify-center">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={toggleSelectAll}
+                        aria-label={t('r1studio.content.selectAll')}
+                        className="h-5 w-5 accent-primary"
+                      />
+                    </span>
                   </th>
                   <th scope="col" className="px-3 py-2.5">{t('r1studio.content.media')}</th>
                   <th scope="col" className="px-3 py-2.5">{t('studio.field.title')}</th>
@@ -509,13 +512,15 @@ export default function StudioContentPage() {
                       }
                     >
                       <td className="px-3 py-3">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSelect(v.id)}
-                          aria-label={t('r1studio.content.selectRow', { title: v.title })}
-                          className="h-3.5 w-3.5 accent-primary"
-                        />
+                        <span className="flex min-h-[44px] min-w-[44px] items-center justify-center">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSelect(v.id)}
+                            aria-label={t('r1studio.content.selectRow', { title: v.title })}
+                            className="h-5 w-5 accent-primary"
+                          />
+                        </span>
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
@@ -598,7 +603,7 @@ export default function StudioContentPage() {
                             onClick={() => setDeleteTarget(v)}
                             disabled={busyId === v.id}
                             aria-label={t('r1studio.content.delete')}
-                            className="rounded p-1 text-slate-300 transition-colors hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-40 dark:focus-visible:ring-slate-100"
+                            className={iconTapTarget('rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-40 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
                           </button>

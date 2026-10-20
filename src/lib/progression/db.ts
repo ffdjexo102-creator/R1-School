@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CYCLE_TYPES, PROGRESSION_CONFIG, type CycleType } from './config';
+import { isRetryableSupabaseError, SUPABASE_RETRY_DELAY_MS, sleep } from '@/lib/supabase/retry';
 
 /**
  * Guarded reads of the learner's progression-relevant database state.
@@ -140,15 +141,63 @@ export async function fetchPlacementDomain(
   supabase: SupabaseClient,
   userId: string
 ): Promise<string | null> {
-  try {
-    const { data } = await supabase
+  // A transient network blip to the hosted Supabase project used to surface
+  // as `{ data: null, error }` and be misread as "this learner has no
+  // placement", turning a momentary outage into false 404s. Retry ONCE on
+  // transient errors; a real empty result (no row) still returns null.
+  const attempt = async (): Promise<string | null> => {
+    const { data, error } = await supabase
       .from('r1_learner_placements')
       .select('domain_id')
       .eq('user_id', userId)
       .order('mastery_pct', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (error && isRetryableSupabaseError(error)) {
+      // Only retryable network failures propagate for the outer retry;
+      // every other outcome keeps the graceful null contract.
+      throw error;
+    }
     return data ? String(data.domain_id) : null;
+  };
+  try {
+    return await attempt();
+  } catch (err) {
+    if (isRetryableSupabaseError(err)) {
+      await sleep(SUPABASE_RETRY_DELAY_MS);
+      try {
+        return await attempt();
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+/**
+ * Which domain an assessment cycle runs against — SHARED by the GET list and
+ * the POST start endpoints so the two can never disagree about the learner's
+ * domain. Order: an explicit `domain_id`, then the learner's placement
+ * domain, then the first domain (alphabetical). The last resort covers
+ * brand-new learners: their placement row does not exist until their first
+ * cycle attempt finalizes, and Postgres row order is otherwise
+ * nondeterministic, which used to make Start fail (404) while the list page
+ * kept showing cycles.
+ */
+export async function resolveAssessmentDomain(
+  supabase: SupabaseClient,
+  domainId: string | null
+): Promise<string | null> {
+  if (domainId) return domainId;
+  try {
+    const { data: first } = await supabase
+      .from('r1_domains')
+      .select('id')
+      .order('name', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return first ? String(first.id) : null;
   } catch {
     return null;
   }

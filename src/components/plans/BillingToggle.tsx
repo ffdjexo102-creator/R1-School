@@ -31,7 +31,7 @@ export default function BillingToggle({
     <fieldset>
       <legend className="sr-only">{t('plans.toggle.legend')}</legend>
       <div
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900"
+        className="flex w-full items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:inline-flex sm:w-auto dark:border-slate-800 dark:bg-slate-900"
         role="radiogroup"
         aria-label={t('plans.toggle.legend')}
       >
@@ -43,7 +43,7 @@ export default function BillingToggle({
               key={opt.id}
               title={t(opt.hint)}
               className={cn(
-                'cursor-pointer rounded-md px-4 py-2 text-[13px] font-semibold transition-colors',
+                'flex-1 cursor-pointer rounded-md px-2 py-2 text-center text-[13px] font-semibold transition-colors sm:flex-none sm:px-4',
                 'focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
                 active
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'

@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 import { useI18n } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 import type { StudioPlaylist } from '@/lib/r1tube/types';
 
 export default function StudioPlaylistsPage() {
@@ -160,7 +161,7 @@ export default function StudioPlaylistsPage() {
               {createError}
             </p>
           )}
-          <div className="flex gap-2">
+          <div className="r1-form-actions flex gap-2 sm:flex-row">
             <Button onClick={() => void create()} disabled={creating || !title.trim()} className="gap-1.5">
               {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
               {t('r1studio.playlists.create')}
@@ -225,7 +226,7 @@ export default function StudioPlaylistsPage() {
                 <button
                   onClick={() => setDeleteTarget(p)}
                   aria-label={t('r1studio.playlists.delete')}
-                  className="rounded p-1 text-slate-300 transition-colors hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                  className={iconTapTarget('shrink-0 rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>

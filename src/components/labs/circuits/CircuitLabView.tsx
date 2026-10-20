@@ -44,6 +44,7 @@ import { examples } from '@/lib/labs/circuits/examples';
 import { FIELD_GUIDE_MD } from '@/lib/labs/circuits/fieldGuide';
 import './circuit-lab.css';
 import '../shared/workspace.css';
+import '../shared/mobile-workspace.css';
 
 type MobileTab = 'schematic' | 'parts' | 'inspector' | 'analysis';
 
@@ -58,6 +59,52 @@ export default function CircuitLabView() {
     remove, rotate, duplicate, run, reset, load, importFile, exportJSON, exportCSV, fileInput,
   } = lab;
   const [mobileTab, setMobileTab] = useState<MobileTab>('schematic');
+
+  /* Phone/tablet project row. `.rlab-ws-bar` is `display:none` below 1024px,
+     which took New / Import / Examples / Export, the project title and the
+     field-guide button with it — on a stacked layout those were simply
+     unreachable. Identical handlers and dialogs: the workspace bar re-flowed,
+     not a reduced feature set. The title rides inside the action strip rather
+     than on a row of its own — on a 667px screen that row is 6% of the
+     viewport taken straight out of the schematic. */
+  const projectRow = (
+    <div className="rlab-mobile-actions" role="toolbar" aria-label="Project file and history">
+      <Input
+        aria-label="Project title"
+        key={`mobile-${doc.title}`}
+        defaultValue={doc.title}
+        className="rlab-mobile-title"
+        onBlur={(e) => {
+          if (e.target.value !== doc.title) commit({ ...doc, title: e.target.value });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+      <Button size="sm" variant="ghost" aria-label="Undo" disabled={!historyCount.undo} onClick={() => undo()}>
+        <Undo2 size={15} />
+      </Button>
+      <Button size="sm" variant="ghost" aria-label="Redo" disabled={!historyCount.redo} onClick={() => undo(true)}>
+        <Redo2 size={15} />
+      </Button>
+      <Button size="sm" variant="ghost" aria-label="Open field guide" onClick={() => setModal('help')}>
+        <BookOpen size={15} />
+      </Button>
+      <span className="rlab-ws-sep" aria-hidden />
+      <Button size="sm" variant="ghost" onClick={() => load(emptyDocument())} title="New empty project">
+        <FilePlus2 size={15} /> New
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()}>
+        <ArrowUpFromLine size={15} /> Import
+      </Button>
+      <Button size="sm" variant="secondary" onClick={() => setModal('examples')}>
+        <FlaskConical size={15} /> Examples
+      </Button>
+      <Button size="sm" onClick={exportJSON} title="Export editable project" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+        <ArrowDownToLine size={15} /> Export
+      </Button>
+    </div>
+  );
 
   const palette = (
     <div className="rlab-palette">
@@ -442,8 +489,10 @@ export default function CircuitLabView() {
         <div className="rlab-ws-dock-body">{analysis}</div>
       </div>
 
-      {/* Mobile layout (unchanged) */}
-      <div className="rlab-mobile">
+      {/* Mobile layout. `rlab-mws` is the marker the shared phone layer keys
+          off (labs/shared/mobile-workspace.css): one definite-height column
+          whose canvas takes the space the tab strip and project row leave. */}
+      <div className="rlab-mobile rlab-mws">
         <Tabs value={mobileTab} onValueChange={(v) => setMobileTab(v as MobileTab)}>
           <TabsList aria-label="Lab panels">
             <TabsTrigger value="schematic">Schematic</TabsTrigger>
@@ -453,10 +502,30 @@ export default function CircuitLabView() {
           </TabsList>
         </Tabs>
         <div className="rlab-mobile-panel">
-          {mobileTab === 'schematic' && schematic}
-          {mobileTab === 'parts' && palette}
-          {mobileTab === 'inspector' && inspector}
-          {mobileTab === 'analysis' && analysis}
+          {mobileTab === 'schematic' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {schematic}
+            </div>
+          )}
+          {mobileTab === 'parts' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {palette}
+            </div>
+          )}
+          {mobileTab === 'inspector' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {inspector}
+            </div>
+          )}
+          {mobileTab === 'analysis' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {analysis}
+            </div>
+          )}
         </div>
       </div>
 

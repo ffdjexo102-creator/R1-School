@@ -14,6 +14,7 @@
 // heuristic must never be able to take a slide away.
 
 import { CONTENT_SHAPES, COMPOSITIONS, compositionsFor } from './composition';
+import { wouldReformat } from '../code-format';
 import type { DesignPlan } from './design';
 
 export interface CompositionReview {
@@ -366,6 +367,23 @@ export function inspectDesignComposition(
   // 6. Semantic markup: a wall of divs is a tell that nothing was modelled.
   if (!SEMANTIC_RE.test(s.html) && s.usesLayout) {
     critiques.push('the markup is a wall of <div>s — model the content with <section>/<header>/<ol>/<figure>/<blockquote> so the structure is real');
+  }
+
+  // 7. Source layout: a scene stored as one unbroken line is nearly impossible
+  //    to edit later and cannot be diffed reliably. Agent output is formatted
+  //    before storage, so a one-line scene here means formatting could not
+  //    read it - repair that instead of layering more code on top. The
+  //    wouldReformat guard exempts inline-only content (an SVG artwork, a
+  //    text run): inserting whitespace there would change the render, so
+  //    there is nothing for the model to fix.
+  if (s.html.length > 600 && !s.html.includes('\n') && wouldReformat('html', s.html)) {
+    critiques.push('the whole markup block is on a single line - submit it as one element per line (indented per container) with the same content');
+  }
+  if (s.css.length > 800 && !s.css.includes('\n') && wouldReformat('css', s.css)) {
+    critiques.push('the whole stylesheet is on a single line - submit it as one rule per line with declarations on their own lines');
+  }
+  if (s.js.length > 400 && !s.js.includes('\n') && wouldReformat('js', s.js)) {
+    critiques.push('the whole script is on a single line - submit it as one statement or function per line');
   }
 
   if (plan) checkPlanAdherence(s, plan, critiques);

@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ivory">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>R1 University · Institutional Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ── RESET & DESIGN TOKENS ── */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --font-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+      --transition-speed: 0.45s;
+      --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Luxury Editorial: Ivory, Charcoal, Emerald */
+    html[data-theme="ivory"] {
+      --bg: #F9F7F2;
+      --bg-alt: #F2EFE8;
+      --surface: #FFFFFF;
+      --surface-subtle: #F6F3EB;
+      --surface-card: #FFFFFF;
+      --surface-border: rgba(22, 23, 26, 0.08);
+      --surface-border-strong: rgba(22, 23, 26, 0.16);
+      --text-main: #141618;
+      --text-muted: #484C55;
+      --text-faint: #787D89;
+      --emerald-deep: #0D5C3A;
+      --emerald-vivid: #107C41;
+      --emerald-soft: #E9F4EE;
+      --emerald-border: #BCDDCB;
+      --gold-accent: #9A7B2C;
+      --gold-soft: #F9F4E8;
+      --shadow-sm: 0 2px 8px rgba(20, 22, 24, 0.04);
+      --shadow-md: 0 12px 32px -8px rgba(20, 22, 24, 0.08), 0 0 0 1px rgba(20, 22, 24, 0.04);
+      --shadow-lg: 0 24px 50px -12px rgba(20, 22, 24, 0.12), 0 0 0 1px rgba(20, 22, 24, 0.05);
+      --indicator-bar: #0D5C3A;
+      --dock-bg: rgba(249, 247, 242, 0.92);
+      --header-bg: rgba(249, 247, 242, 0.94);
+    }
+
+    /* Luxury Midnight Charcoal & Emerald */
+    html[data-theme="charcoal"] {
+      --bg: #101214;
+      --bg-alt: #16181B;
+      --surface: #181A1E;
+      --surface-subtle: #1E2126;
+      --surface-card: #1B1E22;
+      --surface-border: rgba(255, 255, 255, 0.09);
+      --surface-border-strong: rgba(255, 255, 255, 0.18);
+      --text-main: #F4F1EA;
+      --text-muted: #ADB2BF;
+      --text-faint: #707684;
+      --emerald-deep: #12794C;
+      --emerald-vivid: #1FB370;
+      --emerald-soft: rgba(18, 121, 76, 0.16);
+      --emerald-border: rgba(31, 179, 112, 0.35);
+      --gold-accent: #D4AF37;
+      --gold-soft: rgba(212, 175, 55, 0.12);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 32px -8px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      --shadow-lg: 0 24px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --indicator-bar: #1FB370;
+      --dock-bg: rgba(16, 18, 20, 0.92);
+      --header-bg: rgba(16, 18, 20, 0.94);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+    }
+
+    /* ── TOP HEADER CHROME ── */
+    header.deck-masthead {
+      height: 60px;
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--surface-border);
+      background-color: var(--header-bg);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .masthead-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-logo-img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid var(--surface-border);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title span.slash {
+      color: var(--text-faint);
+      font-weight: 300;
+      font-size: 17px;
+    }
+
+    .brand-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: var(--emerald-soft);
+      color: var(--emerald-deep);
+      border: 1px solid var(--emerald-border);
+      font-weight: 600;
+    }
+
+    .masthead-context {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-faint);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .masthead-context .live-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--emerald-vivid);
+      box-shadow: 0 0 8px var(--emerald-vivid);
+    }
+
+    /* ── STAGE VIEWPORT ── */
+    main.deck-stage {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 36px 74px 36px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 16px 36px 74px 36px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(14px) scale(0.995);
+      transition: opacity var(--transition-speed) var(--ease-cinematic),
+                  transform var(--transition-speed) var(--ease-cinematic),
+                  visibility var(--transition-speed) var(--ease-cinematic);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .slide.is-active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      z-index: 10;
+    }
+
+    /* ── SLIDE COMPONENT PRIMITIVES ── */
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--emerald-deep);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kicker-dot {
+      width: 6px;
+      height: 6px;
+      background-color: var(--emerald-deep);
+      border-radius: 50%;
+    }
+
+    .slide-title {
+      font-family: var(--font-serif);
+      font-size: clamp(34px, 4.2vw, 54px);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -0.015em;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    .slide-lede {
+      font-size: clamp(14px, 1.25vw, 17px);
+      line-height: 1.55;
+      color: var(--text-muted);
+      max-width: 64ch;
+      font-weight: 400;
+    }
+
+    .editorial-rule {
+      width: 100%;
+      height: 1px;
+      background: var(--surface-border);
+      margin: 20px 0;
+    }
+
+    /* Grid Layouts */
+    .slide-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 36px;
+      align-items: center;
+      height: 100%;
+      max-height: 720px;
+    }
+
+    .slide-grid-split {
+      display: grid;
+      grid-template-columns: 44% 56%;
+      gap: 40px;
+      align-items: center;
+      height: 100%;
+      max-height: 720px;
+    }
+
+    .slide-grid-split.reversed {
+      grid-template-columns: 56% 44%;
+    }
+
+    .slide-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 24px;
+    }
+
+    .slide-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-top: 24px;
+    }
+
+    /* Cards */
+    .card-editorial {
+      background: var(--surface-card);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card-editorial:hover {
+      border-color: var(--emerald-border);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .card-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--emerald-deep);
+      letter-spacing: 0.12em;
+      margin-bottom: 12px;
+    }
+
+    .card-heading {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      line-height: 1.25;
+    }
+
+    .card-desc {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Metrics Banner */
+    .metric-value {
+      font-family: var(--font-serif);
+      font-size: clamp(38px, 3.8vw, 56px);
+      font-weight: 700;
+      color: var(--emerald-deep);
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-faint);
+      margin-top: 8px;
+    }
+
+    /* Luxury Image Frame */
+    .device-frame {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--surface-border-strong);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .device-titlebar {
+      height: 28px;
+      background: var(--bg-alt);
+      border-bottom: 1px solid var(--surface-border);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 7px;
+    }
+
+    .dot-btn {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--surface-border-strong);
+    }
+
+    .device-url-pill {
+      margin-left: 12px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-faint);
+      background: var(--surface);
+      padding: 1px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--surface-border);
+      letter-spacing: 0.04em;
+    }
+
+    .device-img-wrap {
+      width: 100%;
+      height: 380px;
+      background: var(--bg-alt);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .device-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    .device-caption {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--surface-border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-faint);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Keypoints list */
+    .keypoint-item {
+      display: flex;
+      gap: 14px;
+      margin-top: 18px;
+      align-items: flex-start;
+    }
+
+    .keypoint-bullet {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-deep);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .keypoint-content h4 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .keypoint-content p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* ── BOTTOM DOCK CONTROLS ── */
+    footer.deck-dock {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 58px;
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--dock-bg);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--surface-border);
+      z-index: 100;
+    }
+
+    .dock-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .dock-slide-name {
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .dock-center {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .dock-btn {
+      background: var(--surface);
+      border: 1px solid var(--surface-border-strong);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dock-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--emerald-deep);
+      color: var(--emerald-deep);
+    }
+
+    .dock-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      border-color: var(--surface-border);
+    }
+
+    .dock-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      letter-spacing: 0.1em;
+      min-width: 65px;
+      text-align: center;
+    }
+
+    .dock-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Progress bar */
+    .progress-bar-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--surface-border);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 10%;
+      background: var(--indicator-bar);
+      transition: width var(--transition-speed) ease;
+    }
+
+    /* ── OVERLAYS: NOTES & OVERVIEW ── */
+    .overlay-notes {
+      position: fixed;
+      bottom: 58px;
+      left: 0;
+      right: 0;
+      max-height: 220px;
+      background: var(--surface);
+      border-top: 1px solid var(--surface-border-strong);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.12);
+      padding: 20px 36px;
+      transform: translateY(100%);
+      transition: transform 0.35s var(--ease-cinematic);
+      z-index: 90;
+      overflow-y: auto;
+    }
+
+    .overlay-notes.is-open {
+      transform: translateY(0);
+    }
+
+    .notes-header {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--emerald-deep);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .notes-body {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      max-width: 90ch;
+    }
+
+    /* Overview Gallery */
+    .overlay-overview {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 18, 20, 0.88);
+      backdrop-filter: blur(14px);
+      z-index: 200;
+      padding: 40px;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .overlay-overview.is-open {
+      display: flex;
+    }
+
+    .overview-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      color: #FFFFFF;
+    }
+
+    .overview-top h3 {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 500;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+    }
+
+    .overview-card {
+      background: #1C1F24;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+      color: #E2E8F0;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      aspect-ratio: 16/10;
+    }
+
+    .overview-card:hover, .overview-card.is-active {
+      border-color: #1FB370;
+      transform: scale(1.02);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .overview-card-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #1FB370;
+      font-weight: 600;
+    }
+
+    .overview-card-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 8px;
+      line-height: 1.25;
+      color: #FFFFFF;
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, .slide, .overlay-notes, .progress-bar-fill {
+        transition-duration: 0.001s !important;
+        animation-duration: 0.001s !important;
+      }
+    }
+
+    /* Responsive scaling */
+    @media (max-width: 1024px) {
+      .slide-grid-split, .slide-grid-split.reversed, .slide-grid-2 {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .device-img-wrap {
+        height: 240px;
+      }
+      .slide {
+        inset: 10px 20px 70px 20px;
+      }
+      header.deck-masthead, footer.deck-dock {
+        padding: 0 20px;
+      }
+    }
+  </style>
+</head>
+<body data-themes="ivory,charcoal">
+
+  <!-- TOP MASTHEAD -->
+  <header class="deck-masthead">
+    <div class="masthead-brand">
+      <img src="public/logo.png" alt="R1 University Logo" class="brand-logo-img">
+      <div class="brand-title">
+        R1 University <span class="slash">/</span> <span style="font-size:16px; font-weight:400; color:var(--text-muted);">Institutional Briefing</span>
+      </div>
+      <span class="brand-badge">Version 1.1.1</span>
+    </div>
+    <div class="masthead-context">
+      <div class="live-status">
+        <span class="status-dot"></span> Production Verified
+      </div>
+      <span>Morocco & Global</span>
+      <span>2026</span>
+    </div>
+  </header>
+
+  <!-- STAGE VIEWPORT (10 SLIDES) -->
+  <main class="deck-stage" id="stage" role="region" aria-label="Slide Deck">
+
+    <!-- SLIDE 1: CINEMATIC TITLE SLIDE -->
+    <section class="slide is-active" data-index="1" data-title="Executive Overview" data-notes="Opening institutional presentation for university leadership and partners. Introduce R1 University as a complete, sovereign academic operating system engineered from the ground up to replace fragmented edtech stacks.">
+      <div class="slide-grid-split">
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> Institutional Charter · 2026</div>
+          <h1 class="slide-title" style="font-size: clamp(38px, 4.8vw, 64px);">
+            Next-Generation <br>
+            <span style="font-style: italic; color: var(--emerald-deep);">Academic Operating System.</span>
+          </h1>
+          <p class="slide-lede" style="margin-top: 14px;">
+            R1 University unifies rigorous academic curricula across Stages 1–4, a 24/7 Socratic AI mentor, verified interactive STEM laboratories, and web-native presentation architecture into one cohesive institutional platform.
+          </p>
+          <div class="editorial-rule"></div>
+          <div style="display: flex; gap: 28px; align-items: baseline;">
+            <div>
+              <div class="metric-value">40</div>
+              <div class="metric-label">Disciplines</div>
+            </div>
+            <div style="width: 1px; height: 38px; background: var(--surface-border);"></div>
+            <div>
+              <div class="metric-value">180+</div>
+              <div class="metric-label">Interactive Sims</div>
+            </div>
+            <div style="width: 1px; height: 38px; background: var(--surface-border);"></div>
+            <div>
+              <div class="metric-value">100%</div>
+              <div class="metric-label">Web Native</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card-editorial" style="background: var(--surface-subtle); border-width: 1.5px; padding: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <span class="brand-badge">FOUNDING REGISTRY</span>
+              <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">REF: R1-UNIV-V111</span>
+            </div>
+            <h3 style="font-family: var(--font-serif); font-size: 26px; font-weight: 600; margin-bottom: 12px; color: var(--text-main);">
+              Built by a student engineer, designed for institutions.
+            </h3>
+            <p style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 24px;">
+              Designed and engineered by Youssouf Kassmi (Youssouf R1, 14 years old, Morocco) — developed not as a startup concept or AI demo, but as a production-grade academic platform built to withstand real classroom demands.
+            </p>
+            <div style="border-top: 1px solid var(--surface-border); padding-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-family: var(--font-mono); font-size: 11px;">
+              <div><strong style="color:var(--text-main);">Stack:</strong> Next.js 14, Supabase, Gemini</div>
+              <div><strong style="color:var(--text-main);">Architecture:</strong> Role-gated RLS</div>
+              <div><strong style="color:var(--text-main);">Curriculum:</strong> Stages 1–4 Sovereign</div>
+              <div><strong style="color:var(--text-main);">Verification:</strong> Automated E2E Audited</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: VISION & MISSION -->
+    <section class="slide" data-index="2" data-title="Mission & Vision" data-notes="Focus on the core philosophy: eliminating disjointed learning silos. Contrast consumer edtech's superficial streak addiction with deep academic mastery ledgers.">
+      <div class="kicker"><span class="kicker-dot"></span> Institutional Vision</div>
+      <h2 class="slide-title">Rebuilding the Modern Learning Surface.</h2>
+      <p class="slide-lede">
+        Moving beyond fragmented point solutions into a single, high-rigor environment where knowledge acquisition, interactive experimentation, and academic presentation share one continuous verified state.
+      </p>
+
+      <div class="slide-grid-3">
+        <div class="card-editorial">
+          <div class="card-num">01 / PEDAGOGICAL SOVEREIGNTY</div>
+          <h3 class="card-heading">Curricula as Cohesive Ledgers</h3>
+          <p class="card-desc">
+            Academic standing is strictly segregated from XP and gamification metrics. Stage mastery reflects true comprehension verified through diagnostic checkpoints rather than superficial time spent on screen.
+          </p>
+        </div>
+        <div class="card-editorial">
+          <div class="card-num">02 / EXPERIMENTAL RIGOR</div>
+          <h3 class="card-heading">Laboratory-First Learning</h3>
+          <p class="card-desc">
+            Direct integration of over 180 physics, chemistry, and engineering simulations (PhET and custom R1 Sims), replacing static textbook diagrams with real-time parametric manipulation.
+          </p>
+        </div>
+        <div class="card-editorial">
+          <div class="card-num">03 / CREATIVE FREEDOM</div>
+          <h3 class="card-heading">Web-Native Authoring</h3>
+          <p class="card-desc">
+            A native presentation studio generating accessible, reactive HTML/CSS slide decks directly from course materials, freeing teachers and students from proprietary slide formats.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: THE PROBLEM EDTECH FACES -->
+    <section class="slide" data-index="3" data-title="The Challenge" data-notes="Highlight the critical pain points schools face: LLMs hallucinating answers with no syllabus guardrails, schools paying for 6+ disjointed software subscriptions, and gamification masking lack of learning.">
+      <div class="kicker"><span class="kicker-dot"></span> The Structural Challenge</div>
+      <h2 class="slide-title">The Three Fault Lines of Modern Educational Tech.</h2>
+      <p class="slide-lede">
+        Institutions today are caught between generic AI chatbots that encourage passive cheating and legacy software vendors that fragment the classroom.
+      </p>
+
+      <div class="slide-grid-3">
+        <div class="card-editorial" style="border-top: 3px solid #D9534F;">
+          <div class="card-num" style="color: #D9534F;">FAULT 01 · UNGUARDED LLMs</div>
+          <h3 class="card-heading">The Chatbot Copy-Paste Trap</h3>
+          <p class="card-desc">
+            Standard conversational AIs generate direct answers rather than encouraging cognitive effort. They lack course syllabus grounding, hallucinate citations, and encourage passive academic dishonesty.
+          </p>
+        </div>
+        <div class="card-editorial" style="border-top: 3px solid #F0AD4E;">
+          <div class="card-num" style="color: #F0AD4E;">FAULT 02 · FRAGMENTED STACKS</div>
+          <h3 class="card-heading">Vendor & Data Sprawl</h3>
+          <p class="card-desc">
+            Schools juggle separate software for LMS, video hosting, lab simulations, presentation software, and quizzes. Student progress data is split across incompatible silos with zero unified pedagogical insight.
+          </p>
+        </div>
+        <div class="card-editorial" style="border-top: 3px solid var(--emerald-deep);">
+          <div class="card-num">FAULT 03 · DECEPTIVE METRICS</div>
+          <h3 class="card-heading">Vanity Gamification</h3>
+          <p class="card-desc">
+            Flashing badges, streaks, and points often conceal fundamental learning gaps. Students advance in levels without proving conceptual mastery of prerequisite foundational skills.
+          </p>
+        </div>
+      </div>
+
+      <div class="card-editorial" style="margin-top: 24px; background: var(--surface-subtle); padding: 18px 24px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--emerald-deep);">THE R1 REMEDY:</span>
+          <span style="font-size: 13.5px; color: var(--text-main);">
+            A unified, course-aware platform where Socratic AI mentoring, diagnostic checkpoints, and interactive labs feed into one verified academic profile.
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: PLATFORM OVERVIEW (GENUINE SCREENSHOT) -->
+    <section class="slide" data-index="4" data-title="Platform Surface" data-notes="Demonstrate the actual running dashboard. Point out the Stage mastery tracker, the resume studying card, and focus areas driven by the initial diagnostic assessment.">
+      <div class="slide-grid-split">
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> Verified Architecture · Core Surface</div>
+          <h2 class="slide-title">Your Whole Academic Ledger, on One Page.</h2>
+          <p class="slide-lede">
+            The student dashboard is structured as an institutional ledger rather than an addictive social feed. Clean, intentional, and focused entirely on academic progression.
+          </p>
+
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">01</div>
+            <div class="keypoint-content">
+              <h4>Continue Studying Engine</h4>
+              <p>Resumes the exact lesson part, module, and timestamp where the learner stopped, eliminating friction between sessions.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">02</div>
+            <div class="keypoint-content">
+              <h4>Independent Stage Mastery</h4>
+              <p>Curricular stage mastery is tracked independently from XP, ensuring academic placement never hides behind superficial engagement.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">03</div>
+            <div class="keypoint-content">
+              <h4>Diagnostic Focus Guidance</h4>
+              <p>Identifies high-priority revision topics calculated directly from diagnostic placement tests and quiz checkpoints.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">r1-university.internal/dashboard</span>
+            </div>
+            <div class="device-img-wrap">
+              <img src="qa-shots/dashboard.png" alt="R1 University Student Dashboard Screenshot">
+            </div>
+            <div class="device-caption">
+              <span>R1 Dashboard · Stage Mastery & Focus Ledger</span>
+              <span>1264 × 625 Native Capture</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: STUDY ASSISTANCE & LEARNING WORKFLOWS -->
+    <section class="slide" data-index="5" data-title="AI Study Assistant" data-notes="Explain the multi-model architecture with Gemini Flash Lite, 3.1 Pro, and 3.7 Flash. Emphasize the Socratic Mentor persona that guides students without revealing answers outright.">
+      <div class="slide-grid-split reversed">
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">r1-university.internal/chat</span>
+            </div>
+            <div class="device-img-wrap">
+              <img src="qa-shots/agent2-mobile/final/ai-tutor-1280.png" alt="R1 University AI Tutor Interface">
+            </div>
+            <div class="device-caption">
+              <span>Study Assistant · Model & Persona Calibration</span>
+              <span>1280 × 900 Native Capture</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> Deep Mentorship · Study Assistant</div>
+          <h2 class="slide-title">An AI Mentor That Knows the Syllabus.</h2>
+          <p class="slide-lede">
+            Unlike untethered commercial LLMs, the R1 AI Tutor operates strictly within academic boundaries, offering calibrated personas and variable computational power presets.
+          </p>
+
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">A</div>
+            <div class="keypoint-content">
+              <h4>Three Specialized Pedagogical Personas</h4>
+              <p><strong>R1 AI Tutor</strong> for general curriculum guidance; <strong>Math & Science Specialist</strong> for step-by-step LaTeX derivations; <strong>Socratic Mentor</strong> for guided inquiry.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">B</div>
+            <div class="keypoint-content">
+              <h4>Calibrated Multi-Model Engine</h4>
+              <p>Seamlessly routes between Gemini Flash Lite (instant recall), 3.1 Pro (heavy reasoning), and 3.7 Flash (high-precision verification).</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">C</div>
+            <div class="keypoint-content">
+              <h4>Power Presets (Low to Max)</h4>
+              <p>Teachers and learners calibrate explanation depth from concise hints up to exhaustive pedagogical breakdowns.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: COURSES, QUIZZES & STEM SIMULATION LAB -->
+    <section class="slide" data-index="6" data-title="Courses & STEM Lab" data-notes="Highlight the 40 canonical academic domains, 12-part lesson breakdown, and the integrated catalog of 180+ simulations from PhET and custom R1 physics engines.">
+      <div class="kicker"><span class="kicker-dot"></span> Academic Breadth · Real Curricula</div>
+      <h2 class="slide-title">Structured Learning & Interactive Experimentation.</h2>
+      <p class="slide-lede">
+        Courses are broken down into 12 distinct, accountable parts with continuous progress meters, directly connected to interactive simulation laboratories.
+      </p>
+
+      <div class="slide-grid-2" style="margin-top: 18px; align-items: start;">
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">/courses · 40 Domains</span>
+            </div>
+            <div class="device-img-wrap" style="height: 250px;">
+              <img src="qa-shots/agent2-mobile/final/courses-1280.png" alt="R1 Courses Registry">
+            </div>
+            <div class="device-caption">
+              <span>Curriculum Catalog: Mathematics, Sciences, Engineering</span>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <h4 style="font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin-bottom: 4px;">40 Sovereign Academic Domains</h4>
+            <p style="font-size: 13px; color: var(--text-muted); line-height: 1.45;">
+              Spans quantitative fields (Algebra, Calculus, Mechanics), natural sciences (Chemistry, Genetics), and practical engineering.
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">/lab · 180+ Simulations</span>
+            </div>
+            <div class="device-img-wrap" style="height: 250px;">
+              <img src="qa-shots/agent2-mobile/final/lab-1280.png" alt="R1 STEM Simulation Lab">
+            </div>
+            <div class="device-caption">
+              <span>Interactive Simulations: Physics, Circuits, Rapier3D</span>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <h4 style="font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin-bottom: 4px;">180+ Real-Time Parametric Labs</h4>
+            <p style="font-size: 13px; color: var(--text-muted); line-height: 1.45;">
+              Integrated PhET simulations and custom HTML5/Rapier3D physics engines: double pendulums, circuit design, photoelectric effect, and optics.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: PRESENTATION GENERATION & STUDIO INNOVATION -->
+    <section class="slide" data-index="7" data-title="Presentation Studio" data-notes="Present R1 Studio / R1 Presentations: an AI-driven, web-native slide maker that builds decks in HTML/CSS instead of closed PPTX formats, with checkpoint versioning and presenter sync.">
+      <div class="slide-grid-split">
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> Flagship Innovation · R1 Presentations</div>
+          <h2 class="slide-title">Read a Lesson. Generate a Deck. Ship Both.</h2>
+          <p class="slide-lede">
+            R1 Studio replaces legacy presentation tools (PowerPoint, Keynote) with an AI-native, web-standards presentation engine that compiles lesson materials directly into editable HTML/CSS slides.
+          </p>
+
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">01</div>
+            <div class="keypoint-content">
+              <h4>Open HTML/CSS Presentation Architecture</h4>
+              <p>Presentations are living, responsive web documents rather than static binary files. Always responsive, lightweight, and accessible.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">02</div>
+            <div class="keypoint-content">
+              <h4>Single-Click Curriculum Compilation</h4>
+              <p>Teachers transform course outlines, equations, and lab findings into classroom-ready presentations instantly using AI layout generation.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">03</div>
+            <div class="keypoint-content">
+              <h4>Checkpoint Versioning & Multi-Screen Sync</h4>
+              <p>Built-in remote checkpoint management with local draft fallback and real-time presenter view synchronization.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">r1-university.internal/presentations/editor</span>
+            </div>
+            <div class="device-img-wrap">
+              <img src="qa-shots/studio-editor.png" alt="R1 Presentation Studio Editor">
+            </div>
+            <div class="device-caption">
+              <span>Presentation Studio · Web-Native Slide Canvas</span>
+              <span>1264 × 625 Native Capture</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: R1TUBE & ACADEMIC COMMUNITY -->
+    <section class="slide" data-index="8" data-title="R1Tube & Community" data-notes="Show R1Tube and community features. Explain how R1Tube provides a sovereign educational video alternative with teacher channels, subject categorization, and academic discussion.">
+      <div class="slide-grid-split reversed">
+        <div>
+          <div class="device-frame">
+            <div class="device-titlebar">
+              <span class="dot-btn"></span><span class="dot-btn"></span><span class="dot-btn"></span>
+              <span class="device-url-pill">r1-university.internal/r1tube</span>
+            </div>
+            <div class="device-img-wrap">
+              <img src="qa-shots/v111/11-viewer-home.png" alt="R1Tube Platform Interface">
+            </div>
+            <div class="device-caption">
+              <span>R1Tube · Filtered Academic Video Feed</span>
+              <span>Subject & Tier Architecture</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> Sovereign Video & Discourse</div>
+          <h2 class="slide-title">R1Tube: Educational Media Without Algorithmic Noise.</h2>
+          <p class="slide-lede">
+            A dedicated academic video platform integrated directly into the university shell, pairing video lecture series with verified teacher channels and peer discussions.
+          </p>
+
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">01</div>
+            <div class="keypoint-content">
+              <h4>Institutional Subject Taxonomy</h4>
+              <p>Lectures indexed strictly by education level (Primary to University) and subject domains, ensuring students stay focused.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">02</div>
+            <div class="keypoint-content">
+              <h4>Teacher Studio & Analytics</h4>
+              <p>Faculty create custom video playlists, manage student comments, and review engagement analytics without relying on third-party video networks.</p>
+            </div>
+          </div>
+          <div class="keypoint-item">
+            <div class="keypoint-bullet">03</div>
+            <div class="keypoint-content">
+              <h4>Scholarly Academic Community</h4>
+              <p>Threaded peer discussions featuring native LaTeX equation rendering, teacher verified badges, and strict academic moderation.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: INSTITUTIONAL COLLABORATION OPPORTUNITIES -->
+    <section class="slide" data-index="9" data-title="Institutional Partnerships" data-notes="Discuss deployment models: self-hosted or managed cloud, custom syllabus alignment for ministries/schools, and collaborative teacher training.">
+      <div class="kicker"><span class="kicker-dot"></span> Partnership Models</div>
+      <h2 class="slide-title">Collaboration Opportunities for Academic Institutions.</h2>
+      <p class="slide-lede">
+        R1 University is engineered for flexible deployment across primary academies, secondary high schools, and higher education departments.
+      </p>
+
+      <div class="slide-grid-3">
+        <div class="card-editorial">
+          <div class="card-num">MODEL 01 · PILOT PROGRAM</div>
+          <h3 class="card-heading">Departmental Trial</h3>
+          <p class="card-desc">
+            Deploy R1 University for a single STEM department (e.g., Physics or Mathematics). Integrate our 180+ simulations and Socratic AI tutor into existing semester coursework.
+          </p>
+          <div style="margin-top: 16px; font-family: var(--font-mono); font-size: 11px; color: var(--emerald-deep); font-weight: 600;">
+            Timeline: 4–6 Weeks · Full Support
+          </div>
+        </div>
+
+        <div class="card-editorial">
+          <div class="card-num">MODEL 02 · CAMPUS LICENSE</div>
+          <h3 class="card-heading">School-Wide Deployment</h3>
+          <p class="card-desc">
+            Full institutional rollout with role-based access control (Students, Teachers, Department Heads). Faculty access to R1 Presentation Studio and custom R1Tube channels.
+          </p>
+          <div style="margin-top: 16px; font-family: var(--font-mono); font-size: 11px; color: var(--emerald-deep); font-weight: 600;">
+            Custom Domain · BYOK / Cloud Ready
+          </div>
+        </div>
+
+        <div class="card-editorial">
+          <div class="card-num">MODEL 03 · CURRICULUM ALLIANCE</div>
+          <h3 class="card-heading">National & IB Mapping</h3>
+          <p class="card-desc">
+            Directly map local ministry or International Baccalaureate curricula into R1's 12-part lesson format, authoring custom diagnostic question banks and localized lab exercises.
+          </p>
+          <div style="margin-top: 16px; font-family: var(--font-mono); font-size: 11px; color: var(--emerald-deep); font-weight: 600;">
+            Co-Authored Curricula & Standards
+          </div>
+        </div>
+      </div>
+
+      <div class="card-editorial" style="margin-top: 24px; padding: 20px 28px; background: var(--surface-subtle);">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; text-align: center;">
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">SECURITY</div>
+            <div style="font-weight: 600; font-size: 14px; margin-top: 4px;">Row-Level Security (RLS)</div>
+          </div>
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">DATA PRIVACY</div>
+            <div style="font-weight: 600; font-size: 14px; margin-top: 4px;">Zero Student Data Resale</div>
+          </div>
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">ACCESSIBILITY</div>
+            <div style="font-weight: 600; font-size: 14px; margin-top: 4px;">WCAG Compliant & Reduced Motion</div>
+          </div>
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">LANGUAGE SUPPORT</div>
+            <div style="font-weight: 600; font-size: 14px; margin-top: 4px;">English, French & Arabic (RTL)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: CLOSING & NEXT STEPS -->
+    <section class="slide" data-index="10" data-title="Institutional Call to Action" data-notes="Concluding slide. Invite leadership to schedule a live sandbox demonstration and explore a pilot rollout. Reiterate the founder's vision for long-term production quality.">
+      <div class="slide-grid-split">
+        <div>
+          <div class="kicker"><span class="kicker-dot"></span> The Road Forward</div>
+          <h2 class="slide-title" style="font-size: clamp(36px, 4.2vw, 56px);">
+            The Academic Platform <br>
+            <span style="font-style: italic; color: var(--emerald-deep);">for the Next Decade.</span>
+          </h2>
+          <p class="slide-lede" style="margin-top: 14px;">
+            R1 University is proven, implemented, and ready to elevate your institution's learning experience. Let us collaborate to deliver academic rigor through purposeful technology.
+          </p>
+
+          <div class="editorial-rule"></div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono); font-size: 13px;">
+            <div style="display:flex; gap:10px; align-items:center;">
+              <span style="color:var(--emerald-deep); font-weight:700;">STEP 1:</span>
+              <span style="color:var(--text-main);">Schedule an Interactive Institutional Sandbox Tour</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <span style="color:var(--emerald-deep); font-weight:700;">STEP 2:</span>
+              <span style="color:var(--text-main);">Define Scope for a Departmental Pilot Cohort</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <span style="color:var(--emerald-deep); font-weight:700;">STEP 3:</span>
+              <span style="color:var(--text-main);">Seamless Integration with Existing School Identity & LMS</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card-editorial" style="background: var(--surface-card); padding: 36px; border: 1.5px solid var(--emerald-border); box-shadow: var(--shadow-lg);">
+            <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px;">
+              <img src="public/logo.png" alt="R1 University Crest" style="width: 52px; height: 52px; border-radius: 8px; border: 1px solid var(--surface-border);">
+              <div>
+                <h3 style="font-family: var(--font-serif); font-size: 22px; font-weight: 600; color: var(--text-main);">R1 University</h3>
+                <p style="font-family: var(--font-mono); font-size: 11px; color: var(--text-faint);">Independent Educational Infrastructure</p>
+              </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--surface-border); border-bottom: 1px solid var(--surface-border); padding: 18px 0; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display:flex; justify-content:space-between; font-size:13.5px;">
+                <span style="color:var(--text-faint);">Founder & Lead Engineer:</span>
+                <strong style="color:var(--text-main);">Youssouf Kassmi (Youssouf R1)</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:13.5px;">
+                <span style="color:var(--text-faint);">Institutional Portal:</span>
+                <span style="font-family:var(--font-mono); font-size:12px; color:var(--emerald-deep); font-weight:600;">r1-university.app</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:13.5px;">
+                <span style="color:var(--text-faint);">Direct Channel:</span>
+                <span style="font-family:var(--font-mono); font-size:12px; color:var(--text-main);">@youssouf_r1</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px;">
+              <button type="button" class="dock-btn" style="flex:1; justify-content:center; background:var(--emerald-deep); color:#FFF; border-color:var(--emerald-deep); font-size:12px; padding:10px;" onclick="window.print()">
+                Export Briefing to PDF
+              </button>
+              <button type="button" class="dock-btn" style="flex:1; justify-content:center; font-size:12px; padding:10px;" onclick="deck.goto(1)">
+                Restart Presentation
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM DOCK NAVIGATION & CONTROLS -->
+  <footer class="deck-dock">
+    <div class="progress-bar-container">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+
+    <div class="dock-left">
+      <span class="dock-slide-name" id="dockSlideName">Executive Overview</span>
+      <span style="color:var(--text-faint);">|</span>
+      <span style="color:var(--text-faint);">Use ← → or Space</span>
+    </div>
+
+    <div class="dock-center">
+      <button type="button" class="dock-btn" id="prevBtn" title="Previous Slide (Left Arrow)">
+        ← Prev
+      </button>
+      <div class="dock-counter" id="slideCounter" aria-live="polite">
+        01 / 10
+      </div>
+      <button type="button" class="dock-btn" id="nextBtn" title="Next Slide (Right Arrow or Space)">
+        Next →
+      </button>
+    </div>
+
+    <div class="dock-right">
+      <button type="button" class="dock-btn" id="themeBtn" title="Toggle Theme (T)">
+        Theme: <span id="themeName">Ivory</span>
+      </button>
+      <button type="button" class="dock-btn" id="notesBtn" title="Speaker Notes (S or N)">
+        Notes (S)
+      </button>
+      <button type="button" class="dock-btn" id="gridBtn" title="Slide Overview (O)">
+        Grid (O)
+      </button>
+      <button type="button" class="dock-btn" id="fullscreenBtn" title="Fullscreen (F)">
+        Fullscreen (F)
+      </button>
+    </div>
+  </footer>
+
+  <!-- SPEAKER NOTES DRAWER -->
+  <div class="overlay-notes" id="notesOverlay" role="complementary" aria-label="Speaker Notes">
+    <div class="notes-header">
+      <span>SPEAKER SCRIPT & PEDAGOGICAL NOTES</span>
+      <button type="button" class="dock-btn" style="padding: 2px 8px; font-size: 10px;" onclick="deck.toggleNotes()">Close [Esc]</button>
+    </div>
+    <div class="notes-body" id="notesContent">
+      Loading notes...
+    </div>
+  </div>
+
+  <!-- OVERVIEW GALLERY MODAL -->
+  <div class="overlay-overview" id="overviewOverlay" role="dialog" aria-modal="true" aria-label="Slide Overview">
+    <div class="overview-top">
+      <h3>Slide Overview — All 10 Spreads</h3>
+      <button type="button" class="dock-btn" style="background:#FFF; color:#000;" onclick="deck.toggleOverview()">Close [Esc]</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid">
+      <!-- Injected via JavaScript -->
+    </div>
+  </div>
+
+  <!-- DECK CONTROLLER RUNTIME -->
+  <script>
+    (function () {
+      'use strict';
+
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slides.length;
+      let currentIndex = 0;
+
+      const dockSlideName = document.getElementById('dockSlideName');
+      const slideCounter = document.getElementById('slideCounter');
+      const progressBar = document.getElementById('progressBar');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const themeBtn = document.getElementById('themeBtn');
+      const themeName = document.getElementById('themeName');
+      const notesBtn = document.getElementById('notesBtn');
+      const notesOverlay = document.getElementById('notesOverlay');
+      const notesContent = document.getElementById('notesContent');
+      const gridBtn = document.getElementById('gridBtn');
+      const overviewOverlay = document.getElementById('overviewOverlay');
+      const overviewGrid = document.getElementById('overviewGrid');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+      // Populate Overview Grid
+      overviewGrid.innerHTML = slides.map((s, idx) => `
+        <div class="overview-card ${idx === 0 ? 'is-active' : ''}" data-target="${idx + 1}" tabindex="0" role="button">
+          <span class="overview-card-num">SLIDE ${String(idx + 1).padStart(2, '0')}</span>
+          <div class="overview-card-title">${s.getAttribute('data-title') || 'Slide ' + (idx + 1)}</div>
+        </div>
+      `).join('');
+
+      overviewGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.overview-card');
+        if (card) {
+          const target = parseInt(card.getAttribute('data-target'), 10);
+          deck.goto(target);
+          deck.toggleOverview(false);
+        }
+      });
+
+      function updateSlide(index) {
+        if (index < 0) index = 0;
+        if (index >= totalSlides) index = totalSlides - 1;
+        currentIndex = index;
+
+        slides.forEach((slide, i) => {
+          const active = i === currentIndex;
+          slide.classList.toggle('is-active', active);
+          slide.setAttribute('aria-hidden', !active);
+        });
+
+        const activeSlide = slides[currentIndex];
+        const title = activeSlide.getAttribute('data-title') || `Slide ${currentIndex + 1}`;
+        const notes = activeSlide.getAttribute('data-notes') || 'No speaker notes for this slide.';
+
+        dockSlideName.textContent = title;
+        slideCounter.textContent = `${String(currentIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+        progressBar.style.width = `${((currentIndex + 1) / totalSlides) * 100}%`;
+
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === totalSlides - 1;
+
+        notesContent.textContent = notes;
+
+        // Sync overview cards
+        document.querySelectorAll('.overview-card').forEach((c, i) => {
+          c.classList.toggle('is-active', i === currentIndex);
+        });
+
+        // Deep link hash
+        if (window.location.hash !== `#${currentIndex + 1}`) {
+          history.replaceState(null, null, `#${currentIndex + 1}`);
+        }
+      }
+
+      window.deck = {
+        next() {
+          if (currentIndex < totalSlides - 1) updateSlide(currentIndex + 1);
+        },
+        prev() {
+          if (currentIndex > 0) updateSlide(currentIndex - 1);
+        },
+        goto(slideNum) {
+          updateSlide(slideNum - 1);
+        },
+        toggleTheme() {
+          const doc = document.documentElement;
+          const current = doc.getAttribute('data-theme') || 'ivory';
+          const next = current === 'ivory' ? 'charcoal' : 'ivory';
+          doc.setAttribute('data-theme', next);
+          themeName.textContent = next === 'ivory' ? 'Ivory' : 'Charcoal';
+        },
+        toggleNotes(force) {
+          const isOpen = force !== undefined ? force : !notesOverlay.classList.contains('is-open');
+          notesOverlay.classList.toggle('is-open', isOpen);
+          notesBtn.style.color = isOpen ? 'var(--emerald-deep)' : '';
+        },
+        toggleOverview(force) {
+          const isOpen = force !== undefined ? force : !overviewOverlay.classList.contains('is-open');
+          overviewOverlay.classList.toggle('is-open', isOpen);
+        },
+        toggleFullscreen() {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+          }
+        }
+      };
+
+      // Button listeners
+      prevBtn.addEventListener('click', () => deck.prev());
+      nextBtn.addEventListener('click', () => deck.next());
+      themeBtn.addEventListener('click', () => deck.toggleTheme());
+      notesBtn.addEventListener('click', () => deck.toggleNotes());
+      gridBtn.addEventListener('click', () => deck.toggleOverview());
+      fullscreenBtn.addEventListener('click', () => deck.toggleFullscreen());
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        // Ignore if active input
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        switch (e.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+          case ' ':
+          case 'PageDown':
+            e.preventDefault();
+            deck.next();
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+          case 'PageUp':
+            e.preventDefault();
+            deck.prev();
+            break;
+          case 'Home':
+            e.preventDefault();
+            deck.goto(1);
+            break;
+          case 'End':
+            e.preventDefault();
+            deck.goto(totalSlides);
+            break;
+          case 't':
+          case 'T':
+            deck.toggleTheme();
+            break;
+          case 's':
+          case 'S':
+          case 'n':
+          case 'N':
+            deck.toggleNotes();
+            break;
+          case 'o':
+          case 'O':
+          case 'g':
+          case 'G':
+            deck.toggleOverview();
+            break;
+          case 'f':
+          case 'F':
+            deck.toggleFullscreen();
+            break;
+          case 'Escape':
+            deck.toggleNotes(false);
+            deck.toggleOverview(false);
+            break;
+        }
+      });
+
+      // Swipe gesture on touch screens
+      let touchStartX = 0;
+      let touchEndX = 0;
+      window.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+      window.addEventListener('touchend', (e) => {
+        touchEndX = e.changedTouches[0].screenX;
+        if (touchStartX - touchEndX > 50) deck.next();
+        if (touchEndX - touchStartX > 50) deck.prev();
+      }, { passive: true });
+
+      // Handle direct hash navigation
+      function checkHash() {
+        const hash = window.location.hash.replace('#', '');
+        const num = parseInt(hash, 10);
+        if (!isNaN(num) && num >= 1 && num <= totalSlides) {
+          updateSlide(num - 1);
+        } else {
+          updateSlide(0);
+        }
+      }
+
+      window.addEventListener('hashchange', checkHash);
+      checkHash();
+    })();
+  </script>
+</body>
+</html>

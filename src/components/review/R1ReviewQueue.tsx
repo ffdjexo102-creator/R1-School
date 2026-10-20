@@ -177,10 +177,10 @@ export default function R1ReviewQueue() {
                     aria-label={`Review note for answer ${i + 1}`}
                     className="text-xs"
                   />
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap r1-list-actions">
                     <Button
                       size="sm"
-                      className="gap-1 text-xs"
+                      className="gap-1 text-xs min-h-[44px]"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'correct')}
                     >
@@ -189,7 +189,7 @@ export default function R1ReviewQueue() {
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="gap-1 text-xs"
+                      className="gap-1 text-xs min-h-[44px]"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'incorrect')}
                     >
@@ -198,7 +198,7 @@ export default function R1ReviewQueue() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="gap-1 text-xs"
+                      className="gap-1 text-xs min-h-[44px]"
                       disabled={busyId === item.id}
                       onClick={() => verdict(item, 'partial')}
                     >

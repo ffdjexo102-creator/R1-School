@@ -14,7 +14,7 @@ import type { PublicVideo } from '@/lib/r1tube/types';
 
 export function VideoGridSkeleton({ cards = 8 }: { cards?: number }) {
   return (
-    <div aria-hidden="true" className="grid animate-pulse gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div aria-hidden="true" className="grid animate-pulse grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: cards }, (_, i) => (
         <div key={i} className="flex flex-col gap-3">
           <div className="aspect-video rounded-xl bg-slate-200/80 dark:bg-slate-800" />
@@ -55,7 +55,7 @@ export function VideoGrid({
   }
 
   return (
-    <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {videos.map((v) => (
         <VideoCard key={v.id} video={v} />
       ))}

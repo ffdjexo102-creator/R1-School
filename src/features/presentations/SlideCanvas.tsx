@@ -647,7 +647,7 @@ export function SlideCanvas() {
         </div>
       )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950" style={{ minHeight: 0 }}>
-      <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-5">
+      <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-2 md:p-5">
       <div
         data-surface
         onPointerDown={onSurfacePointerDown}
@@ -835,14 +835,19 @@ export function SlideCanvas() {
                         onPointerDown={(ev) => onElementPointerDown(ev, el)}
                         style={{
                           position: 'absolute',
-                          width: 12, height: 12, background: '#fff', border: '2px solid #1d4ed8', borderRadius: 2,
+                          // Geometry comes from studio-mobile.css so the
+                          // coarse-pointer query can widen every handle for a
+                          // fingertip. Desktop resolves to the same 12px boxes.
+                          width: 'var(--r1-handle-size, 12px)',
+                          height: 'var(--r1-handle-size, 12px)',
+                          background: '#fff', border: '2px solid #1d4ed8', borderRadius: 2,
                           cursor: handleCursor(h),
-                          ...(h.includes('n') ? { top: -7 } : {}),
-                          ...(h.includes('s') ? { bottom: -7 } : {}),
-                          ...(h.includes('w') ? { left: -7 } : {}),
-                          ...(h.includes('e') ? { right: -7 } : {}),
-                          ...(h === 'n' || h === 's' ? { left: 'calc(50% - 6px)' } : {}),
-                          ...(h === 'e' || h === 'w' ? { top: 'calc(50% - 6px)' } : {}),
+                          ...(h.includes('n') ? { top: 'var(--r1-handle-offset, -7px)' } : {}),
+                          ...(h.includes('s') ? { bottom: 'var(--r1-handle-offset, -7px)' } : {}),
+                          ...(h.includes('w') ? { left: 'var(--r1-handle-offset, -7px)' } : {}),
+                          ...(h.includes('e') ? { right: 'var(--r1-handle-offset, -7px)' } : {}),
+                          ...(h === 'n' || h === 's' ? { left: 'calc(50% - var(--r1-handle-size, 12px) / 2)' } : {}),
+                          ...(h === 'e' || h === 'w' ? { top: 'calc(50% - var(--r1-handle-size, 12px) / 2)' } : {}),
                         }}
                       />
                     ))}
@@ -850,7 +855,18 @@ export function SlideCanvas() {
                       data-handle="rotate"
                       onPointerDown={(ev) => onElementPointerDown(ev, el)}
                       title="Rotate"
-                      style={{ position: 'absolute', top: -30, left: 'calc(50% - 7px)', width: 14, height: 14, borderRadius: '50%', background: '#1d4ed8', border: '2px solid #fff', cursor: 'grab' }}
+                      style={{
+                        position: 'absolute',
+                        top: -30,
+                        left: 'calc(50% - var(--r1-rotate-size, 14px) / 2)',
+                        width: 'var(--r1-rotate-size, 14px)',
+                        height: 'var(--r1-rotate-size, 14px)',
+                        borderRadius: '50%',
+                        background: '#1d4ed8',
+                        border: '2px solid #fff',
+                        cursor: 'grab',
+                        touchAction: 'none',
+                      }}
                     />
                   </>
                 )}
@@ -874,10 +890,13 @@ export function SlideCanvas() {
                         data-group-handle={h}
                         onPointerDown={(ev) => onGroupHandlePointerDown(ev, groupSelection.id)}
                         style={{
-                          position: 'absolute', width: 14, height: 14, background: '#fff',
+                          position: 'absolute',
+                          width: 'var(--r1-group-handle-size, 14px)',
+                          height: 'var(--r1-group-handle-size, 14px)',
+                          background: '#fff',
                           border: '2px solid #047857', borderRadius: 2, cursor: handleCursor(h),
-                          ...(h.includes('n') ? { top: -8 } : { bottom: -8 }),
-                          ...(h.includes('w') ? { left: -8 } : { right: -8 }),
+                          ...(h.includes('n') ? { top: 'var(--r1-group-handle-offset, -8px)' } : { bottom: 'var(--r1-group-handle-offset, -8px)' }),
+                          ...(h.includes('w') ? { left: 'var(--r1-group-handle-offset, -8px)' } : { right: 'var(--r1-group-handle-offset, -8px)' }),
                         }}
                       />
                     ))}
@@ -885,7 +904,18 @@ export function SlideCanvas() {
                       data-group-handle="g-rotate"
                       onPointerDown={(ev) => onGroupHandlePointerDown(ev, groupSelection.id)}
                       title="Rotate group"
-                      style={{ position: 'absolute', top: -32, left: 'calc(50% - 8px)', width: 16, height: 16, borderRadius: '50%', background: '#047857', border: '2px solid #fff', cursor: 'grab' }}
+                      style={{
+                        position: 'absolute',
+                        top: -32,
+                        left: 'calc(50% - var(--r1-rotate-size, 14px) / 2)',
+                        width: 'var(--r1-rotate-size, 14px)',
+                        height: 'var(--r1-rotate-size, 14px)',
+                        borderRadius: '50%',
+                        background: '#047857',
+                        border: '2px solid #fff',
+                        cursor: 'grab',
+                        touchAction: 'none',
+                      }}
                     />
                   </span>
                 )}
@@ -925,10 +955,17 @@ export function SlideCanvas() {
       </div>
       <div
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1 border-t border-slate-200 bg-white px-2 dark:border-slate-800 dark:bg-slate-950',
+          // `r1-studio-zoombar` is the hook studio-mobile.css uses for phone
+          // spacing. The editor hides the five-item bar; the start inset is
+          // retained from the radial-trigger era as breathing room.
+          'r1-studio-zoombar flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-t border-slate-200 bg-white px-2 r1-scroll-none md:h-8 dark:border-slate-800 dark:bg-slate-950',
           // Scrolling only appears when the user deliberately zooms past fit.
-          scale > fitScale + 0.001 && 'overflow-x-auto overflow-y-auto',
-          scale <= fitScale + 0.001 && 'overflow-hidden',
+          scale > fitScale + 0.001 && 'overflow-y-auto',
+          // Desktop keeps clipping the strip at fit. A phone does not: the
+          // controls are ~400px wide against a ~335px canvas, so clipping
+          // would hide "Fit selection" and "Snap guides" with no way to reach
+          // them. On a phone the strip always scrolls.
+          scale <= fitScale + 0.001 && 'md:overflow-hidden',
         )}
       >
         <ToolButton label="Zoom out" iconOnly size="xs" tip="top" onClick={() => setZoom(Math.max(0.1, Math.round(((zoom ?? fitScale) - 0.1) * 10) / 10))} icon={<MinusGlyph />} />
@@ -1048,7 +1085,16 @@ function CropOverlay({ slideId, el, onClose }: { slideId: string; el: Presentati
         {(['nw', 'ne', 'sw', 'se'] as const).map((h) => (
           <span
             key={h} onPointerDown={onDown(h)}
-            style={{ position: 'absolute', width: 14, height: 14, background: '#fff', border: '2px solid #047857', cursor: `${h}-resize`, ...(h.includes('n') ? { top: -8 } : { bottom: -8 }), ...(h.includes('w') ? { left: -8 } : { right: -8 }) }}
+            style={{
+              position: 'absolute',
+              width: 'var(--r1-group-handle-size, 14px)',
+              height: 'var(--r1-group-handle-size, 14px)',
+              background: '#fff',
+              border: '2px solid #047857',
+              cursor: `${h}-resize`,
+              ...(h.includes('n') ? { top: 'var(--r1-group-handle-offset, -8px)' } : { bottom: 'var(--r1-group-handle-offset, -8px)' }),
+              ...(h.includes('w') ? { left: 'var(--r1-group-handle-offset, -8px)' } : { right: 'var(--r1-group-handle-offset, -8px)' }),
+            }}
           />
         ))}
       </div>

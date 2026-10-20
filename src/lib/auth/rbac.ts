@@ -63,8 +63,12 @@ function sleep(ms: number): Promise<void> {
  * transient network/DNS blip (single retry after a short delay). A
  * persistent outage still returns an honest 503 — the dependency really is
  * unavailable — but a momentary blip no longer fails the request.
+ *
+ * Exported so the Welcome guard (`requireWelcomeCompleted`) uses the SAME
+ * transient-tolerant lookup instead of a bare getUser() that marked users
+ * "unauthenticated" during a momentary network blip.
  */
-async function getVerifiedUser(supabase: ReturnType<typeof createServerSupabaseClient>): Promise<{
+export async function getVerifiedUser(supabase: ReturnType<typeof createServerSupabaseClient>): Promise<{
   user: User | null;
   unreachable: boolean;
 }> {

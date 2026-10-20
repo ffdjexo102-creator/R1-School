@@ -27,7 +27,7 @@ export default function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <div className="ink-scope relative min-h-screen overflow-x-clip bg-ink-000 text-bone">
+    <div className="ink-scope relative min-h-screen overflow-x-clip bg-ink-0 text-bone">
       {/* Static background: a single ember wash low on the page, no motion */}
       <div
         aria-hidden="true"
@@ -41,7 +41,7 @@ export default function AuthShell({
 
       {/* Masthead — solid ink strip with a hairline, same as the landing */}
       <header className="safe-pt fixed inset-x-0 top-0 z-40">
-        <nav className="border-b border-bone-4 bg-ink-000">
+        <nav className="border-b border-bone-4 bg-ink-0">
           <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 px-5 py-3 md:px-16">
             <Link href="/" className="flex items-center gap-2.5">
               <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />

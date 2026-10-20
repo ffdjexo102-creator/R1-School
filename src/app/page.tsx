@@ -19,7 +19,7 @@ import FinalSection from '@/components/landing/FinalSection';
  */
 export default function LandingPage() {
   return (
-    <main className="ink-scope relative isolate min-h-screen overflow-x-clip bg-ink-000 text-bone">
+    <main className="ink-scope relative isolate min-h-screen overflow-x-clip bg-ink-0 text-bone">
       <div
         aria-hidden="true"
         className="bg-noise pointer-events-none fixed inset-0 opacity-[0.035]"

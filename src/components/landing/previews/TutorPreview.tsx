@@ -41,6 +41,12 @@ interface Msg {
 const now = () =>
   new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
+// The seeded conversation shows a fixed clock. Calling `now()` while
+// rendering would produce different strings on the server and at
+// hydration (a minute apart is enough), and React would throw away the
+// whole server-rendered landing page. Visitor-sent messages use `now()`.
+const INITIAL_TIME = '14:20';
+
 export default function TutorPreview({ className = '' }: { className?: string }) {
   const [model, setModel] = useState(MODELS[0]);
   const [modelOpen, setModelOpen] = useState(false);
@@ -54,19 +60,19 @@ export default function TutorPreview({ className = '' }: { className?: string })
       id: 1,
       role: 'assistant',
       text: 'Hello Amine! I am your R1 University Study Assistant powered by Google Gemini.\n\nSelect your persona or model in the composer below and ask any academic question.',
-      time: now(),
+      time: INITIAL_TIME,
     },
     {
       id: 2,
       role: 'user',
       text: 'Why does the electron transport chain produce the most ATP?',
-      time: now(),
+      time: INITIAL_TIME,
     },
     {
       id: 3,
       role: 'assistant',
       text: REPLIES[0],
-      time: now(),
+      time: INITIAL_TIME,
     },
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);

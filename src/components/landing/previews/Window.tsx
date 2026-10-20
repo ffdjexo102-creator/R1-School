@@ -41,7 +41,7 @@ export default function Window({
     <div
       ref={surface}
       style={style}
-      className={`ink-reactive relative overflow-hidden rounded-xl border border-bone-4 bg-ink-050 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.95)] ${className}`}
+      className={`ink-reactive relative overflow-hidden rounded-xl border border-bone-4 bg-ink-50 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.95)] ${className}`}
     >
       {/* Chrome: the app's own micro-label strip. */}
       <div className="paper-chrome flex h-9 items-center justify-between gap-3 px-3.5">

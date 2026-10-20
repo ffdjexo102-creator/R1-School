@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
 import { R1Loading, R1Error } from '@/components/r1/R1';
 import { useI18n } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 import type { ChannelSettings } from '@/lib/r1tube/types';
 
 interface LinkRow {
@@ -206,7 +207,9 @@ export default function StudioChannelPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-[12px] font-medium text-slate-600 transition-colors hover:border-slate-300 dark:border-slate-700 dark:text-slate-300">
+          {/* A <label> is outside the global 44px mobile rule, so the banner-upload
+              entry point needs its own minimum height or it is a ~30px target. */}
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 px-3 py-2 text-[12px] font-medium text-slate-600 transition-colors hover:border-slate-300 md:min-h-0 md:py-1.5 dark:border-slate-700 dark:text-slate-300">
             {bannerUploading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
@@ -295,7 +298,7 @@ export default function StudioChannelPage() {
                     touch();
                   }}
                   aria-label={t('r1studio.channel.removeLink')}
-                  className="rounded p-2 text-slate-400 hover:text-red-500"
+                  className={iconTapTarget('shrink-0 rounded p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
@@ -311,7 +314,10 @@ export default function StudioChannelPage() {
           {t('r1studio.channel.comments')}
         </h2>
         <p className="text-[11px] text-slate-400">{t('r1studio.channel.commentsHint')}</p>
-        <label className="flex items-center gap-3">
+        {/* The whole row is the tap target: a bare 20px checkbox (globals.css pins
+            checkboxes to 1.25rem) would make the comments kill-switch a 20px
+            band. */}
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 py-1.5">
           <input
             type="checkbox"
             checked={allowComments}
@@ -319,7 +325,7 @@ export default function StudioChannelPage() {
               setAllowComments(e.target.checked);
               touch();
             }}
-            className="h-4 w-4 accent-primary"
+            className="h-5 w-5 accent-primary"
           />
           <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
             {allowComments ? t('r1studio.channel.commentsOn') : t('r1studio.channel.commentsOff')}

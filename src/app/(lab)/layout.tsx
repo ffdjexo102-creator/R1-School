@@ -8,8 +8,10 @@
  * real height instead of collapsing to content.
  *
  * Below the desktop breakpoint the labs switch to their own tabbed layout,
- * so bottom clearance for the fixed MobileBottomNav (home indicator included)
- * is added back here — exactly as the standard (app) group does.
+ * and the five-item bottom bar is hidden here by policy — `mobileBarVisible`
+ * treats `/lab*` as a full-screen surface — so the clearance they need is
+ * only the home indicator. Each lab keeps its own floating overlays clear
+ * of the bottom edge — see labs/shared/mobile-workspace.css.
  *
  * `dir="ltr"` is FORCED on this container regardless of the application
  * locale. A lab is a fixed instrument panel, not prose: its toolbars, grids
@@ -31,7 +33,7 @@ export default function LabGroupLayout({
     <main
       dir="ltr"
       data-locale-dir="forced-ltr"
-      className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-0"
+      className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)] lg:pb-0"
     >
       {children}
     </main>

@@ -132,6 +132,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   const showStudio = user?.roles?.includes('teacher') || user?.roles?.includes('admin');
@@ -162,11 +163,17 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
     if (!isMobile) setDrawerOpen(false);
   }, [isMobile]);
 
-  // Close the mobile drawer with Escape.
+  // Close the mobile drawer with Escape, returning focus to the trigger that
+  // opened it. A sheet that only closes but strands focus on the body is
+  // unusable without a pointer.
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDrawerOpen(false);
+        menuRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -179,10 +186,21 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="-mx-6 -mt-6 flex min-h-[calc(100vh-8rem)] flex-col md:-mx-8 md:-mt-8">
-      {/* Top bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1.5 border-b border-slate-200 bg-slate-50/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 md:gap-2 md:px-4 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
+    <div className="-mx-4 -mt-4 flex min-h-[calc(100vh-8rem)] flex-col sm:-mx-6 sm:-mt-6 md:-mx-8 md:-mt-8">
+      {/* Top bar.
+          Sticky offset is negative on purpose: the shell's negative margins
+          pull this bar above the scroll container's content-box top (the
+          AppGroupLayout p-4/sm:p-6/md:p-8 zone), and a sticky `top-0` bar in
+          that position gets clamped down by the browser — painting over the
+          guide/content without reflowing it. The negative sticky offsets meet
+          the clamp exactly, so the bar renders flush at rest and stays flush
+          while stuck. These magnitudes must mirror AppGroupLayout's padding
+          at every breakpoint (QA: the p-4 phone step needs -mt-4/top-[-16px],
+          not the -mt-6/top-[-24px] of the sm: step — otherwise the shell
+          paints 8px past each viewport edge on phones). */}
+      <header className="sticky top-[-16px] z-30 flex h-14 shrink-0 items-center gap-1.5 border-b border-slate-200 bg-slate-50/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 sm:top-[-24px] md:top-[-32px] md:gap-2 md:px-4 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
         <button
+          ref={menuRef}
           type="button"
           onClick={() => {
             if (isMobile) setDrawerOpen((v) => !v);
@@ -191,7 +209,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
           aria-label={t('r1tube.nav.menu')}
           aria-expanded={isMobile ? drawerOpen : !collapsed}
           aria-controls={isMobile ? 'r1tube-mobile-guide' : 'r1tube-guide'}
-          className="shrink-0 rounded-full p-2 text-slate-700 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+          className="shrink-0 rounded-full p-2 text-slate-700 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950 min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           {isMobile && drawerOpen ? <X className="h-5 w-5" aria-hidden={true} /> : <Menu className="h-5 w-5" aria-hidden={true} />}
         </button>
@@ -219,7 +237,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
           <button
             type="submit"
             aria-label={t('r1tube.search.button')}
-            className="flex h-10 w-12 shrink-0 items-center justify-center rounded-e-2xl border border-s-0 border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 md:w-14 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="flex h-10 w-12 shrink-0 items-center justify-center rounded-e-2xl border border-s-0 border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 md:w-14 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 min-h-[44px]"
           >
             <Search className="h-5 w-5" aria-hidden={true} />
           </button>
@@ -248,7 +266,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
               onClick={() => setDrawerOpen(false)}
               className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
             />
-            <aside role="dialog" aria-modal="true" aria-label={t('r1tube.nav.guide')} className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-slate-200 bg-slate-50 p-4 md:hidden dark:border-slate-800 dark:bg-slate-950">
+<aside role="dialog" aria-modal="true" aria-label={t('r1tube.nav.guide')} className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-slate-200 bg-slate-50 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden dark:border-slate-800 dark:bg-slate-950">
               <div className="mb-4 flex items-center justify-between">
                 <Link href="/r1tube" className="flex shrink-0 items-baseline gap-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">R1</span>
@@ -259,9 +277,9 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
                   autoFocus
                   onClick={() => setDrawerOpen(false)}
                   aria-label={t('r1tube.nav.closeMenu')}
-                  className="rounded-full p-2 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100"
+                  className="-me-2 rounded-full p-2 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100"
                 >
-                  <X className="h-5 w-5" aria-hidden={true} />
+                  <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
               <GuideNav id="r1tube-mobile-guide" collapsed={false} onNavigate={() => setDrawerOpen(false)} showStudio={!!showStudio} />

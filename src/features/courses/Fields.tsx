@@ -99,7 +99,9 @@ export function LevelSelect({
   );
 }
 
-/** The language + level pair, always side by side so every form lines up. */
+/** The language + level pair: stacked full-width on a phone (a 116px select is
+ *  too narrow for translated level names), side by side from `sm` up so every
+ *  form lines up on desktop. */
 export function LanguageAndLevel({
   language,
   onLanguage,
@@ -116,7 +118,7 @@ export function LanguageAndLevel({
   levelTestId?: string;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <LanguageSelect value={language} onChange={onLanguage} testId={languageTestId} />
       <LevelSelect value={level} onChange={onLevel} testId={levelTestId} />
     </div>

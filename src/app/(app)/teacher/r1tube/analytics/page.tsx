@@ -115,11 +115,13 @@ export default function StudioAnalyticsPage() {
 
   return (
     <div className="space-y-6 pb-12">
+      {/* The range group wraps on a phone: four localized labels ("7 derniers
+          jours") otherwise squeeze to two lines each inside a 44px-tall box. */}
       <StudioHeader
         title={t('r1studio.nav.analytics')}
         description={t('r1studio.analytics.lede')}
         actions={
-          <div className="flex gap-1" role="group" aria-label={t('r1studio.analytics.range')}>
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t('r1studio.analytics.range')}>
             {RANGES.map((r) => (
               <button
                 key={r}
@@ -217,7 +219,7 @@ export default function StudioAnalyticsPage() {
             {videosSorted.length === 0 ? (
               <R1Empty title={t('r1studio.analytics.noData.title')} body={t('r1studio.analytics.noData.body')} />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <table className="w-full min-w-[640px] text-[13px]">
                   <thead>
                     <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.1em] text-slate-400 dark:border-slate-800">
@@ -281,7 +283,7 @@ export default function StudioAnalyticsPage() {
             {t('r1studio.analytics.qualificationNote')}
             <br />
             {t('r1studio.analytics.earningsNote')}{' '}
-            <Link href="/teacher/r1tube/settings" className="font-medium text-primary hover:underline">
+            <Link href="/teacher/r1tube/settings" className="inline-block py-2 font-medium text-primary hover:underline">
               {t('r1studio.nav.settings')}
             </Link>
           </p>

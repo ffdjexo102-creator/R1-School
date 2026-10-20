@@ -9,6 +9,22 @@
 //
 // Editor state (selection, history, scroll, zoom) survives presentation mode:
 // the overlay is a sibling, not a re-render of the editor.
+//
+// ── Phone layout (md:) ──────────────────────────────────────────────────────
+// The three columns above need 468px of fixed chrome before the canvas gets a
+// single pixel, which is wider than a 375px phone — so below `md` the SAME
+// elements are re-flowed, never re-mounted:
+//
+//   · the filmstrip becomes a slide-over drawer opened from the header, so
+//     slide navigation (and every slide action) stays reachable while the
+//     canvas keeps the full width when it is closed;
+//   · the properties / agent dock becomes a bottom sheet at 72dvh, still
+//     mounted while closed so an agent conversation is never lost;
+//   · the toolbar and the zoom bar grow to the 44px touch floor the shared
+//     mobile shell enforces, and stay one swipeable row each.
+//
+// Nothing about the store, the canvas engine, autosave, transitions or the
+// save path changes: this file only changes where the same nodes are painted.
 
 'use client';
 
@@ -36,11 +52,13 @@ import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload, X, LayoutPanelLeft } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import type { SharedRole } from '@/lib/presentations/client';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { prepareImageForUpload } from './image-upload';
+import { useIsPhoneLayout } from '@/lib/hooks/useMediaQuery';
+import './studio-mobile.css';
 
 export interface StudioContextValue {
   presentationId: string;
@@ -94,6 +112,45 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
+  /* Phone-only: the filmstrip is a slide-over drawer rather than a column, so
+     the canvas gets the full width of a 375px screen. Desktop ignores this
+     entirely — `isPhone` is false above `md`, and the drawer's positioning
+     classes are all `md:`-prefixed. */
+  const isPhone = useIsPhoneLayout();
+  const [filmstripOpen, setFilmstripOpen] = useState(false);
+  /* A phone starts with the dock and the drawer shut: both are overlays on a
+     375px screen, and leaving the 320px dock open would cover the canvas the
+     moment the page loads. This runs ONCE, on the first transition into the
+     phone layout — resizing back and forth across the breakpoint never
+     overrides a panel the user opened deliberately. */
+  const phoneLayoutHandled = useRef(false);
+  useEffect(() => {
+    if (phoneLayoutHandled.current || !isPhone) return;
+    phoneLayoutHandled.current = true;
+    setDockOpen(false);
+    setFilmstripOpen(false);
+  }, [isPhone]);
+
+  // Escape closes the drawer. It runs after the presentation-mode guard below,
+  // so F5 / presenting is unaffected.
+  useEffect(() => {
+    if (!isPhone || !filmstripOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFilmstripOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isPhone, filmstripOpen]);
+
+  // Choosing a slide is the whole point of the drawer on a phone: close it so
+  // the canvas the user just selected into is actually visible.
+  const lastSlideRef = useRef(selection.slideId);
+  useEffect(() => {
+    if (selection.slideId !== lastSlideRef.current) {
+      lastSlideRef.current = selection.slideId;
+      if (filmstripOpen) setFilmstripOpen(false);
+    }
+  }, [selection.slideId, filmstripOpen]);
   // Which contextual tool panel (Insert / By type / Align / Arrange) the
   // properties dock is showing. Opening one always raises the dock, so a click
   // on a toolbar tool is never silently swallowed by a closed panel.
@@ -431,15 +488,100 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   const slideCount = doc.slides.length;
   const currentIndex = doc.slides.findIndex((s) => s.id === selection.slideId) + 1;
 
+  /* The secondary actions (save / version / upload / download / import /
+     share). On a phone only, they slide horizontally as one full-width row
+     under the title, so the title, slide counter and Present stay reachable in
+     the first row. On desktop these exact nodes sit directly in the header —
+     the wrapper element does not exist there at all, which keeps the desktop
+     DOM and layout byte-identical to the pre-phone version. */
+  const secondaryTools = (
+    <>
+      {!readOnly && (
+        <>
+          <ToolButton label="Save now" iconOnly tip="left" onClick={saveNow} icon={<Save size={15} strokeWidth={1.75} />} />
+          {!shared && (
+            <ToolButton label="Save a version" iconOnly tip="left" onClick={() => void doSnapshot()} icon={<HistoryGlyph />} />
+          )}
+          <ToolButton
+            label="Upload image"
+            iconOnly
+            tip="left"
+            onClick={() => fileRef.current?.click()}
+            icon={<Upload size={15} strokeWidth={1.75} />}
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
+          />
+          <ToolButton
+            label="Download .r1presentation"
+            iconOnly
+            tip="left"
+            onClick={downloadR1File}
+            icon={<Download size={15} strokeWidth={1.75} />}
+          />
+          <ToolButton
+            label="Import .r1presentation"
+            iconOnly
+            tip="left"
+            onClick={() => importRef.current?.click()}
+            icon={<Upload size={15} strokeWidth={1.75} className="-scale-y-100" />}
+          />
+          <input
+            ref={importRef}
+            type="file"
+            accept=".r1presentation.json,application/json"
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }}
+          />
+
+          <ToolDivider />
+        </>
+      )}
+      {!shared && (
+        <ToolButton
+          label={t('studio.share.title')}
+          iconOnly
+          tip="left"
+          active={toolPanel === 'share'}
+          onClick={() => setToolPanel(toolPanel === 'share' ? null : 'share')}
+          icon={<Share2 size={15} strokeWidth={1.75} />}
+        />
+      )}
+    </>
+  );
+
   return (
     <ToolPanelContext.Provider value={{ panel: toolPanel, setPanel: setToolPanel }}>
     <StudioContext.Provider value={studioCtx}>
       <div
-        className="relative grid h-full min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-white dark:bg-slate-950"
+        className="relative grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-white dark:bg-slate-950"
         data-testid="studio-shell"
       >
-        {/* ── header ─────────────────────────────────────────────────────── */}
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 dark:border-slate-800 dark:bg-slate-950">
+        {/* ── header ──────────────────────────────────────────────────────
+            `grid-cols-[minmax(0,1fr)]` on the shell above is load-bearing.
+            Without it the single implicit column is `auto`, whose maximum is
+            max-content — and the min-content width of a slide canvas is the
+            1280px stage. That track would grow past the viewport and the
+            canvas would be clipped instead of refitting to a phone. */}
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 dark:border-slate-800 dark:bg-slate-950">
+          {/* Phone only: the filmstrip is a drawer there, so it needs a handle.
+              `aria-expanded` + `aria-controls` mirror the drawer exactly, which
+              is what a screen reader announces on both ends. */}
+          {mode !== 'code' && (
+            <ToolButton
+              label={t('studio.chrome.slidesRegion')}
+              iconOnly
+              className="md:hidden"
+              aria-expanded={filmstripOpen}
+              aria-controls="r1-studio-filmstrip"
+              onClick={() => setFilmstripOpen((v) => !v)}
+              icon={filmstripOpen ? <X size={15} strokeWidth={1.75} /> : <LayoutPanelLeft size={15} strokeWidth={1.75} />}
+            />
+          )}
           <input
             value={doc.title}
             onChange={(e) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: e.target.value } })}
@@ -452,6 +594,12 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               {status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : lastSaved ? `Saved ${lastSaved}` : 'Local changes'}
             </span>
           </span>
+          {/* Save state is hidden below `sm`; slide position takes its place on
+              a phone precisely because the filmstrip is a drawer there and the
+              user otherwise has no way to tell where they are in the deck. */}
+          <span className="shrink-0 tabular-nums text-[11px] text-slate-400 md:hidden" aria-label={t('studio.chrome.slidePosition')}>
+            {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
+          </span>
           <span className="hidden shrink-0 tabular-nums text-[11px] text-slate-400 md:inline" aria-label={t('studio.chrome.slidePosition')}>
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
@@ -459,66 +607,19 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
 
           <ToolDivider />
 
-          {!readOnly && (
-            <>
-              <ToolButton label="Save now" iconOnly tip="left" onClick={saveNow} icon={<Save size={15} strokeWidth={1.75} />} />
-              {!shared && (
-                <ToolButton label="Save a version" iconOnly tip="left" onClick={() => void doSnapshot()} icon={<HistoryGlyph />} />
-              )}
-              <ToolButton
-                label="Upload image"
-                iconOnly
-                tip="left"
-                onClick={() => fileRef.current?.click()}
-                icon={<Upload size={15} strokeWidth={1.75} />}
-              />
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
-              />
-              <ToolButton
-                label="Download .r1presentation"
-                iconOnly
-                tip="left"
-                onClick={downloadR1File}
-                icon={<Download size={15} strokeWidth={1.75} />}
-              />
-              <ToolButton
-                label="Import .r1presentation"
-                iconOnly
-                tip="left"
-                onClick={() => importRef.current?.click()}
-                icon={<Upload size={15} strokeWidth={1.75} className="-scale-y-100" />}
-              />
-              <input
-                ref={importRef}
-                type="file"
-                accept=".r1presentation.json,application/json"
-                className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); e.target.value = ''; }}
-              />
-
-              <ToolDivider />
-            </>
-          )}
-          {!shared && (
-            <ToolButton
-              label={t('studio.share.title')}
-              iconOnly
-              tip="left"
-              active={toolPanel === 'share'}
-              onClick={() => setToolPanel(toolPanel === 'share' ? null : 'share')}
-              icon={<Share2 size={15} strokeWidth={1.75} />}
-            />
+          {isPhone ? (
+            <div className="flex items-center gap-2 max-md:order-5 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto">
+              {secondaryTools}
+            </div>
+          ) : (
+            secondaryTools
           )}
 
           <ToolButton
             label="Present"
             keys="F5"
             variant="primary"
+            className="max-md:order-4"
             onClick={() => {
               // Fullscreen is requested HERE, inside the click gesture, because
               // the browser rejects it from an effect once this mode mounts.
@@ -565,8 +666,8 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
 
         {/* ── workspace: three columns, one row, no vertical reflow ─────── */}
         <div
-          className="grid min-h-0"
-          style={{ gridTemplateColumns: dockOpen ? 'minmax(0,1fr) auto' : 'minmax(0,1fr) 0' }}
+          className="r1-studio-workspace grid min-h-0 min-w-0"
+          data-dock={dockOpen ? 'open' : 'closed'}
         >
           {/* Coding Mode takes the whole workspace cell: its own activity bar
               and explorer replace the filmstrip, so the editor gets the space
@@ -577,16 +678,34 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               slide and code mode, and reset when another deck opens. */}
           <CodingDraftsProvider key={presentationId}>
           <div
-            className="grid min-h-0 min-w-0"
-            style={{ gridTemplateColumns: mode === 'code' ? 'minmax(0,1fr)' : 'minmax(148px,182px) minmax(0,1fr)' }}
+            className="r1-studio-columns relative grid min-h-0 min-w-0"
+            data-code={mode === 'code'}
           >
+            {/* Scrim: on a phone the filmstrip floats over the canvas, so a tap
+                outside it must dismiss it. `md:hidden` keeps it out of the
+                desktop tree entirely. */}
+            {filmstripOpen && (
+              <div
+                className="absolute inset-0 z-20 bg-slate-950/40 md:hidden"
+                aria-hidden="true"
+                onClick={() => setFilmstripOpen(false)}
+              />
+            )}
             {mode !== 'code' && (
               <aside
-                className="min-h-0 overflow-hidden border-e border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                id="r1-studio-filmstrip"
+                className={cn(
+                  'min-h-0 overflow-hidden border-e border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
+                  // Phone: a slide-over anchored to the inline-start edge, above
+                  // the canvas, below the header. Closed it is removed from the
+                  // layout entirely so the canvas really does get the width.
+                  'max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-30 max-md:w-[min(82vw,264px)] max-md:border-e-0 max-md:border-e max-md:shadow-elevated',
+                  filmstripOpen ? 'max-md:block' : 'max-md:hidden',
+                )}
                 data-testid="workspace-left"
                 aria-label={t('studio.chrome.slidesRegion')}
               >
-                <SlideNavigator />
+                <SlideNavigator onNavigate={() => setFilmstripOpen(false)} />
               </aside>
             )}
             <main
@@ -599,14 +718,24 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           </div>
           </CodingDraftsProvider>
 
-          <div ref={dockRef} className="relative flex min-h-0 min-w-0 overflow-hidden" style={{ width: dockOpen ? dockWidth : 0 }}>
+          <div
+            ref={dockRef}
+            className={cn(
+              'r1-studio-dock relative flex min-h-0 min-w-0 overflow-hidden',
+              'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:h-[72dvh] max-md:rounded-t-xl max-md:border-t max-md:border-slate-200 max-md:shadow-elevated dark:max-md:border-slate-800',
+              // Closed on a phone the sheet must leave the viewport entirely —
+              // the wrapper is what paints, not the <aside> inside it.
+              !dockOpen && 'max-md:hidden',
+            )}
+            style={{ ['--r1-dock-w' as string]: dockOpen ? `${dockWidth}px` : '0px' }}
+          >
             {dockOpen && (
               <div
                 role="separator"
                 aria-orientation="vertical"
                 aria-label={t('studio.chrome.resizePanel')}
                 onPointerDown={onDockResize}
-                className="absolute -start-1 top-0 z-10 h-full w-2 cursor-col-resize"
+                className="absolute -start-1 top-0 z-10 hidden h-full w-2 cursor-col-resize md:block"
               >
                 <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-100" />
               </div>
@@ -618,13 +747,13 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                     chrome around a living session. */}
                 <aside
                   className={cn(
-                    'min-h-0 w-full flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
+                    'min-h-0 w-full flex-col border-s border-slate-200 bg-white max-md:border-s-0 dark:border-slate-800 dark:bg-slate-950',
                     dockOpen ? 'flex' : 'hidden',
                   )}
                   data-testid="workspace-dock"
                   aria-label={t('studio.chrome.dockRegion')}
                 >
-                  <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-slate-200 px-1.5 dark:border-slate-800">
+                  <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-200 px-1.5 r1-scroll-none md:h-9 dark:border-slate-800">
                     <ToolButton label={t('studio.dock.properties')} size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
                     {!shared && (
                       <ToolButton
@@ -698,15 +827,24 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             and the conversation is untouched. In Coding Mode the editor
             toolbar owns the top-right corner, so the non-agent affordance
             sits at the bottom of the workspace instead of floating over
-            Apply/Reload and swallowing their clicks. */}
-        {!dockOpen && !shared && dockTab === 'agent' && (
+            Apply/Reload and swallowing their clicks.
+
+            Neither this pill nor the reopeners below render while `presenting`:
+            the presenter overlay is full-screen and owns the viewport, and a
+            floating editor affordance has nowhere useful to sit — on a phone it
+            landed on top of the presenter's own "Snap guides" control. */}
+        {!presenting && !dockOpen && !shared && dockTab === 'agent' && (
           <MinimizedAgent onRestore={() => setDockOpen(true)} />
         )}
-        {!dockOpen && (shared || dockTab !== 'agent') && (
+        {!presenting && !dockOpen && (shared || dockTab !== 'agent') && (
           <div
             className={cn(
               'absolute z-20 flex flex-col items-center gap-1',
               mode === 'code' ? 'bottom-2 end-2' : 'end-2 top-[5.25rem]',
+              // Phone: the sheet opens from the bottom, so these reopeners sit
+              // at the bottom-end corner. The editor hides the five-item bar,
+              // so this is deliberate breathing room, not bar clearance.
+              'max-md:bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] max-md:end-2 max-md:top-auto max-md:flex-row',
             )}
           >
             <ToolButton

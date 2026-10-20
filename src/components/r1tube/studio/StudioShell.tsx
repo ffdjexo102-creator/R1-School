@@ -60,7 +60,7 @@ export function StudioNav() {
         </span>
       </div>
 
-      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 r1-tab-scroll lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
         {STUDIO_NAV.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;

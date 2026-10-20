@@ -7,6 +7,13 @@
 // Layout note: the split is a CSS grid, so the form column and the canvas
 // exchange places automatically when `<html dir="rtl">`. Nothing here hardcodes
 // a left or a right edge.
+//
+// On a phone the workspace is a single scrolling document, not two panes: the
+// form stacks above the canvas at its natural height and the page scrolls as
+// one. Squeezing the form into the space left by the canvas's 52vh minimum
+// gave it a ~140px window with its own scrollbar nested inside the page's —
+// the primary interaction buried behind nested scrolling. `md:h-full` /
+// `md:overflow-y-auto` restore the two-pane workspace from 768px up.
 
 'use client';
 
@@ -24,16 +31,16 @@ export function CourseWorkspace() {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+      className="flex min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 md:h-full"
       data-testid="course-workspace"
       data-mode={mode}
     >
       <ModeBar />
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
-        {/* On a phone the form stacks above the canvas; from `md` up they sit
-            side by side. This column is the form's single scroll container —
-            the mode forms themselves never scroll, so the two never nest. */}
-        <div className="order-1 min-h-0 overflow-y-auto overscroll-contain border-b border-slate-200 md:order-none md:border-b-0 md:border-e dark:border-slate-800">
+      <div className="grid grid-cols-1 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+        {/* On a phone the form flows at natural height (the page is the single
+            scroller). From `md` up this column becomes the form's own scroll
+            container, so the two panes never nest scroll areas. */}
+        <div className="order-1 overflow-visible border-b border-slate-200 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:order-none md:border-b-0 md:border-e dark:border-slate-800">
           {mode === 'course' && <CourseForm />}
           {mode === 'dialogue' && <DialogueForm />}
           {mode === 'quiz' && <QuizForm />}

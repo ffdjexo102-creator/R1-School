@@ -5,7 +5,11 @@ import { usePathname } from 'next/navigation';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { MobileHeader } from '@/components/layout/MobileHeader';
-import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+// Agent 1 shared mobile shell: the five-item bottom bar is the ONE primary
+// mobile navigation. `MobileNavVisibilityProvider` carries page-driven hide
+// requests (an open Chat conversation) up to the bar; the bar itself decides
+// route-based visibility via `mobileBarVisible`.
+import { MobileBottomNav, MobileNavVisibilityProvider } from '@/components/mobile';
 import { ChatProvider } from '@/context/ChatContext';
 import { WelcomeGate } from '@/components/r1/WelcomeGate';
 import { GlobalQuickAI } from '@/components/ai/GlobalQuickAI';
@@ -54,18 +58,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ChatProvider>
       <WelcomeGate>
-        <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-          <Sidebar collapsed={sidebarCollapsed} />
-          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-            <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
-            <MobileHeader />
-            {/* Route-group layouts (app)/(workspace) supply the main element */}
-            {children}
+        <MobileNavVisibilityProvider>
+          <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+            <Sidebar collapsed={sidebarCollapsed} />
+            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+              <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
+              <MobileHeader />
+              {/* Route-group layouts (app)/(workspace) supply the main element */}
+              {children}
+            </div>
+            <MobileBottomNav />
+            {!isEditorWorkspace && <GlobalQuickAI />}
+            {!isEditorWorkspace && <GlobalQuickNote />}
           </div>
-          <MobileBottomNav />
-          {!isEditorWorkspace && <GlobalQuickAI />}
-          {!isEditorWorkspace && <GlobalQuickNote />}
-        </div>
+        </MobileNavVisibilityProvider>
       </WelcomeGate>
     </ChatProvider>
   );

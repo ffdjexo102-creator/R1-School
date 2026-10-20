@@ -29,12 +29,12 @@ describe('Presentation Studio navigation entry', () => {
     expect(hrefs.indexOf('/presentations')).toBeLessThan(hrefs.indexOf('/gamification'));
   });
 
-  it('is reachable on mobile through the More sheet, not a primary slot', () => {
-    const moreIds = ALL_NAV_ITEMS.map((i) => i.id);
-    expect(moreIds).toContain('presentations');
-    // Four primary slots, unchanged — the More sheet holds everything else.
-    expect(MOBILE_PRIMARY).toHaveLength(4);
-    expect(MOBILE_PRIMARY.map((i) => i.id)).not.toContain('presentations');
+  it('is one of the five primary mobile destinations', () => {
+    expect(ALL_NAV_ITEMS.map((i) => i.id)).toContain('presentations');
+    // Five bar slots — the presentation editor is a primary destination now,
+    // and the header Quick Switcher still reaches everything else.
+    expect(MOBILE_PRIMARY).toHaveLength(5);
+    expect(MOBILE_PRIMARY.map((i) => i.id)).toContain('presentations');
   });
 
   it('keeps the existing active-state detection and role gating untouched', () => {

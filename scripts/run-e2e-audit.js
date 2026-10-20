@@ -120,7 +120,9 @@ assert(
   'Chat route ignores client inference overrides (fixed identical config)'
 );
 
-// The six preset ids must never appear in any server API route (payload independence)
+// The six preset ids must never appear in any server API route (payload independence).
+// Colocated route tests are skipped: they legitimately contain strings like a
+// design fixture's informationDensity 'low', which is not a model preset.
 const apiDir = path.join(__dirname, '../src/app/api');
 const apiFiles = [];
 (function walk(dir) {
@@ -128,7 +130,7 @@ const apiFiles = [];
     const p = path.join(dir, f);
     const st = fs.statSync(p);
     if (st.isDirectory()) walk(p);
-    else if (p.endsWith('.ts') || p.endsWith('.tsx')) apiFiles.push(p);
+    else if ((p.endsWith('.ts') || p.endsWith('.tsx')) && !p.endsWith('.test.ts') && !p.endsWith('.test.tsx')) apiFiles.push(p);
   });
 })(apiDir);
 apiFiles.forEach((file) => {
@@ -467,7 +469,9 @@ assert(dashSrc.includes('getMyProjects'), 'Student dashboard loads real projects
 assert(dashSrc.includes('getMyXpActivity'), 'Student dashboard loads real XP activity');
 assert(dashSrc.includes('getLeaderboardPreview'), 'Student dashboard loads the real leaderboard');
 assert(dashSrc.includes('getMyLessons'), 'Student dashboard loads real lessons');
-assert(dashSrc.includes('Empty states') || dashSrc.includes('No lessons yet') || dashSrc.includes('No projects yet'),
+// The empty states route through the catalogue (dashboard.noLessonsYet /
+// dashboard.noProjectsYet) — the check wants the keys, not the resolved copy.
+assert(dashSrc.includes('dashboard.noLessonsYet') || dashSrc.includes('dashboard.noProjectsYet'),
   'Student dashboard uses proper empty states (no fake data)');
 const teacherDashSrc = fs.readFileSync(path.join(__dirname, '../src/components/teacher/TeacherDashboard.tsx'), 'utf8');
 assert(teacherDashSrc.includes('getEvaluationQueue'), 'Teacher dashboard loads the real evaluation queue');
@@ -477,20 +481,46 @@ assert(
   'Teacher dashboard mock data removed',
 );
 assert(
-  teacherDashSrc.includes('evaluationXp') && teacherDashSrc.includes('not editable'),
+  teacherDashSrc.includes('evaluationXp') && teacherDashSrc.includes('never editable'),
   'Teacher evaluation XP is derived deterministically from the score (evaluation_xp tiers, never editable)',
 );
 const adminDashSrc = fs.readFileSync(path.join(__dirname, '../src/components/admin/AdminDashboard.tsx'), 'utf8');
 assert(adminDashSrc.includes('getUsersWithRoles'), 'Admin dashboard uses the RBAC user directory');
 const sidebarSrc = fs.readFileSync(path.join(__dirname, '../src/components/layout/Sidebar.tsx'), 'utf8');
+const navRegSrc = fs.readFileSync(path.join(__dirname, '../src/lib/navigation.ts'), 'utf8');
+const settingsNavSrc = fs.readFileSync(path.join(__dirname, '../src/features/settings/SettingsNav.tsx'), 'utf8');
+const dashSectionSrc = fs.readFileSync(path.join(__dirname, '../src/features/settings/DashboardsSection.tsx'), 'utf8');
+// The desktop sidebar shows the primary registry entry list — Chat is its own
+// row (people-to-people messaging, distinct from the /ai-tutor assistant) —
+// and Settings is pinned to the bottom of the column rather than living in
+// the primary list. Teacher/Admin dashboards are reached from Settings, whose
+// Dashboards tab reuses the navigation registry's role gates; the routes
+// themselves stay guarded server-side by the middleware ("Teacher page is
+// server-guarded" earlier in this audit).
 assert(
-  sidebarSrc.includes("href: '/teacher'") && sidebarSrc.includes("href: '/admin'"),
-  'Sidebar has role-gated Teacher Dashboard + Admin Panel links',
+  navRegSrc.includes('DESKTOP_SIDEBAR_IDS') && sidebarSrc.includes('desktopSidebarItems(') &&
+    !sidebarSrc.includes("'/teacher'") && !sidebarSrc.includes("'/admin'"),
+  'Desktop sidebar renders the registry-driven primary list (no staff rows in the sidebar)',
+);
+{
+  const start = navRegSrc.indexOf('DESKTOP_SIDEBAR_IDS');
+  const block = navRegSrc.slice(start, navRegSrc.indexOf('] as const;', start));
+  const ids = ['community', 'chat', 'lessons', 'ai-tutor', 'presentations', 'profile', 'dashboard'];
+  const positions = ids.map((id) => block.indexOf(`'${id}'`));
+  assert(
+    positions.every((p) => p >= 0) && positions.every((p, i) => i === 0 || p > positions[i - 1]) &&
+      !/'(teacher|admin)'/.test(block) && !/'settings'/.test(block),
+    'Desktop sidebar primary list is in order (Chat right after Community), with no staff or pinned rows mixed in',
+  );
+}
+assert(
+  navRegSrc.includes("DESKTOP_SIDEBAR_PINNED_ID = 'settings'") &&
+    navRegSrc.includes('desktopSidebarPinnedItem') && sidebarSrc.includes('desktopSidebarPinnedItem('),
+  'Settings is pinned to the bottom of the desktop sidebar via the registry (never duplicated in the primary list)',
 );
 assert(
-  sidebarSrc.includes('staffNavigation.filter') &&
-    sidebarSrc.includes('allowed.some'),
-  'Staff nav links are gated on DB roles (never shown to plain students)',
+  settingsNavSrc.includes('isNavItemAllowed') && dashSectionSrc.includes('isNavItemAllowed'),
+  'Staff nav links are gated on DB roles via the shared registry (Dashboards section, never shown to plain students)',
 );
 assert(adminDashSrc.includes('getPublicationQueue'), 'Admin dashboard has the publication queue');
 assert(adminDashSrc.includes('reviewPublication'), 'Admin dashboard approves/rejects via RPC');

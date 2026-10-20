@@ -164,7 +164,7 @@ export default function UserManagement() {
                           type="button"
                           disabled={busy === busyKey('remove', r)}
                           onClick={() => changeRole(u, r, 'remove')}
-                          className="flex h-6 w-6 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800"
+                          className="flex h-6 w-6 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600 disabled:opacity-50 dark:hover:bg-slate-800 min-h-[44px] min-w-[44px]"
                           title={`Remove ${r} role`}
                           aria-label={`Remove ${r} role from ${u.display_name}`}
                         >
@@ -175,7 +175,7 @@ export default function UserManagement() {
                     {u.roles.length === 0 && <span className="text-[11px] text-slate-400">no roles</span>}
                   </div>
 
-                  <div className="mt-2 flex items-center gap-2">
+                    <div className="mt-2 flex items-center gap-2">
                     <Select
                       size="sm"
                       value=""
@@ -186,7 +186,7 @@ export default function UserManagement() {
                         }
                       }}
                       aria-label={`Assign role to ${u.display_name}`}
-                      className="flex-1"
+                      className="flex-1 min-h-[44px]"
                     >
                       <option value="">Assign role…</option>
                       {available.map((r) => (
@@ -200,7 +200,7 @@ export default function UserManagement() {
                         size="sm"
                         variant="outline"
                         onClick={() => setDeleteConfirm(u.user_id)}
-                        className="h-8 w-8 p-0 text-slate-400 hover:text-red-600"
+                        className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 min-h-[44px] min-w-[44px]"
                         title="Delete user account"
                         aria-label={`Delete ${u.display_name}`}
                       >
@@ -216,11 +216,11 @@ export default function UserManagement() {
                         projects, community posts, chats and lessons are removed forever. This cannot be
                         undone.
                       </p>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 r1-form-actions">
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1 text-xs"
+                          className="flex-1 text-xs min-h-[44px]"
                           disabled={deleting !== null}
                           onClick={() => setDeleteConfirm(null)}
                         >
@@ -229,7 +229,7 @@ export default function UserManagement() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="flex-1 text-xs"
+                          className="flex-1 text-xs min-h-[44px]"
                           disabled={deleting !== null}
                           onClick={() => handleDelete(u)}
                         >

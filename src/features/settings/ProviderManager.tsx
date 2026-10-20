@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { R1Error, R1Loading, R1Note, R1Section } from '@/components/r1/R1';
 import { R1Field } from '@/components/r1/R1Forms';
+import { SettingsStatus } from '@/features/settings/SettingsStatus';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { MODEL_SLOT_COUNT, hasDuplicateModelSlots, type ModelSlotRow } from '@/lib/ai/model-slots';
@@ -55,6 +56,10 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+// iOS zooms any text input under 16px on focus; the editorial 13px face is a
+// desktop refinement, so phones get the native size instead.
+const FIELD_TYPE = 'text-base md:text-[13px]';
+
 export function ProviderManager({ geminiConnected }: { geminiConnected: boolean }) {
   const { t } = useI18n();
 
@@ -66,6 +71,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
   const [slotDrafts, setSlotDrafts] = useState<Record<string, string[]>>({});
   const [slotErrors, setSlotErrors] = useState<Record<string, string>>({});
   const [slotSaved, setSlotSaved] = useState<Record<string, boolean>>({});
+  const [slotDirty, setSlotDirty] = useState<Record<string, boolean>>({});
 
   const [editKeyFor, setEditKeyFor] = useState<string | null>(null);
   const [editKeyValue, setEditKeyValue] = useState('');
@@ -231,6 +237,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
     current[index] = value;
     setSlotDrafts((prev) => ({ ...prev, [card.key]: current }));
     setSlotSaved((prev) => ({ ...prev, [card.key]: false }));
+    setSlotDirty((prev) => ({ ...prev, [card.key]: true }));
     setSlotErrors((prev) => ({ ...prev, [card.key]: '' }));
   }
 
@@ -256,6 +263,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
         });
         setSlotDrafts((prev) => ({ ...prev, [card.key]: values }));
         setSlotSaved((prev) => ({ ...prev, [card.key]: true }));
+        setSlotDirty((prev) => ({ ...prev, [card.key]: false }));
         setSlotErrors((prev) => ({ ...prev, [card.key]: '' }));
         await refresh();
       },
@@ -433,7 +441,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                       </div>
 
                         {!card.onboarding && (
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
                             <Button
                               type="button"
                               variant="outline"
@@ -499,6 +507,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                               autoComplete="off"
                               placeholder={t('settings.modelSlotPlaceholder')}
                               onChange={(event) => updateSlot(card, index, event.target.value)}
+                              className={FIELD_TYPE}
                             />
                           </R1Field>
                         ))}
@@ -514,6 +523,10 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                         >
                           {busy ? t('common.loading') : t('settings.saveModelIds')}
                         </Button>
+                        <SettingsStatus
+                          state={busy ? 'saving' : slotDirty[card.key] ? 'unsaved' : null}
+                          data-testid={`provider-models-status-${card.key}`}
+                        />
                         {slotSaved[card.key] && (
                           <span role="status" className="text-xs text-emerald-700 dark:text-emerald-400" data-testid={`provider-models-saved-${card.key}`}>
                             <Check className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />
@@ -553,6 +566,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                               autoComplete="new-password"
                               value={editKeyValue}
                               onChange={(event) => setEditKeyValue(event.target.value)}
+                              className={FIELD_TYPE}
                             />
                           </R1Field>
                           <Button
@@ -660,6 +674,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                       autoComplete="new-password"
                       value={addKeyValue}
                       onChange={(event) => setAddKeyValue(event.target.value)}
+                      className={FIELD_TYPE}
                     />
                   </R1Field>
                   {addSlots.map((value, index) => (
@@ -680,6 +695,7 @@ export function ProviderManager({ geminiConnected }: { geminiConnected: boolean 
                           next[index] = event.target.value;
                           setAddSlots(next);
                         }}
+                        className={FIELD_TYPE}
                       />
                     </R1Field>
                   ))}

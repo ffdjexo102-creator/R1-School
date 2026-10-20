@@ -15,6 +15,12 @@ import {
   fitCamera,
   viewportDims,
 } from "@/lib/labs/circuits/viewport";
+import {
+  isCoarsePointerNow,
+  pinchFrame,
+  pinchRatio,
+  TOUCH_HIT_RADIUS_PX,
+} from "@/lib/labs/shared/gestures";
 import type {
   CircuitDocument,
   ComponentType,
@@ -89,6 +95,28 @@ const snap = (p: Point): Point => ({
   y: Math.round(p.y / 20) * 20,
 });
 
+/* Hit half-extents in WORLD units.
+   The schematic's viewBox is in world units, so a screen-space touch floor has
+   to be divided by the current zoom to stay a constant size on screen.
+
+   With a mouse these are bit-for-bit the values that were always there: a pin
+   circle of r=10, a junction circle of r=11, and the visible 10x10 bend box
+   (half-extent 5, i.e. `x = p.x - 5; width = "10"`). Each seed is the SAME
+   number as its desktop value, which is what makes the mouse path identical.
+
+   `hitRadius()` from the shared gesture module is deliberately NOT used here:
+   it is zoom-unaware, and these targets must keep a constant SCREEN size as the
+   schematic zooms. Only the touch floor itself is shared. */
+export function schematicHitRadii(scale: number, coarse: boolean) {
+  const px = (screenPx: number) =>
+    Math.max(screenPx / scale, coarse ? TOUCH_HIT_RADIUS_PX / scale : 0);
+  return {
+    pin: Math.max(10, px(10)),
+    junction: Math.max(11, px(11)),
+    bend: Math.max(5, px(5)),
+  };
+}
+
 export default function Canvas({
   doc,
   onChange,
@@ -119,6 +147,13 @@ export default function Canvas({
     camera: typeof camera;
     moved: boolean;
   } | null>(null);
+  /* Touch navigation. There is no wheel and no middle button on a phone, so
+     two fingers are the only way to reach an already-built schematic. A
+     second finger cancels any one-finger edit in progress — a half-applied
+     drag is never left behind by a pinch. */
+  const pointers = useRef(new Map<number, { clientX: number; clientY: number }>());
+  const pinch = useRef<{ frame: ReturnType<typeof pinchFrame>; scale: number } | null>(null);
+  const [coarse, setCoarse] = useState(false);
   const shown = preview ?? doc;
   function fit() {
     // Bounding-box → camera math lives in lib/labs/circuits/viewport so the
@@ -197,6 +232,17 @@ export default function Canvas({
       y: camera.y + (event.clientY - bounds.top) / camera.scale,
     };
   }
+  function currentPinch() {
+    const pts = Array.from(pointers.current.values()) as [
+      { clientX: number; clientY: number },
+      { clientX: number; clientY: number },
+    ];
+    return pinchFrame(pts[0], pts[1]);
+  }
+  function abortEdit() {
+    drag.current = null;
+    setPreview(null);
+  }
   function startDrag(
     event: React.PointerEvent,
     kind: "component" | "junction" | "bend",
@@ -205,6 +251,13 @@ export default function Canvas({
   ) {
     if (event.button !== 0) return;
     event.stopPropagation();
+    if (event.pointerType !== "mouse") {
+      if (!coarse) setCoarse(isCoarsePointerNow());
+      pointers.current.set(event.pointerId, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+    }
     drag.current = {
       kind,
       id,
@@ -271,6 +324,20 @@ export default function Canvas({
     }
   }
   function background(event: React.PointerEvent) {
+    if (event.pointerType !== "mouse") {
+      if (!coarse) setCoarse(isCoarsePointerNow());
+      pointers.current.set(event.pointerId, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+      if (pointers.current.size >= 2) {
+        /* Second finger: navigation takes over and the one-finger edit that
+           was in flight is abandoned rather than half-committed. */
+        abortEdit();
+        pinch.current = { frame: currentPinch(), scale: camera.scale };
+        return;
+      }
+    }
     if (event.button === 1 || (event.button === 0 && tool === "pan")) {
       event.preventDefault();
       drag.current = {
@@ -309,6 +376,39 @@ export default function Canvas({
     }
   }
   function move(event: React.PointerEvent) {
+    if (pointers.current.has(event.pointerId)) {
+      pointers.current.set(event.pointerId, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+    }
+    if (pointers.current.size >= 2) {
+      const prev = pinch.current;
+      const next = currentPinch();
+      if (!prev || !next || !prev.frame || !svg.current) return;
+      const bounds = svg.current.getBoundingClientRect();
+      const startScale = prev.scale;
+      const scale = Math.max(
+        ZOOM_MIN,
+        Math.min(ZOOM_MAX, startScale * pinchRatio(prev.frame, next)),
+      );
+      /* Keep the world point under the gesture midpoint pinned under it as it
+         travels — the same rule the wheel handler uses, expressed in one
+         equation so pinch and wheel zoom behave identically. */
+      const worldX = startScale * camera.x + (prev.frame.cx - bounds.left);
+      const worldY = startScale * camera.y + (prev.frame.cy - bounds.top);
+      setCamera({
+        scale,
+        x: (worldX - (next.cx - bounds.left)) / scale,
+        y: (worldY - (next.cy - bounds.top)) / scale,
+      });
+      /* `scale` (not `prev.scale`) is carried forward: a pinch arrives as dozens of
+         incremental move events, and re-applying each increment to the
+         gesture's STARTING scale would make every step overwrite the last
+         instead of compounding — the zoom would barely move. */
+      pinch.current = { frame: next, scale };
+      return;
+    }
     const p = world(event);
     setPointer(snap(p));
     const d = drag.current;
@@ -337,6 +437,17 @@ export default function Canvas({
     setPreview(next);
   }
   function finish(event: React.PointerEvent) {
+    const wasPinching = pointers.current.size >= 2;
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (wasPinching) {
+      /* Navigation owned the sequence: no edit to commit, and the remaining
+         finger must not resume the drag the pinch interrupted. */
+      abortEdit();
+      if (svg.current?.hasPointerCapture(event.pointerId))
+        svg.current.releasePointerCapture(event.pointerId);
+      return;
+    }
     if (drag.current?.moved && preview) onChange(preview);
     drag.current = null;
     setPreview(null);
@@ -344,6 +455,8 @@ export default function Canvas({
       svg.current.releasePointerCapture(event.pointerId);
   }
   const crossingPoints = crossings(shown);
+  const { pin: pinHit, junction: junctionHit, bend: bendHit } =
+    schematicHitRadii(camera.scale, coarse);
   const hint = tool.startsWith("place:")
     ? `Click the grid to place a ${tool.slice(6)}`
     : (
@@ -383,8 +496,9 @@ export default function Canvas({
         onPointerMove={move}
         onPointerUp={finish}
         onPointerCancel={() => {
-          drag.current = null;
-          setPreview(null);
+          pointers.current.clear();
+          pinch.current = null;
+          abortEdit();
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -483,10 +597,10 @@ export default function Canvas({
                 w.bends.map((p, index) => (
                   <rect
                     key={index}
-                    x={p.x - 5}
-                    y={p.y - 5}
-                    width="10"
-                    height="10"
+                    x={p.x - bendHit}
+                    y={p.y - bendHit}
+                    width={bendHit * 2}
+                    height={bendHit * 2}
                     className="bend-handle"
                     onPointerDown={(e) => startDrag(e, "bend", w.id, index)}
                   />
@@ -642,7 +756,7 @@ export default function Canvas({
                     <circle
                       cx={p.x}
                       cy={p.y}
-                      r="10"
+                      r={pinHit}
                       fill="transparent"
                       stroke="none"
                     />
@@ -665,7 +779,7 @@ export default function Canvas({
             className={`junction ${selected === j.id ? "selected" : ""}`}
             onPointerDown={(e) => endpointClick(e, junction(j.id))}
           >
-            <circle cx={j.x} cy={j.y} r="11" fill="transparent" />
+            <circle cx={j.x} cy={j.y} r={junctionHit} fill="transparent" />
             <circle cx={j.x} cy={j.y} r="5" className="junction-dot" />
             <title>{j.id}: explicit electrical junction</title>
           </g>

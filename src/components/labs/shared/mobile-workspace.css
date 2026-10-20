@@ -1,0 +1,476 @@
+/**
+ * R1 Laboratories — phone layer (Agent 3: creative & engineering tools).
+ *
+ * Imported by CAD Lab, Circuit Lab and Construction Lab AFTER each lab's own
+ * stylesheet. Every rule is gated behind a media query the desktop grid never
+ * matches, so the fixed-viewport three-column workspace documented in
+ * ../shared/workspace.css is pixel-identical to what it is today.
+ *
+ * The phone layer keys off `.rlab-mws` — a marker class the three labs put on
+ * their stacked/tabbed wrapper. Scoping to a class the labs own (rather than to
+ * `.rlab-ws`, whose children each lab also restyles at the same specificity)
+ * means this file can never win or lose a cascade race against lab CSS.
+ *
+ * Three jobs:
+ *
+ *  1. GIVE THE CANVAS THE SCREEN BACK. The labs used to reserve 5.5rem at the
+ *     bottom for the now-retired fixed MobileBottomNav, and their canvas frames
+ *     claimed a fixed `62dvh` slice with a 420px floor. On a 667px-tall phone
+ *     that combination put the canvas, the toolbar and the real controls below
+ *     the fold. The route group no longer reserves that space, and here the
+ *     phone workspace becomes ONE definite-height flex column: the tab strip
+ *     and the project row keep their natural height at the top, and the canvas
+ *     takes everything left. Panels scroll INSIDE the workspace, never by
+ *     pushing the canvas out of view.
+ *
+ *  2. KEEP OVERLAY CONTROLS OFF THE BOTTOM-INLINE-START CORNER. The five-item
+ *     bar does not render in the labs (`/lab*` is a full-screen surface in
+ *     `mobileBarVisible`), but the corner stays reserved: the floating lab
+ *     clusters are anchored against `--rlab-radial-inset`, which documents
+ *     that rectangle once instead of relying on luck. The band predates the
+ *     bar — it cleared the retired radial trigger — and keeping it costs only
+ *     breathing room, so the lab geometry is untouched by the nav overhaul.
+ *
+ *  3. HIT THE 44px FLOOR. The shared mobile shell enforces `min-height: 44px`
+ *     on every button below 768px. Canvas overlays are absolutely-positioned
+ *     chrome with fixed heights written before that rule existed, so without
+ *     explicit overrides a 32px cluster grows its children but not itself and
+ *     the row spills out of the overlay. Each cluster is re-sized here as a
+ *     unit.
+ */
+
+/* ── Phone workspace: one definite-height column, canvas takes the rest ──── */
+@media (max-width: 767.98px) {
+  /* The reserved band at the bottom-inline-start corner: 1rem breathing +
+     one 48px control + 1rem, rounded up. Published as a variable so a control
+     that floats over the stage has a single source of truth. No nav renders
+     here (labs hide the bar); the band is retained from the radial-trigger
+     era as overlay breathing room. */
+  .rlab-ws {
+    --rlab-radial-inset: 5rem;
+  }
+
+  /* The workspace is the scroll container for tablets, but on a phone it owns
+     its full height so the canvas can claim the remainder as flex space. */
+  .rlab-ws {
+    overflow: hidden;
+  }
+
+  .rlab-ws .rlab-mws {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 0.5rem;
+  }
+
+  .rlab-ws .rlab-mws > [role='tablist'],
+  .rlab-ws .rlab-mws > [data-slot='tabs-list'] {
+    flex: none;
+  }
+
+  .rlab-ws .rlab-mws .rlab-mobile-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 0.5rem;
+  }
+
+  .rlab-ws .rlab-mws .rlab-mobile-stack {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 0.5rem;
+  }
+
+  /* Canvas host and frame: the frame is the only child that grows. */
+  .rlab-ws .rlab-mws .rlab-sketch,
+  .rlab-ws .rlab-mws .rlab-schematic {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .rlab-ws .rlab-mws .rlab-canvas-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 200px;
+    max-height: 100%;
+  }
+
+  /* Construction Lab's `.rlab-mws` holds ONLY the tab strip: its panels and
+     its WebGL stage are siblings in `.rlab-ws-main`, so switching tabs can
+     never unmount the engine. It must therefore NOT grow — otherwise it
+     swallows the workspace and squeezes the stage into a strip.
+
+     `rlab-destruction` and `rlab-ws` are the SAME element (the workspace
+     root), so they are compounded here. Written as the more obvious
+     `.rlab-destruction .rlab-ws .rlab-mws` this rule silently never matches:
+     it would demand that `.rlab-ws` be a DESCENDANT of an `.rlab-destruction`
+     ancestor, and nothing is a descendant of itself. */
+  .rlab-destruction.rlab-ws .rlab-mws {
+    flex: none;
+  }
+
+  /* ── Construction Lab: stage on top, active panel below ───────────────────
+     `.rlab-ws-main` is the desktop three-column grid. On a phone it becomes
+     two rows — the WebGL stage (which must stay mounted: the engine owns the
+     GL context and the recording) above the single panel the tab selected.
+     The stage is `order: -1` so it leads regardless of source order. */
+  .rlab-destruction .rlab-ws-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(190px, 36dvh) minmax(0, 1fr);
+    gap: 0;
+  }
+  .rlab-destruction .rlab-ws-stage {
+    order: -1;
+    min-height: 0;
+    border: 0;
+  }
+  .rlab-destruction .rlab-ws-canvas > .rlab-stage-frame {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+    border: 0;
+  }
+  /* Only the panel the tab selected is visible; the stage is NEVER hidden.
+     A "hide everything else" rule written as `> :not(...)` would also match
+     `.rlab-ws-stage` and collapse the WebGL viewport to zero — the engine
+     would survive, but the user would lose the scene they are building
+     against while editing its materials or impact. The stage stays anchored
+     above the panel on every tab except Scene, where it takes the whole
+     workspace. */
+  .rlab-destruction .rlab-ws-main > .rlab-ws-side {
+    display: none;
+  }
+  .rlab-destruction .rlab-ws-main[data-active='build'] > .rlab-ws-left,
+  .rlab-destruction .rlab-ws-main[data-active='inspector'] > .rlab-ws-right,
+  .rlab-destruction .rlab-ws-main[data-active='take'] > .rlab-mobile-take {
+    display: flex;
+  }
+  /* Scene shows the stage full-height: the panel row collapses to nothing so
+     the 3D viewport gets the whole workspace, exactly as the Scene tab
+     promises. */
+  .rlab-destruction .rlab-ws-main[data-active='scene'] {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .rlab-destruction .rlab-mobile-take {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* The mobile stage frame measures the stage cell, not a dvh slice. */
+  .rlab-destruction .rlab-ws-stage .rlab-stage-frame {
+    height: 100%;
+    min-height: 0;
+  }
+
+  /* Presentation mode on a phone keeps its own override below. */
+  .rlab-destruction.rlab-presentation .rlab-ws-main {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  /* ── Construction Lab workspace bar ───────────────────────────────────────
+     The bar holds ~30 controls (project switcher, undo/redo, mode tabs, gizmo
+     tools, snap/frame/aim, five viewport layers, speed, launch, reset).
+     Wrapping them would produce a five-row tower that eats the stage; instead
+     the bar is one swipeable strip — every control keeps its handler, its
+     title and its disabled state, and the Launch button is pulled to the
+     inline end so the primary action is always one swipe away. */
+  .rlab-destruction .rlab-ws-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    row-gap: 0;
+  }
+  .rlab-destruction .rlab-ws-bar::-webkit-scrollbar {
+    display: none;
+  }
+  /* QA: the shared workspace layer lets `.rlab-ws-tools` shrink below
+     1366px (`flex: 0 1 auto; min-width: 0`). In a nowrap swipeable strip
+     that collapses buttons to their icon min-content (~15px) instead of
+     scrolling them at full size. Pin every direct child so the strip
+     scrolls as designed and controls keep a hittable width. */
+  .rlab-destruction .rlab-ws-bar > * {
+    flex: none;
+    min-width: auto;
+  }
+  .rlab-destruction .rlab-ws-bar .rlab-ws-bar-end {
+    margin-left: auto;
+    flex: none;
+  }
+
+  /* Panels that are taller than the workspace scroll inside it. */
+  .rlab-ws .rlab-mws .rlab-browser,
+  .rlab-ws .rlab-mws .rlab-inspector,
+  .rlab-ws .rlab-mws .rlab-palette,
+  .rlab-ws .rlab-mws .rlab-timeline,
+  .rlab-ws .rlab-mws .rlab-build {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Oscilloscope: the instrument screen is the one panel that must FILL the
+     phone workspace rather than scroll inside it, so the plot keeps as much
+     height as the phone can give it. The 237px desktop floor is dropped to a
+     percentage so the readout table below can still be reached by scrolling. */
+  .rlab-ws .rlab-mws .scope {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .rlab-ws .rlab-mws .scope-instrument {
+    flex: 1 1 auto;
+    min-height: 160px;
+  }
+  .rlab-ws .rlab-mws .scope-readouts,
+  .rlab-ws .rlab-mws .scope-measurements {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Circuit Lab's analysis bar (mode select · Run · reset) wrapped onto three
+     rows on a phone, costing ~88px of schematic. One swipeable row instead. */
+  .rlab-ws .rlab-runbar {
+    flex-wrap: nowrap;
+    margin-left: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.35rem;
+  }
+  .rlab-ws .rlab-runbar::-webkit-scrollbar {
+    display: none;
+  }
+  .rlab-ws .rlab-runbar > * {
+    flex: none;
+  }
+  .rlab-ws .rlab-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.35rem;
+  }
+  .rlab-ws .rlab-tools::-webkit-scrollbar {
+    display: none;
+  }
+  .rlab-ws .rlab-tools > * {
+    flex: none;
+  }
+
+  /* Notices above the canvas must never be what pushes it off screen. */
+  .rlab-ws .rlab-mws .rlab-sketch > .rlab-notice,
+  .rlab-ws .rlab-mws .rlab-schematic > .rlab-notice {
+    flex: none;
+  }
+
+  /* ── Mobile toolbar: one horizontal strip ──────────────────────────────
+     The toolbar groups are `flex-wrap: wrap`, which on a 360px phone produced
+     a five-row tower that pushed the canvas off the screen entirely. One
+     swipeable row keeps every tool one gesture away and every pixel of the
+     viewport for the plane itself. */
+  .rlab-ws .rlab-mws .rlab-toolscroll {
+    flex: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .rlab-ws .rlab-mws .rlab-toolscroll::-webkit-scrollbar {
+    display: none;
+  }
+  .rlab-ws .rlab-mws .rlab-toolbar {
+    flex-wrap: nowrap;
+    margin-bottom: 0;
+    padding-bottom: 0.35rem;
+    gap: 0.5rem;
+  }
+  .rlab-ws .rlab-mws .rlab-toolrow {
+    flex-wrap: nowrap;
+  }
+  /* `flex: none` is load-bearing: inside a `nowrap` row the buttons are flex
+     items, so without it they shrink below their own content width and the
+     labels collide into an unreadable smear. */
+  .rlab-ws .rlab-mws .rlab-toolgroup,
+  .rlab-ws .rlab-mws .rlab-toolrow > *,
+  .rlab-ws .rlab-mws .rlab-toolbtn {
+    flex: none;
+  }
+  .rlab-ws .rlab-mws .rlab-toolbtn {
+    height: 2.25rem;
+    white-space: nowrap;
+  }
+  /* Group captions go with them: every button already carries its full name as
+     aria-label AND title, so the visible caption is a desktop grouping hint,
+     not the only label — and it costs a whole row of a 667px screen. */
+  .rlab-ws .rlab-mws .rlab-toollabel {
+    display: none;
+  }
+
+  /* ── Project row: title + file actions, one swipeable strip ────────────
+     The desktop workspace bar is `display:none` below 1024px, which used to
+     hide New / Open / Examples / Export, the shortcut reference and the
+     project title from the stacked layout entirely. `.rlab-mobile-actions` is
+     that bar's action cluster re-flowed, with the title as its first child so
+     the pair costs ONE row instead of two. */
+  .rlab-ws .rlab-mws .rlab-mobile-actions {
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid hsl(var(--border));
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .rlab-ws .rlab-mws .rlab-mobile-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .rlab-ws .rlab-mws .rlab-mobile-actions > * {
+    flex: none;
+  }
+  .rlab-ws .rlab-mws .rlab-mobile-actions .rlab-ws-sep {
+    height: 1.25rem;
+  }
+
+  /* The title shares the strip: it keeps a workable width and never collapses
+     to nothing, but it does not reserve a row of its own. */
+  .rlab-ws .rlab-mws .rlab-mobile-title {
+    flex: 0 1 auto;
+    width: 9rem;
+    min-width: 6rem;
+    height: 2.25rem;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+  }
+
+  /* ── Floating canvas overlays: 44px floor as a unit ─────────────────── */
+  .rlab-ws .view-controls {
+    height: auto;
+    min-height: 44px;
+    padding: 2px;
+  }
+  .rlab-ws .view-controls button {
+    height: 40px;
+    width: 40px;
+    /* Below the shared 44px floor on purpose: the 2px cluster padding on each
+       side brings the touch target to 44px while the visual chrome stays the
+       compact instrument cluster it has always been. */
+    min-height: 40px;
+  }
+  .rlab-ws .view-controls span {
+    min-width: 52px;
+    font-size: 10px;
+  }
+
+  /* Wire hit targets. `.wire-hit` is a transparent fat stroke layered under
+     every wire, sized in world units; at phone fit-zooms a 13-unit stroke
+     lands near 6 screen pixels, which a fingertip cannot reliably find. */
+  .rlab-circuit .wire-hit {
+    stroke-width: 22;
+  }
+  .rlab-ws .canvas-zoom {
+    min-height: 44px;
+    padding: 2px;
+  }
+  .rlab-ws .canvas-zoom > button {
+    height: 40px;
+    width: 40px;
+    min-height: 40px;
+  }
+
+  /* Circuit Lab parks its hint + zoom cluster along the bottom of the
+     schematic. The labs hide the five-item bar (`mobileBarVisible`), so no nav
+     occupies this corner today; the strip keeps the reserved band as overlay
+     breathing room and stays exactly where it was on the right. */
+  .rlab-circuit .canvas-bottom {
+    bottom: calc(var(--rlab-radial-inset, 5rem) - 0.25rem);
+  }
+
+  /* Decorative legend + touch hint: kept clear of the reserved bottom-start
+     corner (labs hide the bar; the band is retained overlay spacing). */
+  .rlab-ws .canvas-legend {
+    left: calc(var(--rlab-radial-inset, 5rem) - 0.25rem);
+    gap: 10px;
+  }
+  .rlab-ws .canvas-touch-hint {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 1;
+    pointer-events: none;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--card) / 0.92);
+    font-size: 9px;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+  }
+
+  /* ── Panel ergonomics ───────────────────────────────────────────────── */
+  .rlab-ws .rlab-mws .rlab-browsertabs {
+    flex: none;
+  }
+  .rlab-ws .rlab-row,
+  .rlab-ws .rlab-part {
+    min-height: 44px;
+  }
+
+  /* Dialogs use the width they are given; the desktop max-w-* stays. */
+  .rlab-ws [role='dialog'] {
+    max-height: 88dvh;
+  }
+
+  /* Long-form content in a phone dialog (field guides, shortcut tables)
+     scrolls; the table does not clip its first column. */
+  .rlab-ws .rlab-shortcut-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Landscape phones: very little vertical room ─────────────────────────── */
+@media (max-width: 1023.98px) and (max-height: 560px) {
+  .rlab-ws .rlab-mws .rlab-canvas-frame {
+    min-height: 140px;
+  }
+  .rlab-ws .rlab-mws .rlab-mobile-title {
+    height: 2.25rem;
+  }
+  .rlab-ws .rlab-mws .rlab-mobile-actions {
+    padding-bottom: 0.25rem;
+    margin-bottom: 0;
+  }
+}
+
+/**
+ * Reduced motion: the labs already opt in per file. Repeated here so this
+ * layer cannot reintroduce a transition if a rule above is edited later.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .rlab-ws *,
+  .rlab-ws *::before,
+  .rlab-ws *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

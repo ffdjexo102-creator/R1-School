@@ -1,6 +1,7 @@
 // ─── R1 University: navigation registry ──────────────────────────────────────
 // ONE definition of the site's navigation, consumed by the desktop sidebar, the
-// mobile bottom bar, the mobile "More" sheet and the command surfaces.
+// five-item mobile bottom bar, the header Quick Switcher and the command
+// surfaces.
 //
 // Before this file the sidebar and the mobile bar each kept their own
 // hand-maintained list, and they had already drifted:
@@ -59,6 +60,12 @@ export interface NavItem {
   beta?: boolean;
   /** Only in the sidebar; too deep or too long for a phone bar. */
   sidebarOnly?: boolean;
+  /**
+   * Desktop-only label override. The desktop sidebar uses the spec's full
+   * feature names ("Lessons Generator"), while the phone bar keeps its short
+   * labels ("Lessons") — same route, one registry, two catalogued names.
+   */
+  desktopLabelKey?: MessageKey;
 }
 
 export interface NavSection {
@@ -73,14 +80,14 @@ export const NAV_SECTIONS: NavSection[] = [
     labelKey: 'nav.section.academics',
     items: [
       { id: 'dashboard', href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { id: 'lessons', href: '/lessons', labelKey: 'nav.lessons', icon: GraduationCap },
+      { id: 'lessons', href: '/lessons', labelKey: 'nav.lessons', desktopLabelKey: 'nav.lessonsGenerator', icon: GraduationCap },
       { id: 'courses', href: '/courses', labelKey: 'nav.courses', icon: Sparkles },
       { id: 'lab', href: '/lab', labelKey: 'nav.lab', icon: FlaskConical },
-      { id: 'presentations', href: '/presentations', labelKey: 'nav.presentations', icon: Presentation },
+      { id: 'presentations', href: '/presentations', labelKey: 'nav.presentations', desktopLabelKey: 'nav.presentationGenerator', icon: Presentation },
       { id: 'r1tube', href: '/r1tube', labelKey: 'nav.r1tube', icon: MonitorPlay },
       { id: 'progress', href: '/gamification', labelKey: 'nav.progress', icon: Award },
       { id: 'plans', href: '/plans', labelKey: 'nav.plans', icon: CreditCard },
-      { id: 'ai-tutor', href: '/ai-tutor', labelKey: 'nav.aiTutor', icon: BookOpenCheck, isAI: true },
+      { id: 'ai-tutor', href: '/ai-tutor', labelKey: 'nav.aiTutor', desktopLabelKey: 'nav.aiAssistChat', icon: BookOpenCheck, isAI: true },
       { id: 'chat', href: '/chat', labelKey: 'nav.chat', icon: MessageSquare },
       { id: 'community', href: '/community', labelKey: 'nav.community', icon: Users },
     ],
@@ -135,11 +142,54 @@ export const NAV_SECTIONS: NavSection[] = [
 export const ALL_NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 
 /**
- * The phone bar shows the four highest-traffic destinations, and everything
- * else moves into the "More" sheet. It reads from the same registry, so a route
- * added above appears on mobile automatically instead of being forgotten.
+ * The phone bottom bar: exactly five icon-only destinations, in display
+ * order — Community, AI Assistance, Chat, Presentation Generator, Profile.
+ * It reads from the same registry the desktop sidebar uses, so labels and
+ * icons cannot drift between viewports.
+ *
+ * Everything else stays reachable on mobile through in-page integrations
+ * (R1Tube inside Community, Lessons Generator inside AI Assistance, Course
+ * Generator inside Lessons, Progress inside Profile, staff dashboards inside
+ * Settings) and through the header Quick Switcher, which indexes every
+ * authorized registry item — including nested routes (labs, r1tube/*).
  */
-export const MOBILE_PRIMARY_IDS = ['dashboard', 'lessons', 'ai-tutor', 'chat'] as const;
+export const MOBILE_PRIMARY_IDS = [
+  'community',
+  'ai-tutor',
+  'chat',
+  'presentations',
+  'profile',
+] as const;
+
+/**
+ * The desktop sidebar's primary list, in display order. Chat is its own
+ * independent entry (direct messages between people) and sits next to
+ * Community, but is deliberately NOT merged into it — two destinations.
+ * Settings is absent here on purpose: the sidebar pins it to the bottom of
+ * the column (DESKTOP_SIDEBAR_PINNED_ID) rather than between Dashboard and
+ * the user card. Everything else in the registry keeps desktop reachability
+ * through in-page integrations instead of a sidebar row: the Course Generator
+ * is entered from Lessons, Progress from the Profile, the staff dashboards
+ * from Settings, and R1Tube Studio from the Teacher Dashboard. On mobile the
+ * full registry stays reachable (five-item bar + header Quick Switcher +
+ * in-page integrations), so nothing is lost by trimming this list.
+ */
+export const DESKTOP_SIDEBAR_IDS = [
+  'community',
+  'chat',
+  'lessons',
+  'ai-tutor',
+  'presentations',
+  'profile',
+  'dashboard',
+] as const;
+
+/**
+ * The one sidebar entry pinned below the primary list, anchored to the bottom
+ * of the column (above the user footer). Kept in the registry so the sidebar,
+ * the mobile surfaces and the tests read the same item object.
+ */
+export const DESKTOP_SIDEBAR_PINNED_ID = 'settings';
 
 export function isNavItemAllowed(item: NavItem, roles: readonly string[] | undefined): boolean {
   if (!item.allowed) return true;
@@ -152,6 +202,25 @@ export function visibleSections(roles: readonly string[] | undefined): NavSectio
     ...section,
     items: section.items.filter((item) => isNavItemAllowed(item, roles)),
   })).filter((section) => section.items.length > 0);
+}
+
+/**
+ * The desktop sidebar's primary rows: the DESKTOP_SIDEBAR_IDS entries, in
+ * order, filtered by role exactly like every other surface. A flat list
+ * because the order is fixed across the old section boundaries (Profile sits
+ * before Dashboard), which no two-section split can express. The pinned
+ * Settings row is delivered separately by desktopSidebarPinnedItem.
+ */
+export function desktopSidebarItems(roles: readonly string[] | undefined): NavItem[] {
+  return DESKTOP_SIDEBAR_IDS.map((id) => navItemById(id))
+    .filter((i): i is NavItem => Boolean(i))
+    .filter((i) => isNavItemAllowed(i, roles));
+}
+
+/** The bottom-pinned sidebar row (Settings), under the same role filter. */
+export function desktopSidebarPinnedItem(roles: readonly string[] | undefined): NavItem | undefined {
+  const item = navItemById(DESKTOP_SIDEBAR_PINNED_ID);
+  return item && isNavItemAllowed(item, roles) ? item : undefined;
 }
 
 export function navItemById(id: string): NavItem | undefined {

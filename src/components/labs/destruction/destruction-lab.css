@@ -447,6 +447,9 @@
     border-right: 0;
   }
   .rlab-destruction .rlab-mobile { display: none; }
+  /* The mobile take-timeline panel never appears on desktop: the dock is the
+     timeline's home there. */
+  .rlab-destruction .rlab-mobile-take { display: none; }
   .rlab-destruction .rlab-ws-dock-body > .rlab-timeline {
     height: 100%;
     min-height: 0;
@@ -460,8 +463,10 @@
   .rlab-destruction.rlab-presentation .rlab-ws-side { display: flex !important; }
   .rlab-destruction.rlab-presentation .rlab-ws-dock { display: flex !important; }
   .rlab-destruction.rlab-presentation .rlab-ws-main { grid-template-columns: minmax(0, 1fr); }
-  .rlab-destruction .rlab-ws-bar,
-  .rlab-destruction .rlab-ws-main,
+  /* The take timeline lives in a mobile tab (see DestructionView.jsx), so the
+     desktop dock is not needed below lg. `.rlab-ws-main` STAYS: it holds the
+     always-mounted WebGL stage, and the shared phone layer re-lays it out as
+     stage-on-top / active-panel-below. */
   .rlab-destruction .rlab-ws-dock { display: none; }
   .rlab-destruction .rlab-ws { height: auto; }
   .rlab-destruction .rlab-ws-head {
@@ -471,7 +476,12 @@
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
   }
-  .rlab-destruction .rlab-mobile { display: block; }
+  /* `:not(.rlab-mws)` is load-bearing: the shared phone layer
+     (labs/shared/mobile-workspace.css) owns this wrapper's `display` below
+     `md` — it must be a flex column so the tab strip sits above the WebGL
+     stage and the selected panel below it. Same specificity, so without the
+     exclusion this would win on import order alone. */
+  .rlab-destruction .rlab-mobile:not(.rlab-mws) { display: block; }
 }
 
 /**

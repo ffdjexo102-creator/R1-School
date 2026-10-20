@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { R1Error } from '@/components/r1/R1';
@@ -34,6 +34,7 @@ export default function ReportDialog({ targetType, targetId, reporterId, onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const submit = async () => {
     const fullReason = details.trim() ? `${reason} — ${details.trim()}` : reason;
@@ -54,21 +55,45 @@ export default function ReportDialog({ targetType, targetId, reporterId, onClose
     }
   };
 
+  // Move focus inside on open and return it on close, and listen for Escape
+  // at the document level: the panel only receives key events while it (or a
+  // descendant) is focused, and nothing is focused until this runs.
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    restoreRef.current = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      restoreRef.current?.focus?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 pb-[env(safe-area-inset-bottom)] sm:items-center sm:p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Report this ${targetType}`}
-        className="w-full max-w-md rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4"
+        // The global `[role='dialog'] { max-height: 90dvh }` clips without
+        // scrolling; max-h + overflow-y-auto makes the sheet scrollable so the
+        // Submit button stays reachable above an open keyboard, and the
+        // safe-area padding keeps it clear of the home indicator.
+        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 border-slate-200 bg-white p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-4 sm:max-h-[90dvh] sm:rounded-2xl sm:border-b sm:pb-5 dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
-        }}
       >
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Moderation</p>
@@ -89,9 +114,12 @@ export default function ReportDialog({ targetType, targetId, reporterId, onClose
           </div>
         ) : (
           <>
-            <fieldset className="space-y-2" disabled={busy}>
+            <fieldset className="space-y-1" disabled={busy}>
               <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300">Reason</legend>
               {REASONS.map((r) => (
+                // A bare 20px radio (globals.css pins radios to 1.25rem) inside
+                // an inline <label> is a 20px-tall target. The label fills a
+                // 44px row so a whole reason is one tap.
                 <R1Radio
                   key={r}
                   name="report-reason"
@@ -99,6 +127,7 @@ export default function ReportDialog({ targetType, targetId, reporterId, onClose
                   checked={reason === r}
                   onChange={() => setReason(r)}
                   label={r}
+                  labelClassName="min-h-[44px] w-full rounded-md px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"
                 />
               ))}
             </fieldset>
@@ -109,11 +138,12 @@ export default function ReportDialog({ targetType, targetId, reporterId, onClose
               placeholder="Optional details for the moderators…"
               disabled={busy}
               aria-label="Additional details"
-              className="text-xs"
+              className="max-h-[30dvh] text-xs"
             />
             {error && <R1Error message={error} />}
-            <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" className="text-xs font-semibold" onClick={onClose} disabled={busy}>
+            {/* Pinned to the bottom of the sheet so it survives the keyboard. */}
+            <div className="sticky -mx-5 -mb-5 mt-1 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 dark:border-slate-800 dark:bg-slate-900/95">
+              <Button ref={closeRef} size="sm" variant="ghost" className="text-xs font-semibold" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
               <Button size="sm" variant="destructive" className="text-xs font-semibold gap-1.5" onClick={submit} disabled={busy}>

@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 import { useI18n } from '@/lib/i18n/provider';
+import { iconTapTarget } from '@/lib/touch-targets';
 
 const PAGE_SIZE = 25;
 
@@ -174,7 +175,7 @@ export default function StudioCommentsPage() {
               <li key={c.id} className="flex items-start gap-3 px-4 py-3.5">
                 <MessageSquare className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{c.body}</p>
+                  <p className="break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{c.body}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-400">
                     <span className="font-medium text-slate-500 dark:text-slate-400">
                       {c.authorName ?? '—'}
@@ -193,7 +194,7 @@ export default function StudioCommentsPage() {
                 <button
                   onClick={() => setDeleteTarget(c)}
                   aria-label={t('r1studio.comments.delete')}
-                  className="rounded p-1 text-slate-300 transition-colors hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                  className={iconTapTarget('shrink-0 rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>

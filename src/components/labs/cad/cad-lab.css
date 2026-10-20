@@ -745,7 +745,12 @@
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
   }
-  .rlab-cad .rlab-mobile { display: block; }
+  /* `:not(.rlab-mws)` is load-bearing: the shared phone layer (labs/shared/
+     mobile-workspace.css) owns this wrapper's `display` below `md` — it must
+     be a flex column or the canvas cannot take the leftover height. This rule
+     has the same specificity, so without the exclusion it would win on import
+     order alone and collapse the phone layout back to a block. */
+  .rlab-cad .rlab-mobile:not(.rlab-mws) { display: block; }
 }
 
 /**

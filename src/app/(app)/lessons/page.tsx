@@ -287,6 +287,14 @@ export default function LessonsPage() {
             ? `${specName}${welcomeInfo?.educationLevel ? ` · ${welcomeInfo.educationLevel}` : ''} · ${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
             : `${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
         }
+        action={
+          // The Course Generator has no sidebar row (spec: seven entries), so
+          // Lessons is its entry point on every viewport — the two features
+          // already hand off to each other via the lesson blueprint.
+          <Link href="/courses" className="inline-flex">
+            <Button variant="outline" size="sm" className="text-xs font-medium">{t('lessons.openCourses')}</Button>
+          </Link>
+        }
       />
 
       {/* ── New lesson — the single primary action, flat register entry ── */}

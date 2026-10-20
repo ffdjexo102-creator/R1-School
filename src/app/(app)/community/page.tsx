@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  Clapperboard,
+  HelpCircle,
   Loader2,
   PenLine,
   Search as SearchIcon,
@@ -160,6 +162,36 @@ export default function CommunityPage() {
         lede={t('community.lede')}
         action={
           <span className="inline-flex items-center gap-2">
+            {/* Integration C — R1 Q / Shorts. Neither exists as a separate
+                feature in the codebase, so the controls surface what is
+                actually there instead of inventing product: "R1 Q" is the
+                community's question feed (the Q&A surface), and "Shorts"
+                lands on R1Tube, the video platform. R1 Q stays desktop-only
+                per spec; R1Tube is reachable on a phone too — icon-only below
+                `sm` so the action row never overflows a 320px masthead. */}
+            <span className="hidden items-center gap-2 md:inline-flex">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5 px-3 text-xs font-semibold"
+                onClick={() => {
+                  setTab('feed');
+                  setFilter('question');
+                }}
+              >
+                <HelpCircle className="h-3.5 w-3.5" /> {t('community.r1q')}
+              </Button>
+            </span>
+            <Link href="/r1tube" className="shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5 px-3 text-xs font-semibold"
+                aria-label={t('nav.r1tube')}
+              >
+                <Clapperboard className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t('community.shorts')}</span>
+              </Button>
+            </Link>
             <NotificationBell userId={viewerId} />
             <Link href="/community/new" className="shrink-0">
               <Button size="sm" className="h-9 gap-1.5 px-4 text-xs font-semibold">

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getVerifiedUser } from '@/lib/auth/rbac';
 import {
   resolveWelcomeCompleted,
   WELCOME_REQUIRED_MESSAGE,
@@ -29,9 +30,20 @@ export async function requireWelcomeCompleted(
   const supabase = createServerSupabaseClient();
   let uid = userId ?? '';
   if (!uid) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // Use the SAME transient-tolerant auth lookup as RBAC routes: a momentary
+    // Supabase network blip used to surface as a false "Authentication
+    // required." 401 for perfectly authenticated users. A persistent outage
+    // is reported honestly as 503 instead.
+    const { user, unreachable } = await getVerifiedUser(supabase);
+    if (unreachable) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: 'Service temporarily unavailable — please retry' },
+          { status: 503 }
+        ),
+      };
+    }
     if (!user) {
       return {
         ok: false,

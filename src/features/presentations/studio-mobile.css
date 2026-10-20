@@ -1,0 +1,171 @@
+/**
+ * R1 Presentation Studio — phone layer (Agent 3: creative & engineering tools).
+ *
+ * The Studio is the one workspace in R1 that was built entirely from Tailwind
+ * utilities with no responsive variants at all: its grid is a fixed three
+ * column layout (filmstrip 148–182px │ canvas │ 320px dock). On a 375px phone
+ * the two fixed columns alone are 468px, so the canvas resolved to zero width.
+ *
+ * Layout work therefore lives in Tailwind `md:` variants inside Studio.tsx (the
+ * same file the grid lives in, so the two can never disagree). This file only
+ * carries what Tailwind cannot express here: the two things that must change
+ * with INPUT TYPE rather than width.
+ *
+ *  1. TOUCH HANDLES. Selection and crop handles are 12–16 CSS px squares
+ *     inside a scaled stage. They are correct for a mouse cursor and
+ *     unhittable with a fingertip. `--r1-handle-size` is referenced by the
+ *     inline handle styles; the coarse-pointer query widens it while the
+ *     default leaves every desktop pixel exactly where it was.
+ *
+ *  2. CANVAS GESTURE OWNERSHIP. The slide surface had no `touch-action`, so a
+ *     one-finger drag that was supposed to move an element was interpreted by
+ *     the browser as a scroll/pull-to-refresh. `touch-action: none` hands the
+ *     gesture to the editor's pointer handlers — the same code path a mouse
+ *     drag already took.
+ */
+
+/* Handle geometry: desktop default first, then widened for a finger. */
+:root {
+  --r1-handle-size: 12px;
+  --r1-handle-offset: -7px;
+  --r1-rotate-size: 14px;
+  --r1-group-handle-size: 14px;
+  --r1-group-handle-offset: -8px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --r1-handle-size: 26px;
+    --r1-handle-offset: -14px;
+    --r1-rotate-size: 30px;
+    --r1-group-handle-size: 28px;
+    --r1-group-handle-offset: -15px;
+  }
+}
+
+/**
+ * The slide surface owns its own gestures. `none` is required, not `pan-y`:
+ * element moves, canvas pans and pinch-zoom all originate here, and any
+ * browser-interpreted scroll would fight the editor for the same gesture.
+ */
+[data-surface] {
+  touch-action: none;
+}
+
+/* ── Workspace columns ────────────────────────────────────────────────────
+   These were inline `style={{ gridTemplateColumns }}`, which cannot carry a
+   media query — an inline style always beats a class, so a `md:` variant
+   would never have won. The geometry now lives here as data attributes, and
+   the phone query below collapses both grids to a single column.
+
+   Desktop values are byte-identical to the inline styles they replace:
+     workspace:  minmax(0,1fr) auto   |  minmax(0,1fr) 0   (dock open/closed)
+     columns:    minmax(148px,182px) minmax(0,1fr)       (filmstrip │ canvas)
+   Code Mode keeps its single column via [data-code='true']. */
+.r1-studio-workspace[data-dock='open'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.r1-studio-workspace[data-dock='closed'] {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+.r1-studio-columns {
+  grid-template-columns: minmax(148px, 182px) minmax(0, 1fr);
+}
+.r1-studio-columns[data-code='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.r1-studio-dock {
+  width: var(--r1-dock-w, 0px);
+}
+
+/**
+ * Both grids are grid/flex ITEMS on the shrink path, so they need an explicit
+ * `min-width: 0`. Without it a grid item's automatic minimum size resolves to
+ * its min-content width — and the min-content width of a slide canvas is the
+ * 1280px stage. The workspace then refuses to shrink to a 375px phone and the
+ * canvas is silently clipped instead of refitting.
+ */
+.r1-studio-workspace,
+.r1-studio-columns {
+  min-width: 0;
+}
+
+/**
+ * Phone layer.
+ *
+ *  · both grids collapse to one column, so the canvas spans the viewport;
+ *  · the dock leaves the grid entirely and becomes a bottom sheet, which is
+ *    why the workspace keeps a 0-width dock column even while it is open;
+ *  · the filmstrip leaves the grid and becomes a slide-over.
+ */
+@media (max-width: 767.98px) {
+  .r1-studio-workspace,
+  .r1-studio-columns,
+  .r1-studio-columns[data-code='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .r1-studio-dock {
+    width: 100%;
+  }
+}
+
+/**
+ * Zoom strip: keep the first control clear of the viewport's bottom-start
+ * corner.
+ *
+ * The editor is a full-screen surface (the five-item bar is hidden on
+ * `/presentations/*`), so no nav sits over the strip today. The start inset is
+ * retained from the radial-trigger era as breathing room until a visual pass
+ * re-verifies the dock at 320px. `padding-inline` rather than `padding-left`
+ * so the rule is direction-agnostic.
+ */
+@media (max-width: 767.98px) {
+  .r1-studio-zoombar {
+    padding-inline-start: calc(3.25rem + env(safe-area-inset-left, 0px));
+  }
+
+  /*
+   * Icon-only buttons here are 24x44 on desktop. The global phone rule only
+   * sets a `min-height`, so height was fine but the 24px width stayed below the
+   * 44px touch floor and the two zoom buttons were the hardest targets in the
+   * strip. `min-width` is the minimal change: the desktop geometry above `md`
+   * is untouched, and labelled buttons already exceed 44px on their own.
+   */
+  .r1-studio-zoombar button {
+    min-width: 2.75rem;
+  }
+}
+
+/**
+ * Minimized-agent pill anchor.
+ *
+ * This used to be an inline `{ right, top }`, which cannot carry a media
+ * query — so the pill sat on the top-right edge at every width. Above `md` that
+ * is still correct. Below `md` the dock is a bottom sheet and the pill belongs
+ * with the other reopeners at the bottom-end corner: anchored top-right it lands
+ * directly on the shared app header (brand, theme toggle, avatar) and swallows
+ * taps meant for all three.
+ *
+ * It stays on the END side (retained from the radial-trigger era; the editor
+ * hides the bar, so this is breathing room rather than overlap avoidance).
+ * Once the user drags the pill, MinimizedAgent sets
+ * `left`/`top` and clears `right`/`bottom` inline, so nothing here can stretch
+ * it back.
+ */
+[data-testid='minimized-agent'] {
+  right: 12px;
+  top: 12px;
+}
+@media (max-width: 767.98px) {
+  [data-testid='minimized-agent'] {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
+  }
+}
+
+/** Reduced motion: nothing in the phone layer animates. */
+@media (prefers-reduced-motion: reduce) {
+  .r1-studio-drawer {
+    transition: none !important;
+  }
+}

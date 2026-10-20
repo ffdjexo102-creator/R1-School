@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { originGuard } from '@/lib/auth/origin';
+import { getVerifiedUser } from '@/lib/auth/rbac';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
 import {
   fetchDomainById,
@@ -15,6 +16,7 @@ import {
   fetchPathState,
   fetchPlacement,
   fetchPlacementDomain,
+  resolveAssessmentDomain,
 } from '@/lib/progression/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { apiError } from '@/lib/api-error';
@@ -53,21 +55,18 @@ export async function GET(req: NextRequest) {
     const welcome = await requireWelcomeCompleted();
     if (!welcome.ok) return welcome.response;
     const supabase = createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user, unreachable } = await getVerifiedUser(supabase);
+    if (unreachable) {
+      return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
+    }
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const domainId = req.nextUrl.searchParams.get('domain_id');
-    let domain = domainId ? await fetchDomainById(domainId) : null;
-    if (!domain) {
-      const placementDomain = await fetchPlacementDomain(supabase, user.id);
-      if (placementDomain) domain = await fetchDomainById(placementDomain);
-    }
-    if (!domain) {
-      const { data } = await supabase.from('r1_domains').select('id').limit(1).maybeSingle();
-      if (data) domain = await fetchDomainById(String(data.id));
-    }
+    // Shared GET/POST policy — see resolveAssessmentDomain.
+    const resolvedId = domainId ?? (await fetchPlacementDomain(supabase, user.id));
+    const resolved = resolvedId ? await fetchDomainById(resolvedId) : null;
+    const fallbackId = resolved ? null : await resolveAssessmentDomain(supabase, null);
+    const domain = resolved ?? (fallbackId ? await fetchDomainById(fallbackId) : null);
     if (!domain) {
       return NextResponse.json({ error: 'No domain available' }, { status: 404 });
     }
@@ -103,9 +102,10 @@ export async function POST(req: NextRequest) {
     const welcome = await requireWelcomeCompleted();
     if (!welcome.ok) return welcome.response;
     const supabase = createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user, unreachable } = await getVerifiedUser(supabase);
+    if (unreachable) {
+      return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
+    }
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const limited = await rateLimit({
@@ -124,12 +124,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid cycle_type' }, { status: 400 });
     }
 
-    const domain = domainId ? await fetchDomainById(domainId) : null;
-    const finalDomain =
-      domain ?? (await (async () => {
-        const placementDomain = await fetchPlacementDomain(supabase, user.id);
-        return placementDomain ? await fetchDomainById(placementDomain) : null;
-      })());
+    // Domain resolution mirrors the GET list endpoint — see
+    // resolveAssessmentDomain for the placement → first-domain policy.
+    const resolvedId = domainId ?? (await fetchPlacementDomain(supabase, user.id));
+    const resolved = resolvedId ? await fetchDomainById(resolvedId) : null;
+    const fallbackId = resolved ? null : await resolveAssessmentDomain(supabase, null);
+    const finalDomain = resolved ?? (fallbackId ? await fetchDomainById(fallbackId) : null);
     if (!finalDomain) {
       return NextResponse.json({ error: 'No domain found for this learner' }, { status: 404 });
     }

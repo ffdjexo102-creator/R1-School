@@ -40,6 +40,11 @@ import Lightbox from '@/components/ui/Lightbox';
 import { MAX_IMAGES_PER_MESSAGE, validateChatImage } from '@/lib/ai/gemini';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
 import { detectContentDir } from '@/lib/i18n/direction';
+import { useHideMobileBottomNav } from '@/components/mobile';
+import { prefersReducedMotion } from '@/lib/mobile-navigation';
+
+/** Back-swipe timing for the mobile conversation → list transition (ms). */
+const CHAT_BACK_ANIM_MS = 160;
 
 interface ImageAttachment {
   id: string;
@@ -230,12 +235,16 @@ function NewChatModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
-      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-black">
+    // Bottom sheet on a phone (thumb reach), centered card on desktop. The
+    // safe-area padding keeps the Create/Chat actions clear of the home
+    // indicator; the sheet scrolls internally so the contact list stays
+    // reachable above the open keyboard.
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 pb-[env(safe-area-inset-bottom)] backdrop-blur-[2px] sm:items-center sm:p-4">
+      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col space-y-4 rounded-t-2xl border border-b-0 border-slate-200 bg-white p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] shadow-2xl sm:max-h-[85vh] sm:rounded-2xl sm:border-b sm:pb-6 dark:border-slate-700 dark:bg-black">
         <button
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-black dark:hover:text-slate-200"
+          className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 sm:h-8 sm:w-8 dark:hover:bg-black dark:hover:text-slate-200"
         >
           <X className="h-4 w-4" />
         </button>
@@ -442,14 +451,17 @@ function EmojiPicker({
 }) {
   if (!isOpen) return null;
   return (
-    <div className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-black">
+    // Anchored to the composer's full width (not the 36px trigger) so it can
+    // never overflow the viewport, and given a touch-friendly 6-up grid on a
+    // phone — 8 columns of 44px would be wider than a 360px screen.
+    <div className="absolute bottom-full inset-x-0 z-50 mb-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-black">
       <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-700">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Emoji</span>
-        <button onClick={onClose} aria-label="Close emoji picker" className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-black dark:hover:text-slate-200">
+        <button onClick={onClose} aria-label="Close emoji picker" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 sm:h-7 sm:w-7 dark:hover:bg-black dark:hover:text-slate-200">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-6 gap-1 sm:grid-cols-8">
         {EMOJI_LIST.map((em) => (
           <button
             key={em}
@@ -457,7 +469,7 @@ function EmojiPicker({
               onSelect(em);
               onClose();
             }}
-            className="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-black flex items-center justify-center text-base transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-base transition-colors hover:bg-slate-100 sm:h-8 sm:w-8 dark:hover:bg-black"
           >
             {em}
           </button>
@@ -918,11 +930,29 @@ function ChatPageInner() {
     if (pageDebug.current) console.log(`[chat:page]`, ...args);
   }, []);
 
+  // Mobile bar policy: the five-item bottom bar belongs to the conversation
+  // LIST. An open thread is a full-screen surface (the route alone can never
+  // express it — the URL stays /chat), so the page asks for the bar to hide
+  // while a room is open and the context restores it on the way back.
+  useHideMobileBottomNav(!!activeRoomId);
+
   const [messageInput, setMessageInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
+
+  // Conversation → list transition: the thread plays its slide-out before the
+  // state flips, so Back reads as the exact mirror of opening a room. A ref,
+  // not state, guards against double-taps (no re-render needed to block one).
+  const [closingThread, setClosingThread] = useState(false);
+  const backTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (backTimerRef.current) clearTimeout(backTimerRef.current);
+    },
+    [],
+  );
 
   // ── Image attachments (≤ 20 MB each, max 4 per send) ──────────────────────
   const [imageAttachments, setImageAttachments] = useState<ImageAttachment[]>([]);
@@ -1170,6 +1200,25 @@ function ChatPageInner() {
     setMessageInput((prev) => prev + emoji);
     inputRef.current?.focus();
   };
+
+  // Mobile Back: mirror image of opening a room. The thread slides out toward
+  // the inline-end edge (RTL-aware, see `.r1-chat-thread-out`), THEN the list
+  // returns — so the state flip happens after the animation, and reduced
+  // motion skips straight to the flip. Desktop never reaches this: the button
+  // is `md:hidden` and the list/thread sit side by side.
+  const handleBackToList = useCallback(() => {
+    if (backTimerRef.current) return;
+    if (prefersReducedMotion()) {
+      setActiveRoomId(null);
+      return;
+    }
+    setClosingThread(true);
+    backTimerRef.current = setTimeout(() => {
+      backTimerRef.current = null;
+      setClosingThread(false);
+      setActiveRoomId(null);
+    }, CHAT_BACK_ANIM_MS);
+  }, [setActiveRoomId]);
 
   // Voice message recording: mic → MediaRecorder → stop → upload → send
   // Select the first MIME type the browser can actually record. Safari needs
@@ -1559,11 +1608,19 @@ function ChatPageInner() {
 
         {/* ═══════════ RIGHT — CONVERSATION THREAD ═══════════ */}
         {activeRoom ? (
-          <section className="flex h-full min-w-0 flex-1 flex-col bg-slate-50 dark:bg-slate-950">
+          <section
+            className={cn(
+              'flex h-full min-w-0 flex-1 flex-col bg-slate-50 dark:bg-slate-950',
+              // Open slides in from the inline-end edge; Back mirrors it with
+              // the slide-out. Both animations are mobile-only and disabled
+              // under reduced motion (see globals.css).
+              closingThread ? 'r1-chat-thread-out' : 'r1-chat-thread-in',
+            )}
+          >
             {/* Header */}
             <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 bg-white/95 px-2 backdrop-blur sm:px-4 dark:border-slate-800 dark:bg-slate-950/95">
               <button
-                onClick={() => setActiveRoomId(null)}
+                onClick={handleBackToList}
                 aria-label="Back to conversations"
                 className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-black"
               >
@@ -1673,11 +1730,11 @@ function ChatPageInner() {
                             <button
                               type="button"
                               onClick={() => deleteMessage(msg.id, activeRoomId!, msg.mediaUrl)}
-                              className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 opacity-70 shadow-sm transition-all hover:border-red-200 hover:text-red-500 active:opacity-100 dark:border-slate-700 dark:bg-black dark:text-slate-500 dark:hover:text-red-400 md:opacity-0 md:group-hover/msg:opacity-100"
+                              className="absolute -right-1.5 -top-1.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 opacity-70 shadow-sm transition-all hover:border-red-200 hover:text-red-500 active:opacity-100 sm:h-6 sm:w-6 dark:border-slate-700 dark:bg-black dark:text-slate-500 dark:hover:text-red-400 md:opacity-0 md:group-hover/msg:opacity-100"
                               title="Delete message"
                               aria-label="Delete message"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <Trash2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             </button>
                           )}
 
@@ -1747,27 +1804,27 @@ function ChatPageInner() {
             {/* Composer */}
             <div className="shrink-0 border-t border-slate-200 bg-white/95 px-2.5 pb-2.5 pt-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-4">
               {/* Image previews */}
-              {imageAttachments.length > 0 && (
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  {imageAttachments.map((a) => (
-                    <div key={a.id} className="group/att relative">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={a.dataUrl}
-                        alt={a.file.name}
-                        className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeImageAttachment(a.id)}
-                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-red-600"
-                        title="Remove image"
-                        aria-label="Remove image"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+{imageAttachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap items-start gap-3 sm:gap-2">
+                {imageAttachments.map((a) => (
+                  <div key={a.id} className="group/att relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={a.dataUrl}
+                      alt={a.file.name}
+                      className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeImageAttachment(a.id)}
+                      className="absolute -right-1.5 -top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-red-600 sm:h-5 sm:w-5"
+                      title="Remove image"
+                      aria-label="Remove image"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
                   <span className="text-[10.5px] font-medium text-slate-400">
                     {imageAttachments.length}/{MAX_IMAGES_PER_MESSAGE} images · each under 20 MB
                   </span>
@@ -1820,35 +1877,37 @@ function ChatPageInner() {
                   </button>
                 </div>
               ) : (
-                <div className="flex items-end gap-1">
+                // The composer row is the picker's positioning context: anchoring
+                // it here (inset-x-0) instead of to the 36px trigger guarantees
+                // it can never extend past the viewport edge.
+                <div className="relative flex items-end gap-1">
                   {/* Attach images (≤ 20 MB each, max 4) */}
                   <input
-                    ref={imageInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => handleImageFiles(e.target.files)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    disabled={imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
-                    title="Attach images (max 4, each under 20 MB)"
-                    aria-label="Attach images"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
-                  >
-                    <Paperclip className="h-[18px] w-[18px]" />
-                  </button>
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      onChange={(e) => handleImageFiles(e.target.files)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      disabled={imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
+                      title="Attach images (max 4, each under 20 MB)"
+                      aria-label="Attach images"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                    >
+                      <Paperclip className="h-[18px] w-[18px]" />
+                    </button>
 
-                  <div className="relative">
                     <button
                       type="button"
                       onClick={() => setEmojiOpen(!emojiOpen)}
                       title="Emoji"
                       aria-label="Emoji"
                       aria-expanded={emojiOpen}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                     >
                       <Smile className="h-[18px] w-[18px]" />
                     </button>
@@ -1857,55 +1916,54 @@ function ChatPageInner() {
                       onSelect={handleEmojiSelect}
                       onClose={() => setEmojiOpen(false)}
                     />
+
+                    <AutoGrowTextarea
+                      ref={inputRef}
+                      value={messageInput}
+                      onChange={(e) => setMessageInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder={audioSending ? 'Sending voice message…' : 'Message…'}
+                      readOnly={audioSending}
+                      aria-label="Type a message"
+                      className="flex-1"
+                    />
+
+                    {hasComposerInput ? (
+                      <button
+                        type="button"
+                        onClick={handleSubmit}
+                        disabled={imageSending}
+                        title={
+                          imageAttachments.length > 0
+                            ? `Send ${imageAttachments.length} image${imageAttachments.length > 1 ? 's' : ''}`
+                            : 'Send'
+                        }
+                        aria-label="Send"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:w-9"
+                      >
+                        {imageSending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4 translate-x-px" />
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleMicClick}
+                        disabled={audioSending}
+                        title="Record a voice message"
+                        aria-label="Record a voice message"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      >
+                        {audioSending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Mic className="h-[18px] w-[18px]" />
+                        )}
+                      </button>
+                    )}
                   </div>
-
-                  <AutoGrowTextarea
-                    ref={inputRef}
-                    value={messageInput}
-                    onChange={(e) => setMessageInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder={audioSending ? 'Sending voice message…' : 'Message…'}
-                    readOnly={audioSending}
-                    aria-label="Type a message"
-                    className="flex-1"
-                  />
-
-                  {hasComposerInput ? (
-                    <button
-                      type="button"
-                      onClick={handleSubmit}
-                      disabled={imageSending}
-                      title={
-                        imageAttachments.length > 0
-                          ? `Send ${imageAttachments.length} image${imageAttachments.length > 1 ? 's' : ''}`
-                          : 'Send'
-                      }
-                      aria-label="Send"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
-                    >
-                      {imageSending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Send className="h-4 w-4 translate-x-px" />
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleMicClick}
-                      disabled={audioSending}
-                      title="Record a voice message"
-                      aria-label="Record a voice message"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
-                    >
-                      {audioSending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Mic className="h-[18px] w-[18px]" />
-                      )}
-                    </button>
-                  )}
-                </div>
               )}
               {recordingError && <R1Error message={recordingError} />}
             </div>

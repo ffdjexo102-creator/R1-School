@@ -74,7 +74,7 @@ export function PrivacySection() {
               size="sm"
               onClick={onClear}
               data-testid="settings-clear-local"
-              className="text-xs font-semibold"
+              className="text-xs font-semibold min-h-[44px] w-full sm:w-auto"
             >
               {armed ? t('settings.clearLocalArm') : t('settings.clearLocal')}
             </Button>

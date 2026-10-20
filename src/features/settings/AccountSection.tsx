@@ -4,24 +4,38 @@
 // update, sign-out): moved here so Settings reads as one product surface.
 // The educational stage lives in Learning, not here, so it is edited in
 // exactly one place.
+//
+// D-05 (2026-10-18): signing out is a routine action, so it gets its own
+// lightweight confirmation (LogOut icon, Cancel / Sign out — no typed word).
+// The DELETE-typed destructive gate that used to guard sign-out is preserved
+// verbatim as <AccountDeletionConfirmation> (bottom of file), reserved for a
+// real account-deletion action — the product has no self-service deletion API
+// today, so it is deliberately not exposed as a fake "Delete account" button —
+// and its gate semantics keep their own regression tests.
 
 'use client';
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Camera, CheckCircle2, Loader2, Trash2, X } from 'lucide-react';
+import { Camera, CheckCircle2, Loader2, LogOut, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LanguageField } from '@/components/layout/LanguageMenu';
 import { R1Error, R1Note, R1Section } from '@/components/r1/R1';
 import { R1Field, R1Textarea } from '@/components/r1/R1Forms';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { SettingsStatus } from '@/features/settings/SettingsStatus';
 import { useAuth } from '@/context/AuthContext';
+import { cn } from '@/lib/utils';
 import { deleteProfileAvatar, isManagedAvatar, uploadProfileAvatar } from '@/lib/supabase/social';
 import { useI18n } from '@/lib/i18n/provider';
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB
+
+// Phones render text fields at 16px so Safari never auto-zooms the layout the
+// moment a field is focused; desktop keeps the compact editorial size.
+const FIELD_TYPE = 'text-base md:text-[13px]';
 
 export function AccountSection() {
   const { user, updateProfile, updatePassword, signOut } = useAuth();
@@ -52,8 +66,7 @@ export function AccountSection() {
   const [saving, setSaving] = useState(false);
 
   // Sign-out confirmation.
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [showSignOutModal, setShowSignOutModal] = useState(false);
 
   if (!user) return null;
 
@@ -178,8 +191,10 @@ export function AccountSection() {
     }
   };
 
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
+  // D-05: the sign-out path is a plain routine action — no DELETE-typed gate.
+  // (The gated handler lives on <AccountDeletionConfirmation> below.)
+  const handleSignOut = async () => {
+    setShowSignOutModal(false);
     await signOut();
     router.push('/auth/login');
   };
@@ -196,7 +211,7 @@ export function AccountSection() {
             </span>
             <Link
               href="/profile"
-              className="text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+              className="whitespace-nowrap text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
             >
               {t('settings.profileLink')}
             </Link>
@@ -280,7 +295,7 @@ export function AccountSection() {
                     setAvatarFile(null);
                     setAvatarPreview('');
                   }}
-                  className="h-9 text-xs"
+                  className={cn('h-9', FIELD_TYPE)}
                 />
                 {avatarError && <R1Error message={avatarError} />}
               </div>
@@ -294,7 +309,7 @@ export function AccountSection() {
                   maxLength={80}
                   autoComplete="name"
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="h-10 text-[13px]"
+                  className={cn('h-10', FIELD_TYPE)}
                 />
               </R1Field>
               <R1Field label={t('settings.username')} htmlFor="settings-username">
@@ -304,7 +319,7 @@ export function AccountSection() {
                   maxLength={41}
                   autoComplete="username"
                   onChange={(e) => setUsername(e.target.value)}
-                  className="h-10 text-[13px]"
+                  className={cn('h-10', FIELD_TYPE)}
                 />
               </R1Field>
             </div>
@@ -316,7 +331,7 @@ export function AccountSection() {
                   type="email"
                   disabled
                   value={user.email}
-                  className="h-10 cursor-not-allowed bg-slate-100 text-[13px] dark:bg-slate-800"
+                  className={cn('h-10 cursor-not-allowed bg-slate-100 dark:bg-slate-800', FIELD_TYPE)}
                 />
               </R1Field>
             </div>
@@ -328,11 +343,19 @@ export function AccountSection() {
                 maxLength={500}
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
+                className={FIELD_TYPE}
               />
             </R1Field>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={saving || avatarUploading || pristine} className="h-10 px-6 text-xs font-semibold">
+            {/* The edit-state marker sits above the actions row: on a phone
+                `.r1-form-actions` reverses into a full-width stack, so a chip
+                inside that row would end up underneath the buttons. */}
+            <SettingsStatus
+              state={saving ? 'saving' : !pristine ? 'unsaved' : null}
+              data-testid="settings-account-status"
+            />
+            <div className="flex flex-wrap items-center gap-2 r1-form-actions">
+              <Button type="submit" disabled={saving || avatarUploading || pristine} className="h-10 px-6 text-xs font-semibold min-h-[44px]">
                 {saving ? t('common.saving') : t('settings.saveAccount')}
               </Button>
               <Button
@@ -340,7 +363,7 @@ export function AccountSection() {
                 variant="ghost"
                 disabled={pristine || saving}
                 onClick={resetForm}
-                className="h-10 px-4 text-xs font-semibold"
+                className="h-10 px-4 text-xs font-semibold min-h-[44px]"
               >
                 {t('settings.discardChanges')}
               </Button>
@@ -371,7 +394,7 @@ export function AccountSection() {
                   value={newPassword}
                   autoComplete="new-password"
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-10 text-[13px]"
+                  className={cn('h-10', FIELD_TYPE)}
                 />
               </R1Field>
               <R1Field label={t('settings.confirmPassword')} htmlFor="settings-confirm-password">
@@ -382,12 +405,12 @@ export function AccountSection() {
                   value={confirmPassword}
                   autoComplete="new-password"
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="h-10 text-[13px]"
+                  className={cn('h-10', FIELD_TYPE)}
                 />
               </R1Field>
             </div>
 
-            <Button type="submit" variant="secondary" className="h-10 border border-slate-200 text-xs font-semibold">
+            <Button type="submit" variant="secondary" className="h-10 border border-slate-200 text-xs font-semibold min-h-[44px] w-full sm:w-auto">
               {t('settings.updatePassword')}
             </Button>
           </form>
@@ -401,34 +424,43 @@ export function AccountSection() {
             <R1Note className="mt-1">{t('settings.signOutNote')}</R1Note>
           </div>
           <Button
-            variant="destructive"
+            variant="outline"
             size="sm"
-            onClick={() => setShowDeleteModal(true)}
-            className="text-xs font-semibold"
+            onClick={() => setShowSignOutModal(true)}
+            className="text-xs font-semibold min-h-[44px] w-full sm:w-auto"
           >
             {t('settings.signOutAction')}
           </Button>
         </div>
       </R1Section>
 
-      {/* Confirmation modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+      {/* D-05: lightweight sign-out confirmation — routine action, no typed word */}
+      {showSignOutModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSignOutModal(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowSignOutModal(false);
+          }}
+        >
           <div
             className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
             role="dialog"
             aria-modal="true"
             aria-label={t('account.signOut')}
+            data-testid="settings-signout-modal"
           >
             <button
-              onClick={() => setShowDeleteModal(false)}
+              onClick={() => setShowSignOutModal(false)}
               aria-label={t('settings.closeDialog')}
               className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800"
             >
               <X className="h-4 w-4" />
             </button>
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700">
-              <Trash2 className="h-5 w-5" />
+              <LogOut className="h-5 w-5" />
             </div>
             <div className="space-y-2 text-center">
               <LanguageField />
@@ -437,28 +469,19 @@ export function AccountSection() {
                 {t('settings.signOutConfirm')}
               </p>
             </div>
-            <R1Field label={t('settings.typeDelete')} htmlFor="settings-delete-confirm">
-              <Input
-                id="settings-delete-confirm"
-                placeholder={t('settings.deleteConfirmPlaceholder')}
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                className="h-10 text-[13px] uppercase tabular-nums"
-              />
-            </R1Field>
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-3 pt-2 r1-form-actions">
               <Button
                 variant="outline"
-                onClick={() => setShowDeleteModal(false)}
-                className="flex-1 text-xs font-semibold"
+                autoFocus
+                onClick={() => setShowSignOutModal(false)}
+                className="flex-1 text-xs font-semibold min-h-[44px]"
               >
                 {t('common.cancel')}
               </Button>
               <Button
-                variant="destructive"
-                disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
-                onClick={handleDeleteAccount}
-                className="flex-1 text-xs font-semibold"
+                variant="default"
+                onClick={handleSignOut}
+                className="flex-1 text-xs font-semibold min-h-[44px]"
               >
                 {t('settings.confirmSignOut')}
               </Button>
@@ -466,6 +489,94 @@ export function AccountSection() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── Preserved account-deletion confirmation (D-05) ─────────────────────────
+// The DELETE-typed destructive gate that used to sit in front of signing out,
+// preserved verbatim: trash affordance, "type DELETE" input, and the
+// case-insensitive gate before the destructive action runs. It is kept OUT of
+// the settings UI until a real self-service account-deletion action exists to
+// attach it to (today the product only lets admins delete OTHER users via
+// /api/admin/users; exposing this as a visible "Delete account" button that
+// merely signs out would be a fake-deletion affordance). Its gate semantics
+// are regression-tested directly in settings.test.tsx so the safeguard cannot
+// rot unnoticed.
+export function AccountDeletionConfirmation({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { signOut } = useAuth();
+  const router = useRouter();
+  const { t } = useI18n();
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
+    await signOut();
+    router.push('/auth/login');
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+      <div
+        className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('account.signOut')}
+        data-testid="settings-delete-modal"
+      >
+        <button
+          onClick={onClose}
+          aria-label={t('settings.closeDialog')}
+          className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700">
+          <Trash2 className="h-5 w-5" />
+        </div>
+        <div className="space-y-2 text-center">
+          <LanguageField />
+          <h3 className="r1-display text-[22px] text-slate-900 dark:text-white">{t('account.signOut')}</h3>
+          <p className="text-xs leading-relaxed text-slate-500">
+            {t('settings.signOutConfirm')}
+          </p>
+        </div>
+        <R1Field label={t('settings.typeDelete')} htmlFor="settings-delete-confirm">
+          <Input
+            id="settings-delete-confirm"
+            placeholder={t('settings.deleteConfirmPlaceholder')}
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            className={cn('h-10 uppercase tabular-nums', FIELD_TYPE)}
+          />
+        </R1Field>
+        <div className="flex items-center gap-3 pt-2 r1-form-actions">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="flex-1 text-xs font-semibold min-h-[44px]"
+          >
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+            onClick={handleDeleteAccount}
+            data-testid="settings-delete-confirm-button"
+            className="flex-1 text-xs font-semibold min-h-[44px]"
+          >
+            {t('settings.confirmSignOut')}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

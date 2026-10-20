@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { R1Error, R1Section } from '@/components/r1/R1';
 import { R1Field } from '@/components/r1/R1Forms';
+import { SettingsStatus } from '@/features/settings/SettingsStatus';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n/provider';
 
@@ -56,9 +57,9 @@ export function LearningSection() {
         <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           {notice &&
             (notice.type === 'success' ? (
-              <p className="pb-4 text-xs font-medium text-slate-700 dark:text-slate-300" role="status">
-                {notice.msg}
-              </p>
+              <div className="pb-4">
+                <SettingsStatus state="saved" message={notice.msg} data-testid="settings-learning-saved" />
+              </div>
             ) : (
               <div className="pb-4">
                 <R1Error message={notice.msg} />
@@ -73,8 +74,15 @@ export function LearningSection() {
                 <option value="Stage 4">{t('settings.stage4')}</option>
               </Select>
             </R1Field>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={saving || pristine} className="h-10 px-6 text-xs font-semibold">
+            {/* Above the actions row: `.r1-form-actions` stacks full-width and
+                column-reverse on a phone, so a chip inside it would land under
+                the buttons instead of before them. */}
+            <SettingsStatus
+              state={saving ? 'saving' : !pristine ? 'unsaved' : null}
+              data-testid="settings-learning-status"
+            />
+            <div className="flex flex-wrap items-center gap-2 r1-form-actions">
+              <Button type="submit" disabled={saving || pristine} className="h-10 px-6 text-xs font-semibold min-h-[44px]">
                 {saving ? t('common.saving') : t('common.save')}
               </Button>
               <Button
@@ -82,7 +90,7 @@ export function LearningSection() {
                 variant="ghost"
                 disabled={pristine || saving}
                 onClick={reset}
-                className="h-10 px-4 text-xs font-semibold"
+                className="h-10 px-4 text-xs font-semibold min-h-[44px]"
               >
                 {t('settings.discardChanges')}
               </Button>

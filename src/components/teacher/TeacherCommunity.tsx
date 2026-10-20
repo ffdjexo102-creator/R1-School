@@ -215,7 +215,7 @@ export default function TeacherCommunity() {
           )}
           {publishError && <R1Error message={publishError} />}
           <div className="flex justify-end">
-            <Button size="sm" className="gap-1.5 text-xs font-semibold" onClick={publish} disabled={publishing || !title.trim() || !body.trim()}>
+            <Button size="sm" className="gap-1.5 text-xs font-semibold min-h-[44px]" onClick={publish} disabled={publishing || !title.trim() || !body.trim()}>
               {publishing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} Publish
             </Button>
           </div>
@@ -250,7 +250,7 @@ export default function TeacherCommunity() {
                       <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{q.content}</p>
                     )}
                   </div>
-                  <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" onClick={() => { setReplyTo(replyTo === q.id ? null : q.id); setReplyDraft(q.id === replyTo ? '' : replyDraft); }}>
+                  <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs min-h-[44px] w-full sm:w-auto" onClick={() => { setReplyTo(replyTo === q.id ? null : q.id); setReplyDraft(q.id === replyTo ? '' : replyDraft); }}>
                     Respond
                   </Button>
                 </div>
@@ -264,11 +264,11 @@ export default function TeacherCommunity() {
                       placeholder="Give a precise, encouraging answer…"
                       aria-label="Your response"
                     />
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" className="text-xs" onClick={() => setReplyTo(null)}>
+                    <div className="flex justify-end gap-2 r1-form-actions">
+                      <Button size="sm" variant="ghost" className="text-xs min-h-[44px]" onClick={() => setReplyTo(null)}>
                         Cancel
                       </Button>
-                      <Button size="sm" className="text-xs font-semibold" disabled={replyBusy || !replyDraft.trim()} onClick={() => sendReply(q)}>
+                      <Button size="sm" className="text-xs font-semibold min-h-[44px]" disabled={replyBusy || !replyDraft.trim()} onClick={() => sendReply(q)}>
                         {replyBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Send response
                       </Button>
                     </div>

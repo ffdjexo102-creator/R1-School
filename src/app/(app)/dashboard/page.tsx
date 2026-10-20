@@ -551,7 +551,7 @@ export default function DashboardPage() {
                 <p className="mt-1 text-xs text-slate-500">{t('dashboard.noRecentActivityBody')}</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="r1-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[560px] border-collapse text-start">
                   <thead>
                     <tr className="border-t-2 border-slate-900 dark:border-slate-100">

@@ -85,7 +85,15 @@ export const FEATURES: Feature[] = [
     titleKey: 'nav.presentations',
     blurbKey: 'presentations.subtitle',
     icon: 'easel-outline',
-    status: 'planned',
+    // Library CRUD, slide editing, save, checkpoints and the agent's
+    // discuss/design/apply turns all run against the existing
+    // `/api/presentations` routes with a real session, and the HTTP contract is
+    // pinned by tests. Two honest gaps keep this at `integrated` rather than
+    // `implemented`: (1) rendering a slide needs a WebView host — present on
+    // Expo Go and in a dev build, unavailable on web, where the canvas says so
+    // instead of failing; (2) the agent's `plan` turn is not surfaced on the
+    // phone yet, only discuss/design/apply.
+    status: 'integrated',
     href: '/presentations',
   },
   {

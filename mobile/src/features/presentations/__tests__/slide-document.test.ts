@@ -1,0 +1,142 @@
+/**
+ * Slide document assembly — size guards and breakout escaping.
+ *
+ * Generated slides are untrusted, unbounded HTML/CSS/JS that the phone hands
+ * to a WebView (rather than the web app's sandboxed iframe), so the two
+ * safety-critical behaviours are pinned here: a `</script>` in slide JS must
+ * not terminate the wrapper tag, and an implausibly large slide is reported
+ * instead of being previewed.
+ */
+
+import { describe, expect, it } from '@jest/globals';
+
+import {
+  buildSlideDocument,
+  byteLength,
+  escapeHtml,
+  escapeScriptBody,
+  escapeStyleBody,
+  excerpt,
+  MAX_SLIDE_SOURCE_BYTES,
+  sourceSizeReport,
+  stripMarkup,
+} from '../slide-document';
+
+describe('byteLength', () => {
+  it('counts ASCII, two-, three- and four-byte characters correctly', () => {
+    expect(byteLength('abc')).toBe(3);
+    expect(byteLength('é')).toBe(2); // Latin-1 letter → 2 bytes
+    expect(byteLength('ع')).toBe(2); // Arabic is 2 bytes in UTF-8, not 3
+    expect(byteLength('🎓')).toBe(4); // emoji surrogate pair
+  });
+});
+
+describe('escaping', () => {
+  it('stops slide JS from closing the wrapper script tag', () => {
+    // The wrapper adds exactly one `<script>`; any `</script>` inside the body
+    // would close it early and let the remainder inject markup.
+    expect(escapeScriptBody('a</script><script>alert(1)')).toBe('a<\\/script><script>alert(1)');
+    expect(escapeScriptBody('a</script>b</script>c')).toBe('a<\\/script>b<\\/script>c');
+  });
+
+  it('closes script tags case-insensitively, normalising the replacement', () => {
+    expect(escapeScriptBody('x</ScRiPt>')).toBe('x<\\/script>');
+    expect(escapeScriptBody('x</SCRIPT>')).toBe('x<\\/script>');
+  });
+
+  it('escapes HTML comments in JS, which can nest and break parsing', () => {
+    expect(escapeScriptBody('a<!--b')).toBe('a<\\!--b');
+  });
+
+  it('stops slide CSS from closing the wrapper style tag', () => {
+    expect(escapeStyleBody('}</style><script>x')).toBe('}<\\/style><script>x');
+  });
+
+  it('escapes every markup-significant character in interpolated text', () => {
+    expect(escapeHtml('<a href="x" \'y\'> &')).toBe(
+      '&lt;a href=&quot;x&quot; &#39;y&#39;&gt; &amp;',
+    );
+  });
+});
+
+describe('buildSlideDocument', () => {
+  const parts = { title: 'Deck', html: '<h1>Hi</h1>', css: 'h1{color:red}', js: 'console.log(1)' };
+
+  it('produces a viewport-locked document a WebView can render full-bleed', () => {
+    const doc = buildSlideDocument(parts);
+    expect(doc.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(doc).toContain('width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+    expect(doc).toContain('<h1>Hi</h1>');
+    expect(doc).toContain('h1{color:red}');
+    expect(doc).toContain('<script>console.log(1)</script>');
+  });
+
+  it('defaults to a white full-bleed body', () => {
+    expect(buildSlideDocument(parts)).toContain('background:#ffffff');
+  });
+
+  it('applies the slide background', () => {
+    expect(buildSlideDocument({ ...parts, background: '#101010' })).toContain('background:#101010');
+  });
+
+  it('omits the script tag entirely when the slide has no JS', () => {
+    expect(buildSlideDocument({ ...parts, js: '' })).not.toContain('<script>');
+  });
+
+  it('escapes hostile source and an interpolated title', () => {
+    const doc = buildSlideDocument({
+      title: '<script>evil()</script>',
+      html: '<p>x</p>',
+      css: '}</style><script>evil()</script>',
+      js: '</script><script>evil()</script>',
+    });
+    expect(doc).toContain('<title>&lt;script&gt;evil()&lt;/script&gt;</title>');
+    expect(doc).not.toContain('}</style>');
+    expect(doc).not.toContain('</script><script>evil()');
+  });
+
+  it('handles empty parts without throwing', () => {
+    expect(() => buildSlideDocument({ html: '', css: '', js: '' })).not.toThrow();
+  });
+});
+
+describe('size guard', () => {
+  it('accepts a normal slide', () => {
+    const report = sourceSizeReport({ html: '<p>hi</p>', css: '', js: '' });
+    expect(report).toMatchObject({ ok: true, bytes: 9, limit: MAX_SLIDE_SOURCE_BYTES });
+  });
+
+  it('rejects a slide over the per-slide budget', () => {
+    const report = sourceSizeReport({ html: 'x'.repeat(MAX_SLIDE_SOURCE_BYTES + 1), css: '', js: '' });
+    expect(report.ok).toBe(false);
+  });
+
+  it('measures UTF-8 bytes, not code units', () => {
+    // 'ع' is 2 bytes but 1 code unit — a limit measured in code units would
+    // under-report by 2x for Arabic decks.
+    expect(sourceSizeReport({ html: 'ععع', css: '', js: '' }).bytes).toBe(6);
+    expect(sourceSizeReport({ html: '🎓', css: '', js: '' }).bytes).toBe(4);
+  });
+});
+
+describe('plain text for list rows', () => {
+  it('drops script, style and tags', () => {
+    expect(stripMarkup('<style>a{}</style><script>x()</script><h1>Title</h1>')).toBe('Title');
+  });
+
+  it('decodes the common entities React Native cannot render', () => {
+    expect(stripMarkup('<p>a&nbsp;&amp;&nbsp;b &lt;c&gt;</p>')).toBe('a & b <c>');
+  });
+
+  it('collapses whitespace and trims', () => {
+    expect(stripMarkup('  <p> spaced </p>\n\n words </p>')).toBe('spaced words');
+  });
+
+  it('excerpts long text with an ellipsis', () => {
+    const out = excerpt('<p>'.concat('a'.repeat(300), '</p>'), 20);
+    expect(out.endsWith('...')).toBe(true);
+    expect(out.length).toBe(22);
+    expect(out.startsWith('a'.repeat(19))).toBe(true);
+    expect(excerpt('<p>short</p>')).toBe('short');
+  });
+});

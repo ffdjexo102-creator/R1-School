@@ -60,7 +60,10 @@ describe('welcome privacy — authoritative API read path', () => {
   });
 
   it('complete route verifies auth and uses service role scoped to verified user.id for updates', () => {
-    expect(completeSrc).toContain('auth.getUser()');
+    // Auth is verified via the shared transient-tolerant lookup (getVerifiedUser
+    // internally calls auth.getUser() with one bounded retry — see rbac.test.ts),
+    // never via a client-supplied id.
+    expect(completeSrc).toContain('getVerifiedUser');
     expect(completeSrc).toContain('createServiceSupabaseClient');
     expect(completeSrc).toContain("eq('id', user.id)");
     expect(completeSrc).not.toMatch(/body\.user_?id/i);

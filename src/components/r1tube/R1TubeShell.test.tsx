@@ -143,6 +143,23 @@ describe('R1TubeShell header', () => {
     expect(input.className).toContain('min-w-0');
   });
 
+  it('sticky bar meets the scroll-container clamp instead of painting over content', () => {
+    // Regression: the shell's negative margins pull the bar above the scroll
+    // container's content-box top, where a sticky `top-0` bar gets clamped
+    // down over the guide (verified in a real browser). The negative sticky
+    // offset must mirror AppGroupLayout's p-4/sm:p-6/md:p-8 at every step —
+    // the phone step needs top-[-16px], not the sm: step's -24px, or the
+    // shell paints 8px past each viewport edge on phones (QA).
+    const { container } = shell();
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+    const tokens = header!.className.split(/\s+/);
+    expect(tokens).toContain('top-[-16px]');
+    expect(tokens).toContain('sm:top-[-24px]');
+    expect(tokens).toContain('md:top-[-32px]');
+    expect(tokens).not.toContain('top-0');
+  });
+
   it('desktop menu button describes the guide rail and toggles it', () => {
     shell();
     const menu = screen.getByRole('button', { name: 'Menu' });

@@ -27,7 +27,7 @@ export function AppearanceSection() {
         <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
           <fieldset>
             <legend className="sr-only">{t('settings.theme')}</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('settings.theme')}>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('settings.theme')}>
               {(
                 [
                   { value: 'light' as const, label: t('settings.themeLight'), Icon: Sun },
@@ -44,7 +44,7 @@ export function AppearanceSection() {
                     onClick={() => setTheme(value)}
                     data-testid={`settings-theme-${value}`}
                     className={cn(
-                      'flex items-center gap-3 rounded-[6px] border p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'flex items-center gap-2 md:gap-3 rounded-[6px] border p-3 md:p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       selected
                         ? 'border-slate-900 bg-slate-900/[0.03] dark:border-slate-100 dark:bg-slate-100/[0.06]'
                         : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/40',
@@ -61,8 +61,8 @@ export function AppearanceSection() {
                     >
                       <Icon className="h-4 w-4" strokeWidth={1.75} />
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                         {label}
                       </span>
                     </span>

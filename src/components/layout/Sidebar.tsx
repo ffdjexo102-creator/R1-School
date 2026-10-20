@@ -8,7 +8,7 @@ import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
-import { activeNavHref, visibleSections, type NavItem } from '@/lib/navigation';
+import { activeNavHref, desktopSidebarItems, desktopSidebarPinnedItem, type NavItem } from '@/lib/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 
 // The navigation itself lives in @/lib/navigation so the sidebar, the mobile
@@ -71,20 +71,20 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const { user } = useAuth();
   const { t, isRtl } = useI18n();
 
-  // One registry, filtered by role. The sidebar no longer owns its list, so
-  // it cannot disagree with the mobile bar.
-  const sections = visibleSections(user?.roles);
+  // One registry, filtered by role. The desktop sidebar shows the primary
+  // list plus Settings pinned to the bottom; the mobile surfaces read the
+  // full registry, so the two viewports cannot disagree about what exists.
+  const items = desktopSidebarItems(user?.roles);
+  const pinnedItem = desktopSidebarPinnedItem(user?.roles);
   // One active row for the whole sidebar, not one per matching prefix.
   const activeHref = activeNavHref(pathname);
 
-  const variantFor = (sectionId: string): 'main' | 'account' | 'staff' =>
-    sectionId === 'account' ? 'account' : sectionId === 'faculty' ? 'staff' : 'main';
-
-  /** Shared link renderer — expanded mode is untouched; collapsed mode turns
-   *  every row into a centered 44×44 icon tile with a rail tooltip. */
-  const renderNavLink = (item: NavItem, variant: 'main' | 'account' | 'staff') => {
+  /** Shared link renderer — used by both the primary list and the pinned
+   *  bottom row. Expanded mode is a labelled row; collapsed mode turns every
+   *  row into a centered 44×44 icon tile with a rail tooltip. */
+  const renderNavLink = (item: NavItem) => {
     const isActive = item.href === activeHref;
-    const label = t(item.labelKey);
+    const label = t(item.desktopLabelKey ?? item.labelKey);
     const Icon = item.icon;
 
     const link = (
@@ -94,53 +94,33 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         aria-label={t('nav.goTo', { name: label })}
         className={cn(
           "flex items-center justify-between px-3 py-1.5 rounded-md text-sm font-medium transition-colors group",
-          collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0",
-          variant === 'main' &&
-            (isActive
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
-          variant === 'account' &&
-            (isActive
-              ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-medium"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
-          variant === 'staff' &&
-            (isActive
-              ? "bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 font-medium"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"),
+          collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0 mx-auto",
+          isActive
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100",
           // Collapsed (rail) refinements
           collapsed &&
-            (variant === 'staff'
-              ? isActive
-                ? "bg-amber-100 dark:bg-amber-900/30"
-                : "hover:bg-slate-100 dark:hover:bg-slate-800"
-              : isActive
+            (isActive
               ? "bg-primary text-primary-foreground"
               : "hover:bg-slate-100 dark:hover:bg-slate-800")
         )}
       >
         <div className={cn("flex items-center min-w-0 gap-3", collapsed && "gap-0")}>
-          <span className={cn("flex items-center justify-center shrink-0", collapsed ? "h-[22px] w-[22px]" : "h-4 w-4")}>
+          {/* The icon's own container: a fixed square that flex-centers the
+              glyph, so every icon sits dead-center in its slot in both
+              modes and every label starts at the same x offset. The slot is
+              22px in BOTH modes — the crafted rail icon size — so expanded
+              rows show the same icon size as the collapsed rail. */}
+          <span className="flex h-[22px] w-[22px] items-center justify-center shrink-0">
             <Icon
+              aria-hidden="true"
               className={cn(
                 "h-full w-full",
-                variant === 'main' &&
-                (isActive
+                isActive
                   ? "text-primary-foreground"
-                  : collapsed
-                  ? "text-slate-500 dark:text-slate-400"
-                  : "text-slate-500 dark:text-slate-400"),
-              variant === 'account' &&
-                (isActive
-                  ? "text-white dark:text-slate-900"
-                  : collapsed
-                  ? "text-slate-500 dark:text-slate-400"
-                  : "text-slate-400 dark:text-slate-500"),
-              variant === 'staff' &&
-                (isActive
-                  ? "text-amber-600 dark:text-amber-300"
-                  : "text-amber-600/70 dark:text-amber-400/70")
-            )}
-          />
+                  : "text-slate-500 dark:text-slate-400"
+              )}
+            />
           </span>
           <span className={cn("whitespace-nowrap transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
             {label}
@@ -182,37 +162,43 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         </Link>
       </div>
 
-      {/* Navigation */}
+      {/* Navigation — the group of primary entries is vertically centered in
+          the column: margin:auto absorbs the free space above and below, and
+          collapses to zero when the list overflows, so short screens scroll
+          from the top without the top items being clipped (justify-center
+          would clip them). The visible scrollbar stays suppressed via
+          r1-scroll-none; scrolling itself is preserved. */}
       <div className={cn(
-        "flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-3 py-4 space-y-6",
-        // In the 68px rail the list still scrolls (a role with many items must
-        // stay reachable) but a visible 6px bar eats a tenth of the rail and
-        // collides with the 44px tiles, so the bar is suppressed there.
-        collapsed && "px-2 py-4 space-y-4 r1-scroll-none"
+        "flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-3 py-4 r1-scroll-none flex flex-col",
+        collapsed && "px-2"
       )}>
-        {/* Sections come from the shared registry, so the sidebar, the
-            mobile bar and the mobile More sheet can never disagree. */}
-        {sections.map((section, index) => (
-          <div key={section.id}>
-            {collapsed && index > 0 && (
-              <div className="mx-2 mb-3 h-px bg-slate-200 dark:bg-slate-800" />
-            )}
-            {!collapsed && (
-              <p
-                className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5"
-              >
-                {t(section.labelKey)}
-              </p>
-            )}
-            <nav
-              aria-label={t(section.labelKey)}
-              className={cn("space-y-1", collapsed && "flex flex-col items-center gap-1")}
-            >
-              {section.items.map((item) => renderNavLink(item, variantFor(section.id)))}
-            </nav>
-          </div>
-        ))}
+        {/* The desktop sidebar's primary entries come from the shared
+            registry — the same one the mobile bar and the header Quick
+            Switcher render — so the three surfaces can never disagree about
+            what exists. Settings renders below, pinned to the bottom.
+            Collapsed, the nav becomes a centered flex column so the 44px
+            tiles sit dead-center in the 68px rail (the portal-tooltip wrapper
+            is an inline-flex box that text-align cannot center reliably). */}
+        <nav aria-label={t('app.name')} className={cn("space-y-1 my-auto", collapsed && "flex flex-col items-center")}>
+          {items.map((item) => renderNavLink(item))}
+        </nav>
       </div>
+
+      {/* Settings — pinned to the bottom of the column and visually separated
+          from the primary nav by a hairline. It is the same registry item with
+          the same role filter and active-state logic as the rows above; only
+          its slot changes. Shrink-0 keeps it anchored even when the nav list
+          above scrolls. */}
+      {pinnedItem && (
+        <div
+          className={cn(
+            "shrink-0 border-t border-slate-200 dark:border-slate-800 py-2",
+            collapsed ? "px-2 flex justify-center" : "px-3"
+          )}
+        >
+          {renderNavLink(pinnedItem)}
+        </div>
+      )}
 
       {/* User footer */}
       {user && (

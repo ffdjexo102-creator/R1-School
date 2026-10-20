@@ -22,11 +22,13 @@ import { runPipeline } from '@/lib/presentations/agent/pipeline';
 import type { PipelineSuccess } from '@/lib/presentations/agent/pipeline';
 import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agent/ops-schema';
 import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
+import { formatCodeWithinLimits } from '@/lib/presentations/code-format';
+import { SLIDE_SOURCE_LIMITS } from '@/lib/presentations/custom-code';
 import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
 import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
 import { DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
-import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
@@ -265,7 +267,9 @@ export async function POST(req: NextRequest) {
           { parse: parseAgentDiscussion, retryHint: 'DISCUSSION MODE: reply with {"reply","proposal","needsInput"} only.', model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
         );
         // Re-parse at the boundary: the discussion envelope is what reaches the
-        // client, so it is validated here even if a transport skipped it.
+        // client, so it is validated here even if a transport skipped it. Inside
+        // the same try as the turn — a parse failure here is an agent-response
+        // failure (502), not an unhandled server error.
         return NextResponse.json({ status: 'discuss' as const, ...parseAgentDiscussion(response) });
       } catch (e) {
         if (e instanceof AgentError) {
@@ -589,13 +593,16 @@ async function generateDesign(args: {
   }
 
   let problems: string[] = [];
-  // The existing canonical source is shown back to the model on the first
-  // attempt, so a redesign edits what is on the slide rather than starting over.
+  // A style/motion/typography request edits the existing scene in place (the
+  // agent is shown the real code at readable size); anything else is a full
+  // replacement and shows the compact summary of what is there now.
+  const restyle = isRestyleIntent(intent, Boolean(previous));
+  const prevCaps = restyle ? { html: 2500, css: 4000, js: 2000 } : { html: 600, css: 400, js: 300 };
   let previousDesign = previous
     ? [
-        previous.html ? `current html:\n${previous.html.slice(0, 600)}` : '',
-        previous.css ? `current css:\n${previous.css.slice(0, 400)}` : '',
-        previous.js ? `current js:\n${previous.js.slice(0, 300)}` : '',
+        previous.html ? `current html:\n${previous.html.slice(0, prevCaps.html)}` : '',
+        previous.css ? `current css:\n${previous.css.slice(0, prevCaps.css)}` : '',
+        previous.js ? `current js:\n${previous.js.slice(0, prevCaps.js)}` : '',
       ]
         .filter(Boolean)
         .join('\n\n')
@@ -620,6 +627,7 @@ async function generateDesign(args: {
           intent,
           brief,
           previous: attempt > 0 ? '' : previousDesign,
+          restyle,
           problems,
           renderProblems,
           requirements,
@@ -631,7 +639,7 @@ async function generateDesign(args: {
         16000,
         {
           parse: parseDesignArtifact,
-          retryHint: `DESIGN MODE: reply with {"plan":{...},"design":{"html","css","js"},"summary":[...]}. The design must fill the ${1280}x${720} slide and use no external resources.`,
+          retryHint: `DESIGN MODE: reply with {"plan":{...},"design":{"html","css","js"},"summary":[...]}. The design must fill the ${1280}x${720} slide and use no external resources. NEVER emit @import (no Google Fonts) — use system fonts only.`,
           ...(model ? { model } : {}),
           timeoutMs: budget.timeoutMsFor(120000),
           signal: budget.signal,
@@ -648,6 +656,23 @@ async function generateDesign(args: {
       if (budget.signal.aborted) break;
       problems = [`The previous reply was unusable: ${lastError}`];
       continue;
+    }
+
+    // Auto-repair: models emit `@import url(googlefonts…)` despite the prompt.
+    // The sanitizer drops it anyway, so strip it before inspection — one font
+    // line must not fail the whole slide when the rest is good.
+    if (artifact.design?.css) {
+      const stripped = stripBannedCssImports(artifact.design.css);
+      if (stripped !== artifact.design.css) artifact.design.css = stripped;
+    }
+
+    // Format-before-inspect: the scene that gets inspected, reviewed and later
+    // committed must be byte-identical. The same deterministic formatter that
+    // runs on every agent code payload (translate.ts) lifts the model's
+    // artifact here, so a compact JSON reply lands as readable, replay-stable
+    // source instead of a one-line blob. Bounded the same way the op path is.
+    if (artifact.design) {
+      artifact.design = formatCodeWithinLimits(artifact.design, SLIDE_SOURCE_LIMITS);
     }
 
     const check = inspectDesign(artifact.design);

@@ -68,7 +68,7 @@ function LoginPageContent() {
   // absolute URLs, which would be an open redirect).
   const nextPath = (() => {
     const n = searchParams.get('next');
-    return n && n.startsWith('/') && !n.startsWith('//') ? n : '/dashboard';
+    return n && n.startsWith('/') && !n.startsWith('//') ? n : '/community';
   })();
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -198,7 +198,7 @@ function LoginPageContent() {
 
       {/* Method tab switcher */}
       {showPhone && (
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-bone-4 bg-ink-050 p-1">
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-bone-4 bg-ink-50 p-1">
           <button
             onClick={() => { setTab('email'); setError(''); setOtpSent(false); }}
             className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${tab === 'email' ? 'bg-bone text-ink-0' : 'text-bone-3 hover:text-bone'}`}
@@ -267,7 +267,7 @@ function LoginPageContent() {
         <form className="space-y-4" onSubmit={handleVerifyOtp}>
           <div className="space-y-2">
             <label className="text-xs font-semibold text-bone-2">Verification Code</label>
-            <Input type="text" required placeholder="123456" maxLength={6} value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="h-12 rounded-lg border border-bone-4 bg-ink-050 text-center font-mono text-lg tracking-[0.5em] text-bone focus:outline-none focus:ring-2 focus:ring-ember/50" />
+            <Input type="text" required placeholder="123456" maxLength={6} value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="h-12 rounded-lg border border-bone-4 bg-ink-50 text-center font-mono text-lg tracking-[0.5em] text-bone focus:outline-none focus:ring-2 focus:ring-ember/50" />
             <p className="text-[10px] text-bone-4">
               Enter the 6-digit code sent to <span className="font-semibold text-bone-2">{phone}</span>.
             </p>

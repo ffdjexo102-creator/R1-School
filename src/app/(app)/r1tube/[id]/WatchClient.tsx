@@ -85,7 +85,7 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950 ${
+      className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950 ${
         active
           ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
           : 'border-slate-300 text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500'
@@ -181,10 +181,11 @@ function CommentsSection({ video }: { video: PublicVideo }) {
               placeholder={t('r1tube.comments.placeholder')}
               rows={2}
               maxLength={1000}
-              className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              enterKeyHint="enter"
+              className="max-h-[30dvh] w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             <div className="mt-2 flex justify-end">
-              <Button onClick={() => void post()} disabled={posting || !draft.trim()} className="gap-1.5" size="sm">
+              <Button onClick={() => void post()} disabled={posting || !draft.trim()} className="min-h-[44px] gap-1.5" size="sm">
                 {posting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
@@ -221,7 +222,7 @@ function CommentsSection({ video }: { video: PublicVideo }) {
                     {formatRelativeTime(c.createdAt, Date.now(), locale)}
                   </span>
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                   {c.body}
                 </p>
               </div>
@@ -494,16 +495,16 @@ export default function R1TubeVideoPage() {
           )}
 
           {locked && (
-            <div className="flex aspect-video flex-col items-start justify-center gap-4 bg-slate-50 p-8 dark:bg-slate-900">
+            <div className="flex aspect-video flex-col items-start justify-center gap-3 overflow-y-auto bg-slate-50 p-4 sm:gap-4 sm:p-8 dark:bg-slate-900">
               <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-                <Lock className="h-4 w-4" aria-hidden="true" />
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="text-[15px] font-semibold">{t('r1tube.detail.locked.title')}</span>
               </div>
               <p className="max-w-md text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
                 {t('r1tube.detail.locked.body')}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void buy()} disabled={purchasing} className="gap-1.5">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                <Button onClick={() => void buy()} disabled={purchasing} className="w-full gap-1.5 sm:w-auto">
                   {purchasing ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
@@ -511,8 +512,10 @@ export default function R1TubeVideoPage() {
                   )}
                   {t('r1tube.detail.buyFor', { price: formatMad(video.priceCents) })}
                 </Button>
-                <Link href="/plans">
-                  <Button variant="secondary">{t('r1tube.detail.upgrade')}</Button>
+                <Link href="/plans" className="w-full sm:w-auto">
+                  <Button variant="secondary" className="w-full sm:w-auto">
+                    {t('r1tube.detail.upgrade')}
+                  </Button>
                 </Link>
               </div>
               {purchaseNote && (
@@ -530,11 +533,13 @@ export default function R1TubeVideoPage() {
           )}
         </div>
 
-        <h1 className="text-xl font-bold leading-snug tracking-tight text-slate-900 dark:text-white">
+        <h1 className="break-words text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-xl dark:text-white">
           {video.title}
         </h1>
 
-        {/* Channel + actions */}
+        {/* Channel + actions. On a phone the four reaction controls wrap onto
+            their own full-width row (right-aligned on desktop) instead of the
+            `ms-auto` gutter squeezing them beside the channel name. */}
         <div className="flex flex-wrap items-center gap-3">
           <Link href={`/r1tube/channel/${video.teacherId}`} className="flex min-w-0 items-center gap-3">
             <TeacherAvatar teacherId={video.teacherId} name={video.teacherName} size={40} />
@@ -545,7 +550,7 @@ export default function R1TubeVideoPage() {
 
           <SubscribeButton teacherId={video.teacherId} />
 
-          <div className="ms-auto flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:ms-auto sm:w-auto sm:justify-end">
             <ActionButton
               active={liked}
               onClick={() => void react('like')}
@@ -570,7 +575,7 @@ export default function R1TubeVideoPage() {
             <button
               type="button"
               onClick={() => void share()}
-              className="flex items-center gap-1.5 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
             >
               {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
               {copied ? t('r1tube.watch.copied') : t('r1tube.watch.share')}
@@ -595,7 +600,7 @@ export default function R1TubeVideoPage() {
             {video.subject ? ` · ${video.subject}` : ''}
           </p>
           {video.description && (
-            <p className="mt-2 whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-300">
               {video.description}
             </p>
           )}

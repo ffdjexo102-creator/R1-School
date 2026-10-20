@@ -128,9 +128,11 @@ const SlideRow = memo(function SlideRow({
           )}
         </span>
         <SlideThumb slide={slide} />
-        {/* Row actions appear on hover so the strip stays quiet at rest. */}
+        {/* Row actions appear on hover so the strip stays quiet at rest. There
+            is no hover on a phone, so below `md` they are always visible —
+            reorder, duplicate, hide and delete must stay reachable there. */}
         <span
-          className="mt-0.5 flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="mt-0.5 flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
           onClick={(ev) => ev.stopPropagation()}
         >
           <ToolButton label={t('studio.filmstrip.moveUp')} size="xs" iconOnly disabled={index === 0} onClick={() => onReorder(Math.max(0, index - 1))} icon={<ArrowGlyph dir="up" />} />
@@ -146,7 +148,7 @@ const SlideRow = memo(function SlideRow({
   );
 });
 
-export function SlideNavigator() {
+export function SlideNavigator({ onNavigate }: { onNavigate?: () => void }) {
   const { doc, selection, select, dispatch, flashSlideId } = usePresentationStore();
   const { t } = useI18n();
   const { open, dialogProps, confirm, close } = useConfirm();
@@ -177,7 +179,12 @@ export function SlideNavigator() {
             total={doc.slides.length}
             active={s.id === selection.slideId}
             flashing={s.id === flashSlideId}
-            onSelect={() => select({ slideId: s.id, elementIds: [] })}
+            onSelect={() => {
+              select({ slideId: s.id, elementIds: [] });
+              // On a phone the filmstrip is a slide-over: choosing a slide is
+              // the signal that the drawer has done its job.
+              onNavigate?.();
+            }}
             onReorder={(toIndex) => dispatch({ type: 'reorder_slide', label: 'Move slide', payload: { slideId: s.id, toIndex } })}
             onDuplicate={() => dispatch({ type: 'duplicate_slide', label: 'Duplicate slide', payload: { slideId: s.id } })}
             onToggleHidden={() => dispatch({ type: 'toggle_slide_hidden', label: s.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: s.id, hidden: !s.hidden } })}

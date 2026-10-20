@@ -593,21 +593,205 @@
     overflow-x: hidden;
   }
 
-  /* While the user types (keyboard open) hide the fixed bottom navigation
-     so it never covers the focused input or chat composer. */
-  body:has(input:focus, textarea:focus, select:focus) .mobile-bottom-nav {
-    display: none !important;
-  }
-
-  /* Full-bleed workspace pages (Chat, AI Tutor) sit behind the fixed bottom
-     nav; this clearance lifts their composer above it. Shrinks to the home
-     indicator only while the keyboard is open (nav hidden). */
+  /* Full-bleed workspace pages (Chat, AI Tutor) share the viewport with the
+     five-item bottom bar (56px + safe area); this clearance lifts their
+     composer above it. While a page asks the bar to hide (open Chat
+     conversation) or the route is a full-screen surface, the bar's own effect
+     sets `body.r1-mobile-nav-hidden` and the reservation drops to the home
+     indicator only. Shrinks to the home indicator while the keyboard is open
+     too — the bar would otherwise float above the keyboard, which reads as
+     broken. */
   .workspace-mobile-bottom {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 4rem);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 4.25rem);
     transition: padding-bottom 0.2s ease;
+  }
+  body.r1-mobile-nav-hidden .workspace-mobile-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
   }
   body:has(input:focus, textarea:focus, select:focus) .workspace-mobile-bottom {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ── Touch-target enforcement ────────────────────────────────────────────
+     Buttons and interactive elements that use size="sm" (h-8 = 32px) are
+     below the 44px WCAG recommendation. On mobile only, we bump the minimum
+     height of small buttons and icon-only buttons to 44px. Desktop is
+     unaffected because the media query is scoped to sub-768px. */
+  button,
+  [role='button'],
+  [role='tab'],
+  a[href]:not(.mobile-bottom-nav a) {
+    min-height: 2.75rem; /* 44px */
+  }
+
+  /* Inputs and selects: ensure 44px minimum touch height on mobile. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    min-height: 2.75rem;
+  }
+
+  /* Checkbox and radio inputs: 44px hit area via padding trick. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    height: 1.25rem;
+    width: 1.25rem;
+  }
+
+  /* ── Safe-area aware horizontal scroll regions ──────────────────────────
+     Horizontal scroll strips (tab lists, chip rows) need safe-area padding
+     so content doesn't hide under the home indicator. */
+  .r1-scroll-x-safe {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ── Dialog / modal mobile treatment ─────────────────────────────────────
+     Full-screen dialogs on mobile are more usable than centered overlays
+     with tiny text. */
+  [role='dialog'] {
+    max-height: 90dvh;
+  }
+
+  /* ── Dense table → card transformation helper ───────────────────────────
+     Tables that overflow on mobile get a scrollable wrapper with a hint.
+     The wrapper provides the scroll; the table keeps its min-width. */
+  .r1-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .r1-table-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ── Tab strip horizontal scroll with fade hint ─────────────────────────
+     Long tab lists (Admin has 12 tabs) scroll horizontally on mobile with
+     a fade edge to indicate more content. */
+  .r1-tab-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, black 85%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, black 85%, transparent 100%);
+  }
+  .r1-tab-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ── Form action row mobile layout ──────────────────────────────────────
+     Save/Cancel button rows stack full-width on mobile for easier tapping. */
+  .r1-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .r1-form-actions > * {
+    width: 100%;
+  }
+
+  /* ── List item action buttons ───────────────────────────────────────────
+     Action buttons in list items (Evaluate, Approve, Reject) get full-width
+     touch targets on mobile. */
+  .r1-list-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .r1-list-actions > * {
+    width: 100%;
+  }
+}
+
+/* ─── Mobile bottom navigation (Agent 1 shared shell) ───────────────────── */
+/* The ONE primary mobile nav: five icon-only destinations fixed to the bottom
+   edge with safe-area padding. The tree is `md:hidden` and this hard rule
+   covers any missed node. */
+@media (min-width: 768px) {
+  .mobile-bottom-nav,
+  .r1-search-sheet,
+  .r1-search-scrim {
+    display: none !important;
+  }
+}
+
+.mobile-bottom-nav {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Search sheet entrance: a short drop-and-settle. Transform + opacity only,
+   so the animation never re-rasterizes page content behind the sheet. */
+@keyframes r1-search-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.r1-search-sheet {
+  animation: r1-search-sheet-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  max-height: calc(100dvh - 3.5rem - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Chat conversation swap: the thread slides in from the inline-end edge and
+   the exiting list slides back out the same way. `--r1-thread-x` flips sign
+   under [dir='rtl'] so the travel follows reading direction. Desktop renders
+   list and thread side by side, so the animation is mobile-only — and off
+   under reduced motion. */
+@keyframes r1-chat-thread-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--r1-thread-x, 100%));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes r1-chat-thread-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(var(--r1-thread-x, 100%));
+  }
+}
+
+.r1-chat-thread-in {
+  animation: r1-chat-thread-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.r1-chat-thread-out {
+  animation: r1-chat-thread-out 0.16s ease-in both;
+}
+
+[dir='rtl'] .r1-chat-thread-in,
+[dir='rtl'] .r1-chat-thread-out {
+  --r1-thread-x: -100%;
+}
+
+@media (min-width: 768px) {
+  .r1-chat-thread-in,
+  .r1-chat-thread-out {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r1-search-sheet {
+    animation: none;
+  }
+  .r1-chat-thread-in,
+  .r1-chat-thread-out {
+    animation: none;
   }
 }
 /* ─── Persistent logo stage (landing) ─────────────────────────────────── */

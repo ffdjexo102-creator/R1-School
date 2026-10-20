@@ -77,6 +77,7 @@ import { Select } from '@/components/ui/select';
 import { LabDialog, LabEmpty, LabNotice } from '../shared/feedback';
 import { MATERIALS, createProject } from '@/lib/labs/destruction/model.js';
 import '../shared/workspace.css';
+import '../shared/mobile-workspace.css';
 import './destruction-lab.css';
 
 function NumberField({
@@ -1106,29 +1107,42 @@ export default function DestructionView() {
         </div>
       </div>
 
-      {/* Mobile tabs switch the single mounted workspace below lg — the
-          WebGL stage never unmounts. */}
-      <div className="rlab-mobile">
+      {/* Mobile tabs switch which panel sits under the (always-mounted)
+          WebGL stage. The stage is a child of `.rlab-ws-main` alongside the
+          panels, never a child of a tab, so swapping panels cannot unmount
+          the engine or drop its recording — the same single stage element
+          serves the desktop grid and the phone column. `rlab-mws` is the
+          marker the shared phone layer keys off
+          (labs/shared/mobile-workspace.css). The Take tab carries what the
+          desktop dock holds. */}
+      <div className="rlab-mobile rlab-mws">
         <Tabs value={mobileTab} onValueChange={setMobileTab}>
           <TabsList aria-label="Lab panels">
             <TabsTrigger value="scene">Scene</TabsTrigger>
             <TabsTrigger value="build">Build</TabsTrigger>
             <TabsTrigger value="inspector">Inspector</TabsTrigger>
+            <TabsTrigger value="take">Take</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
 
       <div className="rlab-ws-main" data-active={mobileTab}>
         <aside className="rlab-ws-side rlab-ws-left" aria-label="Build">
-          <p className="rlab-ws-label">Build</p>
+          <p className="rlab-ws-label rlab-chrome-hide">Build</p>
           {build}
         </aside>
         <div className="rlab-ws-stage" aria-label="3D stage">
           <div className="rlab-ws-canvas">{stageViewport}</div>
         </div>
         <aside className="rlab-ws-side rlab-ws-right" aria-label="Inspector">
-          <p className="rlab-ws-label">Inspector</p>
+          <p className="rlab-ws-label rlab-chrome-hide">Inspector</p>
           {inspectorPanel}
+        </aside>
+        {/* Mobile-only panel: the take timeline the desktop dock holds.
+            State is shared with the dock's timeline (same hooks, same
+            recorder) — only one of the two is ever rendered. */}
+        <aside className="rlab-ws-side rlab-mobile-take" aria-label="Take timeline">
+          {timeline}
         </aside>
       </div>
 

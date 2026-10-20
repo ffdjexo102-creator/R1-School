@@ -148,7 +148,7 @@ export function SimulationLibraryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
+    <div className="mx-auto max-w-6xl space-y-6 pb-10 md:space-y-10">
       <R1Masthead
         kicker={t('lab.kicker')}
         title={t('lab.title')}
@@ -405,11 +405,11 @@ export function SimulationLibraryPage() {
                     onClick={() => handleToggleFav(sim.id)}
                     aria-label={favorites.has(sim.id) ? 'Remove saved' : 'Save'}
                     className={cn(
-                      'absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-[6px] border bg-white text-slate-400 hover:text-slate-900 dark:bg-slate-900 dark:border-slate-700',
+                      'absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-[6px] border bg-white text-slate-400 hover:text-slate-900 md:h-7 md:w-7 dark:bg-slate-900 dark:border-slate-700',
                       favorites.has(sim.id) && 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-900'
                     )}
                   >
-                    <Heart className={cn('h-3.5 w-3.5', favorites.has(sim.id) && 'fill-current')} />
+                    <Heart className={cn('h-4 w-4 md:h-3.5 md:w-3.5', favorites.has(sim.id) && 'fill-current')} />
                   </button>
                 </div>
               );
@@ -422,7 +422,7 @@ export function SimulationLibraryPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="h-8 w-8 p-0"
+                className="h-10 w-10 p-0 md:h-8 md:w-8"
                 aria-label={t('lab.previousPage')}
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -435,7 +435,7 @@ export function SimulationLibraryPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="h-8 w-8 p-0"
+                className="h-10 w-10 p-0 md:h-8 md:w-8"
                 aria-label={t('lab.nextPage')}
               >
                 <ChevronRight className="h-4 w-4" />

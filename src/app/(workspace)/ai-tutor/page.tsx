@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useRef, useEffect, Suspense, useCallback } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowUp,
+  ArrowLeft,
   Bot,
   BookOpenCheck,
   RotateCcw,
@@ -24,6 +26,7 @@ import {
   MoreHorizontal,
   ChevronDown,
   Menu,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -48,8 +51,10 @@ import {
 import { GeminiSettingsModal } from '@/components/ai/GeminiSettingsModal';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/lib/i18n/provider';
 import { detectContentDir } from '@/lib/i18n/direction';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
+import { useSmartBack } from '@/lib/hooks/useSmartBack';
 import { TutorConversationPanel } from '@/components/ai/TutorConversationPanel';
 import { WorkMode } from '@/features/work/WorkMode';
 import { canAccessWorkBeta } from '@/lib/beta/beta-access';
@@ -93,6 +98,7 @@ export default function AITutorPage() {
 
 function AITutorPageInner() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const lessonContext = searchParams.get('lesson') || '';
@@ -116,8 +122,16 @@ function AITutorPageInner() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [hasApiKey, setHasApiKey] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Mobile: secondary tool controls (model / persona / power / API key) are
+  // tucked behind a dedicated toggle, so the focused composer is just the
+  // field and Send. Desktop renders them inline and never touches this.
+  const [toolsOpen, setToolsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Mobile Back for this full-screen surface: history pop when there is
+  // history (e.g. Community/Assistant → here), Dashboard otherwise.
+  const goBack = useSmartBack('/dashboard');
 
   // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
   const keyboardOverlap = useKeyboardOverlap();
@@ -693,7 +707,7 @@ function AITutorPageInner() {
   style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
 >
       {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
-      <TutorConversationPanel
+        <TutorConversationPanel
         conversations={conversationList}
         activeId={activeConversationId}
         loading={conversationsLoading}
@@ -705,11 +719,33 @@ function AITutorPageInner() {
         onDelete={handleDelete}
         open={historyOpen}
         onOpenChange={setHistoryOpen}
+        headerSlot={
+          // Cross-navigation to the Lessons Generator — the AI Assist Chat's
+          // desktop entry point back into the lesson pipeline. Desktop header
+          // only; the mobile drawer layout is untouched.
+          <Link
+            href="/lessons"
+            className="flex h-8 w-full items-center gap-2 rounded-[6px] border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-medium text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-300"
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('aiTutor.openLessons')}
+          </Link>
+        }
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar — history access (desktop uses the side panel) */}
+        {/* Mobile top bar — Back to the parent surface + history access
+            (desktop uses the side panel and browser chrome). */}
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200/80 px-3 md:hidden dark:border-slate-800">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            title="Back"
+            className="-ms-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
@@ -946,28 +982,57 @@ function AITutorPageInner() {
               </div>
             )}
 
-            {/* Mobile-only model & persona selectors — full control on touch
-                (desktop keeps them inline in the composer controls row). */}
-            <div className="flex gap-2 px-3 pt-3 md:hidden">
-              <ModelSelector
-                state={tutorModels.state}
-                loading={tutorModels.loading}
-                saving={tutorModels.saving}
-                select={tutorModels.select}
-                className="min-w-0 flex-1"
-              />
-              <Select
-                size="sm"
-                className="min-w-0 flex-1"
-                value={selectedPersona}
-                onChange={(e) => setSelectedPersona(e.target.value as PersonaType)}
-                aria-label="Persona"
-              >
-                {Object.entries(SYSTEM_PERSONAS).map(([key, val]) => (
-                  <option key={key} value={key}>{val.name}</option>
-                ))}
-              </Select>
-            </div>
+            {/* Mobile secondary tools — model, persona, power and the API key.
+                Hidden by default behind the dedicated toggle in the controls
+                row below, so the focused composer is just the field and Send.
+                Three controls to a row keeps every tap target ≥44px on a
+                320px screen. */}
+            {toolsOpen && (
+              <div id="r1-mobile-tools" className="space-y-2 px-3 pt-3 md:hidden">
+                <div className="flex gap-2">
+                  <ModelSelector
+                    state={tutorModels.state}
+                    loading={tutorModels.loading}
+                    saving={tutorModels.saving}
+                    select={tutorModels.select}
+                    className="min-w-0 flex-1"
+                  />
+                  <Select
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    value={selectedPersona}
+                    onChange={(e) => setSelectedPersona(e.target.value as PersonaType)}
+                    aria-label="Persona"
+                  >
+                    {Object.entries(SYSTEM_PERSONAS).map(([key, val]) => (
+                      <option key={key} value={key}>{val.name}</option>
+                    ))}
+                  </Select>
+                  <Select
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    value={selectedPower}
+                    onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
+                    aria-label="Power mode"
+                    title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
+                  >
+                    {POWER_PRESETS.map((p) => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </Select>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="h-9 w-full gap-1.5 text-xs"
+                  title={hasApiKey ? 'Change Gemini API Key' : 'Set Gemini API Key'}
+                >
+                  {hasApiKey ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                  API key
+                </Button>
+              </div>
+            )}
 
             {/* Message input — grows vertically with content */}
             <textarea
@@ -986,8 +1051,10 @@ function AITutorPageInner() {
               disabled={isLoading || historyLoading}
             />
 
-            {/* Composer controls — compact and integrated */}
-            <div className="flex items-center gap-1 px-2.5 pb-2.5 pt-2 md:flex-wrap md:gap-1.5">
+            {/* Composer controls — compact and integrated. Wraps on mobile too:
+                an admin's extra "Work" button would otherwise push Send out of
+                the card on a 320px screen. */}
+            <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5 pt-2 md:gap-1.5">
               {/* Model selector (hidden on mobile) */}
               <ModelSelector
                 state={tutorModels.state}
@@ -997,45 +1064,49 @@ function AITutorPageInner() {
                 className="hidden w-auto md:flex"
               />
 
-              {/* Persona selector (hidden on mobile) */}
-              <div className="hidden max-w-[150px] md:block">
+              {/* Power / mode selector (mobile shows it in the row above) */}
+              <div className="hidden md:block">
                 <Select
                   size="sm"
                   className="w-auto"
-                  value={selectedPersona}
-                  onChange={(e) => setSelectedPersona(e.target.value as PersonaType)}
-                  aria-label="Persona"
-                  title="Persona"
+                  value={selectedPower}
+                  onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
+                  aria-label="Power mode"
+                  title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
                 >
-                  {Object.entries(SYSTEM_PERSONAS).map(([key, val]) => (
-                    <option key={key} value={key}>{val.name}</option>
+                  {POWER_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>{p.label}</option>
                   ))}
                 </Select>
               </div>
 
-              {/* Power / mode selector */}
-              <Select
-                size="sm"
-                className="order-4 w-auto min-w-[92px] md:order-none md:min-w-0"
-                value={selectedPower}
-                onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
-                aria-label="Power mode"
-                title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
-              >
-                {POWER_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>{p.label}</option>
-                ))}
-              </Select>
-
               {/* Desktop spacer — pushes the right-hand controls to the far side */}
               <div className="hidden min-w-0 flex-1 md:block" />
 
-              {/* Work Mode — private Beta, admin-only */}
+              {/* Secondary-tools toggle (mobile only) — deliberately placed at
+                  the inline-start while Send stays pinned to the end, so the
+                  two can never be confused for one another. */}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-expanded={toolsOpen}
+                aria-controls="r1-mobile-tools"
+                aria-label="Conversation tools: model, persona, power and API key"
+                title="Model, persona & power"
+                className={cn('h-11 w-11 shrink-0 p-0 md:hidden', toolsOpen && 'text-primary')}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+
+              {/* Work Mode — private Beta, admin-only; the mobile top bar
+                  already carries this control, so the composer shows it on
+                  desktop only. */}
               {canUseWorkMode && (
                 <Button
                   size="sm"
                   onClick={() => setMode(true)}
-                  className="order-0 h-8 shrink-0 gap-1.5 text-xs md:order-none"
+                  className="hidden h-8 shrink-0 gap-1.5 text-xs md:inline-flex"
                   title="Work Mode · Beta — build web projects with the agent"
                 >
                   <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1046,12 +1117,13 @@ function AITutorPageInner() {
                 </Button>
               )}
 
-              {/* API Key control */}
+              {/* API Key control — desktop only; the mobile copy lives inside
+                  the tools panel behind the toggle. */}
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setIsSettingsOpen(true)}
-                className="order-1 h-8 shrink-0 gap-1.5 text-xs md:order-none"
+                className="hidden h-8 shrink-0 gap-1.5 text-xs md:inline-flex"
                 title={hasApiKey ? 'Change Gemini API Key' : 'Set Gemini API Key'}
               >
                 {hasApiKey ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Key className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -1074,7 +1146,7 @@ function AITutorPageInner() {
                 disabled={isLoading || attachments.length >= MAX_IMAGES_PER_MESSAGE}
                 title="Attach images (max 4, each under 20 MB)"
                 aria-label="Attach images"
-                className="order-2 h-8 w-8 shrink-0 p-0 md:order-none"
+                className="order-2 h-11 w-11 shrink-0 p-0 md:order-none md:h-8 md:w-8"
               >
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -1088,7 +1160,7 @@ function AITutorPageInner() {
                   aria-expanded={menuOpen}
                   aria-label="More options"
                   title="More options"
-                  className="h-8 w-8 p-0"
+                  className="h-11 w-11 p-0 md:h-8 md:w-8"
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -1125,7 +1197,7 @@ function AITutorPageInner() {
                 disabled={(!inputValue.trim() && attachments.length === 0) || isLoading || historyLoading}
                 aria-label="Send message"
                 title="Send message"
-                className="order-5 h-8 w-8 shrink-0 p-0 transition-transform active:scale-95 md:order-none md:h-9 md:w-9"
+                className="order-5 h-11 w-11 shrink-0 ms-auto p-0 transition-transform active:scale-95 md:order-none md:ms-0 md:h-9 md:w-9"
               >
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </Button>

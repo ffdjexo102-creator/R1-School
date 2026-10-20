@@ -46,7 +46,7 @@ interface AuthContextType {
     username?: string;
     role?: 'student' | 'teacher';
     stage?: string;
-  }) => Promise<{ success: boolean; error?: string }>;
+  }) => Promise<{ success: boolean; error?: string; pendingVerification?: boolean }>;
   signInWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   // OAuth
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
@@ -56,6 +56,7 @@ interface AuthContextType {
   // Session
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  resendConfirmationEmail: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<{ success: boolean; error?: string }>;
   refreshUser: () => Promise<void>;
@@ -197,11 +198,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshAccountList();
 
-    supabase.auth.getSession().then(async ({ data: { session: s } }) => {
-      if (s?.user) {
-        setSession(s);
-        setSupabaseUser(s.user);
-        const p = await applyDbRoles(buildProfile(s.user));
+    let initialResolved = false;
+    const resolveInitial = () => {
+      if (!initialResolved) {
+        initialResolved = true;
+        setIsLoading(false);
+      }
+    };
+
+    const applySession = async (sess: Session | null) => {
+      if (sess && sess.user) {
+        setSession(sess);
+        setSupabaseUser(sess.user);
+        const p = await applyDbRoles(buildProfile(sess.user));
         setCurrentUserSession(p);
         syncProfileToDb({
           id: p.id,
@@ -212,43 +221,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => {
           /* DB tables may not be created yet */
         });
-      } else if (typeof window !== 'undefined') {
-        const storedUser = localStorage.getItem(LOCAL_USER_KEY);
-        if (storedUser) {
-          try {
-            const parsed = JSON.parse(storedUser);
-            setUser(parsed);
-            registerAccount(parsed);
-          } catch {
-            localStorage.removeItem(LOCAL_USER_KEY);
-          }
+      } else {
+        setSession(null);
+        setSupabaseUser(null);
+        setUser(null);
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem(LOCAL_USER_KEY);
         }
       }
-      setIsLoading(false);
-    });
+    };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, s) => {
-        setSession(s);
-        if (s?.user) {
-          setSupabaseUser(s.user);
-          const p = await applyDbRoles(buildProfile(s.user));
-          setCurrentUserSession(p);
-          syncProfileToDb({
-            id: p.id,
-            displayName: p.displayName,
-            username: p.username,
-            bio: p.bio,
-            avatarUrl: p.avatarUrl,
-          }).catch(() => {
-            /* DB tables may not be created yet */
-          });
-        } else {
-          setSupabaseUser(null);
-        }
-        setIsLoading(false);
+      async (_event, sess: Session | null) => {
+        await applySession(sess);
+        resolveInitial();
       },
     );
+
+    supabase.auth.getSession().then(async ({ data: { session: sess } }) => {
+      if (!initialResolved) {
+        await applySession(sess);
+      }
+      resolveInitial();
+    });
 
     return () => subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -266,7 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     username?: string;
     role?: 'student' | 'teacher';
     stage?: string;
-  }): Promise<{ success: boolean; error?: string }> => {
+  }): Promise<{ success: boolean; error?: string; pendingVerification?: boolean }> => {
     const cleanEmail = normalizeEmail(data.email);
     if (!cleanEmail) return invalidEmailError();
     if (!data.password || data.password.length < 6) {
@@ -278,6 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: cleanEmail,
         password: data.password,
         options: {
+          emailRedirectTo: `${getPublicOrigin()}/auth/callback?next=/community`,
           data: {
             full_name: data.displayName.trim(),
             display_name: data.displayName.trim(),
@@ -303,9 +299,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: 'Signup failed. Please try again.' };
       }
 
-      if (signUpData.session) {
-        // Confirmation OFF → session issued right away. Sign in with the REAL
-        // identity (never a local stub with a fake id).
+      // Supabase is authoritative: a session is only issued when the email
+      // is already confirmed (i.e. "Confirm email" is OFF in the dashboard).
+      // When confirmation is required, no session is issued and the user must
+      // verify via the emailed link before being treated as authenticated.
+      if (signUpData.session && signUpData.user.email_confirmed_at) {
         const profile = await applyDbRoles(buildProfile(signUpData.user));
         setCurrentUserSession(profile);
         syncProfileToDb({
@@ -317,20 +315,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => {
           /* DB tables may not be created yet */
         });
-        return { success: true };
+        return { success: true, pendingVerification: false };
       }
 
-      // Confirmation is still ON in the dashboard → no session was issued.
-      return {
-        success: false,
-        error: 'Your Supabase project still requires email confirmation. Turn it off: Authentication → Sign In / Up → Email → "Confirm email" (OFF). Then sign up again.',
-      };
+      // Confirmation pending �?" account created but NOT verified yet. Do NOT
+      // create a local session or report success-as-verified.
+      return { success: true, pendingVerification: true };
     } catch {
       return { success: false, error: 'Could not reach the sign-up service. Check your connection and try again.' };
     }
   };
 
-  // ── Email/Password Sign In ─────────────────────────────────────────────────
   const signInWithEmail = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) return invalidEmailError();
@@ -338,15 +333,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
       if (error) {
-        // Enumeration-neutral: "wrong password", "email not confirmed",
-        // "invalid credentials" and every other GoTrue failure map to the
-        // SAME message so the response never reveals whether an account or
-        // its state exists.
+        // Surface a clear, specific message for unverified email accounts so
+        // pending users know exactly what to do, while keeping all other
+        // failures enumeration-neutral.
+        if (/email not confirmed|not confirmed/i.test(error.message || '')) {
+          return { success: false, error: 'Please verify your email address before signing in. Check your inbox for the confirmation link, or request a new one.' };
+        }
         return { success: false, error: 'Invalid email or password. Please check your credentials.' };
       }
 
       if (!data.user) {
         return { success: false, error: 'Sign-in failed. Please try again.' };
+      }
+
+      // Authoritative verification check: never trust client state.
+      if (!data.user.email_confirmed_at) {
+        try { await supabase.auth.signOut(); } catch { /* ignore */ }
+        return { success: false, error: 'Please verify your email address before signing in. Check your inbox for the confirmation link, or request a new one.' };
       }
 
       const p = await applyDbRoles(buildProfile(data.user));
@@ -453,6 +456,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ── Update Password ──────────────────────────────────────────────────────
+  const resendConfirmationEmail = async (email: string): Promise<{ success: boolean; error?: string }> => {
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return invalidEmailError();
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: `${getPublicOrigin()}/auth/callback?next=/community`,
+        },
+      });
+      if (error) {
+        if (isEmailRateLimitError(error.message)) return emailRateLimitError();
+        if (/invalid format|invalid email|not a valid email/i.test(error.message)) return invalidEmailError();
+        return { success: false, error: 'Could not resend the confirmation email. Please try again later.' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Could not reach the email service. Check your connection and try again.' };
+    }
+  };
+
   const updatePassword = async (newPassword: string): Promise<{ success: boolean; error?: string }> => {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) return { success: false, error: error.message };
@@ -573,6 +598,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         verifyPhoneOtp,
         signOut,
         resetPassword,
+        resendConfirmationEmail,
         updatePassword,
         updateProfile,
         refreshUser,

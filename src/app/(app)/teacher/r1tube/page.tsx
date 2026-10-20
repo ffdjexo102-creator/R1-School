@@ -24,7 +24,7 @@ function CommentRow({ comment }: { comment: VideoComment }) {
     <li className="flex items-start gap-3 border-t border-slate-200 py-3 first:border-t-0 dark:border-slate-800">
       <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{comment.body}</p>
+        <p className="break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{comment.body}</p>
         <p className="mt-0.5 text-[11px] text-slate-400">
           {comment.authorName ?? '—'} · {new Date(comment.createdAt).toLocaleDateString()}
         </p>

@@ -28,6 +28,7 @@ export default function SignupPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState('');
 
   const { signUpWithEmail, signInWithGoogle } = useAuth();
   const router = useRouter();
@@ -83,9 +84,18 @@ export default function SignupPage() {
     });
 
     if (res.success) {
+      if (res.pendingVerification) {
+        setPendingEmail(email);
+        setSuccess('Account created! Redirecting to email verification...');
+        setLoading(false);
+        setTimeout(() => {
+          router.push(`/auth/verify-email?email=${encodeURIComponent(email)}`);
+        }, 500);
+        return;
+      }
       setSuccess('Account created! Taking you to your R1 Welcome Experience...');
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push('/community');
       }, 500);
     } else {
       setError(res.error || 'Failed to create account.');
@@ -137,6 +147,14 @@ export default function SignupPage() {
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{success}</span>
         </div>
+      )}
+      {pendingEmail && (
+        <p className="text-center text-sm text-bone-3">
+          Didn&apos;t receive it?{' '}
+          <Link href={`/auth/verify-email?email=${encodeURIComponent(pendingEmail)}`} className="font-semibold text-ember hover:underline">
+            Resend confirmation email
+          </Link>
+        </p>
       )}
 
       {/* OAuth */}

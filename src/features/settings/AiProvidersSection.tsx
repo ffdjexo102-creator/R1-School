@@ -23,6 +23,7 @@ import { GeminiSettingsModal } from '@/components/ai/GeminiSettingsModal';
 import { R1Error, R1Loading, R1Note, R1Section } from '@/components/r1/R1';
 import { R1Field } from '@/components/r1/R1Forms';
 import { ProviderManager } from '@/features/settings/ProviderManager';
+import { SettingsStatus } from '@/features/settings/SettingsStatus';
 import { ModelSelector } from '@/components/ai/ModelSelector';
 import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { useI18n } from '@/lib/i18n/provider';
@@ -119,6 +120,43 @@ export function AiProvidersSection() {
         </div>
       </R1Section>
 
+      {/* Phone-only orientation: on a narrow screen the three AI surfaces read
+          as a flat list, so this numbered guide (hidden from desktop tabs and
+          from screen readers' tab flow via md:hidden) explains the order:
+          connect → configure providers → pick the default model. */}
+      <section aria-labelledby="settings-ai-flow-label" className="md:hidden">
+        <h3
+          id="settings-ai-flow-label"
+          className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500"
+        >
+          {t('settings.aiFlowLabel')}
+        </h3>
+        <ol className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+            {[
+              { title: t('settings.aiFlow.connect.title'), body: t('settings.aiFlow.connect.body') },
+              { title: t('settings.aiFlow.providers.title'), body: t('settings.aiFlow.providers.body') },
+              { title: t('settings.aiFlow.default.title'), body: t('settings.aiFlow.default.body') },
+            ].map((step, i) => (
+              <li key={step.title} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-[11px] font-semibold tabular-nums text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                >
+                  {i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                    {step.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                    {step.body}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+      </section>
+
       <ProviderManager geminiConnected={connected} />
 
       <R1Section label={t('settings.defaultModel')} hint={t('settings.defaultModelHint')}>
@@ -134,6 +172,17 @@ export function AiProvidersSection() {
               className="w-full max-w-[420px]"
             />
           </R1Field>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <SettingsStatus
+              state={presentationModels.saving ? 'saving' : null}
+              data-testid="settings-model-status"
+            />
+            {presentationModels.error && !presentationModels.saving && (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                {presentationModels.error}
+              </p>
+            )}
+          </div>
           <R1Note className="mt-3">{t('settings.defaultModelHint')}</R1Note>
         </div>
       </R1Section>

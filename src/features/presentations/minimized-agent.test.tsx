@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 //
 // Minimized Agent contract:
-//   1. Anchored to the top-right viewport edge (x = 100%, y = 0), inset by its
-//      own dimensions + margin so it is always visible — never off-screen.
+//   1. The anchor lives in the STYLESHEET (studio-mobile.css), not in JS, so a
+//      media query can move it — top-right on desktop, bottom-end on a phone
+//      where the top-right slot belongs to the shared app header. The component
+//      must therefore render with NO inline position until the user drags.
 //   2. Dragging and resizing clamp to the viewport; the pill can never strand.
+//      Both work from the CSS anchor too, so a fresh pill is still draggable.
 //   3. Restoring is a plain accessible button (click, Enter/Space, Escape).
 //   4. Motion is motion-safe only; reduced-motion gets no animation.
 //   5. Studio keeps ONE AgentPanel, always mounted hidden — minimizing never
@@ -24,7 +27,49 @@ afterEach(() => {
 });
 
 describe('minimized pill anchoring', () => {
-  it('defaults to the top-right edge, inset so it stays visible', () => {
+  it('renders with no inline position, so the stylesheet owns the anchor', () => {
+    render(<MinimizedAgent onRestore={() => {}} />);
+    const pill = screen.getByTestId('minimized-agent') as HTMLElement;
+    // A single inline left/top/right/bottom (or `inset`) would outrank the
+    // stylesheet and freeze the pill at whatever width JS first measured — the
+    // regression that pinned the pill over the phone app header.
+    expect(pill.style.left).toBe('');
+    expect(pill.style.top).toBe('');
+    expect(pill.style.right).toBe('');
+    expect(pill.style.bottom).toBe('');
+    expect(pill.style.inset).toBe('');
+  });
+
+  it('persists nothing until the user actually drags', () => {
+    render(<MinimizedAgent onRestore={() => {}} />);
+    // Writing the default anchor back to storage is what let a stale position
+    // outlive the layout that produced it.
+    expect(window.localStorage.getItem('r1-agent-pill-pos-v1')).toBeNull();
+  });
+
+  it('still drags from the CSS anchor (no stored position)', () => {
+    render(<MinimizedAgent onRestore={() => {}} />);
+    const pill = screen.getByTestId('minimized-agent');
+    const button = screen.getByTestId('minimized-agent-restore');
+    fireEvent.pointerDown(button, { pointerId: 1, pointerType: 'touch', clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(button, { pointerId: 1, pointerType: 'touch', clientX: 210, clientY: 205 });
+    const after = pill as HTMLElement;
+    expect(after.style.left).not.toBe('');
+    expect(Number.parseFloat(after.style.left)).toBeGreaterThanOrEqual(12);
+  });
+
+  it('restores a previously dragged position and releases the CSS anchor', () => {
+    window.localStorage.setItem('r1-agent-pill-pos-v1', JSON.stringify({ x: 40, y: 60 }));
+    render(<MinimizedAgent onRestore={() => {}} />);
+    const pill = screen.getByTestId('minimized-agent') as HTMLElement;
+    expect(Number.parseFloat(pill.style.left)).toBe(40);
+    expect(Number.parseFloat(pill.style.top)).toBe(60);
+    // The CSS anchor must not still apply and stretch the pill.
+    expect(pill.style.right).toBe('auto');
+    expect(pill.style.bottom).toBe('auto');
+  });
+
+  it('keeps the documented desktop anchor reference', () => {
     const pos = defaultPillPos({ w: 1280, h: 800 });
     // x = 100% minus its own width minus margin; y = 0 plus margin.
     expect(pos.x).toBe(1280 - 220 - 12);
@@ -72,6 +117,25 @@ describe('minimized pill behaviour', () => {
     const onRestore = vi.fn();
     render(<MinimizedAgent onRestore={onRestore} />);
     fireEvent.click(screen.getByTestId('minimized-agent-restore'));
+    expect(onRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('a completed drag repositions without restoring the panel', () => {
+    // Browsers fire click after pointerup. Before the fix, endDrag cleared the
+    // drag before that click arrived, so every reposition also reopened the
+    // dock. The whole gesture has to be simulated, not just pointermove.
+    const onRestore = vi.fn();
+    render(<MinimizedAgent onRestore={onRestore} />);
+    const pill = screen.getByTestId('minimized-agent') as HTMLElement;
+    const button = screen.getByTestId('minimized-agent-restore');
+    fireEvent.pointerDown(button, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(button, { pointerId: 1, pointerType: 'mouse', clientX: 260, clientY: 240 });
+    fireEvent.pointerUp(button, { pointerId: 1, pointerType: 'mouse', clientX: 260, clientY: 240 });
+    fireEvent.click(button, { clientX: 260, clientY: 240 });
+    expect(onRestore).not.toHaveBeenCalled();
+    expect(pill.style.left).not.toBe('');
+    // The suppression is per gesture: the next plain click still restores.
+    fireEvent.click(button);
     expect(onRestore).toHaveBeenCalledTimes(1);
   });
 

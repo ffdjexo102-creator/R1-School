@@ -1730,7 +1730,12 @@
   .rlab-circuit .rlab-ws-dock { display: none; }
   .rlab-circuit .rlab-ws { height: auto; }
   .rlab-circuit .rlab-ws-head { flex-wrap: wrap; height: auto; min-height: 52px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
-  .rlab-circuit .rlab-mobile { display: block; padding: 0.9rem; }
+  /* `:not(.rlab-mws)` is load-bearing: the shared phone layer
+     (labs/shared/mobile-workspace.css) owns this wrapper's `display` below
+     `md` — it must be a flex column or the schematic cannot take the leftover
+     height. Same specificity, so without the exclusion this would win on
+     import order alone. */
+  .rlab-circuit .rlab-mobile:not(.rlab-mws) { display: block; padding: 0.9rem; }
 }
 
 /* title input inside the compact toolbar */

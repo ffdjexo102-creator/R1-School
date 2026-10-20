@@ -84,11 +84,11 @@ export default function NotificationBell({ userId }: { userId: string }) {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ''}`}
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 sm:h-9 sm:w-9 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -98,7 +98,10 @@ export default function NotificationBell({ userId }: { userId: string }) {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+          // Centre on a phone (the bell can land mid-row after the masthead
+          // action wraps and anchoring with right-0 then left the panel
+          // extending off-screen). max-h follows the viewport, the list scrolls.
+          className="absolute left-1/2 z-40 mt-2 max-h-[min(20rem,55dvh)] w-[min(22rem,calc(100vw-1.25rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-slate-200 bg-white sm:left-auto sm:right-0 sm:w-[min(22rem,calc(100vw-2rem))] sm:translate-x-0 dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <p className="r1-section-label text-slate-400 dark:text-slate-500">
@@ -111,13 +114,13 @@ export default function NotificationBell({ userId }: { userId: string }) {
                   setItems((prev) => prev.map((x) => ({ ...x, is_read: true })));
                   markAllNotificationsRead(userId).catch(() => {});
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+                className="inline-flex min-h-[44px] items-center gap-1 text-[11px] font-semibold text-slate-900 underline-offset-4 hover:underline sm:min-h-0 dark:text-slate-100"
               >
                 <CheckCheck className="h-3 w-3" /> Mark all read
               </button>
             )}
           </div>
-          <ul className="r1-scroll-none max-h-80 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto">
+          <ul className="r1-scroll-none max-h-[calc(100dvh*0.45)] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
               <li className="flex items-center justify-center py-8 text-xs text-slate-400">
                 <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…

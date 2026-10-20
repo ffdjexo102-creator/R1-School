@@ -14,6 +14,7 @@ import {
   type Vec,
 } from '@/lib/labs/cad/model';
 import type { SketchStore } from '@/lib/labs/cad/store';
+import { hitRadius, isCoarsePointerNow, pinchFrame, pinchRatio } from '@/lib/labs/shared/gestures';
 
 export type Tool = 'select' | 'line' | 'circle' | 'point' | 'pan';
 export type Selection = { entity: string; point?: Target['point'] };
@@ -76,6 +77,16 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
   const pending = useRef<{ target: Target; x: number; y: number }[] | null>(null),
     frame = useRef(0),
     space = useRef(false);
+  /* Touch navigation (phone/tablet): the active pointers by id and the last
+     two-finger frame. A second finger landing always CANCELS any one-finger
+     edit in progress — dragging geometry with the first finger and then
+     pinching with the second must never leave a half-applied drag behind. */
+  const pointers = useRef(new Map<number, { clientX: number; clientY: number }>());
+  const pinch = useRef<{ frame: ReturnType<typeof pinchFrame>; scale: number } | null>(null);
+  const [coarse, setCoarse] = useState(false);
+  /* Desktop radii are tuned for a mouse cursor and are unchanged. On a coarse
+     pointer they widen to a fingertip-sized target; see lib/labs/shared. */
+  const radius = (n: number) => hitRadius(n, coarse);
   const screen = (p: Vec): Vec => ({ x: view.x + p.x * view.scale, y: view.y - p.y * view.scale });
   const world = (p: Vec): Vec => ({ x: (p.x - view.x) / view.scale, y: (view.y - p.y) / view.scale });
   const local = (e: { clientX: number; clientY: number }): Vec => {
@@ -187,7 +198,7 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
     const w = world(p);
     if (!snapping) return w;
     let best: Snap | null = null,
-      dist = 11;
+      dist = radius(11);
     for (const e of doc.entities)
       for (const t of targets(e)) {
         const q = targetPosition(doc, t),
@@ -199,12 +210,12 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
         }
       }
     if (best) return best;
-    if (Math.hypot(view.x - p.x, view.y - p.y) < 10) return { x: 0, y: 0, origin: true };
+    if (Math.hypot(view.x - p.x, view.y - p.y) < radius(10)) return { x: 0, y: 0, origin: true };
     return w;
   }
   function hit(p: Vec): Selection | null {
     let best: Selection | null = null,
-      dist = 8;
+      dist = radius(8);
     for (const e of [...doc.entities].reverse())
       for (const t of targets(e)) {
         const q = screen(targetPosition(doc, t)),
@@ -222,7 +233,7 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
           : e.type === 'circle'
             ? Math.abs(Math.hypot(p.x - screen(e.center).x, p.y - screen(e.center).y) - e.radius * view.scale)
             : Infinity;
-      if (d < 7) return { entity: e.id };
+      if (d < radius(7)) return { entity: e.id };
     }
     return null;
   }
@@ -271,10 +282,42 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
     }
     onChange();
   }
+  /** True once two fingers are down: navigation owns the gesture, editing does not. */
+  function pinching() {
+    return pointers.current.size >= 2;
+  }
+  function abortEdit() {
+    cancelAnimationFrame(frame.current);
+    pending.current = null;
+    if (gesture.current?.type === 'drag') {
+      store.cancelDrag();
+      onChange();
+    }
+    gesture.current = null;
+    setMarquee(null);
+    setStart(null);
+  }
+  function currentPinch() {
+    const pts = Array.from(pointers.current.values()) as [
+      { clientX: number; clientY: number },
+      { clientX: number; clientY: number },
+    ];
+    return pinchFrame(pts[0], pts[1]);
+  }
   function pointerDown(e: ReactPointerEvent<SVGSVGElement>) {
     if (e.button === 2) return;
     e.currentTarget.focus();
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType !== 'mouse' && !coarse) setCoarse(isCoarsePointerNow());
+    pointers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    if (pointers.current.size >= 2) {
+      /* Second finger: hand the gesture to navigation and undo whatever the
+         first finger had started, so a pinch never leaves a stray line, drag
+         or marquee behind. */
+      abortEdit();
+      pinch.current = { frame: currentPinch(), scale: view.scale };
+      return;
+    }
     const p = local(e);
     if (e.button === 1 || tool === 'pan' || space.current) {
       gesture.current = { type: 'pan', start: p, view, moved: false };
@@ -326,6 +369,50 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
     frame.current = 0;
   }
   function pointerMove(e: ReactPointerEvent<SVGSVGElement>) {
+    if (pointers.current.has(e.pointerId)) {
+      pointers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+    if (pinching()) {
+      const prev = pinch.current;
+      const next = currentPinch();
+      if (!prev || !next || !prev.frame || !svg.current) return;
+      const g = gesture.current;
+      /* `scale` (not `prev.scale`) is carried forward below: a pinch arrives
+         as dozens of incremental move events, and re-applying each increment
+         to the gesture's STARTING scale would make every step overwrite the
+         last instead of compounding. */
+      const startScale = prev.scale;
+      const scale = Math.max(0.005, Math.min(2000, startScale * pinchRatio(prev.frame, next)));
+      if (g?.type === 'pan') {
+        /* Two fingers with the Pan tool selected pan, they do not zoom: the
+           tool is an explicit choice and must win over the gesture default. */
+        setView({ ...g.view, x: g.view.x + (next.cx - prev.frame.cx), y: g.view.y + (next.cy - prev.frame.cy) });
+      } else {
+        /* Default: pinch to zoom, keeping the world point under the gesture
+           midpoint pinned under the midpoint as it travels. The CAD view is
+           y-flipped (world +Y is up), so the screen-space translation is
+           negated on y. */
+        const box = svg.current.getBoundingClientRect();
+        const ax = prev.frame.cx - box.left;
+        const ay = prev.frame.cy - box.top;
+        const bx = next.cx - box.left;
+        const by = next.cy - box.top;
+        setView((v) => {
+          // World point under the previous midpoint, then re-project it under
+          // the new midpoint at the new zoom: the difference is the camera.
+          const worldX = (ax - v.x) / startScale;
+          const worldY = (v.y - ay) / startScale;
+          return {
+            ...v,
+            scale,
+            x: ax - worldX * scale,
+            y: ay + worldY * scale,
+          };
+        });
+      }
+      pinch.current = { frame: next, scale };
+      return;
+    }
     const p = local(e),
       w = world(p),
       g = gesture.current;
@@ -351,6 +438,16 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
     }
   }
   function pointerUp(e: ReactPointerEvent<SVGSVGElement>) {
+    const wasPinching = pinching();
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (wasPinching) {
+      /* The navigation gesture owned the pointer sequence: no edit to commit,
+         and the remaining finger must not resume the drag it interrupted. */
+      gesture.current = null;
+      setMarquee(null);
+      return;
+    }
     const g = gesture.current;
     if (g?.type === 'drag' && g.moved) {
       cancelAnimationFrame(frame.current);
@@ -542,12 +639,19 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
         <div className="canvas-hint">
           <MousePointer2 size={13} />
           {tool === 'pan'
-            ? 'Drag to pan the sketch plane'
+            ? coarse
+              ? 'Drag to pan · two fingers to pan and zoom'
+              : 'Drag to pan the sketch plane'
             : start
               ? tool === 'line'
                 ? 'Click to place the endpoint'
                 : 'Click to set the radius'
               : `Click to place ${tool === 'circle' ? 'the center' : tool === 'line' ? 'the first endpoint' : 'a point'}`}
+        </div>
+      )}
+      {coarse && (
+        <div className="canvas-touch-hint" aria-hidden>
+          Two fingers pan &amp; zoom
         </div>
       )}
       <svg
@@ -559,11 +663,10 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}
-        onPointerCancel={() => {
-          pending.current = null;
-          store.cancelDrag();
-          gesture.current = null;
-          setMarquee(null);
+        onPointerCancel={(e) => {
+          pointers.current.delete(e.pointerId);
+          pinch.current = null;
+          abortEdit();
           onChange();
         }}
         onContextMenu={(e) => e.preventDefault()}
@@ -821,13 +924,17 @@ export const SketchCanvas = forwardRef<CanvasHandle, Props>(function SketchCanva
           </div>
           <h2>Every idea starts with a line.</h2>
           <p>
-            Choose a tool above and click on the sketch plane.
+            Choose a tool above and {coarse ? 'tap' : 'click'} on the sketch plane.
             <br />
             Add constraints to turn geometry into a design.
           </p>
-          <span>
-            Press <kbd>L</kbd> to draw your first line
-          </span>
+          {coarse ? (
+            <span>Drag two fingers to pan and zoom</span>
+          ) : (
+            <span>
+              Press <kbd>L</kbd> to draw your first line
+            </span>
+          )}
         </div>
       )}
       <div className="canvas-legend">

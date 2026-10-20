@@ -433,12 +433,34 @@ export function QuizForm() {
 // ─── Course mode (thin wrapper over the existing lesson flow) ───────────────
 
 export function CourseForm() {
-  const { setError, state, mode } = useCourse();
+  const { setError, setGenerating, state, mode } = useCourse();
   const { t } = useI18n();
   const [topic, setTopic] = useState('');
   const [subject, setSubject] = useState('Biology');
   const [stage, setStage] = useState(DEFAULT_STAGE);
   const [level, setLevel] = useState(11);
+
+  const submit = async () => {
+    const q = topic.trim();
+    if (!q) return setError(t('courses.enterTopicFirst'));
+    if (state.generating.course) return;
+    setGenerating(mode, true);
+    setError('');
+    try {
+      const res = await fetch('/api/lessons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: q, subject, stage, level, language: 'en' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.lesson?.id) throw new Error(String(data?.error || t('lessons.createFailed')));
+      window.location.assign(`/lessons/${data.lesson.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('lessons.createFailed'));
+    } finally {
+      setGenerating(mode, false);
+    }
+  };
 
   return (
     <FormShell
@@ -448,12 +470,7 @@ export function CourseForm() {
       blurb={t('courses.course.blurb')}
       busy={state.generating.course}
       submitLabel={t('courses.course.submit')}
-      onSubmit={() => {
-        if (!topic.trim()) return setError(t('courses.enterTopicFirst'));
-        // The Course flow keeps its dedicated blueprint/part reader; this
-        // hands off rather than reimplementing it.
-        window.location.href = `/lessons?topic=${encodeURIComponent(topic)}&subject=${encodeURIComponent(subject)}&stage=${encodeURIComponent(stage)}&level=${level}`;
-      }}
+      onSubmit={submit}
     >
       <Field label={t('common.topic')}>
         <input
@@ -465,7 +482,7 @@ export function CourseForm() {
           placeholder={t('courses.course.topicPlaceholder')}
         />
       </Field>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label={t('courses.course.subject')}>
           <input className={FIELD_INPUT} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>

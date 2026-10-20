@@ -133,6 +133,8 @@ describe('message catalogues', () => {
       'plans.promo.rowTotal',      // "Total" likewise
       'nav.r1tube',            // product brand name, deliberately not translated
       'nav.r1tubeStudio',      // "Studio" is the same word in French
+      'community.r1q',         // product surface name, kept as the brand mark
+      'community.shorts',      // the short-video format's standard French name
       'r1tube.card.minutes',   // "{count} min" abbreviation is identical
       'r1tube.nav.studio',     // "Studio" is the same word in French
       'studio.field.description', // "Description" is the same word in French
@@ -140,6 +142,7 @@ describe('message catalogues', () => {
       'r1studio.content.noDuration', // "—" is a dash in every locale
       'r1studio.nav.playlists',    // "playlists" is standard French too
       'r1studio.page',             // "Page" is the same word in French
+      'presentations.m.versionLabel', // "v{n}" is a version marker, not prose
     ];
     expect(same.filter((k) => !allowed.includes(k))).toEqual([]);
   });

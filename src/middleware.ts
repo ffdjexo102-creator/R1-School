@@ -35,6 +35,26 @@ export async function middleware(request: NextRequest) {
     redirect.headers.set('X-Request-Id', requestId);
     return redirect;
   }
+  // API routes are not in the page-gating flow, but authenticated-but-unverified
+  // users must not be able to invoke protected server operations. Anonymous
+  // requests are left to the route handler's own authorization logic.
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    const { response: apiResponse, supabase: apiSupabase } = await updateSession(request);
+    const hasSessionCookie = request.cookies.getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
+    if (hasSessionCookie) {
+      try {
+        const { data } = await apiSupabase.auth.getUser();
+        if (data?.user && !data.user.email_confirmed_at) {
+          return NextResponse.json({ error: 'Email verification required' }, { status: 403 });
+        }
+      } catch {
+        // Fail open to the route handler on transient errors (safe: handler re-checks).
+      }
+    }
+    apiResponse.headers.set('X-Request-Id', requestId);
+    return apiResponse;
+  }
+
   const { response, supabase } = await updateSession(request);
   response.headers.set('X-Request-Id', requestId);
   const { pathname } = request.nextUrl;
@@ -46,7 +66,8 @@ export async function middleware(request: NextRequest) {
   const betaRoute = isBetaPath(pathname);
 
   // Nothing to enforce for this path — short-circuit before any auth call.
-  if (!gatedByWelcome && !onWelcomePage && !protectedRoute && !betaRoute) {
+  const isLanding = pathname === '/';
+  if (!gatedByWelcome && !onWelcomePage && !protectedRoute && !betaRoute && !isLanding) {
     return response;
   }
 
@@ -95,6 +116,21 @@ export async function middleware(request: NextRequest) {
   // The reverse gate: a COMPLETED user who somehow lands on /welcome (typed
   // URL, bookmark, stale card link) is sent back to the application — the
   // Welcome Experience cannot be re-entered once r1_onboarded is true.
+  const emailVerified = !!user && !!user.email_confirmed_at;
+  if (user && !emailVerified) {
+    if (isLanding || gatedByWelcome || onWelcomePage || protectedRoute || betaRoute) {
+      const r = NextResponse.redirect(new URL('/auth/verify-email', request.url));
+      r.headers.set('X-Request-Id', requestId);
+      return r;
+    }
+  }
+
+  if (isLanding && user && emailVerified) {
+    const r = NextResponse.redirect(new URL('/community', request.url));
+    r.headers.set('X-Request-Id', requestId);
+    return r;
+  }
+
   if (gatedByWelcome && user) {
     const aiConnected = await resolveAiConnected(user.id, supabase);
     if (aiConnected === false) {
@@ -112,7 +148,7 @@ export async function middleware(request: NextRequest) {
   } else if (onWelcomePage && user) {
     const completed = await resolveWelcomeCompleted(user.id, supabase);
     if (completed === true) {
-      const r = NextResponse.redirect(new URL('/dashboard', request.url));
+      const r = NextResponse.redirect(new URL('/community', request.url));
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -187,6 +223,7 @@ export const config = {
      * - favicon.ico (favicon)
      * - public folder assets
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/api/:path*',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

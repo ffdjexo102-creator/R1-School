@@ -64,7 +64,11 @@ export function ModeBar() {
       className="shrink-0 border-b border-slate-200 dark:border-slate-800"
       data-testid="course-mode-bar-wrap"
     >
-      <div className="flex items-center gap-2 px-3 pt-2.5 sm:px-4">
+      {/* On a phone the tabs get the whole row (four modes fit a 320px strip
+          side by side) and the model selector moves to its own row beneath
+          them. One row for both left the tablist ~110px wide, scrolling for
+          tabs that need no scrolling. Desktop keeps the single row. */}
+      <div className="flex flex-col gap-2 px-3 pt-2.5 sm:px-4 md:flex-row md:items-center">
         <div
           ref={listRef}
           role="tablist"
@@ -89,7 +93,7 @@ export function ModeBar() {
                 title={hintFor(m)}
                 onClick={() => setMode(m)}
                 className={cn(
-                  'flex shrink-0 items-center gap-1.5 rounded-t-[6px] border border-b-0 px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-950',
+                  'flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-t-[6px] border border-b-0 px-3 py-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 md:py-1.5 dark:focus-visible:ring-offset-slate-950',
                   active
                     ? 'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50'
                     : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
@@ -112,13 +116,13 @@ export function ModeBar() {
         {/* Right slot: the shared per-feature model selector (outside the
             tablist so it is not a tab and arrow keys stay scoped to modes).
             `ms-auto` pushes the slot to the logical end in both directions. */}
-        <div className="ms-auto flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 md:ms-auto">
           <ModelSelector
             state={courseModels.state}
             loading={courseModels.loading}
             saving={courseModels.saving}
             select={courseModels.select}
-            className="w-[150px] sm:w-[190px]"
+            className="min-w-0 flex-1 md:flex-none md:w-[190px]"
           />
           <span className="hidden truncate text-[11px] text-slate-400 md:block">
             {doc

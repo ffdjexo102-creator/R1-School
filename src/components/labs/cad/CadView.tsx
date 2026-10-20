@@ -47,6 +47,7 @@ import { targetPosition, targets, emptyDocument, type Document, type Entity, typ
 import { examples } from '@/lib/labs/cad/examples';
 import './cad-lab.css';
 import '../shared/workspace.css';
+import '../shared/mobile-workspace.css';
 
 type MobileTab = 'sketch' | 'constrain' | 'inspector';
 
@@ -214,6 +215,59 @@ export default function CadView() {
   const [browserTab, setBrowserTab] = useState<'entities' | 'constraints'>('entities');
 
   const selectedPoints = pointSelection();
+
+  /* Phone/tablet project row. The desktop `.rlab-ws-bar` is `display:none`
+     below 1024px, which used to take New / Open / Examples / Export, the
+     keyboard-shortcut reference, the live coordinates and the project title
+     with it — on a tablet those were simply unreachable. Same handlers, same
+     disabled logic, same dialogs: this row is the workspace bar re-flowed, not
+     a reduced feature set.
+
+     The title lives INSIDE the action strip rather than on its own row: on a
+     667px screen a dedicated 40px row is 6% of the viewport taken straight out
+     of the canvas, and the strip scrolls anyway. */
+  const projectRow = (
+    <div className="rlab-mobile-actions" role="toolbar" aria-label="Sketch file and view">
+      <Input
+        aria-label="Sketch title"
+        key={`mobile-${name}`}
+        defaultValue={name}
+        className="rlab-mobile-title"
+        onBlur={(e) => {
+          if (e.target.value !== name) setName(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+        <Button variant="ghost" size="sm" aria-label="Undo" disabled={!store.past.length && !store.lastError} onClick={() => history('undo')}>
+          <Undo2 size={15} />
+        </Button>
+        <Button variant="ghost" size="sm" aria-label="Redo" disabled={!store.future.length} onClick={() => history('redo')}>
+          <Redo2 size={15} />
+        </Button>
+        <Button variant="ghost" size="sm" aria-label="Fit sketch" title="Fit sketch to geometry" onClick={() => canvas.current?.fit()}>
+          <Maximize size={15} />
+        </Button>
+        <span className="rlab-ws-sep" aria-hidden />
+        <Button variant="ghost" size="sm" aria-label="New sketch" onClick={newSketch}>
+          <FilePlus2 size={15} /> New
+        </Button>
+        <Button variant="ghost" size="sm" aria-label="Open sketch" onClick={() => setDialog('import')}>
+          <ArrowUpFromLine size={15} /> Open
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => setDialog('examples')}>
+          <Layers2 size={15} /> Examples
+        </Button>
+        <Button size="sm" onClick={exportDocument} title="Export editable sketch" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+          <ArrowDownToLine size={15} /> Export
+        </Button>
+        <span className="rlab-ws-sep" aria-hidden />
+        <Button variant="ghost" size="sm" aria-label="Keyboard shortcuts" onClick={() => setDialog('help')}>
+          <Command size={13} />
+        </Button>
+    </div>
+  );
 
   const toolbar = (
     <div className="rlab-toolbar" role="toolbar" aria-label="Sketch tools">
@@ -755,8 +809,9 @@ export default function CadView() {
         </div>
       </div>
 
-      {/* Mobile / tablet: intentional tabbed layout (stage stays mounted above). */}
-      <div className="rlab-mobile">
+      {/* Mobile / tablet: intentional tabbed layout. `rlab-mws` is the marker
+          the shared phone layer keys off (labs/shared/mobile-workspace.css). */}
+      <div className="rlab-mobile rlab-mws">
         <Tabs value={mobileTab} onValueChange={(v) => setMobileTab(v as MobileTab)}>
           <TabsList aria-label="Lab panels">
             <TabsTrigger value="sketch">Sketch</TabsTrigger>
@@ -767,12 +822,23 @@ export default function CadView() {
         <div className="rlab-mobile-panel">
           {mobileTab === 'sketch' && (
             <div className="rlab-mobile-stack">
+              {projectRow}
               <div className="rlab-toolscroll">{toolbar}</div>
               {sketch}
             </div>
           )}
-          {mobileTab === 'constrain' && browser}
-          {mobileTab === 'inspector' && inspector}
+          {mobileTab === 'constrain' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {browser}
+            </div>
+          )}
+          {mobileTab === 'inspector' && (
+            <div className="rlab-mobile-stack">
+              {projectRow}
+              {inspector}
+            </div>
+          )}
         </div>
       </div>
 

@@ -63,6 +63,13 @@ interface TutorConversationPanelProps {
   /** Mobile drawer visibility (desktop panel is always visible). */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Rendered under the New chat button on the desktop header only — the
+   * mobile drawer keeps its exact layout. Used for the cross-navigation to
+   * the Lessons Generator (the AI Assist Chat has no sidebar row of its own
+   * sibling on desktop).
+   */
+  headerSlot?: React.ReactNode;
 }
 
 // ── Time helpers ─────────────────────────────────────────────────────────────
@@ -167,6 +174,7 @@ function ConversationList({
   onDelete,
   open,
   onOpenChange,
+  headerSlot,
 }: TutorConversationPanelProps) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -775,6 +783,8 @@ function ConversationList({
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New chat
       </Button>
+      {/* Desktop-only cross-navigation slot (the drawer skips it). */}
+      {variant === 'desktop' && headerSlot && <div className="mt-2">{headerSlot}</div>}
       <div className="mt-2">{searchSlot}</div>
     </div>
   );

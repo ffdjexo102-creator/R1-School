@@ -198,7 +198,7 @@ export default function StudioSettingsPage() {
             }
           />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full min-w-[560px] text-left text-xs">
               <thead className="text-[10px] uppercase tracking-[0.12em] text-slate-400">
                 <tr>
@@ -233,15 +233,17 @@ export default function StudioSettingsPage() {
         )}
       </section>
 
-      <p className="text-[11px] text-slate-400">
-        <Link href="/teacher/r1tube/analytics" className="font-medium text-primary hover:underline">
-          {t('r1studio.nav.analytics')}
-        </Link>
-        {' · '}
-        <Link href="/teacher/r1tube/comments" className="font-medium text-primary hover:underline">
-          {t('r1studio.nav.comments')}
-        </Link>
-      </p>
+      {/* A flex row, not inline links inside a <p>: `min-height` does not apply to
+          inline boxes, so inline anchors kept an ~16px tap target. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+          <Link href="/teacher/r1tube/analytics" className="font-medium text-primary hover:underline">
+            {t('r1studio.nav.analytics')}
+          </Link>
+          <span aria-hidden>·</span>
+          <Link href="/teacher/r1tube/comments" className="font-medium text-primary hover:underline">
+            {t('r1studio.nav.comments')}
+          </Link>
+        </div>
     </div>
   );
 }

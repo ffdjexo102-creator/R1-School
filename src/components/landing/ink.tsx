@@ -54,15 +54,15 @@ export const linkInk = 'ink-underline inline-flex items-center gap-1.5 text-[13p
 /* ── Form controls (authentication) ───────────────────────────────────── */
 
 const fieldBase =
-  'w-full rounded-lg border bg-ink-050 px-3.5 text-[14px] text-bone placeholder:text-bone-3 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ember/50 focus:border-transparent';
+  'w-full rounded-lg border bg-ink-50 px-3.5 text-[14px] text-bone placeholder:text-bone-3 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ember/50 focus:border-transparent';
 
 export const inputInk = `${fieldBase} h-12 border-bone-4 hover:border-bone-3`;
 
 export const selectInk =
-  'h-12 border-bone-4 hover:border-bone-2 hover:bg-ink-100 dark:border-bone-4 dark:bg-ink-050 dark:text-bone dark:hover:bg-ink-100';
+  'h-12 border-bone-4 hover:border-bone-2 hover:bg-ink-100 dark:border-bone-4 dark:bg-ink-50 dark:text-bone dark:hover:bg-ink-100';
 
 export const btnSocial =
-  'flex h-12 items-center justify-center gap-2.5 rounded-full border border-bone-4 bg-ink-050 text-[13px] font-semibold text-bone transition-colors duration-200 hover:border-bone-2 hover:bg-ink-100';
+  'flex h-12 items-center justify-center gap-2.5 rounded-full border border-bone-4 bg-ink-50 text-[13px] font-semibold text-bone transition-colors duration-200 hover:border-bone-2 hover:bg-ink-100';
 
 /* ── Alerts ───────────────────────────────────────────────────────────── */
 

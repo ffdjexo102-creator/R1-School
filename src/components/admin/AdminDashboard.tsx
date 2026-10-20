@@ -230,7 +230,7 @@ export default function AdminDashboard() {
         <R1Loading label="Loading platform data" rows={4} />
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex-wrap h-auto">
+          <TabsList className="flex-wrap h-auto r1-tab-scroll">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="projects">Projects</TabsTrigger>
@@ -359,35 +359,60 @@ export default function AdminDashboard() {
                 {projects.length === 0 ? (
                   <R1Empty title="No projects yet." />
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[560px] border-collapse text-left">
-                      <thead>
-                        <tr className="border-t-2 border-slate-900 dark:border-slate-100">
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Project</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Status</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Submitted</th>
-                          <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Evaluation</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {projects.map((p) => (
-                          <tr key={p.id} className="border-t border-slate-200 dark:border-slate-800">
-                            <td className="max-w-[240px] py-3 pr-4 text-[13px] font-medium text-slate-800 dark:text-slate-200">
-                              <p className="truncate" title={p.title}>{p.title}</p>
-                              {p.rejection_reason && p.status === 'rejected' && (
-                                <p className="truncate text-[11px] text-red-600 dark:text-red-400" title={p.rejection_reason}>Reason: {p.rejection_reason}</p>
-                              )}
-                            </td>
-                            <td className="py-3 pr-4 text-xs text-slate-500">{profileOf(p.student_id)?.display_name || '-'}</td>
-                            <td className="py-3 pr-4 text-xs capitalize text-slate-500">{p.status.replace('_', ' ')}</td>
-                            <td className="py-3 pr-4 text-xs tabular-nums text-slate-400">{p.submitted_at ? formatRelative(p.submitted_at) : '-'}</td>
-                            <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{p.evaluated_at ? `${p.evaluation_score}/100` : '-'}</td>
+                  <>
+                    {/* Mobile: stacked card rows */}
+                    <ol className="md:hidden">
+                      {projects.map((p) => (
+                        <li key={p.id} className="border-t border-slate-200 py-4 first:border-t-2 first:border-slate-900 dark:border-slate-800 dark:first:border-slate-100">
+                          <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
+                          {p.rejection_reason && p.status === 'rejected' && (
+                            <p className="mt-0.5 text-[11px] text-red-600 dark:text-red-400">Reason: {p.rejection_reason}</p>
+                          )}
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <span>{profileOf(p.student_id)?.display_name || '-'}</span>
+                            <span className="capitalize">{p.status.replace('_', ' ')}</span>
+                            {p.submitted_at && <span className="tabular-nums">{formatRelative(p.submitted_at)}</span>}
+                          </div>
+                          {p.evaluated_at && (
+                            <p className="mt-1 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+                              Score: {p.evaluation_score}/100
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+
+                    {/* Desktop: wide table */}
+                    <div className="hidden md:block overflow-x-auto r1-table-scroll">
+                      <table className="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                          <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Project</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Status</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Submitted</th>
+                            <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Evaluation</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {projects.map((p) => (
+                            <tr key={p.id} className="border-t border-slate-200 dark:border-slate-800">
+                              <td className="max-w-[240px] py-3 pr-4 text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                                <p className="truncate" title={p.title}>{p.title}</p>
+                                {p.rejection_reason && p.status === 'rejected' && (
+                                  <p className="truncate text-[11px] text-red-600 dark:text-red-400" title={p.rejection_reason}>Reason: {p.rejection_reason}</p>
+                                )}
+                              </td>
+                              <td className="py-3 pr-4 text-xs text-slate-500">{profileOf(p.student_id)?.display_name || '-'}</td>
+                              <td className="py-3 pr-4 text-xs capitalize text-slate-500">{p.status.replace('_', ' ')}</td>
+                              <td className="py-3 pr-4 text-xs tabular-nums text-slate-400">{p.submitted_at ? formatRelative(p.submitted_at) : '-'}</td>
+                              <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{p.evaluated_at ? `${p.evaluation_score}/100` : '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
             </R1Section>
           </TabsContent>
@@ -417,16 +442,16 @@ export default function AdminDashboard() {
                           </p>
                           {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 r1-list-actions">
                           {p.status === 'submitted' && (
-                            <Button size="sm" variant="outline" className="gap-1.5 text-xs font-semibold" disabled={busy === `rev_${p.id}`} onClick={() => doMarkReview(p.id)}>
+                            <Button size="sm" variant="outline" className="gap-1.5 text-xs font-semibold min-h-[44px]" disabled={busy === `rev_${p.id}`} onClick={() => doMarkReview(p.id)}>
                               {busy === `rev_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />} Review
                             </Button>
                           )}
-                          <Button size="sm" className="gap-1.5 text-xs font-semibold" disabled={busy === `app_${p.id}`} onClick={() => doApprove(p.id)}>
+                          <Button size="sm" className="gap-1.5 text-xs font-semibold min-h-[44px]" disabled={busy === `app_${p.id}`} onClick={() => doApprove(p.id)}>
                             {busy === `app_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />} Approve
                           </Button>
-                          <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold" disabled={busy === `rej_${p.id}`} onClick={() => setRejectingId(p.id)}>
+                          <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold min-h-[44px]" disabled={busy === `rej_${p.id}`} onClick={() => setRejectingId(p.id)}>
                             <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Reject
                           </Button>
                         </div>
@@ -442,11 +467,11 @@ export default function AdminDashboard() {
                             aria-label={`Rejection reason for ${p.title}`}
                             className="text-xs"
                           />
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold" disabled={!rejectReason.trim() || busy === `rej_${p.id}`} onClick={() => doReject(p.id)}>
+                          <div className="flex gap-2 r1-form-actions">
+                            <Button size="sm" variant="destructive" className="gap-1.5 text-xs font-semibold min-h-[44px]" disabled={!rejectReason.trim() || busy === `rej_${p.id}`} onClick={() => doReject(p.id)}>
                               {busy === `rej_${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5" aria-hidden="true" />} Confirm rejection
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-xs font-semibold" onClick={() => { setRejectingId(null); setRejectReason(''); }}>Cancel</Button>
+                            <Button size="sm" variant="ghost" className="text-xs font-semibold min-h-[44px]" onClick={() => { setRejectingId(null); setRejectReason(''); }}>Cancel</Button>
                           </div>
                         </div>
                       )}
@@ -500,33 +525,52 @@ export default function AdminDashboard() {
                 {studentRows.length === 0 ? (
                   <R1Empty title="No students yet." />
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[560px] border-collapse text-left">
-                      <thead>
-                        <tr className="border-t-2 border-slate-900 dark:border-slate-100">
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Level</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">XP</th>
-                          <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Projects</th>
-                          <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Published</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {studentRows.map((s) => (
-                          <tr key={s.user_id} className="border-t border-slate-200 dark:border-slate-800">
-                            <td className="max-w-0 py-3 pr-4">
-                              <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200" title={s.display_name}>{s.display_name}</p>
-                              <p className="truncate text-[11px] text-slate-400">{s.email}</p>
-                            </td>
-                            <td className="py-3 pr-4 text-xs text-slate-500">Level {s.level}</td>
-                            <td className="py-3 pr-4 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.xpTotal.toLocaleString()}</td>
-                            <td className="py-3 pr-4 text-xs tabular-nums text-slate-500">{s.projectsCount}</td>
-                            <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.publishedCount}</td>
+                  <>
+                    {/* Mobile: stacked card rows */}
+                    <ol className="md:hidden">
+                      {studentRows.map((s) => (
+                        <li key={s.user_id} className="border-t border-slate-200 py-4 first:border-t-2 first:border-slate-900 dark:border-slate-800 dark:first:border-slate-100">
+                          <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{s.display_name}</p>
+                          <p className="truncate text-[11px] text-slate-400">{s.email}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <span>Level {s.level}</span>
+                            <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.xpTotal.toLocaleString()} XP</span>
+                            <span className="tabular-nums">{s.projectsCount} projects</span>
+                            <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.publishedCount} published</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+
+                    {/* Desktop: wide table */}
+                    <div className="hidden md:block overflow-x-auto r1-table-scroll">
+                      <table className="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                          <tr className="border-t-2 border-slate-900 dark:border-slate-100">
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Student</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Level</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">XP</th>
+                            <th scope="col" className="py-2.5 pr-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Projects</th>
+                            <th scope="col" className="py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Published</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {studentRows.map((s) => (
+                            <tr key={s.user_id} className="border-t border-slate-200 dark:border-slate-800">
+                              <td className="max-w-0 py-3 pr-4">
+                                <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200" title={s.display_name}>{s.display_name}</p>
+                                <p className="truncate text-[11px] text-slate-400">{s.email}</p>
+                              </td>
+                              <td className="py-3 pr-4 text-xs text-slate-500">Level {s.level}</td>
+                              <td className="py-3 pr-4 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.xpTotal.toLocaleString()}</td>
+                              <td className="py-3 pr-4 text-xs tabular-nums text-slate-500">{s.projectsCount}</td>
+                              <td className="py-3 text-right text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{s.publishedCount}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
             </R1Section>
           </TabsContent>

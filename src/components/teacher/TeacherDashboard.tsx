@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowUpRight,
+  Clapperboard,
   Loader2,
   CheckCircle2,
   MessageSquare,
@@ -192,11 +194,14 @@ export default function TeacherDashboard() {
         <R1Loading label={t('r1.loading')} rows={4} />
       ) : (
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-          <TabsList className="flex-wrap h-auto w-full sm:w-auto">
+          <TabsList className="flex-wrap h-auto w-full sm:w-auto r1-tab-scroll">
             <TabsTrigger value="overview">{t('teacher.overview')}</TabsTrigger>
             <TabsTrigger value="students">{t('teacher.students')}</TabsTrigger>
             <TabsTrigger value="community" className="gap-1.5">
               <MessageSquare className="h-3.5 w-3.5" /> {t('teacher.community')}
+            </TabsTrigger>
+            <TabsTrigger value="studio" className="gap-1.5">
+              <Clapperboard className="h-3.5 w-3.5" /> {t('nav.r1tubeStudio')}
             </TabsTrigger>
           </TabsList>
 
@@ -253,7 +258,7 @@ export default function TeacherDashboard() {
                               {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
                             </div>
                             {evaluatingId !== p.id && (
-                              <Button size="sm" className="shrink-0 text-xs font-semibold" onClick={() => setEvaluatingId(p.id)}>
+                              <Button size="sm" className="shrink-0 text-xs font-semibold min-h-[44px] w-full sm:w-auto" onClick={() => setEvaluatingId(p.id)}>
                                 {t('teacher.evaluate')}
                               </Button>
                             )}
@@ -284,12 +289,12 @@ export default function TeacherDashboard() {
                                   className="text-xs"
                                 />
                               </R1Field>
-                              <div className="flex gap-2">
-                                <Button size="sm" className="gap-1.5 text-xs font-semibold" disabled={evalBusy} onClick={() => doEvaluate(p)}>
+                              <div className="flex gap-2 r1-form-actions">
+                                <Button size="sm" className="gap-1.5 text-xs font-semibold min-h-[44px]" disabled={evalBusy} onClick={() => doEvaluate(p)}>
                                   {evalBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                                   {evalBusy ? t('teacher.evaluating') : t('teacher.saveEvaluation')}
                                 </Button>
-                                <Button size="sm" variant="ghost" className="text-xs font-semibold" disabled={evalBusy} onClick={() => setEvaluatingId(null)}>
+                                <Button size="sm" variant="ghost" className="text-xs font-semibold min-h-[44px]" disabled={evalBusy} onClick={() => setEvaluatingId(null)}>
                                   {t('common.cancel')}
                                 </Button>
                               </div>
@@ -411,8 +416,8 @@ export default function TeacherDashboard() {
                                 {formatNumber(sProjects.length)}
                               </p>
                             </div>
-                            <Link href={`/teacher/progression?userId=${profile!.id}`} className="ms-auto">
-                              <Button variant="outline" size="sm" className="text-xs">
+                            <Link href={`/teacher/progression?userId=${profile!.id}`} className="ms-auto w-full sm:w-auto">
+                              <Button variant="outline" size="sm" className="text-xs min-h-[44px] w-full sm:w-auto">
                                 {t('teacher.progression')}
                               </Button>
                             </Link>
@@ -435,6 +440,48 @@ export default function TeacherDashboard() {
           {/* ══════ COMMUNITY ══════ */}
           <TabsContent value="community" className="mt-6">
             <TeacherCommunity />
+          </TabsContent>
+
+          {/* ══════ STUDIO ══════ */}
+          {/* Integration D — R1Tube Studio lives INSIDE the Teacher Dashboard
+              tab strip; it keeps a single implementation at /teacher/r1tube
+              and this tab is its desktop entry surface (no sidebar row). */}
+          <TabsContent value="studio" className="mt-6">
+            <R1Section label={t('nav.r1tubeStudio')} hint={t('r1studio.dash.lede')}>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link href="/teacher/r1tube">
+                  <Button size="sm" className="gap-1.5">
+                    <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('teacher.openStudio')}
+                  </Button>
+                </Link>
+                <Link href="/teacher/r1tube/upload">
+                  <Button size="sm" variant="outline" className="gap-1.5">
+                    {t('r1studio.dash.create')}
+                  </Button>
+                </Link>
+              </div>
+              {/* The Studio's own sections, one tap deeper than the CTA. */}
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { href: '/teacher/r1tube/content', label: t('r1studio.nav.content') },
+                  { href: '/teacher/r1tube/playlists', label: t('r1studio.nav.playlists') },
+                  { href: '/teacher/r1tube/comments', label: t('r1studio.nav.comments') },
+                  { href: '/teacher/r1tube/analytics', label: t('r1studio.nav.analytics') },
+                  { href: '/teacher/r1tube/channel', label: t('r1studio.nav.customization') },
+                  { href: '/teacher/r1tube/settings', label: t('r1studio.nav.settings') },
+                ].map((s) => (
+                  <Link
+                    key={s.href}
+                    href={s.href}
+                    className="group flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:border-slate-700 dark:hover:bg-slate-900"
+                  >
+                    <span className="truncate">{s.label}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:group-hover:text-slate-300" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </R1Section>
           </TabsContent>
         </Tabs>
       )}

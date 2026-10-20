@@ -225,7 +225,7 @@ describe('agent slide-source path', () => {
     expect(result.errors[0].message).toMatch(/SOURCE_VERSION_CONFLICT/);
   });
 
-  it('exposes source metadata + bounded excerpt in context, never behaviour', () => {
+  it('exposes source metadata + bounded code excerpts in context', () => {
     const doc = sourcedDeck();
     const ctx = buildAgentContext(doc, { slideId: slideId(doc), elementIds: [] });
     expect(ctx.slides[0].hasSource).toBe(true);
@@ -233,16 +233,19 @@ describe('agent slide-source path', () => {
     expect(meta?.version).toBe(1);
     expect(meta?.semanticIds).toContain('title-main');
     expect(meta?.html).toContain('Hello R1');
-    // Behaviour travels as a size, not as code — even for small scenes.
+    // Small scene: js excerpt is present but empty, size still reported.
+    expect(meta?.js).toBe('');
     expect(meta?.jsBytes).toBe(0);
-    expect(JSON.stringify(meta)).not.toContain('r1cc');
-    // Behaviour travels as a size, not as code.
+    // Script source travels as a bounded excerpt now — a behaviour change is a
+    // code edit, and the agent edits the script it can see (the excerpt is
+    // capped at SOURCE_JS_EXCERPT, and jsBytes reports the full size).
     const big = setSource(deck(), { html: `<p>${'x'.repeat(9000)}</p>`, css: '', js: 'alert(1);'.repeat(10) });
     const bigCtx = buildAgentContext(big, { slideId: slideId(big), elementIds: [] });
     expect(JSON.stringify(bigCtx).length).toBeLessThan(12000);
     expect(bigCtx.currentSlide?.source?.truncated).toBe(true);
     expect(bigCtx.currentSlide?.source?.jsBytes).toBeGreaterThan(0);
-    expect(JSON.stringify(bigCtx)).not.toContain('alert(1)');
+    expect(bigCtx.currentSlide?.source?.js).toContain('alert(1)');
+    expect(bigCtx.currentSlide?.source?.js.length).toBeLessThanOrEqual(1500);
   });
 });
 

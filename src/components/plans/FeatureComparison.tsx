@@ -119,7 +119,7 @@ export default function FeatureComparison({ period }: { period: BillingPeriod })
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <table className="w-full min-w-[640px] border-collapse">
         <caption className="sr-only">
           {t('plans.compare.caption')}

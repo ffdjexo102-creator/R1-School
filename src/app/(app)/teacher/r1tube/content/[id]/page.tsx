@@ -269,7 +269,9 @@ export default function StudioVideoEditPage() {
             maxLength={5000}
             rows={4}
             onChange={(e) => setForm((f) => (f ? { ...f, description: e.target.value } : f))}
-            className="w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            // Cap the height so the soft keyboard cannot push the Save row
+            // (the last control on this form) out of reach.
+            className="max-h-[35dvh] w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -346,30 +348,32 @@ export default function StudioVideoEditPage() {
         </p>
       )}
 
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] text-slate-400">
-          {video.mediaKind === 'external'
-            ? `${t('r1studio.form.mediaExternal')} · ${video.externalProvider ?? ''}`
-            : t('r1studio.form.mediaHosted')}
-        </span>
-        <div className="flex gap-2">
-          {video.status === 'published' && (
-            <Link href={`/r1tube/${video.id}`}>
-              <Button size="sm" variant="secondary">
-                {t('r1studio.content.watch')}
-              </Button>
-            </Link>
-          )}
-          <Button
-            onClick={() => void save()}
-            disabled={saving || !dirty || !form.title.trim()}
-            className="gap-1.5"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
-            {saving ? t('r1studio.form.saving') : t('r1studio.form.save')}
-          </Button>
+{/* Stacks on a phone so Save keeps a full-width target and the media-kind
+          line can wrap rather than overflowing the row. */}
+        <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="min-w-0 truncate text-[11px] text-slate-400">
+            {video.mediaKind === 'external'
+              ? `${t('r1studio.form.mediaExternal')} · ${video.externalProvider ?? ''}`
+              : t('r1studio.form.mediaHosted')}
+          </span>
+          <div className="r1-form-actions flex gap-2 sm:flex-row">
+            {video.status === 'published' && (
+              <Link href={`/r1tube/${video.id}`} className="w-full sm:w-auto">
+                <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                  {t('r1studio.content.watch')}
+                </Button>
+              </Link>
+            )}
+            <Button
+              onClick={() => void save()}
+              disabled={saving || !dirty || !form.title.trim()}
+              className="w-full gap-1.5 sm:w-auto"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+              {saving ? t('r1studio.form.saving') : t('r1studio.form.save')}
+            </Button>
+          </div>
         </div>
-      </div>
 
       <ConfirmDialog
         open={confirmLeave}

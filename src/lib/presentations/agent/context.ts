@@ -34,6 +34,7 @@ export interface AgentContext {
       /** Bounded excerpt of the live scene — enough to patch precisely. */
       html: string;
       css: string;
+      js: string;
       jsBytes: number;
       truncated: boolean;
     };
@@ -83,16 +84,21 @@ const MAX_DIGEST_ELEMENTS = 60;
 /**
  * Bounded view of a slide's canonical scene for the target slide only:
  * revision (for expectedSourceVersion), size, semantic ids, narrative role —
- * plus a capped excerpt of the live markup/styles so patches are precise.
- * Behaviour travels as a byte count, never as code.
+ * plus a capped excerpt of the live markup, styles and script so patches are
+ * precise (a behaviour change is a code edit, and the agent edits the script
+ * it can see). jsBytes keeps the full size in view for oversized scripts.
  */
 const SOURCE_HTML_EXCERPT = 3000;
-const SOURCE_CSS_EXCERPT = 1500;
+const SOURCE_CSS_EXCERPT = 4500;
+const SOURCE_JS_EXCERPT = 1500;
 
 function digestSlideSource(slide: Slide) {
   const src = slide.source;
   if (!src) throw new Error('digestSlideSource needs slide.source');
-  const truncated = src.html.length > SOURCE_HTML_EXCERPT || src.css.length > SOURCE_CSS_EXCERPT;
+  const truncated =
+    src.html.length > SOURCE_HTML_EXCERPT ||
+    src.css.length > SOURCE_CSS_EXCERPT ||
+    src.js.length > SOURCE_JS_EXCERPT;
   return {
     version: src.sourceVersion ?? 1,
     bytes: src.html.length + src.css.length + src.js.length,
@@ -101,6 +107,9 @@ function digestSlideSource(slide: Slide) {
     ...(slide.narrative?.keyMessage ? { keyMessage: slide.narrative.keyMessage } : {}),
     html: src.html.slice(0, SOURCE_HTML_EXCERPT),
     css: src.css.slice(0, SOURCE_CSS_EXCERPT),
+    // JS is shown too (bounded) — a behaviour change is a code edit, and the
+    // agent must see the script it is rewriting. jsBytes stays for size.
+    js: src.js.slice(0, SOURCE_JS_EXCERPT),
     jsBytes: src.js.length,
     truncated,
   };

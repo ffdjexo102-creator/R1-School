@@ -1,0 +1,316 @@
+{
+  "results": [
+    {
+      "name": "320px: phone member record renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320px: desktop composition is not rendered below md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320px: member name heading is non-empty",
+      "ok": true,
+      "detail": "qa-student"
+    },
+    {
+      "name": "320px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "320px: every main interactive target is >=44px tall",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320px: bottom bar renders with 5 destinations",
+      "ok": true,
+      "detail": "/community,/ai-tutor,/chat,/presentations,/profile"
+    },
+    {
+      "name": "320px: Profile is aria-current on the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320px: bar is pinned to the bottom edge",
+      "ok": true,
+      "detail": "top=787+h=57"
+    },
+    {
+      "name": "320px: bar slots keep >=44px height",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320px: last account row clears the bottom bar",
+      "ok": true,
+      "detail": "row=764 nav=787"
+    },
+    {
+      "name": "375px: phone member record renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375px: desktop composition is not rendered below md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375px: member name heading is non-empty",
+      "ok": true,
+      "detail": "qa-student"
+    },
+    {
+      "name": "375px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "375px: every main interactive target is >=44px tall",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375px: bottom bar renders with 5 destinations",
+      "ok": true,
+      "detail": "/community,/ai-tutor,/chat,/presentations,/profile"
+    },
+    {
+      "name": "375px: Profile is aria-current on the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375px: bar is pinned to the bottom edge",
+      "ok": true,
+      "detail": "top=787+h=57"
+    },
+    {
+      "name": "375px: bar slots keep >=44px height",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375px: last account row clears the bottom bar",
+      "ok": true,
+      "detail": "row=764 nav=787"
+    },
+    {
+      "name": "390px: phone member record renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: desktop composition is not rendered below md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: member name heading is non-empty",
+      "ok": true,
+      "detail": "qa-student"
+    },
+    {
+      "name": "390px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "390px: every main interactive target is >=44px tall",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390px: bottom bar renders with 5 destinations",
+      "ok": true,
+      "detail": "/community,/ai-tutor,/chat,/presentations,/profile"
+    },
+    {
+      "name": "390px: Profile is aria-current on the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: bar is pinned to the bottom edge",
+      "ok": true,
+      "detail": "top=787+h=57"
+    },
+    {
+      "name": "390px: bar slots keep >=44px height",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: last account row clears the bottom bar",
+      "ok": true,
+      "detail": "row=764 nav=787"
+    },
+    {
+      "name": "430px: phone member record renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430px: desktop composition is not rendered below md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430px: member name heading is non-empty",
+      "ok": true,
+      "detail": "qa-student"
+    },
+    {
+      "name": "430px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "430px: every main interactive target is >=44px tall",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430px: bottom bar renders with 5 destinations",
+      "ok": true,
+      "detail": "/community,/ai-tutor,/chat,/presentations,/profile"
+    },
+    {
+      "name": "430px: Profile is aria-current on the bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430px: bar is pinned to the bottom edge",
+      "ok": true,
+      "detail": "top=787+h=57"
+    },
+    {
+      "name": "430px: bar slots keep >=44px height",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430px: last account row clears the bottom bar",
+      "ok": true,
+      "detail": "row=764 nav=787"
+    },
+    {
+      "name": "identity: handle, role chip, level chip, joined chip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "standing: four statistics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "standing: level meter with XP progress",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recent activity: section present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "achievements: honest empty state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "account: address/provider row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no R1 Placement anywhere on the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Edit profile deep-links to /settings#account",
+      "ok": true,
+      "detail": "/settings#account"
+    },
+    {
+      "name": "Progress links to /gamification",
+      "ok": true,
+      "detail": "/gamification"
+    },
+    {
+      "name": "sign out opens the confirmation dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel closes the dialog and stays on /profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Edit profile lands on Settings with the Account tab active",
+      "ok": true,
+      "detail": "Account"
+    },
+    {
+      "name": "RTL: document direction is rtl",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "RTL: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "RTL: row chevrons mirror",
+      "ok": true,
+      "detail": "matrix(-1, 0, 0, -1, 0, 0)"
+    },
+    {
+      "name": "RTL: bottom bar still navigates to Profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark mode: phone record renders with dark theme",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: phone record is not rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: document composition renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: no R1 Placement card",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: no placement call-to-action remains in the record",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px"
+    }
+  ],
+  "failed": [],
+  "pageErrors": []
+}

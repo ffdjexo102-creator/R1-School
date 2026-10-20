@@ -1,0 +1,797 @@
+{
+  "results": [
+    {
+      "name": "deterministic Supabase session established",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop inline create row visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop masthead visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop deck ledger visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone shelf absent from desktop DOM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone generator absent from desktop DOM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop makes no phone model request",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor"
+    },
+    {
+      "name": "desktop fetches the deck list once (dev StrictMode may replay the mount effect)",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor"
+    },
+    {
+      "name": "two desktop sections render",
+      "ok": true,
+      "detail": "[{\"top\":243,\"height\":99,\"left\":288,\"width\":960},{\"top\":381,\"height\":102,\"left\":288,\"width\":960}]"
+    },
+    {
+      "name": "desktop keeps the 40px section rhythm",
+      "ok": true,
+      "detail": "[{\"top\":243,\"height\":99,\"left\":288,\"width\":960},{\"top\":381,\"height\":102,\"left\":288,\"width\":960}]"
+    },
+    {
+      "name": "desktop 1280 has no horizontal overflow",
+      "ok": true,
+      "detail": "scrollWidth 1280 vs 1280"
+    },
+    {
+      "name": "320: shelf visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: shelf no horizontal overflow",
+      "ok": true,
+      "detail": "320/320 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "320: flow opened",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: continue disabled with empty topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: short topic rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: exactly one Back control on design",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: model selector present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: design no horizontal overflow",
+      "ok": true,
+      "detail": "320/320 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "320: design every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: review shows server summary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "320: preview shows slide 1 of 6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: exactly one apply",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "320: theme rode in the apply (no PATCH before Studio)",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "320: selected chip 1 is fully visible (not clipped)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":85,\"right\":129,\"w\":44,\"h\":44,\"text\":\"1\"},\"rail\":{\"left\":81,\"right\":239}}"
+    },
+    {
+      "name": "320: selected chip 6 scrolls into full view",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":191,\"right\":235,\"w\":44,\"h\":44,\"text\":\"6\"},\"rail\":{\"left\":81,\"right\":239}}"
+    },
+    {
+      "name": "320: slide navigation moved the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: previous-slide control works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: preview has a return-to-list action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: preview no horizontal overflow",
+      "ok": true,
+      "detail": "320/320 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "320: preview every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "320: Studio hand-off reached the editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: Studio no horizontal page overflow",
+      "ok": true,
+      "detail": "320/320 span.ms-auto.flex.shrink-0"
+    },
+    {
+      "name": "320: Studio header title visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: Studio deck title is readable, not collapsed",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":127,\"right\":173},\"present\":{\"right\":310},\"headerH\":101,\"vw\":320}"
+    },
+    {
+      "name": "320: Studio Present action is fully reachable",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":127,\"right\":173},\"present\":{\"right\":310},\"headerH\":101,\"vw\":320}"
+    },
+    {
+      "name": "320: Studio phone header wraps to a readable height",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "320: slide drawer handle visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: slide drawer opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: slide drawer closes after choosing a slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "320: slide counter follows selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: shelf visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: shelf no horizontal overflow",
+      "ok": true,
+      "detail": "375/375 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "375: flow opened",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: continue disabled with empty topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: short topic rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: exactly one Back control on design",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: model selector present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: design no horizontal overflow",
+      "ok": true,
+      "detail": "375/375 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "375: design every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: review shows server summary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "375: preview shows slide 1 of 6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: exactly one apply",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "375: theme rode in the apply (no PATCH before Studio)",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "375: selected chip 1 is fully visible (not clipped)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":85,\"right\":129,\"w\":44,\"h\":44,\"text\":\"1\"},\"rail\":{\"left\":81,\"right\":294}}"
+    },
+    {
+      "name": "375: selected chip 6 scrolls into full view",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":246,\"right\":290,\"w\":44,\"h\":44,\"text\":\"6\"},\"rail\":{\"left\":81,\"right\":294}}"
+    },
+    {
+      "name": "375: slide navigation moved the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: previous-slide control works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: preview has a return-to-list action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: preview no horizontal overflow",
+      "ok": true,
+      "detail": "375/375 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "375: preview every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "375: Studio hand-off reached the editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: Studio no horizontal page overflow",
+      "ok": true,
+      "detail": "375/375 span.ms-auto.flex.shrink-0"
+    },
+    {
+      "name": "375: Studio header title visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: Studio deck title is readable, not collapsed",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":182,\"right\":228},\"present\":{\"right\":365},\"headerH\":101,\"vw\":375}"
+    },
+    {
+      "name": "375: Studio Present action is fully reachable",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":182,\"right\":228},\"present\":{\"right\":365},\"headerH\":101,\"vw\":375}"
+    },
+    {
+      "name": "375: Studio phone header wraps to a readable height",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "375: slide drawer handle visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: slide drawer opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: slide drawer closes after choosing a slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375: slide counter follows selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: shelf visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: shelf no horizontal overflow",
+      "ok": true,
+      "detail": "390/390 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "390: flow opened",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: continue disabled with empty topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: short topic rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: exactly one Back control on design",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: model selector present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: design no horizontal overflow",
+      "ok": true,
+      "detail": "390/390 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "390: design every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: review shows server summary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "390: preview shows slide 1 of 6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: exactly one apply",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "390: theme rode in the apply (no PATCH before Studio)",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "390: selected chip 1 is fully visible (not clipped)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":85,\"right\":129,\"w\":44,\"h\":44,\"text\":\"1\"},\"rail\":{\"left\":81,\"right\":309}}"
+    },
+    {
+      "name": "390: selected chip 6 scrolls into full view",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":261,\"right\":305,\"w\":44,\"h\":44,\"text\":\"6\"},\"rail\":{\"left\":81,\"right\":309}}"
+    },
+    {
+      "name": "390: slide navigation moved the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: previous-slide control works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: preview has a return-to-list action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: preview no horizontal overflow",
+      "ok": true,
+      "detail": "390/390 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "390: preview every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "390: Studio hand-off reached the editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: Studio no horizontal page overflow",
+      "ok": true,
+      "detail": "390/390 span.ms-auto.flex.shrink-0"
+    },
+    {
+      "name": "390: Studio header title visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: Studio deck title is readable, not collapsed",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":197,\"right\":243},\"present\":{\"right\":380},\"headerH\":101,\"vw\":390}"
+    },
+    {
+      "name": "390: Studio Present action is fully reachable",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":197,\"right\":243},\"present\":{\"right\":380},\"headerH\":101,\"vw\":390}"
+    },
+    {
+      "name": "390: Studio phone header wraps to a readable height",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "390: slide drawer handle visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: slide drawer opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: slide drawer closes after choosing a slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: slide counter follows selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: edit triggers one autosave PATCH",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply | GET /api/presentations/deck-qa-1 | GET /api/presentations/deck-qa-1 | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | PATCH /api/presentations/deck-qa-1"
+    },
+    {
+      "name": "390: saved title reached the API",
+      "ok": true,
+      "detail": "The Ottoman Empire — edited on phone"
+    },
+    {
+      "name": "390: properties sheet opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: returning to the shelf shows the saved title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390: reopening the deck restores the saved title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: shelf visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: shelf no horizontal overflow",
+      "ok": true,
+      "detail": "430/430 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "430: flow opened",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: continue disabled with empty topic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: short topic rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: exactly one Back control on design",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: model selector present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: four slide-count choices",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: design no horizontal overflow",
+      "ok": true,
+      "detail": "430/430 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "430: design every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: review shows server summary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: one create and one plan before approval",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan"
+    },
+    {
+      "name": "430: preview shows slide 1 of 6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: exactly one apply",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "430: theme rode in the apply (no PATCH before Studio)",
+      "ok": true,
+      "detail": "GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/presentations | GET /api/ai/selection?feature=tutor | GET /api/ai/selection?feature=presentation | GET /api/ai/selection?feature=presentation | POST /api/presentations | POST /api/presentations/agent:plan | POST /api/presentations/agent:apply"
+    },
+    {
+      "name": "430: selected chip 1 is fully visible (not clipped)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":85,\"right\":129,\"w\":44,\"h\":44,\"text\":\"1\"},\"rail\":{\"left\":81,\"right\":349}}"
+    },
+    {
+      "name": "430: selected chip 6 scrolls into full view",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":305,\"right\":349,\"w\":44,\"h\":44,\"text\":\"6\"},\"rail\":{\"left\":81,\"right\":349}}"
+    },
+    {
+      "name": "430: slide navigation moved the preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: previous-slide control works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: preview has a return-to-list action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: preview no horizontal overflow",
+      "ok": true,
+      "detail": "430/430 div.quick-note-animated.fixed.z-40"
+    },
+    {
+      "name": "430: preview every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "430: Studio hand-off reached the editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: Studio no horizontal page overflow",
+      "ok": true,
+      "detail": "430/430 span.ms-auto.flex.shrink-0"
+    },
+    {
+      "name": "430: Studio header title visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: Studio deck title is readable, not collapsed",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":237,\"right\":283},\"present\":{\"right\":420},\"headerH\":101,\"vw\":430}"
+    },
+    {
+      "name": "430: Studio Present action is fully reachable",
+      "ok": true,
+      "detail": "{\"title\":{\"w\":237,\"right\":283},\"present\":{\"right\":420},\"headerH\":101,\"vw\":430}"
+    },
+    {
+      "name": "430: Studio phone header wraps to a readable height",
+      "ok": true,
+      "detail": "101"
+    },
+    {
+      "name": "430: slide drawer handle visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: slide drawer opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: slide drawer closes after choosing a slide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "430: slide counter follows selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "browser Back closes the creation flow (shelf remains)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "browser Back stays on /presentations",
+      "ok": true,
+      "detail": "http://localhost:3010/presentations"
+    },
+    {
+      "name": "browser Back from Studio returns to the deck shelf",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Back to presentations returns to the shelf",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html dir is rtl",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "brief is Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview is Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview exit label is Arabic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "RTL selected chip is fully visible",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active\":{\"left\":261,\"right\":305,\"w\":44,\"h\":44,\"text\":\"1\"},\"rail\":{\"left\":81,\"right\":309}}"
+    },
+    {
+      "name": "RTL no horizontal overflow",
+      "ok": true,
+      "detail": "390/390 next-route-announcer."
+    },
+    {
+      "name": "RTL every control ≥44px",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "dark class applied",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark mode has a dark ground",
+      "ok": true,
+      "detail": "{\"body\":\"rgb(10, 10, 10)\",\"panel\":\"rgb(23, 24, 27)\"}"
+    },
+    {
+      "name": "dark mode no horizontal overflow",
+      "ok": true,
+      "detail": "390/390 div.quick-note-animated.fixed.z-40"
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+}

@@ -1,0 +1,703 @@
+{
+  "student": {
+    "email": "qa-desktop-1792411288702@r1-qa.test",
+    "username": "yasmine_288702",
+    "deterministic": true
+  },
+  "results": [
+    {
+      "name": "1024px: desktop document renders at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: phone record is not rendered at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: h1 is the page title \"Profile\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: h1 no longer carries the display name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: kicker reads the member-record register",
+      "ok": true,
+      "detail": "R1 University · Member record"
+    },
+    {
+      "name": "1024px: masthead lede shows the bio",
+      "ok": true,
+      "detail": "Physics student focused on mechanics and waves. Bu"
+    },
+    {
+      "name": "1024px: masthead meta = handle · joined · level · xp",
+      "ok": true,
+      "detail": "@yasmine_288702 · Joined October 2026 · Level 4 · 1,240 XP"
+    },
+    {
+      "name": "1024px: Identity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: identity plate shows display name",
+      "ok": true,
+      "detail": "Yasmine Saadi"
+    },
+    {
+      "name": "1024px: spec sheet lists Username",
+      "ok": true,
+      "detail": "Username|Email address (read-only)|Joined"
+    },
+    {
+      "name": "1024px: spec sheet lists Email",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: spec sheet lists Joined",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: email row shows the account address",
+      "ok": true,
+      "detail": "qa-desktop-1792411288702@r1-qa.test"
+    },
+    {
+      "name": "1024px: no R1 Placement row in the spec sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: Standing section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: meter aria-valuenow = 49 (1240 XP / level 4)",
+      "ok": true,
+      "detail": "49"
+    },
+    {
+      "name": "1024px: meter label is Level 4 progress",
+      "ok": true,
+      "detail": "Level 4 progress"
+    },
+    {
+      "name": "1024px: meter fill uses the reserved emerald #059669",
+      "ok": true,
+      "detail": "rgb(5, 150, 105)"
+    },
+    {
+      "name": "1024px: meter fill width matches aria-valuenow",
+      "ok": true,
+      "detail": "49%"
+    },
+    {
+      "name": "1024px: xp-to-next line is exact (360 needed · 340 in level)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: figure ledger shows Total XP 1,240",
+      "ok": true,
+      "detail": "/total xp/i -> true · /1,240/ -> true · text: STANDINGRanked by earned XP Level 4 progress 49% 360 XP to Level 5 · 340 XP in level TOTAL XP 1,240 LESSONS 0 AVG QUIZ S"
+    },
+    {
+      "name": "1024px: Recent activity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: four seeded activity rows render",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "1024px: amount colors match the +/− sign language",
+      "ok": true,
+      "detail": "[\"+25 XP\",\"+20 XP\",\"+15 XP\",\"+10 XP\"]"
+    },
+    {
+      "name": "1024px: newest row is the mechanics lesson (+25 XP)",
+      "ok": true,
+      "detail": "1d agoFoundations of mechanics+25 XP"
+    },
+    {
+      "name": "1024px: every row carries a relative <time> stamp",
+      "ok": true,
+      "detail": "1d ago,2d ago,3d ago,4d ago"
+    },
+    {
+      "name": "1024px: Achievements section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: achievements show the empty state, not fake badges",
+      "ok": true,
+      "detail": "ACHIEVEMENTS0 unlocked 0 achievements unlocked. Complete les"
+    },
+    {
+      "name": "1024px: Progress link → /gamification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: Edit profile link → /settings#account",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1024px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "1024px: Edit profile reachable by keyboard Tab",
+      "ok": true,
+      "detail": "17 tab stops"
+    },
+    {
+      "name": "1280px: desktop document renders at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: phone record is not rendered at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: h1 is the page title \"Profile\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: h1 no longer carries the display name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: kicker reads the member-record register",
+      "ok": true,
+      "detail": "R1 University · Member record"
+    },
+    {
+      "name": "1280px: masthead lede shows the bio",
+      "ok": true,
+      "detail": "Physics student focused on mechanics and waves. Bu"
+    },
+    {
+      "name": "1280px: masthead meta = handle · joined · level · xp",
+      "ok": true,
+      "detail": "@yasmine_288702 · Joined October 2026 · Level 4 · 1,240 XP"
+    },
+    {
+      "name": "1280px: Identity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: identity plate shows display name",
+      "ok": true,
+      "detail": "Yasmine Saadi"
+    },
+    {
+      "name": "1280px: spec sheet lists Username",
+      "ok": true,
+      "detail": "Username|Email address (read-only)|Joined"
+    },
+    {
+      "name": "1280px: spec sheet lists Email",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: spec sheet lists Joined",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: email row shows the account address",
+      "ok": true,
+      "detail": "qa-desktop-1792411288702@r1-qa.test"
+    },
+    {
+      "name": "1280px: no R1 Placement row in the spec sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: Standing section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: meter aria-valuenow = 49 (1240 XP / level 4)",
+      "ok": true,
+      "detail": "49"
+    },
+    {
+      "name": "1280px: meter label is Level 4 progress",
+      "ok": true,
+      "detail": "Level 4 progress"
+    },
+    {
+      "name": "1280px: meter fill uses the reserved emerald #059669",
+      "ok": true,
+      "detail": "rgb(5, 150, 105)"
+    },
+    {
+      "name": "1280px: meter fill width matches aria-valuenow",
+      "ok": true,
+      "detail": "49%"
+    },
+    {
+      "name": "1280px: xp-to-next line is exact (360 needed · 340 in level)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: figure ledger shows Total XP 1,240",
+      "ok": true,
+      "detail": "/total xp/i -> true · /1,240/ -> true · text: STANDINGRanked by earned XP Level 4 progress 49% 360 XP to Level 5 · 340 XP in level TOTAL XP 1,240 LESSONS 0 AVG QUIZ S"
+    },
+    {
+      "name": "1280px: Recent activity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: four seeded activity rows render",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "1280px: amount colors match the +/− sign language",
+      "ok": true,
+      "detail": "[\"+25 XP\",\"+20 XP\",\"+15 XP\",\"+10 XP\"]"
+    },
+    {
+      "name": "1280px: newest row is the mechanics lesson (+25 XP)",
+      "ok": true,
+      "detail": "1d agoFoundations of mechanics+25 XP"
+    },
+    {
+      "name": "1280px: every row carries a relative <time> stamp",
+      "ok": true,
+      "detail": "1d ago,2d ago,3d ago,4d ago"
+    },
+    {
+      "name": "1280px: Achievements section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: achievements show the empty state, not fake badges",
+      "ok": true,
+      "detail": "ACHIEVEMENTS0 unlocked 0 achievements unlocked. Complete les"
+    },
+    {
+      "name": "1280px: Progress link → /gamification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: Edit profile link → /settings#account",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1280px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "1280px: Edit profile reachable by keyboard Tab",
+      "ok": true,
+      "detail": "17 tab stops"
+    },
+    {
+      "name": "1440px: desktop document renders at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: phone record is not rendered at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: h1 is the page title \"Profile\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: h1 no longer carries the display name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: kicker reads the member-record register",
+      "ok": true,
+      "detail": "R1 University · Member record"
+    },
+    {
+      "name": "1440px: masthead lede shows the bio",
+      "ok": true,
+      "detail": "Physics student focused on mechanics and waves. Bu"
+    },
+    {
+      "name": "1440px: masthead meta = handle · joined · level · xp",
+      "ok": true,
+      "detail": "@yasmine_288702 · Joined October 2026 · Level 4 · 1,240 XP"
+    },
+    {
+      "name": "1440px: Identity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: identity plate shows display name",
+      "ok": true,
+      "detail": "Yasmine Saadi"
+    },
+    {
+      "name": "1440px: spec sheet lists Username",
+      "ok": true,
+      "detail": "Username|Email address (read-only)|Joined"
+    },
+    {
+      "name": "1440px: spec sheet lists Email",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: spec sheet lists Joined",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: email row shows the account address",
+      "ok": true,
+      "detail": "qa-desktop-1792411288702@r1-qa.test"
+    },
+    {
+      "name": "1440px: no R1 Placement row in the spec sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: Standing section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: meter aria-valuenow = 49 (1240 XP / level 4)",
+      "ok": true,
+      "detail": "49"
+    },
+    {
+      "name": "1440px: meter label is Level 4 progress",
+      "ok": true,
+      "detail": "Level 4 progress"
+    },
+    {
+      "name": "1440px: meter fill uses the reserved emerald #059669",
+      "ok": true,
+      "detail": "rgb(5, 150, 105)"
+    },
+    {
+      "name": "1440px: meter fill width matches aria-valuenow",
+      "ok": true,
+      "detail": "49%"
+    },
+    {
+      "name": "1440px: xp-to-next line is exact (360 needed · 340 in level)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: figure ledger shows Total XP 1,240",
+      "ok": true,
+      "detail": "/total xp/i -> true · /1,240/ -> true · text: STANDINGRanked by earned XP Level 4 progress 49% 360 XP to Level 5 · 340 XP in level TOTAL XP 1,240 LESSONS 0 AVG QUIZ S"
+    },
+    {
+      "name": "1440px: Recent activity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: four seeded activity rows render",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "1440px: amount colors match the +/− sign language",
+      "ok": true,
+      "detail": "[\"+25 XP\",\"+20 XP\",\"+15 XP\",\"+10 XP\"]"
+    },
+    {
+      "name": "1440px: newest row is the mechanics lesson (+25 XP)",
+      "ok": true,
+      "detail": "1d agoFoundations of mechanics+25 XP"
+    },
+    {
+      "name": "1440px: every row carries a relative <time> stamp",
+      "ok": true,
+      "detail": "1d ago,2d ago,3d ago,4d ago"
+    },
+    {
+      "name": "1440px: Achievements section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: achievements show the empty state, not fake badges",
+      "ok": true,
+      "detail": "ACHIEVEMENTS0 unlocked 0 achievements unlocked. Complete les"
+    },
+    {
+      "name": "1440px: Progress link → /gamification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: Edit profile link → /settings#account",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1440px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "1440px: Edit profile reachable by keyboard Tab",
+      "ok": true,
+      "detail": "17 tab stops"
+    },
+    {
+      "name": "768px: desktop document renders at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: phone record is not rendered at md+",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: h1 is the page title \"Profile\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: h1 no longer carries the display name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: kicker reads the member-record register",
+      "ok": true,
+      "detail": "R1 University · Member record"
+    },
+    {
+      "name": "768px: masthead lede shows the bio",
+      "ok": true,
+      "detail": "Physics student focused on mechanics and waves. Bu"
+    },
+    {
+      "name": "768px: masthead meta = handle · joined · level · xp",
+      "ok": true,
+      "detail": "@yasmine_288702 · Joined October 2026 · Level 4 · 1,240 XP"
+    },
+    {
+      "name": "768px: Identity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: identity plate shows display name",
+      "ok": true,
+      "detail": "Yasmine Saadi"
+    },
+    {
+      "name": "768px: spec sheet lists Username",
+      "ok": true,
+      "detail": "Username|Email address (read-only)|Joined"
+    },
+    {
+      "name": "768px: spec sheet lists Email",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: spec sheet lists Joined",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: email row shows the account address",
+      "ok": true,
+      "detail": "qa-desktop-1792411288702@r1-qa.test"
+    },
+    {
+      "name": "768px: no R1 Placement row in the spec sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: Standing section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: meter aria-valuenow = 49 (1240 XP / level 4)",
+      "ok": true,
+      "detail": "49"
+    },
+    {
+      "name": "768px: meter label is Level 4 progress",
+      "ok": true,
+      "detail": "Level 4 progress"
+    },
+    {
+      "name": "768px: meter fill uses the reserved emerald #059669",
+      "ok": true,
+      "detail": "rgb(5, 150, 105)"
+    },
+    {
+      "name": "768px: meter fill width matches aria-valuenow",
+      "ok": true,
+      "detail": "49%"
+    },
+    {
+      "name": "768px: xp-to-next line is exact (360 needed · 340 in level)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: figure ledger shows Total XP 1,240",
+      "ok": true,
+      "detail": "/total xp/i -> true · /1,240/ -> true · text: STANDINGRanked by earned XP Level 4 progress 49% 360 XP to Level 5 · 340 XP in level TOTAL XP 1,240 LESSONS 0 AVG QUIZ S"
+    },
+    {
+      "name": "768px: Recent activity section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: four seeded activity rows render",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "768px: amount colors match the +/− sign language",
+      "ok": true,
+      "detail": "[\"+25 XP\",\"+20 XP\",\"+15 XP\",\"+10 XP\"]"
+    },
+    {
+      "name": "768px: newest row is the mechanics lesson (+25 XP)",
+      "ok": true,
+      "detail": "1d agoFoundations of mechanics+25 XP"
+    },
+    {
+      "name": "768px: every row carries a relative <time> stamp",
+      "ok": true,
+      "detail": "1d ago,2d ago,3d ago,4d ago"
+    },
+    {
+      "name": "768px: Achievements section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: achievements show the empty state, not fake badges",
+      "ok": true,
+      "detail": "ACHIEVEMENTS0 unlocked 0 achievements unlocked. Complete les"
+    },
+    {
+      "name": "768px: Progress link → /gamification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: Edit profile link → /settings#account",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "768px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "768px: Edit profile reachable by keyboard Tab",
+      "ok": true,
+      "detail": "17 tab stops"
+    },
+    {
+      "name": "390px: phone record renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: desktop document is not rendered below md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: mobile bottom bar renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px"
+    },
+    {
+      "name": "dark mode: desktop document renders with dark theme",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark mode: meter keeps the emerald accent",
+      "ok": true,
+      "detail": "rgb(5, 150, 105)"
+    },
+    {
+      "name": "RTL: document direction is rtl",
+      "ok": true,
+      "detail": "rtl"
+    },
+    {
+      "name": "RTL: h1 is Arabic",
+      "ok": true,
+      "detail": "الملف الشخصي"
+    },
+    {
+      "name": "RTL: no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=0px []"
+    },
+    {
+      "name": "RTL: activity ledger still renders",
+      "ok": true,
+      "detail": "rows=4"
+    }
+  ],
+  "failed": [],
+  "pageErrors": [
+    "desktop console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+}

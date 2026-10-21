@@ -17,8 +17,9 @@ export const runtime = 'nodejs';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string; versionId: string } },
+  props: { params: Promise<{ id: string; versionId: string }> }
 ) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();

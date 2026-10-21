@@ -9,7 +9,7 @@ import { getComponentDef } from '../registry';
 import { R1_THEMES } from '../themes';
 import type { Presentation } from '../schema';
 import { newId } from '../schema';
-import { CUSTOM_CODE_LIMITS, SLIDE_SOURCE_LIMITS } from '../custom-code';
+import { boundAnimationLoops, CUSTOM_CODE_LIMITS, SLIDE_SOURCE_LIMITS } from '../custom-code';
 import { formatCodeWithinLimits } from '../code-format';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
@@ -35,7 +35,12 @@ function formatCodePayload(
   limits: { html: number; css: number; js: number },
 ): { html: string; css: string; js: string } {
   assertCodePayloadIsBounded(code);
-  return formatCodeWithinLimits(code as { html?: unknown; css?: unknown; js?: unknown }, limits);
+  // An unbounded animation loop in generated code replays forever in Present
+  // mode ("the animations never stop restarting"). The agent's CSS is bounded
+  // here, on every path that emits code, so a generated deck always settles.
+  const src = code as { html?: unknown; css?: unknown; js?: unknown };
+  const bounded = boundAnimationLoops(typeof src.css === 'string' ? src.css : '');
+  return formatCodeWithinLimits({ ...src, css: bounded.css }, limits);
 }
 
 export function createRefScope(): RefScope {

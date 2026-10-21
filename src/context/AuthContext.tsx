@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { isInvalidAuthSession } from '@/lib/supabase/session-recovery';
 import type { User, Session } from '@supabase/supabase-js';
 import { getAllRegisteredAccounts, registerAccount } from '@/lib/user-registry';
 import { syncProfileToDb, getMyRoles } from '@/lib/supabase/social';
@@ -574,7 +575,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // ── Refresh User ──────────────────────────────────────────────────────────
   const refreshUser = async () => {
-    const { data: { user: refreshed } } = await supabase.auth.getUser();
+    const { data: { user: refreshed }, error } = await supabase.auth.getUser();
+    if (error) {
+      if (isInvalidAuthSession(error)) {
+        // Authoritative rejection (e.g. the account was deleted elsewhere):
+        // the presented session can never verify again, so drop it instead
+        // of re-sending a stale cookie that repeats the failure forever.
+        // signOut ignores the revoke failure for unknown users/auth sessions
+        // and removes all session cookies (incl. chunks) locally.
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          /* local state is cleared below regardless */
+        }
+        setSupabaseUser(null);
+        setUser(null);
+        setSession(null);
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem(LOCAL_USER_KEY);
+        }
+      }
+      return;
+    }
     if (refreshed) {
       setSupabaseUser(refreshed);
       setCurrentUserSession(await applyDbRoles(buildProfile(refreshed)));

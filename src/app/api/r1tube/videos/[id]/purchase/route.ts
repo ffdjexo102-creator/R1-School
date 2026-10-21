@@ -13,7 +13,7 @@ import type { VideoRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/videos/[id]/purchase — begin a purchase.
@@ -26,7 +26,8 @@ type Params = { params: { id: string } };
  * written here, and the provider's webhook will call the service-role RPC
  * `r1tube_complete_purchase` to grant access.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

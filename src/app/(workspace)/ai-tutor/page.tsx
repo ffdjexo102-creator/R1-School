@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useRef, useEffect, Suspense, useCallback } from 'react';
 import Link from 'next/link';
@@ -21,7 +21,8 @@ import {
   Key,
   ExternalLink,
   BookOpen,
-  ImagePlus,
+  Paperclip,
+  FileText,
   X,
   MoreHorizontal,
   ChevronDown,
@@ -43,11 +44,21 @@ import {
   getStoredPowerMode,
   setStoredPowerMode,
   sendGeminiStreamingMessage, 
-  createChatContentParts,
+  buildChatContentParts,
   validateChatImage,
   MAX_IMAGES_PER_MESSAGE,
   ChatContentPart,
+  ChatFileInput,
 } from '@/lib/ai/gemini';
+import {
+  CHAT_FILE_ACCEPT,
+  MAX_DOCUMENTS_PER_MESSAGE,
+  detectChatDocumentType,
+  extractChatDocumentText,
+  fileToDataUrl,
+  resolveFileMimeType,
+  validateChatDocument,
+} from '@/lib/ai/documents';
 import { GeminiSettingsModal } from '@/components/ai/GeminiSettingsModal';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { useAuth } from '@/context/AuthContext';
@@ -79,13 +90,32 @@ interface Message {
   tokensUsed?: number;
   /** Image data URLs attached to this user message (display + API payload). */
   images?: string[];
+  /** Documents attached to this user message (PDF / Word / text). */
+  documents?: TutorDocumentMeta[];
 }
 
-interface ImageAttachment {
+/**
+ * A document attached to a message. Persisted with the conversation so the
+ * attachment survives a reload; PDFs keep only their identity (the bytes go
+ * to the model, not to the database), extracted documents keep their text.
+ */
+interface TutorDocumentMeta {
+  name: string;
+  kind: 'pdf' | 'text';
+  size: number;
+  text?: string;
+}
+
+/** An attachment staged in the composer, before it is sent. */
+interface TutorAttachment {
   id: string;
   name: string;
-  dataUrl: string;
   size: number;
+  kind: 'image' | 'pdf' | 'text';
+  /** Data URL for images and PDFs (sent to the model as bytes). */
+  dataUrl?: string;
+  /** Plain text extracted locally from a Word / text document. */
+  text?: string;
 }
 
 export default function AITutorPage() {
@@ -112,7 +142,7 @@ function AITutorPageInner() {
     model: GEMINI_MODELS[0].id,
   });
 
-  // The account's "tutor" model selection — shared with Quick AI, validated
+  // The account's "tutor" model selection â€” shared with Quick AI, validated
   // server-side, persisted per feature. Gemini fallback only until it loads.
   const tutorModels = useModelSelection('tutor');
   const selectedModel = tutorModels.state?.selection?.modelId ?? GEMINI_MODELS[0].id;
@@ -130,7 +160,7 @@ function AITutorPageInner() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Mobile Back for this full-screen surface: history pop when there is
-  // history (e.g. Community/Assistant → here), Dashboard otherwise.
+  // history (e.g. Community/Assistant â†’ here), Dashboard otherwise.
   const goBack = useSmartBack('/dashboard');
 
   // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
@@ -150,7 +180,7 @@ function AITutorPageInner() {
 
   const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
 
-  // ── Work Mode — private Beta, admin-only ─────────────────────────────────
+  // â”€â”€ Work Mode â€” private Beta, admin-only â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // For students/teachers Work Mode effectively does not exist: no entry
   // points are rendered and any direct ?mode=work / stored preference is
   // coerced back to chat (server APIs additionally enforce 403).
@@ -209,8 +239,8 @@ function AITutorPageInner() {
     router.push(`/ai-tutor${qs ? `?${qs}` : ''}`, { scroll: false });
   };
 
-  // ── R1 Learning Engine context (deterministic snapshot injected into the
-  // system prompt — the LLM teaches, it never re-assesses the learner) ───────
+  // â”€â”€ R1 Learning Engine context (deterministic snapshot injected into the
+  // system prompt â€” the LLM teaches, it never re-assesses the learner) â”€â”€â”€â”€â”€â”€â”€
   const [r1Context, setR1Context] = useState('');
 
   useEffect(() => {
@@ -222,7 +252,7 @@ function AITutorPageInner() {
         if (!cancelled && data?.r1?.context) setR1Context(data.r1.context);
       })
       .catch(() => {
-        /* R1 unavailable (not migrated yet) — tutor works without it. */
+        /* R1 unavailable (not migrated yet) â€” tutor works without it. */
       });
     return () => {
       cancelled = true;
@@ -235,55 +265,80 @@ function AITutorPageInner() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [stickToBottom, setStickToBottom] = useState(true);
-  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // ── Image attachments (≤ 20 MB each, max 4 per message) ───────────────────
-  const [attachments, setAttachments] = useState<ImageAttachment[]>([]);
-  const [imageError, setImageError] = useState('');
+  // â”€â”€ Attachments (â‰¤ 4 images, â‰¤ 3 documents, each under 20 MB) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const [attachments, setAttachments] = useState<TutorAttachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState('');
 
-  const handleImageFiles = (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setImageError('');
-    const pending: File[] = [];
-    for (const file of Array.from(files)) {
-      const err = validateChatImage(file);
-      if (err) {
-        setImageError(err);
-        continue;
-      }
-      pending.push(file);
+  const newAttachmentId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  /** Stage one image: validated, then read as a data URL. */
+  const stageImageAttachment = async (file: File): Promise<TutorAttachment> => {
+    const err = validateChatImage(file);
+    if (err) throw new Error(err);
+    const dataUrl = await fileToDataUrl(file, resolveFileMimeType(file));
+    return { id: newAttachmentId(), name: file.name, size: file.size, kind: 'image', dataUrl };
+  };
+
+  /**
+   * Stage one document: a PDF travels as bytes (the model reads it natively),
+   * a Word or text file is read locally and travels as its text.
+   */
+  const stageDocumentAttachment = async (file: File): Promise<TutorAttachment> => {
+    const err = validateChatDocument(file);
+    if (err) throw new Error(err);
+    const id = newAttachmentId();
+    if (detectChatDocumentType(file) === 'pdf') {
+      const dataUrl = await fileToDataUrl(file, 'application/pdf');
+      return { id, name: file.name, size: file.size, kind: 'pdf', dataUrl };
     }
-    pending.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string') return;
-        setAttachments((prev) => {
-          if (prev.length >= MAX_IMAGES_PER_MESSAGE) {
-            setImageError(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
-            return prev;
-          }
-          return [
-            ...prev,
-            {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              name: file.name,
-              dataUrl: reader.result as string,
-              size: file.size,
-            },
-          ];
-        });
-      };
-      reader.readAsDataURL(file);
-    });
-    if (imageInputRef.current) imageInputRef.current.value = '';
+    const text = await extractChatDocumentText(file);
+    if (!text.trim()) throw new Error(`"${file.name}" contains no readable text.`);
+    return { id, name: file.name, size: file.size, kind: 'text', text };
+  };
+
+  /**
+   * Stage the picked files. A rejected file never blocks the others â€” the
+   * reason is shown in the composer and the rest of the batch is kept.
+   */
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setAttachmentError('');
+    // Counted locally: the loop awaits between files, so the state may be
+    // stale by the time the next file is staged.
+    let imageCount = attachments.filter((a) => a.kind === 'image').length;
+    let documentCount = attachments.filter((a) => a.kind !== 'image').length;
+
+    for (const file of Array.from(files)) {
+      const isImage = resolveFileMimeType(file).startsWith('image/');
+      try {
+        if (isImage && imageCount >= MAX_IMAGES_PER_MESSAGE) {
+          throw new Error(`Maximum ${MAX_IMAGES_PER_MESSAGE} images per message.`);
+        }
+        if (!isImage && documentCount >= MAX_DOCUMENTS_PER_MESSAGE) {
+          throw new Error(`Maximum ${MAX_DOCUMENTS_PER_MESSAGE} documents per message.`);
+        }
+        const attachment = isImage
+          ? await stageImageAttachment(file)
+          : await stageDocumentAttachment(file);
+        if (isImage) imageCount += 1;
+        else documentCount += 1;
+        setAttachments((prev) => [...prev, attachment]);
+      } catch (err) {
+        setAttachmentError(
+          err instanceof Error ? err.message : `"${file.name}" could not be read.`
+        );
+      }
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const removeAttachment = (id: string) => {
     setAttachments((prev) => prev.filter((a) => a.id !== id));
-    if (attachments.length <= 1) setImageError('');
   };
 
-  // Check connection on mount and when settings close (server-side truth —
+  // Check connection on mount and when settings close (server-side truth â€”
   // the key itself never reaches the client).
   const checkKey = async () => {
     try {
@@ -303,7 +358,7 @@ function AITutorPageInner() {
     checkKey();
   }, [isSettingsOpen]);
 
-  // ── Persistent conversations ────────────────────────────────────────────
+  // â”€â”€ Persistent conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversationList, setConversationList] = useState<TutorConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
@@ -335,7 +390,7 @@ function AITutorPageInner() {
   }, [refreshConversationList]);
 
   // A deep-linked conversation may exist but not be in the loaded page of the
-  // list — refresh once so it appears (guarded against repeat attempts).
+  // list â€” refresh once so it appears (guarded against repeat attempts).
   useEffect(() => {
     if (!activeConversationId || conversationsLoading) return;
     if (conversationList.some((c) => c.id === activeConversationId)) return;
@@ -368,6 +423,9 @@ function AITutorPageInner() {
         model: typeof r.metadata?.model === 'string' ? r.metadata.model : undefined,
         tokensUsed: r.tokens_used || undefined,
         images: Array.isArray(r.metadata?.images) ? (r.metadata.images as string[]) : undefined,
+        documents: Array.isArray(r.metadata?.documents)
+          ? (r.metadata.documents as TutorDocumentMeta[])
+          : undefined,
       }));
       setMessages(restored);
       setActiveConversationId(conv.id);
@@ -417,7 +475,7 @@ function AITutorPageInner() {
 
   // Only follow the stream while the user is at (or near) the bottom. If they
   // scroll up to read an earlier part of the answer, stop auto-scrolling so
-  // the model keeps typing without yanking the view — and show a "jump to
+  // the model keeps typing without yanking the view â€” and show a "jump to
   // bottom" button instead.
   const handleMessagesScroll = () => {
     const el = scrollContainerRef.current;
@@ -455,13 +513,30 @@ function AITutorPageInner() {
     setStickToBottom(true);
     setApiError(null);
     const userText = inputValue.trim();
-    const imageDataUrls = attachments.map((a) => a.dataUrl);
+    const imageDataUrls = attachments
+      .filter((a) => a.kind === 'image')
+      .map((a) => a.dataUrl as string);
+    const documentMeta: TutorDocumentMeta[] = attachments
+      .filter((a) => a.kind !== 'image')
+      .map((a) => ({
+        name: a.name,
+        kind: a.kind === 'pdf' ? 'pdf' : 'text',
+        size: a.size,
+        ...(a.kind === 'text' ? { text: a.text } : {}),
+      }));
+    // The payload: images and PDFs as bytes, documents as extracted text.
+    const fileInputs: ChatFileInput[] = attachments.map((a) =>
+      a.kind === 'text'
+        ? { kind: 'text', name: a.name, text: a.text }
+        : { kind: a.kind, name: a.name, dataUrl: a.dataUrl }
+    );
     const userMsg: Message = {
       id: `msg_user_${Date.now()}`,
       role: 'user',
       content: userText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       images: imageDataUrls.length ? imageDataUrls : undefined,
+      documents: documentMeta.length ? documentMeta : undefined,
     };
 
     const newHistory = [...messages, userMsg];
@@ -469,7 +544,7 @@ function AITutorPageInner() {
     setInputValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     setAttachments([]);
-    setImageError('');
+    setAttachmentError('');
     setIsLoading(true);
 
     // First message of a fresh chat: create the conversation so everything
@@ -479,7 +554,7 @@ function AITutorPageInner() {
       try {
         const conv = await createAiConversation({
           userId: user.id,
-          title: deriveConversationTitle(userText),
+          title: deriveConversationTitle(userText || documentMeta[0]?.name || ''),
           modelName: selectedModel,
           persona: selectedPersona,
           powerMode: selectedPower,
@@ -510,7 +585,10 @@ function AITutorPageInner() {
         {
           role: 'user',
           content: userText,
-          metadata: imageDataUrls.length ? { images: imageDataUrls } : {},
+          metadata: {
+            ...(imageDataUrls.length ? { images: imageDataUrls } : {}),
+            ...(documentMeta.length ? { documents: documentMeta } : {}),
+          },
         },
         currentSettings
       );
@@ -518,12 +596,12 @@ function AITutorPageInner() {
       setApiError('Your message could not be saved to conversation history.');
     }
 
-    // Multimodal payload: latest user message carries images when attached.
+    // Multimodal payload: the latest user message carries the attachments.
     const apiMessages: { role: 'user' | 'assistant'; content: string | ChatContentPart[] }[] =
       newHistory.map((m) => ({ role: m.role, content: m.content }));
-    if (imageDataUrls.length > 0) {
+    if (fileInputs.length > 0) {
       const last = apiMessages[apiMessages.length - 1];
-      last.content = createChatContentParts(String(last.content), imageDataUrls);
+      last.content = buildChatContentParts(String(last.content), fileInputs);
     }
 
     const apiKey = undefined; // resolved server-side: env key, then the user's stored key
@@ -561,7 +639,7 @@ function AITutorPageInner() {
           ...apiMessages,
         ],
       },
-      // onChunk — append each token to the streaming message
+      // onChunk â€” append each token to the streaming message
       (text: string) => {
         streamedText += text;
         setMessages((prev) =>
@@ -570,7 +648,7 @@ function AITutorPageInner() {
           )
         );
       },
-      // onDone — finalize the message, then persist it
+      // onDone â€” finalize the message, then persist it
       (model: string) => {
         setMessages((prev) =>
           prev.map((m) =>
@@ -587,10 +665,10 @@ function AITutorPageInner() {
           .catch(() => {});
         setIsLoading(false);
       },
-      // onError — show error message and persist it too
+      // onError â€” show error message and persist it too
       (error: string) => {
         setApiError(error);
-        const errorContent = `❌ Gemini API Request Failed:\n${error}`;
+        const errorContent = `âŒ Gemini API Request Failed:\n${error}`;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === streamingMsgId
@@ -683,8 +761,12 @@ function AITutorPageInner() {
   const currentModelName = GEMINI_MODELS.find((m) => m.id === selectedModel)?.name
     ?? (tutorModels.state?.selection?.providerLabel &&
         !selectedModel.toLowerCase().includes(tutorModels.state.selection.providerLabel.toLowerCase())
-      ? `${tutorModels.state.selection.providerLabel} · ${selectedModel}`
+      ? `${tutorModels.state.selection.providerLabel} Â· ${selectedModel}`
       : selectedModel);
+
+  // Attachment counters for the composer hint.
+  const stagedImageCount = attachments.filter((a) => a.kind === 'image').length;
+  const stagedDocumentCount = attachments.filter((a) => a.kind !== 'image').length;
 
   // Work Mode replaces the chat column (same Assistant page, same shell).
   // Private Beta: only admins ever reach the workspace, even via ?mode=work.
@@ -706,7 +788,7 @@ function AITutorPageInner() {
   className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
   style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
 >
-      {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â• CONVERSATION PANEL â€” history (desktop panel + mobile drawer) â•â•â•â•â•â•â•â•â•â• */}
         <TutorConversationPanel
         conversations={conversationList}
         activeId={activeConversationId}
@@ -720,7 +802,7 @@ function AITutorPageInner() {
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         headerSlot={
-          // Cross-navigation to the Lessons Generator — the AI Assist Chat's
+          // Cross-navigation to the Lessons Generator â€” the AI Assist Chat's
           // desktop entry point back into the lesson pipeline. Desktop header
           // only; the mobile drawer layout is untouched.
           <Link
@@ -734,7 +816,7 @@ function AITutorPageInner() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar — Back to the parent surface + history access
+        {/* Mobile top bar â€” Back to the parent surface + history access
             (desktop uses the side panel and browser chrome). */}
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200/80 px-3 md:hidden dark:border-slate-800">
           <button
@@ -764,7 +846,7 @@ function AITutorPageInner() {
               size="sm"
               onClick={() => setMode(true)}
               className="h-8 shrink-0 gap-1.5 text-xs"
-              title="Work Mode · Beta — build web projects with the agent"
+              title="Work Mode Â· Beta â€” build web projects with the agent"
             >
               <Hammer className="h-3.5 w-3.5" aria-hidden="true" /> Work
               <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
@@ -774,7 +856,7 @@ function AITutorPageInner() {
           )}
         </div>
 
-      {/* ══════════ CONVERSATION — edge-to-edge workspace ══════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â• CONVERSATION â€” edge-to-edge workspace â•â•â•â•â•â•â•â•â•â• */}
       <div
         ref={scrollContainerRef}
         onScroll={handleMessagesScroll}
@@ -799,7 +881,7 @@ function AITutorPageInner() {
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               <span className="min-w-0 truncate">Answering with lesson in context: {lessonContext}</span>
-              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">• {lessonPart}</span>}
+              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">â€¢ {lessonPart}</span>}
             </div>
           )}
 
@@ -842,7 +924,7 @@ function AITutorPageInner() {
                 </div>
               )}
 
-              {/* Message content — flat typography for assistant, hairline chip for user */}
+              {/* Message content â€” flat typography for assistant, hairline chip for user */}
               <div
                 dir={detectContentDir(msg.content)}
                 className={cn(
@@ -865,6 +947,20 @@ function AITutorPageInner() {
                             alt={`Attachment ${i + 1}`}
                             className="h-40 w-full rounded-md border border-slate-200 dark:border-slate-700 object-cover"
                           />
+                        ))}
+                      </div>
+                    )}
+                    {msg.documents && msg.documents.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {msg.documents.map((doc, i) => (
+                          <span
+                            key={`${doc.name}-${i}`}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            title={doc.kind === 'pdf' ? 'PDF attachment' : 'Document attachment'}
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                            <span className="truncate">{doc.name}</span>
+                          </span>
                         ))}
                       </div>
                     )}
@@ -919,7 +1015,7 @@ function AITutorPageInner() {
         </div>
       </div>
 
-      {/* ══════════ COMPOSER — anchored at the bottom ══════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â• COMPOSER â€” anchored at the bottom â•â•â•â•â•â•â•â•â•â• */}
       <div className="shrink-0">
         <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2.5 sm:px-6 md:pb-6 md:pt-4">
           {/* Missing API key notice */}
@@ -956,36 +1052,49 @@ function AITutorPageInner() {
               <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
                 {attachments.map((a) => (
                   <div key={a.id} className="relative group/att">
-                    <img
-                      src={a.dataUrl}
-                      alt={a.name}
-                      className="h-14 w-14 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
-                    />
+                    {a.kind === 'image' ? (
+                      <img
+                        src={a.dataUrl}
+                        alt={a.name}
+                        className="h-14 w-14 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-14 w-40 max-w-[45vw] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-slate-700 dark:bg-slate-900"
+                        title={a.kind === 'pdf' ? `${a.name} â€” read natively by the model` : `${a.name} â€” text extracted`}
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                          {a.name}
+                        </span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => removeAttachment(a.id)}
                       className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/80 text-white transition-colors hover:bg-red-600"
                       title={`Remove ${a.name}`}
+                      aria-label={`Remove ${a.name}`}
                     >
                       <X className="h-3 w-3" />
                     </button>
                   </div>
                 ))}
                 <span className="text-[10px] font-medium text-slate-400">
-                  {attachments.length}/{MAX_IMAGES_PER_MESSAGE} images • each under 20 MB
+                  {stagedImageCount}/{MAX_IMAGES_PER_MESSAGE} images Â· {stagedDocumentCount}/{MAX_DOCUMENTS_PER_MESSAGE} documents â€¢ each under 20 MB
                 </span>
               </div>
             )}
-            {imageError && (
+            {attachmentError && (
               <div className="px-3 pt-2.5">
-                <R1Error message={imageError} />
+                <R1Error message={attachmentError} />
               </div>
             )}
 
-            {/* Mobile secondary tools — model, persona, power and the API key.
+            {/* Mobile secondary tools â€” model, persona, power and the API key.
                 Hidden by default behind the dedicated toggle in the controls
                 row below, so the focused composer is just the field and Send.
-                Three controls to a row keeps every tap target ≥44px on a
+                Three controls to a row keeps every tap target â‰¥44px on a
                 320px screen. */}
             {toolsOpen && (
               <div id="r1-mobile-tools" className="space-y-2 px-3 pt-3 md:hidden">
@@ -1014,7 +1123,7 @@ function AITutorPageInner() {
                     value={selectedPower}
                     onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
                     aria-label="Power mode"
-                    title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
+                    title={`${currentPower.label}: ${currentPower.hint} â€” presentation style only, AI inference is identical across all modes`}
                   >
                     {POWER_PRESETS.map((p) => (
                       <option key={p.id} value={p.id}>{p.label}</option>
@@ -1034,7 +1143,7 @@ function AITutorPageInner() {
               </div>
             )}
 
-            {/* Message input — grows vertically with content */}
+            {/* Message input â€” grows vertically with content */}
             <textarea
               ref={textareaRef}
               rows={1}
@@ -1051,7 +1160,7 @@ function AITutorPageInner() {
               disabled={isLoading || historyLoading}
             />
 
-            {/* Composer controls — compact and integrated. Wraps on mobile too:
+            {/* Composer controls â€” compact and integrated. Wraps on mobile too:
                 an admin's extra "Work" button would otherwise push Send out of
                 the card on a 320px screen. */}
             <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5 pt-2 md:gap-1.5">
@@ -1072,7 +1181,7 @@ function AITutorPageInner() {
                   value={selectedPower}
                   onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
                   aria-label="Power mode"
-                  title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
+                  title={`${currentPower.label}: ${currentPower.hint} â€” presentation style only, AI inference is identical across all modes`}
                 >
                   {POWER_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
@@ -1080,10 +1189,10 @@ function AITutorPageInner() {
                 </Select>
               </div>
 
-              {/* Desktop spacer — pushes the right-hand controls to the far side */}
+              {/* Desktop spacer â€” pushes the right-hand controls to the far side */}
               <div className="hidden min-w-0 flex-1 md:block" />
 
-              {/* Secondary-tools toggle (mobile only) — deliberately placed at
+              {/* Secondary-tools toggle (mobile only) â€” deliberately placed at
                   the inline-start while Send stays pinned to the end, so the
                   two can never be confused for one another. */}
               <Button
@@ -1099,7 +1208,7 @@ function AITutorPageInner() {
                 <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               </Button>
 
-              {/* Work Mode — private Beta, admin-only; the mobile top bar
+              {/* Work Mode â€” private Beta, admin-only; the mobile top bar
                   already carries this control, so the composer shows it on
                   desktop only. */}
               {canUseWorkMode && (
@@ -1107,7 +1216,7 @@ function AITutorPageInner() {
                   size="sm"
                   onClick={() => setMode(true)}
                   className="hidden h-8 shrink-0 gap-1.5 text-xs md:inline-flex"
-                  title="Work Mode · Beta — build web projects with the agent"
+                  title="Work Mode Â· Beta â€” build web projects with the agent"
                 >
                   <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
                   Work
@@ -1117,7 +1226,7 @@ function AITutorPageInner() {
                 </Button>
               )}
 
-              {/* API Key control — desktop only; the mobile copy lives inside
+              {/* API Key control â€” desktop only; the mobile copy lives inside
                   the tools panel behind the toggle. */}
               <Button
                 size="sm"
@@ -1130,25 +1239,25 @@ function AITutorPageInner() {
                 API key
               </Button>
 
-              {/* Attach images */}
+              {/* Attach images, PDFs and documents */}
               <input
-                ref={imageInputRef}
+                ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={CHAT_FILE_ACCEPT}
                 multiple
                 hidden
-                onChange={(e) => handleImageFiles(e.target.files)}
+                onChange={(e) => void handleFiles(e.target.files)}
               />
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={isLoading || attachments.length >= MAX_IMAGES_PER_MESSAGE}
-                title="Attach images (max 4, each under 20 MB)"
-                aria-label="Attach images"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isLoading || attachments.length >= MAX_IMAGES_PER_MESSAGE + MAX_DOCUMENTS_PER_MESSAGE}
+                title={`Attach images, PDFs and documents (max ${MAX_IMAGES_PER_MESSAGE} images, ${MAX_DOCUMENTS_PER_MESSAGE} documents, each under 20 MB)`}
+                aria-label="Attach images and documents"
                 className="order-2 h-11 w-11 shrink-0 p-0 md:order-none md:h-8 md:w-8"
               >
-                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <Paperclip className="h-4 w-4" aria-hidden="true" />
               </Button>
 
               {/* More actions: export / clear */}
@@ -1206,7 +1315,7 @@ function AITutorPageInner() {
 
           {/* Composer footer hint */}
           <p className="px-1 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-            Study Assistance · R1 University · {currentModelName} · {currentPower.label} presentation
+            Study Assistance Â· R1 University Â· {currentModelName} Â· {currentPower.label} presentation
           </p>
         </div>
       </div>

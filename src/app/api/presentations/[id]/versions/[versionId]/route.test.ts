@@ -49,7 +49,7 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import { DELETE, PATCH } from './route';
 
-const params = { id: PID, versionId: VID };
+const params = Promise.resolve({ id: PID, versionId: VID });
 const url = `http://localhost/api/presentations/${PID}/versions/${VID}`;
 
 function req(method: string, body?: unknown) {

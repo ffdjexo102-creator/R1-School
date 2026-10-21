@@ -14,6 +14,7 @@ function Harness() {
   return (
     <div>
       <span data-testid="slides">{api.doc.slides.length}</span>
+      <span data-testid="slide-ids">{api.doc.slides.map((s) => s.id).join(',')}</span>
       <span data-testid="elements">{api.doc.slides[0]?.elements.length ?? 0}</span>
       <span data-testid="x">{api.doc.slides[0]?.elements[0]?.x ?? -1}</span>
       <span data-testid="can-undo">{String(api.canUndo)}</span>
@@ -72,6 +73,30 @@ describe('presentation store workflows', () => {
     expect(screen.getByTestId('can-redo').textContent).toBe('true');
     fireEvent.click(screen.getByText('redo'));
     expect(screen.getByTestId('x').textContent).toBe('500');
+  });
+
+  it('selects the slide it just added, so repeated adds chain in order', () => {
+    // Bug B regression: Add Slide used to leave the selection on the previous
+    // slide, so every click inserted after that same slide — the new slides
+    // stacked back-to-front and the canvas never showed the slide just added,
+    // which reads as "adding a slide does not work".
+    setup();
+    fireEvent.click(screen.getByText('add-slide'));
+    const first = screen.getByTestId('sel').textContent ?? '';
+    expect(first).not.toBe('none');
+    expect((screen.getByTestId('slide-ids').textContent ?? '').split(',')).toEqual([first]);
+
+    fireEvent.click(screen.getByText('add-slide'));
+    const second = screen.getByTestId('sel').textContent ?? '';
+    expect(second).not.toBe(first);
+    expect((screen.getByTestId('slide-ids').textContent ?? '').split(',')).toEqual([first, second]);
+
+    fireEvent.click(screen.getByText('add-slide'));
+    const third = screen.getByTestId('sel').textContent ?? '';
+    expect(third).not.toBe(second);
+    // Newest last: each add lands after the previously added slide.
+    expect((screen.getByTestId('slide-ids').textContent ?? '').split(',')).toEqual([first, second, third]);
+    expect(screen.getByTestId('slides').textContent).toBe('3');
   });
 
   it('rejects invalid commands without corrupting state', () => {

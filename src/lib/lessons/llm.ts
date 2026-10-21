@@ -8,6 +8,7 @@ import type {
   LessonSection,
 } from './types';
 import { validateVisuals } from './visual-objects/types';
+import { repairJsonText } from './json-repair';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
@@ -89,24 +90,58 @@ function repairTruncatedJson(candidate: string, start: number): string | null {
   return out;
 }
 
-export function extractJson(raw: string): unknown {
-  // Only strip a markdown fence when the WHOLE trimmed response is one fenced
-  // block. The old `/```(?:json)?\s*([\s\S]*?)```/i` matched the first pair
-  // of triple-backticks anywhere — including ones INSIDE JSON string values
-  // (e.g. a lesson about markdown that says "use ```json") — and captured a
-  // fragment that is neither valid JSON nor balanced, producing the spurious
-  // "No JSON found in LLM response" / "Unbalanced JSON in LLM response".
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(\w*)\s*\r?\n?([\s\S]*?)\s*```$/);
-  const candidate = fenced ? fenced[2] : raw;
-  const start = candidate.search(/[\[{]/);
-  if (start === -1) throw new Error('No JSON found in LLM response');
+type EnvelopeOutcome =
+  | { ok: true; value: unknown }
+  | { ok: false; error: Error };
+
+/**
+ * Parse one JSON envelope out of `text`: locate the first { or [, scan to its
+ * balanced close, then JSON.parse. Truncated payloads get their open brackets
+ * closed (repairTruncatedJson) before a final parse attempt, keeping the
+ * completed part of the response instead of discarding it.
+ */
+function parseEnvelopedJson(text: string): EnvelopeOutcome {
+  const start = text.search(/[\[{]/);
+  if (start === -1) {
+    return { ok: false, error: new Error('No JSON found in LLM response') };
+  }
+  const end = findEnvelopeEnd(text, start);
+  if (end === -1) {
+    // Truncated rather than malformed: close what the model started and keep
+    // the completed work instead of discarding the entire response.
+    const closed = repairTruncatedJson(text, start);
+    if (closed !== null) {
+      try {
+        return { ok: true, value: JSON.parse(repairJsonText(closed)) };
+      } catch { /* fall through to the precise error below */ }
+    }
+    return { ok: false, error: new Error('Unbalanced JSON in LLM response') };
+  }
+  try {
+    return { ok: true, value: JSON.parse(text.slice(start, end)) };
+  } catch (err) {
+    // A malformed value inside an otherwise balanced envelope: try the same
+    // closure repair (it also fixes a dropped trailing comma) before giving up.
+    const closed = repairTruncatedJson(text, start);
+    if (closed !== null) {
+      try {
+        return { ok: true, value: JSON.parse(repairJsonText(closed)) };
+      } catch { /* fall through */ }
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err : new Error('Malformed JSON in LLM response'),
+    };
+  }
+}
+
+/** Index one past the balanced close of the {…}/[…] at `start`, or -1. */
+function findEnvelopeEnd(text: string, start: number): number {
   let depth = 0;
   let inString = false;
   let esc = false;
-  let end = -1;
-  for (let i = start; i < candidate.length; i += 1) {
-    const ch = candidate[i];
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
     if (inString) {
       if (esc) esc = false;
       else if (ch === '\\') esc = true;
@@ -117,40 +152,54 @@ export function extractJson(raw: string): unknown {
     else if (ch === '{' || ch === '[') depth += 1;
     else if (ch === '}' || ch === ']') {
       depth -= 1;
-      if (depth === 0) {
-        end = i + 1;
-        break;
-      }
+      if (depth === 0) return i + 1;
     }
   }
-  if (end === -1) {
-    // Truncated rather than malformed: close what the model started and keep
-    // the completed work instead of discarding the entire response.
-    const repaired = repairTruncatedJson(candidate, start);
-    if (repaired !== null) {
-      try {
-        return JSON.parse(repaired);
-      } catch {
-        /* fall through to the original, precise error */
+  return -1;
+}
+
+export function extractJson(raw: string): unknown {
+  // Only strip a markdown fence when the WHOLE trimmed response is one fenced
+  // block. An older `/```(?:json)?\s*([\s\S]*?)```/i` matched the first pair
+  // of triple-backticks anywhere — including ones INSIDE JSON string values
+  // (e.g. a lesson about markdown that says "use ```json") — and captured a
+  // fragment that is neither valid JSON nor balanced.
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(\w*)\s*\r?\n?([\s\S]*?)\s*```$/);
+  const candidate = fenced ? fenced[2] : raw;
+
+  const plain = parseEnvelopedJson(candidate);
+  if (plain.ok) {
+    // An "invalid" textual difference after repair means the model wrote raw
+    // backslashes whose escape chars JSON.parse ACCEPTED but decoded wrongly
+    // (\frac → form feed + "rac", \theta → tab + "heta", \beta → backspace).
+    // Prefer the escape-corrected parse so the stored lesson keeps the real
+    // LaTeX. Real content can never differ here unless it was a bare control
+    // escape followed by almost a command name — a phrase a lesson won't
+    // legitimately contain.
+    const repaired = repairJsonText(candidate);
+    if (repaired !== candidate) {
+      const viaRepair = parseEnvelopedJson(repaired);
+      if (viaRepair.ok) {
+        console.warn('[lessons:llm] JSON repaired (raw backslashes / control characters normalized)');
+        return viaRepair.value;
       }
     }
-    throw new Error('Unbalanced JSON in LLM response');
+    return plain.value;
   }
-  try {
-    return JSON.parse(candidate.slice(start, end));
-  } catch (e) {
-    // A malformed value inside an otherwise balanced envelope: try the same
-    // repair (it also fixes a dropped trailing comma) before giving up.
-    const repaired = repairTruncatedJson(candidate, start);
-    if (repaired !== null) {
-      try {
-        return JSON.parse(repaired);
-      } catch {
-        /* fall through */
-      }
+
+  // The text itself failed to parse (e.g. "Bad escaped character in JSON" for
+  // \sqrt / \alpha, or literal newlines inside a string): retry once on the
+  // escape-repaired text. Bounded — a single extra scan, no extra model call.
+  const repaired = repairJsonText(candidate);
+  if (repaired !== candidate) {
+    const viaRepair = parseEnvelopedJson(repaired);
+    if (viaRepair.ok) {
+      console.warn('[lessons:llm] JSON recovered via escape repair');
+      return viaRepair.value;
     }
-    throw e;
   }
+  throw plain.error;
 }
 
 interface LlmCallOptions {
@@ -172,6 +221,14 @@ interface LlmCallOptions {
    * backs it up, so a temporarily unavailable pick degrades instead of failing.
    */
   model?: string;
+  /**
+   * Provider-native structured output: when the direct Gemini path is used the
+   * request asks for `responseMimeType: 'application/json'`, so the API itself
+   * guarantees the reply is JSON-encoded — backslashes in LaTeX values leave
+   * the provider properly escaped instead of breaking JSON.parse. Providers
+   * that reject the parameter degrade to prompt-only JSON (one retry).
+   */
+  jsonMode?: boolean;
   /**
    * Binary attachments sent alongside the prompt. The model reads PDFs natively,
    * so the reference paper is attached as bytes rather than being parsed
@@ -232,6 +289,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     maxTokens = 2500,
     timeoutMs = 90000,
     model: modelOverride,
+    jsonMode = true,
     attachments,
     signal,
   } = options;
@@ -275,10 +333,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
   const candidateModels = modelOverride
     ? [modelOverride, ...getFallbackModels().filter((m) => m !== modelOverride)]
     : getFallbackModels();
-  let lastErrorText = '';
-  let lastStatus = 404;
 
-  for (const model of candidateModels) {
+  const runChain = async (useJsonMode: boolean): Promise<string> => {
+    let lastErrorText = '';
+    let lastStatus = 404;
+
+    for (const model of candidateModels) {
     if (signal?.aborted) {
       const cancelled: unknown = new Error('AI request was cancelled.');
       (cancelled as { name?: string }).name = 'AbortError';
@@ -302,6 +362,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
             temperature,
             topP: GEMINI_INFERENCE_DEFAULTS.top_p,
             maxOutputTokens: maxTokens,
+            ...(useJsonMode ? { responseMimeType: 'application/json' } : {}),
           },
         }),
         signal: controller.signal,
@@ -331,6 +392,13 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       const text = await response.text().catch(() => '');
       lastErrorText = text.slice(0, 500);
       const mapped = geminiErrorToR1Error(response.status, text);
+      // A gateway that does not know responseMimeType must not kill the
+      // request: one full-chain retry without JSON mode follows (bounded).
+      if (useJsonMode && response.status === 400 && /response_?mime|response ?schema|responseMime|ResponseSchema|json ?mode|JSON mode|fidelity/i.test(text)) {
+        jsonModeRejected = true;
+        console.warn(`[lessons:llm] Gemini model ${model} rejected responseMimeType; will retry without JSON mode`);
+        continue;
+      }
       if ([500, 502, 503, 429, 404].includes(response.status)) {
         console.warn(`[lessons:llm] Gemini model ${model} returned ${response.status}; trying fallback`);
         continue;
@@ -368,12 +436,29 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       clearTimeout(timeout);
       signal?.removeEventListener('abort', onOuterAbort);
     }
+    }
+    console.error(`[lessons:llm] All Gemini models unavailable (last status ${lastStatus})`, lastErrorText);
+    throw new LlmProviderError(
+      `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
+      { status: lastStatus },
+    );
+  };
+
+  // Provider-native JSON mode is the guaranteed-structured-output path. If
+  // the configured endpoint (admin base_url override, custom gateway) does not
+  // know `responseMimeType`, exactly one retry runs the chain without it —
+  // prompt discipline plus the escape-repairing parser still protect output.
+  let jsonModeRejected = false;
+  if (jsonMode) {
+    try {
+      return await runChain(true);
+    } catch (err) {
+      if (signal?.aborted || !jsonModeRejected) throw err;
+      console.warn('[lessons:llm] JSON mode unsupported by this endpoint — retrying plain');
+      return await runChain(false);
+    }
   }
-  console.error(`[lessons:llm] All Gemini models unavailable (last status ${lastStatus})`, lastErrorText);
-  throw new LlmProviderError(
-    `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
-    { status: lastStatus },
-  );
+  return runChain(false);
 }
 
 /** Terminal credential/rejection errors: retrying them is pointless — the second
@@ -388,12 +473,25 @@ function isTerminalLlmError(err: unknown): boolean {
   return /safety/i.test(msg);
 }
 
-/** One-shot LLM call + strict JSON extraction (one internal retry on bad JSON). */
+/**
+ * Extra instruction appended to the ONE bounded regeneration attempt after a
+ * malformed reply. It says exactly what was wrong (not valid JSON) and how to
+ * escape content, without asking the model to change the educational content.
+ */
+const RETRY_JSON_INSTRUCTION = `
+
+CRITICAL: your previous reply was not valid JSON, so it cannot be used. Reply again with ONLY the JSON object itself — no prose and no markdown fences. Inside JSON string values, write every backslash as two backslashes (e.g. write \\\\frac inside the JSON so the rendered text contains \\frac), every double quote as \\" and every newline as \\n. Keep all of the educational content exactly as intended.`;
+
+/** One-shot LLM call + strict JSON extraction (one bounded corrective retry). */
 export async function generateJson<T>(options: LlmCallOptions): Promise<T> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const raw = await callLlmOnce(options);
+      const attemptOptions =
+        attempt === 0
+          ? options
+          : { ...options, userPrompt: `${options.userPrompt}${RETRY_JSON_INSTRUCTION}` };
+      const raw = await callLlmOnce(attemptOptions);
       return extractJson(raw) as T;
     } catch (err) {
       lastErr = err;
@@ -405,6 +503,76 @@ export async function generateJson<T>(options: LlmCallOptions): Promise<T> {
   throw lastErr instanceof Error
     ? lastErr
     : new Error('Lesson generation failed. Please try again.');
+}
+
+// ─── Failure classification for API routes ──────────────────────────────────
+
+export interface LessonFailureResponse {
+  /** HTTP status appropriate for the failure class. */
+  status: number;
+  /** Stable machine-readable code so clients can render class-specific UI. */
+  code: string;
+  /** Safe, actionable, student-facing sentence (no provider internals). */
+  message: string;
+}
+
+/**
+ * Translate any lesson-generation failure into the HTTP response shape.
+ *
+ * The provider-auth/rate-limit/malformed-output classes are distinct so the
+ * lesson reader can tell "fix your key" from "the model glitched, retry".
+ * Everything here is already sanitized: LlmProviderError messages never carry
+ * upstream bodies, and no stack trace or provider detail is ever returned.
+ */
+export function mapLessonGenerationError(err: unknown): LessonFailureResponse {
+  if (err instanceof LlmProviderError) {
+    return {
+      status: err.status ?? 502,
+      code:
+        err.status === 401
+          ? 'provider_auth'
+          : err.status === 429
+            ? 'provider_rate_limited'
+            : 'provider_error',
+      message: err.message,
+    };
+  }
+  if (err instanceof Error && err.name === 'AbortError') {
+    return {
+      status: 504,
+      code: 'timeout',
+      message: 'This part took too long to prepare. Please try again.',
+    };
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/JSON|escape/i.test(msg)) {
+    return {
+      status: 502,
+      code: 'malformed_output',
+      message: 'The AI model returned malformed data for this part. Please try again.',
+    };
+  }
+  if (/section/i.test(msg)) {
+    return {
+      status: 502,
+      code: 'invalid_output',
+      message: 'The AI model returned an incomplete lesson part. Please try again.',
+    };
+  }
+  // Supabase errors carry a PostgREST code (e.g. 23505 unique, 42501 RLS).
+  const pgCode = (err as { code?: unknown } | null)?.code;
+  if (typeof pgCode === 'string' && /^[0-9P]/.test(pgCode)) {
+    return {
+      status: 500,
+      code: 'save_failed',
+      message: 'The part was generated but could not be saved. Please try again.',
+    };
+  }
+  return {
+    status: 500,
+    code: 'internal_error',
+    message: 'Could not prepare this part. Please try again.',
+  };
 }
 
 // ─── Prompt builders ────────────────────────────────────────────────────────
@@ -464,6 +632,11 @@ Respond with exactly this JSON shape:
   ]
 }
 
+JSON escaping rules (the reply is machine-parsed as JSON):
+- Inside JSON string values, write every backslash as two backslashes: write \\\\frac{a}{b} in your JSON so the text value becomes \\frac{a}{b} (a single backslash). Same for \\\\sqrt, \\\\alpha, \\\\sum, Windows paths, and any code.
+- Write newlines inside values as \\n, tabs as \\t, and double quotes as \\". Never emit a literal line break inside a string value.
+- Do not wrap the JSON in markdown fences or add commentary.
+
 Rules:
 - Split the topic into 6 to 10 PARTS that progress from fundamentals to advanced material, forming ONE coherent lesson.
 - A part maps to a reasonable amount of study content (one textbook section).
@@ -516,6 +689,11 @@ JSON shape (MUST match exactly):
   "visual_need": "required | optional | none",
   "visuals": [ ... ] // include ONLY when visual_need is required/optional; omit otherwise
 }
+
+JSON escaping rules (the reply is machine-parsed as JSON):
+- Inside JSON string values, write every backslash as two backslashes: write \\\\frac{a}{b} in your JSON so the text value becomes \\frac{a}{b} (and the student sees \\frac{a}{b}). Same for \\\\sqrt, \\\\alpha, \\\\theta, \\\\int, Windows paths (C:\\\\Users), and any code.
+- Write newlines inside values as \\n, tabs as \\t, and double quotes as \\". Never emit a literal line break inside a string value.
+- Keep the LaTeX intact: do not replace mathematical notation with emoji or plain words.
 
 VISUAL LEARNING OBJECTS — decide FIRST whether a visualization is actually useful:
 - Historical / chronological content → a "timeline" MAY be appropriate.

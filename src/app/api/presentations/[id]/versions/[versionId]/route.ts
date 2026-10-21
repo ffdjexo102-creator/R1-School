@@ -32,8 +32,9 @@ async function ownedVersion(presentationId: string, versionId: string, userId: s
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string; versionId: string } },
+  props: { params: Promise<{ id: string; versionId: string }> }
 ) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();
@@ -60,8 +61,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string; versionId: string } },
+  props: { params: Promise<{ id: string; versionId: string }> }
 ) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();

@@ -7,14 +7,15 @@ import type { VideoRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/videos/[id]/submit — teacher sends a draft to review.
  * All state transitions live in the SECURITY DEFINER function, so a teacher
  * can never move their own video straight to `published`.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

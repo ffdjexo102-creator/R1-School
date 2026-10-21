@@ -7,7 +7,7 @@ import { videoIdSchema } from '@/lib/r1tube/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/videos/[id]/save — toggle "Watch later".
@@ -15,7 +15,8 @@ type Params = { params: { id: string } };
  * touch another student's list. Only published videos can be saved, and the
  * insert is ON CONFLICT DO NOTHING so a double-click can never 404.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -77,7 +78,8 @@ export async function POST(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/r1tube/videos/[id]/save — remove from Watch later (idempotent). */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

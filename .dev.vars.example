@@ -1,0 +1,32 @@
+# Local Cloudflare Worker secrets for `wrangler dev` / `npm run preview:cloudflare`.
+#
+# Copy this file to `.dev.vars` and fill in local values. `.dev.vars` is
+# gitignored and must never be committed. Production values belong in the
+# Cloudflare dashboard or `wrangler secret put`, not in this file.
+#
+# These are examples/placeholders only.
+
+NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY="replace-with-anon-key"
+SUPABASE_SERVICE_ROLE_KEY="replace-with-service-role-key"
+NEXT_PUBLIC_APP_URL="http://localhost:8788"
+
+# The app accepts either GEMINI_API_KEY or GOOGLE_API_KEY.
+GEMINI_API_KEY="replace-with-gemini-api-key"
+# GEMINI_MODEL="gemini-2.0-flash"
+# GEMINI_FALLBACK_MODEL="gemini-1.5-flash"
+
+# Optional public Firebase configuration used by client features.
+# NEXT_PUBLIC_FIREBASE_API_KEY=""
+# NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=""
+# NEXT_PUBLIC_FIREBASE_PROJECT_ID=""
+# NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=""
+# NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=""
+# NEXT_PUBLIC_FIREBASE_APP_ID=""
+
+# Optional R1 tuning flags.
+# R1_WORK_PROJECT_QUOTA_BYTES=""
+# R1_AGENT_TIMEOUT_MS=""
+# R1TUBE_PAYMENT_PROVIDER=""
+# DISABLE_DISTRIBUTED_RATE_LIMIT=""
+# PHET_CHECKOUT=""

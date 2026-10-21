@@ -35,7 +35,7 @@ const LABEL_CLASS =
  * same fit-the-slide arithmetic the canvas uses, so the preview is a true 16:9
  * reduction of the slide rather than a differently-proportioned mock.
  */
-function useFitScale(): [React.RefObject<HTMLDivElement>, number] {
+function useFitScale(): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.4);
   useEffect(() => {

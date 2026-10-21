@@ -82,7 +82,7 @@ function post() {
   });
 }
 
-const params = { id: PID, versionId: VID };
+const params = Promise.resolve({ id: PID, versionId: VID });
 
 function route() {
   return POST(post(), { params });

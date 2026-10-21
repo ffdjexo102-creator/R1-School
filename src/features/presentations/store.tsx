@@ -44,6 +44,27 @@ function repairSelection(next: Presentation, prev: Presentation, selection: Edit
   return { slideId: fallback, elementIds: [] };
 }
 
+/**
+ * A slide the command just created becomes the selection.
+ *
+ * Without this the filmstrip kept pointing at the slide the user had selected,
+ * so every "Add slide" inserted immediately after that same slide: the new
+ * slides stacked in reverse order, the canvas never showed the slide that had
+ * just been added, and the next insert landed somewhere the user did not ask
+ * for. That reads as "adding a slide does nothing / does not work reliably".
+ */
+function selectionAfterCommand(
+  next: Presentation,
+  prev: Presentation,
+  cmd: Command,
+  selection: EditorSelection,
+): EditorSelection {
+  if (cmd.type !== 'create_slide') return repairSelection(next, prev, selection);
+  const before = new Set(prev.slides.map((s) => s.id));
+  const created = next.slides.find((s) => !before.has(s.id));
+  return created ? { slideId: created.id, elementIds: [] } : repairSelection(next, prev, selection);
+}
+
 type Action =
   | { type: 'dispatch'; cmd: Command }
   | { type: 'undo' }
@@ -70,7 +91,7 @@ function reducer(state: EditorState, action: Action): EditorState {
         console.warn('[presentations] command produced invalid state', check.issues[0]);
         return state;
       }
-      return { ...state, history: pushHistory(state.history, next, action.cmd.label || action.cmd.type), selection: repairSelection(next, state.history.present, state.selection) };
+      return { ...state, history: pushHistory(state.history, next, action.cmd.label || action.cmd.type), selection: selectionAfterCommand(next, state.history.present, action.cmd, state.selection) };
     }
     case 'undo': {
       const history = undo(state.history);

@@ -6,7 +6,7 @@ import { requireAuth } from '@/lib/auth/rbac';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * DELETE /api/r1tube/comments/[id] — remove a comment.
@@ -16,7 +16,8 @@ type Params = { params: { id: string } };
  * repeated here (rather than relying on RLS alone) so the caller gets a
  * precise 403 instead of a silent no-op delete.
  */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

@@ -16,7 +16,8 @@ const MAX_DOC_BYTES = 2_000_000;
  * credential, validated server-side against the stored secret on every
  * request. Owner identity is never selected, never returned.
  */
-export async function GET(req: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const row = await findSharedPresentation(params.token);
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest, { params }: { params: { token: strin
   });
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { token: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const limited = await rateLimit({ request: req, namespace: 'shared-save', limit: 30, windowMs: 60_000 });

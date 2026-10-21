@@ -25,6 +25,11 @@ import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { ProviderError } from '@/lib/ai/providers/errors';
 import type { ComboCandidate } from '@/lib/ai/combo';
 import type { CompletionMessage, ContentPart } from '@/lib/ai/providers/types';
+import {
+  MAX_DOCUMENT_SIZE_BYTES,
+  MAX_DOCUMENTS_PER_MESSAGE,
+  formatDocumentText,
+} from '@/lib/ai/documents';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -41,6 +46,9 @@ function getFallbackModels(): string[] {
 const MAX_MESSAGES = 32;
 const MAX_MESSAGE_CHARS = 16000;
 const MAX_TOTAL_CHARS = 48000;
+// Extracted document text is counted on its own budget: it is reference
+// material, not a user message, and must not eat the conversation budget.
+const MAX_DOCUMENT_TEXT_CHARS = 120000;
 
 const RATE_LIMIT_PER_WINDOW = 12;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -49,6 +57,21 @@ function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | nul
   const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!m) return null;
   return { mimeType: m[1], data: m[2] };
+}
+
+/**
+ * Characters a message actually contributes to the prompt. Binary parts
+ * (images, PDFs) are excluded on purpose — their base64 payload is measured
+ * by the size limits, not by the text budget.
+ */
+function countPromptChars(payload: unknown): number {
+  if (typeof payload === 'string') return payload.length;
+  if (!Array.isArray(payload)) return 0;
+  let total = 0;
+  for (const part of payload as ChatContentPart[]) {
+    if (part?.type === 'text' && typeof part.text === 'string') total += part.text.length;
+  }
+  return total;
 }
 
 function toGeminiContents(messages: any[]): Array<{ role: string; parts: any[] }> {
@@ -159,9 +182,9 @@ export async function POST(req: NextRequest) {
     }
     let totalChars = 0;
     for (const m of messages) {
-      const content = typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? '');
-      totalChars += content.length;
-      if (content.length > MAX_MESSAGE_CHARS) {
+      const content = countPromptChars(m?.content);
+      totalChars += content;
+      if (content > MAX_MESSAGE_CHARS) {
         return NextResponse.json(
           { error: `A message exceeds ${MAX_MESSAGE_CHARS} characters.` },
           { status: 413 },
@@ -185,12 +208,14 @@ export async function POST(req: NextRequest) {
       content: m.content,
     }));
 
-    const hasImages = formattedMessages.some(
+    // Binary payloads (images, PDFs) make the model read the file first, so
+    // those turns get the long timeout.
+    const hasBinaryInput = formattedMessages.some(
       (m: any) =>
         Array.isArray(m.content) &&
-        m.content.some((p: any) => p?.type === 'image_url')
+        m.content.some((p: any) => p?.type === 'image_url' || p?.type === 'pdf_url')
     );
-    const timeoutMs = hasImages ? 90000 : 30000;
+    const timeoutMs = hasBinaryInput ? 90000 : 30000;
 
     // ── Provider Layer execution (configured providers/combos only) ────────
     if (useProviderLayer) {
@@ -444,27 +469,80 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/** Base64 payloads are ~4/3 of their decoded size — an estimate is enough. */
+function approxDataUrlBytes(url: string): number {
+  const comma = url.indexOf(',');
+  return comma === -1 ? 0 : (url.length - comma + 1) * 0.75;
+}
+
+function validateImagePart(url: string): string | null {
+  if (!url.startsWith('data:image/')) {
+    return 'Invalid image data — only base64 data:image URLs are accepted.';
+  }
+  if (approxDataUrlBytes(url) > MAX_IMAGE_SIZE_BYTES) {
+    return 'One of the images is larger than 20 MB. Please reduce it and try again.';
+  }
+  return null;
+}
+
+function validatePdfPart(url: string): string | null {
+  if (!url.startsWith('data:application/pdf;base64,')) {
+    return 'Invalid PDF data — only base64 data:application/pdf URLs are accepted.';
+  }
+  if (approxDataUrlBytes(url) > MAX_DOCUMENT_SIZE_BYTES) {
+    return 'One of the documents is larger than 20 MB. Please reduce it and try again.';
+  }
+  return null;
+}
+
+type DocumentContentPart = Extract<ChatContentPart, { type: 'document_text' }>;
+
+function validateDocumentPart(part: DocumentContentPart): string | null {
+  const name = typeof part.document?.name === 'string' ? part.document.name : '';
+  if (name.length > 200) return 'The attached document name is too long.';
+  return null;
+}
+
 function validateMultimodal(messages: any[]): string | null {
   if (!Array.isArray(messages)) return 'Invalid message payload.';
+  let documentTextChars = 0;
   for (const m of messages) {
     if (typeof m?.content === 'string') continue;
     if (!Array.isArray(m.content)) return 'Invalid message content.';
     let imageCount = 0;
+    let documentCount = 0;
     for (const part of m.content as ChatContentPart[]) {
       if (part?.type === 'text') continue;
-      if (part?.type !== 'image_url') return 'Unsupported content part type.';
-      const url = typeof part.image_url?.url === 'string' ? part.image_url.url : '';
-      if (!url.startsWith('data:image/')) {
-        return 'Invalid image data — only base64 data:image URLs are accepted.';
+      if (part?.type === 'image_url') {
+        const url = typeof part.image_url?.url === 'string' ? part.image_url.url : '';
+        const error = validateImagePart(url);
+        if (error) return error;
+        imageCount += 1;
+        continue;
       }
-      imageCount += 1;
-      const comma = url.indexOf(',');
-      const approxBytes = comma === -1 ? 0 : (url.length - comma + 1) * 0.75;
-      if (approxBytes > MAX_IMAGE_SIZE_BYTES) {
-        return 'One of the images is larger than 20 MB. Please reduce it and try again.';
+      if (part?.type === 'pdf_url') {
+        const url = typeof part.pdf_url?.url === 'string' ? part.pdf_url.url : '';
+        const error = validatePdfPart(url);
+        if (error) return error;
+        documentCount += 1;
+        continue;
       }
+      if (part?.type === 'document_text') {
+        const error = validateDocumentPart(part);
+        if (error) return error;
+        documentTextChars += typeof part.document?.text === 'string' ? part.document.text.length : 0;
+        documentCount += 1;
+        continue;
+      }
+      return 'Unsupported content part type.';
     }
     if (imageCount > 4) return 'Too many images in one message (max 4).';
+    if (documentCount > MAX_DOCUMENTS_PER_MESSAGE) {
+      return `Too many documents in one message (max ${MAX_DOCUMENTS_PER_MESSAGE}).`;
+    }
+  }
+  if (documentTextChars > MAX_DOCUMENT_TEXT_CHARS) {
+    return 'The attached documents are too long to process. Please attach shorter files.';
   }
   return null;
 }
@@ -480,11 +558,21 @@ function toRuntimeMessages(formatted: any[]): CompletionMessage[] {
         if (part.text.trim()) parts.push({ type: 'text', text: part.text });
         continue;
       }
+      if (part?.type === 'document_text') {
+        const text = typeof part.document?.text === 'string' ? part.document.text : '';
+        if (text.trim()) {
+          parts.push({ type: 'text', text: formatDocumentText(part.document?.name ?? '', text) });
+        }
+        continue;
+      }
       const url =
         part?.type === 'image_url' && typeof part.image_url?.url === 'string'
           ? part.image_url.url
-          : '';
+          : part?.type === 'pdf_url' && typeof part.pdf_url?.url === 'string'
+            ? part.pdf_url.url
+            : '';
       if (url.startsWith('data:image/')) parts.push({ type: 'image', dataUrl: url });
+      else if (url.startsWith('data:application/pdf;base64,')) parts.push({ type: 'pdf', dataUrl: url });
     }
     return { role, content: parts.length > 0 ? parts : '' };
   });

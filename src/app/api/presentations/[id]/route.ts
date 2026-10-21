@@ -23,7 +23,8 @@ async function owned(id: string, userId: string) {
   return data;
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   return NextResponse.json({ presentation: row });
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();
@@ -119,7 +121,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json({ presentation: { ...data, version: (data.version ?? 1) + 1 } });
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();

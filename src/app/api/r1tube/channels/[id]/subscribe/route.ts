@@ -6,7 +6,7 @@ import { resolveViewer } from '@/lib/r1tube/server';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/channels/[id]/subscribe — toggle a channel subscription.
@@ -15,7 +15,8 @@ type Params = { params: { id: string } };
  * r1tube_subscriptions (which the partner program thresholds read).
  * You cannot subscribe to yourself — RLS enforces that too.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -78,7 +79,8 @@ export async function POST(req: NextRequest, { params }: Params) {
 }
 
 /** GET returns the caller's subscription state for this channel. */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

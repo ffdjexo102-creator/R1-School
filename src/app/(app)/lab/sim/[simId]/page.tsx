@@ -8,7 +8,8 @@ export function generateStaticParams() {
   return SIMULATIONS.map((sim) => ({ simId: sim.id }));
 }
 
-export function generateMetadata({ params }: { params: { simId: string } }) {
+export async function generateMetadata(props: { params: Promise<{ simId: string }> }) {
+  const params = await props.params;
   const sim = getSimulationById(params.simId);
   if (!sim) return { title: 'Simulation not found — R1 Simulation Library' };
   return {
@@ -17,7 +18,8 @@ export function generateMetadata({ params }: { params: { simId: string } }) {
   };
 }
 
-export default function SimulationRoute({ params }: { params: { simId: string } }) {
+export default async function SimulationRoute(props: { params: Promise<{ simId: string }> }) {
+  const params = await props.params;
   const sim = getSimulationById(params.simId);
   if (!sim) notFound();
   return <SimulationWorkspace sim={sim} />;

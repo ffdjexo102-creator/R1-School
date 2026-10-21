@@ -6,7 +6,7 @@ import { reorderPlaylistSchema } from '@/lib/r1tube/validation';
 import { requireStudio, playlistErrorResponse, loadPlaylistDetail } from '@/lib/r1tube/studio';
 
 export const runtime = 'nodejs';
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/studio/playlists/[id]/reorder — apply a complete new
@@ -14,7 +14,8 @@ type Params = { params: { id: string } };
  * items; the SECURITY DEFINER RPC validates that before touching a row, and
  * the deferred unique constraint lets positions move in one transaction.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

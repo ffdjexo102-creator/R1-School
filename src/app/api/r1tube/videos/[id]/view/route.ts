@@ -8,7 +8,7 @@ import type { VideoRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/r1tube/videos/[id]/view — record playback progress.
@@ -19,7 +19,8 @@ type Params = { params: { id: string } };
  * Deduplication per viewer per UTC day happens in SQL (UNIQUE index), so a
  * refresh loop cannot farm views. The owner's own plays never count.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

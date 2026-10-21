@@ -44,6 +44,21 @@ describe('inspectRequirements', () => {
     expect(report.unmet[0]).toContain('the deck has 1');
   });
 
+  it('reads a count written the hyphenated way ("a 4-slide deck")', () => {
+    // Bug B regression: "Create a 4-slide presentation …" is the phrasing that
+    // produced one overwritten slide, and it used to escape the count check.
+    const four = deck([
+      { text: 'one' }, { text: 'two' }, { text: 'three' }, { text: 'four' },
+    ]);
+    expect(inspectRequirements(four, ['Create a 4-slide presentation about photosynthesis']).unmet).toEqual([]);
+
+    const three = deck([{ text: 'one' }, { text: 'two' }, { text: 'three' }]);
+    const report = inspectRequirements(three, ['Create a 4-slide presentation about photosynthesis']);
+    expect(report.unmet).toHaveLength(1);
+    expect(report.unmet[0]).toContain('4 slides');
+    expect(report.unmet[0]).toContain('the deck has 3');
+  });
+
   it('flags a missing topic the requirement insists on', () => {
     const doc = deck([{ text: 'Photosynthesis overview' }]);
     const report = inspectRequirements(doc, ['Include the Congress of Berlin treaties.']);

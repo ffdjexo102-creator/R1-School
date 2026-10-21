@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import Link from 'next/link';
 import { registerRenderHook, getScrollState } from './scroll-controller';
 import { SECTION_IDS } from './section-nav';
 import { btnInkGhostSm, btnInkPrimarySm } from './ink';
@@ -113,12 +114,12 @@ export default function LandingNav() {
         aria-label="Primary"
         className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-5 py-3 md:px-16"
       >
-        <a href="/" className="flex shrink-0 items-center gap-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />
           <span className="hidden text-[13.5px] font-semibold tracking-tight text-bone min-[420px]:inline">
             R1 University
           </span>
-        </a>
+        </Link>
 
         <div className="hidden items-center gap-7 md:flex">
           {LINKS.map((l, i) => (

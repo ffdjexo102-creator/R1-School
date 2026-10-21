@@ -165,6 +165,15 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   // Coding Mode is viewport-local Studio state (like cropId): the same slide,
   // same store, same presentation — only the canvas cell changes.
   const [mode, setMode] = useState<'slide' | 'code'>('slide');
+  /* Phone: Coding Mode is withheld entirely. The desktop code editor is a
+     keyboard-first IDE that cannot work on a 375px screen, so the toolbar
+     toggle is not rendered below `md` (see the `isPhone` branch at the Shell's
+     Toolbar wiring) and a live code view is snapped back here — this also
+     covers a desktop window resized below the boundary while coding. Desktop
+     behaviour (the tool button and Ctrl+E) is untouched. */
+  useEffect(() => {
+    if (isPhone) setMode('slide');
+  }, [isPhone]);
   const [importError, setImportError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const { open: confirmOpen, dialogProps: confirmProps, confirm, close: closeConfirm } = useConfirm();
@@ -361,6 +370,11 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           return;
         }
         case 'html-mode': {
+          /* Phone layout: no Coding Mode (no tool button, no shortcut). The
+             snap-back effect beside the mode state already guarantees the
+             slide canvas; this skips the flip so nothing ever enters a mode
+             it cannot leave. */
+          if (isPhone) return;
           e.preventDefault();
           setMode((m) => (m === 'slide' ? 'code' : 'slide'));
           return;
@@ -371,7 +385,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, selection, dispatch, undo, redo, select, presenting]);
+  }, [doc, selection, dispatch, undo, redo, select, presenting, isPhone]);
 
   const uploadFor = useCallback(async (
     target: { kind: 'new' } | { kind: 'replace'; elementId: string },
@@ -655,7 +669,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             }}
             agentOpen={dockOpen && dockTab === 'agent'}
             mode={mode}
-            onToggleMode={shared ? undefined : () =>
+            /* Phone: the Coding Mode switch is not offered (see the snap-back
+               effect at the mode state). `undefined` makes the Toolbar drop
+               the button; desktop above `md` keeps Ctrl+E and the switch. */
+            onToggleMode={shared || isPhone ? undefined : () =>
               // The agent lives in the right dock in BOTH modes, so the dock is
               // never collapsed for a mode switch: the conversation and the
               // editor stay exactly where the user left them.

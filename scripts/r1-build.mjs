@@ -46,11 +46,13 @@ async function main() {
     let buildArgs;
     if (fs.existsSync(nextBin)) {
       buildCmd = process.execPath;
-      buildArgs = [nextBin, 'build'];
+      // Next 16 defaults to Turbopack, but R1's integrity guard and the
+      // OpenNext adapter are validated against the Webpack server output.
+      buildArgs = [nextBin, 'build', '--webpack'];
     } else {
       const isWin = process.platform === 'win32';
       buildCmd = isWin ? 'npx.cmd' : 'npx';
-      buildArgs = ['next', 'build'];
+      buildArgs = ['next', 'build', '--webpack'];
     }
     // Keep R1_DIST_DIR in the environment so the child `next build` resolves
     // the exact same distDir that is verified below.

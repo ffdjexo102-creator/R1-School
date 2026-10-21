@@ -7,10 +7,12 @@ import {
   buildDesignUserPrompt,
   detectDesignIntent,
   inspectDesign,
+  isMultiSlideDeckCreation,
   parseDesignArtifact,
   planDesign,
   prepareDesign,
   renderDesignBrief,
+  requestedSlideCount,
 } from './design';
 import { customCodeScope } from '../custom-code';
 
@@ -141,6 +143,44 @@ describe('intent routing', () => {
     expect(detectDesignIntent('redesign this heading', true).route).toBe('design');
   });
 
+  it('routes multi-slide deck creation to the structured path', () => {
+    // Bug B regression: the design path writes exactly one slide's scene and
+    // never creates slides, so "create a 4-slide presentation …" used to land
+    // as a single designed slide on slide 1 that every re-run overwrote.
+    for (const ask of [
+      'Create a 4-slide presentation about the Ottoman Empire in Arabic, with slides 1–2 covering the historical rise and cultural achievements, and slides 3–4 covering the empire’s decline and lasting global impact.',
+      'Make a 6 slides deck about photosynthesis',
+      'Build 3 slides: intro, data, conclusion',
+    ]) {
+      const route = detectDesignIntent(ask);
+      expect(route.route, ask).toBe('structured');
+      expect(route.reason, ask).toMatch(/multi-slide/i);
+    }
+  });
+
+  it('keeps single-slide design requests on the design path', () => {
+    // No slide count stated → still a visual design request.
+    for (const ask of [
+      'Create a futuristic presentation about quantum computing',
+      'Design a premium dark title slide about the Ottoman Empire',
+    ]) {
+      expect(detectDesignIntent(ask).route, ask).toBe('design');
+    }
+    // A count of one is a single slide, not a deck to build.
+    expect(detectDesignIntent('Create a 1-slide summary of the lesson', true).route).toBe('design');
+  });
+
+  it('reads only a slide count the user actually wrote', () => {
+    expect(requestedSlideCount('Create a 4-slide presentation about X')).toBe(4);
+    expect(requestedSlideCount('make it 12 slides long')).toBe(12);
+    expect(requestedSlideCount('add a slide about the cause')).toBe(0);
+    expect(requestedSlideCount('put this on slide 2')).toBe(0);
+    expect(isMultiSlideDeckCreation('4 slides about the rise of the empire')).toBe(true);
+    expect(isMultiSlideDeckCreation('delete 3 slides')).toBe(true); // still not a design task
+    expect(isMultiSlideDeckCreation('a beautiful 4-slide look')).toBe(true);
+    expect(isMultiSlideDeckCreation('make it beautiful')).toBe(false);
+  });
+
   it('defers to the model when there is no signal', () => {
     expect(detectDesignIntent('hello').route).toBe('auto');
   });
@@ -181,6 +221,31 @@ describe('design inspection', () => {
 
   it('rejects markup that is not a full-bleed design', () => {
     expect(inspectDesign({ html: '<p>hello</p>', css: '' }).problems.join(' ')).toMatch(/full-bleed|no visible content/i);
+  });
+
+  it('rejects an animation that never settles', () => {
+    // Bug A regression: an `infinite` reveal reaches its final state and
+    // restarts forever while the slide is projected.
+    const looping = {
+      ...goodDesign,
+      css: `${goodDesign.css}.sub{animation:reveal 0.6s ease-out infinite}`,
+    };
+    const check = inspectDesign(looping);
+    expect(check.ok).toBe(false);
+    expect(check.problems.join(' ')).toMatch(/unbounded animation loop/i);
+
+    // The same slide with a settling animation passes.
+    expect(inspectDesign({
+      ...goodDesign,
+      css: `${goodDesign.css}.sub{animation:reveal 0.6s ease-out forwards}`,
+    }).ok).toBe(true);
+  });
+
+  it('rejects an unbounded loop written as an inline style', () => {
+    expect(inspectDesign({
+      html: '<section class="slide"><h1 class="hero" style="animation:reveal .6s ease-out infinite">x</h1></section>',
+      css: '',
+    }).problems.join(' ')).toMatch(/unbounded animation loop/i);
   });
 
   it('rejects unbalanced markup', () => {

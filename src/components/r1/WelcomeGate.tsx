@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { evaluateWelcomeGate, type WelcomeGateDecision } from '@/lib/r1/guard';
 import { fetchR1Me } from '@/lib/r1/me-client';
+import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/provider';
 
 /**
@@ -36,6 +37,29 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
       if (pathname === '/forbidden') {
         if (!cancelled) setDecision('allowed');
         return;
+      }
+      // Local-session gate: the middleware deliberately leaves welcome-gated
+      // paths alone for visitors with NO verified session (the page renders
+      // and this component is the layer that sends them to sign in). Before
+      // this gate, that flow fetched /api/r1/me with an empty cookie jar —
+      // the endpoint's 401 contract correctly denied it, and Chromium painted
+      // "Failed to load resource … 401" into the console for that request.
+      // getSession() reads the same cookie storage the fetch would use and
+      // makes NO network call (auth-js returns { session: null } straight
+      // from storage), so with no local session the fetch is always provably
+      // pointless: decide 'login' immediately instead. With a local session,
+      // the API contract stays authoritative below (revoked-mid-flight etc.).
+      try {
+        const { data } = await createClient().auth.getSession();
+        if (!data.session) {
+          if (!cancelled) {
+            setDecision('login');
+            router.replace('/auth/login');
+          }
+          return;
+        }
+      } catch {
+        // Local read failed (rare) → fall through and let the API contract decide.
       }
       try {
         // Shared single-flight client: concurrent gate/page fetches collapse

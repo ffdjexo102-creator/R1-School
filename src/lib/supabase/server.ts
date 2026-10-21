@@ -32,29 +32,36 @@ function cookieOptions(name: string, options: CookieOptions): CookieOptions {
 }
 
 export function createServerSupabaseClient() {
-  const cookieStore = cookies();
-
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co',
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj',
     {
       cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
+        // Next.js 16 requires awaiting cookies(). The Supabase SSR client
+        // supports async cookie methods, so callers can keep creating this
+        // client synchronously instead of awaiting at every call site.
+        async getAll() {
           try {
-            // options (ssr defaults) spread FIRST so the hardened flags always win
-            cookieStore.set({ name, value, ...cookieOptions(name, options) });
-          } catch {
-            // Server Component — can't set cookies
+            return (await cookies()).getAll();
+          } catch (error) {
+            // Outside a request scope (background work/tests), behave as an
+            // anonymous client instead of leaking an unhandled rejection.
+            // Any other failure is real and must still surface.
+            if (error instanceof Error && error.message.includes('outside a request scope')) {
+              return [];
+            }
+            throw error;
           }
         },
-        remove(name: string, options: CookieOptions) {
+        async setAll(cookiesToSet) {
           try {
-            cookieStore.set({ name, value: '', ...cookieOptions(name, options) });
+            const cookieStore = await cookies();
+            for (const { name, value, options } of cookiesToSet) {
+              // options (ssr defaults) spread FIRST so the hardened flags always win
+              cookieStore.set({ name, value, ...cookieOptions(name, options) });
+            }
           } catch {
-            // Server Component — can't remove cookies
+            // Server Component — can't set cookies
           }
         },
       },

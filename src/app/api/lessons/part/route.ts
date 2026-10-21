@@ -4,6 +4,7 @@ import { originGuard } from '@/lib/auth/origin';
 import {
   buildPartPrompt,
   generateJson,
+  mapLessonGenerationError,
   resolveApiKey,
   validateLessonPart,
 } from '@/lib/lessons/llm';
@@ -192,7 +193,27 @@ export async function POST(req: NextRequest) {
       })
       .select(CONTENT_SELECT)
       .single();
-    if (saveErr) throw saveErr;
+    if (saveErr) {
+      // Two concurrent tab requests can both pass the cache check; the
+      // UNIQUE (lesson_id, part_number) constraint then rejects the second
+      // insert. That race is benign — serve the winner's row as cached
+      // instead of reporting a failure (no duplicate parts, no wasted call).
+      if ((saveErr as { code?: string }).code === '23505') {
+        const { data: winner } = await supabase
+          .from('ai_lesson_parts')
+          .select(CONTENT_SELECT)
+          .eq('lesson_id', lessonId)
+          .eq('part_number', partNumber)
+          .maybeSingle();
+        if (winner) {
+          return NextResponse.json({
+            part: winner as AiLessonPart,
+            cached: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     // Mark the lesson as ready once its first part exists.
     if (lesson.status !== 'ready') {
@@ -206,11 +227,13 @@ export async function POST(req: NextRequest) {
       part: savedPart as AiLessonPart,
       cached: false,
     });
-  } catch (err: any) {
-    console.error('[lessons:part]', err);
-    return NextResponse.json(
-      { error: 'Could not prepare this part. Please try again.' },
-      { status: 500 },
-    );
+  } catch (err: unknown) {
+    // Classify, log server-side only (never the client), and answer with a
+    // status + code the lesson reader can act on: provider auth/rate-limit /
+    // malformed model output / validation / persistence are distinct so the
+    // student sees an actionable message instead of a generic 500.
+    const mapped = mapLessonGenerationError(err);
+    console.error(`[lessons:part] ${mapped.code} (status ${mapped.status})`, err);
+    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
   }
 }

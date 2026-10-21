@@ -23,10 +23,8 @@ function isValidUuid(v: string): boolean {
   return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(v);
 }
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
@@ -48,10 +46,8 @@ export async function GET(
   return NextResponse.json({ provider: maskProviderConfig(data as ProviderConfig) });
 }
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -165,10 +161,8 @@ export async function PATCH(
   return NextResponse.json({ provider: maskProviderConfig(data as ProviderConfig) });
 }
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

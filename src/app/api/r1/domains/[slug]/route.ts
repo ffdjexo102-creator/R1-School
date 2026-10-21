@@ -18,7 +18,8 @@ export const runtime = 'nodejs';
  * Questions are stripped of the canonical answer/explanation: the client
  * never sees the answer key.
  */
-export async function GET(_req: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   try {
     if (!(await r1TablesAvailable())) {
       return NextResponse.json(

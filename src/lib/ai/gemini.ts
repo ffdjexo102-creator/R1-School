@@ -11,6 +11,8 @@
  * The browser never calls generativelanguage.googleapis.com directly.
  */
 
+import { formatDocumentText, resolveFileMimeType } from '@/lib/ai/documents';
+
 export type PowerMode = 'low' | 'unstable' | 'medium' | 'stable' | 'high' | 'max';
 
 export interface PowerPreset {
@@ -143,17 +145,47 @@ export const MAX_IMAGES_PER_MESSAGE = 4;
 export type ChatContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } }
-  | { type: 'pdf_url'; pdf_url: { url: string } };
+  | { type: 'pdf_url'; pdf_url: { url: string } }
+  | { type: 'document_text'; document: { name: string; text: string } };
 
-export function createChatContentParts(text: string, imageDataUrls: string[]): ChatContentPart[] {
+/**
+ * One attachment as the composer holds it: an image (data URL), a PDF
+ * (data URL, read natively by the model) or a document whose text was
+ * extracted locally (.docx / .txt / .md).
+ */
+export interface ChatFileInput {
+  kind: 'image' | 'pdf' | 'text';
+  name?: string;
+  /** Data URL for images and PDFs. */
+  dataUrl?: string;
+  /** Extracted plain text for documents. */
+  text?: string;
+}
+
+/**
+ * Build the multimodal payload of a single turn: the user's text first,
+ * then the attachments in the order they were added.
+ */
+export function buildChatContentParts(text: string, files: ChatFileInput[]): ChatContentPart[] {
   const parts: ChatContentPart[] = [];
   if (text.trim()) parts.push({ type: 'text', text });
-  imageDataUrls.forEach((url) => parts.push({ type: 'image_url', image_url: { url } }));
+  for (const file of files) {
+    if (file.kind === 'image' && file.dataUrl) {
+      parts.push({ type: 'image_url', image_url: { url: file.dataUrl } });
+    } else if (file.kind === 'pdf' && file.dataUrl) {
+      parts.push({ type: 'pdf_url', pdf_url: { url: file.dataUrl } });
+    } else if (file.kind === 'text' && file.text?.trim()) {
+      parts.push({
+        type: 'document_text',
+        document: { name: file.name?.trim() || 'attachment', text: file.text },
+      });
+    }
+  }
   return parts;
 }
 
 export function validateChatImage(file: File): string | null {
-  if (!file.type || !file.type.startsWith('image/')) {
+  if (!resolveFileMimeType(file).startsWith('image/')) {
     return 'Only image files are supported.';
   }
   if (file.size > MAX_IMAGE_SIZE_BYTES) {
@@ -238,6 +270,12 @@ export function toGeminiParts(content: string | ChatContentPart[]): Array<Record
       if (parsed && parsed.mimeType === 'application/pdf') {
         // Native PDF input via inlineData — supported by gemini-3.5-flash-lite
         parts.push({ inlineData: { mimeType: parsed.mimeType, data: parsed.data } });
+      }
+    } else if (p.type === 'document_text') {
+      // Word/text documents are read locally and sent as labelled plain text.
+      const text = p.document?.text ?? '';
+      if (text.trim()) {
+        parts.push({ text: formatDocumentText(p.document?.name ?? '', text) });
       }
     }
   }

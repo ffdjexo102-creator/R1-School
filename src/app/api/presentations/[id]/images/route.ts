@@ -9,7 +9,8 @@ export const runtime = 'nodejs';
 const MAX_BYTES = 6 * 1024 * 1024;
 const ALLOWED = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();

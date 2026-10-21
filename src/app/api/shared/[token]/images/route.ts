@@ -11,7 +11,8 @@ const MAX_BYTES = 6 * 1024 * 1024;
 const ALLOWED = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 /** Link-shared image upload (edit role only). Same validation + bucket as owners. */
-export async function POST(req: NextRequest, { params }: { params: { token: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const limited = await rateLimit({ request: req, namespace: 'shared-images', limit: 30, windowMs: 60_000 });

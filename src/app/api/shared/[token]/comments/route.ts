@@ -8,7 +8,8 @@ import { findSharedPresentation, sharedRole } from '@/lib/presentations/share-se
 export const runtime = 'nodejs';
 
 /** Read the discussion (any valid link). Post (comment/edit links only). */
-export async function GET(req: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const row = await findSharedPresentation(params.token);
@@ -16,7 +17,8 @@ export async function GET(req: NextRequest, { params }: { params: { token: strin
   return NextResponse.json({ comments: row.document.comments ?? [], role: sharedRole(row) });
 }
 
-export async function POST(req: NextRequest, { params }: { params: { token: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const limited = await rateLimit({ request: req, namespace: 'shared-comments', limit: 20, windowMs: 60_000 });

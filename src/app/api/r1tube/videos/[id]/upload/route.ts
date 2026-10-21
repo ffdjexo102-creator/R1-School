@@ -15,7 +15,7 @@ import type { VideoRow } from '@/lib/r1tube/types';
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 const VIDEO_FIELD = 'video';
 const THUMB_FIELD = 'thumbnail';
@@ -31,7 +31,8 @@ const SNIFF_BYTES = 16;
  * client input), and the bucket is private + policy-free: nothing is ever
  * served directly; playback requires the signed-URL route plus access check.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

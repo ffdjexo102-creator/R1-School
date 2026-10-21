@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ERASED_SCENE_ERROR,
+  boundAnimationLoops,
   buildCustomCodeSandbox,
   checkCustomJs,
   customCodeScope,
@@ -106,6 +107,56 @@ describe('css scoping', () => {
     expect(sanitizeCustomCss('@import url("https://x.test/a.css");', scope).css).toBe('');
     expect(sanitizeCustomCss('.a{background:url(https://x.test/i.png)}', scope).css).toContain('none');
     expect(sanitizeCustomCss('.a{width:expression(alert(1))}', scope).css).toBe(`.${scope} .a{}`);
+  });
+});
+
+describe('animation loop policy', () => {
+  // Bug A regression: an authored `infinite` iteration count replays the
+  // keyframes for as long as the slide is on screen — in Present mode that is
+  // "the animations reach their final state and start over, endlessly".
+  it('bounds an unbounded loop in the animation shorthand', () => {
+    const res = boundAnimationLoops('.scene .reveal{animation: reveal-up 0.6s ease-out infinite}');
+    expect(res.bounded).toBe(1);
+    expect(res.css).toBe('.scene .reveal{animation: reveal-up 0.6s ease-out 1 forwards}');
+    expect(res.css).not.toMatch(/\binfinite\b/);
+  });
+
+  it('holds the end state so a bounded reveal does not vanish', () => {
+    // Without a fill mode a single iteration snaps back to the pre-animation
+    // state the moment it ends — the content would flash then disappear.
+    const both = boundAnimationLoops('.r{animation:reveal .6s ease-out infinite both}');
+    expect(both.css).toBe('.r{animation:reveal .6s ease-out 1 both}'); // fill the author chose wins
+    const important = boundAnimationLoops('.r{animation:lift .5s ease-out infinite !important}');
+    expect(important.css).toBe('.r{animation:lift .5s ease-out 1 forwards !important}');
+  });
+
+  it('bounds the longhand and every target of a multi-target rule', () => {
+    const res = boundAnimationLoops('.a{animation-iteration-count: infinite}.b{animation:spin 2s linear infinite, pulse 1s ease infinite}');
+    expect(res.bounded).toBe(3);
+    expect(res.css).not.toMatch(/\binfinite\b/);
+    expect(res.css).toContain('spin 2s linear 1');
+    expect(res.css).toContain('pulse 1s ease 1');
+  });
+
+  it('leaves finite animations alone and is idempotent', () => {
+    const finite = '.r{animation:reveal .6s ease-out forwards;transition:opacity .2s}';
+    const once = boundAnimationLoops(finite);
+    expect(once.bounded).toBe(0);
+    expect(once.css).toBe(finite);
+    expect(boundAnimationLoops(once.css)).toEqual(once);
+  });
+
+  it('does not touch the word infinite outside an animation declaration', () => {
+    // A keyframe stop can legitimately describe an "infinite" state, and an
+    // animation-name may be anything — only iteration counts are bounded.
+    const css = '.loop-name{animation-name:infinite-loop}@keyframes infinite-loop{from{opacity:1}}';
+    expect(boundAnimationLoops(css)).toEqual({ css, bounded: 0 });
+  });
+
+  it('bounds loops the agent authored inside a slide scene', () => {
+    const res = boundAnimationLoops('.r1 .title{animation:lift .5s ease-out infinite}');
+    expect(res.bounded).toBe(1);
+    expect(res.css).toBe('.r1 .title{animation:lift .5s ease-out 1 forwards}');
   });
 });
 

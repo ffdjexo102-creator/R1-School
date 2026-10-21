@@ -11,10 +11,11 @@ export const runtime = 'nodejs';
 /** PATCH /api/ai/models/[id] (label/enabled/default/order) · DELETE (remove). */
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;
@@ -73,7 +74,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;

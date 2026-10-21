@@ -12,11 +12,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string; todoId: string };
+  params: Promise<{ id: string; todoId: string }>;
 }
 
 /** PATCH /api/work/projects/[id]/todos/[todoId] — update title/status/position. */
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
@@ -60,7 +61,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/work/projects/[id]/todos/[todoId] — remove. */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;

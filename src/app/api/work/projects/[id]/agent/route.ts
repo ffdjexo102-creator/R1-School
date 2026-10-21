@@ -35,7 +35,8 @@ const MAX_CONTEXT_BYTES = 40000;
  * in this path. A missing/invalid/revoked Zen key fails closed with
  * `zen_key_required` and zero model requests are sent.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
@@ -274,7 +275,8 @@ function summarizeCall(call: R1ToolCall, ok: boolean, result?: Record<string, un
   }
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // Session history for a project (Work-owned session ids bound to this project).
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;

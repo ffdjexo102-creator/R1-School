@@ -355,6 +355,59 @@ export function filterDeclarations(body: string, notes: string[]): string {
   return kept.join('; ');
 }
 
+/**
+ * An animation declaration whose iteration count is unbounded: `infinite` as a
+ * value of the `animation` shorthand or of `animation-iteration-count`, in CSS
+ * or in an inline `style`. The design inspector rejects it and
+ * {@link boundAnimationLoops} rewrites it — one rule, so the two can never
+ * disagree.
+ */
+export const UNBOUNDED_ANIMATION_RE = /\banimation(?:-iteration-count)?\s*:\s*[^;{}"']*\binfinite\b/i;
+
+/**
+ * Hold the end state. Only the shorthand carries the fill mode with it, and a
+ * single iteration without one snaps the element back to its pre-animation
+ * state the moment it ends — the reveal would vanish. Which is what the prompt
+ * asks the model to write anyway.
+ */
+function withHeldEndState(value: string): string {
+  if (/\b(forwards|backwards|both)\b/i.test(value)) return value;
+  const bang = value.match(/\s*!important\s*$/i);
+  if (bang?.index === undefined) return `${value} forwards`;
+  return `${value.slice(0, bang.index).replace(/\s+$/, '')} forwards ${bang[0].trim()}`;
+}
+
+/**
+ * Bound an unbounded animation loop: `animation: … infinite` (or
+ * `animation-iteration-count: infinite`) replays its keyframes for as long as
+ * the element is on screen. In Present mode that is the "the animations never
+ * stop restarting" defect — a reveal reaches its final state and starts again,
+ * with nobody asking it to.
+ *
+ * Only the agent's own authored code is bounded (one iteration, deterministic,
+ * on every path that emits code), so a generated deck always settles. A person
+ * writing their own scene in Coding Mode is deliberately left alone: typing
+ * `infinite` there is an explicit authoring choice, not a model's accident.
+ *
+ * `infinite` is only ever a value of the iteration-count property, so replacing
+ * the token with `1` keeps every shorthand valid.
+ */
+export function boundAnimationLoops(css: string): { css: string; bounded: number } {
+  if (!/\banimation/i.test(css)) return { css, bounded: 0 };
+  let bounded = 0;
+  const out = css.replace(
+    /(\banimation(?:-iteration-count)?\s*:\s*)([^;{}]+)/gi,
+    (match, prefix: string, value: string) => {
+      if (!/\binfinite\b/i.test(value)) return match;
+      bounded += (value.match(/\binfinite\b/gi) ?? []).length;
+      const next = value.replace(/\binfinite\b/gi, '1');
+      // The shorthand is the declaration that also owns the fill mode.
+      return prefix + (/^animation\s*:/i.test(prefix) ? withHeldEndState(next) : next);
+    },
+  );
+  return { css: out, bounded };
+}
+
 function readBlock(src: string, start: number): { body: string; end: number } {
   let depth = 1;
   let i = start;

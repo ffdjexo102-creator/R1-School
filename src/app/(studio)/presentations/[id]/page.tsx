@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Studio, type SharedStudioAccess } from '@/features/presentations/Studio';
@@ -8,7 +8,8 @@ import { loadLocalDraft, loadPresentationRemote, loadSharedPresentation } from '
 import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 
-export default function PresentationEditorPage({ params }: { params: { id: string } }) {
+export default function PresentationEditorPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const [doc, setDoc] = useState<Presentation | null>(null);
   const [error, setError] = useState('');
   const [shared, setShared] = useState<SharedStudioAccess | null>(null);

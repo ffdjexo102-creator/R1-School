@@ -133,7 +133,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
       { status: 401 }
     ) as unknown as Response;
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
-    const res = await POST(makeRequest({ message: 'hi' }), { params: { id: PROJ } });
+    const res = await POST(makeRequest({ message: 'hi' }), { params: Promise.resolve({ id: PROJ }) });
     expect(res.status).toBe(401);
     expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
     expect(mocks.zenCalls).toHaveLength(0);
@@ -143,7 +143,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
     mocks.userZenKey = '';
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
     // Task keyless test: typing "a" + Enter with no key sends nothing.
-    const res = await POST(makeRequest({ message: 'a' }), { params: { id: PROJ } });
+    const res = await POST(makeRequest({ message: 'a' }), { params: Promise.resolve({ id: PROJ }) });
     expect(res.status).toBe(401);
     expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
     expect(mocks.zenCalls).toHaveLength(0);
@@ -151,7 +151,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
 
   it('B: valid key + task → 200 with reply, session bound, usage echoed', async () => {
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
-    const res = await POST(makeRequest({ message: 'Say hi' }), { params: { id: PROJ } });
+    const res = await POST(makeRequest({ message: 'Say hi' }), { params: Promise.resolve({ id: PROJ }) });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       reply?: string;
@@ -172,7 +172,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
     const { ZenAuthError } = await import('@/lib/work/zen-client');
     mocks.zenError = new ZenAuthError();
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
-    const res = await POST(makeRequest({ message: 'hi' }), { params: { id: PROJ } });
+    const res = await POST(makeRequest({ message: 'hi' }), { params: Promise.resolve({ id: PROJ }) });
     expect(res.status).toBe(401);
     expect(((await res.json()) as { code?: string }).code).toBe('zen_key_required');
   });
@@ -180,7 +180,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
   it('F: paid/foreign model id → 400 invalid_model, Zen never runs', async () => {
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
     for (const bad of ['opencode/gpt-5', 'claude-opus-5', 'muse-spark-1.3-contributor-free']) {
-      const res = await POST(makeRequest({ message: 'hi', model: bad }), { params: { id: PROJ } });
+      const res = await POST(makeRequest({ message: 'hi', model: bad }), { params: Promise.resolve({ id: PROJ }) });
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code?: string }).code).toBe('invalid_model');
     }
@@ -189,7 +189,7 @@ describe('POST /api/work/projects/[id]/agent', () => {
 
   it('G: approved model reaches Zen DIRECTLY with exact model id (no local daemon)', async () => {
     const { POST } = await import('@/app/api/work/projects/[id]/agent/route');
-    const res = await POST(makeRequest({ message: 'hi', model: 'big-pickle' }), { params: { id: PROJ } });
+    const res = await POST(makeRequest({ message: 'hi', model: 'big-pickle' }), { params: Promise.resolve({ id: PROJ }) });
     expect(res.status).toBe(200);
     expect(mocks.zenCalls).toHaveLength(1);
     const arg = mocks.zenCalls[0] as { model?: { providerID?: string; modelID?: string } };

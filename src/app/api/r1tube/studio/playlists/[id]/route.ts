@@ -7,7 +7,7 @@ import { requireStudio, loadPlaylistDetail, toStudioPlaylist } from '@/lib/r1tub
 import type { PlaylistRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 async function guard(req: NextRequest, id: string) {
   const studio = await requireStudio();
@@ -34,7 +34,8 @@ async function guard(req: NextRequest, id: string) {
 }
 
 /** GET /api/r1tube/studio/playlists/[id] — playlist plus its ordered items. */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const { response } = await guard(req, params.id);
@@ -50,7 +51,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 /** PATCH /api/r1tube/studio/playlists/[id] — title / description / visibility. */
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const { studio, supabase, response } = await guard(req, params.id);
@@ -87,7 +89,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
  * DELETE /api/r1tube/studio/playlists/[id] — remove the playlist.
  * Items cascade in the database; the videos themselves are untouched.
  */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const { supabase, response } = await guard(req, params.id);

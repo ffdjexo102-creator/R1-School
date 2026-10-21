@@ -25,7 +25,7 @@
 
 import { z } from 'zod';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
-import { sanitizeCustomCode } from '../custom-code';
+import { UNBOUNDED_ANIMATION_RE, sanitizeCustomCode } from '../custom-code';
 import type { CustomCode } from '../custom-code';
 import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
@@ -147,6 +147,38 @@ const STRUCTURED_EDIT = /\b(change|set|move|resize|recolour|recolor|rename|dupli
 const DESIGN_ONLY_VERB = /\b(redesign|revamp|restyle|recompose|rethink|beautify|elevate)\b/i;
 const PRECISE_TARGET = /\b(this|that|the (title|heading|text|box|shape|image|element|paragraph|list))\b/i;
 
+/**
+ * The slide count the request states outright — "4 slides", "a 12-slide deck",
+ * "slides 1-2 … slides 3-4". Zero when the request names no count.
+ *
+ * Kept deliberately literal: it only reports a number the user actually wrote,
+ * so nothing is ever invented from the deck that happens to exist.
+ */
+export function requestedSlideCount(intent: string): number {
+  const match = intent.trim().match(/(\d{1,2})\s*[-–—]?\s*slides?\b/i);
+  return match ? Math.max(1, Math.min(30, parseInt(match[1], 10))) : 0;
+}
+
+/**
+ * Cues that the request is BUILDING A DECK — new slides to author — rather
+ * than editing the slide the user happens to have selected.
+ */
+const DECK_BUILD = /\b(slides?|deck|presentation|keynote|chapter|section|part)\b/i;
+
+/**
+ * A request that asks for a multi-slide deck cannot be answered by designing
+ * one slide: the design path writes exactly one slide's scene and never
+ * creates slides, so "create a 4-slide presentation about X" used to land as
+ * a single designed slide that every re-run overwrote. Multi-slide creation
+ * belongs to the structured path, which creates each slide by ref and then
+ * fills it — the count requirement is checked there too.
+ */
+export function isMultiSlideDeckCreation(intent: string): boolean {
+  const count = requestedSlideCount(intent);
+  if (count < 2) return false;
+  return DECK_BUILD.test(intent);
+}
+
 export interface DesignIntent {
   /** 'design' = generate visual design, 'structured' = precise edits, 'auto' = ask the model. */
   route: 'design' | 'structured' | 'auto';
@@ -167,6 +199,11 @@ export function detectDesignIntent(intent: string, hasSelection = false): Design
   // "design" — the user is pointing at something specific.
   if (hasSelection && PRECISE_TARGET.test(text) && STRUCTURED_EDIT.test(text)) {
     return { route: 'structured', reason: 'precise edit of a selected element' };
+  }
+  // Building a multi-slide deck is a creation task, not a design-a-single-slide
+  // task: the design path writes one slide's scene and never creates slides.
+  if (isMultiSlideDeckCreation(text)) {
+    return { route: 'structured', reason: 'multi-slide deck creation — the structured path creates each slide' };
   }
   // A one-line change with no design language is structured.
   if (STRUCTURED_EDIT.test(text) && !DESIGN_NOUNS.test(text) && !DESIGN_ARTIFACTS.test(text)) {
@@ -256,6 +293,15 @@ export function inspectDesign(design: { html: string; css?: string; js?: string 
   if (/@import\b/i.test(css)) problems.push('uses @import — the deck must not fetch external styles');
   if (/url\(\s*["']?(?!data:)[^)]*\)/i.test(css)) {
     problems.push('uses url() to an external resource');
+  }
+  // Motion that never settles. In Present mode an `infinite` iteration count
+  // replays the keyframes for as long as the slide is on screen: the animation
+  // reaches its final state and starts over, repeatedly, with nobody asking it
+  // to. A reveal must settle — finite iterations, `forwards`/`both` to hold the
+  // end state — so an unbounded loop is rejected here and the refinement turn
+  // is told to fix it.
+  if (UNBOUNDED_ANIMATION_RE.test(`${css}\n${html}`)) {
+    problems.push('declares an unbounded animation loop (infinite) — every animation must settle: finite iteration count, and forwards/both to hold the end state');
   }
   if (/<(script|iframe|object|embed|form)\b/i.test(html)) {
     problems.push('contains an executable or embedding element');
@@ -390,7 +436,7 @@ DESIGN RULES — these decide the quality of the finished slide:
 
 12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.
 
-13. Motion is part of the design. Decide it in the plan's "motion" field and implement it: authored \`@keyframes\` in your CSS for reveals, staggers, draws and sequences (the slide is a real DOM, so CSS animation just works), inline \`transition\` for state changes, and the \`js\` field only when interaction is genuinely asked for. If the request asked for animation, motion, a reveal or a build, the slide must actually move — a static result for a motion request is a defect. If stillness is the right choice, write "static, no animation" in the plan and ship a still slide.
+13. Motion is part of the design. Decide it in the plan's "motion" field and implement it: authored \`@keyframes\` in your CSS for reveals, staggers, draws and sequences (the slide is a real DOM, so CSS animation just works), inline \`transition\` for state changes, and the \`js\` field only when interaction is genuinely asked for. If the request asked for animation, motion, a reveal or a build, the slide must actually move — a static result for a motion request is a defect. If stillness is the right choice, write "static, no animation" in the plan and ship a still slide. Every animation must SETTLE: a finite iteration count, with \`forwards\` or \`both\` so the end state holds once it has played. NEVER write \`infinite\` (or \`animation-iteration-count: infinite\`) — the slide is projected and stays on screen, so an unbounded loop replays the reveal over and over and is rejected by inspection.
 
 14. No generic AI slop. Never write boilerplate copy — "Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level". Never use emoji as icons, bullets or decoration. Never fall back on the default patterns: three identical icon-title-text cards, a gradient orb behind centered text, a giant decorative quotation mark, a wall of near-identical feature tiles. Every line must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, it is wrong here. Specificity beats polish.
 

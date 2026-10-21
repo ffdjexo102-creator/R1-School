@@ -11,11 +11,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 /** GET /api/work/projects/[id] — read-authorized project detail. */
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(_req: NextRequest, props: Params) {
+  const params = await props.params;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   // Work Mode private Beta — admin-only (403 for students/teachers).
@@ -30,7 +31,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 }
 
 /** PATCH /api/work/projects/[id] — owner/editor updates (name/description/visibility). */
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
@@ -86,7 +88,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/work/projects/[id] — owner only. */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;

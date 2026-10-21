@@ -7,7 +7,7 @@ import { videoIdSchema } from '@/lib/r1tube/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string; commentId: string } };
+type Params = { params: Promise<{ id: string; commentId: string }> };
 
 /**
  * DELETE /api/r1tube/videos/[id]/comments/[commentId] — remove a comment.
@@ -15,7 +15,8 @@ type Params = { params: { id: string; commentId: string } };
  * a row the caller may not delete simply does not match, so this reports 404
  * without leaking whether the comment exists.
  */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

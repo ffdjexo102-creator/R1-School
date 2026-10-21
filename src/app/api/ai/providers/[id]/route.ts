@@ -21,7 +21,7 @@ export const runtime = 'nodejs';
  */
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 function toPublic(conn: {
@@ -50,7 +50,8 @@ function toPublic(conn: {
   };
 }
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;
@@ -110,7 +111,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;

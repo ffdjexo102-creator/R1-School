@@ -7,14 +7,15 @@ import type { ChannelInfo } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/r1tube/channels/[id] — public channel header.
  * Counts come from live tables (never client input); `subscribed` is the
  * viewer's own row, or false when signed out.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

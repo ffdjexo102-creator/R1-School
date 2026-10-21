@@ -327,6 +327,54 @@ describe('POST /api/presentations/agent', () => {
     expect(data.document.slides.map((s: { name: string }) => s.name)).toContain('Intro');
     expect(mocks.saved).toHaveLength(1);
   });
+
+  it('builds a four-slide deck as four separate slides, not one overwritten slide', async () => {
+    // Bug B regression: "Create a 4-slide presentation …" used to be routed to
+    // the design path, which writes ONE slide's scene and never creates slides,
+    // so the deck grew nothing and slide 1 was rewritten on every attempt.
+    ownDoc();
+    mocks.modelResponse = {
+      plan: ['Rise', 'Culture', 'Decline', 'Legacy'],
+      summary: ['Four slides, one idea each'],
+      destructive: false,
+      operations: [
+        { op: 'set_slide_source', slideId: 'slide-1', source: { html: '<section class="scene"><h1>Ottoman rise</h1></section>', css: '.scene{color:#111}' } },
+        ...[2, 3, 4].flatMap((n) => [
+          { op: 'create_slide', ref: `s${n}`, name: `Slide ${n}` },
+          { op: 'set_slide_source', slideRef: `s${n}`, source: { html: `<section class="scene"><h1>Ottoman ${['culture', 'decline', 'legacy'][n - 2]}</h1></section>`, css: '.scene{color:#222}' } },
+        ]),
+      ],
+    };
+    const intent = 'Create a 4-slide presentation about the Ottoman Empire in Arabic, with slides 1–2 covering the historical rise and cultural achievements, and slides 3–4 covering the empire’s decline and lasting global impact.';
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent, slideId: 'slide-1' }));
+    expect(res.status).toBe(200);
+    let data = await res.json();
+    // A deck-wide batch may be previewed first; either way the same document
+    // has to come out of it, so approve the preview the way the panel does.
+    if (data.status === 'preview') {
+      const applied = await POST(req({
+        presentationId: PID, action: 'apply', slideId: 'slide-1',
+        operations: data.operations, label: intent.slice(0, 120),
+      }));
+      expect(applied.status).toBe(200);
+      data = await applied.json();
+    }
+    expect(data.status).toBe('applied');
+    // Exactly the four slides that were asked for.
+    expect(data.document.slides).toHaveLength(4);
+    // Each slide kept its OWN scene — nothing was written over another slide.
+    const scenes = data.document.slides.map((s: { source?: { html?: string } }) => s.source?.html ?? '');
+    expect(new Set(scenes).size).toBe(4);
+    expect(scenes[0]).toContain('Ottoman rise');
+    expect(scenes[1]).toContain('Ottoman culture');
+    expect(scenes[2]).toContain('Ottoman decline');
+    expect(scenes[3]).toContain('Ottoman legacy');
+    // The starter slide was reused as the deck's first slide, not duplicated.
+    expect(data.document.slides[0].id).toBe('slide-1');
+    // It was the structured path that ran — design mode writes one slide.
+    expect(data.mode).toBeUndefined();
+    expect(mocks.saved).toHaveLength(1);
+  });
 });
 
 describe('POST /api/presentations/agent · discuss', () => {

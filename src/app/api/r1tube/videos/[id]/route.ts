@@ -17,14 +17,15 @@ import type { VideoRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/r1tube/videos/[id] — detail.
  * Students get the public projection plus a server-resolved access verdict;
  * the owner and admins get the Studio projection (status, rejection reason).
  */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -87,7 +88,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 /** PATCH /api/r1tube/videos/[id] — owner edits metadata (RLS column grant). */
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -153,7 +155,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
  * caller should archive through moderation instead, so financial history is
  * never destroyed.
  */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

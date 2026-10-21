@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string; path: string[] };
+  params: Promise<{ id: string; path: string[] }>;
 }
 
 function joinedPath(segments: string[]): string {
@@ -22,7 +22,8 @@ function joinedPath(segments: string[]): string {
 }
 
 /** GET /api/work/projects/[id]/files/[...path] — read file content. */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   // Work Mode private Beta — admin-only (403 for students/teachers).
@@ -53,7 +54,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 /** PUT — replace file content. Body: { content }. */
-export async function PUT(req: NextRequest, { params }: Params) {
+export async function PUT(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
@@ -97,7 +99,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE — remove a file. */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
@@ -135,7 +138,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 }
 
 /** PATCH — rename/move. Body: { to }. */
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;

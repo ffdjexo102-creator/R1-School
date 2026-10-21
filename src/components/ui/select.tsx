@@ -17,8 +17,13 @@ function parseOptions(children: React.ReactNode): OptionData[] {
     if (!React.isValidElement(child)) return;
     const type = child.type as unknown;
     if (typeof type !== "string" || type !== "option") return;
-    const { value: v, disabled } = child.props as { value?: unknown; disabled?: boolean };
-    const label = React.Children.toArray(child.props.children).join("");
+    const props = child.props as {
+      value?: unknown;
+      disabled?: boolean;
+      children?: React.ReactNode;
+    };
+    const { value: v, disabled } = props;
+    const label = React.Children.toArray(props.children).join("");
     list.push({ value: v === undefined || v === null ? label : String(v), label, disabled: Boolean(disabled) });
   });
   return list;

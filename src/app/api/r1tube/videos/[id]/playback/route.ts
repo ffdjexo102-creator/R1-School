@@ -13,7 +13,7 @@ import type { VideoRow } from '@/lib/r1tube/types';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/r1tube/videos/[id]/playback — the ONLY way to obtain media.
@@ -26,7 +26,8 @@ type Params = { params: { id: string } };
  * The URL is intentionally short-lived (15 min): a leaked link expires, and
  * entitlement is re-checked on every request.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

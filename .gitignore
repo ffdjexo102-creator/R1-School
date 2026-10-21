@@ -2,10 +2,20 @@ node_modules/
 .next/
 .next-dev/
 .next.bak/
+# Production-build lock (scripts/r1-build-lock.mjs). Generated at build time;
+# committing it can make a fresh deploy's build refuse to start.
+.next-build.lock
 *.log
 *.err
 .env*.local
 .env
+# Cloudflare / OpenNext build output and local Wrangler state.
+.open-next/
+.wrangler/
+# Wrangler local secrets. Only the placeholder example is committed.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 # Local debug/probe artifacts (Supabase inspection, ad-hoc scripts output)
 .tmp_*
 .tmp/

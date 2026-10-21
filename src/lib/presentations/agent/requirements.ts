@@ -157,8 +157,9 @@ export function inspectRequirements(
     // below only runs for requirements no structural dimension covers.
     let structuralChecked = false;
 
-    // 1. Slide count: exact and decidable.
-    const count = req.match(/\b(\d{1,2})\s+(?:-?\s*)?slides?\b/i);
+    // 1. Slide count: exact and decidable. The request may write it either
+    //    way — "4 slides" or "a 4-slide deck" — so both are read.
+    const count = req.match(/\b(\d{1,2})\s*[-–—]?\s*slides?\b/i);
     if (count) {
       structuralChecked = true;
       const wanted = parseInt(count[1], 10);

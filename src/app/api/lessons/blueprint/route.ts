@@ -4,6 +4,7 @@ import { originGuard } from '@/lib/auth/origin';
 import {
   buildBlueprintPrompt,
   generateJson,
+  mapLessonGenerationError,
   resolveApiKey,
   validateBlueprint,
 } from '@/lib/lessons/llm';
@@ -154,11 +155,12 @@ export async function POST(req: NextRequest) {
     if (updateError) throw updateError;
 
     return NextResponse.json({ lesson: lesson as AiLesson, cached: false });
-  } catch (err: any) {
-    console.error('[lessons:blueprint]', err);
-    return NextResponse.json(
-      { error: 'Failed to plan the lesson. Please try again.' },
-      { status: 500 },
-    );
+  } catch (err: unknown) {
+    // Classify and log server-side only (stack stays out of the response).
+    // Status + code distinguish provider auth/rate-limit, malformed model
+    // output, validation failures and persistence errors for the reader UI.
+    const mapped = mapLessonGenerationError(err);
+    console.error(`[lessons:blueprint] ${mapped.code} (status ${mapped.status})`, err);
+    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.status });
   }
 }

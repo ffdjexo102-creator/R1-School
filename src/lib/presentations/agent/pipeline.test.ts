@@ -101,6 +101,64 @@ describe('agent pipeline', () => {
     expect(res.summary.createdSlides).toBe(1);
   });
 
+  it('builds every slide of a multi-slide deck as its own slide', () => {
+    // Bug B regression: a deck request arrives as N create_slide ops plus one
+    // scene per slide. Each slide must keep its OWN scene — one slide, one
+    // idea — instead of everything landing on (and overwriting) slide 1.
+    const { doc } = seeded();
+    const ops: AgentOp[] = [1, 2, 3, 4].flatMap((n) => [
+      { op: 'create_slide', ref: `s${n}`, name: `Slide ${n}` },
+      {
+        op: 'set_slide_source',
+        slideRef: `s${n}`,
+        source: {
+          html: `<section class="scene"><h1>Slide ${n}</h1></section>`,
+          css: `.scene{color:#111}.scene h1{animation:reveal .5s ease-out infinite}`,
+        },
+      },
+    ]) as AgentOp[];
+    const res = runPipeline(doc, ops, doc.slides[0].id, false);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.document.slides).toHaveLength(5); // the seeded slide + four created
+    const created = res.document.slides.slice(1);
+    expect(new Set(created.map((s) => s.id)).size).toBe(4);
+    created.forEach((slide, i) => {
+      expect(slide.source?.html, `slide ${i + 1}`).toContain(`Slide ${i + 1}`);
+      // and the scene it kept is the one written for it, not a shared copy
+      expect(slide.source?.sourceVersion).toBe(1);
+    });
+    // The slide that already existed is untouched by the batch.
+    expect(res.document.slides[0].source).toBeUndefined();
+    expect(res.summary.createdSlides).toBe(4);
+  });
+
+  it('bounds an animation loop the agent wrote into a slide scene', () => {
+    // Bug A regression: `infinite` would replay the reveal forever in Present
+    // mode ("the animations never stop restarting"). The agent's own CSS is
+    // bounded deterministically, on every path that emits code.
+    const { doc, slideId } = seeded();
+    const ops: AgentOp[] = [{
+      op: 'set_slide_source',
+      slideId,
+      // Type-only assertion (same convention as design-command.test.ts): the
+      // agent-op variant types the defaulted js field as required, while the
+      // runtime schema (zod default '') treats its absence as an empty
+      // string. Staying keyless keeps the exact runtime behavior this
+      // regression pins against.
+      source: {
+        html: '<section class="scene"><h1 class="reveal">Title</h1></section>',
+        css: '.scene .reveal{animation:reveal-up 0.6s ease-out infinite}',
+      },
+    } as unknown as AgentOp];
+    const res = runPipeline(doc, ops, slideId, false);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const css = res.document.slides[0].source?.css ?? '';
+    expect(css).not.toMatch(/\binfinite\b/);
+    expect(css).toMatch(/animation:\s*reveal-up 0\.6s ease-out 1 forwards\b/);
+  });
+
   it('creates image slots with subjects, never URLs', () => {
     const { doc, slideId } = seeded();
     const ops: AgentOp[] = [{ op: 'add_element', slideId, kind: 'image-slot', props: { imageSlot: { subject: 'Modern wind farm at dusk' } } }];

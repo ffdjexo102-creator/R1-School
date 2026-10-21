@@ -12,15 +12,24 @@
  */
 
 import { createServer } from 'node:http';
-import { fileURLToPath, parse } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { resolveBindHost, resolvePort } from './scripts/r1-bind-host.mjs';
+import {
+  parseRequestUrl,
+  summarizeSetCookieHeaders,
+  classifyClientError,
+} from './scripts/r1-server-diagnostics.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = __dirname;
 
 const dev = process.env.NODE_ENV !== 'production';
-const port = Number(process.env.PORT || 3000);
-const hostname = process.env.HOSTNAME || '0.0.0.0';
+// Render injects PORT (default 10000) and requires the listener to bind
+// 0.0.0.0. The ambient HOSTNAME is deliberately NOT used as the bind
+// address — see scripts/r1-bind-host.mjs for the measured failure mode.
+const port = resolvePort(process.env);
+const hostname = resolveBindHost(process.env);
 const displayHost = hostname === '0.0.0.0' || hostname === '::' ? 'localhost' : hostname;
 
 async function main() {
@@ -55,10 +64,12 @@ async function main() {
 
   function redactUrl(urlString) {
     try {
-      const parsed = parse(urlString, true);
-      const pathname = String(parsed?.pathname || urlString || '').slice(0, 200);
-      const queryKeys = parsed?.query ? Object.keys(parsed.query).slice(0, 20).join(',') : '';
-      return { pathname, queryKeys, urlLen: String(urlString || '').length };
+      // WHATWG URL API (no DEP0169), still yielding the legacy
+      // slice-of-path + query-KEYS summary, values never logged.
+      const { pathname, query } = parseRequestUrl(urlString);
+      const pathnameOut = String(pathname || urlString || '').slice(0, 200);
+      const queryKeys = query ? Object.keys(query).slice(0, 20).join(',') : '';
+      return { pathname: pathnameOut, queryKeys, urlLen: String(urlString || '').length };
     } catch {
       return { pathname: String(urlString || '').slice(0, 100), queryKeys: '', urlLen: String(urlString || '').length };
     }
@@ -117,26 +128,22 @@ async function main() {
           `remote=${req.socket?.remoteAddress}:${req.socket?.remotePort} headers=[${parts.join(', ')}]`
         );
       }
-      // Watch for the server minting oversized Set-Cookie responses (names+sizes only).
+      // Watch for the server minting Set-Cookie entries that a BROWSER
+      // would silently drop (per-cookie limit ~4 kB). Chunked @supabase/ssr
+      // auth cookies are normal and stay well under the limit; only a
+      // single oversized entry is the actionable signal. Names + sizes only.
       try {
         const origWriteHead = res.writeHead.bind(res);
         res.writeHead = (...args) => {
           try {
             const sc = res.getHeader('Set-Cookie');
             if (sc) {
-              const list = Array.isArray(sc) ? sc : [String(sc)];
-              let totalSc = 0;
-              const names = list.map((entry) => {
-                const s = String(entry);
-                totalSc += Buffer.byteLength(s, 'utf8');
-                const name = s.split(';')[0]?.split('=')[0]?.trim().slice(0, 80) || '?';
-                const len = s.length;
-                return `${name}=${len}chars`;
-              });
-              if (totalSc > 4 * 1024) {
+              const entries = Array.isArray(sc) ? sc : [String(sc)];
+              const { oversized, entries: named } = summarizeSetCookieHeaders(entries);
+              if (oversized.length > 0) {
                 const u2 = redactUrl(req.url);
                 console.warn(
-                  `[r1-server] large-set-cookie path=${u2.pathname} totalSetCookieBytes=${totalSc} cookies=[${names.join(', ')}]`
+                  `[r1-server] oversized-set-cookie path=${u2.pathname} cookies=[${oversized.map((c) => `${c.name}=${c.bytes}B`).join(', ')}] browserDropRisk=true entries=${named.length}`
                 );
               }
             }
@@ -163,7 +170,10 @@ async function main() {
     // encoded paths are handled by Next's internal routing/static handler instead of
     // falling through to a custom HTML/error response (which would surface as
     // `text/html` MIME errors for JS/CSS).
-    const parsedUrl = parse(req.url, true);
+    // The object keeps the legacy `url.parse(url, true)` SHAPE Next 14's handler
+    // expects ({ pathname, query }), but is derived from the WHATWG URL API
+    // (no DEP0169).
+    const parsedUrl = parseRequestUrl(req.url);
     handle(req, res, parsedUrl);
   });
 
@@ -202,11 +212,23 @@ async function main() {
   const maxHdr = server.maxHeaderSize ?? 16384;
   console.log(`[r1-server] maxHeaderSize=${maxHdr}B node=${process.version}`);
   server.on('clientError', (err, socket) => {
-    try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {}
+    // Node's own default handler answers 400 and destroys the socket. We do
+    // the same, but the response is skipped for client-closed events those
+    // clients are already gone (ended on a RST socket throws anyway).
+    const classification = classifyClientError(err);
+    if (classification.benign) {
+      try { socket.destroy(); } catch {}
+    } else {
+      try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {}
+      try {
+        socket.destroy?.();
+      } catch {}
+    }
     try {
       const rawSummary = summarizeRawPacket(err?.rawPacket);
       console.warn(
-        `[r1-server] clientError code=${err?.code || '?'} msg=${String(err?.message || err).slice(0, 200)} ` +
+        `[r1-server] clientError class=${classification.kind}${classification.benign ? ' (client closed the connection)' : ''} ` +
+        `code=${err?.code || '?'} msg=${String(err?.message || err).slice(0, 200)} ` +
         `bytesParsed=${err?.bytesParsed ?? '?'} remote=${socket?.remoteAddress}:${socket?.remotePort} ` +
         `bytesRead=${socket?.bytesRead ?? '?'} maxHeaderSize=${maxHdr}B raw=[${rawSummary}]`
       );

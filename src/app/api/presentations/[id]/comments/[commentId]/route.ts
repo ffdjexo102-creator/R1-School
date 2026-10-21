@@ -7,7 +7,11 @@ import { migratePresentation } from '@/lib/presentations/schema';
 export const runtime = 'nodejs';
 
 /** Owner-only comment moderation. Link holders add via /api/shared, they never delete. */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string; commentId: string } }) {
+export async function DELETE(
+  req: NextRequest,
+  props: { params: Promise<{ id: string; commentId: string }> }
+) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();

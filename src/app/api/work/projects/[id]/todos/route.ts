@@ -12,11 +12,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 /** GET /api/work/projects/[id]/todos — read-authorized TODO list. */
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(_req: NextRequest, props: Params) {
+  const params = await props.params;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   // Work Mode private Beta — admin-only (403 for students/teachers).
@@ -41,7 +42,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 }
 
 /** POST /api/work/projects/[id]/todos — create. Body: { title }. */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;

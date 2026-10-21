@@ -6,7 +6,7 @@ import { playlistItemSchema } from '@/lib/r1tube/validation';
 import { requireStudio, playlistErrorResponse, loadPlaylistDetail } from '@/lib/r1tube/studio';
 
 export const runtime = 'nodejs';
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 async function checkOwnership(userId: string, playlistId: string) {
   const supabase = createServerSupabaseClient();
@@ -23,7 +23,8 @@ async function checkOwnership(userId: string, playlistId: string) {
  * own videos. The SECURITY DEFINER RPC re-checks playlist ownership and video
  * ownership, so a forged videoId cannot file someone else's video away.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -59,7 +60,8 @@ export async function POST(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/r1tube/studio/playlists/[id]/items — remove ?videoId=. */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

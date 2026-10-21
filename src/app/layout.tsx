@@ -30,7 +30,7 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -38,7 +38,8 @@ export default function RootLayout({
   // Read the locale on the server so the very first paint already has the
   // right `lang` and `dir`. Without this the page renders left-to-right and
   // then flips, which is visible as a jump when switching to Arabic.
-  const locale = resolveLocale(cookies().get(COOKIE_KEY)?.value);
+  const cookieStore = await cookies();
+  const locale = resolveLocale(cookieStore.get(COOKIE_KEY)?.value);
   const meta = LOCALE_META[locale];
 
   return (

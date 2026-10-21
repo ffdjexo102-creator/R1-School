@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 /** PATCH /api/ai/combos/[id] (name/enabled/default/items) · DELETE (remove). */
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 function publicCombo(combo: AiCombo) {
@@ -31,7 +31,8 @@ function publicCombo(combo: AiCombo) {
   };
 }
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;
@@ -85,7 +86,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;

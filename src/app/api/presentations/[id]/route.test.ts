@@ -72,7 +72,7 @@ function patch(document: unknown) {
   });
 }
 
-const params = { id: PID };
+const params = Promise.resolve({ id: PID });
 
 beforeEach(() => {
   mocks.authOk = true;

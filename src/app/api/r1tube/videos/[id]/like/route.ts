@@ -7,7 +7,7 @@ import { videoIdSchema } from '@/lib/r1tube/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 async function reactionCounts(supabase: ReturnType<typeof createServerSupabaseClient>, videoId: string) {
   const { data: video } = await supabase
@@ -25,7 +25,8 @@ async function reactionCounts(supabase: ReturnType<typeof createServerSupabaseCl
  * from another tab can never 404 or double-count — the trigger keeps the
  * denormalized counter exact either way.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -89,7 +90,8 @@ export async function POST(req: NextRequest, { params }: Params) {
 }
 
 /** DELETE /api/r1tube/videos/[id]/like — explicit unlike (idempotent). */
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

@@ -7,7 +7,7 @@ import { createCommentSchema } from '@/lib/r1tube/validation';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/r1tube/videos/[id]/comments — the discussion under one video.
@@ -15,7 +15,8 @@ type Params = { params: { id: string } };
  * `r1tube_videos` lookup runs under the caller's own RLS, so an unpublished
  * video is a 404, never a leaked comment thread.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 
@@ -58,7 +59,8 @@ export async function GET(req: NextRequest, { params }: Params) {
  * caller, video must be published); this route adds the per-channel comment
  * switch, length validation and the rate limit on top.
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
 

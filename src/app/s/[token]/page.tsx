@@ -6,7 +6,7 @@
 // present; comment links also discuss; edit links can open the full Studio
 // after signing in.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import { PresentationStoreProvider } from '@/features/presentations/store';
 import { PresentationMode, requestFullscreenBestEffort } from '@/features/presentations/PresentationMode';
@@ -19,7 +19,8 @@ import { canComment } from '@/lib/presentations/sharing';
 import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 
-export default function SharedLinkPage({ params }: { params: { token: string } }) {
+export default function SharedLinkPage(props: { params: Promise<{ token: string }> }) {
+  const params = use(props.params);
   const [shared, setShared] = useState<SharedPresentation | null>(null);
   const [doc, setDoc] = useState<Presentation | null>(null);
   const [error, setError] = useState('');

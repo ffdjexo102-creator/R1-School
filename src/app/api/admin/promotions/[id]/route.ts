@@ -29,12 +29,12 @@ export const runtime = 'nodejs';
 const RATE_LIMIT = 60;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 
-type RouteContext = { params: { id: string } };
+type RouteContext = { params: Promise<{ id: string }> };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function readId(context: RouteContext): string | null {
-  const id = context?.params?.id;
+async function readId(context: RouteContext): Promise<string | null> {
+  const { id } = await context.params;
   return typeof id === 'string' && UUID_PATTERN.test(id) ? id : null;
 }
 
@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
-  const id = readId(context);
+  const id = await readId(context);
   if (!id) return NextResponse.json({ error: 'Invalid promotion id.' }, { status: 400 });
 
   const supabase = createServerSupabaseClient();
@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
   });
   if (limited.response) return limited.response;
 
-  const id = readId(context);
+  const id = await readId(context);
   if (!id) return NextResponse.json({ error: 'Invalid promotion id.' }, { status: 400 });
 
   let body: Record<string, unknown>;
@@ -211,7 +211,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   });
   if (limited.response) return limited.response;
 
-  const id = readId(context);
+  const id = await readId(context);
   if (!id) return NextResponse.json({ error: 'Invalid promotion id.' }, { status: 400 });
 
   const supabase = createServerSupabaseClient();

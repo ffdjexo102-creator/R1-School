@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { updateSession } from '@/lib/supabase/middleware';
+import { updateSession, recoverInvalidAuthSession, clearSupabaseAuthCookiesOnResponse } from '@/lib/supabase/middleware';
+import {
+  classifyInvalidAuthSession,
+  isSupabaseAuthSessionCookieName,
+} from '@/lib/supabase/session-recovery';
 import {
   isWelcomeGatedPath,
   isWelcomeExperiencePath,
@@ -39,23 +43,72 @@ export async function middleware(request: NextRequest) {
   // users must not be able to invoke protected server operations. Anonymous
   // requests are left to the route handler's own authorization logic.
   if (request.nextUrl.pathname.startsWith('/api/')) {
-    const { response: apiResponse, supabase: apiSupabase } = await updateSession(request);
-    const hasSessionCookie = request.cookies.getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
+    const { response: apiResponse, supabase: apiSupabase, authVerdict } = await updateSession(request);
+    const hasSessionCookie = request.cookies
+      .getAll()
+      .some((c) => isSupabaseAuthSessionCookieName(c.name));
     if (hasSessionCookie) {
+      let authError: unknown = null;
       try {
-        const { data } = await apiSupabase.auth.getUser();
-        if (data?.user && !data.user.email_confirmed_at) {
-          return NextResponse.json({ error: 'Email verification required' }, { status: 403 });
+        const { data, error } = await apiSupabase.auth.getUser();
+        if (error) {
+          authError = error;
+        } else if (data?.user && !data.user.email_confirmed_at) {
+          const unverified = NextResponse.json(
+            { error: 'Email verification required' },
+            { status: 403 }
+          );
+          unverified.headers.set('X-Request-Id', requestId);
+          return unverified;
         }
-      } catch {
-        // Fail open to the route handler on transient errors (safe: handler re-checks).
+      } catch (e) {
+        authError = e;
+      }
+      // Transient network failures stay fail-open (the handler re-checks).
+      // ORPHANED/INVALID sessions are swept immediately so the stale cookie
+      // stops being re-sent on every request; the API call keeps its normal
+      // anonymous path — the handler's own getUser() then reports a clean
+      // missing session and answers with its regular 401 contract.
+      //
+      // authVerdict.revokedSession covers the rejections auth-js normalizes
+      // away (session_not_found → AuthSessionMissingError): the auth server
+      // ITSELF refused the presented token, which is authoritative evidence
+      // that the cookie can never verify again.
+      if (
+        authError &&
+        (classifyInvalidAuthSession(authError) || authVerdict.revokedSession)
+      ) {
+        const { response: recovered } = recoverInvalidAuthSession(request, apiResponse);
+        console.warn(
+          `[middleware] invalid Supabase auth session rejected by the auth server (api=${request.nextUrl.pathname}) — stale auth cookies cleared, request now anonymous`
+        );
+        recovered.headers.set('X-Request-Id', requestId);
+        return recovered;
+      }
+      // A session cookie was PRESENTED but produced no parseable session at
+      // all (getUser() → AuthSessionMissingError happens ONLY when the local
+      // storage had no session, measured in auth-js __loadSession: the
+      // presented cookie is garbage/unparseable, never a real session). Same
+      // policy as the authoritative rejections above: sweep it so it stops
+      // being replayed on every request. The route handler still runs —
+      // as truly anonymous, answering its own normal 401 contract.
+      if (
+        authError &&
+        (authError as { name?: string })?.name === 'AuthSessionMissingError'
+      ) {
+        const { response: recovered } = recoverInvalidAuthSession(request, apiResponse);
+        console.warn(
+          `[middleware] session cookie present but unparseable (api=${request.nextUrl.pathname}) — stale auth cookies cleared, request now anonymous`
+        );
+        recovered.headers.set('X-Request-Id', requestId);
+        return recovered;
       }
     }
     apiResponse.headers.set('X-Request-Id', requestId);
     return apiResponse;
   }
 
-  const { response, supabase } = await updateSession(request);
+  const { response, supabase, authVerdict } = await updateSession(request);
   response.headers.set('X-Request-Id', requestId);
   const { pathname } = request.nextUrl;
 
@@ -81,10 +134,36 @@ export async function middleware(request: NextRequest) {
   // to login, gated routes are decided as null). AuthSessionMissingError is
   // the expected anonymous state and is also silent.
   let user: import('@supabase/supabase-js').User | null = null;
+  let authError: unknown = null;
   try {
     const result = await supabase.auth.getUser();
     if (result.error) {
       const err: any = result.error;
+      authError = err;
+      // Two distinct, both-authoritative rejection paths:
+      //   1. classifyInvalidAuthSession(err) — the error object survived
+      //      auth-js unchanged (orphaned user / forged JWT / bad_jwt …).
+      //   2. authVerdict.revokedSession — the auth server answered
+      //      session_not_found for the presented token (revoked / signed out
+      //      globally / terminated); auth-js intentionally normalizes this
+      //      into AuthSessionMissingError, so only the observed raw response
+      //      proves it. Observation, not invention (see auth-server-verdict.ts).
+      if (classifyInvalidAuthSession(err) || (hasSessionCookie(request) && authVerdict.revokedSession)) {
+        // Authoritative rejection (deleted user / revoked session / forged
+        // or garbage token): sweep the stale auth cookies and send the
+        // visitor to sign in. Without this, the same orphaned cookie repeats
+        // the identical auth failure on every navigation. Authorization is
+        // preserved — the redirected user is anonymous, never elevated.
+        const loginUrl = new URL('/auth/login', request.url);
+        loginUrl.searchParams.set('next', pathname);
+        const r = NextResponse.redirect(loginUrl);
+        clearSupabaseAuthCookiesOnResponse(r, request.cookies.getAll().map((c) => c.name));
+        r.headers.set('X-Request-Id', requestId);
+        console.warn(
+          `[middleware] invalid Supabase auth session (page=${pathname}) — stale auth cookies cleared, redirecting to sign-in`
+        );
+        return r;
+      }
       const isRetryable = err?.status === 0 && err?.name === 'AuthRetryableFetchError';
       const isSessionMissing = err?.name === 'AuthSessionMissingError';
       if (!isRetryable && !isSessionMissing) {
@@ -100,8 +179,34 @@ export async function middleware(request: NextRequest) {
     const isRetryable = e?.status === 0 && e?.name === 'AuthRetryableFetchError';
     if (!isRetryable) console.warn('[middleware] auth.getUser threw', e?.message || e);
     else console.warn('[middleware] Supabase Auth endpoint temporarily unreachable (threw) — treating as unauthenticated');
+    authError = e;
     user = null;
   }
+
+  // ── Unparseable-cookie sweep ───────────────────────────────────────────
+  // A session cookie was PRESENTED yet produced NO parseable session:
+  // getUser() answers AuthSessionMissingError only when its local storage
+  // held no session (checked in auth-js __loadSession — no network in this
+  // state), so the presented cookie can never verify and is being replayed
+  // on every navigation. Same hygiene as the revoked-session sweep: stop
+  // re-sending stale state. The page flow itself is untouched — requests
+  // continue exactly as an anonymous visitor's would (welcome-gated pages
+  // still hand the sign-in redirect to the client-side gate), and transient
+  // network failures never hit this path (their errors have a different
+  // name), so a valid session is never swept here.
+  const unparseableCookie =
+    user === null &&
+    hasSessionCookie(request) &&
+    (authError as { name?: string } | null)?.name === 'AuthSessionMissingError';
+  const sweepUnparseable = (target: NextResponse) => {
+    clearSupabaseAuthCookiesOnResponse(
+      target,
+      request.cookies.getAll().map((c) => c.name)
+    );
+    console.warn(
+      `[middleware] session cookie present but unparseable (page=${pathname}) — stale auth cookies cleared`
+    );
+  };
 
   // ── Mandatory Connect-AI + R1 Welcome gates ────────────────────────────
   // Authoritative, server-side: every request to a normal application route
@@ -168,6 +273,9 @@ export async function middleware(request: NextRequest) {
       const loginUrl = new URL('/auth/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       const r = NextResponse.redirect(loginUrl);
+      // Same hygiene as the bottom fall-through below: a presented-but-
+      // unparseable cookie stops being replayed on every navigation.
+      if (unparseableCookie) sweepUnparseable(r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -210,7 +318,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (unparseableCookie) sweepUnparseable(response);
+
   return response;
+}
+
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((c) => isSupabaseAuthSessionCookieName(c.name));
 }
 
 export const config = {

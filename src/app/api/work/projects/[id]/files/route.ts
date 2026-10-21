@@ -12,14 +12,15 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 /**
  * GET /api/work/projects/[id]/files?format=tree|list&dir=<dir>
  * Read-authorized project listing.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   // Work Mode private Beta — admin-only (403 for students/teachers).
@@ -53,7 +54,8 @@ export async function GET(req: NextRequest, { params }: Params) {
  * POST /api/work/projects/[id]/files — create file or folder.
  * Body: { op: 'create_file', path, content } | { op: 'create_folder', path }
  */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;

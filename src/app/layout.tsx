@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: 'R1 University - Next-Generation Educational Platform',
   description: 'Enterprise educational platform for students, teachers, and administrators powered by Supabase, Firebase, and Gemini AI.',
   verification: {
-    google: 'Wsr6AMiVeMBgRdFRVYZFBbdQItvOvyh5Md1qKOMzV2U',
+    google: '2VTEedzrAfM24UAYrQVdUfTeOm3UgHkt8iAEFnyNUYM',
   },
   icons: {
     icon: '/logo.png',

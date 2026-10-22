@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "r1-school",
+  "name": "r1-univercity",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -13,7 +13,7 @@
       // Self-reference used by OpenNext for cache/revalidation features.
       // The service name must match "name" above.
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "r1-school"
+      "service": "r1-univercity"
     }
   ]
 }

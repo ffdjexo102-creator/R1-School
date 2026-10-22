@@ -18,6 +18,20 @@ import {
 
 type AuthTab = 'email' | 'phone';
 
+// Auth failures arrive as ?error=… (redirects from /auth/callback, and any
+// GoTrue error the Site URL forwards). These params used to be read nowhere —
+// the form rendered as if nothing had failed.
+function loginErrorCopy(code: string): string {
+  switch (code) {
+    case 'session_used':
+      return 'That sign-in attempt was already used or has expired. Please sign in again.';
+    case 'auth_callback_error':
+      return 'We could not complete sign-in. Please try again.';
+    default:
+      return 'Sign-in failed. Please try again.';
+  }
+}
+
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
@@ -43,6 +57,7 @@ function LoginPageContent() {
   const searchParams = useSearchParams();
 
   const resetDone = searchParams.get('reset') === 'true';
+  const authErrorParam = searchParams.get('error');
 
   // Best-effort dashboard provider discovery: hide sign-in methods the
   // Supabase project has disabled (e.g. Phone). While unknown,
@@ -160,6 +175,12 @@ function LoginPageContent() {
         <div className={alertSuccess}>
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>Password has been reset. Sign in with your new password.</span>
+        </div>
+      )}
+      {authErrorParam && !error && !success && (
+        <div className={alertError}>
+          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          <span>{loginErrorCopy(authErrorParam)}</span>
         </div>
       )}
       {error && (

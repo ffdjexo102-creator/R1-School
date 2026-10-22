@@ -48,6 +48,30 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+
+    // The PKCE auth code is single-use. A duplicate delivery of the same
+    // callback (browser back/forward, tab replay, retry after a slow first
+    // exchange) burns it — but the FIRST delivery already established the
+    // session, so check that before declaring failure. Verification goes
+    // through getUser() (asks the auth server; never trusts cookie contents)
+    // on this request's own cookie context.
+    const errorCode =
+      typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : '';
+    const codeAlreadyConsumed =
+      errorCode === 'flow_state_already_used' ||
+      errorCode === 'flow_state_not_found' ||
+      errorCode === 'bad_code_verifier';
+    if (codeAlreadyConsumed) {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (!userError && data?.user) {
+        // The earlier, successful exchange owns this session — continue.
+        return NextResponse.redirect(`${origin}${next}`);
+      }
+      return NextResponse.redirect(`${origin}/auth/login?error=session_used`);
+    }
+
     return NextResponse.redirect(`${origin}/auth/login?error=auth_callback_error`);
   }
 

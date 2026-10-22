@@ -1,6 +1,7 @@
 import CursorGlow from '@/components/landing/CursorGlow';
 import LandingNav from '@/components/landing/LandingNav';
 import LandingStage from '@/components/landing/LandingStage';
+import AuthErrorNotice from '@/components/auth/AuthErrorNotice';
 import HeroSection from '@/components/landing/HeroSection';
 import ProductSection from '@/components/landing/ProductSection';
 import TutorSection from '@/components/landing/TutorSection';
@@ -25,6 +26,9 @@ export default function LandingPage() {
         className="bg-noise pointer-events-none fixed inset-0 opacity-[0.035]"
       />
       <CursorGlow />
+
+      {/* Auth failures GoTrue redirects here as ?error=&error_code=… */}
+      <AuthErrorNotice />
 
       <LandingStage nav={<LandingNav />}>
         <HeroSection />

@@ -158,6 +158,26 @@ describe('intent routing', () => {
     }
   });
 
+  it('routes spelled-out counts ("four slides") to the structured path too', () => {
+    // Root-cause regression: the count parser matched digits only, so a spelled
+    // out number read as "no count stated" and the request fell through to the
+    // single-slide design path — which creates no slides and overwrites the one
+    // it designs on every attempt.
+    for (const ask of [
+      'Create a presentation with four slides about physics',
+      'Make a six slide deck on photosynthesis',
+      'I need a twelve-slide overview of the mission',
+    ]) {
+      const route = detectDesignIntent(ask);
+      expect(route.route, ask).toBe('structured');
+      expect(route.reason, ask).toMatch(/multi-slide/i);
+      expect(requestedSlideCount(ask), ask).toBeGreaterThan(1);
+    }
+    expect(requestedSlideCount('Create a presentation with four slides about physics')).toBe(4);
+    // A spelled-out single slide is still a design request.
+    expect(detectDesignIntent('Design one beautiful title slide').route).toBe('design');
+  });
+
   it('keeps single-slide design requests on the design path', () => {
     // No slide count stated → still a visual design request.
     for (const ask of [

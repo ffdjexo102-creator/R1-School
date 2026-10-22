@@ -7,6 +7,7 @@ import {
   clampIntent,
   extractRequirements,
   packIntent,
+  parseSlideCount,
   renderRequirementList,
 } from './intent-spec';
 
@@ -63,6 +64,43 @@ describe('renderRequirementList', () => {
   it('numbers requirements and handles the empty case', () => {
     expect(renderRequirementList(['a', 'b'])).toBe('1. a\n2. b');
     expect(renderRequirementList([])).toBe('(none stated)');
+  });
+});
+
+describe('parseSlideCount', () => {
+  it('reads spelled-out counts — the multi-slide routing bug', () => {
+    // Root-cause regression: the parser used to match digits only, so
+    // "four slides" read as "no count stated" and deck creation was routed to
+    // the single-slide design path, which overwrites one slide instead of
+    // creating four.
+    expect(parseSlideCount('Create a presentation with four slides about physics')).toBe(4);
+    expect(parseSlideCount('make a six slide deck on photosynthesis')).toBe(6);
+    expect(parseSlideCount('a twelve-slide overview of the mission')).toBe(12);
+    expect(parseSlideCount('I want twenty slides, no more')).toBe(20);
+  });
+
+  it('reads digit counts, with or without a hyphen', () => {
+    expect(parseSlideCount('Create a 4-slide presentation about X')).toBe(4);
+    expect(parseSlideCount('make it 12 slides long')).toBe(12);
+    expect(parseSlideCount('Build 3 slides: intro, data, conclusion')).toBe(3);
+    expect(parseSlideCount('a 99 slide epic')).toBe(99);
+  });
+
+  it('prefers a digit count when both forms appear', () => {
+    expect(parseSlideCount('four slides total, actually make it 5 slides')).toBe(5);
+  });
+
+  it('returns 0 when no deck count is stated', () => {
+    expect(parseSlideCount('add a slide about the cause')).toBe(0);
+    expect(parseSlideCount('put this on slide 2')).toBe(0);
+    expect(parseSlideCount('slides 1-2 covering the rise')).toBe(0);
+    expect(parseSlideCount('duplicate the slide')).toBe(0);
+    expect(parseSlideCount('make it beautiful')).toBe(0);
+  });
+
+  it('clamps out-of-range digit counts', () => {
+    expect(parseSlideCount('0 slides please')).toBe(1);
+    expect(parseSlideCount('5000 slides')).toBe(99);
   });
 });
 

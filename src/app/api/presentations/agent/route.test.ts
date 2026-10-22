@@ -375,6 +375,48 @@ describe('POST /api/presentations/agent', () => {
     expect(data.mode).toBeUndefined();
     expect(mocks.saved).toHaveLength(1);
   });
+
+  it('builds four slides from a spelled-out count ("four slides")', async () => {
+    // Root-cause regression: the count was read from digits only, so
+    // "four slides" never flagged multi-slide creation and the request was
+    // routed to design mode — which creates no slides and overwrites the one
+    // it designs on every attempt.
+    ownDoc();
+    mocks.modelResponse = {
+      plan: ['Setup', 'Forces', 'Energy', 'Wrap'],
+      summary: ['Four slides, one idea each'],
+      destructive: false,
+      operations: [
+        { op: 'set_slide_source', slideId: 'slide-1', source: { html: '<section class="scene"><h1>Physics setup</h1></section>', css: '' } },
+        ...[2, 3, 4].flatMap((n) => [
+          { op: 'create_slide', ref: `s${n}`, name: `Slide ${n}` },
+          { op: 'set_slide_source', slideRef: `s${n}`, source: { html: `<section class="scene"><h1>Topic ${n}</h1></section>`, css: '' } },
+        ]),
+      ],
+    };
+    const intent = 'Create a presentation with four slides about physics';
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent, slideId: 'slide-1' }));
+    expect(res.status).toBe(200);
+    let data = await res.json();
+    if (data.status === 'preview') {
+      const applied = await POST(req({
+        presentationId: PID, action: 'apply', slideId: 'slide-1',
+        operations: data.operations, label: intent,
+      }));
+      expect(applied.status).toBe(200);
+      data = await applied.json();
+    }
+    expect(data.status).toBe('applied');
+    // Four independent slides — not one slide rewritten four times.
+    expect(data.document.slides).toHaveLength(4);
+    const scenes = data.document.slides.map((s: { source?: { html?: string } }) => s.source?.html ?? '');
+    expect(new Set(scenes).size).toBe(4);
+    // Structured path (design mode would set data.mode = 'design').
+    expect(data.mode).toBeUndefined();
+    // The commit reports the resulting slide count for client verification.
+    expect(data.slideCount).toBe(4);
+    expect(mocks.saved).toHaveLength(1);
+  });
 });
 
 describe('POST /api/presentations/agent · discuss', () => {

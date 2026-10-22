@@ -19,7 +19,11 @@ export interface AgentContext {
   slideSize: { w: number; h: number };
   theme: { name?: string; variant?: string; tokens?: Record<string, string> };
   slideCount: number;
-  slides: { id: string; name: string; kinds: Record<string, number>; elements: number; hidden: boolean; hasSource: boolean }[];
+  slides: {
+    id: string; name: string; kinds: Record<string, number>; elements: number; hidden: boolean; hasSource: boolean;
+    /** Bounded plain-text preview of a slide that is NOT the current one. */
+    preview?: string;
+  }[];
   story?: { topic?: string; audience?: string; goal?: string };
   currentSlide: null | {
     id: string;
@@ -80,6 +84,43 @@ function slideInventory(slide: Slide): Record<string, number> {
 }
 
 const MAX_DIGEST_ELEMENTS = 60;
+
+/** Cap on a single non-current slide's preview characters. */
+const SLIDE_PREVIEW_CHARS = 260;
+/** Total cap on all non-current slide previews combined — the prompt truncates ctx at 12k chars. */
+const PREVIEW_BUDGET_CHARS = 2400;
+
+function stripTags(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+}
+
+/**
+ * Bounded plain-text preview of a slide that is NOT the current one, so the
+ * model can see what already exists on other slides before creating or editing
+ * (the full scene of other slides is intentionally not in context). Prefers
+ * visible text elements; falls back to tag-stripped source markup for scenes
+ * whose copy lives in raw HTML. Full-fidelity inspection of any slide stays
+ * available through the existing per-slide ops.
+ */
+function slidePreview(slide: Slide): string {
+  const fromElements = (slide.elements ?? [])
+    .filter((e) => !e.hidden && e.text)
+    .map((e) => textToPlain(e.text!))
+    .filter(Boolean)
+    .join(' · ');
+  const body = (fromElements || stripTags(slide.source?.html ?? '')
+    .replace(/\s+/g, ' ')
+    .trim())
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!body) return '';
+  return body.length > SLIDE_PREVIEW_CHARS
+    ? `${body.slice(0, SLIDE_PREVIEW_CHARS - 1)}…`
+    : body;
+}
 
 /**
  * Bounded view of a slide's canonical scene for the target slide only:
@@ -143,14 +184,6 @@ export function buildAgentContext(
       tokens: doc.theme?.tokens,
     },
     slideCount: doc.slides.length,
-    slides: doc.slides.map((s) => ({
-      id: s.id,
-      name: s.name || '(untitled)',
-      kinds: slideInventory(s),
-      elements: s.elements.filter((e) => !e.hidden).length,
-      hidden: !!s.hidden,
-      hasSource: s.source !== undefined,
-    })),
     ...(doc.story ? {
       story: {
         ...(doc.story.topic ? { topic: doc.story.topic } : {}),
@@ -158,6 +191,9 @@ export function buildAgentContext(
         ...(doc.story.goal ? { goal: doc.story.goal } : {}),
       },
     } : {}),
+    // currentSlide and selection come BEFORE slides in the literal: the prompt
+    // serializes ctx with JSON.stringify(ctx).slice(0, 12000), which cuts the
+    // END — the current-slide digest must survive truncation on a large deck.
     currentSlide: current
       ? {
           id: current.id,
@@ -187,6 +223,30 @@ export function buildAgentContext(
         return full;
       }),
     },
+    slides: (() => {
+      // Previews for NON-current slides only, under a global budget, so the
+      // model knows what every slide already contains without a full dump.
+      let budget = PREVIEW_BUDGET_CHARS;
+      return doc.slides.map((s) => {
+        let preview: string | undefined;
+        if (current && s.id !== current.id) {
+          const body = slidePreview(s);
+          if (body && body.length <= budget) {
+            preview = body;
+            budget -= body.length;
+          }
+        }
+        return {
+          id: s.id,
+          name: s.name || '(untitled)',
+          kinds: slideInventory(s),
+          elements: s.elements.filter((e) => !e.hidden).length,
+          hidden: !!s.hidden,
+          hasSource: s.source !== undefined,
+          ...(preview ? { preview } : {}),
+        };
+      });
+    })(),
   };
 }
 

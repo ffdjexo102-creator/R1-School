@@ -14,6 +14,7 @@
 
 import type { Presentation } from '../schema';
 import { textToPlain } from '../schema';
+import { parseSlideCount } from './intent-spec';
 
 export interface RequirementReport {
   /** How many requirements were checked. */
@@ -158,12 +159,13 @@ export function inspectRequirements(
     let structuralChecked = false;
 
     // 1. Slide count: exact and decidable. The request may write it either
-    //    way — "4 slides" or "a 4-slide deck" — so both are read.
-    const count = req.match(/\b(\d{1,2})\s*[-–—]?\s*slides?\b/i);
-    if (count) {
+    //    way — "4 slides" or "a 4-slide deck" — and either as digits or as a
+    //    number word ("four slides", "a four-slide deck"), so all forms are
+    //    read by the shared parser.
+    const wanted = parseSlideCount(req);
+    if (wanted > 0) {
       structuralChecked = true;
-      const wanted = parseInt(count[1], 10);
-      if (wanted >= 1 && wanted !== doc.slides.length) {
+      if (wanted !== doc.slides.length) {
         unmet.push(`requirement not satisfied: "${req}" — the request asks for ${wanted} slides, the deck has ${doc.slides.length}`);
       }
     }

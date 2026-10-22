@@ -4,7 +4,7 @@
 
 import type { Command } from './commands';
 import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
-import { MAX_DECK_COMMENTS, createSlide, newId } from './schema';
+import { MAX_DECK_COMMENTS, createSlide, newId, stableId } from './schema';
 import { createElement, getComponentDef } from './registry';
 import {
   ERASED_SCENE_ERROR,
@@ -55,7 +55,18 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
 
   switch (cmd.type) {
     case 'create_slide': {
+      // An explicit id (the agent derives one from its batch ref) makes
+      // creation replay-stable: re-running the same batch from the same base
+      // document produces the same slide identity. An id that already exists
+      // is a hard error — never a silent overwrite of the older slide.
+      const requested = typeof p.slideId === 'string' && p.slideId ? p.slideId : '';
+      if (requested) {
+        const parsed = stableId.safeParse(requested);
+        if (!parsed.success) throw new Error(`Invalid slide id ${requested}`);
+        if (next.slides.some((s) => s.id === parsed.data)) throw new Error(`Duplicate slide id ${parsed.data}`);
+      }
       const slide = createSlide(typeof p.name === 'string' ? p.name : '');
+      if (requested) slide.id = requested;
       if (typeof p.afterSlideId === 'string') {
         const idx = next.slides.findIndex((s) => s.id === p.afterSlideId);
         next.slides.splice(idx < 0 ? next.slides.length : idx + 1, 0, slide);

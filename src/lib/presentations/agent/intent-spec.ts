@@ -83,6 +83,47 @@ export function extractRequirements(intent: string): string[] {
   return out;
 }
 
+/**
+ * Slide counts, as users actually write them.
+ *
+ * The whole agent stack reads the requested slide count from the request text —
+ * routing ("is this multi-slide deck creation or a single-slide design?"),
+ * the execution spec's slide plan, the token budget, and post-build
+ * requirement verification. All of those used to match digits ONLY, so a
+ * request that spelled the number out ("Create a presentation with four
+ * slides about physics") read as "no count stated": it was routed to the
+ * single-slide design path, which writes ONE slide's scene and never creates
+ * slides — every generated scene replaced the previous one and the deck never
+ * grew. The one parser they all share therefore accepts digits AND number
+ * words, in either "four slides" / "4 slides" or "four-slide" / "4-slide"
+ * form, and nothing else — it only reports a count the user actually wrote.
+ */
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
+};
+
+const DIGIT_COUNT_RE = /\b(\d+)\s*[-–—]?\s*slides?\b/i;
+const WORD_COUNT_RE =
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s*(?:[-–—]\s*)?slides?\b/i;
+
+/**
+ * The slide count the text states outright. Zero when it states none.
+ *
+ * Only literal counts are read — digits ("4 slides", "a 12-slide deck") or
+ * number words ("four slides", "a four-slide deck"). "Add a slide",
+ * "put this on slide 2" and "slides 1-2 covering …" state no deck count and
+ * correctly return 0.
+ */
+export function parseSlideCount(text: string): number {
+  const digits = DIGIT_COUNT_RE.exec(text);
+  if (digits) return Math.max(1, Math.min(99, parseInt(digits[1], 10)));
+  const words = WORD_COUNT_RE.exec(text);
+  if (words) return NUMBER_WORDS[words[1].toLowerCase()] ?? 0;
+  return 0;
+}
+
 export function renderRequirementList(requirements: string[]): string {
   if (requirements.length === 0) return '(none stated)';
   return requirements.map((r, i) => `${i + 1}. ${r}`).join('\n');

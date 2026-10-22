@@ -20,7 +20,7 @@ import { textToPlain } from '../schema';
 import { generateJson } from '@/lib/lessons/llm';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { assertNoDangerousMarkup } from './ops-schema';
-import { INTENT_MAX, clampIntent, extractRequirements, packIntent } from './intent-spec';
+import { INTENT_MAX, clampIntent, extractRequirements, packIntent, parseSlideCount } from './intent-spec';
 
 export const EnhancedSpecSchema = z.object({
   /** The request, restated for execution. Never a different presentation. */
@@ -74,10 +74,12 @@ function readSignals(intent: string): {
   wantsData: boolean;
   isEdit: boolean;
 } {
-  const slides = intent.match(/(\d+)\s*-?\s*slides?\b/i);
+  // One parser for the whole agent stack: "4 slides", "four slides",
+  // "a four-slide deck" — whatever form the user wrote.
+  const slideCount = parseSlideCount(intent);
   const audience = intent.match(/\b(for|to)\s+((?:[a-z0-9-]+\s+){0,4}(?:students?|learners?|pupils?|teachers?|staff?|parents?|clients?|executives?|managers?|board|audience|cohort|beginners?|kids?|children))\b/i);
   return {
-    slideCount: slides ? Math.max(1, Math.min(30, parseInt(slides[1], 10))) : 0,
+    slideCount: Math.min(30, slideCount),
     audience: audience ? audience[2].trim() : null,
     isQuestion: /\?\s*$/.test(intent.trim()),
     wantsInteraction: /\b(interactive|interactive|click|explore|simulat|quiz|hotspot|hover|drag|play with|learn by doing)\b/i.test(intent),

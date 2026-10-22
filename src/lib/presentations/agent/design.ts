@@ -30,7 +30,7 @@ import type { CustomCode } from '../custom-code';
 import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
 import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
-import { packIntent, renderRequirementList } from './intent-spec';
+import { packIntent, parseSlideCount, renderRequirementList } from './intent-spec';
 
 // ─── Visual direction catalogue ──────────────────────────────────────────────
 // Not a fixed house style: a menu the model chooses from, so the user's words
@@ -148,15 +148,17 @@ const DESIGN_ONLY_VERB = /\b(redesign|revamp|restyle|recompose|rethink|beautify|
 const PRECISE_TARGET = /\b(this|that|the (title|heading|text|box|shape|image|element|paragraph|list))\b/i;
 
 /**
- * The slide count the request states outright — "4 slides", "a 12-slide deck",
- * "slides 1-2 … slides 3-4". Zero when the request names no count.
+ * The slide count the request states outright — "4 slides", "four slides",
+ * "a 12-slide deck", "a four-slide deck". Zero when the request names no
+ * count. See parseSlideCount (intent-spec.ts) for why words count too.
  *
  * Kept deliberately literal: it only reports a number the user actually wrote,
  * so nothing is ever invented from the deck that happens to exist.
  */
 export function requestedSlideCount(intent: string): number {
-  const match = intent.trim().match(/(\d{1,2})\s*[-–—]?\s*slides?\b/i);
-  return match ? Math.max(1, Math.min(30, parseInt(match[1], 10))) : 0;
+  // One parser for the whole agent stack (see parseSlideCount): digits and
+  // number words both count, anything else reports "not stated".
+  return Math.min(30, parseSlideCount(intent));
 }
 
 /**

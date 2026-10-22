@@ -59,6 +59,24 @@ describe('inspectRequirements', () => {
     expect(report.unmet[0]).toContain('the deck has 3');
   });
 
+  it('reads a spelled-out count ("four slides") the same way', () => {
+    // Root-cause regression: digits-only parsing let "four slides" escape the
+    // count check entirely, so a 1-slide deck passed verification of a
+    // four-slide request.
+    const four = deck([
+      { text: 'a' }, { text: 'b' }, { text: 'c' }, { text: 'd' },
+    ]);
+    expect(
+      inspectRequirements(four, ['Create a presentation with four slides about photosynthesis']).unmet,
+    ).toEqual([]);
+
+    const one = deck([{ text: 'a' }]);
+    const report = inspectRequirements(one, ['Create a presentation with four slides about photosynthesis']);
+    expect(report.unmet).toHaveLength(1);
+    expect(report.unmet[0]).toContain('4 slides');
+    expect(report.unmet[0]).toContain('the deck has 1');
+  });
+
   it('flags a missing topic the requirement insists on', () => {
     const doc = deck([{ text: 'Photosynthesis overview' }]);
     const report = inspectRequirements(doc, ['Include the Congress of Berlin treaties.']);

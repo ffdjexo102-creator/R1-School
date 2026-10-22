@@ -1,6 +1,6 @@
 {
   "name": "r1-school-app",
-  "version": "1.1.1",
+  "version": "1.52.5",
   "private": true,
   "scripts": {
     "dev": "node scripts/r1-orchestrator.mjs dev",

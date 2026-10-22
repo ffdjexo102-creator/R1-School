@@ -37,6 +37,15 @@ describe('deterministic fallback', () => {
     expect(spec.slidePlan[0]).toContain('slide 1');
   });
 
+  it('honours a spelled-out slide count ("four slides")', () => {
+    // Root-cause regression: signals read digits only, so the fallback plan
+    // fell back to a generic 3-entry plan for "four slides".
+    const spec = buildFallbackSpec('Create a presentation with four slides about physics', null);
+    expect(spec.slidePlan.length).toBe(4);
+    expect(spec.slidePlan[0]).toContain('slide 1');
+    expect(spec.slidePlan[3]).toMatch(/close/i);
+  });
+
   it('detects the audience when the request states one', () => {
     const spec = buildFallbackSpec('Explain neural networks for first year students', null);
     expect(spec.audience).toMatch(/student/i);

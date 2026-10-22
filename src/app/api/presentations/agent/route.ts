@@ -28,11 +28,11 @@ import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/en
 import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
 import { DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
-import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
-import { INTENT_MAX, extractRequirements } from '@/lib/presentations/agent/intent-spec';
+import { INTENT_MAX, extractRequirements, parseSlideCount } from '@/lib/presentations/agent/intent-spec';
 import { inspectRequirements } from '@/lib/presentations/agent/requirements';
 
 /** What the quality loop did, surfaced to the client so the result is legible. */
@@ -324,9 +324,11 @@ export async function POST(req: NextRequest) {
       const requirements = extractRequirements(intent);
 
       // Token budget scales with requested slide count (generation needs room
-      // for complete JSON; truncation otherwise fails extraction).
-      const slideAsk = intent.match(/(\d+)\s*-?\s*slides?/i);
-      const requested = slideAsk ? Math.max(1, Math.min(20, parseInt(slideAsk[1], 10))) : 0;
+      // for complete JSON; truncation otherwise fails extraction). The shared
+      // parser reads the count whether it was written as digits ("4 slides")
+      // or as a number word ("four slides") — a spelled-out count used to
+      // fall back to the small single-slide budget and truncate the batch.
+      const requested = Math.min(20, requestedSlideCount(intent));
       const tokenBudget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
 
       let modelOps;
@@ -556,7 +558,7 @@ async function generateDesign(args: {
   // Requirements for this path: deterministic, verbatim — minus slide-count
   // asks, which are deck-level and cannot be judged from a single design.
   const requirements = extractRequirements(intent).filter(
-    (r) => !/\b\d{1,2}\s+(?:-?\s*)?slides?\b/i.test(r),
+    (r) => parseSlideCount(r) < 1,
   );
   // The slide's existing CANONICAL source — not a separate design element. The
   // agent is handed what is already on the slide so it edits the same artifact
@@ -799,5 +801,14 @@ async function commitResult(
   // saveDocument throws StaleVersionError when the row moved: the POST
   // handler maps it to 409 and nothing is overwritten.
   const { version } = await saveDocument(supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200), baseVersion);
-  return NextResponse.json({ status: 'applied' as const, document: result.document, summary: result.summary, version, ...(extra ?? {}) });
+  // slideCount is the verification the client reports back ("created N
+  // slides"): the number of slides the committed document actually holds.
+  return NextResponse.json({
+    status: 'applied' as const,
+    document: result.document,
+    summary: result.summary,
+    version,
+    slideCount: result.document.slides.length,
+    ...(extra ?? {}),
+  });
 }

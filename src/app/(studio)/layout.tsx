@@ -1,3 +1,14 @@
+import type { Metadata } from 'next';
+
+/**
+ * The presentation editor is a per-user private workspace. The middleware
+ * auth gate protects it; noindex keeps any rendered page out of search
+ * indexes as defense in depth.
+ */
+export const metadata: Metadata = {
+  robots: { index: false },
+};
+
 /**
  * Presentation Studio workspace.
  *

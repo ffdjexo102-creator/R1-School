@@ -7,6 +7,7 @@ import Section from './Section';
 import DashboardPreview from './previews/DashboardPreview';
 import { btnInkGhost, btnInkPrimary } from './ink';
 import { useMagnetic } from './use-scroll-drive';
+import { useStageVariant } from './stage-variant';
 
 /**
  * Hero — the opening spread of the editorial system.
@@ -18,6 +19,13 @@ import { useMagnetic } from './use-scroll-drive';
  * proves there is a real product behind the words.
  */
 export default function HeroSection() {
+  // Both viewport copies of the landing stay mounted behind one shell (see
+  // LandingStage). Only the mobile-flow copy claims the document's <h1>;
+  // the desktop copy renders the same headline as a styled <div> carrying
+  // role="heading" (aria-level 1) — identical visuals and AT heading
+  // navigation, but exactly one top-level heading for crawlers.
+  const isDesktopCopy = useStageVariant() === 'desktop';
+  const HeroHeading = isDesktopCopy ? 'div' : 'h1';
   // The magnetic pull lives on the inner span so it never fights the
   // entrance tween, which transforms the anchor itself.
   const primary = useMagnetic<HTMLSpanElement>(16);
@@ -86,12 +94,15 @@ export default function HeroSection() {
             className="mt-5 h-px w-full origin-left bg-bone-4"
           />
 
-          <h1 className="ink-display mt-6 text-[clamp(2.5rem,6vw,5rem)] text-bone">
+          <HeroHeading
+            {...(isDesktopCopy ? { role: 'heading', 'aria-level': 1 } : {})}
+            className="ink-display mt-6 text-[clamp(2.5rem,6vw,5rem)] text-bone"
+          >
             <MaskText>
               Master any subject with{' '}
               <em className="not-italic text-ember">AI-powered</em> learning.
             </MaskText>
-          </h1>
+          </HeroHeading>
 
           <p data-hero="copy" className="mt-6 max-w-xl text-[16px] leading-relaxed text-bone-2">
             R1 University brings together structured academic curricula across Stage 1 to 4,

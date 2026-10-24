@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PersistentLogo from './PersistentLogo';
 import ScrollProgress from './ScrollProgress';
 import LandingScrollbar from './LandingScrollbar';
+
 import {
   LandingNavContext,
   SECTION_COUNT,
@@ -19,6 +20,7 @@ import {
   routeVerticalInput,
   scrollToIndex,
 } from './scroll-controller';
+import { StageVariantContext } from './stage-variant';
 
 /**
  * The landing page shell — two rendering strategies behind one component:
@@ -55,11 +57,16 @@ export default function LandingStage({
       {nav ? (
         <div className="safe-pt fixed inset-x-0 top-0 z-30">{nav}</div>
       ) : null}
-      {/* Desktop: virtual continuous stage (effects gated to ≥768px). */}
+      {/* Desktop: virtual continuous stage (effects gated to ≥768px).
+          The desktop copy demotes its <h1>s via stage-variant so the
+          document carries exactly one real <h1> (the mobile-flow copy). */}
       <div className="hidden md:block">
-        <VirtualStage active={isDesktop}>{children}</VirtualStage>
+        <StageVariantContext.Provider value="desktop">
+          <VirtualStage active={isDesktop}>{children}</VirtualStage>
+        </StageVariantContext.Provider>
       </div>
-      {/* Phones: natural stacked flow, native scrolling. */}
+      {/* Phones: natural stacked flow, native scrolling. Flow is the
+          context default — the copy that owns the document's <h1>. */}
       <div className="md:hidden">
         <FlowStage>{children}</FlowStage>
       </div>

@@ -1,15 +1,23 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Code2, ExternalLink, Instagram, MapPin, Wrench, Youtube } from 'lucide-react';
 import { CREATOR } from '@/data/creator';
+import { openGraphFor, twitterFor } from '@/lib/site-config';
 
 const chip = 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65';
 const label = 'text-[0.65rem] font-medium uppercase tracking-[0.22em] text-white/40';
 
 const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtube };
 
-export const metadata = {
-  title: `Portfolio — ${CREATOR.creatorName}`,
-  description: `Selected projects and profile of ${CREATOR.name}, ${CREATOR.role} (${CREATOR.age}) from ${CREATOR.country}.`,
+const PORTFOLIO_TITLE = `Portfolio — ${CREATOR.creatorName}`;
+const PORTFOLIO_DESCRIPTION = `Selected projects and profile of ${CREATOR.name}, ${CREATOR.role} (${CREATOR.age}) from ${CREATOR.country}.`;
+
+export const metadata: Metadata = {
+  title: PORTFOLIO_TITLE,
+  description: PORTFOLIO_DESCRIPTION,
+  alternates: { canonical: '/portfolio' },
+  openGraph: openGraphFor(PORTFOLIO_TITLE, PORTFOLIO_DESCRIPTION, '/portfolio'),
+  twitter: twitterFor(PORTFOLIO_TITLE, PORTFOLIO_DESCRIPTION),
 };
 
 export default function PortfolioPage() {

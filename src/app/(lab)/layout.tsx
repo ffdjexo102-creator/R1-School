@@ -1,3 +1,14 @@
+import type { Metadata } from 'next';
+
+/**
+ * The labs (Destruction, Circuits, CAD) are interactive student workspaces,
+ * private to the signed-in user. The middleware auth gate protects them;
+ * noindex keeps any rendered page out of search indexes as defense in depth.
+ */
+export const metadata: Metadata = {
+  robots: { index: false },
+};
+
 /**
  * Laboratory route group.
  *

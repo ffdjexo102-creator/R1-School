@@ -9,6 +9,23 @@ import LearnSection from '@/components/landing/LearnSection';
 import ProgressSection from '@/components/landing/ProgressSection';
 import CreatorSection from '@/components/landing/CreatorSection';
 import FinalSection from '@/components/landing/FinalSection';
+import type { Metadata } from 'next';
+import { SITE_DESCRIPTION, SITE_TITLE, openGraphFor, twitterFor } from '@/lib/site-config';
+
+/**
+ * The landing page is the site's one core indexable identity page, so the
+ * full social set and a self-referencing canonical are stated explicitly —
+ * the resolved tags are complete regardless of what inherits from the root
+ * layout. Copy mirrors the page itself: what the product is, told the way
+ * the hero tells it.
+ */
+export const metadata: Metadata = {
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: openGraphFor(SITE_TITLE, SITE_DESCRIPTION, '/'),
+  twitter: twitterFor(SITE_TITLE, SITE_DESCRIPTION),
+};
 
 /**
  * The R1 University landing page — ink on paper.

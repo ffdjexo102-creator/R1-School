@@ -1,3 +1,15 @@
+import type { Metadata } from 'next';
+
+/**
+ * Authenticated product surfaces (dashboard, lessons, community, admin…) are
+ * private by policy. The middleware already redirects anonymous crawlers to
+ * /auth/login; the explicit noindex keeps any page that renders before that
+ * redirect out of search indexes — defense in depth.
+ */
+export const metadata: Metadata = {
+  robots: { index: false },
+};
+
 /**
  * Standard pages: padded, internally-scrolling container.
  * Bottom clearance only on mobile (the five-item bottom bar + home indicator).

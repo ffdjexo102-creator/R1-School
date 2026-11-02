@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/supabase/server';
+import { getSupabasePublicConfig } from '@/lib/supabase/public-config';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { PLAN_IDS, type PlanId, type BillingPeriod } from '@/lib/plans/config';
@@ -34,9 +35,8 @@ export async function POST(req: NextRequest) {
       if (token) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
-          const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
-          const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj';
-          const tmp = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+          const { url, anonKey } = getSupabasePublicConfig();
+          const tmp = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
           const viaAuth = await tmp.auth.getUser(token);
           if (viaAuth.data.user) user = viaAuth.data.user as any;
         } catch {}

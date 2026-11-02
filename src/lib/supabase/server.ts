@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { getSupabasePublicConfig, getSupabaseUrl } from './public-config';
 
 // Auth cookies are hardened at write time so they can never be created
 // without these flags, regardless of caller-supplied options:
@@ -32,9 +33,10 @@ function cookieOptions(name: string, options: CookieOptions): CookieOptions {
 }
 
 export function createServerSupabaseClient() {
+  const { url, anonKey } = getSupabasePublicConfig();
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj',
+    url,
+    anonKey,
     {
       cookies: {
         // Next.js 16 requires awaiting cookies(). The Supabase SSR client
@@ -75,7 +77,7 @@ export function createServerSupabaseClient() {
  * Never expose to the client bundle.
  */
 export function createServiceSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
+  const url = getSupabaseUrl();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!serviceKey) {
     // Fallback to anon client if service key not configured (dev); caller should handle gracefully.

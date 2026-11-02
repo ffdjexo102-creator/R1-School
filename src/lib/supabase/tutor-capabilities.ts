@@ -10,6 +10,8 @@
  * applied the probe flips to true automatically (short TTL re-check).
  */
 
+import { getSupabasePublicConfig } from '@/lib/supabase/public-config';
+
 const CONVERSATION_META_COLUMNS = 'model_name,persona,power_mode,metadata';
 const MESSAGE_META_COLUMNS = 'metadata';
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -23,13 +25,12 @@ let cache: CacheEntry | null = null;
 
 /** True when the columns resolve (any HTTP 2xx), false on 4xx/5xx (42703 → 400). */
 async function probeTable(table: string, columns: string): Promise<boolean> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return false;
+  const { url, anonKey } = getSupabasePublicConfig();
+  if (!url || !anonKey) return false;
   const res = await fetch(
     `${url}/rest/v1/${table}?select=${encodeURIComponent(columns)}&limit=1`,
     {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
       cache: 'no-store',
     }
   );

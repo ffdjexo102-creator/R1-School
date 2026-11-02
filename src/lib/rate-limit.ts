@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getSupabasePublicConfig } from '@/lib/supabase/public-config';
 
 /**
  * Distributed sliding-window rate limiter (P1-01).
@@ -72,8 +73,7 @@ function getAnonSupabase() {
     return null;
   }
   if (_anonClient) return _anonClient;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj';
+  const { url, anonKey } = getSupabasePublicConfig();
   if (!url || !anonKey) return null;
   try {
     _anonClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });

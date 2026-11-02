@@ -13,6 +13,7 @@ import { useStudio } from './Studio';
 import { ElementView, SlideSourceView } from './ElementView';
 import { ToolButton } from './editor-ui';
 import { DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
+import { themeCssVars } from '@/lib/presentations/themes';
 import { cn } from '@/lib/utils';
 
 interface LiveBounds { x: number; y: number; w: number; h: number; rotation: number }
@@ -659,7 +660,7 @@ export function SlideCanvas() {
       >
         <div
           data-slide-stage
-          style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff' }}
+          style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff', ...themeCssVars(doc.theme?.tokens) }}
         >
           <SlideSourceView slide={slide} />
           {sorted.map((el) => {

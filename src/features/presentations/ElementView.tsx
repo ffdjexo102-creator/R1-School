@@ -144,9 +144,15 @@ export function TimelineView({ el }: { el: PresentationElement }) {
   const laid = layoutTimeline(t, { x: 0, y: 0, w: el.w, h: el.h }, horizontal ? 'horizontal' : 'vertical');
   const sx = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
   const sy = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
+  // Theme-aware: these have no per-element colour, so without an explicit ink
+  // they inherit the app chrome and vanish on a light slide in dark mode.
+  const ACCENT = 'var(--r1-diagram-accent, #047857)';
+  const MUTED = 'var(--r1-diagram-muted, #78716C)';
+  const TEXT = 'var(--r1-diagram-text, #111827)';
+  const SURFACE = 'var(--r1-diagram-surface, #FFFFFF)';
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity }}>
-      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{t.title}</div> : null}
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity, color: TEXT }}>
+      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4, color: TEXT }}>{t.title}</div> : null}
       {/* axis */}
       <div style={{
         position: 'absolute',
@@ -154,13 +160,13 @@ export function TimelineView({ el }: { el: PresentationElement }) {
         ...(horizontal
           ? { width: `${(Math.abs(laid.axis.x2 - laid.axis.x1) / Math.max(1, el.w)) * 100}%`, height: 3 }
           : { height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`, width: 3 }),
-        background: '#047857', borderRadius: 2,
+        background: ACCENT, borderRadius: 2,
       }} />
       {laid.nodes.map((n) => (
         <div key={n.id} style={{ position: 'absolute', left: sx(n.x), top: sy(n.y), transform: 'translate(-50%,-50%)', textAlign: 'center', maxWidth: horizontal ? `${90 / Math.max(1, laid.nodes.length)}%` : '70%' }}>
-          <div style={{ width: 14, height: 14, borderRadius: '50%', background: '#047857', border: '3px solid #fff', boxShadow: '0 0 0 2px #047857', margin: '0 auto 4px' }} />
-          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.2 }}>{n.label}</div>
-          {n.date ? <div style={{ fontSize: 11, color: '#78716C' }}>{n.date}</div> : null}
+          <div style={{ width: 14, height: 14, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, margin: '0 auto 4px' }} />
+          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.2, color: TEXT }}>{n.label}</div>
+          {n.date ? <div style={{ fontSize: 11, color: MUTED }}>{n.date}</div> : null}
         </div>
       ))}
     </div>
@@ -173,26 +179,29 @@ export function FlowchartView({ el }: { el: PresentationElement }) {
   const laid = layoutFlowchart(d, { x: 0, y: 0, w: el.w, h: el.h });
   const px = (x: number) => `${(x / Math.max(1, el.w)) * 100}%`;
   const py = (y: number) => `${(y / Math.max(1, el.h)) * 100}%`;
+  const ACCENT = 'var(--r1-diagram-accent, #047857)';
+  const TEXT = 'var(--r1-diagram-text, #111827)';
+  const SURFACE = 'var(--r1-diagram-surface, #FFFFFF)';
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity }}>
-      {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4 }}>{d.title}</div> : null}
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity, color: TEXT }}>
+      {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4, color: TEXT }}>{d.title}</div> : null}
       <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
         <defs>
           <marker id={`fl-${el.id}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-            <path d="M0,0 L6,3 L0,6" fill="none" stroke="#047857" strokeWidth={1.5} />
+            <path d="M0,0 L6,3 L0,6" fill="none" strokeWidth={1.5} style={{ stroke: ACCENT }} />
           </marker>
         </defs>
         {laid.edges.map((e) => (
-          <line key={e.id} x1={px(e.x1)} y1={py(e.y1)} x2={px(e.x2)} y2={py(e.y2)} stroke="#047857" strokeWidth={2} markerEnd={`url(#fl-${el.id})`} />
+          <line key={e.id} x1={px(e.x1)} y1={py(e.y1)} x2={px(e.x2)} y2={py(e.y2)} strokeWidth={2} markerEnd={`url(#fl-${el.id})`} style={{ stroke: ACCENT }} />
         ))}
       </svg>
       {laid.nodes.map((n) => (
         <div key={n.id} style={{
           position: 'absolute', left: px(n.x), top: py(n.y),
           width: `${(n.w / Math.max(1, el.w)) * 100}%`, height: `${(n.h / Math.max(1, el.h)) * 100}%`,
-          background: '#fff', border: '2px solid #047857', borderRadius: 10,
+          background: SURFACE, border: `2px solid ${ACCENT}`, borderRadius: 10,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 600, padding: 4, textAlign: 'center',
+          fontSize: 13, fontWeight: 600, padding: 4, textAlign: 'center', color: TEXT,
         }}>
           {n.label}
         </div>

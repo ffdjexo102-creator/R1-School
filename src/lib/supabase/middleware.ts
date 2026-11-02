@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { collectSupabaseAuthCookieNames } from '@/lib/supabase/session-recovery';
 import { createAuthServerObserver, type AuthServerVerdict } from '@/lib/supabase/auth-server-verdict';
+import { getSupabasePublicConfig, getSupabaseUrl } from '@/lib/supabase/public-config';
 
 // Mirror of the hardened flags in server.ts — cookies minted inside the
 // middleware path get the same protection (httpOnly, sameSite=lax, secure).
@@ -41,8 +42,7 @@ export async function updateSession(request: NextRequest): Promise<{
   // Rejections of the KIND auth-js intentionally swallows (e.g. the GoTrue
   // "session_not_found" → AuthSessionMissingError translation) are still
   // observable on the raw auth-server response — see auth-server-verdict.ts.
-  const authBaseUrl =
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
+  const authBaseUrl = getSupabaseUrl();
   const { verdict: authVerdict, fetch: observedFetch } = createAuthServerObserver(authBaseUrl);
 
   const response = NextResponse.next({
@@ -51,9 +51,10 @@ export async function updateSession(request: NextRequest): Promise<{
     },
   });
 
+  const { url: supabaseUrl, anonKey: supabaseAnonKey } = getSupabasePublicConfig();
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj',
+    supabaseUrl,
+    supabaseAnonKey,
     {
       global: {
         fetch: observedFetch as any,

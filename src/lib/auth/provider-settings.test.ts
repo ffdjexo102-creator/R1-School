@@ -34,7 +34,7 @@ describe('getProviderSettings', () => {
     await expect(getProviderSettings()).resolves.toEqual({ google: true, phone: false });
   });
 
-  it('requests the settings endpoint with the apikey header', async () => {
+  it('requests the settings endpoint with a non-empty apikey header', async () => {
     const fn = mockFetchOnce({ external: {} });
     const { getProviderSettings } = await load();
     await getProviderSettings();
@@ -43,6 +43,8 @@ describe('getProviderSettings', () => {
       SETTINGS_URL,
       expect.objectContaining({ headers: { apikey: expect.any(String) } }),
     );
+    const headers = (fn.mock.calls[0][1] as { headers: { apikey: string } }).headers;
+    expect(headers.apikey.length).toBeGreaterThan(0);
   });
 
   it('returns null when the endpoint is not ok', async () => {

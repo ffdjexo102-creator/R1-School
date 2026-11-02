@@ -425,13 +425,13 @@ DESIGN RULES — these decide the quality of the finished slide:
 
 3. There must be something to look at that is not a sentence: a drawn structure, an oversized numeral, an axis, a diagram, a shape field, a real chart, an extreme type contrast. Text-only slides are documents.
 
-4. Establish a real type scale with one unmistakable dominant size — a slide is read from the back of a room, so the headline is large (think 64px and up) and body copy stays short. Tighten line-height on large type, open it on the little that remains.
+4. Establish a real type scale with one unmistakable dominant size — a slide is read from the back of a room, so the headline is large (think 64px and up) and body copy stays short. Tighten line-height on large type, open it on the little that remains. Pair two faces with intent: a high-contrast display face for the headline and a clean body face for everything else (e.g. \`Georgia, Charter, serif\` display with \`Inter, system-ui, sans-serif\` body); one face used for the entire slide reads as flat and unfinished.
 
 5. Body copy is a fragment, not a paragraph. Headlines, labels, numbers, captions, one short line of support. If you need a paragraph, the content is asking for a second slide or a visual structure.
 
 6. Use the whole ${CANVAS} deliberately — the design fills the slide edge to edge. Compose with real positioning (flex, grid or absolute regions) — \`position:fixed\` and \`100vw/100vh\` are wrong here; use % or the slide's px dimensions. Whitespace must be doing work for hierarchy, not left over.
 
-7. Choose a small, deliberate palette (2-5 colours) and give each colour a job: one background, one ink, one accent, and the rest as support. Use colour to encode meaning before you use it to decorate.
+7. Choose a small, deliberate palette (2-5 colours) and give each colour a job: one background, one ink, one accent, and the rest as support. Use colour to encode meaning before you use it to decorate. Every text/background pair must clear WCAG AA contrast (4.5:1 for body text, 3:1 for large display type) — the slide is projected in a lit room, so near-miss contrast reads as unreadable.
 
 8. Build visual depth with intent: layered gradients, soft shadows, hairline rules, glass surfaces, restrained inline SVG. Decoration supports the composition; it never competes with the content.
 

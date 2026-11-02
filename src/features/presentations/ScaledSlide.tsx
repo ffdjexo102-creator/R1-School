@@ -30,6 +30,12 @@ export const SLIDE_STAGE_TRANSFORM = `scale(calc(100cqw / ${SLIDE_WIDTH}px))`;
 export interface ScaledSlideProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Slide background fill, if the slide defines one. */
   background?: string;
+  /**
+   * CSS custom properties applied to the 1280×720 stage (and inherited by
+   * every descendant) — used to hand the theme's diagram colours to native
+   * timeline/flowchart renderers, which have no per-element colour.
+   */
+  cssVars?: Record<string, string>;
   /** Anything authored in slide pixels: source layer, native elements. */
   children?: React.ReactNode;
 }
@@ -39,7 +45,7 @@ export interface ScaledSlideProps extends React.HTMLAttributes<HTMLDivElement> {
  * fit, so a slide looks the same in the filmstrip, the preview panel, Present
  * Mode and the export at every viewport width.
  */
-export function ScaledSlide({ background, className, style, children, ...rest }: ScaledSlideProps) {
+export function ScaledSlide({ background, cssVars, className, style, children, ...rest }: ScaledSlideProps) {
   return (
     <div
       {...rest}
@@ -57,6 +63,7 @@ export function ScaledSlide({ background, className, style, children, ...rest }:
         <div
           data-slide-stage
           style={{
+            ...(cssVars as React.CSSProperties | undefined),
             position: 'relative',
             width: SLIDE_WIDTH,
             height: SLIDE_HEIGHT,

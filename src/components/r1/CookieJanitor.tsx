@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { getSupabaseProjectRef } from '@/lib/supabase/public-config';
 
 /**
  * Stale Supabase-cookie janitor (runtime HTTP health, not auth logic).
@@ -21,14 +22,7 @@ import { useEffect } from 'react';
  * (fail closed). Only cookie NAMES and sizes are logged — never values.
  */
 function currentProjectRef(): string | null {
-  try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const host = new URL(url).hostname; // e.g. "<ref>.supabase.co"
-    const ref = host.split('.')[0] || '';
-    return /^[a-z0-9]{10,}$/i.test(ref) ? ref : null;
-  } catch {
-    return null;
-  }
+  return getSupabaseProjectRef();
 }
 
 function expireCookie(name: string) {

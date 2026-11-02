@@ -6,18 +6,23 @@
  * enabled sign-in methods, so a disabled provider never surfaces
  * GoTrue's raw "provider is not enabled" error to the user.
  *
+ * The apikey comes from the shared public-config resolver, which guarantees a
+ * non-empty publishable key. Previously this module fell back to '', so the
+ * request had no apikey at all and the endpoint answered 401 on every page
+ * load — the probe silently failed and every provider (enabled or not) was
+ * shown.
+ *
  * The settings probe is best-effort: on any failure we return null and callers
- * keep showing all providers (previous behaviour), so sign-in is never broken
- * by the availability probe itself.
+ * keep showing all providers, so sign-in is never broken by the availability
+ * probe itself.
  */
+
+import { getSupabasePublicConfig } from '@/lib/supabase/public-config';
 
 export type ProviderSettings = {
   google: boolean;
   phone: boolean;
 };
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://pdioqpxvgiotuhkvbchj.supabase.co';
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -26,9 +31,11 @@ let cache: { at: number; value: ProviderSettings } | null = null;
 export async function getProviderSettings(): Promise<ProviderSettings | null> {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.value;
 
+  const { url, anonKey } = getSupabasePublicConfig();
+
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
-      headers: { apikey: ANON_KEY },
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: anonKey },
     });
     if (!res.ok) return null;
 

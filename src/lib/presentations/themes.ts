@@ -1,8 +1,8 @@
 // ─── R1 Presentation Studio: design system themes (M2) ───────────────────────
 // Themes extend the M1 theme model (tokens + fontPair + variant) — no second
-// theme system. applyTheme() recolors ONLY elements the user has not
-// explicitly styled (metadata.styleTouched), so theme changes never silently
-// destroy overrides.
+// theme system. applyTheme() recolors and re-fonts ONLY elements the user has
+// not explicitly styled (metadata.styleTouched), so theme changes never
+// silently destroy overrides.
 
 import type { Presentation } from './schema';
 
@@ -72,6 +72,29 @@ export function getTheme(name: string): ThemeDef {
   return R1_THEMES.find((t) => t.name === name) ?? R1_THEMES[0];
 }
 
+/**
+ * Diagram colours as CSS custom properties for a slide stage.
+ *
+ * Native diagrams the author cannot recolor per-run (timeline, flowchart) used
+ * to be painted with a fixed light-theme emerald. On a dark theme that green
+ * sits at ~2.9:1 against the slide, which reads as a faint, muddy line. The
+ * stage now inherits the theme's own accent/ink/surface, and the renderers read
+ * these variables with the old light-theme values as fallbacks — so a surface
+ * that does not set them (a filmstrip thumbnail) is unchanged.
+ */
+export function themeCssVars(
+  tokens?: Record<string, string> | null,
+): Record<string, string> {
+  const t = tokens ?? {};
+  return {
+    '--r1-diagram-accent': t.accent ?? '#047857',
+    '--r1-diagram-muted': t.muted ?? '#78716C',
+    '--r1-diagram-surface': t.surface ?? '#FFFFFF',
+    '--r1-diagram-text': t.text ?? '#111827',
+    '--r1-diagram-line': t.line ?? '#E7E0D3',
+  };
+}
+
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
@@ -83,6 +106,13 @@ const TEXT_KINDS = new Set([
 ]);
 
 const MUTED_KINDS = new Set(['caption', 'header', 'footer', 'page-number', 'citation', 'label']);
+
+// Kinds that carry the display face; everything else takes the body face. The
+// export already treats fontPair as authoritative (--r1-font-display on
+// headings), so applying it here keeps the editor, Present mode and the
+// standalone file typographically identical instead of leaving every run on
+// one inherited sans.
+const DISPLAY_KINDS = new Set(['heading', 'slide-title', 'quote', 'metric', 'subheading']);
 
 /**
  * Apply a theme without destroying explicit overrides. Elements carrying
@@ -107,8 +137,12 @@ export function applyTheme(doc: Presentation, def: ThemeDef): Presentation {
       if ((el.metadata as Record<string, unknown>)?.styleTouched === true) continue;
       if (el.text && TEXT_KINDS.has(el.kind)) {
         const color = MUTED_KINDS.has(el.kind) ? def.mutedColor : def.textColor;
+        const family = DISPLAY_KINDS.has(el.kind) ? def.fontPair.display : def.fontPair.body;
         for (const p of el.text.paragraphs) {
-          for (const r of p.runs) r.color = color;
+          for (const r of p.runs) {
+            r.color = color;
+            r.fontFamily = family;
+          }
         }
       }
       if (el.kind === 'rect' || el.kind === 'rounded-rect' || el.kind === 'media-frame') {

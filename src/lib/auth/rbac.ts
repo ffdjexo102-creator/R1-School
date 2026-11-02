@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSupabaseUrl } from '@/lib/supabase/public-config';
 
 // ─── RBAC constants ───────────────────────────────────────────────────────────
 // Single source of truth for the three Phase-1 roles. 'super_admin' stays
@@ -45,8 +46,7 @@ function isRetryableAuthNetworkError(err: unknown): boolean {
 
 function authHost(): string {
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-    return new URL(url).host || 'unknown';
+    return new URL(getSupabaseUrl()).host || 'unknown';
   } catch {
     return 'unknown';
   }

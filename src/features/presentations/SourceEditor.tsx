@@ -13,6 +13,7 @@ import { usePresentationStore } from './store';
 import { ToolButton } from './editor-ui';
 import { ElementView, SlideSourceView } from './ElementView';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '@/lib/presentations/schema';
+import { themeCssVars } from '@/lib/presentations/themes';
 import {
   ERASED_SCENE_ERROR,
   buildCustomCodeSandbox,
@@ -492,6 +493,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
                 transform: `scale(${previewScale})`,
                 transformOrigin: 'top left',
                 overflow: 'hidden',
+                ...themeCssVars(doc.theme?.tokens),
               }}
             >
               <SlideSourceView slide={{ ...slide, source: { ...draftPreview, sourceVersion: stored?.sourceVersion ?? 1 } }} />

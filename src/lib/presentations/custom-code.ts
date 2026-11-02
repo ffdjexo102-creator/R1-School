@@ -408,6 +408,143 @@ export function boundAnimationLoops(css: string): { css: string; bounded: number
   return { css: out, bounded };
 }
 
+/** A rule whose own declarations hide its element from the first paint. */
+const HIDDEN_BASE_RE =
+  /(?:^|;)\s*(?:opacity\s*:\s*0(?:\.0+)?|visibility\s*:\s*hidden)\s*(?:!important)?\s*(?:;|$)/i;
+
+/** Hold one comma-separated animation shorthand item's end state. */
+function holdShorthandPart(part: string): string {
+  const p = part.trim();
+  if (!p) return p;
+  if (/\b(?:forwards|both)\b/i.test(p)) return p;
+  if (/\bbackwards\b/i.test(p)) return p.replace(/\bbackwards\b/i, 'both');
+  return withHeldEndState(p);
+}
+
+/**
+ * A reveal that starts from a rule that is itself hidden must hold its end
+ * state. `animation-fill-mode` defaults to `none`, so
+ *
+ *   .hero { opacity: 0; animation: rise .8s ease-out }
+ *
+ * is visible while the animation plays and then snaps back to `opacity: 0` the
+ * moment it settles: the slide paints, then EMPTIES. That is the "blank slide"
+ * a person sees after the reveal finishes — while every static check and the
+ * first rendered measurement (taken mid-animation) still see content.
+ *
+ * Generated code therefore gets a fill mode wherever its own rule starts
+ * hidden. Hand-written Coding Mode CSS is left exactly as written, the same
+ * rule {@link boundAnimationLoops} follows: only model output is repaired.
+ */
+export function holdRevealEndState(css: string): { css: string; repaired: number } {
+  if (!/\banimation/i.test(css) || !/(?:opacity\s*:\s*0|visibility\s*:\s*hidden)/i.test(css)) {
+    return { css, repaired: 0 };
+  }
+  let repaired = 0;
+  const out = css.replace(/([^{}]*)\{([^{}]*)\}/g, (whole: string, prelude: string, body: string) => {
+    // A keyframe step (`from { opacity: 0 }`) is the animation, not an element
+    // that ends hidden; never rewrite it.
+    if (prelude.trim().startsWith('@')) return whole;
+    if (!HIDDEN_BASE_RE.test(body)) return whole;
+    let changed = false;
+    let next = body.replace(
+      /(\banimation(?:-fill-mode)?\s*:\s*)([^;{}]+)/gi,
+      (match: string, prefix: string, value: string) => {
+        if (/^animation-fill-mode\s*:/i.test(prefix)) {
+          if (/\b(?:forwards|both)\b/i.test(value)) return match;
+          changed = true;
+          const held = /\bbackwards\b/i.test(value)
+            ? value.replace(/\bbackwards\b/i, 'both')
+            : /\bnone\b/i.test(value) ? value.replace(/\bnone\b/i, 'forwards') : `${value.trim()} forwards`;
+          return prefix + held;
+        }
+        const parts = value.split(',');
+        if (parts.every((p) => /\b(?:forwards|both)\b/i.test(p))) return match;
+        changed = true;
+        return prefix + parts.map(holdShorthandPart).join(', ');
+      },
+    );
+    // Longhand animation with no fill mode: add the one longhand that holds it.
+    const name = body.match(/\banimation-name\s*:\s*([^;{}]+)/i)?.[1]?.trim() ?? '';
+    if (
+      !changed &&
+      name.length > 0 &&
+      !/^none\b/i.test(name) &&
+      !/\banimation\s*:/i.test(body) &&
+      !/\banimation-fill-mode\s*:/i.test(body)
+    ) {
+      next = `${next.replace(/[;\s]+$/, '')}; animation-fill-mode: forwards`;
+      changed = true;
+    }
+    if (!changed) return whole;
+    repaired += 1;
+    return `${prelude}{${next}}`;
+  });
+  return { css: out, repaired };
+}
+
+/** A selector that names the slide's own root region, not a child of it. */
+function isRootishSelector(selector: string): boolean {
+  const last = selector.trim().split(/[\s>+~]+/).pop() ?? '';
+  if (/^:root$/i.test(last)) return true;
+  const bare = last.replace(/::?[a-z-]+(?:\([^)]*\))?$/i, '').trim();
+  if (bare.length === 0) return false;
+  if (/^(?:html|body|\*)$/i.test(bare)) return true;
+  const cls = bare.match(/^\.([A-Za-z0-9_-]+)$/);
+  if (!cls) return false;
+  if (/^r1s-[A-Za-z0-9_-]+$/.test(cls[1])) return true; // stored, scoped slide root
+  return /^(?:[A-Za-z0-9]+-)*(?:slide|scene|canvas|root|stage|deck|frame)$/i.test(cls[1]);
+}
+
+/** The compound tokens (`tag`, `.class`, `#id`) a selector's last part names. */
+function lastCompoundTokens(selector: string): string[] {
+  const last = selector.trim().split(/[\s>+~]+/).pop() ?? '';
+  const bare = last.replace(/::?[a-z-]+(?:\([^)]*\))?$/i, '').trim();
+  const tokens: string[] = [];
+  for (const m of bare.matchAll(/([#.])([A-Za-z0-9_-]+)|^([A-Za-z][A-Za-z0-9-]*)/g)) {
+    if (m[2]) tokens.push(`${m[1]}${m[2]}`);
+    else if (m[3]) tokens.push(m[3].toLowerCase());
+  }
+  return tokens;
+}
+
+/**
+ * The declaration that hides a slide's own root permanently, if any. A root
+ * that starts hidden is only legitimate when an animation reveals it (and
+ * {@link holdRevealEndState} then makes it stay revealed). A root that is
+ * hidden with no animation at all — including a class toggled only by script,
+ * which never runs in the editor — is a blank slide by construction.
+ *
+ * "Reveals it" is checked structurally: an animation rule whose last compound
+ * carries every token of the hidden root selector (`&.scene`'s `.scene.reveal`
+ * reveals `.scene`; an unrelated `.hero` animation does not).
+ */
+export function hiddenRootDeclaration(css: string): string | null {
+  const rules = [...String(css ?? '').matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    .map((m) => ({ prelude: (m[1] ?? '').trim(), body: m[2] ?? '' }))
+    .filter((r) => r.prelude.length > 0 && !r.prelude.startsWith('@'));
+
+  const revealSets = rules
+    .filter((r) => /\banimation\b/i.test(r.body))
+    .flatMap((r) => r.prelude.split(',').map(lastCompoundTokens))
+    .filter((tokens) => tokens.length > 0);
+
+  for (const rule of rules) {
+    const rootSelectors = rule.prelude.split(',').filter(isRootishSelector);
+    if (rootSelectors.length === 0) continue;
+    if (/\banimation\b/i.test(rule.body)) continue;
+    const hit = rule.body.match(/\b(display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?)\b/i);
+    if (!hit) continue;
+    const hiddenTokens = rootSelectors.flatMap(lastCompoundTokens);
+    const revealed =
+      hiddenTokens.length > 0 &&
+      revealSets.some((set) => hiddenTokens.every((token) => set.includes(token)));
+    if (revealed) continue;
+    return hit[1].replace(/\s+/g, ' ').replace(/\s*:\s*/, ': ');
+  }
+  return null;
+}
+
 function readBlock(src: string, start: number): { body: string; end: number } {
   let depth = 1;
   let i = start;

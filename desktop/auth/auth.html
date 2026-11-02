@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'" />
+<title>Sign in — R1 University</title>
+<style>
+  /* ── R1 desktop design system: charcoal & graphite, restrained emerald ── */
+  :root {
+    --bg: #141715;            /* deep charcoal, faint green undertone */
+    --panel: #1d2220;
+    --panel-2: #232926;
+    --field: #141816;
+    --line: #2c332f;
+    --line-2: #3a423e;
+    --ink: #e7ece9;
+    --ink-2: #9faba4;
+    --ink-3: #6e7a74;
+    --accent: #10b981;
+    --accent-2: #34d399;
+    --accent-ink: #062b1e;
+    --accent-dim: rgba(16, 185, 129, 0.12);
+    --danger: #f87171;
+    --danger-dim: rgba(248, 113, 113, 0.1);
+    --ok: #34d399;
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+    --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  /* the relay (app theme → main → shell) decides light vs dark; charcoal is default */
+  html.light {
+      --bg: #eef0ee;
+      --panel: #ffffff;
+      --panel-2: #f6f7f6;
+      --field: #ffffff;
+      --line: #e0e4e1;
+      --line-2: #ccd1cd;
+      --ink: #191d1b;
+      --ink-2: #5a6660;
+      --ink-3: #8a938e;
+      --accent: #059669;
+      --accent-2: #047857;
+      --accent-ink: #ffffff;
+      --accent-dim: rgba(5, 150, 105, 0.08);
+      --danger: #dc2626;
+      --danger-dim: rgba(220, 38, 38, 0.07);
+      --ok: #059669;
+      --shadow: 0 14px 40px rgba(25, 29, 27, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    cursor: default;
+  }
+  .stage {
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(420px, 1fr);
+    align-items: stretch;
+    animation: rise 0.18s ease-out;
+  }
+  @media (max-width: 859px) { .stage { grid-template-columns: 1fr; } .side { display: none; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ── Left: brand narrative ─────────────────────────────────────────── */
+  .side {
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column;
+    justify-content: space-between;
+    padding: 40px 44px 28px;
+  }
+  .mark-row { display: flex; align-items: center; gap: 12px; }
+  .monogram {
+    width: 34px; height: 34px; flex: none;
+    background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center;
+    font: 700 14px/1 var(--sans); letter-spacing: 0.02em;
+    border-radius: 8px;
+  }
+  .wordmark { display: flex; flex-direction: column; gap: 2px; }
+  .wordmark b { font-size: 15.5px; font-weight: 600; letter-spacing: 0.01em; }
+  .kicker {
+    font: 600 9px/1 var(--mono);
+    letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .pitch { margin-top: 34px; max-width: 34ch; }
+  .pitch h1 {
+    margin: 0 0 10px; font-size: 19px; line-height: 1.35;
+    font-weight: 600; letter-spacing: -0.01em;
+  }
+  .pitch p { margin: 0; color: var(--ink-2); }
+  .facts { margin: 26px 0 0; padding: 0; list-style: none; }
+  .facts li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-top: 1px solid var(--line);
+    color: var(--ink-2); font-size: 12.5px;
+  }
+  .facts li::before {
+    content: ''; width: 5px; height: 5px; flex: none;
+    background: var(--accent); border-radius: 1px;
+  }
+  .side-foot {
+    font: 500 10px/1.7 var(--mono);
+    color: var(--ink-3); letter-spacing: 0.04em;
+  }
+
+  /* ── Right: auth card ──────────────────────────────────────────────── */
+  .pane { display: grid; place-items: center; padding: 28px; }
+  .card {
+    width: 380px; max-width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 26px 26px 22px;
+    position: relative;
+  }
+  .card::before {
+    content: ''; position: absolute; inset: 0 0 auto 0; height: 2px;
+    background: var(--accent);
+    border-radius: 12px 12px 0 0;
+    opacity: 0.9;
+  }
+  .card h2 { margin: 2px 0 2px; font-size: 16.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .card .sub { margin: 0 0 18px; color: var(--ink-2); font-size: 12.5px; }
+
+  .banner {
+    display: none; gap: 9px; align-items: flex-start;
+    margin: 0 0 14px; padding: 10px 12px;
+    border-radius: 8px; font-size: 12.5px; line-height: 1.45;
+    border: 1px solid;
+  }
+  .banner.show { display: flex; }
+  .banner.error { color: var(--danger); border-color: var(--danger); background: var(--danger-dim); }
+  .banner.info { color: var(--ink-2); border-color: var(--line-2); background: var(--panel-2); }
+  .banner .dot { flex: none; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: currentColor; }
+
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    border-radius: 8px; border: 1px solid var(--line-2);
+    padding: 9px 14px;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
+  }
+  .btn:active { transform: translateY(0.5px); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn[disabled] { opacity: 0.55; cursor: default; }
+
+  .btn-google { background: #ffffff; color: #1b1f1d; border-color: #ffffff; font-weight: 600; }
+  .btn-google:hover:not([disabled]) { background: #f3f4f3; }
+  .btn-google svg { width: 16px; height: 16px; }
+
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn-primary:hover:not([disabled]) { background: var(--accent-2); border-color: var(--accent-2); }
+
+  .btn-ghost { background: transparent; color: var(--ink-2); }
+  .btn-ghost:hover:not([disabled]) { background: var(--panel-2); color: var(--ink); }
+
+  .divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 16px 0; color: var(--ink-3);
+    font: 500 10px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--field); border: 1px solid var(--line);
+    padding: 3px; border-radius: 8px; margin-bottom: 16px;
+  }
+  .tabs button {
+    border: 0; background: transparent; color: var(--ink-2);
+    padding: 6px 0; border-radius: 6px; font-weight: 600; font-size: 12.5px;
+  }
+  .tabs button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .form { display: none; flex-direction: column; gap: 10px; }
+  .form.show { display: flex; }
+  label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin: 0 0 5px; letter-spacing: 0.02em; }
+  .input-wrap { position: relative; }
+  input {
+    width: 100%;
+    background: var(--field); color: var(--ink);
+    border: 1px solid var(--line-2); border-radius: 8px;
+    padding: 8.5px 12px; font: inherit;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    user-select: text;
+  }
+  input::placeholder { color: var(--ink-3); }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    border: 0; background: transparent; color: var(--ink-3);
+    padding: 4px; border-radius: 5px; display: grid; place-items: center;
+  }
+  .eye:hover { color: var(--ink); background: var(--panel-2); }
+  .eye svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+  input[type="password"], input.pw-plain { padding-right: 34px; }
+
+  .links { display: flex; justify-content: space-between; margin-top: 2px; }
+  .link {
+    border: 0; background: none; padding: 0; color: var(--ink-2);
+    font-size: 12px; text-decoration: none; cursor: pointer;
+  }
+  .link:hover { color: var(--accent-2); text-decoration: underline; }
+  .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  .hint { font-size: 11.5px; color: var(--ink-3); margin: 0; line-height: 1.45; }
+
+  /* spinner */
+  .spin {
+    width: 15px; height: 15px; flex: none;
+    border: 2px solid var(--line-2); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .center { text-align: center; }
+  .panel { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 26px 6px 14px; text-align: center; }
+  .panel.show { display: flex; }
+  /* the methods view is not a .panel (it has its own layout); show() hides it explicitly */
+  #view-methods.hidden { display: none; }
+  .panel h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel p { margin: 0; color: var(--ink-2); font-size: 12.5px; max-width: 30ch; }
+  .panel .btn { width: auto; padding: 8px 22px; }
+
+  .okmark {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--accent-dim); border: 1px solid var(--accent);
+    display: grid; place-items: center; color: var(--ok);
+  }
+  .okmark svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.2; fill: none; }
+
+  .foot { margin-top: 16px; display: flex; justify-content: space-between; font: 500 9.5px/1 var(--mono); color: var(--ink-3); letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="side" aria-hidden="true">
+    <div>
+      <div class="mark-row">
+        <span class="monogram">R1</span>
+        <span class="wordmark"><b>R1 University</b><span class="kicker">Desktop</span></span>
+      </div>
+      <div class="pitch">
+        <h1>Sign in once.<br />Your workspace opens directly.</h1>
+        <p>The desktop app runs on a private local server and signs in through your system browser — your credentials never pass through the app window.</p>
+      </div>
+      <ul class="facts">
+        <li>Lessons, labs and study tools in one workspace</li>
+        <li>Sessions stay on this machine</li>
+        <li>Google sign-in completes in your browser</li>
+      </ul>
+    </div>
+    <div class="side-foot" id="side-foot">R1 UNIVERSITY DESKTOP</div>
+  </aside>
+
+  <main class="pane">
+    <section class="card" aria-label="Sign in">
+      <!-- state: methods -->
+      <div id="view-methods">
+        <h2>Sign in</h2>
+        <p class="sub" id="sub-line">Use your R1 University account.</p>
+
+        <div id="banner" class="banner" role="alert"><span class="dot"></span><span id="banner-text"></span></div>
+
+        <button class="btn btn-google" id="btn-google" type="button">
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92a8.78 8.78 0 0 0 2.68-6.62z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.97 10.72a5.41 5.41 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="divider">or</div>
+
+        <div class="tabs" role="tablist" aria-label="Sign-in method">
+          <button id="tab-password" role="tab" aria-selected="true" type="button">Password</button>
+          <button id="tab-phone" role="tab" aria-selected="false" type="button">Phone</button>
+        </div>
+
+        <form id="form-password" class="form show" novalidate>
+          <div>
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="username" spellcheck="false" placeholder="you@school.edu" />
+          </div>
+          <div>
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <input id="password" type="password" autocomplete="current-password" placeholder="Your password" />
+              <button class="eye" id="toggle-pw" type="button" aria-label="Show password">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btn-password" type="submit">Sign in</button>
+          <div class="links">
+            <button class="link" id="btn-signup-toggle" type="button">Create account</button>
+            <button class="link" id="btn-forgot" type="button">Forgot password?</button>
+          </div>
+          <p class="hint" id="signup-hint" hidden>Creating an account sends a confirmation email. Confirm it, then sign in here.</p>
+        </form>
+
+        <form id="form-phone" class="form" novalidate>
+          <div id="otp-step-1">
+            <label for="phone">Phone number</label>
+            <input id="phone" type="tel" autocomplete="tel" spellcheck="false" placeholder="+1 555 000 1234" />
+            <p class="hint" style="margin-top:6px">Include the country code. A sign-in code arrives by SMS.</p>
+          </div>
+          <div id="otp-step-2" hidden>
+            <label for="code">Sign-in code</label>
+            <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" maxlength="10" />
+          </div>
+          <button class="btn btn-primary" id="btn-otp" type="submit">Send code</button>
+        </form>
+      </div>
+
+      <!-- state: google waiting -->
+      <div id="view-google" class="panel" aria-live="polite">
+        <span class="spin" style="width:26px;height:26px;border-width:3px"></span>
+        <h3>Continue in your browser</h3>
+        <p>Google sign-in opened in your default browser. Finish there — this window continues automatically.</p>
+        <button class="btn btn-ghost" id="btn-cancel-google" type="button">Cancel</button>
+      </div>
+
+      <!-- state: success -->
+      <div id="view-success" class="panel" aria-live="polite">
+        <span class="okmark"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg></span>
+        <h3>Signed in</h3>
+        <p id="success-line">Opening your workspace…</p>
+      </div>
+
+      <div class="foot">
+        <span id="foot-version">R1 UNIVERSITY</span>
+        <span>PRIVATE · 127.0.0.1</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const views = { methods: $('view-methods'), google: $('view-google'), success: $('view-success') };
+  let mode = 'signin';          // 'signin' | 'signup' (password tab)
+  let otpSentTo = null;
+
+  function show(name) {
+    for (const k of Object.keys(views)) views[k].classList.toggle('show', k === name);
+    views.methods.classList.toggle('hidden', name !== 'methods');
+  }
+  function banner(kind, text) {
+    const b = $('banner');
+    if (!kind) { b.classList.remove('show', 'error', 'info'); return; }
+    b.className = `banner show ${kind}`;
+    $('banner-text').textContent = text;
+  }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    btn.disabled = on;
+    if (label !== undefined) btn.textContent = label;
+  }
+
+  // tabs ─────────────────────────────────────────────────────────────────
+  function selectTab(which) {
+    const pw = which === 'password';
+    $('tab-password').setAttribute('aria-selected', pw);
+    $('tab-phone').setAttribute('aria-selected', !pw);
+    $('form-password').classList.toggle('show', pw);
+    $('form-phone').classList.toggle('show', !pw);
+    banner(null);
+    (pw ? $('email') : $('phone')).focus();
+  }
+  $('tab-password').addEventListener('click', () => selectTab('password'));
+  $('tab-phone').addEventListener('click', () => selectTab('phone'));
+
+  // google ───────────────────────────────────────────────────────────────
+  $('btn-google').addEventListener('click', async () => {
+    banner(null);
+    const ok = await window.r1Auth.beginGoogle();
+    if (ok) show('google');
+    else banner('error', 'Could not start Google sign-in. Please try again.');
+  });
+  $('btn-cancel-google').addEventListener('click', () => {
+    window.r1Auth.cancel();
+    show('methods');
+  });
+
+  // password / signup ────────────────────────────────────────────────────
+  $('btn-signup-toggle').addEventListener('click', () => {
+    mode = mode === 'signin' ? 'signup' : 'signin';
+    $('sub-line').textContent = mode === 'signup' ? 'Create your R1 University account.' : 'Use your R1 University account.';
+    $('btn-password').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+    $('btn-signup-toggle').textContent = mode === 'signup' ? 'I have an account' : 'Create account';
+    $('signup-hint').hidden = mode !== 'signup';
+    banner(null);
+  });
+  $('toggle-pw').addEventListener('click', () => {
+    const f = $('password');
+    const showPw = f.type === 'password';
+    f.type = showPw ? 'text' : 'password';
+    $('toggle-pw').setAttribute('aria-label', showPw ? 'Hide password' : 'Show password');
+  });
+  $('form-password').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    banner(null);
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    if (!email || !password) { banner('error', 'Enter your email and password.'); return; }
+    const btn = $('btn-password');
+    busy(btn, true, mode === 'signup' ? 'Creating…' : 'Signing in…');
+    try {
+      const res = mode === 'signup'
+        ? await window.r1Auth.signUp(email, password)
+        : await window.r1Auth.signInPassword(email, password);
+      if (res && res.ok) {
+        if (res.needsConfirm) {
+          banner('info', 'Check your inbox — confirm your email, then sign in.');
+        } else {
+          $('success-line').textContent = `Signed in${res.email ? ' as ' + res.email : ''}. Opening your workspace…`;
+          show('success');
+        }
+      } else {
+        banner('error', (res && res.message) || 'Sign-in failed. Please try again.');
+      }
+    } finally {
+      busy(btn, false, mode === 'signup' ? 'Create account' : 'Sign in');
+    }
+  });
+  $('btn-forgot').addEventListener('click', () => window.r1Auth.forgotPassword());
+
+  // phone otp ────────────────────────────────────────────────────────────
+  $('form-phone').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    banner(null);
+    const btn = $('btn-otp');
+    if (!otpSentTo) {
+      const phone = $('phone').value.trim();
+      if (!phone) { banner('error', 'Enter your phone number with country code.'); return; }
+      busy(btn, true, 'Sending…');
+      try {
+        const res = await window.r1Auth.sendOtp(phone);
+        if (res && res.ok) {
+          otpSentTo = phone;
+          $('otp-step-1').hidden = true;
+          $('otp-step-2').hidden = false;
+          btn.textContent = 'Verify & sign in';
+          $('code').focus();
+          banner('info', `Code sent to ${phone}.`);
+        } else {
+          banner('error', (res && res.message) || 'Could not send the code.');
+        }
+      } finally { busy(btn, false, 'Send code'); }
+    } else {
+      const token = $('code').value.trim();
+      busy(btn, true, 'Verifying…');
+      try {
+        const res = await window.r1Auth.verifyOtp(otpSentTo, token);
+        if (res && res.ok) {
+          $('success-line').textContent = 'Signed in. Opening your workspace…';
+          show('success');
+        } else {
+          banner('error', (res && res.message) || 'Verification failed.');
+        }
+      } finally { busy(btn, false, 'Verify & sign in'); }
+    }
+  });
+
+  // main-process state events ────────────────────────────────────────────
+  window.r1Auth.onState((state) => {
+    if (!state || !state.phase) return;
+    if (state.phase === 'google-waiting') show('google');
+    else if (state.phase === 'success') {
+      $('success-line').textContent = state.email ? `Signed in as ${state.email}. Opening your workspace…` : 'Signed in. Opening your workspace…';
+      show('success');
+    } else if (state.phase === 'expired') {
+      show('methods');
+      banner('info', 'The sign-in attempt expired. Please try again.');
+    } else if (state.phase === 'error') {
+      show('methods');
+      banner('error', state.message || 'Sign-in failed. Please try again.');
+    } else if (state.phase === 'idle') {
+      show('methods');
+    }
+  });
+
+  // Escape cancels a pending browser round trip.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && views.google.classList.contains('show')) {
+      window.r1Auth.cancel();
+      show('methods');
+    }
+  });
+
+  // theme relay — the app's own light/dark choice drives this screen too
+  // (charcoal is the default until the first relay event arrives).
+  window.r1Auth.onTheme?.((dark) => {
+    document.documentElement.classList.toggle('light', !dark);
+  });
+
+  // footer identity
+  window.r1Auth.getInfo?.().then((info) => {
+    if (info && info.version) {
+      $('foot-version').textContent = `V${info.version}`;
+      $('side-foot').textContent = `R1 UNIVERSITY DESKTOP · V${info.version}`;
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>

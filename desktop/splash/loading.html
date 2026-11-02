@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>R1 University</title>
+  <style>
+    :root {
+      --paper: #141715;
+      --ink: #E7ECE9;
+      --dim: #9FABA4;
+      --line: #2C332F;
+      --emerald: #10B981;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      width: min(30rem, 80vw);
+      text-align: center;
+      user-select: none;
+    }
+    .mark {
+      width: 44px; height: 44px;
+      margin: 0 auto 14px;
+      display: grid; place-items: center;
+      background: var(--emerald);
+      color: #062B1E;
+      border-radius: 10px;
+      font-weight: 700; font-size: 15px; letter-spacing: 0.02em;
+    }
+    .kicker {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 9px; font-weight: 600;
+      letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 6px;
+    }
+    .wordmark {
+      font-size: 1.375rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .wordmark em {
+      font-style: normal;
+      color: var(--emerald);
+    }
+    .rule {
+      width: 3.5rem;
+      height: 2px;
+      background: var(--emerald);
+      margin: 1.1rem auto 1rem;
+      border-radius: 2px;
+      opacity: 0.85;
+    }
+    .status {
+      font-size: 0.8125rem;
+      color: var(--dim);
+      min-height: 1.2em;
+    }
+    .track {
+      position: relative;
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+      border-radius: 2px;
+      margin-top: 1.5rem;
+      overflow: hidden;
+    }
+    .track::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      background: var(--emerald);
+      border-radius: 2px;
+      animation: sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes sweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .track::after { animation: none; transform: translateX(30%); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">R1</div>
+    <div class="kicker">Desktop</div>
+    <div class="wordmark">R1 <em>University</em></div>
+    <div class="rule"></div>
+    <p class="status" id="status">Starting R1 University…</p>
+    <div class="track"></div>
+  </main>
+  <script>
+    // Rotating, restrained status copy; the first server response replaces
+    // this page entirely, so no state management is needed here.
+    var messages = [
+      'Starting R1 University…',
+      'Preparing your workspace…',
+      'Almost ready…'
+    ];
+    var i = 0;
+    setInterval(function () {
+      i = (i + 1) % messages.length;
+      document.getElementById('status').textContent = messages[i];
+    }, 4000);
+  </script>
+</body>
+</html>

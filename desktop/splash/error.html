@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>R1 University</title>
+  <style>
+    :root {
+      --paper: #141715;
+      --panel: #1D2220;
+      --ink: #E7ECE9;
+      --dim: #9FABA4;
+      --line: #2C332F;
+      --emerald: #10B981;
+      --danger: #F87171;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { width: min(34rem, 86vw); }
+    .mark {
+      width: 34px; height: 34px;
+      margin-bottom: 12px;
+      display: grid; place-items: center;
+      background: var(--emerald);
+      color: #062B1E;
+      border-radius: 8px;
+      font-weight: 700; font-size: 13px;
+    }
+    .wordmark { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+    .wordmark em { font-style: normal; color: var(--emerald); }
+    .rule { width: 3.5rem; height: 2px; background: var(--emerald); margin: 1rem 0 1.25rem; border-radius: 2px; opacity: 0.85; }
+    h1 { font-size: 1.3rem; font-weight: 600; margin-bottom: 0.5rem; }
+    p.lede {
+      font-size: 0.875rem;
+      color: var(--dim);
+      line-height: 1.55;
+    }
+    .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; }
+    button {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 0.55rem 1.1rem;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    button.primary {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #062B1E;
+    }
+    button:hover { filter: brightness(1.06); }
+    button:focus-visible { outline: 2px solid var(--emerald); outline-offset: 2px; }
+    button[disabled] { opacity: 0.55; cursor: default; }
+    details {
+      margin-top: 1.75rem;
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+    summary { cursor: pointer; user-select: none; }
+    pre {
+      margin-top: 0.5rem;
+      padding: 0.75rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      max-height: 40vh;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.6875rem;
+      line-height: 1.5;
+      color: var(--dim);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">R1</div>
+    <div class="kicker" style="font-family:'Cascadia Mono',Consolas,monospace;font-size:9px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:var(--dim);margin-bottom:6px;">Desktop</div>
+    <div class="wordmark">R1 <em>University</em></div>
+    <div class="rule"></div>
+    <h1 id="title">The connection was interrupted</h1>
+    <p class="lede" id="lede">
+      R1 University could not reach its local server. Your data is safe —
+      restarting usually resolves this.
+    </p>
+    <div class="actions">
+      <button class="primary" id="restart">Restart R1 University</button>
+      <button id="details-toggle">Show diagnostics</button>
+    </div>
+    <details id="diag" class="hidden">
+      <summary>Diagnostics</summary>
+      <pre id="diag-body">Collecting…</pre>
+    </details>
+  </main>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var reason = params.get('reason') || '';
+    var code = params.get('code') || '';
+    var description = params.get('description') || '';
+
+    var titleEl = document.getElementById('title');
+    var ledeEl = document.getElementById('lede');
+    if (reason === 'server-exited') {
+      titleEl.textContent = 'The local server stopped';
+      ledeEl.textContent = 'The R1 University server stopped unexpectedly. Your data is safe — restarting usually resolves this.';
+    } else if (reason === 'restart-failed' || reason === 'start-failed') {
+      titleEl.textContent = 'R1 University could not start';
+      ledeEl.textContent = 'The local server could not be started. Check the diagnostics below, then try again.';
+    } else if (code) {
+      ledeEl.textContent = 'A page failed to load (' + code + (description ? ' — ' + description : '') + '). Your data is safe — retrying usually resolves this.';
+    }
+
+    var restartBtn = document.getElementById('restart');
+    restartBtn.addEventListener('click', function () {
+      restartBtn.disabled = true;
+      restartBtn.textContent = 'Restarting…';
+      var request = window.r1Desktop && window.r1Desktop.restartApp
+        ? window.r1Desktop.restartApp()
+        : Promise.reject(new Error('bridge unavailable'));
+      request.catch(function () { location.reload(); });
+    });
+
+    var detailsBtn = document.getElementById('details-toggle');
+    var diag = document.getElementById('diag');
+    var body = document.getElementById('diag-body');
+    var loaded = false;
+    function loadDiagnostics() {
+      if (loaded || !window.r1Desktop || !window.r1Desktop.getDiagnostics) return;
+      loaded = true;
+      window.r1Desktop.getDiagnostics().then(function (info) {
+        var lines = (info && info.log) ? info.log : [];
+        var header = 'mode: ' + ((info && info.mode) || '?') + '\n';
+        if (code) header += 'load error code: ' + code + (description ? ' (' + description + ')' : '') + '\n';
+        if (reason) header += 'reason: ' + reason + '\n';
+        body.textContent = header + '\n--- server log (last 200 lines) ---\n' + (lines.join('\n') || '(no output)');
+      }).catch(function () {
+        body.textContent = 'Diagnostics unavailable.';
+      });
+    }
+    detailsBtn.addEventListener('click', function () {
+      var willShow = diag.classList.contains('hidden');
+      diag.classList.toggle('hidden', !willShow);
+      if (willShow) loadDiagnostics();
+    });
+  </script>
+</body>
+</html>

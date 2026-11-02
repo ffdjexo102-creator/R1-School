@@ -213,30 +213,11 @@ export function countsLine(counts: PipelineCounts): string {
     .join('  ');
 }
 
-export interface QualityReport {
-  inspected: number;
-  passes: number;
-  resolved: number;
-  remaining: number;
-  notes: string[];
-  requirements?: { checked: number; unmet: string[] };
-}
-
-/** Narrow the route's `quality` payload, tolerating an absent/garbled value. */
-export function readQuality(value: unknown): QualityReport | null {
-  if (!value || typeof value !== 'object') return null;
-  const q = value as Record<string, unknown>;
-  const req = (q.requirements ?? null) as Record<string, unknown> | null;
-  const unmet = Array.isArray(req?.unmet) ? (req?.unmet as unknown[]).slice(0, 3).map(String) : [];
-  return {
-    inspected: num(q, 'inspected'),
-    passes: num(q, 'passes'),
-    resolved: num(q, 'resolved'),
-    remaining: num(q, 'remaining'),
-    notes: Array.isArray(q.notes) ? (q.notes as unknown[]).slice(0, 2).map(String) : [],
-    ...(unmet.length > 0 ? { requirements: { checked: num(req, 'checked'), unmet } } : {}),
-  };
-}
+// The QualityReport contract has one definition — the module the agent route
+// emits from — and is re-exported here so existing mobile callers keep
+// importing it from './brief' unchanged.
+export type { QualityReport } from '@/lib/presentations/quality-contract';
+export { readQuality } from '@/lib/presentations/quality-contract';
 
 /** Pull the server's own error messages out of an agent response body. */
 export function errorMessages(data: unknown, status: number, fallback: string): string[] {

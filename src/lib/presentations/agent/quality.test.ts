@@ -1,6 +1,6 @@
 // ─── M10 quality loop ───────────────────────────────────────────────────────
 import { describe, expect, it, vi } from 'vitest';
-import { inspectPresentation, runRefineLoop } from './quality';
+import { changedSourceSlideIds, inspectPresentation, runRefineLoop } from './quality';
 import { applyCommand } from '../ops';
 import { createElement } from '../registry';
 import { createPresentation, createSlide, newId, textFromString } from '../schema';
@@ -69,6 +69,42 @@ describe('deterministic inspection', () => {
     expect(kinds).toContain('inconsistent-name');
   });
 
+  it('counts an authored scene as the slide content', () => {
+    // HTML-first slides keep their content in `slide.source`; reporting them
+    // as empty sent refinement chasing defects that did not exist and made
+    // every generated multi-slide deck look broken.
+    const doc = docWith([]);
+    doc.slides[0].source = {
+      html: '<section class="scene"><h1>Real headline</h1><p>Support</p></section>',
+      css: '.scene{display:grid}',
+      js: '',
+      sourceVersion: 1,
+    };
+    const kinds = inspectPresentation(doc).weaknesses.map((w) => w.kind);
+    expect(kinds).not.toContain('thin-content');
+  });
+
+  it('still flags a scene that wraps no content', () => {
+    const doc = docWith([]);
+    doc.slides[0].source = { html: '<div class="scene"></div>', css: '', js: '', sourceVersion: 1 };
+    const kinds = inspectPresentation(doc).weaknesses.map((w) => w.kind);
+    expect(kinds).toContain('thin-content');
+  });
+
+  it('flags a scene whose root is hidden, however much markup it holds', () => {
+    const doc = docWith([]);
+    doc.slides[0].source = {
+      html: '<section class="scene"><h1>Invisible</h1></section>',
+      css: '.r1s-slide-a1{opacity:0}',
+      js: '',
+      sourceVersion: 1,
+    };
+    const report = inspectPresentation(doc);
+    const blank = report.weaknesses.find((w) => w.kind === 'blank-scene');
+    expect(blank?.message).toMatch(/renders blank/i);
+    expect(report.report).toContain('renders blank');
+  });
+
   it('flags a custom block that cannot render anything', () => {
     const el = createElement('html', { x: 96, y: 96, w: 600, h: 300 });
     el.id = newId('el');
@@ -81,6 +117,30 @@ describe('deterministic inspection', () => {
     const report = inspectPresentation(docWith([heading({ x: 1300 })]));
     expect(report.report).toContain('slide 1');
     expect(report.report.length).toBeGreaterThan(10);
+  });
+});
+
+describe('authored scene attribution', () => {
+  it('attributes slides whose scene this transaction wrote', () => {
+    const before = docWith([]);
+    const after: Presentation = JSON.parse(JSON.stringify(before));
+    after.slides[0].source = { html: '<p>x</p>', css: '', js: '', sourceVersion: 1 };
+    expect([...changedSourceSlideIds(before, after)]).toEqual([after.slides[0].id]);
+    // Nothing changed on a second pass: no scene is attributed.
+    expect([...changedSourceSlideIds(after, after)]).toEqual([]);
+  });
+
+  it('attributes a slide created and authored in the same batch', () => {
+    // Multi-slide generation targets new slides by `slideRef`, so their ops
+    // carry no slideId. Diffing the built document is the only correct answer.
+    const before = docWith([]);
+    const created = createSlide('New');
+    created.source = { html: '<h1>New</h1>', css: '', js: '', sourceVersion: 1 };
+    const after: Presentation = { ...createPresentation('Deck'), slides: [...before.slides, created] };
+    expect(changedSourceSlideIds(before, after).has(created.id)).toBe(true);
+    // A created slide with no scene is not an authored scene.
+    const empty: Presentation = { ...createPresentation('Deck'), slides: [...before.slides, createSlide('Blank')] };
+    expect([...changedSourceSlideIds(before, empty)]).toEqual([]);
   });
 });
 

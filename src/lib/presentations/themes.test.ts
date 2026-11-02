@@ -35,6 +35,27 @@ describe('themes', () => {
     expect(validatePresentation(themed).valid).toBe(true);
   });
 
+  it('does not repaint the backdrop of a slide that owns its scene', () => {
+    // The theme cannot restyle authored HTML/CSS, so overriding the slide
+    // background under it can only break the design's own contrast — the
+    // "white slide with invisible text" the phone generator produced after it
+    // appended apply_theme to a generated deck.
+    let doc = createPresentation('T');
+    doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: {} });
+    const slideId = doc.slides[0].id;
+    doc = applyCommand(doc, {
+      type: 'set_slide_source', label: 'scene', payload: {
+        slideId,
+        source: { html: '<section class="scene"><h1>Title</h1></section>', css: '.scene{background:#0b1020;color:#f8fafc}', js: '' },
+      },
+    });
+    doc = applyCommand(doc, { type: 'set_slide_background', label: 'bg', payload: { slideId, fill: '#0b1020' } });
+    const themed = applyTheme(doc, getTheme('R1 Ink'));
+    expect(themed.slides[0].background.fill).toBe('#0b1020');
+    expect(themed.theme.name).toBe('R1 Ink');
+    expect(validatePresentation(themed).valid).toBe(true);
+  });
+
   it('applies via command and stays undoable', () => {
     let doc = createPresentation('T');
     doc = applyCommand(doc, { type: 'create_slide', label: 's', payload: {} });

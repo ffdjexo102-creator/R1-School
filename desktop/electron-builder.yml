@@ -1,0 +1,50 @@
+# electron-builder configuration for R1 University Desktop.
+#
+# The asar carries ONLY the desktop shell (main + preload + splash). The
+# Next.js runtime is staged by scripts/r1-desktop-package.mjs into
+# .desktop-build/server-runtime and shipped as resources/r1-server, outside
+# the asar: Next.js reads many files directly from disk (chunks, fonts,
+# manifests) and stays transparent to ASAR-patched fs edge cases this way.
+#
+# Build:  npm run desktop:package
+# Output: .desktop-dist/R1-University-Setup-<version>.exe
+
+appId: app.r1university.desktop
+productName: R1 University
+directories:
+  buildResources: desktop/build
+  output: .desktop-dist
+
+files:
+  - desktop/**/*
+  - "!node_modules/**"
+  - "!**/node_modules/**"
+
+asar: true
+
+# The Next.js runtime is copied by scripts/r1-desktop-afterpack.cjs AFTER
+# electron-builder assembles the app directory. Why not extraResources?
+# electron-builder's file copier silently drops any `node_modules` folder
+# inside a copied directory (it manages node_modules itself), which stripped
+# the staged dependency tree and left the packaged server with nothing to
+# resolve `next` from. afterPack uses plain fs.cpSync — nothing is filtered.
+afterPack: scripts/r1-desktop-afterpack.cjs
+
+win:
+  icon: desktop/build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  shortcutName: R1 University
+  artifactName: R1-University-Setup-${version}.${ext}
+
+# The server runtime is plain JavaScript (Next.js) — no native modules need
+# rebuilding against Electron, and sharp runs in the Node child process.
+npmRebuild: false

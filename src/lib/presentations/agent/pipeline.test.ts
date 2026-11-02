@@ -159,6 +159,28 @@ describe('agent pipeline', () => {
     expect(css).toMatch(/animation:\s*reveal-up 0\.6s ease-out 1 forwards\b/);
   });
 
+  it('holds the end state of a hidden reveal in a slide scene', () => {
+    // Bug B regression: a reveal that starts from `opacity: 0` with a finite
+    // animation and no fill mode plays once and then snaps back to hidden — the
+    // slide paints, then empties. The agent's CSS is repaired at the one place
+    // every code path passes through, so the stored scene keeps its content.
+    const { doc, slideId } = seeded();
+    const ops: AgentOp[] = [{
+      op: 'set_slide_source',
+      slideId,
+      source: {
+        html: '<section class="scene"><h1 class="reveal">Title</h1></section>',
+        css: '.scene .reveal{opacity:0;animation:reveal-up 0.6s ease-out}',
+      },
+    } as unknown as AgentOp];
+    const res = runPipeline(doc, ops, slideId, false);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const css = res.document.slides[0].source?.css ?? '';
+    expect(css).toMatch(/animation:\s*reveal-up 0\.6s ease-out forwards\b/);
+    expect(css).toMatch(/opacity:\s*0/); // the starting state is preserved
+  });
+
   it('creates image slots with subjects, never URLs', () => {
     const { doc, slideId } = seeded();
     const ops: AgentOp[] = [{ op: 'add_element', slideId, kind: 'image-slot', props: { imageSlot: { subject: 'Modern wind farm at dusk' } } }];

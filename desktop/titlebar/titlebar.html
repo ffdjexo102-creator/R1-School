@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    /* charcoal/graphite register — the desktop shell's default (dark) theme */
+    --bar-bg: #1a1e1c;
+    --bar-ink: #e7ece9;
+    --bar-muted: #9faba4;
+    --bar-rule: rgba(231, 236, 233, 0.09);
+    --bar-hover: rgba(231, 236, 233, 0.07);
+    --bar-close-hover: #b91c1c;
+    --bar-close-hover-ink: #fff;
+    --accent: #10b981;        /* restrained emerald register */
+  }
+  html.light {
+    --bar-bg: #f2f3f1;        /* graphite light — mirrors the app's light theme */
+    --bar-ink: #1b1f1d;
+    --bar-muted: #5a6660;
+    --bar-rule: rgba(27, 31, 29, 0.12);
+    --bar-hover: rgba(27, 31, 29, 0.06);
+  }
+  html, body {
+    margin: 0;
+    height: 40px;
+    overflow: hidden;
+    background: var(--bar-bg);
+    user-select: none;
+    cursor: default;
+  }
+  /* The whole strip is a drag region; interactive children opt out. */
+  #bar {
+    -webkit-app-region: drag;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 0 0 14px;
+    border-bottom: 1px solid var(--bar-rule);
+    box-sizing: border-box;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--bar-ink);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .brand .mark {
+    width: 9px; height: 9px;
+    background: var(--accent);
+    display: inline-block;
+    border-radius: 2px;
+  }
+  .brand .kicker {
+    font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--bar-muted);
+    margin-left: 2px;
+    padding-left: 10px;
+    border-left: 1px solid var(--bar-rule);
+  }
+  #controls {
+    -webkit-app-region: no-drag;
+    margin-left: auto;
+    display: flex;
+    align-self: stretch;
+  }
+  #controls button {
+    -webkit-app-region: no-drag;
+    width: 46px;
+    border: 0;
+    background: transparent;
+    color: var(--bar-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    outline: none;
+  }
+  #controls button:hover { background: var(--bar-hover); }
+  #controls button.close:hover { background: var(--bar-close-hover); color: var(--bar-close-hover-ink); }
+  #controls svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 1.4; fill: none; }
+  #max .restore-glyph { display: none; }
+  html.maximized #max .restore-glyph { display: block; }
+  html.maximized #max .maximize-glyph { display: none; }
+</style>
+</head>
+<body>
+  <div id="bar" role="titlebar" aria-label="R1 University window controls">
+    <div class="brand" aria-hidden="true">
+      <span class="mark"></span>
+      <span>R1 University</span>
+      <span class="kicker">Desktop</span>
+    </div>
+    <div id="controls">
+      <button id="min" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 12 12"><path d="M1.5 6h9"/></svg>
+      </button>
+      <button id="max" title="Maximize / Restore" aria-label="Maximize or restore">
+        <svg viewBox="0 0 12 12">
+          <path class="maximize-glyph" d="M2.5 2.5h7v7h-7z"/>
+          <path class="restore-glyph" d="M4.5 3.5h5v5h-1.2M2.5 5.7h5v5h-5z"/>
+        </svg>
+      </button>
+      <button id="close" class="close" title="Close" aria-label="Close">
+        <svg viewBox="0 0 12 12"><path d="M2.2 2.2l7.6 7.6M9.8 2.2L2.2 9.8"/></svg>
+      </button>
+    </div>
+  </div>
+  <script>
+    // The only state the strip reacts to: maximized (glyph swap) and the
+    // app's light/dark theme (CSS variable swap; charcoal is the default).
+    const root = document.documentElement;
+    window.r1Titlebar?.onState((state) => {
+      if (state && typeof state === 'object') {
+        root.classList.toggle('maximized', !!state.maximized);
+        if (typeof state.dark === 'boolean') root.classList.toggle('light', !state.dark);
+      }
+    });
+    document.getElementById('min').addEventListener('click', () => window.r1Titlebar?.minimize());
+    document.getElementById('max').addEventListener('click', () => window.r1Titlebar?.toggleMaximize());
+    document.getElementById('close').addEventListener('click', () => window.r1Titlebar?.close());
+  </script>
+</body>
+</html>

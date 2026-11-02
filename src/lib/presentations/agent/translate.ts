@@ -9,7 +9,7 @@ import { getComponentDef } from '../registry';
 import { R1_THEMES } from '../themes';
 import type { Presentation } from '../schema';
 import { newId } from '../schema';
-import { boundAnimationLoops, CUSTOM_CODE_LIMITS, SLIDE_SOURCE_LIMITS } from '../custom-code';
+import { boundAnimationLoops, CUSTOM_CODE_LIMITS, holdRevealEndState, SLIDE_SOURCE_LIMITS } from '../custom-code';
 import { formatCodeWithinLimits } from '../code-format';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
@@ -40,7 +40,12 @@ function formatCodePayload(
   // here, on every path that emits code, so a generated deck always settles.
   const src = code as { html?: unknown; css?: unknown; js?: unknown };
   const bounded = boundAnimationLoops(typeof src.css === 'string' ? src.css : '');
-  return formatCodeWithinLimits({ ...src, css: bounded.css }, limits);
+  // A reveal whose own rule starts hidden must hold its end state, or the slide
+  // paints and then empties once the animation settles (a blank slide that no
+  // static check or mid-animation measurement catches). Same policy: generated
+  // code is repaired; human Coding Mode edits are stored as written.
+  const held = holdRevealEndState(bounded.css);
+  return formatCodeWithinLimits({ ...src, css: held.css }, limits);
 }
 
 export function createRefScope(): RefScope {

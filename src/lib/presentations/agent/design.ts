@@ -25,7 +25,7 @@
 
 import { z } from 'zod';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
-import { UNBOUNDED_ANIMATION_RE, sanitizeCustomCode } from '../custom-code';
+import { UNBOUNDED_ANIMATION_RE, hiddenRootDeclaration, sanitizeCustomCode } from '../custom-code';
 import type { CustomCode } from '../custom-code';
 import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
@@ -309,6 +309,15 @@ export function inspectDesign(design: { html: string; css?: string; js?: string 
     problems.push('contains an executable or embedding element');
   }
   if (/\son[a-z]+\s*=/i.test(html)) problems.push('contains an inline event handler');
+
+  // A root that hides itself never shows the slide. A hidden root is only
+  // legitimate when an animation reveals it (and the emitter then holds the
+  // end state); hidden with nothing to reveal it — including a class added only
+  // by the scene's script, which the editor never runs — is a blank slide.
+  const hiddenRoot = hiddenRootDeclaration(css);
+  if (hiddenRoot) {
+    problems.push(`hides its own slide root (${hiddenRoot}) with no animation to reveal it — the slide would render blank`);
+  }
 
   // Composition: a design that only paints a corner is not a slide. The root
   // region may be any block element — designs naturally reach for <section> or

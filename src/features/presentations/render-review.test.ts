@@ -54,6 +54,11 @@ describe('finding the slide', () => {
     expect(findRenderedSlide()?.hasAttribute('data-surface')).toBe(true);
   });
 
+  it('finds the phone preview stage when only that is mounted', () => {
+    document.body.innerHTML = '<div data-testid="pgen-preview-scene" data-slide-id="s1"></div>';
+    expect(findRenderedSlide()?.getAttribute('data-slide-id')).toBe('s1');
+  });
+
   it('returns nothing rather than guessing when no slide is on screen', () => {
     document.body.innerHTML = '';
     expect(findRenderedSlide()).toBeNull();

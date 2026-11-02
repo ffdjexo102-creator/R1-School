@@ -268,6 +268,30 @@ describe('design inspection', () => {
     }).problems.join(' ')).toMatch(/unbounded animation loop/i);
   });
 
+  it('rejects a root that hides itself with nothing to reveal it', () => {
+    // Bug B: `opacity: 0` on the slide root with no animation paints a blank
+    // slide. A reveal that starts hidden is fine — the emitter holds its end
+    // state — so only the unrevealed case is a defect.
+    const blank = inspectDesign({ ...goodDesign, css: `${goodDesign.css}.slide{opacity:0}` });
+    expect(blank.ok).toBe(false);
+    expect(blank.problems.join(' ')).toMatch(/render blank/i);
+
+    expect(inspectDesign({
+      ...goodDesign,
+      css: `${goodDesign.css}.slide{opacity:0;animation:rise 1s ease-out}`,
+    }).ok).toBe(true);
+  });
+
+  it('rejects a root hidden only by a script the editor never runs', () => {
+    const check = inspectDesign({
+      ...goodDesign,
+      css: `${goodDesign.css}.slide{visibility:hidden}`,
+      js: "document.querySelector('.slide').classList.add('ready');",
+    });
+    expect(check.ok).toBe(false);
+    expect(check.problems.join(' ')).toMatch(/render blank/i);
+  });
+
   it('rejects unbalanced markup', () => {
     expect(inspectDesign({ html: '<section class="slide"><div><p>x</section>', css: '' }).problems.join(' ')).toMatch(/unbalanced/i);
   });

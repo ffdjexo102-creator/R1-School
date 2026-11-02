@@ -21,7 +21,19 @@ import type { Presentation } from '@/lib/presentations/schema';
 import { ToolButton } from './editor-ui';
 import { ModelSelector } from '@/components/ai/ModelSelector';
 import { useModelSelection } from '@/lib/ai/use-model-selection';
-import { measureRenderedSlide } from './render-review';
+import { findRenderedSlide, measureRenderedSlide } from './render-review';
+import { inspectRenderedSlideSettled } from '@/lib/presentations/render-inspection';
+import {
+  captureSummaryOf,
+  RenderedDeckSession,
+  slideVerificationViews,
+  verificationHeadline,
+  visualAssessmentOf,
+} from '@/lib/presentations/agent/rendered-quality';
+import type { QualityReport } from '@/lib/presentations/quality-contract';
+import { runRenderedDeckPass, nextPaint } from './rendered-verification';
+import { captureSlideStage } from './slide-capture';
+import { attachVersionQuality } from '@/lib/presentations/client';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
@@ -63,6 +75,21 @@ const PHASE_COPY: Record<RunPhase, string> = {
 /** Minimum time each run stage stays on screen (total ≈ 0.4s). */
 const STAGE_MS = 140;
 
+/** Per-slide wording. `verified` is a measured pass, never an aesthetic claim. */
+const VERIFICATION_STATE_LABEL: Record<string, string> = {
+  verified: 'measured · no deterministic defect',
+  flagged: 'measured · defect found',
+  stale_modified: 'changed after inspection · not re-inspected',
+  skipped: 'not inspected',
+  unassessed: 'not assessed',
+};
+
+function verificationDot(state: string): string {
+  if (state === 'verified') return 'bg-emerald-500';
+  if (state === 'flagged') return 'bg-amber-500';
+  return 'bg-slate-400 dark:bg-slate-600';
+}
+
 let seq = 0;
 function nextId(): string {
   seq += 1;
@@ -71,6 +98,12 @@ function nextId(): string {
 
 function num(summary: Record<string, unknown> | undefined, key: string): number {
   return Number(summary?.[key] ?? 0);
+}
+
+/** A checkpoint version from an untrusted response; null when it is not one. */
+function asVersion(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isInteger(n) && n >= 1 ? n : null;
 }
 
 function asLines(summary: Record<string, unknown> | undefined): string[] {
@@ -113,6 +146,16 @@ function errorList(data: unknown, status: number, fallback: string): string[] {
 
 type Summary = Record<string, unknown>;
 
+/** What this browser measured for the last AI commit, and whether it was saved. */
+interface DeckVerificationState {
+  report: QualityReport | null;
+  final: boolean;
+  /** Checkpoint version the report describes, when the server reported one. */
+  version: number | null;
+  persisted: boolean;
+  persistError?: string;
+}
+
 export function AgentPanel() {
   const { doc, selection, select, commitExternal, undo, canUndo, flashSlide } = usePresentationStore();
   const { presentationId } = useStudio();
@@ -123,6 +166,11 @@ export function AgentPanel() {
   /** The agreed task awaiting an explicit execution command. */
   const proposalRef = useRef<Proposal | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  /** Per-slide content versions + captured evidence for this editing session. */
+  const verificationSession = useRef(new RenderedDeckSession());
+  const [verification, setVerification] = useState<DeckVerificationState | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const verifyingRef = useRef(false);
 
   const slide = useMemo(
     () => doc.slides.find((s) => s.id === selection.slideId) ?? doc.slides[0] ?? null,
@@ -268,13 +316,101 @@ export function AgentPanel() {
     setProposal(null);
   }, []);
 
+  // ── rendered verification: measure the deck this browser actually draws ────
+  // This is deliberately separate from the redraw review above. That one judges
+  // ONE slide and feeds the model; this one records per-slide evidence for the
+  // whole deck, keyed by content hash, and only persists when the pass is final
+  // and describes exactly the checkpoint the server just wrote.
+  //
+  // No image leaves the browser: capture happens locally, and the critic is
+  // explicitly unavailable in this build, so the report says "not assessed"
+  // rather than inventing an aesthetic score.
+  const verifyDeck = useCallback(
+    async (nextDoc: Presentation, version: number | null) => {
+      if (verifyingRef.current) return;
+      verifyingRef.current = true;
+      setVerifying(true);
+      try {
+        const result = await runRenderedDeckPass({
+          doc: nextDoc,
+          session: verificationSession.current,
+          stage: () => findRenderedSlide(),
+          inspect: (root, slideVersion) => inspectRenderedSlideSettled(root, { slideVersion }),
+          capture: (root) => captureSlideStage(root),
+          select: (next) => select({ slideId: next.slideId, elementIds: [] }),
+          waitForPaint: () => nextPaint(),
+          critic: {
+            available: false,
+            reason: 'no vision provider is configured for this browser, and slide images are never uploaded',
+          },
+          maxSlides: 12,
+          budgetMs: 15_000,
+        });
+
+        let persisted = false;
+        let persistError: string | undefined;
+        if (result.report && result.final) {
+          if (version === null) {
+            persistError = 'the server did not report which checkpoint this describes';
+          } else {
+            try {
+              const attached = await attachVersionQuality(presentationId, version, nextDoc, result.report);
+              persisted = attached.attached;
+              if (!persisted) persistError = 'the checkpoint did not accept the report';
+            } catch (e) {
+              persistError = e instanceof Error ? e.message : 'the report could not be attached';
+            }
+          }
+        }
+
+        setVerification({
+          report: result.report,
+          final: result.final,
+          version,
+          persisted,
+          ...(persistError ? { persistError } : {}),
+        });
+      } catch (e) {
+        setVerification({
+          report: null,
+          final: false,
+          version,
+          persisted: false,
+          persistError: e instanceof Error ? e.message : 'rendered verification could not run',
+        });
+      } finally {
+        verifyingRef.current = false;
+        setVerifying(false);
+      }
+    },
+    [presentationId, select],
+  );
+
+  // Re-read the non-§10 blocks with their narrow, defensive readers. A report
+  // read back from storage keeps them, but the base contract type does not name
+  // them, so every UI read goes through these.
+  const verificationViews = useMemo(
+    () => (verification?.report
+      ? slideVerificationViews(verification.report, doc.slides.map((s) => s.id))
+      : []),
+    [verification, doc.slides],
+  );
+  const verificationCapture = useMemo(
+    () => captureSummaryOf(verification?.report ?? null),
+    [verification],
+  );
+  const verificationVisual = useMemo(
+    () => visualAssessmentOf(verification?.report ?? null),
+    [verification],
+  );
+
   // ── visual review: measure what actually rendered, redraw if it was wrong ──
   // The server reads markup; only this browser lays it out. So after a design
   // lands, the slide is measured in its real 1280x720 rendering and any
   // problems are sent back as `renderProblems` for exactly one redraw — a
   // review that fed itself would never stop.
   const reviewRendered = useCallback(
-    async (intent: string, label: string) => {
+    async (intent: string, label: string): Promise<{ doc: Presentation; version: number | null } | null> => {
       await new Promise<void>((resolve) => {
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120)));
@@ -282,17 +418,30 @@ export function AgentPanel() {
           setTimeout(resolve, 120);
         }
       });
-      const problems = measureRenderedSlide();
+      const root = findRenderedSlide();
+      // Judge the SETTLED slide: a reveal that starts hidden and finishes
+      // visible must be measured after it finishes, not on an arbitrary frame.
+      const evidence = await inspectRenderedSlideSettled(root);
+      if (!root || !evidence.available) {
+        // No layout, no claim. "We could not measure it" is not "it is fine".
+        push({
+          kind: 'agent',
+          text: `Rendered review unavailable: ${evidence.defects[0]?.detail ?? 'the slide is not laid out in this surface'}. No redraw was requested.`,
+        });
+        return null;
+      }
+      const measured = measureRenderedSlide(root);
+      const problems = Array.from(new Set([...evidence.defects.map((d) => d.detail), ...measured])).slice(0, 10);
       if (problems.length === 0) {
         push({
           kind: 'agent',
-          text: 'Rendered review: measured at 1280×720 — nothing clipped or overlapping, the type scale dominates, and contrast holds.',
+          text: 'Rendered review: measured on the settled 1280×720 slide — content is visible inside the frame, assets loaded, and the reveal finished with nothing clipped or overlapping.',
         });
-        return;
+        return null;
       }
       push({
         kind: 'agent',
-        text: `Measured on the rendered slide:\n${problems.map((p) => `• ${p}`).join('\n')}\nRedrawing against those measurements…`,
+        text: `Measured on the settled rendered slide:\n${problems.map((p) => `• ${p}`).join('\n')}\nRedrawing against those measurements…`,
       });
       const runId = push({ kind: 'run', phase: 'thinking', detail: 'Redrawing from the rendered review' });
       try {
@@ -307,9 +456,16 @@ export function AgentPanel() {
         const data = await res.json().catch(() => null);
         if (!(await land(runId, data ?? {}, label))) {
           failWith(runId, errorList(data, res.status, 'The slide could not be redrawn from the review'), intent, 'execute');
+          return null;
         }
+        const nextDoc = (data as { document?: Presentation } | null)?.document;
+        const nextVersion = Number((data as { version?: unknown } | null)?.version);
+        return nextDoc
+          ? { doc: nextDoc, version: Number.isInteger(nextVersion) ? nextVersion : null }
+          : null;
       } catch (e) {
         failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
+        return null;
       }
     },
     [push, land, failWith, presentationId, scope.slideId, model],
@@ -342,8 +498,22 @@ export function AgentPanel() {
         clearProposal();
         // A design-generation response is judged by pixels, not by markup:
         // measure the rendered slide once and redraw if it came out wrong.
-        if ((data as { mode?: string } | null)?.mode === 'design') {
-          await reviewRendered(intent, label);
+        const mode = (data as { mode?: string } | null)?.mode;
+        const committedVersion = asVersion((data as { version?: unknown } | null)?.version);
+        let verifiedDoc = (data as { document?: Presentation } | null)?.document;
+        let verifiedVersion = committedVersion;
+        if (mode === 'design') {
+          const redrawn = await reviewRendered(intent, label);
+          if (redrawn) {
+            verifiedDoc = redrawn.doc;
+            verifiedVersion = redrawn.version ?? committedVersion;
+          }
+        }
+        // Deck verification is bounded and only runs when the commit plausibly
+        // changed what the slides look like. It never blocks the editor.
+        const createdSlides = num(data?.summary as Summary | undefined, 'createdSlides');
+        if (verifiedDoc && (mode === 'design' || createdSlides > 0)) {
+          await verifyDeck(verifiedDoc, verifiedVersion);
         }
       } catch (e) {
         failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
@@ -351,7 +521,7 @@ export function AgentPanel() {
         setBusy(false);
       }
     },
-    [busy, push, drop, runPlan, land, failWith, clearProposal, reviewRendered],
+    [busy, push, drop, runPlan, land, failWith, clearProposal, reviewRendered, verifyDeck],
   );
 
   /** Approve a server-side preview (large or destructive change). */
@@ -368,13 +538,19 @@ export function AgentPanel() {
         }
         drop(id);
         clearProposal();
+        const committed = (data as { document?: Presentation } | null)?.document;
+        const version = asVersion((data as { version?: unknown } | null)?.version);
+        const createdSlides = num(data?.summary as Summary | undefined, 'createdSlides');
+        if (committed && createdSlides > 0) {
+          await verifyDeck(committed, version);
+        }
       } catch (e) {
         failWith(runId, [e instanceof Error ? e.message : 'Network error.'], label, 'execute');
       } finally {
         setBusy(false);
       }
     },
-    [busy, push, drop, runApply, land, failWith, clearProposal],
+    [busy, push, drop, runApply, land, failWith, clearProposal, verifyDeck],
   );
 
   // ── verb 2: ask ─────────────────────────────────────────────────────────
@@ -710,6 +886,80 @@ export function AgentPanel() {
             </li>
           ))}
         </ol>
+
+        {(verifying || verification) && (
+          <div
+            className="mt-2.5 rounded-[8px] border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900/60"
+            data-testid="rendered-verification"
+            role="status"
+          >
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+              {verifying
+                ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                : <Check size={12} strokeWidth={2.2} aria-hidden="true" />}
+              Rendered verification
+            </p>
+
+            {verifying && !verification && (
+              <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+                Measuring the slides this browser actually renders…
+              </p>
+            )}
+
+            {verification && !verification.report && (
+              <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+                Not assessed: {verification.persistError ?? 'no slide could be measured in this browser'}.
+              </p>
+            )}
+
+            {verification?.report && (
+              <>
+                <p className="mt-1 text-[12px] font-medium leading-snug text-slate-700 dark:text-slate-200">
+                  {verificationHeadline(verification.report)}
+                </p>
+                {verificationCapture && (
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                    {verificationCapture.slidesCaptured}/{verificationCapture.slidesTotal} slide images captured in this browser at {verificationCapture.width}×{verificationCapture.height}
+                    {verificationCapture.approximate.length > 0
+                      ? ` · ${verificationCapture.approximate.length} approximate`
+                      : ''}
+                  </p>
+                )}
+                {verificationVisual && (
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                    Aesthetic score: not produced — {verificationVisual.critic.reason}.
+                  </p>
+                )}
+                <ul className="mt-1.5 space-y-0.5">
+                  {verificationViews.slice(0, 20).map((view) => {
+                    const name = doc.slides.find((s) => s.id === view.slideId)?.name ?? view.slideId;
+                    return (
+                      <li key={view.slideId} className="flex items-start gap-1.5 text-[11px] leading-snug" data-state={view.state}>
+                        <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${verificationDot(view.state)}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
+                          <span className="font-medium text-slate-700 dark:text-slate-200">{name}</span>
+                          {' · '}
+                          {VERIFICATION_STATE_LABEL[view.state]}
+                          {view.detail && view.state === 'flagged' ? ` — ${view.detail}` : ''}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {verificationViews.length > 20 && (
+                  <p className="mt-1 text-[10px] text-slate-400">+{verificationViews.length - 20} more slides</p>
+                )}
+                <p className="mt-1 text-[10px] leading-snug text-slate-400" data-testid="rendered-verification-persistence">
+                  {verification.persisted && verification.version !== null
+                    ? `Saved with checkpoint v${verification.version}.`
+                    : verification.persistError
+                      ? `Not saved: ${verification.persistError}.`
+                      : 'Not saved — the inspection is incomplete.'}
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </div>
       {composer}
     </div>

@@ -17,56 +17,11 @@
 'use client';
 
 import React from 'react';
-import { ElementView, SlideSourceView } from '../ElementView';
-import { ScaledSlide } from '../ScaledSlide';
 import { usePresentationStore } from '../store';
 import { cn } from '@/lib/utils';
 import { Play, Square } from 'lucide-react';
 import type { Slide } from '@/lib/presentations/schema';
-
-function orderOf(slide: Slide) {
-  return [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex);
-}
-
-/**
- * The canonical slide, drawn at any size.
- *
- * The stage is a real 1280×720 surface scaled to the panel width rather than a
- * percentage-positioned box: `ElementView` typography and authored source are
- * both in slide pixels, so percentages alone would shrink the boxes and leave
- * the type behind — which is exactly how small panels used to overlap and
- * clip. Pixel-faithful to the canvas at every panel size.
- */
-export function SlideScene({ slide, className }: { slide: Slide; className?: string }) {
-  return (
-    <ScaledSlide
-      background={slide.background?.fill ?? '#fff'}
-      className={className}
-      data-testid="ide-preview-scene"
-      data-slide-id={slide.id}
-    >
-      <SlideSourceView slide={slide} />
-      {orderOf(slide)
-        .filter((el) => !el.hidden)
-        .map((el) => (
-          <div
-            key={el.id}
-            data-preview-element={el.id}
-            style={{
-              position: 'absolute',
-              left: el.x,
-              top: el.y,
-              width: el.w,
-              height: el.h,
-              transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-            }}
-          >
-            <ElementView el={el} />
-          </div>
-        ))}
-    </ScaledSlide>
-  );
-}
+import { SlideScene } from './SlideScene';
 
 export interface PreviewPanelProps {
   slide: Slide | null;

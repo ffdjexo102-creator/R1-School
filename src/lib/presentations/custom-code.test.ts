@@ -7,6 +7,8 @@ import {
   checkCustomJs,
   customCodeScope,
   erasedScene,
+  hiddenRootDeclaration,
+  holdRevealEndState,
   isCanonicalCustomCode,
   sanitizeCustomCode,
   sanitizeCustomCss,
@@ -157,6 +159,64 @@ describe('animation loop policy', () => {
     const res = boundAnimationLoops('.r1 .title{animation:lift .5s ease-out infinite}');
     expect(res.bounded).toBe(1);
     expect(res.css).toBe('.r1 .title{animation:lift .5s ease-out 1 forwards}');
+  });
+});
+
+describe('reveal end state (blank-slide prevention)', () => {
+  // Bug B regression: `.hero { opacity: 0; animation: rise .8s }` plays once and
+  // then snaps back to `opacity: 0` — the slide paints, then empties. Static
+  // inspection passes and a measurement taken mid-animation still sees content.
+  it('holds the end state when the animated rule starts hidden', () => {
+    const res = holdRevealEndState('.hero{opacity:0;animation:rise .8s ease-out}');
+    expect(res.repaired).toBe(1);
+    expect(res.css).toBe('.hero{opacity:0;animation:rise .8s ease-out forwards}');
+  });
+
+  it('repairs visibility-hidden and every item of a multi-target shorthand', () => {
+    const res = holdRevealEndState('.a{visibility:hidden;animation:fade 1s, slide 2s}');
+    expect(res.css).toContain('fade 1s forwards');
+    expect(res.css).toContain('slide 2s forwards');
+  });
+
+  it('completes longhand animation with an explicit fill mode', () => {
+    const res = holdRevealEndState('.a{opacity:0;animation-name:rise;animation-duration:.8s}');
+    expect(res.css).toContain('animation-fill-mode: forwards');
+  });
+
+  it('leaves a visible element and an existing fill mode untouched', () => {
+    const visible = '.a{opacity:1;animation:rise .8s}';
+    expect(holdRevealEndState(visible)).toEqual({ css: visible, repaired: 0 });
+    const held = '.a{opacity:0;animation:rise .8s both}';
+    expect(holdRevealEndState(held)).toEqual({ css: held, repaired: 0 });
+    const backwards = '.a{opacity:0;animation:rise .8s backwards}';
+    expect(holdRevealEndState(backwards).css).toBe('.a{opacity:0;animation:rise .8s both}');
+  });
+
+  it('never rewrites a keyframe step and is idempotent', () => {
+    const css = '.hero{opacity:0;animation:rise .8s}@keyframes rise{from{opacity:0}to{opacity:1}}';
+    const once = holdRevealEndState(css);
+    expect(once.css).toContain('@keyframes rise{from{opacity:0}to{opacity:1}}');
+    const twice = holdRevealEndState(once.css);
+    expect(twice.css).toBe(once.css);
+    expect(twice.repaired).toBe(0);
+  });
+});
+
+describe('hidden slide root detection', () => {
+  it('finds a root that hides itself permanently', () => {
+    expect(hiddenRootDeclaration('.scene{opacity:0}')).toBe('opacity: 0');
+    expect(hiddenRootDeclaration('body{display:none}')).toBe('display: none');
+    expect(hiddenRootDeclaration('.r1s-slide-a1{visibility:hidden}')).toBe('visibility: hidden');
+  });
+
+  it('accepts a hidden root that an animation reveals', () => {
+    expect(hiddenRootDeclaration('.scene{opacity:0;animation:rise 1s forwards}')).toBeNull();
+  });
+
+  it('ignores non-root selectors and keyframe steps', () => {
+    expect(hiddenRootDeclaration('.caption{opacity:0}')).toBeNull();
+    expect(hiddenRootDeclaration('@keyframes rise{from{opacity:0}}')).toBeNull();
+    expect(hiddenRootDeclaration('.scene-title{opacity:0}')).toBeNull();
   });
 });
 

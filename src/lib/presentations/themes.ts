@@ -97,7 +97,12 @@ export function applyTheme(doc: Presentation, def: ThemeDef): Presentation {
     fontPair: { ...def.fontPair },
   };
   for (const slide of next.slides) {
-    slide.background = { ...slide.background, fill: def.slideBackground };
+    // A slide with an authored scene owns its own surface. Theme tokens can
+    // restyle native elements, but they cannot touch the scene's markup or CSS
+    // — so the only thing a theme could do to it is repaint the backdrop
+    // underneath, which washes the design out (light ink over a new light fill
+    // reads as a blank slide). The scene's own palette wins.
+    if (!slide.source) slide.background = { ...slide.background, fill: def.slideBackground };
     for (const el of slide.elements) {
       if ((el.metadata as Record<string, unknown>)?.styleTouched === true) continue;
       if (el.text && TEXT_KINDS.has(el.kind)) {

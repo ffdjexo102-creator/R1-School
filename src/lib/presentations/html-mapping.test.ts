@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand } from './ops';
 import { requiresAiPreview } from './registry';
 import { createPresentation } from './schema';
-import { digestFromHtml, digestFromState, escapeHtml, renderElement } from './html-mapping';
+import { digestFromHtml, digestFromState, escapeHtml, renderChartSvg, renderElement } from './html-mapping';
 import { exportStandaloneHtml } from './export-html';
 import { createElement } from './registry';
 
@@ -52,6 +52,23 @@ describe('HTML mapping + exporter', () => {
       // inside the attribute value (no silent data loss).
       expect(html).toContain('&quot; onload=');
     }
+  });
+
+  it('sizes chart SVGs to their box so an off-aspect container cannot clip the plot', () => {
+    // With only a viewBox, an SVG uses its intrinsic 560:320 ratio. In a wide,
+    // short chart box it overflows vertically and the axis labels are cut off.
+    // Explicit 100% × 100% + `meet` fits and centres instead.
+    for (const kind of ['bar-chart', 'line-chart', 'area-chart', 'pie-chart', 'donut-chart'] as const) {
+      const el = createElement(kind, { id: `el-fit-${kind}` });
+      el.chartData = { labels: ['A', 'B'], series: [{ name: 'S', values: [1, 2] }] };
+      const svg = renderChartSvg(el);
+      expect(svg).toContain('width="100%"');
+      expect(svg).toContain('height="100%"');
+      expect(svg).toContain('preserveAspectRatio="xMidYMid meet"');
+    }
+
+    const empty = createElement('bar-chart', { id: 'el-fit-empty' });
+    expect(renderChartSvg(empty)).toContain('preserveAspectRatio="xMidYMid meet"');
   });
 
   it('round-trips state → HTML → digest losslessly', () => {

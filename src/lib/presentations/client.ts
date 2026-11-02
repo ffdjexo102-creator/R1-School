@@ -4,6 +4,8 @@
 
 import { openDB } from 'idb';
 import type { Presentation } from './schema';
+import type { QualityReport } from './quality-contract';
+import { fingerprint } from './fingerprint';
 
 const DB_NAME = 'r1-presentations';
 const STORE = 'drafts';
@@ -135,6 +137,38 @@ export async function renameVersion(id: string, versionId: string, label: string
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not rename version.');
   return data.version as VersionRow;
+}
+
+/**
+ * Attach final rendered-verification evidence to the checkpoint the AI commit
+ * produced. The fingerprint is computed from the exact document the browser
+ * measured; the server recomputes it and refuses a mismatch. Nothing is
+ * persisted when the report is not final.
+ */
+export async function attachVersionQuality(
+  id: string,
+  version: number,
+  doc: Presentation,
+  report: QualityReport,
+): Promise<{ attached: boolean }> {
+  const res = await fetch(`/api/presentations/${id}/versions`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, documentFingerprint: fingerprint(doc), quality: report }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not attach verification.');
+  return { attached: data.attached === true };
+}
+
+/** Read back a checkpoint's persisted report (null for older checkpoints). */
+export async function readVersionQuality(id: string, version: number): Promise<QualityReport | null> {
+  const res = await fetch(`/api/presentations/${id}/versions?version=${encodeURIComponent(String(version))}`, {
+    method: 'GET',
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return (data.quality ?? null) as QualityReport | null;
 }
 
 export type SharedRole = 'view' | 'comment' | 'edit';

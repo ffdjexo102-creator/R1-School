@@ -231,13 +231,22 @@ export function renderElement(el: PresentationElement): string {
 
 const CHART_COLORS = ['#1d4ed8', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'];
 
+/**
+ * The chart box is laid out by CSS, so the SVG must fill it and letterbox its
+ * own 560×320 coordinate space. With only a `viewBox`, an SVG falls back to its
+ * intrinsic ratio: in a wide-and-short box it grows past the container and the
+ * bottom of the plot is clipped. Explicit `width`/`height` + `meet` scales to
+ * fit and centres the slack instead of cropping it.
+ */
+const CHART_SVG_ATTRS = 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"';
+
 export function renderChartSvg(el: PresentationElement): string {
   const data = el.chartData ?? { labels: [], series: [] };
   const W = 560;
   const H = 320;
   const first = data.series[0];
   if (!first || first.values.length === 0) {
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Empty chart"></svg>`;
+    return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Empty chart"></svg>`;
   }
   if (el.kind === 'pie-chart' || el.kind === 'donut-chart') {
     const total = first.values.reduce((a, b) => a + b, 0) || 1;
@@ -269,7 +278,7 @@ export function renderChartSvg(el: PresentationElement): string {
       }
       return `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z" fill="${color}"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></path>`;
     });
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${slices.join('')}</svg>`;
+    return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${slices.join('')}</svg>`;
   }
   // Bar / line / area: deterministic scaling, no lib.
   const max = Math.max(...first.values, 1);
@@ -302,7 +311,7 @@ export function renderChartSvg(el: PresentationElement): string {
     }
   }
   const labels = data.labels.map((l, i) => `<text x="${xs(i).toFixed(1)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="#6b7280">${escapeHtml(l)}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${body}${labels}</svg>`;
+  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${body}${labels}</svg>`;
 }
 
 export function renderSlide(slide: Slide, index: number): string {

@@ -9,17 +9,19 @@
 // agent to act on: which element, how far, how many. Those findings go back to
 // `/api/presentations/agent` as `renderProblems` and the slide is redrawn.
 
+import { findRenderedSlideStage } from '@/lib/presentations/render-inspection';
+
 export const SLIDE_W = 1280;
 export const SLIDE_H = 720;
 
-/** Find the live slide stage: coding-mode preview first, then the canvas. */
+/**
+ * Find the live slide stage: coding-mode preview first, then the canvas, then
+ * the phone preview. One selector list serves both the review loop and the
+ * Phase 7 render inspection so the two can never disagree about what "the
+ * slide on screen" is.
+ */
 export function findRenderedSlide(): HTMLElement | null {
-  if (typeof document === 'undefined') return null;
-  return (
-    document.querySelector<HTMLElement>('[data-testid="ide-preview-scene"]')
-    ?? document.querySelector<HTMLElement>('main[data-testid="workspace-canvas"] [data-surface]')
-    ?? null
-  );
+  return findRenderedSlideStage();
 }
 
 // ─── colour ──────────────────────────────────────────────────────────────────

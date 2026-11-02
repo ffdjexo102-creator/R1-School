@@ -55,6 +55,7 @@ import {
   savePresentationRemote,
 } from '@/lib/presentations/client';
 import type { Presentation } from '@/lib/presentations/schema';
+import type { RenderedSlideEvidence } from '@/lib/presentations/render-inspection';
 import { LOCALE_META, LOCALES, useI18n, type MessageKey } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { iconTapTarget } from '@/lib/touch-targets';
@@ -137,6 +138,11 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   const [run, setRun] = useState<RunState>(IDLE);
   const [elapsed, setElapsed] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
+  /**
+   * Real evidence from the preview stage that is actually on screen. Null means
+   * "nothing was measured" — never "it looked fine".
+   */
+  const [renderEvidence, setRenderEvidence] = useState<RenderedSlideEvidence | null>(null);
 
   // Model availability is loaded ONCE, on mount, so the Design step opens
   // without a spinner and without a second fetch when it is reached.
@@ -206,6 +212,16 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     if (!outOfView) return;
     rail.scrollTo({ left: rail.scrollLeft + delta, behavior: 'auto' });
   }, [slideIndex, step]);
+
+  // Evidence belongs to the slide that was measured. Moving to another slide
+  // (or another deck) clears it until that slide is inspected in its own right.
+  useEffect(() => {
+    setRenderEvidence(null);
+  }, [slideIndex, document_]);
+
+  const handleRendered = useCallback((evidence: RenderedSlideEvidence) => {
+    setRenderEvidence(evidence);
+  }, []);
 
   const patchRun = useCallback((next: Partial<RunState>) => {
     setRun((prev) => ({ ...prev, ...next }));
@@ -740,7 +756,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       </header>
 
       {current ? (
-        <DeckSlidePreview slide={current} />
+        <DeckSlidePreview slide={current} onInspect={handleRendered} />
       ) : (
         <div className="r1-pgen-panel">{t('presentations.m.noSlides')}</div>
       )}
@@ -799,7 +815,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
         </div>
       )}
 
-      {(lines.length > 0 || run.quality) && (
+      {(lines.length > 0 || run.quality || renderEvidence) && (
         <div className="r1-pgen-panel">
           <p className="r1-pgen-label">{t('presentations.m.resultLabel')}</p>
           <ul className="mt-2 space-y-1 text-[12.5px] leading-snug text-slate-700 dark:text-slate-300">
@@ -809,6 +825,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
           </ul>
           <CountLedger counts={counts} label={countsLine(counts)} />
           {run.quality && <QualityLedger quality={run.quality} />}
+          <RenderLedger evidence={renderEvidence} />
         </div>
       )}
 
@@ -1040,6 +1057,40 @@ function QualityLedger({ quality }: { quality: QualityReport }) {
             <li key={i}>{u}</li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the browser actually saw on the slide that is on screen. This is
+ * evidence, not a score: a pass means "measured on a settled real layout with
+ * no deterministic defect", and every failure names its cause.
+ */
+function RenderLedger({ evidence }: { evidence: RenderedSlideEvidence | null }) {
+  const { t, formatNumber } = useI18n();
+  if (!evidence) return null;
+  const defects = evidence.defects.map((d) => d.detail);
+  return (
+    <div className="mt-3 border-t border-slate-200 pt-2.5 dark:border-slate-800" data-testid="pgen-render-review">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+        {t('presentations.m.renderLabel')}
+      </p>
+      {evidence.ok ? (
+        <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+          {t('presentations.m.renderPass')}
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-[12px] leading-snug text-amber-800 dark:text-amber-300">
+            {t('presentations.m.renderFail', { count: formatNumber(defects.length) })}
+          </p>
+          <ul className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-amber-800 dark:text-amber-300">
+            {defects.map((d, i) => (
+              <li key={i}>{d}</li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

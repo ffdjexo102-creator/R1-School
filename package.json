@@ -2,10 +2,16 @@
   "name": "r1-school-app",
   "version": "1.76.8",
   "private": true,
+  "description": "R1 University — AI-powered learning platform (web + Electron desktop)",
+  "author": "R1 University",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "node scripts/r1-orchestrator.mjs dev",
     "dev:next": "next dev",
     "build": "node scripts/r1-build.mjs",
+    "desktop": "electron .",
+    "desktop:package": "node scripts/r1-desktop-package.mjs",
+    "desktop:icon": "node scripts/r1-desktop-icon.mjs",
     "build:cloudflare": "node scripts/r1-cloudflare.mjs build",
     "preview:cloudflare": "node scripts/r1-cloudflare.mjs preview",
     "deploy:cloudflare": "node scripts/r1-cloudflare.mjs deploy",
@@ -60,6 +66,8 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "autoprefixer": "^10.4.19",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "0.27.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.2",
@@ -70,5 +78,13 @@
     "typescript": "^5.4.3",
     "vitest": "^4.1.10",
     "wrangler": "4.151.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.27.0": true,
+    "protobufjs@7.6.5": true,
+    "unrs-resolver@1.12.2": true,
+    "workerd@1.20261019.1": true,
+    "electron@45.0.0": true
   }
 }

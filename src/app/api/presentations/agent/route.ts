@@ -25,7 +25,8 @@ import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
 import { formatCodeWithinLimits } from '@/lib/presentations/code-format';
 import { SLIDE_SOURCE_LIMITS } from '@/lib/presentations/custom-code';
 import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
-import { inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
+import { changedSourceSlideIds, inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
+import { pruneEmptyCreatedTrailingSlides } from '@/lib/presentations/agent/slide-hygiene';
 import { DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
@@ -34,17 +35,8 @@ import { inspectDesignComposition } from '@/lib/presentations/agent/design-revie
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 import { INTENT_MAX, extractRequirements, parseSlideCount } from '@/lib/presentations/agent/intent-spec';
 import { inspectRequirements } from '@/lib/presentations/agent/requirements';
+import type { QualityReport } from '@/lib/presentations/quality-contract';
 
-/** What the quality loop did, surfaced to the client so the result is legible. */
-interface QualityReport {
-  inspected: number;
-  passes: number;
-  resolved: number;
-  remaining: number;
-  notes: string[];
-  /** Requirement verification: how many were checked, which are unmet. */
-  requirements?: { checked: number; unmet: string[] };
-}
 export const runtime = 'nodejs';
 
 const TalkTurnSchema = z.object({
@@ -115,11 +107,16 @@ function conflictStatus(errors: { message?: string }[]): 422 | 409 {
   return errors.some((e) => (e?.message ?? '').includes('SOURCE_VERSION_CONFLICT')) ? 409 : 422;
 }
 
-/** Slides whose scene this batch rewrote — the ones refinement may repair. */
-function authoredSourceSlides(ops: AgentOp[]): Set<string> {
-  const ids = new Set<string>();
-  for (const op of ops) if (op.op === 'set_slide_source' && op.slideId) ids.add(op.slideId);
-  return ids;
+/**
+ * Slides whose scene this batch rewrote — the ones refinement may repair.
+ *
+ * A multi-slide generation batch targets slides it created moments earlier by
+ * `slideRef`, so production ops carry no `slideId` for those scenes. Reading
+ * the ids back from the built document (what actually changed) is the only
+ * honest answer to "which scenes did THIS request author?".
+ */
+function authoredSourceSlides(before: Presentation, after: Presentation): Set<string> {
+  return changedSourceSlideIds(before, after);
 }
 
 /**
@@ -377,7 +374,7 @@ export async function POST(req: NextRequest) {
       // back to the client with the preview so 'apply' re-validates the whole
       // batch exactly as before.
       const inspection = inspectPresentation(result.document);
-      const authoredIds = authoredSourceSlides(modelOps);
+      const authoredIds = authoredSourceSlides(doc, result.document);
       const scene = collectSceneFindings(result.document, authoredIds);
       const reqReport = inspectRequirements(result.document, requirements);
       let finalOps = modelOps;
@@ -453,6 +450,28 @@ export async function POST(req: NextRequest) {
             finalOps = combined;
             finalResult = replay;
           }
+        }
+      }
+
+      // ── post-build guard: no accidental empty final slide ───────────────
+      // `create_slide` legitimately makes an empty slide (a human adding one
+      // expects that), but a generation batch that emits `create_slide` and
+      // then runs out of operations used to ship a blank white last slide.
+      // The guard is narrow: trailing, created by THIS request, and painting
+      // nothing. A theme background, authored scene, hidden slide or single
+      // shape all disqualify it. The same `delete_slide` op is appended to the
+      // operations the client replays, so the preview and the commit agree.
+      const hygiene = pruneEmptyCreatedTrailingSlides(doc, finalResult.document);
+      if (hygiene.removedSlideIds.length > 0) {
+        const guardOps: AgentOp[] = hygiene.removedSlideIds.map((slideId) => ({ op: 'delete_slide', slideId }));
+        const replay = runPipeline(doc, [...finalOps, ...guardOps], defaultSlideId, modelDestructive);
+        if (replay.ok) {
+          finalOps = [...finalOps, ...guardOps];
+          finalResult = replay;
+          quality.notes = [
+            ...quality.notes,
+            `Removed ${guardOps.length} empty slide${guardOps.length === 1 ? '' : 's'} the build created but never filled.`,
+          ];
         }
       }
 

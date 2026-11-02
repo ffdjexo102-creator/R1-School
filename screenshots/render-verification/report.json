@@ -1,0 +1,3568 @@
+{
+  "generatedAt": "2026-11-02T16:25:22.674Z",
+  "browser": "Chromium 156.0.8078.4",
+  "baseUrl": "http://127.0.0.1:50773/",
+  "deckSlides": [
+    {
+      "id": "slide-1l7qmtz",
+      "name": "Opening",
+      "hasSource": false
+    },
+    {
+      "id": "slide-7k0f2x",
+      "name": "HTML hero",
+      "hasSource": true
+    },
+    {
+      "id": "slide-1rjtekm",
+      "name": "Structured slide",
+      "hasSource": false
+    },
+    {
+      "id": "slide-6u9vqm",
+      "name": "Intentionally empty",
+      "hasSource": false
+    },
+    {
+      "id": "slide-1ergumf",
+      "name": "Missing asset",
+      "hasSource": true
+    },
+    {
+      "id": "slide-16jw0vf",
+      "name": "Overflow",
+      "hasSource": false
+    },
+    {
+      "id": "slide-1rnjpyg",
+      "name": "Clipped",
+      "hasSource": false
+    },
+    {
+      "id": "slide-1avkdf6",
+      "name": "Theme background",
+      "hasSource": false
+    },
+    {
+      "id": "slide-10mwbwk",
+      "name": "Section A",
+      "hasSource": false
+    },
+    {
+      "id": "slide-11gv4zh",
+      "name": "Section B",
+      "hasSource": true
+    }
+  ],
+  "scenarios": [
+    {
+      "key": "opening",
+      "name": "Opening",
+      "expect": "ok",
+      "note": "structured heading on a white slide"
+    },
+    {
+      "key": "hero",
+      "name": "HTML hero",
+      "expect": "ok",
+      "note": "authored scene with a finite reveal"
+    },
+    {
+      "key": "structured",
+      "name": "Structured slide",
+      "expect": "ok",
+      "note": "heading, body and a painted shape"
+    },
+    {
+      "key": "empty",
+      "name": "Intentionally empty",
+      "expect": "blank",
+      "note": "no text, media, shapes or background"
+    },
+    {
+      "key": "missing",
+      "name": "Missing asset",
+      "expect": "asset-missing",
+      "note": "authored <img> that 404s"
+    },
+    {
+      "key": "overflow",
+      "name": "Overflow",
+      "expect": "content-outside-viewport",
+      "note": "heading past the right edge"
+    },
+    {
+      "key": "clipped",
+      "name": "Clipped",
+      "expect": "clipped",
+      "note": "fixed-height box with overflow hidden"
+    },
+    {
+      "key": "theme",
+      "name": "Theme background",
+      "expect": "ok",
+      "note": "deliberately empty content, painted theme"
+    },
+    {
+      "key": "multi-a",
+      "name": "Section A",
+      "expect": "ok",
+      "note": "slideRef-created, structured"
+    },
+    {
+      "key": "multi-b",
+      "name": "Section B",
+      "expect": "ok",
+      "note": "slideRef-created, authored"
+    }
+  ],
+  "viewports": [
+    {
+      "key": "desktop",
+      "width": 1440,
+      "height": 900,
+      "results": [
+        {
+          "viewport": "desktop",
+          "key": "opening",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1l7qmtz",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 21,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-opening.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "hero@early",
+          "expectation": "rejected",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            },
+            {
+              "kind": "animation-incomplete",
+              "detail": "the browser cannot report animation completion, so the settled state is unverified"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 4,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "unsupported",
+              "pending": 0,
+              "total": 0,
+              "settled": false,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              },
+              {
+                "kind": "animation-incomplete",
+                "detail": "the browser cannot report animation completion, so the settled state is unverified"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": null
+        },
+        {
+          "viewport": "desktop",
+          "key": "hero",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 3,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 110,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 1,
+              "settled": true,
+              "waitedMs": 906
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-hero.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "structured",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1rjtekm",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 1,
+              "characters": 69,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-structured.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "empty",
+          "expectation": "blank",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-6u9vqm",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/desktop-empty.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "missing",
+          "expectation": "asset-missing",
+          "defects": [
+            {
+              "kind": "asset-missing",
+              "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1ergumf",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 1,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 1,
+              "loaded": 0,
+              "failed": [
+                "/media/does-not-exist.png"
+              ],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "asset-missing",
+                "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/desktop-missing.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "overflow",
+          "expectation": "content-outside-viewport",
+          "defects": [
+            {
+              "kind": "content-outside-viewport",
+              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+            },
+            {
+              "kind": "clipped",
+              "detail": "text is cut off inside its own box: <div> \"This headline runs past the righ\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-16jw0vf",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 38,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "content-outside-viewport",
+                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              },
+              {
+                "kind": "clipped",
+                "detail": "text is cut off inside its own box: <div> \"This headline runs past the righ\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/desktop-overflow.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "clipped",
+          "expectation": "clipped",
+          "defects": [
+            {
+              "kind": "clipped",
+              "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1rnjpyg",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 93,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "clipped",
+                "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/desktop-clipped.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "theme",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1avkdf6",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-theme.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "multi-a",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-10mwbwk",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 51,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-multi-a.png"
+        },
+        {
+          "viewport": "desktop",
+          "key": "multi-b",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-11gv4zh",
+            "available": true,
+            "laidOut": true,
+            "width": 1280,
+            "height": 720,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 64,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/desktop-multi-b.png"
+        }
+      ]
+    },
+    {
+      "key": "tablet",
+      "width": 820,
+      "height": 1180,
+      "results": [
+        {
+          "viewport": "tablet",
+          "key": "opening",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1l7qmtz",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 21,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-opening.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "hero@early",
+          "expectation": "rejected",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            },
+            {
+              "kind": "animation-incomplete",
+              "detail": "the browser cannot report animation completion, so the settled state is unverified"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 4,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "unsupported",
+              "pending": 0,
+              "total": 0,
+              "settled": false,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              },
+              {
+                "kind": "animation-incomplete",
+                "detail": "the browser cannot report animation completion, so the settled state is unverified"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": null
+        },
+        {
+          "viewport": "tablet",
+          "key": "hero",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 3,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 110,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 1,
+              "settled": true,
+              "waitedMs": 920
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-hero.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "structured",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1rjtekm",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 1,
+              "characters": 69,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-structured.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "empty",
+          "expectation": "blank",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-6u9vqm",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/tablet-empty.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "missing",
+          "expectation": "asset-missing",
+          "defects": [
+            {
+              "kind": "asset-missing",
+              "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1ergumf",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 1,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 1,
+              "loaded": 0,
+              "failed": [
+                "/media/does-not-exist.png"
+              ],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "asset-missing",
+                "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/tablet-missing.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "overflow",
+          "expectation": "content-outside-viewport",
+          "defects": [
+            {
+              "kind": "content-outside-viewport",
+              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-16jw0vf",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 38,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "content-outside-viewport",
+                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/tablet-overflow.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "clipped",
+          "expectation": "clipped",
+          "defects": [
+            {
+              "kind": "clipped",
+              "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1rnjpyg",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 93,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "clipped",
+                "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/tablet-clipped.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "theme",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1avkdf6",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-theme.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "multi-a",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-10mwbwk",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 51,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-multi-a.png"
+        },
+        {
+          "viewport": "tablet",
+          "key": "multi-b",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-11gv4zh",
+            "available": true,
+            "laidOut": true,
+            "width": 820,
+            "height": 461,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 64,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/tablet-multi-b.png"
+        }
+      ]
+    },
+    {
+      "key": "mobile",
+      "width": 390,
+      "height": 844,
+      "results": [
+        {
+          "viewport": "mobile",
+          "key": "opening",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1l7qmtz",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 21,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-opening.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "hero@early",
+          "expectation": "rejected",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            },
+            {
+              "kind": "animation-incomplete",
+              "detail": "the browser cannot report animation completion, so the settled state is unverified"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 4,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "unsupported",
+              "pending": 0,
+              "total": 0,
+              "settled": false,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              },
+              {
+                "kind": "animation-incomplete",
+                "detail": "the browser cannot report animation completion, so the settled state is unverified"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": null
+        },
+        {
+          "viewport": "mobile",
+          "key": "hero",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 3,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 110,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 1,
+              "settled": true,
+              "waitedMs": 915
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-hero.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "structured",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1rjtekm",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 1,
+              "characters": 69,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-structured.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "empty",
+          "expectation": "blank",
+          "defects": [
+            {
+              "kind": "blank",
+              "detail": "nothing visible was painted: no text, media, shapes or background"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-6u9vqm",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "blank",
+                "detail": "nothing visible was painted: no text, media, shapes or background"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/mobile-empty.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "missing",
+          "expectation": "asset-missing",
+          "defects": [
+            {
+              "kind": "asset-missing",
+              "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1ergumf",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 1,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 1,
+              "loaded": 0,
+              "failed": [
+                "/media/does-not-exist.png"
+              ],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "asset-missing",
+                "detail": "required assets did not load (failed: /media/does-not-exist.png)"
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/mobile-missing.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "overflow",
+          "expectation": "content-outside-viewport",
+          "defects": [
+            {
+              "kind": "content-outside-viewport",
+              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-16jw0vf",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 38,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "content-outside-viewport",
+                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/mobile-overflow.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "clipped",
+          "expectation": "clipped",
+          "defects": [
+            {
+              "kind": "clipped",
+              "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+            }
+          ],
+          "evidence": {
+            "slideId": "slide-1rnjpyg",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 1,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 93,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [
+              {
+                "kind": "clipped",
+                "detail": "text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+              }
+            ],
+            "ok": false
+          },
+          "screenshot": "screenshots/render-verification/mobile-clipped.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "theme",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1avkdf6",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "none",
+            "hasMeaningfulContent": false,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 0,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 0,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-theme.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "multi-a",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-10mwbwk",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 51,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-multi-a.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "multi-b",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-11gv4zh",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 64,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-multi-b.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "phone-preview:hero",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-7k0f2x",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "source",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": true,
+            "content": {
+              "textBlocks": 3,
+              "mediaBlocks": 0,
+              "paintedShapes": 0,
+              "characters": 110,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 1,
+              "settled": true,
+              "waitedMs": 900
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-phone-preview-hero.png"
+        },
+        {
+          "viewport": "mobile",
+          "key": "phone-preview:structured",
+          "expectation": "ok",
+          "defects": [],
+          "evidence": {
+            "slideId": "slide-1rjtekm",
+            "available": true,
+            "laidOut": true,
+            "width": 390,
+            "height": 219,
+            "aspectRatio": 1.778,
+            "aspectOk": true,
+            "authoring": "structured",
+            "hasMeaningfulContent": true,
+            "hasVisibleBackground": false,
+            "content": {
+              "textBlocks": 2,
+              "mediaBlocks": 0,
+              "paintedShapes": 1,
+              "characters": 69,
+              "hiddenElements": 0,
+              "detachedElements": 0,
+              "offscreenElements": 0
+            },
+            "assets": {
+              "total": 0,
+              "loaded": 0,
+              "failed": [],
+              "pending": [],
+              "backgroundImages": 0
+            },
+            "animation": {
+              "status": "settled",
+              "pending": 0,
+              "total": 0,
+              "settled": true,
+              "waitedMs": 0
+            },
+            "defects": [],
+            "ok": true
+          },
+          "screenshot": "screenshots/render-verification/mobile-phone-preview-structured.png"
+        }
+      ]
+    }
+  ],
+  "quality": {
+    "desktop": {
+      "all": {
+        "vision": {
+          "budget": {
+            "N": 10,
+            "initial": 10,
+            "reinspect": 5,
+            "total": 15,
+            "initialUsed": 10,
+            "reinspectUsed": 0,
+            "remaining": 5
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.393Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-6u9vqm": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1ergumf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-16jw0vf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1rnjpyg": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 0.6,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": false,
+          "minSlideScore": null,
+          "tier1Failures": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "reasons": [
+            "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+            "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
+            "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+          ]
+        },
+        "reasons": [
+          "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+          "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
+          "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+        ],
+        "violations": []
+      },
+      "clean": {
+        "vision": {
+          "budget": {
+            "N": 6,
+            "initial": 6,
+            "reinspect": 3,
+            "total": 9,
+            "initialUsed": 6,
+            "reinspectUsed": 0,
+            "remaining": 3
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:25.395Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 1,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": true,
+          "minSlideScore": null,
+          "tier1Failures": [],
+          "reasons": []
+        },
+        "reasons": [],
+        "violations": []
+      }
+    },
+    "tablet": {
+      "all": {
+        "vision": {
+          "budget": {
+            "N": 10,
+            "initial": 10,
+            "reinspect": 5,
+            "total": 15,
+            "initialUsed": 10,
+            "reinspectUsed": 0,
+            "remaining": 5
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-6u9vqm": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-1ergumf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-16jw0vf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-1rnjpyg": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.070Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 0.6,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": false,
+          "minSlideScore": null,
+          "tier1Failures": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "reasons": [
+            "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+            "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+            "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+          ]
+        },
+        "reasons": [
+          "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+          "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+          "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+        ],
+        "violations": []
+      },
+      "clean": {
+        "vision": {
+          "budget": {
+            "N": 6,
+            "initial": 6,
+            "reinspect": 3,
+            "total": 9,
+            "initialUsed": 6,
+            "reinspectUsed": 0,
+            "remaining": 3
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:30.071Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 1,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": true,
+          "minSlideScore": null,
+          "tier1Failures": [],
+          "reasons": []
+        },
+        "reasons": [],
+        "violations": []
+      }
+    },
+    "mobile": {
+      "all": {
+        "vision": {
+          "budget": {
+            "N": 10,
+            "initial": 10,
+            "reinspect": 5,
+            "total": 15,
+            "initialUsed": 10,
+            "reinspectUsed": 0,
+            "remaining": 5
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-6u9vqm": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-1ergumf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-16jw0vf": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-1rnjpyg": {
+              "state": "flagged",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.664Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 0.6,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": false,
+          "minSlideScore": null,
+          "tier1Failures": [
+            "slide-6u9vqm",
+            "slide-1ergumf",
+            "slide-16jw0vf",
+            "slide-1rnjpyg"
+          ],
+          "reasons": [
+            "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+            "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+            "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+          ]
+        },
+        "reasons": [
+          "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
+          "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+          "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
+        ],
+        "violations": []
+      },
+      "clean": {
+        "vision": {
+          "budget": {
+            "N": 6,
+            "initial": 6,
+            "reinspect": 3,
+            "total": 9,
+            "initialUsed": 6,
+            "reinspectUsed": 0,
+            "remaining": 3
+          },
+          "slide": {
+            "slide-1l7qmtz": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            },
+            "slide-7k0f2x": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            },
+            "slide-1rjtekm": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            },
+            "slide-1avkdf6": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            },
+            "slide-10mwbwk": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            },
+            "slide-11gv4zh": {
+              "state": "verified",
+              "version": 0,
+              "lastCheckedAt": "2026-11-02T16:25:33.665Z"
+            }
+          },
+          "verifiedIds": [
+            "slide-1l7qmtz",
+            "slide-7k0f2x",
+            "slide-1rjtekm",
+            "slide-1avkdf6",
+            "slide-10mwbwk",
+            "slide-11gv4zh"
+          ],
+          "unverifiedIds": [],
+          "skippedIds": [],
+          "stoppedBy": null
+        },
+        "verification": {
+          "complete": true,
+          "coverage": 1,
+          "stoppedBy": null
+        },
+        "quality": {
+          "pass": true,
+          "minSlideScore": null,
+          "tier1Failures": [],
+          "reasons": []
+        },
+        "reasons": [],
+        "violations": []
+      }
+    }
+  },
+  "realdeck": {
+    "request": "Create a 10-slide deck for the R1 School fall-term readiness review for the leadership team: title, agenda, where we are, the numbers, weekly active students chart, term timeline, classroom pilot, a quote from the Head of Curriculum, open risks, and next steps.",
+    "slideCount": 10,
+    "capture": {
+      "available": true,
+      "width": 1280,
+      "height": 720,
+      "bytes": 45847,
+      "fidelity": "exact",
+      "warnings": [],
+      "capturedAt": "2026-11-02T16:25:26.943Z",
+      "hasPngDataUrl": true,
+      "dataUrlLength": 61154,
+      "settle": {
+        "status": "settled",
+        "pending": 0,
+        "total": 0,
+        "settled": true,
+        "waitedMs": 0
+      },
+      "slideId": "slide-ev4z7o"
+    },
+    "chartFit": {
+      "found": true,
+      "boxWidth": 560,
+      "boxHeight": 200,
+      "svgWidth": 560,
+      "svgHeight": 200,
+      "labels": 4,
+      "overflowBottom": 0,
+      "overflowRight": 0,
+      "widthAttr": "100%",
+      "heightAttr": "100%",
+      "preserveAspectRatio": "xMidYMid meet"
+    },
+    "slides": [
+      {
+        "key": "title",
+        "name": "Title",
+        "id": "slide-16a95ah",
+        "outline": "Fall term readiness | Leadership review · September 2026",
+        "finalState": "verified"
+      },
+      {
+        "key": "agenda",
+        "name": "Agenda",
+        "id": "slide-1d6uhhx",
+        "outline": "What we will cover | Where the term stands The numbers behind the plan What the pilot taught us Risks and next steps",
+        "finalState": "verified"
+      },
+      {
+        "key": "context",
+        "name": "Where we are",
+        "id": "slide-12zovi4",
+        "outline": "Where we are | Enrolment is ahead of plan and every programme is staffed. The open question is consistency: lesson quality still depends on who teaches it.",
+        "finalState": "verified"
+      },
+      {
+        "key": "metrics",
+        "name": "The numbers",
+        "id": "slide-1uub9ti",
+        "outline": "The numbers | 94% assignment completion | 12 new courses published | 3 open risks this term",
+        "finalState": "verified"
+      },
+      {
+        "key": "chart",
+        "name": "Weekly active students",
+        "id": "slide-olm6a3",
+        "outline": "Weekly active students",
+        "finalState": "verified"
+      },
+      {
+        "key": "timeline",
+        "name": "Term timeline",
+        "id": "slide-32biza",
+        "outline": "Term timeline",
+        "finalState": "verified"
+      },
+      {
+        "key": "pilot",
+        "name": "Classroom pilot",
+        "id": "slide-4g2in5",
+        "outline": "Classroom pilot | Two classrooms piloted the new lesson format in August. Observation notes are in the appendix.",
+        "finalState": "verified"
+      },
+      {
+        "key": "quote",
+        "name": "Quote",
+        "id": "slide-1djbftj",
+        "outline": "“The pilot cut lesson prep time by a third.” | — Head of Curriculum",
+        "finalState": "verified"
+      },
+      {
+        "key": "risks",
+        "name": "Open risks",
+        "id": "slide-sh0mhn",
+        "outline": "Open risks | Review cadence: fortnightly with the programme office.",
+        "finalState": "flagged"
+      },
+      {
+        "key": "closing",
+        "name": "Next steps",
+        "id": "slide-ev4z7o",
+        "outline": "Next steps | Confirm tutor assignments by Friday Publish the QA checklist Share the pilot appendix",
+        "finalState": "unverified"
+      }
+    ],
+    "initial": {
+      "vision": {
+        "budget": {
+          "N": 10,
+          "initial": 10,
+          "reinspect": 5,
+          "total": 15,
+          "initialUsed": 10,
+          "reinspectUsed": 0,
+          "remaining": 5
+        },
+        "slide": {
+          "slide-16a95ah": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.463Z"
+          },
+          "slide-1d6uhhx": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.592Z"
+          },
+          "slide-12zovi4": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.721Z"
+          },
+          "slide-1uub9ti": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.853Z"
+          },
+          "slide-olm6a3": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.028Z"
+          },
+          "slide-32biza": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.186Z"
+          },
+          "slide-4g2in5": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.362Z"
+          },
+          "slide-1djbftj": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.510Z"
+          },
+          "slide-sh0mhn": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.641Z"
+          },
+          "slide-ev4z7o": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.767Z"
+          }
+        },
+        "verifiedIds": [
+          "slide-16a95ah",
+          "slide-1d6uhhx",
+          "slide-12zovi4",
+          "slide-1uub9ti",
+          "slide-olm6a3",
+          "slide-32biza",
+          "slide-4g2in5",
+          "slide-1djbftj",
+          "slide-sh0mhn",
+          "slide-ev4z7o"
+        ],
+        "unverifiedIds": [],
+        "skippedIds": [],
+        "stoppedBy": null
+      },
+      "verification": {
+        "complete": true,
+        "coverage": 1,
+        "stoppedBy": null
+      },
+      "quality": {
+        "pass": true,
+        "minSlideScore": null,
+        "tier1Failures": [],
+        "reasons": []
+      }
+    },
+    "repair": {
+      "slideId": "slide-12zovi4",
+      "attempted": [
+        "slide-12zovi4"
+      ],
+      "repaired": [
+        "slide-12zovi4"
+      ],
+      "unresolved": [],
+      "statesDuringRepair": [
+        "stale_modified"
+      ],
+      "notes": []
+    },
+    "unfixable": {
+      "slideId": "slide-sh0mhn",
+      "attempts": 2,
+      "repaired": [],
+      "unresolved": [
+        "slide-sh0mhn"
+      ],
+      "notes": [
+        "repair of slide-sh0mhn (attempt 1) did not resolve the defect",
+        "repair of slide-sh0mhn (attempt 2) did not resolve the defect and no reinspection budget remained"
+      ]
+    },
+    "stale": {
+      "slideId": "slide-ev4z7o",
+      "state": "stale_modified"
+    },
+    "final": {
+      "vision": {
+        "budget": {
+          "N": 10,
+          "initial": 10,
+          "reinspect": 5,
+          "total": 15,
+          "initialUsed": 10,
+          "reinspectUsed": 5,
+          "remaining": 0
+        },
+        "slide": {
+          "slide-16a95ah": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.463Z"
+          },
+          "slide-1d6uhhx": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.592Z"
+          },
+          "slide-12zovi4": {
+            "state": "verified",
+            "version": 3,
+            "lastCheckedAt": "2026-11-02T16:25:27.118Z"
+          },
+          "slide-1uub9ti": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:25.853Z"
+          },
+          "slide-olm6a3": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.028Z"
+          },
+          "slide-32biza": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.186Z"
+          },
+          "slide-4g2in5": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.362Z"
+          },
+          "slide-1djbftj": {
+            "state": "verified",
+            "version": 1,
+            "lastCheckedAt": "2026-11-02T16:25:26.510Z"
+          },
+          "slide-sh0mhn": {
+            "state": "flagged",
+            "version": 4,
+            "lastCheckedAt": "2026-11-02T16:25:27.425Z"
+          },
+          "slide-ev4z7o": {
+            "state": "stale_modified",
+            "version": 2,
+            "lastCheckedAt": "2026-11-02T16:25:26.767Z"
+          }
+        },
+        "verifiedIds": [
+          "slide-16a95ah",
+          "slide-1d6uhhx",
+          "slide-12zovi4",
+          "slide-1uub9ti",
+          "slide-olm6a3",
+          "slide-32biza",
+          "slide-4g2in5",
+          "slide-1djbftj"
+        ],
+        "unverifiedIds": [
+          "slide-sh0mhn",
+          "slide-ev4z7o"
+        ],
+        "skippedIds": [],
+        "stoppedBy": "budget"
+      },
+      "verification": {
+        "complete": false,
+        "coverage": 0.8,
+        "stoppedBy": "budget"
+      },
+      "quality": {
+        "pass": false,
+        "minSlideScore": null,
+        "tier1Failures": [
+          "slide-sh0mhn"
+        ],
+        "reasons": [
+          "slide slide-sh0mhn: 1 text element extend past the slide edge (worst 140px in the 1280x720 design): <span> \"Review cadence: fortnightly with\"; text is cut off inside its own box: <div> \"Open risksRiskImpactOwnerTutor c\"",
+          "slide slide-ev4z7o: the slide changed after its last inspection and was not re-inspected"
+        ]
+      },
+      "claim": "partial",
+      "finalStates": {
+        "slide-16a95ah": "verified",
+        "slide-1d6uhhx": "verified",
+        "slide-12zovi4": "verified",
+        "slide-1uub9ti": "verified",
+        "slide-olm6a3": "verified",
+        "slide-32biza": "verified",
+        "slide-4g2in5": "verified",
+        "slide-1djbftj": "verified",
+        "slide-sh0mhn": "flagged",
+        "slide-ev4z7o": "unverified"
+      },
+      "violations": []
+    },
+    "visualQuality": {
+      "clean": {
+        "deck": {
+          "slideCount": 10,
+          "meanOccupancy": 0.243,
+          "distinctSignatures": 10,
+          "longestRepeatRun": 1,
+          "distinctFontFamilies": [
+            "Inter"
+          ],
+          "distinctColors": [
+            "#0f172a",
+            "#0f766e",
+            "#334155",
+            "#94a3b8",
+            "#cbd5e1",
+            "#e2e8f0",
+            "#eff6ff",
+            "#ffffff"
+          ],
+          "totalCharacters": 777,
+          "slidesWithMedia": 1,
+          "slidesWithData": 4
+        },
+        "slides": [
+          {
+            "slideId": "slide-16a95ah",
+            "index": 0,
+            "name": "Title",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 54,
+            "occupancy": 0.123,
+            "maxFontPx": 64,
+            "minBodyPx": 28,
+            "titleBodyRatio": 2.286,
+            "minContrast": 12.611,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#cbd5e1"
+            ],
+            "signature": "heading+paragraph|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 53,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1d6uhhx",
+            "index": 1,
+            "name": "Agenda",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 114,
+            "occupancy": 0.218,
+            "maxFontPx": 48,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+list|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 110,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-12zovi4",
+            "index": 2,
+            "name": "Where we are",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 1,
+            "characters": 153,
+            "occupancy": 0.149,
+            "maxFontPx": 48,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f766e",
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+paragraph+rounded-rect|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 151,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1uub9ti",
+            "index": 3,
+            "name": "The numbers",
+            "elementCount": 4,
+            "textBlocks": 4,
+            "mediaBlocks": 0,
+            "dataBlocks": 3,
+            "shapeBlocks": 0,
+            "characters": 85,
+            "occupancy": 0.144,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 17.063,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#eff6ff",
+              "#0f172a"
+            ],
+            "signature": "heading+stat-card|LT|h1|m0|d3",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 79,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-olm6a3",
+            "index": 4,
+            "name": "Weekly active students",
+            "elementCount": 2,
+            "textBlocks": 1,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 22,
+            "occupancy": 0.442,
+            "maxFontPx": 44,
+            "minBodyPx": 44,
+            "titleBodyRatio": 1,
+            "minContrast": 17.853,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a"
+            ],
+            "signature": "heading+bar-chart|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 34,
+              "mediaBlocks": 1,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-32biza",
+            "index": 5,
+            "name": "Term timeline",
+            "elementCount": 2,
+            "textBlocks": 1,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 13,
+            "occupancy": 0.4,
+            "maxFontPx": 44,
+            "minBodyPx": 44,
+            "titleBodyRatio": 1,
+            "minContrast": 17.853,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a"
+            ],
+            "signature": "heading+timeline|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 81,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-4g2in5",
+            "index": 6,
+            "name": "Classroom pilot",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 1,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 110,
+            "occupancy": 0.26,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+image-slot+paragraph|LT|h1|m1|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 165,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1djbftj",
+            "index": 7,
+            "name": "Quote",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 65,
+            "occupancy": 0.197,
+            "maxFontPx": 32,
+            "minBodyPx": 20,
+            "titleBodyRatio": 1.6,
+            "minContrast": 6.963,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#94a3b8"
+            ],
+            "signature": "quote+caption|LM|h0|m0|d0",
+            "hasHeading": false,
+            "rendered": {
+              "available": true,
+              "characters": 64,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-sh0mhn",
+            "index": 8,
+            "name": "Open risks",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 65,
+            "occupancy": 0.27,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+table+paragraph|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 158,
+              "mediaBlocks": 1,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-ev4z7o",
+            "index": 9,
+            "name": "Next steps",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 96,
+            "occupancy": 0.224,
+            "maxFontPx": 56,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2.333,
+            "minContrast": 15.188,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#e2e8f0"
+            ],
+            "signature": "heading+list|LM|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 93,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          }
+        ],
+        "findings": [],
+        "notAssessable": [
+          {
+            "aspect": "narrative-coherence",
+            "reason": "Requires reading and judging the argument between slides; this module only measures structure."
+          },
+          {
+            "aspect": "slide-purpose",
+            "reason": "Whether a slide has a clear purpose is semantic; element counts cannot establish it."
+          },
+          {
+            "aspect": "aesthetic-quality",
+            "reason": "No vision model is configured in this environment, so no image-based aesthetic verdict exists."
+          },
+          {
+            "aspect": "image-relevance",
+            "reason": "Relevance of an image to its slide is a semantic match between pixels and content."
+          },
+          {
+            "aspect": "chart-clarity",
+            "reason": "Whether a chart communicates requires reading its labels, scale and data — not DOM geometry."
+          },
+          {
+            "aspect": "diagram-clarity",
+            "reason": "Whether a diagram explains its idea requires interpreting the diagram itself."
+          }
+        ],
+        "aestheticScore": null,
+        "visualVerdict": "not-assessed"
+      },
+      "final": {
+        "deck": {
+          "slideCount": 10,
+          "meanOccupancy": 0.249,
+          "distinctSignatures": 10,
+          "longestRepeatRun": 1,
+          "distinctFontFamilies": [
+            "Inter"
+          ],
+          "distinctColors": [
+            "#0f172a",
+            "#0f766e",
+            "#334155",
+            "#94a3b8",
+            "#cbd5e1",
+            "#e2e8f0",
+            "#eff6ff",
+            "#ffffff"
+          ],
+          "totalCharacters": 777,
+          "slidesWithMedia": 1,
+          "slidesWithData": 4
+        },
+        "slides": [
+          {
+            "slideId": "slide-16a95ah",
+            "index": 0,
+            "name": "Title",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 54,
+            "occupancy": 0.123,
+            "maxFontPx": 64,
+            "minBodyPx": 28,
+            "titleBodyRatio": 2.286,
+            "minContrast": 12.611,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#cbd5e1"
+            ],
+            "signature": "heading+paragraph|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 53,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1d6uhhx",
+            "index": 1,
+            "name": "Agenda",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 114,
+            "occupancy": 0.218,
+            "maxFontPx": 48,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+list|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 110,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-12zovi4",
+            "index": 2,
+            "name": "Where we are",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 1,
+            "characters": 153,
+            "occupancy": 0.149,
+            "maxFontPx": 48,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f766e",
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+paragraph+rounded-rect|LT|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 151,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1uub9ti",
+            "index": 3,
+            "name": "The numbers",
+            "elementCount": 4,
+            "textBlocks": 4,
+            "mediaBlocks": 0,
+            "dataBlocks": 3,
+            "shapeBlocks": 0,
+            "characters": 85,
+            "occupancy": 0.144,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 17.063,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#eff6ff",
+              "#0f172a"
+            ],
+            "signature": "heading+stat-card|LT|h1|m0|d3",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 79,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-olm6a3",
+            "index": 4,
+            "name": "Weekly active students",
+            "elementCount": 2,
+            "textBlocks": 1,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 22,
+            "occupancy": 0.442,
+            "maxFontPx": 44,
+            "minBodyPx": 44,
+            "titleBodyRatio": 1,
+            "minContrast": 17.853,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a"
+            ],
+            "signature": "heading+bar-chart|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 34,
+              "mediaBlocks": 1,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-32biza",
+            "index": 5,
+            "name": "Term timeline",
+            "elementCount": 2,
+            "textBlocks": 1,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 13,
+            "occupancy": 0.4,
+            "maxFontPx": 44,
+            "minBodyPx": 44,
+            "titleBodyRatio": 1,
+            "minContrast": 17.853,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a"
+            ],
+            "signature": "heading+timeline|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 81,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-4g2in5",
+            "index": 6,
+            "name": "Classroom pilot",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 1,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 110,
+            "occupancy": 0.26,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+image-slot+paragraph|LT|h1|m1|d0",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 165,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-1djbftj",
+            "index": 7,
+            "name": "Quote",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 65,
+            "occupancy": 0.197,
+            "maxFontPx": 32,
+            "minBodyPx": 20,
+            "titleBodyRatio": 1.6,
+            "minContrast": 6.963,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#94a3b8"
+            ],
+            "signature": "quote+caption|LM|h0|m0|d0",
+            "hasHeading": false,
+            "rendered": {
+              "available": true,
+              "characters": 64,
+              "mediaBlocks": 0,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-sh0mhn",
+            "index": 8,
+            "name": "Open risks (attempt 2)",
+            "elementCount": 3,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 1,
+            "shapeBlocks": 0,
+            "characters": 65,
+            "occupancy": 0.283,
+            "maxFontPx": 44,
+            "minBodyPx": 24,
+            "titleBodyRatio": 1.833,
+            "minContrast": 10.355,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#0f172a",
+              "#334155"
+            ],
+            "signature": "heading+table+paragraph|LT|h1|m0|d1",
+            "hasHeading": true,
+            "rendered": {
+              "available": true,
+              "characters": 158,
+              "mediaBlocks": 1,
+              "assetsFailed": 0,
+              "assetsPending": 0
+            }
+          },
+          {
+            "slideId": "slide-ev4z7o",
+            "index": 9,
+            "name": "Next steps",
+            "elementCount": 2,
+            "textBlocks": 2,
+            "mediaBlocks": 0,
+            "dataBlocks": 0,
+            "shapeBlocks": 0,
+            "characters": 96,
+            "occupancy": 0.272,
+            "maxFontPx": 56,
+            "minBodyPx": 24,
+            "titleBodyRatio": 2.333,
+            "minContrast": 15.188,
+            "gridAlignment": 1,
+            "fontFamilies": [
+              "Inter"
+            ],
+            "colors": [
+              "#ffffff",
+              "#e2e8f0"
+            ],
+            "signature": "heading+list|RM|h1|m0|d0",
+            "hasHeading": true,
+            "rendered": null
+          }
+        ],
+        "findings": [
+          {
+            "scope": "slide-sh0mhn",
+            "kind": "element-outside-slide",
+            "level": "attention",
+            "detail": "slide 9 element el-1ubdkpa extends outside the 1280×720 slide (x 880, y 464, 1088×64)",
+            "measured": {
+              "x": 880,
+              "y": 464,
+              "right": 1968,
+              "bottom": 528,
+              "width": 1088,
+              "height": 64
+            }
+          },
+          {
+            "scope": "slide-ev4z7o",
+            "kind": "element-outside-slide",
+            "level": "attention",
+            "detail": "slide 10 element el-nur9hv extends outside the 1280×720 slide (x 640, y 304, 880×240)",
+            "measured": {
+              "x": 640,
+              "y": 304,
+              "right": 1520,
+              "bottom": 544,
+              "width": 880,
+              "height": 240
+            }
+          }
+        ],
+        "notAssessable": [
+          {
+            "aspect": "narrative-coherence",
+            "reason": "Requires reading and judging the argument between slides; this module only measures structure."
+          },
+          {
+            "aspect": "slide-purpose",
+            "reason": "Whether a slide has a clear purpose is semantic; element counts cannot establish it."
+          },
+          {
+            "aspect": "aesthetic-quality",
+            "reason": "No vision model is configured in this environment, so no image-based aesthetic verdict exists."
+          },
+          {
+            "aspect": "image-relevance",
+            "reason": "Relevance of an image to its slide is a semantic match between pixels and content."
+          },
+          {
+            "aspect": "chart-clarity",
+            "reason": "Whether a chart communicates requires reading its labels, scale and data — not DOM geometry."
+          },
+          {
+            "aspect": "diagram-clarity",
+            "reason": "Whether a diagram explains its idea requires interpreting the diagram itself."
+          }
+        ],
+        "aestheticScore": null,
+        "visualVerdict": "not-assessed"
+      },
+      "evidenceVersionsMatched": 9
+    },
+    "visualCritic": {
+      "available": false,
+      "reason": "no provider client is available"
+    },
+    "screenshots": {
+      "realdeck-01-title.png": "screenshots/render-verification/realdeck-01-title.png",
+      "realdeck-02-agenda.png": "screenshots/render-verification/realdeck-02-agenda.png",
+      "realdeck-03-context.png": "screenshots/render-verification/realdeck-03-context.png",
+      "realdeck-04-metrics.png": "screenshots/render-verification/realdeck-04-metrics.png",
+      "realdeck-05-chart.png": "screenshots/render-verification/realdeck-05-chart.png",
+      "realdeck-06-timeline.png": "screenshots/render-verification/realdeck-06-timeline.png",
+      "realdeck-07-pilot.png": "screenshots/render-verification/realdeck-07-pilot.png",
+      "realdeck-08-quote.png": "screenshots/render-verification/realdeck-08-quote.png",
+      "realdeck-09-risks.png": "screenshots/render-verification/realdeck-09-risks.png",
+      "realdeck-10-closing.png": "screenshots/render-verification/realdeck-10-closing.png",
+      "realdeck-repair-before-context.png": "screenshots/render-verification/realdeck-repair-before-context.png",
+      "realdeck-repair-after-context.png": "screenshots/render-verification/realdeck-repair-after-context.png",
+      "realdeck-unresolved-risks.png": "screenshots/render-verification/realdeck-unresolved-risks.png",
+      "realdeck-stale-closing.png": "screenshots/render-verification/realdeck-stale-closing.png"
+    }
+  },
+  "failures": [],
+  "notes": []
+}

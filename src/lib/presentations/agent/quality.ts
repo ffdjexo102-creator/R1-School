@@ -13,7 +13,7 @@
 import type { Presentation, PresentationElement } from '../schema';
 import { textToPlain } from '../schema';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
-import { customCodeScope, sanitizeCustomCode } from '../custom-code';
+import { customCodeScope, hiddenRootDeclaration, sanitizeCustomCode } from '../custom-code';
 import type { AgentOp } from './ops-schema';
 
 export type WeaknessKind =
@@ -25,6 +25,7 @@ export type WeaknessKind =
   | 'low-contrast'
   | 'tiny-text'
   | 'thin-content'
+  | 'blank-scene'
   | 'inconsistent-name'
   | 'broken-code'
   | 'uncaptioned-image';
@@ -44,6 +45,35 @@ export interface Inspection {
 }
 
 const CONTENT_AREA = { x: 32, y: 32, w: SLIDE_WIDTH - 64, h: SLIDE_HEIGHT - 64 };
+
+/** Visible text in authored markup, ignoring tags and their attributes. */
+function sceneText(html: string): string {
+  return String(html ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Whether a slide's authored scene actually draws something. The scene is the
+ * canonical content of an HTML-first slide: it is a first-class layer the
+ * renderer paints beneath native elements, so a slide whose content lives in
+ * `slide.source` is not empty. Counting only `elements` reported every
+ * generated scene as "slide has no content" and sent the refinement turn
+ * chasing defects that did not exist.
+ *
+ * A markup wrapper with no text is not content (an empty `.scene` div is a
+ * blank slide), and neither is a script on its own: the editor never executes
+ * a slide's script, so it cannot paint the first frame.
+ */
+export function sceneHasContent(slide: Presentation['slides'][number]): boolean {
+  const src = slide.source;
+  if (!src || typeof src.html !== 'string' || src.html.trim().length === 0) return false;
+  if (sceneText(src.html).length > 0) return true;
+  if (/<(img|svg|canvas|table|picture|hr)\b/i.test(src.html)) return true;
+  return /url\(\s*['"]?data:image\//i.test(src.css ?? '');
+}
 
 function overlapRatio(a: PresentationElement, b: PresentationElement): number {
   const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -98,6 +128,7 @@ export function inspectPresentation(doc: Presentation): Inspection {
 
   for (const slide of doc.slides) {
     const visible = slide.elements.filter((e) => !e.hidden);
+    const sourceContent = sceneHasContent(slide);
     const bg = slide.background?.fill ?? '#ffffff';
 
     for (const el of visible) {
@@ -239,13 +270,26 @@ export function inspectPresentation(doc: Presentation): Inspection {
       }
     }
 
-    if (visible.length === 0) {
+    if (visible.length === 0 && !sourceContent) {
       weaknesses.push({
         kind: 'thin-content',
         slideId: slide.id,
-        message: 'slide has no content',
+        message: 'slide has no content — no elements and no authored scene',
         severity: 65,
       });
+    }
+    // The scene may hold real markup and still paint nothing: a hidden root is
+    // a blank slide no matter how much content sits under it.
+    if (sourceContent) {
+      const hidden = hiddenRootDeclaration(slide.source?.css ?? '');
+      if (hidden) {
+        weaknesses.push({
+          kind: 'blank-scene',
+          slideId: slide.id,
+          message: `the authored scene hides its own root (${hidden}), so the slide renders blank`,
+          severity: 75,
+        });
+      }
     }
     if (!slide.name || slide.name.trim().length === 0) {
       weaknesses.push({
@@ -272,6 +316,35 @@ export function inspectPresentation(doc: Presentation): Inspection {
     })
     .join('\n');
   return { weaknesses, report };
+}
+
+/**
+ * Slides whose canonical scene this transaction authored or rewrote.
+ *
+ * Ops alone are not enough: a multi-slide batch targets slides created in the
+ * same batch by `slideRef`, not by `slideId`, so an op-only scan classified
+ * every freshly authored scene as an older slide and told refinement not to
+ * touch exactly the scenes the request had just built. The built document is
+ * the authority for what changed.
+ */
+export function changedSourceSlideIds(before: Presentation, after: Presentation): Set<string> {
+  const prior = new Map(before.slides.map((s) => [s.id, s.source]));
+  const out = new Set<string>();
+  for (const slide of after.slides) {
+    const next = slide.source;
+    if (!next) continue;
+    const was = prior.get(slide.id);
+    if (
+      !was ||
+      was.html !== next.html ||
+      was.css !== next.css ||
+      was.js !== next.js ||
+      was.sourceVersion !== next.sourceVersion
+    ) {
+      out.add(slide.id);
+    }
+  }
+  return out;
 }
 
 export interface RefinementResult {

@@ -650,13 +650,17 @@ export function SlideCanvas() {
       <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-2 md:p-5">
       <div
         data-surface
+        data-slide-id={slide.id}
         onPointerDown={onSurfacePointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}
         className="relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-elevated ring-1 ring-black/5"
       >
-        <div style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff' }}>
+        <div
+          data-slide-stage
+          style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff' }}
+        >
           <SlideSourceView slide={slide} />
           {sorted.map((el) => {
             if (el.hidden) return null;

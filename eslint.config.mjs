@@ -27,6 +27,8 @@ export default [
       '.next-dev/**',
       '.open-next/**',
       '.wrangler/**',
+      '.desktop-build/**',
+      '.desktop-dist/**',
       '.tmp/**',
       '.agent/**',
       '.claude/**',

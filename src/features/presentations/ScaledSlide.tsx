@@ -55,6 +55,7 @@ export function ScaledSlide({ background, className, style, children, ...rest }:
         }}
       >
         <div
+          data-slide-stage
           style={{
             position: 'relative',
             width: SLIDE_WIDTH,

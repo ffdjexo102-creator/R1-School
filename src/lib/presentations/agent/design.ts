@@ -475,7 +475,52 @@ ${DIRECTION_MENU}
 
 ${GENERATION_RULES}
 
+DECK CONSISTENCY AND VARIETY:
+  - A CREATIVE DIRECTION (deck-level) may accompany the request. When it does, it is the deck's system: use its palette, its display/body type pairing, its shape vocabulary and its motion strategy. Do not introduce a second visual system.
+  - The direction does NOT decide this slide's composition. This slide's content still decides its drawing, and the composition must differ from the neighbouring slides named in the request. If the direction's per-slide plan and the content disagree, follow the content and say why in the brief.
+  - Consistency is what makes separate slides read as one deck; sameness is what makes it read as a template. Hold the system constant, vary the composition.
+
 ${ARTIFACT_CONTRACT}`;
+}
+
+/**
+ * Targeted repair guidance for measured render defects. The review measures REAL
+ * pixels, so each finding needs the remedy that fits its class of defect — not a
+ * uniform "make every text box smaller", which buys clipping relief on one
+ * element by wrecking the hierarchy on another.
+ */
+export function renderProblemGuidance(problems: string[]): string[] {
+  const text = problems.join('\n').toLowerCase();
+  const lines: string[] = [];
+  if (text.includes('cut off inside its own box') || text.includes('past the slide edge') || text.includes('boundary clips')) {
+    lines.push(
+      '- CLIPPING / OVERFLOW: the named element does not fit. Give it the room it needs (box width/height, padding, auto-height, a wider column) and let the text wrap; if the copy is simply too long for this composition, edit the words down. Do NOT fix this by shrinking every text size — reduce only the clipped element, and only as far as the measurement demands.',
+    );
+  }
+  if (text.includes('overlaps other content')) {
+    lines.push('- OVERLAP: two blocks claim the same pixels. Re-space the layout (grid, gaps, column widths) or move the colliding block; do not stack them or hide one behind the other.');
+  }
+  if (text.includes('low contrast')) {
+    lines.push('- CONTRAST: the finding names the measured ratio and the required minimum. Change the actual foreground/background colours of the named element to a pair that clears the threshold while staying in the deck palette; do not paper over it with a new decorative box unless the direction already calls for one.');
+  }
+  if (text.includes('characters of text on one slide') || text.includes('excessively dense')) {
+    lines.push(
+      "- DENSITY: the slide is carrying a page, not a projected slide. Keep the core message and cut the rest to headlines and fragments; where the content is a genuine list that must survive, redistribute it across the deck rather than shrinking type. Preserve the slide's concept — never collapse it into a plain title and paragraph.",
+    );
+  }
+  if (text.includes('no dominant element') || text.includes('below the projection floor')) {
+    lines.push('- TYPE SCALE: establish one dominant element at projection size and keep every other block at or above the 12px floor; fix the hierarchy, not just the number.');
+  }
+  if (text.includes('nothing drawn on the slide')) {
+    lines.push('- COMPOSITION: add the drawing the concept calls for (a shape, panel, rule, diagram, chart or image) so the slide is a visual rather than a page of prose. This is the one case where the fix is MORE visual content, not less.');
+  }
+  if (lines.length === 0) {
+    lines.push('- Fix each measured finding at its source: adjust the layout, the box or the copy the measurement names.');
+  }
+  lines.push(
+    "Preserve the deck's visual direction and THIS slide's composition. Repair the measured defect in place — do not discard the design wholesale, and do not answer with a generic title-plus-paragraph slide.",
+  );
+  return lines;
 }
 
 /** User prompt for a design-generation turn. */
@@ -497,11 +542,28 @@ export function buildDesignUserPrompt(args: {
   renderProblems?: string[];
   /** The user's requirements, verbatim — nothing here may be lost. */
   requirements?: string[];
+  /**
+   * The deck-level Creative Direction rendered as text (creative-direction.ts).
+   * It governs palette, type pairing, concept and motion — not the per-slide
+   * composition decision, which still follows from this slide's content.
+   */
+  direction?: string;
+  /**
+   * Composition ids already used by neighbouring slides, so this slide does not
+   * repeat the layout that sits either side of it in the deck.
+   */
+  neighbourCompositions?: string[];
   slideIndex?: number;
   totalSlides?: number;
 }): string {
   const parts: string[] = [];
   parts.push(`DESIGN REQUEST (authoritative — every requirement it states must survive):\n${packIntent(args.intent, 10000)}`);
+  if (args.direction) {
+    parts.push(`${args.direction}\n\nThis slide must obey the direction above while still choosing the composition its OWN content needs.`);
+  }
+  if (args.neighbourCompositions && args.neighbourCompositions.length > 0) {
+    parts.push(`NEIGHBOURING SLIDES already use these compositions: ${[...new Set(args.neighbourCompositions)].join(', ')}. Do NOT reuse the composition of the slide immediately before or after this one — the deck must not read as one repeated template.`);
+  }
   if (args.requirements && args.requirements.length > 0) {
     parts.push(`NON-NEGOTIABLE REQUIREMENTS (verbatim from the user — the design fails if any of these is missing):\n${renderRequirementList(args.requirements)}`);
   }
@@ -529,7 +591,7 @@ export function buildDesignUserPrompt(args: {
   }
   if (args.renderProblems && args.renderProblems.length > 0) {
     parts.push(
-      `The previous design was applied and is now the slide, but when it was RENDERED at 1280x720 these problems were measured on the actual pixels — not guessed at:\n${args.renderProblems.map((p) => `  - ${p}`).join('\n')}\nRedesign the slide so that measurement comes back clean. Keep what worked; fix what was measured.`,
+      `The previous design was applied and is now the slide, but when it was RENDERED at 1280x720 these problems were measured on the actual pixels — not guessed at:\n${args.renderProblems.map((p) => `  - ${p}`).join('\n')}\nRedesign the slide so that measurement comes back clean. Keep what worked; fix what was measured.\n${renderProblemGuidance(args.renderProblems).join('\n')}`,
     );
   }
   parts.push(`Write the design brief and the HTML/CSS now. Reply with the JSON object only.`);
@@ -577,6 +639,10 @@ export async function planDesign(
   slideIndex?: number,
   totalSlides?: number,
   requirements?: string[],
+  /** Deck-level creative direction, rendered as text (creative-direction.ts). */
+  direction?: string,
+  /** Compositions used by neighbouring slides, for variety. */
+  neighbourCompositions?: string[],
 ): Promise<DesignPlan> {
   const raw = await run({
     systemPrompt: `You are the planning stage of a presentation design agent. You produce a design brief only — no HTML, no CSS, no markup.
@@ -604,7 +670,7 @@ ${DIRECTION_MENU}
 Reply with ONLY this JSON object:
 ${PLAN_CONTRACT}`,
     userPrompt: `REQUEST (authoritative — carry every requirement it states):
-${packIntent(intent, 8000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}${requirements && requirements.length > 0 ? `\n\nNON-NEGOTIABLE REQUIREMENTS (verbatim — the brief must honour all of them):\n${renderRequirementList(requirements)}` : ''}
+${packIntent(intent, 8000)}${slideIndex ? `\nThis is slide ${slideIndex}${totalSlides ? ` of ${totalSlides}` : ''}.` : ''}${requirements && requirements.length > 0 ? `\n\nNON-NEGOTIABLE REQUIREMENTS (verbatim — the brief must honour all of them):\n${renderRequirementList(requirements)}` : ''}${direction ? `\n\n${direction}\n\nThe brief must obey this deck direction, while this slide's composition still follows from its own content.` : ''}${neighbourCompositions && neighbourCompositions.length > 0 ? `\n\nThe neighbouring slides already use: ${[...new Set(neighbourCompositions)].join(', ')}. Choose a different composition.` : ''}
 
 Decide the design brief now. The composition must follow from what the content is, not from habit.`,
   });

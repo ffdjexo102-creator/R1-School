@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPresentation, textFromString, type Presentation, type TextContent } from '../schema';
+import { createPresentation, createSlide, textFromString, type Presentation, type TextContent } from '../schema';
 import { runPipeline } from './pipeline';
 import type { AgentOp } from './ops-schema';
 import { analyzeVisualQuality } from './visual-quality';
@@ -148,8 +148,57 @@ describe('deterministic composition analysis', () => {
   });
 });
 
-describe('honesty about what was not measured', () => {
-  it('reports aesthetic, narrative, image and chart judgement as not assessable', () => {
+// ─── authored scenes are first-class ────────────────────────────────────────
+// Design-mode decks live in `slide.source`, not in `slide.elements`. Before this
+// module read the scene, every composition number was zero for those decks and
+// the gate was blind to them — the blind spot that let text-only and unstyled
+// scenes pass. These tests pin the signals.
+
+function sceneDoc(html: string, css: string): Presentation {
+  const doc = createPresentation('scene');
+  const slide = createSlide('Scene');
+  slide.source = { html, css, js: '', sourceVersion: 1 };
+  doc.slides = [slide];
+  return doc;
+}
+
+const BODY_PROSE = 'Water moves between the ocean, the atmosphere and the land in one continuous loop that has shaped this planet for billions of years, lifting vapour from warm surfaces and gathering it into cloud.';
+
+describe('authored scenes', () => {
+  it('flags a scene that is only prose, and measures it as a real slide', () => {
+    const html = `<section class="intro"><h1 class="title">The water cycle</h1><p class="lead">${BODY_PROSE}</p><p class="body">${BODY_PROSE}</p></section>`;
+    const report = analyzeVisualQuality(sceneDoc(html, '.title{font-size:56px}.lead{font-size:24px}.body{font-size:22px}'));
+    const slide = report.slides[0];
+    expect(slide.textBlocks).toBeGreaterThanOrEqual(3);
+    expect(slide.characters).toBeGreaterThan(300);
+    expect(slide.elementCount).toBeGreaterThan(0);
+    const finding = report.findings.find((f) => f.kind === 'text-only-slide');
+    expect(finding).toBeTruthy();
+    expect(finding!.level).toBe('attention');
+  });
+
+  it('does not flag a scene that draws something', () => {
+    const html = `<section class="cycle"><h1 class="title">The water cycle</h1><svg viewBox="0 0 400 200"><rect width="400" height="200"></rect><circle cx="100" cy="100" r="40"></circle></svg><p class="caption">${BODY_PROSE}</p></section>`;
+    const report = analyzeVisualQuality(sceneDoc(html, '.title{font-size:56px}.caption{font-size:20px}'));
+    expect(report.findings.some((f) => f.kind === 'text-only-slide')).toBe(false);
+  });
+
+  it('flags a scene that never declares a type scale', () => {
+    const html = '<div class="intro"><h1>Title</h1><p>Some words</p></div>';
+    const report = analyzeVisualQuality(sceneDoc(html, ''));
+    const finding = report.findings.find((f) => f.kind === 'unstyled-scene');
+    expect(finding).toBeTruthy();
+    expect(finding!.level).toBe('attention');
+  });
+
+  it('lets a deliberate oversized statement pass without a drawn device', () => {
+    const html = '<section class="manifesto"><blockquote class="statement">Nothing here is decoration.</blockquote></section>';
+    const report = analyzeVisualQuality(sceneDoc(html, '.statement{font-size:72px}'));
+    expect(report.findings.some((f) => f.kind === 'text-only-slide')).toBe(false);
+  });
+});
+
+describe('honesty about what was not measured', () => {  it('reports aesthetic, narrative, image and chart judgement as not assessable', () => {
     const report = analyzeVisualQuality(cleanDeck());
     const aspects = report.notAssessable.map((n) => n.aspect);
     expect(aspects).toEqual(expect.arrayContaining([

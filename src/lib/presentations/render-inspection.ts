@@ -55,7 +55,15 @@ export type RenderDefectKind =
   | 'content-outside-viewport'
   | 'clipped'
   | 'asset-missing'
-  | 'animation-incomplete';
+  | 'animation-incomplete'
+  /**
+   * The slide rendered cleanly but is visually empty: type with nothing drawn
+   * on the field (no shape, panel, rule, diagram, chart or image), or an
+   * authored scene with no type scale at all. Measured by the deterministic
+   * composition pass, not by a vision model, and attached to the rendered
+   * evidence so the slide is flagged rather than silently passed.
+   */
+  | 'visually-empty';
 
 export interface RenderDefect {
   kind: RenderDefectKind;

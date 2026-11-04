@@ -32,6 +32,8 @@ export type VisualFindingKind =
   | 'missing-asset'
   | 'asset-still-loading'
   | 'no-media-in-deck'
+  | 'text-only-slide'
+  | 'unstyled-scene'
   | 'empty-slide';
 
 export interface VisualFinding {
@@ -189,6 +191,154 @@ function hasSceneHeading(html: string): boolean {
   return /<h[1-3]\b/i.test(html);
 }
 
+// ─── authored-scene signals ─────────────────────────────────────────────────
+// Design-mode decks live in `slide.source`, not in `slide.elements`. Before
+// this, every composition number below was computed from an empty element list,
+// so the quality gate could not see a scene at all: occupancy, shapes, media and
+// data were all zero and the structural signature was `none`. That is exactly
+// the blind spot that let text-only, generic or repetitive scenes pass. These
+// signals make a scene measurable from the markup the author actually shipped.
+
+interface SceneSignals {
+  /** The slide carries an authored HTML scene. */
+  has: boolean;
+  /** Approximate count of visible scene nodes (never style/script). */
+  elementCount: number;
+  textBlocks: number;
+  /** `<p>` specifically — the document-likeness signal. */
+  paragraphs: number;
+  mediaBlocks: number;
+  dataBlocks: number;
+  shapeBlocks: number;
+  /** SVG primitives, images, canvas and explicitly-drawn shape classes. */
+  drawnBlocks: number;
+  maxFontPx: number | null;
+  minBodyPx: number | null;
+  colors: string[];
+  hasHeading: boolean;
+  /** A drawn/structural device, as opposed to prose with styling. */
+  hasStructuralDevice: boolean;
+  /** Number of `font-size` declarations (any unit), for the unstyled check. */
+  fontDeclarations: number;
+  /** Structural signature used for repetition detection. */
+  signature: string;
+}
+
+const SCENE_TAG_RE = /<(div|section|main|article|header|footer|nav|aside|figure|figcaption|h[1-6]|p|ul|ol|li|dl|dt|dd|blockquote|table|thead|tbody|tr|td|th|span|svg|g|path|rect|circle|line|polyline|polygon|text|img|picture|video|canvas|hr)\b/gi;
+
+function countMatches(value: string, re: RegExp): number {
+  return (value.match(re) ?? []).length;
+}
+
+function readScene(html: string, css: string): SceneSignals {
+  const rawHtml = String(html ?? '');
+  const rawCss = String(css ?? '');
+  const has = rawHtml.trim().length > 0;
+  if (!has) {
+    return {
+      has: false, elementCount: 0, textBlocks: 0, paragraphs: 0,
+      mediaBlocks: 0, dataBlocks: 0, shapeBlocks: 0, drawnBlocks: 0,
+      maxFontPx: null, minBodyPx: null, colors: [], hasHeading: false,
+      hasStructuralDevice: false, fontDeclarations: 0, signature: 'none',
+    };
+  }
+  // Never count `<style>`/`<script>` payloads as visible scene structure.
+  const structuralHtml = rawHtml
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ');
+  const fontSource = `${rawCss}\n${structuralHtml}`;
+  const sizes = [...fontSource.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi)]
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const fontDeclarations = countMatches(fontSource, /font-size\s*:/gi);
+
+  const mediaBlocks =
+    countMatches(structuralHtml, /<(img|svg|canvas|video|picture)\b/gi);
+  const dataBlocks = countMatches(structuralHtml, /<table\b/gi)
+    + countMatches(structuralHtml, /<svg\b[^>]*(?:chart|graph|plot|axis)/gi)
+    + countMatches(structuralHtml, /class\s*=\s*["'][^"']*\b(?:chart|graph|plot|data-?panel)\b/gi);
+  const textBlocks =
+    countMatches(structuralHtml, /<(h[1-6]|p|li|blockquote|figcaption|td|th|span|text)\b/gi);
+  const paragraphs = countMatches(structuralHtml, /<p\b/gi);
+
+  // A painted element is one whose class names say it draws something, or a
+  // CSS rule that paints (background/border/shadow/clip). Static approximation:
+  // the real geometry is measured in the rendered pass.
+  const shapeClasses = countMatches(structuralHtml, /class\s*=\s*["'][^"']*\b(?:shape|rule|line|frame|field|panel|card|tile|node|marker|axis|rail|bar|band|dot|circle|block|chip|badge|swatch)\b/gi);
+  const paintRules = countMatches(rawCss, /(?:^|[;{])\s*(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?|box-shadow|clip-path|outline)\s*:/gi);
+  const shapeBlocks = Math.max(shapeClasses, 0) + (paintRules > 0 ? 1 : 0);
+
+  // Drawn content is the thing that is not a sentence: vector primitives,
+  // raster media, canvas, an actual data table, or a class that names a shape.
+  // Paint rules alone do not count — a wall of prose with a coloured panel
+  // behind it is still a wall of prose.
+  const svgPrimitives = countMatches(
+    structuralHtml,
+    /<(?:rect|circle|ellipse|line|polyline|polygon|path|use|symbol)\b/gi,
+  );
+  const drawnBlocks = svgPrimitives
+    + countMatches(structuralHtml, /<(?:img|canvas|video|picture)\b/gi)
+    + countMatches(structuralHtml, /<table\b/gi)
+    + shapeClasses;
+
+  const colors = unique(
+    [...`${rawCss}\n${structuralHtml}`.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)]
+      .map((m) => hex(`#${m[1]}`))
+      .filter((c): c is string => c !== null),
+  );
+
+  const hasStructuralDevice =
+    mediaBlocks > 0
+    || dataBlocks > 0
+    || shapeBlocks > 0
+    || /<(ul|ol|dl|figure|table|blockquote)\b/i.test(structuralHtml);
+
+  return {
+    has,
+    elementCount: Math.min(400, countMatches(structuralHtml, SCENE_TAG_RE)),
+    textBlocks,
+    paragraphs,
+    mediaBlocks,
+    dataBlocks,
+    shapeBlocks,
+    drawnBlocks,
+    maxFontPx: sizes.length > 0 ? Math.max(...sizes) : null,
+    minBodyPx: sizes.length > 0 ? Math.min(...sizes) : null,
+    colors,
+    hasHeading: hasSceneHeading(structuralHtml),
+    hasStructuralDevice,
+    fontDeclarations,
+    signature: sceneSignature(structuralHtml, rawCss),
+  };
+}
+
+const SCENE_SIGNAL_PATTERNS: Array<[RegExp, string]> = [
+  [/\b(timeline|chronolog|axis|marker|era|roadmap)\b/i, 'timeline'],
+  [/\b(process|pipeline|connector|stage|workflow)\b/i, 'process'],
+  [/\b(comparison|lane|versus|before-after|matrix)\b/i, 'comparison'],
+  [/\b(diagram|node|hub|orbit|network|edge)\b/i, 'diagram'],
+  [/\b(chart|graph|plot|legend|dataset)\b/i, 'data'],
+  [/\b(quote|pull-?quote|blockquote|statement|manifesto)\b/i, 'quote'],
+  [/\b(metric|stat|kpi|big-?number|figure)\b/i, 'metric'],
+  [/\b(hero|asymmetric|split|full-?bleed|cover)\b/i, 'hero'],
+  [/\b(cards?|tiles?|grid|grouped)\b/i, 'grid'],
+  [/\b(sequence|numbered|ordered)\b/i, 'sequence'],
+  [/\b(section|divider|chapter)\b/i, 'section'],
+];
+
+/**
+ * Structural signature for a scene. Two slides with genuinely different
+ * compositions must not share it, or repetition detection would be blind to
+ * authored decks the way it used to be.
+ */
+function sceneSignature(html: string, css: string): string {
+  const hay = `${html} ${css}`;
+  const families: string[] = [];
+  for (const [re, id] of SCENE_SIGNAL_PATTERNS) if (re.test(hay)) families.push(id);
+  const size = html.length > 4000 ? 'big' : html.length > 1200 ? 'mid' : 'small';
+  return `scene|${families.slice(0, 3).join('+') || 'plain'}|${size}`;
+}
+
 function gridSnapped(value: number): boolean {
   return Math.abs(value - Math.round(value / 8) * 8) <= 1;
 }
@@ -251,24 +401,33 @@ export function analyzeVisualQuality(
 
   deck.slides.forEach((slide, index) => {
     const visible = slide.elements.filter(isVisible);
+    // Authored scenes are first-class: a design-mode slide lives in
+    // `slide.source`, so measuring only `slide.elements` made every composition
+    // number zero and hid the very slides the gate exists to judge.
+    const scene = readScene(slide.source?.html ?? '', slide.source?.css ?? '');
     const sourceText = sceneText(slide.source?.html ?? '');
     const nativeText = visible.map((el) => plain(el.text)).join(' ');
     const characters = (nativeText + ' ' + sourceText).replace(/\s+/g, ' ').trim().length;
 
-    const textBlocks = visible.filter((el) => el.text && plain(el.text).length > 0).length;
-    const mediaBlocks = visible.filter((el) => ['image', 'image-slot', 'media-frame'].includes(el.kind)).length;
-    const dataBlocks = visible.filter((el) => DATA_KINDS.has(el.kind)).length;
-    const shapeBlocks = visible.filter((el) => SHAPE_KINDS.has(el.kind)).length;
+    const nativeTextBlocks = visible.filter((el) => el.text && plain(el.text).length > 0).length;
+    const textBlocks = nativeTextBlocks + scene.textBlocks;
+    const mediaBlocks = visible.filter((el) => ['image', 'image-slot', 'media-frame'].includes(el.kind)).length + scene.mediaBlocks;
+    const dataBlocks = visible.filter((el) => DATA_KINDS.has(el.kind)).length + scene.dataBlocks;
+    const shapeBlocks = visible.filter((el) => SHAPE_KINDS.has(el.kind)).length + scene.shapeBlocks;
+    const elementCount = visible.length + scene.elementCount;
 
     const sizes = visible
       .flatMap((el) => el.text?.paragraphs.flatMap((p) => p.runs.map((r) => r.fontSize ?? 0)) ?? [])
       .filter((s) => s > 0);
-    const maxFontPx = sizes.length > 0 ? Math.max(...sizes) : null;
+    const nativeMax = sizes.length > 0 ? Math.max(...sizes) : null;
+    const maxFontPx = nativeMax !== null && scene.maxFontPx !== null
+      ? Math.max(nativeMax, scene.maxFontPx)
+      : nativeMax ?? scene.maxFontPx;
     const bodySizes = visible
       .filter((el) => !SMALL_TEXT_EXEMPT.has(el.kind))
       .flatMap((el) => el.text?.paragraphs.flatMap((p) => p.runs.map((r) => r.fontSize ?? 0)) ?? [])
       .filter((s) => s > 0);
-    const minBodyPx = bodySizes.length > 0 ? Math.min(...bodySizes) : null;
+    const minBodyPx = bodySizes.length > 0 ? Math.min(...bodySizes) : scene.minBodyPx;
     const titleBodyRatio = maxFontPx !== null && minBodyPx !== null && minBodyPx > 0
       ? maxFontPx / minBodyPx
       : null;
@@ -294,22 +453,26 @@ export function analyzeVisualQuality(
       ...visible.map((el) => el.appearance?.fill),
       ...visible.map((el) => el.appearance?.stroke),
       ...textColors,
+      ...scene.colors,
     ].filter((c): c is string => typeof c === 'string')
       .map(hex)
       .filter((c): c is string => c !== null));
     colors.forEach((c) => deckColors.add(c));
 
     const hasHeading = visible.some((el) => (HEADING_KINDS.has(el.kind) && plain(el.text).length > 0))
+      || scene.hasHeading
       || hasSceneHeading(slide.source?.html ?? '');
     const lead = visible.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
-    const signature = slideSignature({
-      kinds: unique(visible.map((el) => el.kind)),
-      left: lead?.x ?? 0,
-      top: lead?.y ?? 0,
-      hasHeading,
-      media: mediaBlocks,
-      data: dataBlocks,
-    });
+    const signature = visible.length === 0 && scene.has
+      ? scene.signature
+      : slideSignature({
+        kinds: unique(visible.map((el) => el.kind)),
+        left: lead?.x ?? 0,
+        top: lead?.y ?? 0,
+        hasHeading,
+        media: mediaBlocks,
+        data: dataBlocks,
+      });
     signatures.push(signature);
 
     const occ = occupancy(visible);
@@ -319,7 +482,7 @@ export function analyzeVisualQuality(
       slideId: slide.id,
       index,
       name: slide.name,
-      elementCount: visible.length,
+      elementCount,
       textBlocks,
       mediaBlocks,
       dataBlocks,
@@ -437,6 +600,45 @@ export function analyzeVisualQuality(
         level: 'attention',
         detail: `slide ${index + 1} has ${Math.round(gridAlignment * 100)}% of its edges on the 8px grid`,
         measured: { gridAlignment: round(gridAlignment), floor: 0.7 },
+      });
+    }
+
+    // ── authored-scene composition ──────────────────────────────────────
+    // A design-mode scene is a real slide and is judged like one. What "a
+    // technically valid but visually empty slide" means is the same in both
+    // authoring modes: type with nothing drawn on the field.
+    const nativeDrawn = visible.filter((el) =>
+      SHAPE_KINDS.has(el.kind)
+      || DATA_KINDS.has(el.kind)
+      || ['image', 'image-slot', 'media-frame'].includes(el.kind)).length;
+    const drawnBlocks = nativeDrawn + scene.drawnBlocks;
+
+    // A deliberate typographic statement: few blocks, oversized type, and a
+    // section/quote/statement register. That is an intentional exception, not a
+    // failure, so it is never flagged.
+    const sceneSource = `${slide.source?.html ?? ''}`;
+    const deliberateStatement = textBlocks <= 4
+      && (maxFontPx ?? 0) >= 56
+      && characters <= 320
+      && /\b(quote|blockquote|statement|manifesto|section|divider|chapter|thesis|mission)\b/i.test(sceneSource);
+
+    if (drawnBlocks === 0 && characters >= 300 && textBlocks >= 3 && !deliberateStatement) {
+      findings.push({
+        scope: slide.id,
+        kind: 'text-only-slide',
+        level: 'attention',
+        detail: `slide ${index + 1} is ${characters} characters of type across ${textBlocks} blocks with nothing drawn on it (no diagram, chart, shape, panel, rule, media or structural device) — it reads as a document page, not a slide`,
+        measured: { characters, textBlocks, drawnBlocks: 0 },
+      });
+    }
+
+    if (scene.has && scene.fontDeclarations === 0) {
+      findings.push({
+        scope: slide.id,
+        kind: 'unstyled-scene',
+        level: 'attention',
+        detail: `slide ${index + 1} is an authored scene that never declares a type scale, so it renders at inherited defaults with no hierarchy`,
+        measured: { fontDeclarations: 0 },
       });
     }
 

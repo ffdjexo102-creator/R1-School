@@ -225,6 +225,38 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
       findings.push(`${chars} characters of text on one slide — cut to a headline plus fragments, or split the content across slides`);
     }
 
+    // 8. Composition — is there anything on this slide that is not a sentence?
+    // This is the gate that catches a slide which is technically valid (fits,
+    // no overflow, readable) but visually empty: a wall of type on a plain
+    // field with nothing drawn. Counts are taken from the rendered DOM, so a
+    // background-image, an SVG, a chart or a painted panel all count as a
+    // visual device. The slide's own field is the canvas, not a drawn element,
+    // so it is excluded; only drawing ON the field counts.
+    if (chars >= 320 && texts.length >= 3) {
+      let media = 0;
+      let painted = 0;
+      for (const el of rendered) {
+        const cs = getComputedStyle(el);
+        const tag = el.tagName.toLowerCase();
+        const isStage = el === stage;
+        const bgImage = cs.backgroundImage ?? 'none';
+        const drawsImage = bgImage !== 'none' && bgImage.trim().length > 0;
+        if (['svg', 'img', 'canvas', 'video', 'picture'].includes(tag) || drawsImage) media += 1;
+
+        if (isStage) continue;
+        const bg = parseCssColor(cs.backgroundColor);
+        const hasField = bg !== null && bg[3] > 0.05;
+        const hasBorder = ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth']
+          .some((k) => parseFloat(cs.getPropertyValue(k) || '0') > 0);
+        const hasShadow = (cs.boxShadow ?? 'none') !== 'none';
+        const hasClip = (cs.getPropertyValue('clip-path') ?? 'none') !== 'none';
+        if (hasField || hasBorder || hasShadow || hasClip) painted += 1;
+      }
+      if (media === 0 && painted === 0) {
+        findings.push(`${chars} characters of type across ${texts.length} blocks with nothing drawn on the slide (no shape, panel, rule, diagram, chart or image) — compose the content as a visual, not a page of prose`);
+      }
+    }
+
     return findings.slice(0, MAX_FINDINGS);
   } catch {
     return [];

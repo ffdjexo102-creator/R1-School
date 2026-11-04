@@ -8,6 +8,7 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH } from './schema';
 import { escapeHtml, renderSlidesHtml } from './html-mapping';
 import { customCodeScope, slideSourceScope } from './custom-code';
 import { MOTION_KEYFRAMES_CSS } from './motion';
+import { STAGE_BASELINE_CSS } from './stage-baseline';
 
 export interface ExportOptions {
   title?: string;
@@ -104,9 +105,13 @@ ${js}
 ${cssVars}
   --r1-font-body: ${escapeHtml(fontBody)};
   --r1-font-display: ${escapeHtml(fontDisplay)};
+  --r1-stage-ink: ${escapeHtml(String(tokens.text ?? '#111'))};
 }
-* { box-sizing: border-box; }
 body { margin: 0; font-family: var(--r1-font-body); background: #0a0a0a; color: #111; }
+/* The canonical slide baseline — the SAME string the editor canvas, the
+   filmstrip and the Present stage apply, so an authored scene inherits the
+   same ink and fonts everywhere instead of only in the export. */
+${STAGE_BASELINE_CSS}
 .r1-deck { max-width: ${SLIDE_WIDTH}px; margin: 0 auto; padding: 24px; }
 .r1-print-hint { color: #94a3b8; font-size: 12px; text-align: center; }
 section[data-slide-id] {
@@ -135,9 +140,7 @@ section[data-slide-id] [data-r1cc] { width: 100%; height: 100%; }
 .r1-nav { position: sticky; bottom: 12px; display: flex; gap: 8px; justify-content: center; padding: 8px; }
 .r1-nav a { color: #fff; text-decoration: none; background: #1d4ed8; padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 h1, h2, h3 { font-family: var(--r1-font-display); margin: 0 0 .4em; }
-p, ul, ol, blockquote { margin: 0 0 .5em; }
-figure { margin: 0; } img { max-width: 100%; height: auto; display: block; }
-table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
+th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }
 /* M9 production print pass: one slide per page at the exact slide size, no
    chrome, every build step in its final visual state, and themes/backgrounds/
    charts printed as authored. The browser's own print engine produces the PDF. */

@@ -22,6 +22,7 @@
 
 import React from 'react';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '@/lib/presentations/schema';
+import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
 import { cn } from '@/lib/utils';
 
 /** Scale a 1280px-wide stage to the width of its container. */
@@ -52,6 +53,7 @@ export function ScaledSlide({ background, cssVars, className, style, children, .
       className={cn('relative aspect-video w-full overflow-hidden', className)}
       style={{ background: background ?? '#fff', ...style }}
     >
+      <style>{STAGE_BASELINE_CSS}</style>
       <div
         style={{
           position: 'absolute',
@@ -62,6 +64,7 @@ export function ScaledSlide({ background, cssVars, className, style, children, .
       >
         <div
           data-slide-stage
+          className={STAGE_BASELINE_CLASS}
           style={{
             ...(cssVars as React.CSSProperties | undefined),
             position: 'relative',

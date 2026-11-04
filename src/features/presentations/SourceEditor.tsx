@@ -13,7 +13,7 @@ import { usePresentationStore } from './store';
 import { ToolButton } from './editor-ui';
 import { ElementView, SlideSourceView } from './ElementView';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '@/lib/presentations/schema';
-import { themeCssVars } from '@/lib/presentations/themes';
+import { stageCssVars, STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
 import {
   ERASED_SCENE_ERROR,
   buildCustomCodeSandbox,
@@ -484,6 +484,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
             {/* The slide box at 1280×720, reduced — the same layering the canvas
                 draws: background → source scene → native elements. */}
             <div
+              className={STAGE_BASELINE_CLASS}
               style={{
                 position: 'absolute',
                 top: 0,
@@ -493,9 +494,10 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
                 transform: `scale(${previewScale})`,
                 transformOrigin: 'top left',
                 overflow: 'hidden',
-                ...themeCssVars(doc.theme?.tokens),
+                ...stageCssVars(doc.theme),
               }}
             >
+              <style>{STAGE_BASELINE_CSS}</style>
               <SlideSourceView slide={{ ...slide, source: { ...draftPreview, sourceVersion: stored?.sourceVersion ?? 1 } }} />
               {slide.elements
                 .filter((el) => !el.hidden)

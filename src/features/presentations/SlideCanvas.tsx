@@ -13,7 +13,7 @@ import { useStudio } from './Studio';
 import { ElementView, SlideSourceView } from './ElementView';
 import { ToolButton } from './editor-ui';
 import { DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
-import { themeCssVars } from '@/lib/presentations/themes';
+import { stageCssVars, STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
 import { cn } from '@/lib/utils';
 
 interface LiveBounds { x: number; y: number; w: number; h: number; rotation: number }
@@ -660,8 +660,10 @@ export function SlideCanvas() {
       >
         <div
           data-slide-stage
-          style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff', ...themeCssVars(doc.theme?.tokens) }}
+          className={STAGE_BASELINE_CLASS}
+          style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'relative', background: slide.background?.fill ?? '#ffffff', ...stageCssVars(doc.theme) }}
         >
+          <style>{STAGE_BASELINE_CSS}</style>
           <SlideSourceView slide={slide} />
           {sorted.map((el) => {
             if (el.hidden) return null;

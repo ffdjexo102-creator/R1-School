@@ -32,6 +32,14 @@ import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
+import {
+  checkDeckVariety,
+  compositionForLayout,
+  renderCreativeDirection,
+  resolveCreativeDirection,
+  sceneLayoutSignature,
+} from '@/lib/presentations/agent/creative-direction';
+import type { CreativeDirectionResult } from '@/lib/presentations/agent/creative-direction';
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 import { INTENT_MAX, extractRequirements, parseSlideCount } from '@/lib/presentations/agent/intent-spec';
 import { inspectRequirements } from '@/lib/presentations/agent/requirements';
@@ -142,7 +150,51 @@ function collectSceneFindings(
       else out.advisory.push(line);
     }
   });
+
+  // Deck-level variety: scenes are authored freely, so their layout family is
+  // read from the markup. A run of identical neighbours is a defect on the
+  // slides THIS request authored and advisory context everywhere else — the
+  // same ownership rule as per-slide composition findings.
+  const layouts = doc.slides.map((s) => (s.source ? sceneLayoutSignature(s.source.html, s.source.css) : ''));
+  for (const finding of checkDeckVariety(layouts)) {
+    const slide = doc.slides[finding.slideIndex];
+    const line = `slide ${finding.slideIndex + 1}${slide?.name ? ` “${slide.name}”` : ''}: ${finding.message}`;
+    if (slide && authored.has(slide.id)) out.authored.push(line);
+    else out.advisory.push(line);
+  }
   return out;
+}
+
+/**
+ * The Creative Director stage, resolved once per request. One model leg when
+ * the budget allows; the deterministic fallback otherwise. It never throws and
+ * never blocks the request — a deck without a direction is built from the
+ * request itself, exactly as before this stage existed.
+ */
+async function resolveDeckDirection(args: {
+  intent: string;
+  doc: Presentation;
+  model?: string;
+  budget: AgentBudget;
+  requirements?: string[];
+  slidePlan?: string[];
+}): Promise<CreativeDirectionResult> {
+  return resolveCreativeDirection({
+    intent: args.intent,
+    doc: args.doc,
+    requirements: args.requirements,
+    slidePlan: args.slidePlan,
+    run: async ({ systemPrompt, userPrompt }) => {
+      const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 2400, {
+        parse: (raw) => (raw as { direction?: unknown })?.direction ?? raw,
+        ...(args.model ? { model: args.model } : {}),
+        timeoutMs: args.budget.timeoutMsFor(60000),
+        signal: args.budget.signal,
+      });
+      return response;
+    },
+    canStartLeg: () => args.budget.canStartLeg(),
+  });
 }
 
 async function loadOwned(supabase: ReturnType<typeof createServerSupabaseClient>, id: string, userId: string) {
@@ -254,7 +306,7 @@ export async function POST(req: NextRequest) {
       }
       const ctx = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
       try {
-        if (!budget.canStartLeg()) return timeoutResponse();
+        if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
         const { response } = await runAgentTurn(
           buildDiscussionSystemPrompt(buildAgentSystemPrompt()),
           buildDiscussionUserPrompt(intent, ctx, history ?? []),
@@ -320,6 +372,21 @@ export async function POST(req: NextRequest) {
       // model, so requirements exist even when enhancement is unavailable.
       const requirements = extractRequirements(intent);
 
+      // ── creative direction (deck level) ────────────────────────────────
+      // The Creative Director decides the narrative, the visual system and the
+      // per-slide layout variety BEFORE any operation is generated. It reads
+      // the execution spec's slide plan so its per-slide plan matches the deck
+      // that is about to be built. One model leg, deterministic fallback.
+      const directionResult = await resolveDeckDirection({
+        intent,
+        doc,
+        model,
+        budget,
+        requirements,
+        slidePlan: enhanced.spec.slidePlan,
+      });
+      const creativeDirection = renderCreativeDirection(directionResult.direction);
+
       // Token budget scales with requested slide count (generation needs room
       // for complete JSON; truncation otherwise fails extraction). The shared
       // parser reads the count whether it was written as digits ("4 slides")
@@ -331,10 +398,10 @@ export async function POST(req: NextRequest) {
       let modelOps;
       let modelDestructive = false;
       try {
-        if (!budget.canStartLeg()) return timeoutResponse();
+        if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
         const { response } = await runAgentTurn(
           buildAgentSystemPrompt(),
-          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec)),
+          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec, creativeDirection)),
           undefined,
           AGENT_FIELD_GUIDE,
           tokenBudget,
@@ -584,6 +651,25 @@ async function generateDesign(args: {
   // a human edits in Coding Mode instead of rebuilding an unrelated slide.
   const previous = doc.slides.find((s) => s.id === slideId)?.source ?? null;
 
+  // ── creative direction (deck level) ────────────────────────────────────
+  // Even a single-slide design belongs to a deck: the direction fixes the
+  // palette, type pairing, concept and motion, and the neighbouring slides tell
+  // this one which composition NOT to reuse. Resolved once, before planning, so
+  // every attempt designs to the same direction.
+  const directionResult = await resolveDeckDirection({
+    intent,
+    doc,
+    model,
+    budget,
+    requirements,
+  });
+  const directionText = renderCreativeDirection(directionResult.direction);
+  const slideIndexInDeck = doc.slides.findIndex((s) => s.id === slideId);
+  const neighbourCompositions = [doc.slides[slideIndexInDeck - 1], doc.slides[slideIndexInDeck + 1]]
+    .filter((s): s is NonNullable<typeof s> => Boolean(s?.source))
+    .map((s) => compositionForLayout(sceneLayoutSignature(s.source!.html, s.source!.css)))
+    .filter((c) => c.length > 0);
+
   let brief = '';
   let planned: DesignPlan | null = null;
   try {
@@ -604,6 +690,8 @@ async function generateDesign(args: {
       slideIndex,
       doc.slides.length,
       requirements,
+      directionText,
+      neighbourCompositions,
     );
     brief = renderDesignBrief(planned);
   } catch {
@@ -652,6 +740,8 @@ async function generateDesign(args: {
           problems,
           renderProblems,
           requirements,
+          direction: directionText,
+          neighbourCompositions,
           slideIndex: slideIndex || undefined,
           totalSlides: doc.slides.length,
         }),

@@ -33,7 +33,14 @@ import {
 import type { QualityReport } from '@/lib/presentations/quality-contract';
 import { runRenderedDeckPass, nextPaint } from './rendered-verification';
 import { captureSlideStage } from './slide-capture';
-import { attachVersionQuality } from '@/lib/presentations/client';
+import { attachVersionQuality, loadPresentationRemote } from '@/lib/presentations/client';
+import { fingerprint } from '@/lib/presentations/fingerprint';
+import {
+  recoverVisionRepair,
+  snapshotPresentation,
+  type RepairAttemptResponse,
+  type RepairDefect,
+} from './vision-repair-recovery';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
@@ -144,6 +151,46 @@ function errorList(data: unknown, status: number, fallback: string): string[] {
   return [`${fallback} (${status}).`];
 }
 
+/**
+ * A stable identity for a measured finding, so two measurements of the same
+ * problem compare equal and the recovery loop can tell whether a repair fixed
+ * it. The wording of the finding is human-facing and may change; the id is not.
+ */
+function classifyProblem(text: string): string {
+  const t = text.toLowerCase();
+  if (t.includes('past the slide edge') || t.includes('boundary clips')) return 'content-outside-viewport';
+  if (t.includes('cut off inside its own box')) return 'clipped';
+  if (t.includes('overlaps other content')) return 'overlap';
+  if (t.includes('no dominant element')) return 'flat-type';
+  if (t.includes('below the projection floor')) return 'tiny-type';
+  if (t.includes('low contrast')) return 'contrast';
+  if (t.includes('characters of text on one slide')) return 'too-dense';
+  if (t.includes('nothing drawn on the slide')) return 'no-visual';
+  if (t.includes('aspect ratio') || t.includes('not the 16:9')) return 'aspect-ratio';
+  if (t.includes('nothing visible was painted')) return 'blank';
+  if (t.includes('assets did not load')) return 'asset-missing';
+  if (t.includes('reveal') || t.includes('animation')) return 'animation-incomplete';
+  return 'measured';
+}
+
+/** Merge the DOM-evidence defects and the measured findings into stable ids. */
+function collectRenderedDefects(
+  evidence: { defects: { kind: string; detail: string }[] },
+  measured: string[],
+): RepairDefect[] {
+  const out: RepairDefect[] = [];
+  const seen = new Set<string>();
+  const add = (id: string, detail: string) => {
+    const key = id || 'measured';
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ id: key, detail });
+  };
+  for (const defect of evidence.defects) add(defect.kind, defect.detail);
+  for (const finding of measured) add(classifyProblem(finding), finding);
+  return out;
+}
+
 type Summary = Record<string, unknown>;
 
 /** What this browser measured for the last AI commit, and whether it was saved. */
@@ -171,6 +218,12 @@ export function AgentPanel() {
   const [verification, setVerification] = useState<DeckVerificationState | null>(null);
   const [verifying, setVerifying] = useState(false);
   const verifyingRef = useRef(false);
+  /** The document as of the last render, and after any manual remount. Lets a
+   *  long-running recovery read "the document in the editor right now". */
+  const docRef = useRef(doc);
+  useEffect(() => {
+    docRef.current = doc;
+  }, [doc]);
 
   const slide = useMemo(
     () => doc.slides.find((s) => s.id === selection.slideId) ?? doc.slides[0] ?? null,
@@ -411,13 +464,16 @@ export function AgentPanel() {
   // review that fed itself would never stop.
   const reviewRendered = useCallback(
     async (intent: string, label: string): Promise<{ doc: Presentation; version: number | null } | null> => {
-      await new Promise<void>((resolve) => {
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120)));
-        } else {
-          setTimeout(resolve, 120);
-        }
-      });
+      const settle = async () => {
+        await new Promise<void>((resolve) => {
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120)));
+          } else {
+            setTimeout(resolve, 120);
+          }
+        });
+      };
+      await settle();
       const root = findRenderedSlide();
       // Judge the SETTLED slide: a reveal that starts hidden and finishes
       // visible must be measured after it finishes, not on an arbitrary frame.
@@ -431,7 +487,8 @@ export function AgentPanel() {
         return null;
       }
       const measured = measureRenderedSlide(root);
-      const problems = Array.from(new Set([...evidence.defects.map((d) => d.detail), ...measured])).slice(0, 10);
+      const initialDefects = collectRenderedDefects(evidence, measured);
+      const problems = initialDefects.map((d) => d.detail);
       if (problems.length === 0) {
         push({
           kind: 'agent',
@@ -444,31 +501,90 @@ export function AgentPanel() {
         text: `Measured on the settled rendered slide:\n${problems.map((p) => `• ${p}`).join('\n')}\nRedrawing against those measurements…`,
       });
       const runId = push({ kind: 'run', phase: 'thinking', detail: 'Redrawing from the rendered review' });
-      try {
-        const res = await fetch('/api/presentations/agent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            presentationId, action: 'design', intent, slideId: scope.slideId,
-            renderProblems: problems, label, model,
-          }),
-        });
-        const data = await res.json().catch(() => null);
-        if (!(await land(runId, data ?? {}, label))) {
-          failWith(runId, errorList(data, res.status, 'The slide could not be redrawn from the review'), intent, 'execute');
-          return null;
-        }
-        const nextDoc = (data as { document?: Presentation } | null)?.document;
-        const nextVersion = Number((data as { version?: unknown } | null)?.version);
-        return nextDoc
-          ? { doc: nextDoc, version: Number.isInteger(nextVersion) ? nextVersion : null }
-          : null;
-      } catch (e) {
-        failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
+      const slideId = scope.slideId;
+      if (!slideId) {
+        failWith(runId, ['The slide to redraw could not be identified.'], intent, 'execute');
         return null;
       }
+      /** The defects as understood right now, used when a remeasure can't run. */
+      let defectsNow = initialDefects;
+
+      /** Mount a candidate document in the editor stage so it can be measured. */
+      const mountForMeasurement = async (next: Presentation, target: string) => {
+        if (fingerprint(docRef.current) !== fingerprint(next)) {
+          commitExternal(next, 'AI: re-read latest before repair');
+          docRef.current = next;
+        }
+        if (selection.slideId !== target) select({ slideId: target, elementIds: [] });
+        await nextPaint();
+        await settle();
+      };
+
+      const result = await recoverVisionRepair(
+        {
+          snapshotOf: snapshotPresentation,
+          currentDocument: () => docRef.current,
+          readLatest: async () => {
+            const latest = await loadPresentationRemote(presentationId);
+            return { document: latest.document, version: latest.version };
+          },
+          requestRepair: async (attempt): Promise<RepairAttemptResponse> => {
+            try {
+              const res = await fetch('/api/presentations/agent', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  presentationId, action: 'design', intent, slideId: attempt.slideId,
+                  renderProblems: attempt.defects.map((d) => d.detail), label, model,
+                }),
+              });
+              const data = (await res.json().catch(() => null)) as
+                | { status?: string; document?: Presentation; version?: unknown; errors?: { message?: string }[] }
+                | null;
+              if (res.status === 409 || data?.status === 'stale') {
+                return { status: 'stale', ...(data?.errors?.[0]?.message ? { message: data.errors[0].message } : {}) };
+              }
+              if (res.ok && data?.status === 'applied' && data.document) {
+                return { status: 'applied', document: data.document, version: asVersion(data.version) };
+              }
+              return { status: 'failed', message: errorList(data, res.status, 'The slide could not be redrawn from the review')[0] };
+            } catch (e) {
+              return { status: 'failed', message: e instanceof Error ? e.message : 'Network error.' };
+            }
+          },
+          measure: async (candidate: Presentation, target: string): Promise<RepairDefect[]> => {
+            await mountForMeasurement(candidate, target);
+            const liveRoot = findRenderedSlide();
+            const liveEvidence = await inspectRenderedSlideSettled(liveRoot);
+            if (!liveRoot || !liveEvidence.available) {
+              // Not measurable: report the defect as still present rather than
+              // claiming a false pass.
+              return defectsNow;
+            }
+            const defects = collectRenderedDefects(liveEvidence, measureRenderedSlide(liveRoot));
+            defectsNow = defects;
+            return defects;
+          },
+          maxAttempts: 2,
+        },
+        { slideId, defects: initialDefects },
+      );
+
+      if (result.ok && result.applied) {
+        drop(runId);
+        push({ kind: 'done', lines: ['Redraw applied'], counts: { created: 0, modified: 1, deleted: 0 } });
+        push({ kind: 'agent', text: result.message });
+        return { doc: result.applied.document, version: result.applied.version };
+      }
+      if (result.reason === 'resolved-elsewhere') {
+        drop(runId);
+        push({ kind: 'agent', text: result.message });
+        return null;
+      }
+      failWith(runId, [result.message], intent, 'execute');
+      return null;
     },
-    [push, land, failWith, presentationId, scope.slideId, model],
+    [push, drop, failWith, commitExternal, select, selection.slideId, presentationId, scope.slideId, model],
   );
 
   /** Execute: plan → validate → one undo step. */

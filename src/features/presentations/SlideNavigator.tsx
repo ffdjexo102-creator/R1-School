@@ -6,10 +6,11 @@
 
 'use client';
 
-import React, { memo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { usePresentationStore } from './store';
-import type { PresentationElement, Slide } from '@/lib/presentations/schema';
-import { slideSourceScope } from '@/lib/presentations/custom-code';
+import type { Slide } from '@/lib/presentations/schema';
+import { ElementView, SlideSourceView } from './ElementView';
+import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS, stageCssVars } from '@/lib/presentations/stage-baseline';
 import { ToolButton } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
@@ -18,65 +19,53 @@ import { cn } from '@/lib/utils';
 const SLIDE_W = 1280;
 const SLIDE_H = 720;
 
-/** Cheap, deterministic per-kind tone so a thumbnail reads like its slide. */
-function tone(el: PresentationElement): string {
-  if (el.kind === 'image' || el.kind === 'image-slot' || el.kind === 'media-frame') return '#c7d2fe';
-  if (el.kind.endsWith('-chart')) return '#bfdbfe';
-  if (el.kind === 'table') return '#cffafe';
-  if (el.kind === 'timeline') return '#bbf7d0';
-  if (el.kind === 'flowchart' || el.kind === 'diagram-node' || el.kind === 'diagram-connector') return '#e9d5ff';
-  if (el.kind === 'line' || el.kind === 'arrow' || el.kind === 'divider') return '#94a3b8';
-  if (el.kind === 'rect' || el.kind === 'rounded-rect' || el.kind === 'circle' || el.kind === 'ellipse' || el.kind === 'polygon') {
-    return el.appearance?.fill ?? '#e5e7eb';
-  }
-  return '#e2e8f0';
-}
-
-const SlideThumb = memo(function SlideThumb({ slide }: { slide: Slide }) {
+const SlideThumb = memo(function SlideThumb({ slide, cssVars }: { slide: Slide; cssVars: Record<string, string> }) {
   return (
     <span
       className="relative block w-full overflow-hidden rounded-[3px] bg-white"
       style={{ aspectRatio: `${SLIDE_W} / ${SLIDE_H}`, background: slide.background?.fill ?? '#fff' }}
     >
-      {slide.source && (
+      {/* Exactly the canvas layering at thumbnail scale: the shared stage
+          baseline (colour + fonts), the authored scene, then the native
+          elements via the SAME `ElementView` the editor and Present use.
+          Thumbnails used to paint native elements as flat per-kind blocks,
+          so the filmstrip disagreed with the slide it represented. */}
+      <span
+        style={{
+          position: 'absolute', inset: 0, overflow: 'hidden',
+          pointerEvents: 'none', containerType: 'inline-size',
+          ...cssVars,
+        }}
+      >
+        <style>{STAGE_BASELINE_CSS}</style>
         <span
+          className={STAGE_BASELINE_CLASS}
           style={{
-            position: 'absolute', inset: 0, overflow: 'hidden',
-            pointerEvents: 'none', containerType: 'inline-size',
+            display: 'block', position: 'relative', width: SLIDE_W, height: SLIDE_H,
+            transformOrigin: 'top left', transform: 'scale(calc(100cqw / 1280px))',
           }}
         >
-          <style>{slide.source.css}</style>
-          {/* Real scene pixels, scaled to the thumb: a 1280×720 stage shrunk
-              by container width. Falls back to a cropped view where container
-              queries are unsupported. */}
-          <span
-            className={slideSourceScope(slide.id)}
-            style={{
-              display: 'block', width: SLIDE_W, height: SLIDE_H,
-              transformOrigin: 'top left', transform: 'scale(calc(100cqw / 1280px))',
-            }}
-            dangerouslySetInnerHTML={{ __html: slide.source.html }}
-          />
+          <SlideSourceView slide={slide} />
+          {[...slide.elements]
+            .sort((a, b) => a.layerIndex - b.layerIndex)
+            .filter((e) => !e.hidden)
+            .map((e) => (
+              <span
+                key={e.id}
+                style={{
+                  position: 'absolute',
+                  left: e.x,
+                  top: e.y,
+                  width: e.w,
+                  height: e.h,
+                  transform: e.rotation ? `rotate(${e.rotation}deg)` : undefined,
+                }}
+              >
+                <ElementView el={e} />
+              </span>
+            ))}
         </span>
-      )}
-      {[...slide.elements]
-        .sort((a, b) => a.layerIndex - b.layerIndex)
-        .filter((e) => !e.hidden)
-        .map((e) => (
-          <span
-            key={e.id}
-            style={{
-              position: 'absolute',
-              left: `${(e.x / SLIDE_W) * 100}%`,
-              top: `${(e.y / SLIDE_H) * 100}%`,
-              width: `${(e.w / SLIDE_W) * 100}%`,
-              height: `${(e.h / SLIDE_H) * 100}%`,
-              background: tone(e),
-              borderRadius: 2,
-              transform: e.rotation ? `rotate(${e.rotation}deg)` : undefined,
-            }}
-          />
-        ))}
+      </span>
     </span>
   );
 });
@@ -87,6 +76,7 @@ interface SlideRowProps {
   total: number;
   active: boolean;
   flashing: boolean;
+  cssVars: Record<string, string>;
   onSelect: () => void;
   onReorder: (toIndex: number) => void;
   onDuplicate: () => void;
@@ -95,7 +85,7 @@ interface SlideRowProps {
 }
 
 const SlideRow = memo(function SlideRow({
-  slide, index, total, active, flashing, onSelect, onReorder, onDuplicate, onToggleHidden, onDelete,
+  slide, index, total, active, flashing, cssVars, onSelect, onReorder, onDuplicate, onToggleHidden, onDelete,
 }: SlideRowProps) {
   const { t } = useI18n();
   return (
@@ -127,7 +117,7 @@ const SlideRow = memo(function SlideRow({
             <span className="shrink-0 text-[9px] font-medium uppercase tracking-wide text-slate-400">{t('studio.filmstrip.hidden')}</span>
           )}
         </span>
-        <SlideThumb slide={slide} />
+        <SlideThumb slide={slide} cssVars={cssVars} />
         {/* Row actions appear on hover so the strip stays quiet at rest. There
             is no hover on a phone, so below `md` they are always visible —
             reorder, duplicate, hide and delete must stay reachable there. */}
@@ -152,6 +142,9 @@ export function SlideNavigator({ onNavigate }: { onNavigate?: () => void }) {
   const { doc, selection, select, dispatch, flashSlideId } = usePresentationStore();
   const { t } = useI18n();
   const { open, dialogProps, confirm, close } = useConfirm();
+  // One stable set of stage variables for the whole strip, so every thumbnail
+  // inherits the same theme ink and font pairing as the canvas and Present.
+  const cssVars = useMemo(() => stageCssVars(doc.theme), [doc.theme]);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="slide-filmstrip">
       <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
@@ -179,6 +172,7 @@ export function SlideNavigator({ onNavigate }: { onNavigate?: () => void }) {
             total={doc.slides.length}
             active={s.id === selection.slideId}
             flashing={s.id === flashSlideId}
+            cssVars={cssVars}
             onSelect={() => {
               select({ slideId: s.id, elementIds: [] });
               // On a phone the filmstrip is a slide-over: choosing a slide is

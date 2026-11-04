@@ -80,10 +80,14 @@ describe('slide filmstrip', () => {
     expect(items[1].getAttribute('data-slide-index')).toBe('2');
     expect(items[0].getAttribute('data-slide-id')).toBe(doc.slides[0].id);
     expect(within(items[0] as HTMLElement).getByLabelText(/^Slide 1/)).toBeTruthy();
-    // A thumbnail is a 16:9 surface with one block per visible element.
+    // A thumbnail is a 16:9 surface with one positioned block per visible
+    // element, drawn by the SAME ElementView the canvas uses (so the strip can
+    // never disagree with the slide it shows).
     const thumb = items[0].querySelector('span[style*="aspect-ratio"]') as HTMLElement;
     expect(thumb).toBeTruthy();
-    expect(thumb.querySelectorAll('span[style*="position: absolute"]')).toHaveLength(1);
+    const stage = thumb.querySelector('.r1-stage') as HTMLElement;
+    expect(stage).toBeTruthy();
+    expect(stage.querySelectorAll(':scope > span[style*="position: absolute"]')).toHaveLength(1);
   });
 
   it('marks the current slide and navigates on click', () => {

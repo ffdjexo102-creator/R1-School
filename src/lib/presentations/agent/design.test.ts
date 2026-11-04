@@ -12,6 +12,7 @@ import {
   planDesign,
   prepareDesign,
   renderDesignBrief,
+  renderProblemGuidance,
   requestedSlideCount,
 } from './design';
 import { customCodeScope } from '../custom-code';
@@ -380,5 +381,40 @@ describe('prompts', () => {
     const p = buildDesignUserPrompt({ intent: 'hero', problems: ['unbalanced <div> markup'], renderProblems: ['text overlaps other content'] });
     expect(p).toContain('REJECTED');
     expect(p).toContain('RENDERED at 1280x720');
+  });
+
+  it('answers a measured clip with room, not a blanket shrink', () => {
+    const p = buildDesignUserPrompt({
+      intent: 'hero',
+      renderProblems: ['text is cut off inside its own box: <h1.title> "R1" — give it room or shorten it'],
+    });
+    expect(p).toContain('CLIPPING / OVERFLOW');
+    expect(p).toContain('Do NOT fix this by shrinking every text size');
+    expect(p).not.toContain('CONTRAST:');
+  });
+
+  it('answers measured contrast with the measured colours', () => {
+    const p = buildDesignUserPrompt({
+      intent: 'hero',
+      renderProblems: ['low contrast: <p.sub> "Subtitle" is 2.5:1 against its background (needs 4.5:1)'],
+    });
+    expect(p).toContain('CONTRAST:');
+    expect(p).toContain('foreground/background colours');
+  });
+
+  it('answers excessive density by redistributing, not by collapsing the slide', () => {
+    const p = buildDesignUserPrompt({
+      intent: 'hero',
+      renderProblems: ['1917 characters of text on one slide — cut to a headline plus fragments, or split the content across slides'],
+    });
+    expect(p).toContain('DENSITY:');
+    expect(p).toContain('redistribute it across the deck');
+    expect(p).toContain('never collapse it into a plain title and paragraph');
+  });
+
+  it('always preserves the visual direction and this slide\'s composition', () => {
+    const guidance = renderProblemGuidance(['text overlaps other content']);
+    expect(guidance.join('\n')).toContain("Preserve the deck's visual direction and THIS slide's composition");
+    expect(guidance.join('\n')).toContain('generic title-plus-paragraph');
   });
 });

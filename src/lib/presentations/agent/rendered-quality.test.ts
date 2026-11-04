@@ -303,3 +303,129 @@ describe('report typing safety', () => {
     expect(visualAssessmentOf(null)).toBeNull();
   });
 });
+
+// ─── the composition gate ────────────────────────────────────────────────────
+// A slide can be measured on a real layout and pass every structural check —
+// it fits, nothing overflows, it settled — and still be visually empty. These
+// tests pin the gate that turns such a slide from "verified" into "flagged",
+// and pin the fact that a composed slide is NOT flagged.
+
+const TEXT_ONLY_HTML = [
+  '<section class="intro">',
+  '<h1 class="title">The water cycle and why it matters</h1>',
+  '<p class="lead">Water moves between the ocean, the atmosphere and the land in one continuous loop that has shaped this planet for billions of years.</p>',
+  '<p class="body">Evaporation lifts vapour from warm surfaces, condensation gathers that vapour into cloud, and precipitation returns it to the ground below where the whole journey begins again the moment the sun rises.</p>',
+  '</section>',
+].join('');
+
+const TEXT_ONLY_CSS = [
+  '.title { font-size: 60px; line-height: 1.05; }',
+  '.lead { font-size: 26px; line-height: 1.5; }',
+  '.body { font-size: 22px; line-height: 1.6; }',
+].join('\n');
+
+const DRAWN_HTML = [
+  '<section class="cycle">',
+  '<h1 class="title">The water cycle</h1>',
+  '<svg viewBox="0 0 400 200" role="img" aria-label="a drawn loop">',
+  '<rect x="0" y="0" width="400" height="200"></rect>',
+  '<circle cx="100" cy="100" r="40"></circle>',
+  '<path d="M140 100 L300 100"></path>',
+  '</svg>',
+  '<p class="caption">A drawn loop</p>',
+  '</section>',
+].join('');
+
+const DRAWN_CSS = '.title { font-size: 56px; } .caption { font-size: 20px; }';
+
+function sceneDeck(): ReturnType<typeof deck> {
+  const doc = createPresentation('Composition deck');
+  doc.slides = [createSlide('Text only'), createSlide('Drawn')];
+  doc.slides[0].source = { html: TEXT_ONLY_HTML, css: TEXT_ONLY_CSS, js: '', sourceVersion: 1 };
+  doc.slides[1].source = { html: DRAWN_HTML, css: DRAWN_CSS, js: '', sourceVersion: 1 };
+  return doc;
+}
+
+function recordScenes(session: RenderedDeckSession, doc: ReturnType<typeof sceneDeck>): void {
+  session.sync(doc.slides.map((s) => ({ id: s.id, content: s })));
+  const [plain, drawn] = doc.slides;
+  session.record(plain.id, {
+    evidence: evidence(plain.id, {
+      authoring: 'source',
+      content: {
+        textBlocks: 3, mediaBlocks: 0, paintedShapes: 0, characters: 380,
+        hiddenElements: 0, detachedElements: 0, offscreenElements: 0,
+      },
+    }),
+    capture: CAPTURED,
+  }, session.hashOf(plain.id) ?? undefined);
+  session.record(drawn.id, {
+    evidence: evidence(drawn.id, {
+      authoring: 'source',
+      content: {
+        textBlocks: 2, mediaBlocks: 1, paintedShapes: 2, characters: 40,
+        hiddenElements: 0, detachedElements: 0, offscreenElements: 0,
+      },
+    }),
+    capture: CAPTURED,
+  }, session.hashOf(drawn.id) ?? undefined);
+}
+
+describe('the composition gate', () => {
+  it('flags a slide that measured cleanly but has nothing drawn on it', () => {
+    const doc = sceneDeck();
+    const session = new RenderedDeckSession();
+    recordScenes(session, doc);
+
+    const result = buildInAppQualityReport({ doc, session, critic: NO_CRITIC })!;
+    const [plain, drawn] = doc.slides;
+
+    expect(result.report.vision?.slide[plain.id]?.state).toBe('flagged');
+    expect(result.report.vision?.slide[drawn.id]?.state).toBe('verified');
+    expect(result.report.vision?.verifiedIds).not.toContain(plain.id);
+    expect(result.final).toBe(false);
+    expect(result.report.notes.join(' ')).toMatch(/visually empty/);
+    expect(result.visualQuality.findings.some((f) => f.kind === 'text-only-slide' && f.scope === plain.id)).toBe(true);
+    expect(result.visualQuality.findings.some((f) => f.kind === 'text-only-slide' && f.scope === drawn.id)).toBe(false);
+  });
+
+  it('does not flag a slide the evidence shows is composed', () => {
+    const doc = sceneDeck();
+    const session = new RenderedDeckSession();
+    recordScenes(session, doc);
+    const result = buildInAppQualityReport({ doc, session, critic: NO_CRITIC })!;
+    const drawnId = doc.slides[1].id;
+    expect(result.report.vision?.slide[drawnId]?.state).toBe('verified');
+  });
+
+  it('never condemns a slide on the document alone: evidence must agree', () => {
+    const doc = sceneDeck();
+    const session = new RenderedDeckSession();
+    recordScenes(session, doc);
+    const plain = doc.slides[0];
+    // The rendered slide actually painted a panel, even though the document
+    // model does not describe one. The evidence wins — no flag.
+    session.record(plain.id, {
+      evidence: evidence(plain.id, {
+        authoring: 'source',
+        content: {
+          textBlocks: 3, mediaBlocks: 0, paintedShapes: 1, characters: 380,
+          hiddenElements: 0, detachedElements: 0, offscreenElements: 0,
+        },
+      }),
+      capture: CAPTURED,
+    }, session.hashOf(plain.id) ?? undefined);
+
+    const result = buildInAppQualityReport({ doc, session, critic: NO_CRITIC })!;
+    expect(result.report.vision?.slide[plain.id]?.state).toBe('verified');
+  });
+
+  it('does not flag a small, short slide just for being text-led', () => {
+    const doc = deck(1);
+    const session = new RenderedDeckSession();
+    recordAll(session, doc);
+    const result = buildInAppQualityReport({ doc, session, critic: NO_CRITIC })!;
+    expect(result.final).toBe(true);
+    expect(result.report.vision?.slide[doc.slides[0].id]?.state).toBe('verified');
+  });
+});

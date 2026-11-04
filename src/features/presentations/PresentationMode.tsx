@@ -19,7 +19,7 @@ import { ScaledSlide } from './ScaledSlide';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
 import { buildOrder, buildPlan, clampStep, exitMap, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
-import { themeCssVars } from '@/lib/presentations/themes';
+import { stageCssVars } from '@/lib/presentations/stage-baseline';
 import { ToolButton } from './editor-ui';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, MonitorPlay, StickyNote, X } from 'lucide-react';
 
@@ -68,8 +68,8 @@ function SlideStage({ slideId, reduced, step, leaving, muted }: { slideId: strin
   return (
     <ScaledSlide
       background={slide.background?.fill ?? '#fff'}
-      cssVars={themeCssVars(doc.theme?.tokens)}
-      className="max-h-full w-full max-w-[1600px] text-black"
+      cssVars={stageCssVars(doc.theme)}
+      className="max-h-full w-full max-w-[1600px]"
       style={{
         ...(transition ? { animation: transition } : {}),
         ...(muted ? { opacity: 0.5 } : {}),

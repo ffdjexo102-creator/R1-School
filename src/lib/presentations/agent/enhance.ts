@@ -149,10 +149,15 @@ export function buildFallbackSpec(intent: string, doc: Presentation | null): Enh
   });
 }
 
-/** Render the specification the agent actually reads. */
-export function renderExecutionSpec(spec: EnhancedSpec): string {
+/**
+ * Render the specification the agent actually reads. `creativeDirection` is the
+ * deck-level direction from the Creative Director stage (creative-direction.ts);
+ * it is appended as governing context so generation cannot treat it as optional
+ * advice that sits above the concrete instructions.
+ */
+export function renderExecutionSpec(spec: EnhancedSpec, creativeDirection?: string): string {
   const list = (items: string[]) => (items.length > 0 ? items.map((i) => `  - ${i}`).join('\n') : '  - (none stated)');
-  return `ENHANCED EXECUTION SPECIFICATION (derived from the user's request — build exactly this presentation):
+  const body = `ENHANCED EXECUTION SPECIFICATION (derived from the user's request — build exactly this presentation):
 
 SUBJECT / INTENT (authoritative, do not change):
 ${spec.intent}
@@ -180,6 +185,7 @@ ${list(spec.customCodeOpportunities)}
 
 QUALITY BAR (check before you finish):
 ${list(spec.qualityBar)}`;
+  return creativeDirection ? `${body}\n\n${creativeDirection}` : body;
 }
 
 export interface EnhanceOptions {

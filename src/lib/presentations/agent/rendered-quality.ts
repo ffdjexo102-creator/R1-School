@@ -16,13 +16,14 @@
 // false verdict. Only a final, version-consistent report may be persisted.
 
 import type { Presentation } from '../schema';
-import type { RenderedSlideEvidence } from '../render-inspection';
+import type { RenderedSlideEvidence, RenderDefect } from '../render-inspection';
 import type { QualityReport, VisionSlideState, VisionStoppedBy } from '../quality-contract';
 import { buildRenderVerification } from '../render-verification';
 import { fingerprint } from '../fingerprint';
 import {
   analyzeVisualQuality,
   type VisualFinding,
+  type VisualFindingKind,
   type VisualQualityReport,
 } from './visual-quality';
 
@@ -233,6 +234,54 @@ export interface InAppQualityInput {
 const MAX_VISUAL_FINDINGS = 20;
 
 /**
+ * Composition findings that describe a defect on the slide rather than an
+ * observation about it. Only these are synthesised onto the rendered evidence;
+ * everything else stays advisory in the visual block.
+ */
+const DEFECT_FINDING_KINDS = new Set<VisualFindingKind>([
+  'text-only-slide',
+  'unstyled-scene',
+  'empty-slide',
+]);
+
+/**
+ * Turn composition findings into rendered-evidence defects, keyed by slide.
+ *
+ * A finding is computed from the document (elements + authored source); the
+ * evidence is what actually rendered. Both must agree before a slide is
+ * flagged, so a scene that renders content the document model does not describe
+ * is never condemned on the model alone. Evidence that does not exist or was
+ * never laid out produces no defect — "we could not look" is not "it failed".
+ */
+function defectsBySlide(
+  findings: VisualFinding[],
+  evidenceById: Map<string, RenderedSlideEvidence>,
+): Map<string, RenderDefect[]> {
+  const out = new Map<string, RenderDefect[]>();
+  for (const finding of findings) {
+    if (finding.level !== 'attention') continue;
+    if (!DEFECT_FINDING_KINDS.has(finding.kind)) continue;
+    const slideId = finding.scope;
+    if (!slideId || slideId === 'deck') continue;
+    const evidence = evidenceById.get(slideId);
+    if (!evidence || !evidence.available || !evidence.laidOut) continue;
+
+    const content = evidence.content;
+    const nothingDrawn = content.mediaBlocks === 0 && content.paintedShapes === 0;
+
+    if (finding.kind === 'text-only-slide' || finding.kind === 'empty-slide') {
+      if (!nothingDrawn) continue;
+      if (finding.kind === 'empty-slide' && (content.characters > 0 || evidence.hasVisibleBackground)) continue;
+    }
+
+    const list = out.get(slideId) ?? [];
+    list.push({ kind: 'visually-empty', detail: finding.detail });
+    out.set(slideId, list);
+  }
+  return out;
+}
+
+/**
  * Build the §10 QualityReport for an in-app pass, or `null` when no slide was
  * measured at all (no measurement means no report, not an empty pass).
  */
@@ -243,11 +292,32 @@ export function buildInAppQualityReport(input: InAppQualityInput): InAppQualityR
   if (records.length === 0) return null;
 
   const evidence = records.map((r) => ({ ...r.evidence, slideVersion: r.version }));
+
+  // Composition analysis runs BEFORE verification because it is an input to it:
+  // a slide can measure cleanly (it fits, nothing overflows, it settled) and
+  // still be visually empty — a wall of type with nothing drawn, or a scene
+  // with no type scale. Those are real defects on the slide, so they are
+  // synthesised onto the evidence and the ledger flags the slide. The measures
+  // themselves are never invented; each one comes from `analyzeVisualQuality`.
+  const visualQuality = analyzeVisualQuality(doc, new Map(records.map((r) => [r.slideId, r.evidence])));
+  const compositionDefects = defectsBySlide(
+    visualQuality.findings,
+    new Map(records.map((r) => [r.slideId, r.evidence])),
+  );
+  const measuredEvidence = evidence.map((e) => {
+    const extra = e.slideId ? compositionDefects.get(e.slideId) : undefined;
+    if (!extra || extra.length === 0) return e;
+    const existing = new Set(e.defects.map((d) => d.kind));
+    const merged = [...e.defects];
+    for (const defect of extra) if (!existing.has(defect.kind)) merged.push(defect);
+    return { ...e, defects: merged, ok: false };
+  });
+
   // `version: 0` disables the adapter's deck-wide staleness comparison: each
   // record already carries its own per-slide version, and unchanged slides are
   // deliberately still valid at their older version.
   const blocks = buildRenderVerification({
-    evidence,
+    evidence: measuredEvidence,
     slideIds,
     version: 0,
     ...(input.stoppedBy ? { stoppedBy: input.stoppedBy } : {}),
@@ -306,7 +376,12 @@ export function buildInAppQualityReport(input: InAppQualityInput): InAppQualityR
     messages.push('Deck coverage is partial: only slides inspected after their last change count as verified.');
   }
 
-  const visualQuality = analyzeVisualQuality(doc, new Map(records.map((r) => [r.slideId, r.evidence])));
+  if (compositionDefects.size > 0) {
+    messages.push(
+      `${compositionDefects.size} slide${compositionDefects.size === 1 ? '' : 's'} measured cleanly but are visually empty — the composition was flagged and needs redesigning, not recolouring.`,
+    );
+  }
+
   const findings: VisualFinding[] = visualQuality.findings.slice(0, MAX_VISUAL_FINDINGS);
 
   const report: InAppQualityReport = {

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-02T21:20:15.619Z",
+  "generatedAt": "2026-11-04T13:38:58.681Z",
   "browser": "Chromium 156.0.8078.4",
-  "baseUrl": "http://127.0.0.1:63330/",
+  "baseUrl": "http://127.0.0.1:63763/",
   "deckSlides": [
     {
       "id": "slide-1l7qmtz",
@@ -265,7 +265,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 865
+              "waitedMs": 899
             },
             "defects": [],
             "ok": true
@@ -433,7 +433,7 @@
           "defects": [
             {
               "kind": "content-outside-viewport",
-              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
             },
             {
               "kind": "clipped",
@@ -477,7 +477,7 @@
             "defects": [
               {
                 "kind": "content-outside-viewport",
-                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+                "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
               },
               {
                 "kind": "clipped",
@@ -824,7 +824,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 922
+              "waitedMs": 919
             },
             "defects": [],
             "ok": true
@@ -992,7 +992,7 @@
           "defects": [
             {
               "kind": "content-outside-viewport",
-              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
             }
           ],
           "evidence": {
@@ -1032,7 +1032,7 @@
             "defects": [
               {
                 "kind": "content-outside-viewport",
-                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+                "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
               }
             ],
             "ok": false
@@ -1375,7 +1375,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 920
+              "waitedMs": 910
             },
             "defects": [],
             "ok": true
@@ -1543,7 +1543,7 @@
           "defects": [
             {
               "kind": "content-outside-viewport",
-              "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+              "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
             }
           ],
           "evidence": {
@@ -1583,7 +1583,7 @@
             "defects": [
               {
                 "kind": "content-outside-viewport",
-                "detail": "1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\""
+                "detail": "1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\""
               }
             ],
             "ok": false
@@ -1884,52 +1884,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.971Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.493Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.974Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             }
           },
           "verifiedIds": [
@@ -1966,14 +1966,14 @@
           "reasons": [
             "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
             "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
             "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
           ]
         },
         "reasons": [
           "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
           "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"; text is cut off inside its own box: <div> \"This headline runs past the righ\"",
           "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
         ],
         "violations": []
@@ -1993,32 +1993,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:21.975Z"
+              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
             }
           },
           "verifiedIds": [
@@ -2064,52 +2064,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.180Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.181Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
             }
           },
           "verifiedIds": [
@@ -2146,14 +2146,14 @@
           "reasons": [
             "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
             "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"",
             "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
           ]
         },
         "reasons": [
           "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
           "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"",
           "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
         ],
         "violations": []
@@ -2173,32 +2173,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:28.182Z"
+              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
             }
           },
           "verifiedIds": [
@@ -2244,52 +2244,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.667Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
             }
           },
           "verifiedIds": [
@@ -2326,14 +2326,14 @@
           "reasons": [
             "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
             "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+            "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"",
             "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
           ]
         },
         "reasons": [
           "slide slide-6u9vqm: nothing visible was painted: no text, media, shapes or background",
           "slide slide-1ergumf: required assets did not load (failed: /media/does-not-exist.png)",
-          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 533px in the 1280x720 design): <span> \"This headline runs past the righ\"",
+          "slide slide-16jw0vf: 1 text element extend past the slide edge (worst 540px in the 1280x720 design): <span> \"This headline runs past the righ\"",
           "slide slide-1rnjpyg: text is cut off inside its own box: <h1> \"A long headline that cannot poss\""
         ],
         "violations": []
@@ -2353,32 +2353,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-02T21:20:32.668Z"
+              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
             }
           },
           "verifiedIds": [
@@ -2416,12 +2416,12 @@
       "available": true,
       "width": 1280,
       "height": 720,
-      "bytes": 45847,
+      "bytes": 45864,
       "fidelity": "exact",
       "warnings": [],
-      "capturedAt": "2026-11-02T21:20:23.969Z",
+      "capturedAt": "2026-11-04T13:39:03.369Z",
       "hasPngDataUrl": true,
-      "dataUrlLength": 61154,
+      "dataUrlLength": 61174,
       "settle": {
         "status": "settled",
         "pending": 0,
@@ -2531,52 +2531,52 @@
           "slide-16a95ah": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.088Z"
+            "lastCheckedAt": "2026-11-04T13:39:01.576Z"
           },
           "slide-1d6uhhx": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.293Z"
+            "lastCheckedAt": "2026-11-04T13:39:01.805Z"
           },
           "slide-12zovi4": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.480Z"
+            "lastCheckedAt": "2026-11-04T13:39:01.990Z"
           },
           "slide-1uub9ti": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.655Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.166Z"
           },
           "slide-olm6a3": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.829Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.338Z"
           },
           "slide-32biza": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.978Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.517Z"
           },
           "slide-4g2in5": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.152Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.713Z"
           },
           "slide-1djbftj": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.367Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.860Z"
           },
           "slide-sh0mhn": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.543Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.999Z"
           },
           "slide-ev4z7o": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.713Z"
+            "lastCheckedAt": "2026-11-04T13:39:03.170Z"
           }
         },
         "verifiedIds": [
@@ -2652,52 +2652,52 @@
           "slide-16a95ah": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.088Z"
+            "lastCheckedAt": "2026-11-04T13:39:01.576Z"
           },
           "slide-1d6uhhx": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.293Z"
+            "lastCheckedAt": "2026-11-04T13:39:01.805Z"
           },
           "slide-12zovi4": {
             "state": "verified",
             "version": 3,
-            "lastCheckedAt": "2026-11-02T21:20:24.234Z"
+            "lastCheckedAt": "2026-11-04T13:39:03.558Z"
           },
           "slide-1uub9ti": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.655Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.166Z"
           },
           "slide-olm6a3": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.829Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.338Z"
           },
           "slide-32biza": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:22.978Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.517Z"
           },
           "slide-4g2in5": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.152Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.713Z"
           },
           "slide-1djbftj": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-02T21:20:23.367Z"
+            "lastCheckedAt": "2026-11-04T13:39:02.860Z"
           },
           "slide-sh0mhn": {
             "state": "flagged",
             "version": 4,
-            "lastCheckedAt": "2026-11-02T21:20:24.629Z"
+            "lastCheckedAt": "2026-11-04T13:39:03.900Z"
           },
           "slide-ev4z7o": {
             "state": "stale_modified",
             "version": 2,
-            "lastCheckedAt": "2026-11-02T21:20:23.713Z"
+            "lastCheckedAt": "2026-11-04T13:39:03.170Z"
           }
         },
         "verifiedIds": [

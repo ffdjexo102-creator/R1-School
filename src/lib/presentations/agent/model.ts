@@ -168,7 +168,7 @@ export async function runAgentTurn<T = AgentResponse>(
       'Fix ONLY what is described above and reply with the full corrected JSON envelope, nothing else.',
       'Keep every operation that was already valid — change the smallest number of fields you can.',
       `Valid op names (exact, snake_case): ${VALID_OPS}`,
-      'Reminder: every operation needs an exact "op" from that list; add_element needs a registry "kind"; authored markup/CSS/JS belong ONLY in code.html/code.css/code.js (add_element with kind "html", or set_custom_code) — never raw markup in text fields, no external URLs, no invented names.',
+      'Reminder: every operation needs an exact "op" from that list; add_element needs a registry "kind"; authored markup/CSS/JS belong ONLY in code.html/code.css/code.js (add_element with kind "html", or set_custom_code) — never raw markup in text fields, no external URLs, no invented names. To target a slide created earlier in this batch, pass its create_slide ref as "slideRef" on ANY slide op (slide ops no longer require "slideId"); with neither, the current slide is used.',
       fieldGuide ?? '',
       options.retryHint ?? '',
     ].filter(Boolean).join('\n');

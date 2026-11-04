@@ -9,6 +9,23 @@ describe('agent operation schema', () => {
     expect(AgentOpSchema.safeParse({ op: 'apply_theme', theme: 'R1 Editorial' }).success).toBe(true);
   });
 
+  it('accepts slideRef (batch ref) or neither for slide-level ops', () => {
+    for (const op of [
+      { op: 'rename_slide', name: 'x' },
+      { op: 'set_slide_background', fill: '#fff', slideRef: 's2' },
+      { op: 'delete_slide', slideRef: 's2' },
+      { op: 'toggle_slide_hidden', hidden: true },
+      { op: 'set_slide_notes', notes: 'n', slideRef: 's2' },
+      { op: 'reorder_slide', toIndex: 0, slideRef: 's2' },
+      { op: 'duplicate_slide', slideRef: 's2' },
+      { op: 'set_slide_transition', transition: 'fade', slideRef: 's2' },
+    ]) {
+      expect(AgentOpSchema.safeParse(op).success, JSON.stringify(op)).toBe(true);
+    }
+    // The reported failure: a slide op with no id and no ref must not hard-fail.
+    expect(AgentOpSchema.safeParse({ op: 'rename_slide', slideRef: 's2', name: 'x' }).success).toBe(true);
+  });
+
   it('rejects unknown operations (strict union)', () => {
     expect(AgentOpSchema.safeParse({ op: 'teleport_element', elementId: 'x' }).success).toBe(false);
     expect(AgentOpSchema.safeParse({ op: 'exec_js', code: 'alert(1)' }).success).toBe(false);

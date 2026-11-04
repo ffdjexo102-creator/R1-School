@@ -98,11 +98,22 @@ function locateElement(
   return { slideId: defaultSlideId, id };
 }
 
-/** Explicit slide for an op: slideId/slideRef, else null (global search). */
+/**
+ * Explicit slide for an op: slideId/slideRef, else null (global search).
+ */
 function opSlide(op: { slideId?: string; slideRef?: string }, scope: RefScope): string | null {
   if (op.slideRef) return resolveSlide(scope, op.slideRef);
   if (op.slideId) return resolveSlide(scope, op.slideId);
   return null;
+}
+
+/**
+ * Slide-level ops share the element-op scope: slideRef for a slide created
+ * earlier in this batch, slideId for an existing slide, or the current slide
+ * when neither is given (the model cannot know a not-yet-created slide's id).
+ */
+function targetSlide(op: { slideId?: string; slideRef?: string }, scope: RefScope, defaultSlideId: string): string {
+  return resolveSlide(scope, op.slideRef ?? op.slideId ?? defaultSlideId);
 }
 
 function locateOne(
@@ -246,27 +257,27 @@ export function translateOp(
       };
     }
     case 'duplicate_slide':
-      return { type: 'duplicate_slide', label: 'AI: duplicate slide', payload: { slideId: resolveSlide(scope, op.slideId) } };
+      return { type: 'duplicate_slide', label: 'AI: duplicate slide', payload: { slideId: targetSlide(op, scope, defaultSlideId) } };
     case 'delete_slide': {
-      const id = resolveSlide(scope, op.slideId);
+      const id = targetSlide(op, scope, defaultSlideId);
       // Validate before the command: a delete must name a slide that exists.
       // A stale id is a conflict the model can correct on retry; a silent
       // no-op would report success while deleting nothing.
-      if (!doc.slides.some((s) => s.id === id)) throw new Error(`Unknown slide ${op.slideId}`);
+      if (!doc.slides.some((s) => s.id === id)) throw new Error(`Unknown slide ${op.slideRef ?? op.slideId ?? defaultSlideId}`);
       return { type: 'delete_slide', label: 'AI: delete slide', payload: { slideId: id } };
     }
     case 'reorder_slide':
-      return { type: 'reorder_slide', label: 'AI: reorder slide', payload: { slideId: resolveSlide(scope, op.slideId), toIndex: op.toIndex } };
+      return { type: 'reorder_slide', label: 'AI: reorder slide', payload: { slideId: targetSlide(op, scope, defaultSlideId), toIndex: op.toIndex } };
     case 'rename_slide':
-      return { type: 'rename_slide', label: 'AI: rename slide', payload: { slideId: resolveSlide(scope, op.slideId), name: op.name } };
+      return { type: 'rename_slide', label: 'AI: rename slide', payload: { slideId: targetSlide(op, scope, defaultSlideId), name: op.name } };
     case 'set_slide_background':
-      return { type: 'set_slide_background', label: 'AI: slide background', payload: { slideId: resolveSlide(scope, op.slideId), fill: op.fill } };
+      return { type: 'set_slide_background', label: 'AI: slide background', payload: { slideId: targetSlide(op, scope, defaultSlideId), fill: op.fill } };
     case 'set_slide_notes':
-      return { type: 'set_slide_notes', label: 'AI: slide notes', payload: { slideId: resolveSlide(scope, op.slideId), notes: op.notes } };
+      return { type: 'set_slide_notes', label: 'AI: slide notes', payload: { slideId: targetSlide(op, scope, defaultSlideId), notes: op.notes } };
     case 'toggle_slide_hidden':
-      return { type: 'toggle_slide_hidden', label: 'AI: slide visibility', payload: { slideId: resolveSlide(scope, op.slideId), hidden: op.hidden } };
+      return { type: 'toggle_slide_hidden', label: 'AI: slide visibility', payload: { slideId: targetSlide(op, scope, defaultSlideId), hidden: op.hidden } };
     case 'set_slide_transition':
-      return { type: 'set_slide_transition', label: 'AI: slide transition', payload: { slideId: resolveSlide(scope, op.slideId), transition: op.transition, ...(op.duration !== undefined ? { duration: op.duration } : {}) } };
+      return { type: 'set_slide_transition', label: 'AI: slide transition', payload: { slideId: targetSlide(op, scope, defaultSlideId), transition: op.transition, ...(op.duration !== undefined ? { duration: op.duration } : {}) } };
     case 'set_slide_source': {
       // The slide's canonical scene, authored directly. The source payload is
       // exempt from the data-markup guard (it IS code) and is sanitized by

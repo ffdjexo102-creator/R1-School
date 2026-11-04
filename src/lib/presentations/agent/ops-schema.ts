@@ -14,7 +14,13 @@ import { AlignOpSchema, DistributeOrientationSchema, EasingSchema, EntranceTypeS
 
 const idRef = z.string().trim().min(1).max(80);
 const slideRef = z.string().trim().min(1).max(80);
-/** Element ops accept slideId, slideRef (batch slide), or neither (global id search). */
+/**
+ * Element ops accept slideId, slideRef (batch slide), or neither (global id
+ * search). Slide-level ops accept the same scope: a slide created earlier in
+ * the batch has no real id yet, so it can only be named by its create_slide
+ * ref — with neither present the current slide is assumed (same tolerance
+ * set_slide_source and add_element have).
+ */
 const slideScope = {
   slideId: idRef.optional(),
   slideRef: slideRef.optional(),
@@ -60,14 +66,14 @@ const elementProps = z.object({
 export const AgentOpSchema = z.discriminatedUnion('op', [
   // ── slides ──
   z.object({ op: z.literal('create_slide'), slideId: idRef.optional(), ref: slideRef.optional(), name: z.string().trim().max(200).optional(), afterSlideId: idRef.optional() }).strict(),
-  z.object({ op: z.literal('duplicate_slide'), slideId: idRef }).strict(),
-  z.object({ op: z.literal('delete_slide'), slideId: idRef }).strict(),
-  z.object({ op: z.literal('reorder_slide'), slideId: idRef, toIndex: z.number().int().min(0).max(200) }).strict(),
-  z.object({ op: z.literal('rename_slide'), slideId: idRef, name: z.string().trim().max(200) }).strict(),
-  z.object({ op: z.literal('set_slide_background'), slideId: idRef, fill: z.string().trim().max(40) }).strict(),
-  z.object({ op: z.literal('set_slide_notes'), slideId: idRef, notes: z.string().max(5000) }).strict(),
-  z.object({ op: z.literal('toggle_slide_hidden'), slideId: idRef, hidden: z.boolean() }).strict(),
-  z.object({ op: z.literal('set_slide_transition'), slideId: idRef, transition: SlideTransitionSchema, duration: boundedNum(0, 10).optional() }).strict(),
+  z.object({ op: z.literal('duplicate_slide'), ...slideScope }).strict(),
+  z.object({ op: z.literal('delete_slide'), ...slideScope }).strict(),
+  z.object({ op: z.literal('reorder_slide'), ...slideScope, toIndex: z.number().int().min(0).max(200) }).strict(),
+  z.object({ op: z.literal('rename_slide'), ...slideScope, name: z.string().trim().max(200) }).strict(),
+  z.object({ op: z.literal('set_slide_background'), ...slideScope, fill: z.string().trim().max(40) }).strict(),
+  z.object({ op: z.literal('set_slide_notes'), ...slideScope, notes: z.string().max(5000) }).strict(),
+  z.object({ op: z.literal('toggle_slide_hidden'), ...slideScope, hidden: z.boolean() }).strict(),
+  z.object({ op: z.literal('set_slide_transition'), ...slideScope, transition: SlideTransitionSchema, duration: boundedNum(0, 10).optional() }).strict(),
   // ── slide source (Phase 2) ──
   // The slide's canonical scene as one atomic artifact — the same sanitized
   // source object the slide stores. expectedSourceVersion is the revision the

@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20260811000003_tighten_ai_lessons_read_rls_sql", "label": "20260811000003_tighten_ai_lessons_read_rls.sql", "file_type": "code", "source_file": "supabase/migrations/20260811000003_tighten_ai_lessons_read_rls.sql", "source_location": null}], "edges": []}

@@ -1,41 +1,96 @@
-// ─── R1 Presentation Studio: build steps (M8) ────────────────────────────────
+// ─── R1 Presentation Studio: build steps (M8, M11 DeckCraft parity) ─────────
 // A slide's build is the ordered set of elements that carry an entrance
-// animation. With `buildMode: 'auto'` (the M4 behaviour, and the default for
-// every migrated document) they all play on slide entry. With
-// `buildMode: 'manual'` the audience sees them revealed one per advance.
+// animation. With `buildMode: 'auto'` they all play on slide entry. With
+// `buildMode: 'manual'` the audience sees them revealed one step per advance.
 //
-// Order is derived from PresentationState — never stored twice: stacking order
-// (layerIndex, then id) is the author's build order, and only elements that
-// actually have an entrance take part.
+// M11: animations carry a DeckCraft-style `start` trigger:
+//   onClick       — its own build step (the default; legacy behaviour)
+//   withPrevious  — joins the current step (plays with the click)
+//   afterPrevious — joins the current step, delayed until the previous
+//                   animation in the step has finished
+// Order comes from the optional `order` field (set by the Animations panel's
+// reorder), falling back to stacking order (layerIndex, then id) — which is
+// what every pre-M11 document does.
 
 import type { ElementMotion, PresentationElement, Slide } from './schema';
 import { emphasisCss, entranceCss, exitCss, motionStepEnabled } from './motion';
 
 export type BuildMode = 'auto' | 'manual';
 
+export interface BuildStepGroup {
+  /** Element ids in reveal order within this step. */
+  elementIds: string[];
+}
+
 export interface BuildPlan {
   mode: BuildMode;
   /** Element ids in reveal order (1-based positions are `index + 1`). */
   order: string[];
+  /** Number of manual steps (0 for auto). */
   total: number;
+  /** Step groups in order (empty in auto mode). */
+  groups: BuildStepGroup[];
 }
 
 export function buildMode(slide: Pick<Slide, 'buildMode'>): BuildMode {
   return slide.buildMode === 'manual' ? 'manual' : 'auto';
 }
 
+function entranceOrder(el: PresentationElement): number {
+  const o = el.animation?.entrance?.order;
+  return typeof o === 'number' ? o : el.layerIndex;
+}
+
 /** Element ids that participate in this slide's build, in reveal order. */
 export function buildOrder(slide: Slide): string[] {
   return slide.elements
     .filter((el) => !el.hidden && motionStepEnabled(el.animation?.entrance))
-    .sort((a, b) => (a.layerIndex - b.layerIndex) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort((a, b) => (entranceOrder(a) - entranceOrder(b)) || (a.layerIndex - b.layerIndex) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((el) => el.id);
+}
+
+/** Group the build order into reveal steps (onClick starts a new step). */
+export function buildGroups(slide: Slide): BuildStepGroup[] {
+  const byId = new Map(slide.elements.map((el) => [el.id, el]));
+  const groups: BuildStepGroup[] = [];
+  for (const id of buildOrder(slide)) {
+    const start = byId.get(id)?.animation?.entrance?.start ?? 'onClick';
+    if (start !== 'onClick' && groups.length > 0) {
+      groups[groups.length - 1].elementIds.push(id);
+    } else {
+      groups.push({ elementIds: [id] });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Extra delay (seconds) to add to an element's own delay when it starts
+ * `afterPrevious`: the summed durations of what plays before it within its
+ * step. Elements not in the map need no offset.
+ */
+export function groupDelayOffsets(slide: Slide): Map<string, number> {
+  const offsets = new Map<string, number>();
+  const byId = new Map(slide.elements.map((el) => [el.id, el]));
+  for (const group of buildGroups(slide)) {
+    let cursor = 0;
+    for (const id of group.elementIds) {
+      const el = byId.get(id);
+      const entrance = el?.animation?.entrance;
+      const start = entrance?.start ?? 'onClick';
+      const own = (entrance?.delay ?? 0) + (entrance?.duration ?? 0.4);
+      if (start === 'afterPrevious') offsets.set(id, Math.max(0, cursor));
+      cursor += own;
+    }
+  }
+  return offsets;
 }
 
 export function buildPlan(slide: Slide): BuildPlan {
   const order = buildOrder(slide);
   const mode = buildMode(slide);
-  return { mode, order, total: mode === 'manual' ? order.length : 0 };
+  const groups = mode === 'manual' ? buildGroups(slide) : [];
+  return { mode, order, total: groups.length, groups };
 }
 
 export function clampStep(plan: BuildPlan, step: number): number {
@@ -47,19 +102,20 @@ export function clampStep(plan: BuildPlan, step: number): number {
 export function visibleElementIds(slide: Slide, step: number): Set<string> {
   const plan = buildPlan(slide);
   const visible = new Set<string>();
+  const steps = clampStep(plan, step);
+  const revealed = new Set(plan.groups.slice(0, steps).flatMap((g) => g.elementIds));
   for (const el of slide.elements) {
     if (el.hidden) continue;
     if (plan.total === 0 || !motionStepEnabled(el.animation?.entrance)) {
       visible.add(el.id);
       continue;
     }
-    const position = plan.order.indexOf(el.id);
-    if (position >= 0 && position < clampStep(plan, step)) visible.add(el.id);
+    if (revealed.has(el.id)) visible.add(el.id);
   }
   return visible;
 }
 
-/** True when advancing should reveal the next build element instead of the next slide. */
+/** True when advancing should reveal the next build step instead of the next slide. */
 export function revealsNextStep(plan: BuildPlan, step: number): boolean {
   return plan.total > 0 && step < plan.total;
 }
@@ -75,14 +131,15 @@ export function hasBuildElements(slide: Slide): boolean {
 }
 
 /**
- * M9: when an element appears, its entrance plays and its emphasis — if the
- * author set one — plays immediately after it, as one deterministic CSS list.
- * Returns null when there is nothing to animate (or motion is reduced).
+ * When an element appears, its entrance plays and its emphasis — if the
+ * author set one — plays with it, as one deterministic CSS list (legacy
+ * reveal behavior preserved). `extraDelay` (seconds) shifts timing for
+ * afterPrevious grouping.
  */
-export function revealCss(motion: ElementMotion | undefined, _position: number, reduced: boolean): string | null {
+export function revealCss(motion: ElementMotion | undefined, _position: number, reduced: boolean, extraDelay = 0): string | null {
   if (reduced) return null;
-  const entrance = entranceCss(motion).animation;
-  const emphasis = emphasisCss(motion).animation;
+  const entrance = entranceCss(motion, extraDelay).animation;
+  const emphasis = emphasisCss(motion, extraDelay).animation;
   if (entrance && emphasis) return `${entrance}, ${emphasis}`;
   return entrance ?? emphasis;
 }

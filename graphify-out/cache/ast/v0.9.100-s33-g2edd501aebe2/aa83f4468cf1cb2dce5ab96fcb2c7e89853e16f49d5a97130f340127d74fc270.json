@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20260902000001_welcome_profile_grants_sql", "label": "20260902000001_welcome_profile_grants.sql", "file_type": "code", "source_file": "supabase/migrations/20260902000001_welcome_profile_grants.sql", "source_location": null}], "edges": []}

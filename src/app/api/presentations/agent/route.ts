@@ -43,6 +43,8 @@ import type { CreativeDirectionResult } from '@/lib/presentations/agent/creative
 import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscussion } from '@/lib/presentations/agent/discuss';
 import { INTENT_MAX, extractRequirements, parseSlideCount } from '@/lib/presentations/agent/intent-spec';
 import { inspectRequirements } from '@/lib/presentations/agent/requirements';
+import { buildReferenceSection } from '@/lib/files/agent-bridge';
+
 import type { QualityReport } from '@/lib/presentations/quality-contract';
 
 export const runtime = 'nodejs';
@@ -74,6 +76,15 @@ const RequestSchema = z.object({
    * in this stack with a real layout engine — the server never renders HTML.
    */
   renderProblems: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  /**
+   * Attached reference files (R1 File System). Additive: when absent, behavior
+   * is byte-identical to before. When present, a bounded cited context
+   * section is appended to prompts; the agent pipeline is unchanged.
+   */
+  context: z.object({
+    fileIds: z.array(z.string().trim().min(1).max(80)).max(20),
+    taskQuery: z.string().trim().max(2000).optional(),
+  }).optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -251,7 +262,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
   }
-  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems } = parsed.data;
+  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext } = parsed.data;
   // Model selection: an explicit model must be one this account can run (400
   // otherwise — never silently substituted); absent → the saved "presentation"
   // preference; no preference → the curated default agent model.
@@ -298,6 +309,16 @@ export async function POST(req: NextRequest) {
     const defaultSlideId = slideId ?? doc.slides[0]?.id ?? '';
     const elementIds = selection?.elementIds ?? [];
 
+    // ── attached reference files (additive) ───────────────────────────────
+    // Bounded, cited context built once per request from the R1 File System.
+    // Absent/empty fileIds → '' and prompts are unchanged.
+    const referenceSection = fileContext?.fileIds.length
+      ? await buildReferenceSection(supabase, auth.user.id, {
+          fileIds: fileContext.fileIds,
+          taskQuery: fileContext.taskQuery ?? intent ?? '',
+        })
+      : '';
+
     // ── discuss: the agent talks. No operations, no persistence, no history.
     // Execution always goes back through `plan`, so nothing can mutate here.
     if (action === 'discuss') {
@@ -309,7 +330,7 @@ export async function POST(req: NextRequest) {
         if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
         const { response } = await runAgentTurn(
           buildDiscussionSystemPrompt(buildAgentSystemPrompt()),
-          buildDiscussionUserPrompt(intent, ctx, history ?? []),
+          buildDiscussionUserPrompt(intent, ctx, history ?? [], referenceSection),
           undefined,
           undefined,
           2000,
@@ -355,7 +376,7 @@ export async function POST(req: NextRequest) {
         return await generateDesign({
           supabase, presentationId, userId: auth.user.id, doc, intent,
           slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120), model,
-          renderProblems, budget, baseVersion,
+          renderProblems, budget, baseVersion, referenceSection,
         });
       }
 
@@ -401,7 +422,7 @@ export async function POST(req: NextRequest) {
         if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
         const { response } = await runAgentTurn(
           buildAgentSystemPrompt(),
-          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec, creativeDirection)),
+          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec, creativeDirection), referenceSection),
           undefined,
           AGENT_FIELD_GUIDE,
           tokenBudget,
@@ -491,6 +512,7 @@ export async function POST(req: NextRequest) {
                 unmetRequirements: unmet,
                 sceneFindings: scenes.authored,
                 advisorySceneFindings: scenes.advisory,
+                referenceSection,
               }),
               undefined,
               AGENT_FIELD_GUIDE,
@@ -638,8 +660,10 @@ async function generateDesign(args: {
   budget: AgentBudget;
   /** Row version read at request start — the commit fence. */
   baseVersion: number;
+  /** Attached reference-file context section (additive; '' when none). */
+  referenceSection?: string;
 }) {
-  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems, budget, baseVersion } = args;
+  const { supabase, presentationId, userId, doc, intent, slideId, ctx, label, model, renderProblems, budget, baseVersion, referenceSection } = args;
   const slideIndex = doc.slides.findIndex((s) => s.id === slideId) + 1;
   // Requirements for this path: deterministic, verbatim — minus slide-count
   // asks, which are deck-level and cannot be judged from a single design.
@@ -744,6 +768,7 @@ async function generateDesign(args: {
           neighbourCompositions,
           slideIndex: slideIndex || undefined,
           totalSlides: doc.slides.length,
+          referenceSection,
         }),
         undefined,
         undefined,

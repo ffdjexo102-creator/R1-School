@@ -21,6 +21,7 @@ Presentation: apply_theme{theme} update_title{title} set_deck_story{story:{topic
 Authored code: add_element{kind:"html",...,props:{code:{html,css,js?}}} CREATES a custom block; set_custom_code{elementId,code:{html,css,js?}} REWRITES an existing one. code.html is semantic markup, code.css is ordinary CSS (scoped to the block for you), code.js is optional behaviour (no network, no storage, no eval, no frame access; runtime API: r1cc.slideIndex, r1cc.total, r1cc.goTo(i), r1cc.next(), r1cc.prev(), r1cc.ready(fn)).
 Slide source: set_slide_source{slideId?|slideRef?,source:{html,css,js?},expectedSourceVersion?,narrative?} REWRITES the slide's canonical scene — the base layer the canvas renders beneath native elements. Use it when the request is about the whole slide (a bespoke scene, a custom diagram, a full-bleed visual, slide-level animation CSS): the context gives you the live scene excerpt, its revision (send it back as expectedSourceVersion), its semantic ids (target them, keep them stable), and the slide's narrative role. Small targeted change → rewrite the scene preserving everything else; full redesign → replace it. Target a slide you created in this batch with slideRef (its create_slide ref), an existing slide with its real slideId. css is scoped to the slide for you; js follows the same sandbox policy and runtime API as authored code. narrative = {purpose?,keyMessage?,role?,visualFocus?,transitionIntent?} records what the slide is for.
 Motion: set_animation{elementId,animation|null} where animation = {entrance?,emphasis?,exit?} and each step = {type,duration?,delay?,easing?} with entrance type exactly fade|slide-up|slide-left|zoom|wipe, emphasis exactly pulse|highlight, exit exactly fade, easing exactly linear|ease|ease-in|ease-out|ease-in-out.
+Media: update_media{elementId,imageUrl?,media?} where media = {autoplay?,loop?,muted?,volume 0..1?,start?,end seconds|null?} — only for media-frame elements.
 Envelope: {"plan":["..."],"operations":[...],"summary":["human-readable lines"],"destructive":false}
 props shapes (exact keys ONLY — never headline/label/caption/title keys, all text goes in props.text):
 - props.text = {paragraphs:[{runs:[{text,fontSize?,weight?,italic?,underline?,color?,fontFamily?}]}],alignment?,lineHeight?,letterSpacing?} where alignment is exactly start|center|end|justify and weight is exactly normal|bold.
@@ -83,14 +84,14 @@ export const AGENT_FIELD_GUIDE = `FIELD GUIDE (where each visual property lives 
 - Text size/color/weight/italic/underline/fontFamily → update_text.text.paragraphs[].runs[] — NEVER inside appearance.
 - appearance = fill, stroke, strokeWidth, radius, opacity ONLY.`;
 
-export function buildAgentUserPrompt(intent: string, ctx: AgentContext, executionSpec?: string): string {
+export function buildAgentUserPrompt(intent: string, ctx: AgentContext, executionSpec?: string, referenceSection?: string): string {
   const sel = ctx.selection.elementIds.length > 0
     ? `Selection: ${ctx.selection.elementIds.length} element(s) [${ctx.selection.kinds.join(', ')}] with capabilities: ${ctx.selection.capabilities.join(', ')}. Prioritize the selection unless the request is explicitly broader.`
     : 'No element selection. Reason at the current-slide level (or presentation level for generation requests).';
   return `USER INTENT (authoritative — this is the presentation to build; every requirement in it must survive into the result):
 ${packIntent(intent, 12000)}
 
-${executionSpec ? `${executionSpec}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
+${executionSpec ? `${executionSpec}\n\n` : ''}${referenceSection ? `${referenceSection}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
 ${JSON.stringify(ctx).slice(0, 12000)}
 
 ${sel}
@@ -115,6 +116,8 @@ export function buildRefinementUserPrompt(
     unmetRequirements?: string[];
     sceneFindings?: string[];
     advisorySceneFindings?: string[];
+    /** Attached reference-file context (bounded, cited) — additive. */
+    referenceSection?: string;
   },
 ): string {
   const list = weaknesses.length > 0
@@ -140,7 +143,7 @@ ${renderRequirementList(extra!.requirements!)}`
 ${report}
 
 DEFECTS TO FIX (in priority order):
-${list}${requirementLines}${unmetLines}${sceneLines}${advisoryLines}
+${list}${requirementLines}${unmetLines}${sceneLines}${advisoryLines}${extra?.referenceSection ? `\n\n${extra.referenceSection}` : ''}
 
 Fix them with the smallest set of operations that removes them: resize or move what overflows or collides, enlarge text that is too small, fix low-contrast colours, fill or remove empty space, repair a custom block that renders nothing, give an unnamed or empty slide real content, and author the missing motion or scene work called for above.
 

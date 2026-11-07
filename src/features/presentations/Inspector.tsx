@@ -16,6 +16,7 @@ import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { getComponentDef, DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
 import { R1_THEMES } from '@/lib/presentations/themes';
+import { DECKCRAFT_TRANSITIONS, TRANSITION_SOUND_DEFS, transitionDef } from '@/lib/presentations/deckcraft';
 import type { Capability } from '@/lib/presentations/registry';
 import type { PresentationElement, TableData } from '@/lib/presentations/schema';
 import { tableCellKey } from '@/lib/presentations/schema';
@@ -540,23 +541,62 @@ function InspectorPanels() {
           <div className="space-y-1.5">
             <TextField label="Name" value={slide.name} onChange={(v) => dispatch({ type: 'rename_slide', label: 'Rename slide', payload: { slideId: slide.id, name: v } })} />
             <ColorField label="Background" value={slide.background?.fill ?? '#ffffff'} onChange={(v) => dispatch({ type: 'set_slide_background', label: 'Slide background', payload: { slideId: slide.id, fill: v } })} />
-            <Row>
-              <SelectField
-                label="Transition"
-                value={slide.transition ?? 'fade'}
-                options={['none', 'fade', 'slide', 'push', 'zoom', 'wipe']}
-                onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v } })}
-              />
-              <NumberField
-                label="Duration"
-                value={slide.transitionDuration ?? 0.4}
-                min={0}
-                max={10}
-                step={0.1}
-                suffix="s"
-                onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition duration', payload: { slideId: slide.id, transition: slide.transition ?? 'fade', duration: v } })}
-              />
-            </Row>
+            {(() => {
+              const kind = slide.transition ?? 'fade';
+              const def = transitionDef(kind);
+              const opts = def?.options ?? [];
+              return (
+                <>
+                  <Row>
+                    <SelectField
+                      label="Transition"
+                      value={kind}
+                      options={DECKCRAFT_TRANSITIONS.map((d) => ({ value: d.id, label: d.label }))}
+                      onChange={(v) => {
+                        const nd = transitionDef(v);
+                        const validOpt = nd?.options.some((o) => o.value === slide.transitionOption) ? slide.transitionOption : (nd?.options[0]?.value ?? '');
+                        dispatch({ type: 'set_slide_transition', label: 'Slide transition', payload: { slideId: slide.id, transition: v, option: validOpt || undefined } });
+                      }}
+                    />
+                    <NumberField
+                      label="Duration"
+                      value={slide.transitionDuration ?? 0.4}
+                      min={0}
+                      max={10}
+                      step={0.1}
+                      suffix="s"
+                      onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition duration', payload: { slideId: slide.id, transition: kind, duration: v } })}
+                    />
+                  </Row>
+                  {opts.length > 0 && (
+                    <SelectField
+                      label="Effect"
+                      value={slide.transitionOption && opts.some((o) => o.value === slide.transitionOption) ? slide.transitionOption : opts[0].value}
+                      options={opts.map((o) => ({ value: o.value, label: o.label }))}
+                      onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition effect', payload: { slideId: slide.id, transition: kind, option: v } })}
+                    />
+                  )}
+                  <Row>
+                    <SelectField
+                      label="Sound"
+                      value={slide.transitionSound ?? 'none'}
+                      options={TRANSITION_SOUND_DEFS.map((s) => ({ value: s.id, label: s.label }))}
+                      onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition sound', payload: { slideId: slide.id, transition: kind, sound: v } })}
+                    />
+                    <CheckField
+                      label="Loop sound"
+                      checked={!!slide.transitionSoundLoop}
+                      onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Loop transition sound', payload: { slideId: slide.id, transition: kind, soundLoop: v } })}
+                    />
+                  </Row>
+                  <ToolButton
+                    label="Apply to all slides"
+                    size="xs"
+                    onClick={() => dispatch({ type: 'set_slide_transition', label: 'Apply transition to all', payload: { slideId: slide.id, transition: kind, option: slide.transitionOption, duration: slide.transitionDuration, sound: slide.transitionSound ?? 'none', soundLoop: !!slide.transitionSoundLoop, applyToAll: true } })}
+                  />
+                </>
+              );
+            })()}
             <Segmented
               ariaLabel="Build mode"
               value={slide.buildMode ?? 'auto'}

@@ -288,30 +288,93 @@ export function renderChartSvg(el: PresentationElement): string {
   const padT = 16;
   const iw = W - padL - 16;
   const ih = H - padT - padB;
-  // Same XSS hardening as the pie/donut branch above: escape the
-  // free-form series color before it reaches fill/stroke attributes.
-  const color = escapeHtml(first.color ?? CHART_COLORS[0]);
-  const xs = (i: number) => padL + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
-  const ys = (v: number) => padT + ih - (v / max) * ih;
-  let body = '';
-  if (el.kind === 'bar-chart') {
-    const bw = Math.max(8, (iw / n) * 0.55);
-    body = first.values.map((v, i) => {
-      const cx = padL + (iw / n) * (i + 0.5) - bw / 2;
-      const y = ys(v);
-      return `<rect x="${cx.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(padT + ih - y).toFixed(1)}" fill="${color}"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></rect>`;
-    }).join('');
-  } else {
-    const pts = first.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
-    if (el.kind === 'area-chart') {
-      body = `<polygon points="${padL},${padT + ih} ${pts} ${padL + iw},${padT + ih}" fill="${color}" opacity="0.25"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3"/>`;
-    } else {
-      body = `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3"/>` +
-        first.values.map((v, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="4" fill="${color}"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></circle>`).join('');
-    }
+  // Phase 6: multi-series. Stacked flag rides on element metadata (no schema
+  // change); series[0]=X + series[1]=Y with metadata.scatter renders points.
+  const meta = (el.metadata ?? {}) as Record<string, unknown>;
+  const allSeries = data.series.length > 1 ? data.series : [first];
+  if (meta.scatter === true && allSeries.length >= 2 && allSeries[0].values.length === allSeries[1].values.length) {
+    return renderScatterSvg(allSeries[0], allSeries[1], data.labels, W, H, padL, padB, padT, iw, ih);
   }
-  const labels = data.labels.map((l, i) => `<text x="${xs(i).toFixed(1)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="#6b7280">${escapeHtml(l)}</text>`).join('');
-  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${body}${labels}</svg>`;
+  const stacked = meta.stacked === true;
+  const colorAt = (i: number) => escapeHtml(allSeries[0].color ?? CHART_COLORS[i % CHART_COLORS.length]);
+  return renderMultiSeriesSvg(allSeries, data.labels, el.kind, stacked, colorAt, W, H, padL, padB, padT, iw, ih);
+}
+
+function renderScatterSvg(
+  sx: { name?: string; values: number[]; color?: string },
+  sy: { name?: string; values: number[]; color?: string },
+  labels: string[],
+  W: number, H: number, padL: number, padB: number, padT: number, iw: number, ih: number
+): string {
+  const xs = sx.values;
+  const ys = sy.values;
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs, minX + 1);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys, minY + 1);
+  const px = (x: number) => padL + ((x - minX) / (maxX - minX)) * iw;
+  const py = (y: number) => padT + ih - ((y - minY) / (maxY - minY)) * ih;
+  const color = escapeHtml(sy.color ?? CHART_COLORS[0]);
+  const dots = xs.map((x, i) => `<circle cx="${px(x).toFixed(1)}" cy="${py(ys[i]).toFixed(1)}" r="5" fill="${color}"><title>${escapeHtml(labels[i] ?? '')}: (${x}, ${ys[i]})</title></circle>`).join('');
+  const axis = `<text x="${padL + iw}" y="${H - 10}" font-size="11" text-anchor="end" fill="#6b7280">${escapeHtml(sx.name ?? 'X')}</text><text x="${padL + 2}" y="${padT}" font-size="11" fill="#6b7280">${escapeHtml(sy.name ?? 'Y')}</text>`;
+  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter chart">${dots}${axis}</svg>`;
+}
+
+function renderMultiSeriesSvg(
+  series: { name: string; values: number[]; color?: string }[],
+  labels: string[],
+  kind: string,
+  stacked: boolean,
+  colorAt: (i: number) => string,
+  W: number, H: number, padL: number, padB: number, padT: number, iw: number, ih: number
+): string {
+  const n = Math.max(...series.map((s) => s.values.length));
+  const max = Math.max(...series.map((s) => stacked ? s.values.reduce((a, b) => a + b, 0) : Math.max(...s.values, 0)), 1);
+  const ys = (v: number) => padT + ih - (v / max) * ih;
+  const xs = (i: number) => padL + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+  const colors = series.map((_, i) => escapeHtml(series[i].color ?? CHART_COLORS[i % CHART_COLORS.length]));
+  let body = '';
+  if (kind === 'bar-chart') {
+    const slot = iw / Math.max(1, n);
+    const bw = Math.max(6, (slot / series.length) * 0.7);
+    body = series.map((s, si) => {
+      let acc = 0;
+      return s.values.map((v, i) => {
+        const base = stacked ? acc : 0;
+        if (stacked) acc += v;
+        const x = padL + slot * i + (slot - bw * series.length) / 2 + si * bw;
+        const y = ys(base + v);
+        const hh = ys(base) - y;
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></rect>`;
+      }).join('');
+    }).join('');
+  } else if (kind === 'area-chart') {
+    let acc: number[] = new Array(n).fill(0);
+    body = series.map((s, si) => {
+      const base = [...acc];
+      const topPts = s.values.map((v, i) => { acc[i] += v; return { x: xs(i), y: ys(base[i] + v) }; });
+      const botPts = base.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+      const topStr = topPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const poly = `<polygon points="${botPts} ${topStr}" fill="${colors[si]}" opacity="0.4"/>`;
+      const line = `<polyline points="${topStr}" fill="none" stroke="${colors[si]}" stroke-width="2.5"/>`;
+      return poly + line;
+    }).join('');
+    if (!stacked) {
+      body = series.map((s, si) => {
+        const pts = s.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+        return `<polygon points="${padL},${padT + ih} ${pts} ${padL + iw},${padT + ih}" fill="${colors[si]}" opacity="0.25"/><polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="2.5"/>`;
+      }).join('');
+    }
+  } else {
+    body = series.map((s, si) => {
+      const pts = s.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+      return `<polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="3"/>` +
+        s.values.map((v, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="4" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></circle>`).join('');
+    }).join('');
+  }
+  const labelsSvg = labels.map((l, i) => `<text x="${xs(i).toFixed(1)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="#6b7280">${escapeHtml(l)}</text>`).join('');
+  const legend = series.length > 1 ? series.map((s, i) => `<g><rect x="${padL + i * 90}" y="4" width="10" height="10" fill="${colors[i]}"/><text x="${padL + i * 90 + 14}" y="13" font-size="11" fill="#374151">${escapeHtml(s.name)}</text></g>`).join('') : '';
+  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${legend}${body}${labelsSvg}</svg>`;
 }
 
 export function renderSlide(slide: Slide, index: number): string {

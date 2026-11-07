@@ -39,6 +39,9 @@ import { CodingDraftsProvider } from './ide/coding-drafts';
 import { CodingContextPanel } from './ide/ContextPanel';
 import { SlideNavigator } from './SlideNavigator';
 import { PropertiesBar } from './Inspector';
+import { AnimationsPanel } from './AnimationsPanel';
+import { VisualEditingSurface } from '@/features/editing/VisualEditingSurface';
+import { VisualDock } from '@/features/editing/VisualDock';
 import { AgentPanel } from './AgentPanel';
 import { MinimizedAgent } from './MinimizedAgent';
 import { PresentationMode, requestFullscreenBestEffort } from './PresentationMode';
@@ -100,14 +103,14 @@ export interface SharedStudioAccess {
 }
 
 function Shell({ presentationId, shared }: { presentationId: string; shared?: SharedStudioAccess }) {
-  const { doc, selection, dispatch, undo, redo, select, commitExternal } = usePresentationStore();
+  const { doc, selection, dispatch, undo, redo, select, commitExternal, disarmAnimationPainter } = usePresentationStore();
   const { t } = useI18n();
   const { status, saveNow, lastSaved } = useAutosave(presentationId, shared ? { shareToken: shared.token } : undefined);
   // Link-shared view/comment roles cannot mutate: the store gates every
   // command and the server re-enforces the role on each request.
   const readOnly = Boolean(shared && shared.role !== 'edit');
   const [presenting, setPresenting] = useState(false);
-  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context' | 'comments'>(shared ? 'properties' : 'agent');
+  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context' | 'comments' | 'animations' | 'visual'>(shared ? 'properties' : 'agent');
   const [dockOpen, setDockOpen] = useState(true);
   const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -296,6 +299,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           if (slide && ids.length === 1) { e.preventDefault(); dispatch({ type: 'set_layer', label: 'Send backward', payload: { slideId: slide.id, elementId: ids[0], op: 'backward' } }); }
           return;
         case 'escape':
+          disarmAnimationPainter();
           if (ids.length) select({ slideId: selection.slideId, elementIds: [] });
           return;
         case 'select-all':
@@ -730,7 +734,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               data-testid="workspace-canvas"
               aria-label={mode === 'code' ? 'Coding Mode' : t('studio.chrome.canvasRegion')}
             >
-              {mode === 'code' ? <CodingWorkspace saveState={status} /> : <SlideCanvas />}
+              {mode === 'code' ? <CodingWorkspace saveState={status} /> : <VisualEditingSurface><SlideCanvas /></VisualEditingSurface>}
             </main>
           </div>
           </CodingDraftsProvider>
@@ -772,6 +776,12 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                 >
                   <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-200 px-1.5 r1-scroll-none md:h-9 dark:border-slate-800">
                     <ToolButton label={t('studio.dock.properties')} size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
+                    {!shared && (
+                      <ToolButton label="Animations" size="sm" active={dockTab === 'animations'} onClick={() => setDockTab('animations')} />
+                    )}
+                    {!shared && (
+                      <ToolButton label="Visual" size="sm" active={dockTab === 'visual'} onClick={() => setDockTab('visual')} />
+                    )}
                     {!shared && (
                       <ToolButton
                         label={t('studio.dock.agent')}
@@ -815,6 +825,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                         selected, so switching tabs preserves the conversation. */}
                     {dockTab === 'context' ? (
                       <CodingContextPanel />
+                    ) : dockTab === 'visual' ? (
+                      <VisualDock />
+                    ) : dockTab === 'animations' ? (
+                      <AnimationsPanel />
                     ) : dockTab === 'comments' ? (
                       <CommentsPanel
                         presentationId={presentationId}

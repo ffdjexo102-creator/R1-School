@@ -19,11 +19,11 @@ export type CommandType =
   | 'fill_image_slot' | 'set_image_url'
   | 'apply_theme' | 'stack' | 'set_crop' | 'update_run' | 'update_data' | 'update_slot'
   | 'resize_group' | 'rotate_group'
-  | 'set_slide_transition' | 'set_animation' | 'set_slide_build_mode'
+  | 'set_slide_transition' | 'set_animation' | 'set_slide_build_mode' | 'apply_animation_painter'
   | 'set_custom_code'
   | 'set_slide_source' | 'set_deck_story'
   | 'add_comment' | 'remove_comment'
-  | 'apply_transaction';
+  | 'update_media' | 'apply_transaction';
 
 export interface Command {
   type: CommandType;

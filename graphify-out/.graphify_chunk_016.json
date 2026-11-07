@@ -1,0 +1,1483 @@
+{
+  "nodes": [
+    {
+      "id": "public_r1sims_titration_titration_ph",
+      "label": "pH(vb) — strong acid/strong base pH",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_resetsim",
+      "label": "resetSim",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_titration_titration_acid_base_titration",
+      "label": "Acid–Base Titration Curve",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Strong acid + strong base: pH = −log[H+] before equivalence, 7 at it, from excess OH− after. The steep pH jump near the equivalence volume is what makes an indicator (methyl orange, phenolphthalein) usable for endpoint detection."
+    },
+
+    {
+      "id": "public_r1sims_transformer_transformer_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_transformer_transformer_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_transformer_transformer_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_transformer_transformer_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_transformer_transformer_resetsim",
+      "label": "resetSim",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_transformer_transformer_turns_ratio",
+      "label": "Transformer Turns Ratio",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Shared flux links both coils: V2/V1 = N2/N1 and I1/I2 ≈ N2/N1, so power in ≈ power out with efficiency η < 1. A magnetising-inductance branch on the primary models the finite no-load current."
+    },
+
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_resetsim",
+      "label": "resetSim",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_velocity_addition_velocity_addition_relativistic_velocity_addition",
+      "label": "Relativistic Velocity Addition",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "w = (u + v)/(1 + uv/c²). Even u = v = 0.9c yields w = 0.994c, so combined speeds never reach or exceed c; a photon (v = c) stays exactly c. Contrasted on-graph with the Galilean sum u + v which can exceed c."
+    },
+
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_startaudio",
+      "label": "startAudio (Web Audio oscillator pair)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_stopaudio",
+      "label": "stopAudio",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wave_beats_wave_beats_beat_frequency",
+      "label": "Wave Beats",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Two tones of slightly different frequency add to y = 2A cos(2πΔf·t/2)·sin(2πf̄t): the amplitude envelope pulses at the beat frequency Δf = |f2 − f1| while the carrier oscillates at the mean frequency f̄."
+    },
+
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_sigma",
+      "label": "sigma(t) — Gaussian packet width",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_hbar_sim_dp",
+      "label": "HBAR_SIM_DP — Δp scale constant",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_resetsim",
+      "label": "resetSim",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wavepacket_spread_wavepacket_spread_heisenberg_uncertainty",
+      "label": "Heisenberg Uncertainty Δx·Δp ≥ ħ/2",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "A Gaussian packet free-particle-disperses as σ(t) = σ0√(1 + (ħt/2mσ0²)²): a tighter initial packet (smaller σ0) spreads faster, reflecting the fixed Δx·Δp product."
+    },
+
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_solve",
+      "label": "solve — bridge node voltages",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_resetsim",
+      "label": "resetSim",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wheatstone_bridge_wheatstone_bridge_balance",
+      "label": "Wheatstone Bridge Balance",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Balance when R1/R2 = R3/R4, giving zero galvanometer voltage; an unknown Rx is measured by nulling the galvanometer and computing Rx = R3·R2/R1."
+    },
+
+    {
+      "id": "public_r1sims_wire_force_wire_force_readui",
+      "label": "readUI",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wire_force_wire_force_step",
+      "label": "step",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wire_force_wire_force_draw",
+      "label": "draw",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wire_force_wire_force_frame",
+      "label": "frame (requestAnimationFrame loop)",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "public_r1sims_wire_force_wire_force_lorentz_force_wire",
+      "label": "Force on a Current-Carrying Wire (F = BIL sinθ)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Right-hand rule: current × field gives the force direction; flipping either I or B flips F, and F vanishes at θ = 0° or 180° because of the sinθ factor."
+    },
+
+    {
+      "id": "qa_shots_export_fixture_paintbuild",
+      "label": "paintBuild",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_export_fixture_show",
+      "label": "show",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_export_fixture_advance",
+      "label": "advance",
+      "file_type": "code",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_export_fixture_slide_stage_scaling",
+      "label": "Fixed 1280×720 Stage Scaling",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "The scene is authored on a fixed 1280×720 stage with px geometry and px typography inside %-sized boxes, then scaled as one unit to the container width (transform: scale(100cqw / 1280px)). Without this the boxes shrink below 1280px while the type does not, and text overflows and overlaps."
+    },
+    {
+      "id": "qa_shots_export_fixture_print_pass",
+      "label": "Production Print Pass (one slide per page)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "One slide per page at the exact slide size, no chrome, every build step in its final visual state, and themes/backgrounds/charts printed as authored; the browser's own print engine produces the PDF via @page size 1280px 720px and print-color-adjust: exact."
+    },
+    {
+      "id": "qa_shots_export_fixture_presenter_notes",
+      "label": "Presenter Notes Overlay",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Notes are fixed-position overlays toggled with the N key and hidden for print, so speaker material never leaks into the exported PDF."
+    },
+
+    {
+      "id": "r1_school_r1_studio_browser_app_src_gen_frontend_index_theia_browser_entry",
+      "label": "R1 Studio Browser App Entry (Theia index.html)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_browser_app_src_gen_frontend_secondary_window_theia_secondary_window",
+      "label": "R1 Studio Browser App Secondary Window",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\secondary-window.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_backend_110_js_license_microsoft_apache_notice",
+      "label": "Microsoft Apache-2.0 License Notice (r1-auth backend 110)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\110.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Microsoft",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_dependency_attributions",
+      "label": "Backend Dependency License Attributions (r1-auth)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_express",
+      "label": "Express",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "TJ Holowaychuk",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_axios",
+      "label": "Axios",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Matt Zabriskie and contributors",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_bundle_js_license_bundle_attributions",
+      "label": "Frontend Bundle License Attributions (r1-auth)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_index_theia_frontend_entry",
+      "label": "Theia Frontend Entry (r1-auth)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_theia_secondary_window",
+      "label": "Theia Secondary Window (r1-auth)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_js_license_secondary_window_attributions",
+      "label": "Secondary Window Bundle License Attributions (r1-auth)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_backend_135_js_license_dependency_attributions",
+      "label": "Backend Dependency License Attributions (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\135.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_backend_735_js_license_is_glob_notice",
+      "label": "is-glob / is-extglob MIT License Notice (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\735.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Jon Schlinkert",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_backend_758_js_license_microsoft_apache_notice",
+      "label": "Microsoft Apache-2.0 License Notice (r1-projects backend 758)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\758.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Microsoft",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_bundle_js_license_bundle_attributions",
+      "label": "Frontend Bundle License Attributions (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_index_theia_frontend_entry",
+      "label": "Theia Frontend Entry (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_secondary_window_theia_secondary_window",
+      "label": "Theia Secondary Window (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_secondary_window_js_license_secondary_window_attributions",
+      "label": "Secondary Window Bundle License Attributions (r1-projects)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_backend_135_js_license_dependency_attributions",
+      "label": "Backend Dependency License Attributions (r1-publish)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\135.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_backend_735_js_license_is_glob_notice",
+      "label": "is-glob / is-extglob MIT License Notice (r1-publish)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\735.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Jon Schlinkert",
+      "contributor": null
+    }
+  ],
+
+  "edges": [
+    {
+      "source": "public_r1sims_titration_titration_step",
+      "target": "public_r1sims_titration_titration_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_titration_titration_draw",
+      "target": "public_r1sims_titration_titration_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_titration_titration_draw",
+      "target": "public_r1sims_titration_titration_ph",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_titration_titration_frame",
+      "target": "public_r1sims_titration_titration_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_titration_titration_frame",
+      "target": "public_r1sims_titration_titration_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_titration_titration_ph",
+      "target": "public_r1sims_titration_titration_acid_base_titration",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_transformer_transformer_step",
+      "target": "public_r1sims_transformer_transformer_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_transformer_transformer_draw",
+      "target": "public_r1sims_transformer_transformer_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_transformer_transformer_frame",
+      "target": "public_r1sims_transformer_transformer_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_transformer_transformer_frame",
+      "target": "public_r1sims_transformer_transformer_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_transformer_transformer_step",
+      "target": "public_r1sims_transformer_transformer_turns_ratio",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_velocity_addition_velocity_addition_step",
+      "target": "public_r1sims_velocity_addition_velocity_addition_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_velocity_addition_velocity_addition_draw",
+      "target": "public_r1sims_velocity_addition_velocity_addition_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_velocity_addition_velocity_addition_frame",
+      "target": "public_r1sims_velocity_addition_velocity_addition_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_velocity_addition_velocity_addition_frame",
+      "target": "public_r1sims_velocity_addition_velocity_addition_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_velocity_addition_velocity_addition_step",
+      "target": "public_r1sims_velocity_addition_velocity_addition_relativistic_velocity_addition",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_wave_beats_wave_beats_startaudio",
+      "target": "public_r1sims_wave_beats_wave_beats_stopaudio",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wave_beats_wave_beats_step",
+      "target": "public_r1sims_wave_beats_wave_beats_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wave_beats_wave_beats_frame",
+      "target": "public_r1sims_wave_beats_wave_beats_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wave_beats_wave_beats_frame",
+      "target": "public_r1sims_wave_beats_wave_beats_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wave_beats_wave_beats_step",
+      "target": "public_r1sims_wave_beats_wave_beats_beat_frequency",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_step",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_step",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_sigma",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_draw",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_draw",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_sigma",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_draw",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_hbar_sim_dp",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_frame",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_frame",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wavepacket_spread_wavepacket_spread_sigma",
+      "target": "public_r1sims_wavepacket_spread_wavepacket_spread_heisenberg_uncertainty",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_step",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_step",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_solve",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_draw",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_draw",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_solve",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_frame",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_frame",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wheatstone_bridge_wheatstone_bridge_solve",
+      "target": "public_r1sims_wheatstone_bridge_wheatstone_bridge_balance",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "public_r1sims_wire_force_wire_force_step",
+      "target": "public_r1sims_wire_force_wire_force_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wire_force_wire_force_draw",
+      "target": "public_r1sims_wire_force_wire_force_readui",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wire_force_wire_force_frame",
+      "target": "public_r1sims_wire_force_wire_force_step",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wire_force_wire_force_frame",
+      "target": "public_r1sims_wire_force_wire_force_draw",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "public_r1sims_wire_force_wire_force_draw",
+      "target": "public_r1sims_wire_force_wire_force_lorentz_force_wire",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "qa_shots_export_fixture_advance",
+      "target": "qa_shots_export_fixture_paintbuild",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_export_fixture_advance",
+      "target": "qa_shots_export_fixture_show",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_export_fixture_show",
+      "target": "qa_shots_export_fixture_paintbuild",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_export_fixture_slide_stage_scaling",
+      "target": "qa_shots_export_fixture_print_pass",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_export_fixture_presenter_notes",
+      "target": "qa_shots_export_fixture_show",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+
+    {
+      "source": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_dependency_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_express",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_dependency_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_axios",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_backend_135_js_license_dependency_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_backend_135_js_license_dependency_attributions",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\135.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_dependency_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_projects_lib_backend_135_js_license_dependency_attributions",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_backend_735_js_license_is_glob_notice",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_backend_735_js_license_is_glob_notice",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\735.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_bundle_js_license_bundle_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_bundle_js_license_bundle_attributions",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_secondary_window_js_license_secondary_window_attributions",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_js_license_secondary_window_attributions",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_backend_758_js_license_microsoft_apache_notice",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_backend_110_js_license_microsoft_apache_notice",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\758.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_index_theia_frontend_entry",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_index_theia_frontend_entry",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_projects_lib_frontend_secondary_window_theia_secondary_window",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_theia_secondary_window",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_browser_app_src_gen_frontend_index_theia_browser_entry",
+      "target": "r1_school_r1_studio_browser_app_src_gen_frontend_secondary_window_theia_secondary_window",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_index_theia_frontend_entry",
+      "target": "r1_school_r1_studio_extensions_r1_auth_lib_frontend_bundle_js_license_bundle_attributions",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    }
+  ],
+
+  "hyperedges": [
+    {
+      "id": "phet_joist_sim_harness",
+      "label": "PhET joist simulation harness (shared frame/step/activeProperty contract)",
+      "nodes": [
+        "public_r1sims_titration_titration_frame",
+        "public_r1sims_transformer_transformer_frame",
+        "public_r1sims_velocity_addition_velocity_addition_frame",
+        "public_r1sims_wave_beats_wave_beats_frame",
+        "public_r1sims_wavepacket_spread_wavepacket_spread_frame",
+        "public_r1sims_wheatstone_bridge_wheatstone_bridge_frame",
+        "public_r1sims_wire_force_wire_force_frame"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html"
+    },
+    {
+      "id": "r1_studio_extension_license_attributions",
+      "label": "R1 Studio extension third-party license attributions",
+      "nodes": [
+        "r1_school_r1_studio_extensions_r1_auth_lib_backend_110_js_license_microsoft_apache_notice",
+        "r1_school_r1_studio_extensions_r1_auth_lib_backend_871_js_license_dependency_attributions",
+        "r1_school_r1_studio_extensions_r1_auth_lib_frontend_bundle_js_license_bundle_attributions",
+        "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_js_license_secondary_window_attributions",
+        "r1_school_r1_studio_extensions_r1_projects_lib_backend_135_js_license_dependency_attributions",
+        "r1_school_r1_studio_extensions_r1_projects_lib_backend_735_js_license_is_glob_notice",
+        "r1_school_r1_studio_extensions_r1_projects_lib_backend_758_js_license_microsoft_apache_notice",
+        "r1_school_r1_studio_extensions_r1_projects_lib_frontend_bundle_js_license_bundle_attributions",
+        "r1_school_r1_studio_extensions_r1_publish_lib_backend_135_js_license_dependency_attributions",
+        "r1_school_r1_studio_extensions_r1_publish_lib_backend_735_js_license_is_glob_notice"
+      ],
+      "relation": "form",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\135.js.LICENSE.txt"
+    },
+    {
+      "id": "theia_extension_frontend_entry_points",
+      "label": "Theia extension frontend entry points (index + secondary window)",
+      "nodes": [
+        "r1_school_r1_studio_browser_app_src_gen_frontend_index_theia_browser_entry",
+        "r1_school_r1_studio_browser_app_src_gen_frontend_secondary_window_theia_secondary_window",
+        "r1_school_r1_studio_extensions_r1_auth_lib_frontend_index_theia_frontend_entry",
+        "r1_school_r1_studio_extensions_r1_auth_lib_frontend_secondary_window_theia_secondary_window",
+        "r1_school_r1_studio_extensions_r1_projects_lib_frontend_index_theia_frontend_entry",
+        "r1_school_r1_studio_extensions_r1_projects_lib_frontend_secondary_window_theia_secondary_window"
+      ],
+      "relation": "form",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\index.html"
+    }
+  ],
+
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "coverage": {
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\titration\\titration.html": 146,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\transformer\\transformer.html": 163,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\velocity-addition\\velocity-addition.html": 136,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wave-beats\\wave-beats.html": 166,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wavepacket-spread\\wavepacket-spread.html": 147,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wheatstone-bridge\\wheatstone-bridge.html": 149,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\public\\r1sims\\wire-force\\wire-force.html": 137,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\export-fixture.html": 115,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\index.html": 16,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\browser-app\\src-gen\\frontend\\secondary-window.html": 33,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\110.js.LICENSE.txt": 14,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\backend\\871.js.LICENSE.txt": 304,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\bundle.js.LICENSE.txt": 71,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\index.html": 16,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\secondary-window.html": 5,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-auth\\lib\\frontend\\secondary-window.js.LICENSE.txt": 63,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\135.js.LICENSE.txt": 290,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\735.js.LICENSE.txt": 13,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\backend\\758.js.LICENSE.txt": 14,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\bundle.js.LICENSE.txt": 71,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\index.html": 16,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.html": 5,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-projects\\lib\\frontend\\secondary-window.js.LICENSE.txt": 63,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\135.js.LICENSE.txt": 290,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\735.js.LICENSE.txt": 13
+  }
+}

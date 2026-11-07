@@ -34,7 +34,7 @@ export function buildPresenterModel(doc: Presentation, index: number, step = 0):
   const clamped = slides.length === 0 ? 0 : Math.min(Math.max(index, 0), slides.length - 1);
   const slide = slides[clamped] ?? null;
   const notes = (slide?.notes ?? '').trim();
-  const build = slide ? buildPlan(slide) : { mode: 'auto' as const, order: [], total: 0 };
+  const build = slide ? buildPlan(slide) : { mode: 'auto' as const, order: [], total: 0, groups: [] };
   const buildStep = clampStep(build, step);
   return {
     slide,

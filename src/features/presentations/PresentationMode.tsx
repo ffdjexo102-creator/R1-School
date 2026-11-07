@@ -18,7 +18,8 @@ import { ElementView, SlideSourceView } from './ElementView';
 import { ScaledSlide } from './ScaledSlide';
 import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
 import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
-import { buildOrder, buildPlan, clampStep, exitMap, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
+import { buildOrder, buildPlan, clampStep, exitMap, groupDelayOffsets, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
+import { playTransitionSound } from '@/lib/presentations/transition-sound';
 import { stageCssVars } from '@/lib/presentations/stage-baseline';
 import { ToolButton } from './editor-ui';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, MonitorPlay, StickyNote, X } from 'lucide-react';
@@ -93,7 +94,8 @@ function PresentElement({ id, slideId, reduced, leave }: { id: string; slideId: 
   const el = slide?.elements.find((e) => e.id === id);
   if (!el || !slide) return null;
   const position = Math.max(buildOrder(slide).indexOf(id), 0);
-  const animation = leave ?? revealCss(el.animation, position, reduced);
+  const extraDelay = groupDelayOffsets(slide).get(el.id) ?? 0;
+  const animation = leave ?? revealCss(el.animation, position, reduced, extraDelay);
   // Slide pixels, not percentages: the stage is a real 1280×720 surface that
   // scales as one unit, so geometry and type stay locked together.
   return (
@@ -123,6 +125,8 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
   const [elapsed, setElapsed] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [chrome, setChrome] = useState(true);
+  const [laserOn, setLaserOn] = useState(false);
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,7 +136,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
   const slides = visibleSlides(doc);
   const model = buildPresenterModel(doc, idx, step);
   const plan = useMemo(
-    () => (model.slide ? buildPlan(model.slide) : { mode: 'auto' as const, order: [], total: 0 }),
+    () => (model.slide ? buildPlan(model.slide) : { mode: 'auto' as const, order: [], total: 0, groups: [] }),
     [model.slide],
   );
   const stepRef = useRef(step);
@@ -161,6 +165,14 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
       if (chromeTimer.current) clearTimeout(chromeTimer.current);
     };
   }, []);
+
+  // M11: DeckCraft plays the transition sound as the slide comes in (every entry, including the first).
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
+  useEffect(() => {
+    const s = slidesRef.current[idxRef.current];
+    playTransitionSound(s?.transitionSound, s?.transitionSoundLoop);
+  }, [idx]);
 
   const wake = useCallback(() => {
     setChrome(true);
@@ -268,6 +280,10 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
           e.preventDefault();
           goTo(slides.length - 1, clampStep(plan, plan.total));
           return;
+        case 'l':
+        case 'L':
+          setLaserOn((v) => !v);
+          return;
         case 'n':
         case 'N':
           setShowNotes((v) => !v);
@@ -291,6 +307,11 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
 
   const progress = model.total > 0 ? (model.position - 1 + (plan.total > 0 ? (model.buildStep / Math.max(1, plan.total)) * 0.5 : 0.5)) / model.total : 0;
 
+  const onStageMove = useCallback((e: React.MouseEvent) => {
+    wake();
+    if (laserOn) setLaserPos({ x: e.clientX, y: e.clientY });
+  }, [wake, laserOn]);
+
   return (
     <div
       ref={rootRef}
@@ -299,13 +320,14 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
       aria-modal="true"
       aria-label={`Presenting ${doc.title}`}
       data-testid="presentation-mode"
-      onMouseMove={wake}
+      onMouseMove={onStageMove}
       onTouchStart={wake}
       onContextMenu={(e) => {
         // Right-click navigates back; the native menu would swallow it.
         e.preventDefault();
         retreat();
       }}
+      style={laserOn ? { cursor: 'none' } : undefined}
     >
       <p className="sr-only" role="status" aria-live="polite" data-testid="present-announcement">
         {`Slide ${model.position} of ${model.total}${model.buildLabel ? `, ${model.buildLabel}` : ''}`}
@@ -363,6 +385,15 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
           </h2>
           {model.hasNotes ? <p className="whitespace-pre-wrap leading-relaxed">{model.notes}</p> : <p className="text-slate-400">No notes for this slide.</p>}
         </div>
+      )}
+
+      {laserOn && laserPos && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[60] rounded-full bg-red-500 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_14px_rgba(239,68,68,0.7)]"
+          style={{ left: laserPos.x - 7, top: laserPos.y - 7, width: 14, height: 14 }}
+          data-testid="laser-pointer"
+        />
       )}
 
       {/* Chrome: fades away while presenting, returns on any movement. */}
@@ -443,7 +474,7 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
           <div className="h-full bg-white/70 transition-[width] duration-300" style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} />
         </div>
         <p className="bg-slate-950/80 px-3 py-1 text-[10px] text-slate-500" aria-hidden="true">
-          → next · ← back · Space or Enter next · right click back · N notes · P presenter · F fullscreen · Esc exit
+          → next · ← back · Space or Enter next · right click back · N notes · P presenter · L laser · F fullscreen · Esc exit
         </p>
       </div>
     </div>

@@ -63,6 +63,15 @@ const elementProps = z.object({
   code: CustomCodeSchema.optional(),
 }).strict();
 
+const mediaPatch = z.object({
+  autoplay: z.boolean().optional(),
+  loop: z.boolean().optional(),
+  muted: z.boolean().optional(),
+  volume: boundedNum(0, 1).optional(),
+  start: boundedNum(0, 86400).optional(),
+  end: z.number().positive().max(86400).nullable().optional(),
+}).strict().optional();
+
 export const AgentOpSchema = z.discriminatedUnion('op', [
   // ── slides ──
   z.object({ op: z.literal('create_slide'), slideId: idRef.optional(), ref: slideRef.optional(), name: z.string().trim().max(200).optional(), afterSlideId: idRef.optional() }).strict(),
@@ -74,6 +83,7 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_slide_notes'), ...slideScope, notes: z.string().max(5000) }).strict(),
   z.object({ op: z.literal('toggle_slide_hidden'), ...slideScope, hidden: z.boolean() }).strict(),
   z.object({ op: z.literal('set_slide_transition'), ...slideScope, transition: SlideTransitionSchema, duration: boundedNum(0, 10).optional() }).strict(),
+  z.object({ op: z.literal('update_media'), ...slideScope, elementId: idRef, imageUrl: z.string().trim().min(1).max(2000).optional(), media: mediaPatch }).strict(),
   // ── slide source (Phase 2) ──
   // The slide's canonical scene as one atomic artifact — the same sanitized
   // source object the slide stores. expectedSourceVersion is the revision the

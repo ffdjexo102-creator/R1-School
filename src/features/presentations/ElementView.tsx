@@ -274,8 +274,24 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
           {el.text ? <TextView content={el.text} kind={el.kind} /> : null}
         </div>
       );
-    case 'rect': case 'rounded-rect': case 'media-frame':
+    case 'rect': case 'rounded-rect': case 'media-frame': {
+      // Video/audio media (Phase 7): a signed-URL `imageUrl` with video/audio
+      // mime rides on media-frame; playback config lives in metadata.media.
+      if (el.kind === 'media-frame' && el.imageUrl && /\.(mp4|webm|mp3|wav)([?#]|$)/i.test(el.imageUrl)) {
+        const pb = (((el.metadata as Record<string, unknown> | undefined)?.media ?? {}) as Record<string, unknown>);
+        const src = el.imageUrl;
+        const common = {
+          src,
+          autoPlay: Boolean(pb.autoplay),
+          loop: Boolean(pb.loop),
+          muted: Boolean(pb.muted),
+          controls: true,
+          style: { width: '100%', height: '100%', objectFit: 'contain' as const },
+        };
+        return /\.(mp4|webm)([?#]|$)/i.test(src) ? <video {...common} /> : <audio {...common} />;
+      }
       return <div style={{ ...cssAppearance(el), width: '100%', height: '100%' }} />;
+    }
     case 'circle': case 'ellipse':
       // A circle/ellipse is always a true 50% round — a pixel radius cannot
       // express an ellipse on a non-square box (it degrades to a pill).

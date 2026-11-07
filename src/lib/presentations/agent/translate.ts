@@ -278,6 +278,8 @@ export function translateOp(
       return { type: 'toggle_slide_hidden', label: 'AI: slide visibility', payload: { slideId: targetSlide(op, scope, defaultSlideId), hidden: op.hidden } };
     case 'set_slide_transition':
       return { type: 'set_slide_transition', label: 'AI: slide transition', payload: { slideId: targetSlide(op, scope, defaultSlideId), transition: op.transition, ...(op.duration !== undefined ? { duration: op.duration } : {}) } };
+    case 'update_media':
+      return { type: 'update_media', label: 'AI: edit media', payload: { slideId: targetSlide(op, scope, defaultSlideId), elementId: resolveElement(scope, op.elementId), ...(op.imageUrl !== undefined ? { imageUrl: op.imageUrl } : {}), ...(op.media !== undefined ? { media: op.media } : {}) } };
     case 'set_slide_source': {
       // The slide's canonical scene, authored directly. The source payload is
       // exempt from the data-markup guard (it IS code) and is sanitized by

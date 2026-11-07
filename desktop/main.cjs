@@ -354,6 +354,19 @@ function hardenAuthScreen() {
 }
 
 // ── Web preferences ──────────────────────────────────────────────────────────
+/** `--screenshot <file.png>`: render the app, capture the app view, save, exit. */
+function screenshotArgFromArgv(argv) {
+  const a = argv || [];
+  for (let i = 0; i < a.length; i += 1) {
+    const arg = a[i];
+    if (typeof arg !== 'string') continue;
+    if (arg === '--screenshot' && typeof a[i + 1] === 'string') return a[i + 1];
+    if (arg.startsWith('--screenshot=')) return arg.slice('--screenshot='.length);
+  }
+  return null;
+}
+const SCREENSHOT_PATH = screenshotArgFromArgv(process.argv);
+
 function baseWebPreferences() {
   return {
     preload: path.join(__dirname, 'preload.cjs'),
@@ -363,6 +376,9 @@ function baseWebPreferences() {
     webSecurity: true,
     allowRunningInsecureContent: false,
     experimentalFeatures: false,
+    // Required for reliable --screenshot capture: keep rendering even when the
+    // window is occluded/unfocused (off-screen CI / automated runs).
+    backgroundThrottling: !SCREENSHOT_PATH,
   };
 }
 
@@ -658,9 +674,43 @@ function rebuildTrayMenu() {
 }
 
 // ── Server lifecycle wiring ──────────────────────────────────────────────────
+let screenshotCaptured = false;
+let screenshotTimer = null;
+async function captureScreenshotIfRequested() {
+  if (!SCREENSHOT_PATH || screenshotCaptured || !appView || appView.webContents.isDestroyed()) return;
+  // Debounce: auth/entry redirects trigger extra loads; wait for the UI to settle.
+  if (screenshotTimer) clearTimeout(screenshotTimer);
+  screenshotTimer = setTimeout(async () => {
+    if (screenshotCaptured || !appView || appView.webContents.isDestroyed()) return;
+    screenshotCaptured = true;
+    const out = path.resolve(SCREENSHOT_PATH);
+    try {
+      // Let layout/fonts/React settle (~120 frames worth of wall time) before capture.
+      await new Promise((r) => setTimeout(r, 2200));
+      const image = await appView.webContents.capturePage();
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, image.toPNG());
+      console.log(`[r1-screenshot] wrote ${out}`);
+    } catch (err) {
+      console.error('[r1-screenshot] failed', err);
+    } finally {
+      setTimeout(() => app.exit(0), 150);
+    }
+  }, 1200);
+}
+
 function loadAppUrl(targetPath = '/') {
   if (!appView || !appOrigin) return;
   const url = `${appOrigin}${targetPath}`;
+  // In screenshot mode, capture after the page settles (redirects included).
+  if (SCREENSHOT_PATH) {
+    const onLoad = () => captureScreenshotIfRequested();
+    appView.webContents.on('did-finish-load', onLoad);
+    // Safety exit so a broken load never hangs the process.
+    setTimeout(() => {
+      if (!screenshotCaptured) captureScreenshotIfRequested();
+    }, 30000);
+  }
   appView.webContents.loadURL(url).catch(() => { /* handled by did-fail-load */ });
 }
 

@@ -555,9 +555,14 @@ export function buildDesignUserPrompt(args: {
   neighbourCompositions?: string[];
   slideIndex?: number;
   totalSlides?: number;
+  /** Attached reference-file context (bounded, cited) — additive. */
+  referenceSection?: string;
 }): string {
   const parts: string[] = [];
   parts.push(`DESIGN REQUEST (authoritative — every requirement it states must survive):\n${packIntent(args.intent, 10000)}`);
+  if (args.referenceSection) {
+    parts.push(args.referenceSection);
+  }
   if (args.direction) {
     parts.push(`${args.direction}\n\nThis slide must obey the direction above while still choosing the composition its OWN content needs.`);
   }

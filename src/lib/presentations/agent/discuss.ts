@@ -86,6 +86,7 @@ export function buildDiscussionUserPrompt(
   intent: string,
   ctx: unknown,
   history: { role: 'user' | 'agent'; text: string }[],
+  referenceSection?: string,
 ): string {
   const transcript = history
     .slice(-8)
@@ -94,7 +95,7 @@ export function buildDiscussionUserPrompt(
   return `${transcript ? `CONVERSATION SO FAR:\n${transcript}\n\n` : ''}LATEST USER MESSAGE (authoritative — carry every requirement it states):
 ${packIntent(intent, 8000)}
 
-PRESENTATION CONTEXT (scoped, authoritative ids):
+${referenceSection ? `${referenceSection}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
 ${JSON.stringify(ctx).slice(0, 12000)}
 
 Return the discussion JSON envelope now.`;

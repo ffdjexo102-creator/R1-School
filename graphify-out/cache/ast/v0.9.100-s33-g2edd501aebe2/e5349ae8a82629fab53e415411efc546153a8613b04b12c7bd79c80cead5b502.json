@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20260810000004_allow_removing_messages_and_post_media_sql", "label": "20260810000004_allow_removing_messages_and_post_media.sql", "file_type": "code", "source_file": "supabase/migrations/20260810000004_allow_removing_messages_and_post_media.sql", "source_location": null}], "edges": []}

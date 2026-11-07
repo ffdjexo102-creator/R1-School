@@ -37,7 +37,7 @@ function handleCursor(h: string): string {
 }
 
 export function SlideCanvas() {
-  const { doc, selection, select, dispatch, guidesVisible, setGuidesVisible, readOnly } = usePresentationStore();
+  const { doc, selection, select, dispatch, guidesVisible, setGuidesVisible, readOnly, animationPainter, disarmAnimationPainter } = usePresentationStore();
   const studio = useStudio();
   const wrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -196,6 +196,8 @@ export function SlideCanvas() {
     if (editingId) commitTextEdit();
     if (cellEdit) commitCellEdit();
     if (e.button !== 0) return;
+    // M11: clicking empty canvas disarms the Animation Painter.
+    if (animationPainter) disarmAnimationPainter();
     const surface = e.currentTarget;
     const p = toSlideCoords(e.clientX, e.clientY, surface);
     surface.setPointerCapture(e.pointerId);
@@ -227,6 +229,23 @@ export function SlideCanvas() {
   };
 
   const onElementPointerDown = (e: React.PointerEvent, el: PresentationElement) => {
+    // M11: armed Animation Painter — clicking an element paints the copied
+    // animation set onto it (group members together), then disarms.
+    if (animationPainter && e.button === 0 && !readOnly && slide) {
+      e.stopPropagation();
+      const targetIds =
+        el.groupId && !isolated
+          ? slide.elements.filter((x) => x.groupId === el.groupId).map((x) => x.id)
+          : [el.id];
+      dispatch({
+        type: 'apply_animation_painter',
+        label: 'Paint animations',
+        payload: { slideId: slide.id, targetIds, animation: animationPainter.animation },
+      });
+      // Single-shot painter (DeckCraft's default; see docs/deckcraft-integration.md).
+      disarmAnimationPainter();
+      return;
+    }
     if (editingId && editingId !== el.id) commitTextEdit();
     if (cellEdit && cellEdit.id !== el.id) commitCellEdit();
     if (e.button !== 0 || el.locked || el.hidden) return;

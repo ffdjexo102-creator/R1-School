@@ -1,0 +1,502 @@
+{
+  "nodes": [
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_backend_758_js_license_microsoft_apache_license",
+      "label": "Microsoft Apache-2.0 License Notice (backend/758.js)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\758.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "http://www.apache.org/licenses/LICENSE-2.0",
+      "captured_at": null,
+      "author": "Microsoft",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_es6_promise",
+      "label": "es6-promise v4.2.8 (Promises/A+ polyfill)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://raw.githubusercontent.com/stefanpenner/es6-promise/master/LICENSE",
+      "captured_at": null,
+      "author": "Yehuda Katz, Tom Dale, Stefan Penner; ES6 API conversion by Jake Archibald",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_buffer",
+      "label": "buffer module (node.js for the browser)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://feross.org",
+      "captured_at": null,
+      "author": "Feross Aboukhadijeh",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_perfect_scrollbar",
+      "label": "perfect-scrollbar v1.5.6",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Hyunje Jun, MDBootstrap and Contributors",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_microsoft_apache_license",
+      "label": "Microsoft Apache-2.0 License Notice (frontend bundle)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "http://www.apache.org/licenses/LICENSE-2.0",
+      "captured_at": null,
+      "author": "Microsoft",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_dompurify",
+      "label": "DOMPurify 2.5.9",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://github.com/cure53/DOMPurify/blob/2.5.9/LICENSE",
+      "captured_at": null,
+      "author": "Cure53 and other contributors",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_ieee754",
+      "label": "ieee754 (BSD-3-Clause)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://feross.org/opensource",
+      "captured_at": null,
+      "author": "Feross Aboukhadijeh",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+      "label": "React (react-dom.production.min.js)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react",
+      "label": "React (react.production.min.js)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_scheduler",
+      "label": "React Scheduler (scheduler.production.min.js)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_uri_js",
+      "label": "URI.js v4.4.1",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "http://github.com/garycourt/uri-js",
+      "captured_at": null,
+      "author": "Gary Court",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_index_eclipse_theia_page",
+      "label": "Eclipse Theia Frontend Entry Page (index.html)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_eclipse_theia_secondary_page",
+      "label": "Eclipse Theia Secondary Window Shell (secondary-window.html)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_eclipse_theia",
+      "label": "Eclipse Theia",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_buffer",
+      "label": "buffer module (node.js for the browser) — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://feross.org",
+      "captured_at": null,
+      "author": "Feross Aboukhadijeh",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_perfect_scrollbar",
+      "label": "perfect-scrollbar v1.5.6 — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Hyunje Jun, MDBootstrap and Contributors",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_microsoft_apache_license",
+      "label": "Microsoft Apache-2.0 License Notice (secondary-window bundle)",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "http://www.apache.org/licenses/LICENSE-2.0",
+      "captured_at": null,
+      "author": "Microsoft",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_dompurify",
+      "label": "DOMPurify 2.5.9 — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://github.com/cure53/DOMPurify/blob/2.5.9/LICENSE",
+      "captured_at": null,
+      "author": "Cure53 and other contributors",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_ieee754",
+      "label": "ieee754 (BSD-3-Clause) — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "https://feross.org/opensource",
+      "captured_at": null,
+      "author": "Feross Aboukhadijeh",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react_dom",
+      "label": "React (react-dom.production.min.js) — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react",
+      "label": "React (react.production.min.js) — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_scheduler",
+      "label": "React Scheduler (scheduler.production.min.js) — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": "Facebook, Inc. and its affiliates",
+      "contributor": null
+    },
+    {
+      "id": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_uri_js",
+      "label": "URI.js v4.4.1 — secondary window bundle",
+      "file_type": "document",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "source_url": "http://github.com/garycourt/uri-js",
+      "captured_at": null,
+      "author": "Gary Court",
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_scheduler",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_buffer",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_ieee754",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_index_eclipse_theia_page",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_eclipse_theia",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html",
+      "source_location": "title",
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_eclipse_theia_secondary_page",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_eclipse_theia",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.html",
+      "source_location": "title",
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_index_eclipse_theia_page",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_eclipse_theia_secondary_page",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_eclipse_theia",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.65,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_backend_758_js_license_microsoft_apache_license",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_microsoft_apache_license",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\758.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_backend_758_js_license_microsoft_apache_license",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_microsoft_apache_license",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\758.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_buffer",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_buffer",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_perfect_scrollbar",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_perfect_scrollbar",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_dompurify",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_dompurify",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_ieee754",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_ieee754",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react_dom",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_scheduler",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_scheduler",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_uri_js",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_uri_js",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_eclipse_theia_secondary_page",
+      "target": "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_dompurify",
+      "relation": "conceptually_related_to",
+      "confidence": "AMBIGUOUS",
+      "confidence_score": 0.25,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.html",
+      "source_location": null,
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "frontend_bundle_third_party_libraries",
+      "label": "Third-party libraries bundled into lib/frontend/bundle.js",
+      "nodes": [
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_es6_promise",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_buffer",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_perfect_scrollbar",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_microsoft_apache_license",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_dompurify",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_ieee754",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react_dom",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_react",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_scheduler",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_bundle_js_license_uri_js"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt"
+    },
+    {
+      "id": "secondary_window_bundle_third_party_libraries",
+      "label": "Third-party libraries bundled into lib/frontend/secondary-window.js",
+      "nodes": [
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_buffer",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_perfect_scrollbar",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_microsoft_apache_license",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_dompurify",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_ieee754",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react_dom",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_react",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_scheduler",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_js_license_uri_js"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt"
+    },
+    {
+      "id": "theia_frontend_html_shells",
+      "label": "Eclipse Theia frontend HTML shells (main + secondary window)",
+      "nodes": [
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_index_eclipse_theia_page",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_secondary_window_eclipse_theia_secondary_page",
+        "r1_school_r1_studio_extensions_r1_publish_lib_frontend_eclipse_theia"
+      ],
+      "relation": "form",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "coverage": {
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\backend\\758.js.LICENSE.txt": 14,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\bundle.js.LICENSE.txt": 71,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\index.html": 16,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.html": 5,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\R1 School\\r1-studio\\extensions\\r1-publish\\lib\\frontend\\secondary-window.js.LICENSE.txt": 63
+  }
+}

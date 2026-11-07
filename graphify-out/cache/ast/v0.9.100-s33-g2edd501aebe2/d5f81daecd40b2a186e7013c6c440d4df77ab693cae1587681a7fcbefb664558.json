@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20260925000000_presentations_checkpoint_management_sql", "label": "20260925000000_presentations_checkpoint_management.sql", "file_type": "code", "source_file": "supabase/migrations/20260925000000_presentations_checkpoint_management.sql", "source_location": null}], "edges": []}

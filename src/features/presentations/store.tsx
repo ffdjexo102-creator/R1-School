@@ -26,6 +26,8 @@ interface EditorState {
   guidesVisible: boolean;
   /** Slide the agent just changed — the filmstrip marks it, transiently. */
   flashSlideId: string | null;
+  /** M11: armed Animation Painter — holds the source animation until applied or disarmed. */
+  animationPainter: { sourceId: string; animation: unknown } | null;
 }
 
 /**
@@ -74,7 +76,9 @@ type Action =
   | { type: 'load'; doc: Presentation }
   | { type: 'commit_external'; doc: Presentation; label: string }
   | { type: 'flash_slide'; slideId: string | null }
-  | { type: 'set_guides'; visible: boolean };
+  | { type: 'set_guides'; visible: boolean }
+  | { type: 'arm_animation_painter'; sourceId: string; animation: unknown }
+  | { type: 'disarm_animation_painter' };
 
 function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
@@ -108,7 +112,7 @@ function reducer(state: EditorState, action: Action): EditorState {
     case 'set_clipboard':
       return { ...state, clipboard: action.clipboard };
     case 'load':
-      return { ...state, history: createHistory(action.doc), selection: { slideId: action.doc.slides[0]?.id ?? null, elementIds: [] }, clipboard: null };
+      return { ...state, history: createHistory(action.doc), selection: { slideId: action.doc.slides[0]?.id ?? null, elementIds: [] }, clipboard: null, animationPainter: null };
     case 'commit_external': {
       // Server-committed results (AI agent): exactly ONE undo entry, and the
       // document is re-validated before it touches history.
@@ -124,12 +128,16 @@ function reducer(state: EditorState, action: Action): EditorState {
         console.warn('[presentations] external commit invalid', check.issues[0]);
         return state;
       }
-      return { ...state, history: pushHistory(state.history, next, action.label), selection: repairSelection(next, state.history.present, state.selection) };
+      return { ...state, history: pushHistory(state.history, next, action.label), selection: repairSelection(next, state.history.present, state.selection), animationPainter: null };
     }
     case 'flash_slide':
       return state.flashSlideId === action.slideId ? state : { ...state, flashSlideId: action.slideId };
     case 'set_guides':
       return state.guidesVisible === action.visible ? state : { ...state, guidesVisible: action.visible };
+    case 'arm_animation_painter':
+      return { ...state, animationPainter: { sourceId: action.sourceId, animation: action.animation } };
+    case 'disarm_animation_painter':
+      return state.animationPainter ? { ...state, animationPainter: null } : state;
     default:
       return state;
   }
@@ -157,6 +165,10 @@ interface StoreApi {
   flashSlideId: string | null;
   /** Mark a slide as freshly changed (agent work). Clears itself. */
   flashSlide: (slideId: string | null) => void;
+  /** M11: the armed Animation Painter, if any — canvas clicks apply it. */
+  animationPainter: EditorState['animationPainter'];
+  armAnimationPainter: (sourceId: string, animation: unknown) => void;
+  disarmAnimationPainter: () => void;
 }
 
 const Ctx = createContext<StoreApi | null>(null);
@@ -170,6 +182,7 @@ export function PresentationStoreProvider({ initial, children, readOnly = false 
     clipboard: null,
     guidesVisible: true,
     flashSlideId: null as string | null,
+    animationPainter: null,
   }));
   const dispatch = useCallback((cmd: Command) => {
     if (readOnly) return;
@@ -188,6 +201,8 @@ export function PresentationStoreProvider({ initial, children, readOnly = false 
   const load = useCallback((doc: Presentation) => send({ type: 'load', doc }), []);
   const setGuidesVisible = useCallback((visible: boolean) => send({ type: 'set_guides', visible }), []);
   const flashSlide = useCallback((slideId: string | null) => send({ type: 'flash_slide', slideId }), []);
+  const armAnimationPainter = useCallback((sourceId: string, animation: unknown) => send({ type: 'arm_animation_painter', sourceId, animation }), []);
+  const disarmAnimationPainter = useCallback(() => send({ type: 'disarm_animation_painter' }), []);
 
   // The flash is a visual acknowledgement, not state: it expires on its own so
   // a stale highlight can never be left behind in the filmstrip.
@@ -219,8 +234,11 @@ export function PresentationStoreProvider({ initial, children, readOnly = false 
       setGuidesVisible,
       flashSlideId: state.flashSlideId,
       flashSlide,
+      animationPainter: state.animationPainter,
+      armAnimationPainter,
+      disarmAnimationPainter,
     }),
-    [state, readOnly, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal, setGuidesVisible, flashSlide],
+    [state, readOnly, dispatch, doUndo, doRedo, select, setClipboard, load, commitExternal, setGuidesVisible, flashSlide, armAnimationPainter, disarmAnimationPainter],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

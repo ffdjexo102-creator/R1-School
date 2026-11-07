@@ -43,9 +43,12 @@
     "firebase": "^10.9.0",
     "gsap": "^3.15.0",
     "idb": "^7.1.1",
+    "jszip": "^3.10.2",
     "katex": "^0.16.47",
     "lucide-react": "0.400.0",
+    "mammoth": "^1.13.0",
     "next": "16.4.2",
+    "pdf-parse": "^2.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
@@ -56,6 +59,7 @@
     "tailwind-merge": "^2.2.2",
     "three": "^0.174.0",
     "webm-muxer": "^5.1.4",
+    "xlsx": "^0.18.5",
     "zod": "^3.22.4"
   },
   "devDependencies": {

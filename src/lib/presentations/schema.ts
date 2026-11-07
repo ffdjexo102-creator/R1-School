@@ -349,6 +349,25 @@ export const DiagramDataSchema = z.object({
 });
 export type DiagramData = z.infer<typeof DiagramDataSchema>;
 
+// ─── Slide transitions (M11: DeckCraft-compatible gallery added) ─────
+// Legacy values keep their meaning; new values map to CSS in lib/presentations/motion.ts.
+export const TRANSITION_KINDS = [
+  // R1 legacy ids
+  'none', 'fade', 'slide', 'push', 'zoom', 'wipe',
+  // DeckCraft Subtle (verified)
+  'morph', 'split', 'reveal', 'cut', 'randomBar', 'shape', 'uncover', 'cover', 'flash',
+  // DeckCraft Exciting (verified)
+  'fallOver', 'drape', 'curtains', 'wind', 'prestige', 'fracture', 'crush',
+  'peelOff', 'pageCurlDouble', 'airplane', 'origami', 'dissolve', 'checker',
+  'blinds', 'clock', 'ripple', 'honeycomb', 'glitter', 'vortex', 'shred',
+  'switch', 'flip', 'gallery', 'cube', 'doors', 'box', 'comb', 'random',
+  // DeckCraft Dynamic Content (verified)
+  'pan', 'ferris', 'conveyor', 'rotate', 'window', 'orbit', 'flythrough',
+] as const;
+
+/** DeckCraft built-in transition sounds (synthesized by the browser, no shipped assets). */
+export const TRANSITION_SOUNDS = ['none', 'chime', 'click', 'camera', 'whoosh', 'drumRoll', 'laser'] as const;
+
 // ─── Motion foundation (M2: schema + validation only, no animation engine) ──
 // Elements may declare entrance/emphasis/exit animations; slides declare
 // transitions. Renderers (present mode, HTML export) may honor them later
@@ -356,11 +375,24 @@ export type DiagramData = z.infer<typeof DiagramDataSchema>;
 
 export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 
+/** DeckCraft-compatible start triggers (animation.timing). Default: onClick. */
+export const ANIMATION_STARTS = ['onClick', 'withPrevious', 'afterPrevious'] as const;
+
 export const MotionStepSchema = z.object({
   type: z.string().trim().max(40),
   duration: z.number().finite().min(0).max(10).optional(),
   delay: z.number().finite().min(0).max(30).optional(),
   easing: z.enum(EASINGS).optional(),
+  /** M11 (DeckCraft parity): how this step is triggered. Absent = onClick. */
+  start: z.enum(ANIMATION_STARTS).optional(),
+  /** M11: play count. Absent = 1 (DeckCraft default). */
+  repeat: z.number().int().min(1).max(20).optional(),
+  /** M11: rewind (restart from beginning) — reserved, UI-exposed, honored as iteration direction. */
+  rewind: z.boolean().optional(),
+  /** M11: explicit build order. Absent = layerIndex order (legacy behaviour). */
+  order: z.number().int().min(0).max(299).optional(),
+  /** M11: text build granularity for text-bearing elements. */
+  textBuild: z.enum(['asOne', 'byParagraph', 'byWord', 'byLetter']).optional(),
 });
 export type MotionStep = z.infer<typeof MotionStepSchema>;
 
@@ -511,9 +543,15 @@ export const SlideSchema = z.object({
   background: SlideBackgroundSchema,
   source: SlideSourceSchema,
   narrative: SlideNarrativeSchema,
-  transition: z.enum(['none', 'fade', 'slide', 'push', 'zoom', 'wipe']).optional().default('fade'),
+  transition: z.enum(TRANSITION_KINDS).optional().default('fade'),
   transitionDuration: z.number().finite().min(0).max(10).optional(),
   transitionEasing: z.enum(EASINGS).optional(),
+  /** M11 (DeckCraft parity): effect option for the transition (gallery-specific, e.g. push "u|d|l|r", fade "throughBlack"). */
+  transitionOption: z.string().trim().max(40).optional(),
+  /** M11: transition sound, plays as the slide comes in (synthesized in-browser). */
+  transitionSound: z.enum(TRANSITION_SOUNDS).optional(),
+  /** M11: loop the transition sound until the next sound (DeckCraft "Loop Until Next Sound"). */
+  transitionSoundLoop: z.boolean().optional(),
   /** M8: 'auto' plays entrances on slide entry (M4 behaviour); 'manual' reveals them step by step. */
   buildMode: z.enum(['auto', 'manual']).optional().default('auto'),
   notes: z.string().max(5000).optional().default(''),

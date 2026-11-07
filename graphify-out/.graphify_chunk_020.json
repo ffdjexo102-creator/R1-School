@@ -1,0 +1,635 @@
+{
+  "nodes": [
+    {
+      "id": "qa_shots_clean_learn_screen",
+      "label": "R1 University Clean Learn Screen Screenshot (unstyled CSS)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-learn-screen.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_learn_screen_twelve_part_lesson",
+      "label": "Twelve-Part Lesson with Contents Rail and Completion Meter",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-learn-screen.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_product_screen",
+      "label": "R1 University Product Overview Screenshot (five numbered platform sections, unstyled)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_progress_screen",
+      "label": "R1 University Progress and Creator Screenshot (leaderboard plus founder bio)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-progress-screen.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_0_r1_university_dashboard",
+      "label": "Fully Styled Dashboard Window Screenshot (sidebar nav, continue studying, standing panel)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_0_r1_university_dashboard_sidebar_nav",
+      "label": "R1 University Sidebar Navigation (Dashboard, Lessons, Course Generator, Lesson Studio, Progress)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_0_r1_university_dashboard_stage_mastery",
+      "label": "Stage Mastery 71% Panel on Dashboard",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_1_r1_university_dashboard",
+      "label": "Blank White Dashboard Render (window screenshot capture)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_2_r1_university_study_assistant",
+      "label": "Blank White Study Assistant Render (window screenshot capture)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-2-r1_university___study_assistant.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_3_r1_university_lesson",
+      "label": "Blank White Lesson Render (window screenshot capture)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-3-r1_university___lesson.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_clean_window_4_r1_university_progress",
+      "label": "Blank White Progress Render (window screenshot capture)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-4-r1_university___progress.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_blank_render_regression",
+      "label": "Blank Render Regression in QA Window Screenshots",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_coursegen_fixed",
+      "label": "Course Generator Error State - Sanitized User-Facing Message",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_coursegen_fixed_error_sanitization",
+      "label": "Error Sanitization Rationale - Replace Provider Payloads with Actionable Guidance",
+      "file_type": "rationale",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_coursegen_raw_error",
+      "label": "Course Generator Error State - Raw Gemini API Key Error Dump",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-raw-error.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_coursegen_raw_error_gemini_api_key_leak",
+      "label": "Gemini API Key Exposure in Raw Error Payload",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-raw-error.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_0",
+      "label": "Dashboard Screenshot with Unstyled Top Navigation Only",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-0.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_0_stage_mastery_indicator",
+      "label": "Stage Mastery Tracked Separately from XP and Level",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-0.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_1",
+      "label": "Dashboard Screenshot with Overlapping Sections (missing grid layout)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-1.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_2",
+      "label": "Study Assistant Screenshot with Broken Chat Layout (model picker, power presets, persona)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-2.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_3",
+      "label": "Lesson Screenshot with Unstyled Contents Rail (stages 1-6 plus six more parts)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-3.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_4",
+      "label": "Progress Screenshot with Unstyled XP Leaderboard (Level 4, Rank 3)",
+      "file_type": "image",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-4.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "qa_shots_dashboard_clean_vis_4_xp_leaderboard",
+      "label": "XP Leaderboard with Teachers and Admins Excluded",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-4.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "qa_shots_clean_learn_screen",
+      "target": "qa_shots_clean_learn_screen_twelve_part_lesson",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-learn-screen.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_clean_learn_screen",
+      "target": "qa_shots_dashboard_clean_vis_3",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-learn-screen.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_clean_product_screen",
+      "target": "qa_shots_clean_window_0_r1_university_dashboard",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_clean_product_screen",
+      "target": "qa_shots_dashboard_clean_vis_2",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png",
+      "source_location": null,
+      "weight": 0.8
+    },
+    {
+      "source": "qa_shots_clean_product_screen",
+      "target": "qa_shots_dashboard_clean_vis_4_xp_leaderboard",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png",
+      "source_location": null,
+      "weight": 0.8
+    },
+    {
+      "source": "qa_shots_clean_progress_screen",
+      "target": "qa_shots_dashboard_clean_vis_4_xp_leaderboard",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-progress-screen.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_clean_progress_screen",
+      "target": "qa_shots_dashboard_clean_vis_4",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-progress-screen.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_clean_window_0_r1_university_dashboard",
+      "target": "qa_shots_clean_window_0_r1_university_dashboard_sidebar_nav",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_clean_window_0_r1_university_dashboard",
+      "target": "qa_shots_dashboard_clean_vis_0",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_clean_window_0_r1_university_dashboard",
+      "target": "qa_shots_clean_window_0_r1_university_dashboard_stage_mastery_placeholder",
+      "relation": "references",
+      "confidence": "AMBIGUOUS",
+      "confidence_score": 0.2,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png",
+      "source_location": null,
+      "weight": 0.5
+    },
+    {
+      "source": "qa_shots_clean_window_1_r1_university_dashboard",
+      "target": "qa_shots_blank_render_regression",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png",
+      "source_location": null,
+      "weight": 0.95
+    },
+    {
+      "source": "qa_shots_clean_window_2_r1_university_study_assistant",
+      "target": "qa_shots_blank_render_regression",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-2-r1_university___study_assistant.png",
+      "source_location": null,
+      "weight": 0.95
+    },
+    {
+      "source": "qa_shots_clean_window_3_r1_university_lesson",
+      "target": "qa_shots_blank_render_regression",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-3-r1_university___lesson.png",
+      "source_location": null,
+      "weight": 0.95
+    },
+    {
+      "source": "qa_shots_clean_window_4_r1_university_progress",
+      "target": "qa_shots_blank_render_regression",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-4-r1_university___progress.png",
+      "source_location": null,
+      "weight": 0.95
+    },
+    {
+      "source": "qa_shots_blank_render_regression",
+      "target": "qa_shots_dashboard_clean_vis_0",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.65,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png",
+      "source_location": null,
+      "weight": 0.6
+    },
+    {
+      "source": "qa_shots_coursegen_raw_error",
+      "target": "qa_shots_coursegen_raw_error_gemini_api_key_leak",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-raw-error.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_coursegen_fixed",
+      "target": "qa_shots_coursegen_fixed_error_sanitization",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_coursegen_fixed_error_sanitization",
+      "target": "qa_shots_coursegen_fixed",
+      "relation": "rationale_for",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_coursegen_fixed",
+      "target": "qa_shots_coursegen_raw_error",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "weight": 0.9
+    },
+    {
+      "source": "qa_shots_coursegen_fixed_error_sanitization",
+      "target": "qa_shots_coursegen_raw_error_gemini_api_key_leak",
+      "relation": "rationale_for",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png",
+      "source_location": null,
+      "weight": 0.85
+    },
+    {
+      "source": "qa_shots_coursegen_raw_error",
+      "target": "qa_shots_clean_window_0_r1_university_dashboard",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-raw-error.png",
+      "source_location": null,
+      "weight": 0.7
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_0",
+      "target": "qa_shots_dashboard_clean_vis_0_stage_mastery_indicator",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-0.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_0",
+      "target": "qa_shots_clean_window_0_r1_university_dashboard_sidebar_nav",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-0.png",
+      "source_location": null,
+      "weight": 0.85
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_1",
+      "target": "qa_shots_dashboard_clean_vis_0",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-1.png",
+      "source_location": null,
+      "weight": 0.85
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_1",
+      "target": "qa_shots_dashboard_clean_vis_0_stage_mastery_indicator",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-1.png",
+      "source_location": null,
+      "weight": 0.75
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_2",
+      "target": "qa_shots_clean_window_2_r1_university_study_assistant",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-2.png",
+      "source_location": null,
+      "weight": 0.75
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_2",
+      "target": "qa_shots_coursegen_fixed_error_sanitization",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.65,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-2.png",
+      "source_location": null,
+      "weight": 0.6
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_3",
+      "target": "qa_shots_clean_window_3_r1_university_lesson",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-3.png",
+      "source_location": null,
+      "weight": 0.75
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_3",
+      "target": "qa_shots_clean_learn_screen_twelve_part_lesson",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-3.png",
+      "source_location": null,
+      "weight": 0.85
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_4",
+      "target": "qa_shots_dashboard_clean_vis_4_xp_leaderboard",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-4.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "qa_shots_dashboard_clean_vis_4",
+      "target": "qa_shots_clean_window_4_r1_university_progress",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-4.png",
+      "source_location": null,
+      "weight": 0.75
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "qa_window_blank_render_regression_set",
+      "label": "QA Window Screenshot Blank Render Regression Set",
+      "nodes": [
+        "qa_shots_clean_window_1_r1_university_dashboard",
+        "qa_shots_clean_window_2_r1_university_study_assistant",
+        "qa_shots_clean_window_3_r1_university_lesson",
+        "qa_shots_clean_window_4_r1_university_progress",
+        "qa_shots_blank_render_regression"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png"
+    },
+    {
+      "id": "dashboard_qa_capture_progression",
+      "label": "Dashboard Styling Capture Progression (styled to unstyled to blank)",
+      "nodes": [
+        "qa_shots_clean_window_0_r1_university_dashboard",
+        "qa_shots_dashboard_clean_vis_0",
+        "qa_shots_dashboard_clean_vis_1",
+        "qa_shots_clean_window_1_r1_university_dashboard",
+        "qa_shots_dashboard_clean_vis_0_stage_mastery_indicator"
+      ],
+      "relation": "form",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-1.png"
+    },
+    {
+      "id": "r1_university_core_screen_surfaces",
+      "label": "R1 University Core Screen Surfaces (learn, product, progress, studio, lesson, leaderboard)",
+      "nodes": [
+        "qa_shots_clean_learn_screen",
+        "qa_shots_clean_product_screen",
+        "qa_shots_clean_progress_screen",
+        "qa_shots_clean_learn_screen_twelve_part_lesson",
+        "qa_shots_dashboard_clean_vis_4_xp_leaderboard"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "coverage": {
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-learn-screen.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-product-screen.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-progress-screen.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-0-r1_university___dashboard.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-1-r1_university___dashboard.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-2-r1_university___study_assistant.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-3-r1_university___lesson.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\clean-window-4-r1_university___progress.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-fixed.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\coursegen-raw-error.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-0.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-1.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-2.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-3.png": 1,
+    "C:\\Users\\youssouf\\Workspace\\01-Work\\Software-Development\\R1-School\\qa-shots\\dashboard-clean-vis-4.png": 1
+  }
+}

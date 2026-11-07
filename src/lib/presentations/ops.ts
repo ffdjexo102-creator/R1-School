@@ -4,7 +4,7 @@
 
 import type { Command } from './commands';
 import type { ElementGroup, Presentation, PresentationElement, Slide } from './schema';
-import { MAX_DECK_COMMENTS, createSlide, newId, stableId } from './schema';
+import { MAX_DECK_COMMENTS, TRANSITION_KINDS, TRANSITION_SOUNDS, MotionSchema, createSlide, newId, stableId } from './schema';
 import { createElement, getComponentDef } from './registry';
 import {
   ERASED_SCENE_ERROR,
@@ -586,23 +586,69 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       return next;
     }
     case 'set_slide_transition': {
-      const slide = getSlide(next, String(p.slideId));
-      if (
-        p.transition === 'none' || p.transition === 'fade' || p.transition === 'slide' ||
-        p.transition === 'push' || p.transition === 'zoom' || p.transition === 'wipe'
-      ) {
-        slide.transition = p.transition;
+      // M11 (DeckCraft parity): the full gallery, effect options and sounds;
+      // `applyToAll` commits every slide in the same undo step. Legacy callers
+      // rely on unknown transition names being ignored (never stored).
+      const applyAll = p.applyToAll === true;
+      const rawKind = typeof p.transition === 'string' ? p.transition : undefined;
+      const kind = rawKind !== undefined && (TRANSITION_KINDS as readonly string[]).includes(rawKind) ? rawKind : undefined;
+      const sound = typeof p.sound === 'string' ? p.sound : undefined;
+      if (sound !== undefined && !(TRANSITION_SOUNDS as readonly string[]).includes(sound)) {
+        throw new Error('Unknown transition sound');
       }
-      if (p.duration !== undefined) slide.transitionDuration = Math.max(0, Math.min(10, Number(p.duration)));
-      if (p.easing !== undefined) slide.transitionEasing = p.easing;
+      const option = typeof p.option === 'string' ? p.option.trim().slice(0, 40) : undefined;
+      const duration = p.duration !== undefined ? Math.max(0, Math.min(10, Number(p.duration))) : undefined;
+      const targets = applyAll ? next.slides : [getSlide(next, String(p.slideId))];
+      if (applyAll && p.slideId !== undefined) {
+        // The calling slide must exist even when the payload names one.
+        getSlide(next, String(p.slideId));
+      }
+      for (const slide of targets) {
+        if (kind !== undefined) slide.transition = kind as (typeof TRANSITION_KINDS)[number];
+        if (option !== undefined) slide.transitionOption = option === '' ? undefined : option;
+        if (sound !== undefined) slide.transitionSound = sound === 'none' ? undefined : (sound as (typeof TRANSITION_SOUNDS)[number]);
+        if (typeof p.soundLoop === 'boolean') slide.transitionSoundLoop = p.soundLoop;
+        if (duration !== undefined) slide.transitionDuration = duration;
+        if (p.easing !== undefined) slide.transitionEasing = p.easing as Slide['transitionEasing'];
+      }
       return next;
     }
     case 'set_animation': {
       const slide = getSlide(next, String(p.slideId));
       const el = slide.elements.find((e) => e.id === String(p.elementId));
       if (!el) throw new Error('Unknown element');
-      if (p.animation === null || p.animation === undefined) delete el.animation;
-      else el.animation = clone(p.animation);
+      if (p.animation === null || p.animation === undefined) {
+        delete el.animation;
+        return next;
+      }
+      // M11: never trust the payload — parse through the motion schema so
+      // unknown fields are stripped and bad values reject the command.
+      const parsed = MotionSchema.safeParse(p.animation);
+      if (!parsed.success) throw new Error('Invalid animation');
+      el.animation = clone(parsed.data ?? {});
+      return next;
+    }
+    case 'apply_animation_painter': {
+      // M11 (DeckCraft animation.painterApply): copy one element's animation
+      // payload onto N targets, as ONE undo step. Locked targets are skipped.
+      const slide = getSlide(next, String(p.slideId));
+      const ids = Array.isArray(p.targetIds) ? p.targetIds.map(String) : [];
+      if (ids.length === 0) throw new Error('No target elements');
+      if (p.animation === null) {
+        for (const id of ids) {
+          const el = slide.elements.find((e) => e.id === id);
+          if (el && !el.locked) delete el.animation;
+        }
+        return next;
+      }
+      const parsed = MotionSchema.safeParse(p.animation);
+      if (!parsed.success) throw new Error('Invalid animation');
+      const payload = clone(parsed.data ?? {});
+      for (const id of ids) {
+        const el = slide.elements.find((e) => e.id === id);
+        if (!el || el.locked) continue;
+        el.animation = clone(payload);
+      }
       return next;
     }
     case 'set_custom_code': {
@@ -643,6 +689,30 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
     }
     case 'update_title': {
       next.title = String(p.title ?? next.title).slice(0, 300);
+      return next;
+    }
+    case 'update_media': {
+      // Phase 7 media: playback config for media-frame elements (additive).
+      const slide = getSlide(next, String(p.slideId));
+      const el = slide.elements.find((e) => e.id === String(p.elementId));
+      if (!el) throw new Error('Unknown element');
+      if (el.locked) return next;
+      if (el.kind !== 'media-frame') throw new Error('Only media-frame elements may carry media');
+      if (typeof p.imageUrl === 'string' && p.imageUrl.trim()) el.imageUrl = p.imageUrl.trim().slice(0, 2000);
+      if (p.media && typeof p.media === 'object') {
+        const m = p.media as Record<string, unknown>;
+        const prev = ((el.metadata as Record<string, unknown> | undefined)?.media ?? {}) as Record<string, unknown>;
+        const nextMedia: Record<string, unknown> = { ...prev };
+        if (typeof m.autoplay === 'boolean') nextMedia.autoplay = m.autoplay;
+        if (typeof m.loop === 'boolean') nextMedia.loop = m.loop;
+        if (typeof m.muted === 'boolean') nextMedia.muted = m.muted;
+        if (typeof m.volume === 'number' && m.volume >= 0 && m.volume <= 1) nextMedia.volume = m.volume;
+        if (typeof m.start === 'number' && m.start >= 0) nextMedia.start = m.start;
+        if (m.end === null) nextMedia.end = null;
+        else if (typeof m.end === 'number' && m.end > 0) nextMedia.end = m.end;
+        el.metadata = { ...(el.metadata ?? {}), media: nextMedia };
+      }
+      markTouched(el);
       return next;
     }
     case 'apply_transaction': {

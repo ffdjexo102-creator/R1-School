@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { migratePresentation } from '@/lib/presentations/schema';
 import { canonicalizeDocumentCode } from '@/lib/presentations/custom-code';
 import { validatePresentation } from '@/lib/presentations/validator';
+import { fingerprint } from '@/lib/presentations/fingerprint';
 
 export const runtime = 'nodejs';
 
@@ -34,6 +35,34 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   return NextResponse.json({ presentation: row });
 }
 
+/**
+ * The row a CAS writer lost to: re-read it so the client can merge against
+ * the exact state that refused its write. 409 with the current document —
+ * never a silent overwrite, never a bare "try again".
+ */
+async function staleSaveResponse(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  id: string,
+  userId: string,
+): Promise<NextResponse> {
+  const { data: current } = await supabase
+    .from('presentations')
+    .select('id,title,document,version,updated_at')
+    .eq('id', id)
+    .eq('creator_id', userId)
+    .maybeSingle();
+  if (!current) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+  return NextResponse.json(
+    {
+      error: 'This presentation changed since your copy was loaded. Nothing was overwritten.',
+      code: 'stale_version',
+      currentVersion: current.version,
+      current: { version: current.version, document: current.document },
+    },
+    { status: 409 },
+  );
+}
+
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const csrf = originGuard(req);
@@ -57,6 +86,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const title = typeof (body as Record<string, unknown>).title === 'string'
     ? String((body as Record<string, unknown>).title).slice(0, 300)
     : undefined;
+  const rawExpected = (body as Record<string, unknown>).expectedVersion;
+  const explicitExpected =
+    typeof rawExpected === 'number' && Number.isInteger(rawExpected) && rawExpected > 0
+      ? rawExpected
+      : null;
 
   // The link secret is minted/rotated exclusively by the share endpoint: a
   // document arriving here can never inject or rotate a token. Preserve the
@@ -64,7 +98,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const supabaseRead = createServerSupabaseClient();
   const { data: current } = await supabaseRead
     .from('presentations')
-    .select('document')
+    .select('id,title,document,version,updated_at')
     .eq('id', params.id)
     .eq('creator_id', auth.user.id)
     .maybeSingle();
@@ -76,8 +110,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid document.' }, { status: 422 });
   }
+  let stored: ReturnType<typeof migratePresentation> | null = null;
   try {
-    const stored = migratePresentation(current.document);
+    stored = migratePresentation(current.document);
     doc.sharing = stored.sharing;
   } catch {
     // Stored document unreadable: keep the incoming sharing block but drop
@@ -101,24 +136,56 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     return NextResponse.json({ error: `Invalid document: ${check.issues[0]?.message ?? 'unknown'}`, issues: check.issues.slice(0, 5) }, { status: 422 });
   }
 
+  // ── no-op detection: an echo save is not a write ──────────────────────────
+  // Autosave fires on every editor commit, including the one that lands an AI
+  // result the server already holds. Re-writing it byte-identically would bump
+  // the version for nothing and invalidate every in-flight writer's fence —
+  // the exact collision that produced 409 storms. Same document (and same
+  // title column) ⇒ report success without touching the row.
+  if (stored && fingerprint(doc) === fingerprint(stored) && (title === undefined || title === current.title)) {
+    return NextResponse.json({
+      presentation: { id: current.id, title: current.title, version: current.version, updated_at: current.updated_at },
+      unchanged: true,
+    });
+  }
+
+  // ── compare-and-swap: one atomic write, version included ──────────────────
+  // The update names the version it read; a stale writer gets zero rows back
+  // and a 409 with the current state instead of overwriting newer work. The
+  // version bump used to be a second, unguarded UPDATE — it raced the very
+  // writers it was meant to order.
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from('presentations')
-    .update({ document: doc, theme: doc.theme, ...(title ? { title } : {}) })
-    .eq('id', params.id)
-    .eq('creator_id', auth.user.id)
-    .select('id,title,version,updated_at')
-    .single();
-  if (error || !data) return NextResponse.json({ error: 'Could not save.' }, { status: 500 });
+  const write = (expected: number) =>
+    supabase
+      .from('presentations')
+      .update({ document: doc, theme: doc.theme, ...(title ? { title } : {}), version: expected + 1 })
+      .eq('id', params.id)
+      .eq('creator_id', auth.user.id)
+      .eq('version', expected)
+      .select('id,title,version,updated_at')
+      .maybeSingle();
 
-  // Bump version counter (monotonic, cheap).
-  await supabase
-    .from('presentations')
-    .update({ version: (data.version ?? 1) + 1 })
-    .eq('id', params.id)
-    .eq('creator_id', auth.user.id);
+  let expected = explicitExpected ?? current.version;
+  let { data: saved, error } = await write(expected);
+  if (error) return NextResponse.json({ error: 'Could not save.' }, { status: 500 });
+  if (!saved && explicitExpected === null) {
+    // No version was supplied (legacy caller): keep last-write-wins, but make
+    // the check-and-write itself atomic — re-read once and retry the CAS.
+    const { data: fresh } = await supabase
+      .from('presentations')
+      .select('version')
+      .eq('id', params.id)
+      .eq('creator_id', auth.user.id)
+      .maybeSingle();
+    if (fresh) {
+      expected = Number(fresh.version ?? expected);
+      ({ data: saved, error } = await write(expected));
+      if (error) return NextResponse.json({ error: 'Could not save.' }, { status: 500 });
+    }
+  }
+  if (!saved) return staleSaveResponse(supabase, params.id, auth.user.id);
 
-  return NextResponse.json({ presentation: { ...data, version: (data.version ?? 1) + 1 } });
+  return NextResponse.json({ presentation: saved, unchanged: false });
 }
 
 export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {

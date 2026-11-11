@@ -6,10 +6,11 @@ import { SITE_URL } from '@/lib/site-config';
  *
  * Everything public is crawlable (including the /_next static assets the
  * page needs to render). Disallowed are only the surfaces that are private
- * by design — the API surface, the auth workflow screens, and the /s/<token>
- * presentation share links (user content shared by unguessable link — keep
+ * by design - the API surface, the auth workflow screens, and the
+ * presentation share links (user content shared by unguessable link - keep
  * it out of crawlers entirely). robots.txt is crawler etiquette, not access
- * control: the real protection is the middleware auth gate and noindex.
+ * control: the real protection is the server-side token validation and the
+ * noindex on every share route.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -17,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/auth/', '/s/'],
+        disallow: ['/api/', '/auth/', '/s/', '/presentation/share/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

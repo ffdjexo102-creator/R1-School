@@ -82,16 +82,64 @@ export async function loadPresentationRemote(id: string): Promise<{ id: string; 
   };
 }
 
-export async function savePresentationRemote(id: string, doc: Presentation): Promise<void> {
+/**
+ * The server refused the write because the row moved underneath it (409
+ * `stale_version`). Nothing was overwritten; `currentVersion`/`currentDocument`
+ * are the state to merge against (see mergePresentationDocuments) before
+ * retrying with a fresh compare-and-swap.
+ */
+export class PresentationSaveConflictError extends Error {
+  readonly code = 'stale_version' as const;
+  readonly currentVersion: number;
+  readonly currentDocument: Presentation;
+
+  constructor(currentVersion: number, currentDocument: Presentation, message?: string) {
+    super(message ?? 'This presentation changed on the server while you were editing.');
+    this.name = 'PresentationSaveConflictError';
+    this.currentVersion = currentVersion;
+    this.currentDocument = currentDocument;
+  }
+}
+
+export interface SavePresentationResult {
+  /** Row version after the write (or the current version when `unchanged`). */
+  version: number;
+  /** True when the server already held this exact document — no version bump. */
+  unchanged: boolean;
+}
+
+/**
+ * Persist a document with optimistic concurrency. Pass `expectedVersion` (the
+ * canonical version this copy descends from) so the server can refuse a stale
+ * write with a `PresentationSaveConflictError` instead of overwriting newer
+ * work; without it the server still writes atomically (last-write-wins).
+ */
+export async function savePresentationRemote(
+  id: string,
+  doc: Presentation,
+  opts?: { expectedVersion?: number },
+): Promise<SavePresentationResult> {
   const res = await fetch(`/api/presentations/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ document: doc, title: doc.title }),
+    body: JSON.stringify({
+      document: doc,
+      title: doc.title,
+      ...(opts?.expectedVersion ? { expectedVersion: opts.expectedVersion } : {}),
+    }),
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Could not save presentation.');
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 409 && data?.code === 'stale_version' && data?.current) {
+    throw new PresentationSaveConflictError(
+      Number(data.currentVersion ?? data.current?.version ?? 0),
+      data.current.document as Presentation,
+    );
   }
+  if (!res.ok) throw new Error(data.error || 'Could not save presentation.');
+  return {
+    version: Number(data.presentation?.version ?? 0),
+    unchanged: data.unchanged === true,
+  };
 }
 
 export async function snapshotVersion(id: string, label: string): Promise<void> {
@@ -116,7 +164,7 @@ export async function listVersions(id: string): Promise<VersionRow[]> {
   return data.versions ?? [];
 }
 
-export async function restoreVersion(id: string, versionId: string): Promise<{ document: Presentation; fromVersion: number }> {
+export async function restoreVersion(id: string, versionId: string): Promise<{ document: Presentation; fromVersion: number; version: number }> {
   const res = await fetch(`/api/presentations/${id}/versions/${versionId}/restore`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -124,7 +172,12 @@ export async function restoreVersion(id: string, versionId: string): Promise<{ d
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not restore version.');
-  return { document: data.document as Presentation, fromVersion: Number(data.restored?.fromVersion ?? 0) };
+  return {
+    document: data.document as Presentation,
+    fromVersion: Number(data.restored?.fromVersion ?? 0),
+    // Row version the restore produced — the new canonical version to adopt.
+    version: Number(data.restored?.version ?? 0),
+  };
 }
 
 /** M9: rename a saved checkpoint. */
@@ -238,9 +291,15 @@ export async function postSharedComment(
 
 export interface ShareState {
   visibility: 'private' | 'link';
+  /** 'private' = never shared, 'active' = the link works, 'revoked' = it died. */
+  status: 'private' | 'active' | 'revoked';
   linkRole: SharedRole;
+  /** Plaintext secret - OWNER ONLY, never present in a public payload. */
   token: string | null;
+  /** Canonical public URL - OWNER ONLY. */
+  url: string | null;
   updatedAt: string;
+  revokedAt: string;
 }
 
 export async function getShareState(id: string): Promise<ShareState> {

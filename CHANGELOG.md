@@ -1,6 +1,41 @@
 # Changelog
 
-## 2.2.5 — Presentation creative direction & repair recovery
+## 2.2.6 - Public presentation sharing
+
+### Added
+
+- **Public presentation sharing.** An owner publishes a deck to the open web from the Studio's Share dialog: generate a unique link, copy it, pick the link role (view / comment / edit), disable public access, revoke a published link, or rotate it into a brand-new one. A link holder opens `/presentation/share/<token>` in any browser - no account, no login, no dashboard, no Studio.
+- **Hashed, revocable share tokens** (`src/lib/presentations/share-token-server.ts`): a 32-byte (256-bit) base64url secret stored as an HMAC-SHA256 lookup key plus an AES-256-GCM envelope, so the owner can still read back a link they already published while the plaintext never touches the database.
+- **`presentation_shares` table** (`supabase/migrations/20261110000000_presentation_public_shares.sql`): one row per published link, a UNIQUE token hash and a partial UNIQUE index guaranteeing at most ONE live link per presentation. RLS is enabled and every policy is owner-only (`p.creator_id = auth.uid()`); the `anon` role holds no privileges on the table at all. Applied to `R1-school` (production) and verified against the live database - table, columns, constraints, indexes, policies, grants, trigger, uniqueness and one-active-link invariants all confirmed.
+- **Dedicated public viewer** (`src/features/presentations/PublicPresentationViewer.tsx`): canvas, previous/next, slide counter, progress bar, fullscreen, keyboard navigation (arrows, Space, PageUp/PageDown, Home, End, F, Escape), responsive from phone to desktop, plus explicit loading and "link no longer available" states.
+- **Share dialog** (`src/features/presentations/ShareDialog.tsx`): deck title, sharing status (Private / Public link enabled / Link revoked), copy-link, revoke and regenerate actions, with success and error feedback.
+- `docs/PUBLIC_PRESENTATION_SHARING.md` and `supabase/verification/presentation_public_shares_verify.sql` (a read-only schema verification that never prints a secret).
+
+### Changed
+
+- **One renderer, one playback engine.** `PresentationStage.tsx` (the stage Present Mode already used) and `useDeckPlayback.ts` (its navigation lifecycle) were extracted, so the Studio's Present Mode and the public viewer draw and navigate through exactly the same code: the same element layer, the same authored slide source, the same entrance/emphasis/exit animations with their duration, delay, easing and order, and the same slide transitions.
+- `/s/<token>` now redirects to the canonical `/presentation/share/<token>`; links published before the migration keep working.
+- `robots.txt` disallows `/presentation/share/`, and both share routes are `noindex`.
+- Token resolution is rate limited (`shared-read`).
+
+### Fixed
+
+- The share secret was stored **in plaintext** inside `presentations.document.sharing.token`, so a database dump exposed every live link.
+- **Revoking a link did not revoke it.** Switching visibility to Private kept the secret in the document, so switching it back on silently re-published the OLD link. The secret is now dropped from the document and the share row is marked `revoked`; a revoked link is never reissued.
+- The Share button opened a side panel with no status and no revoke action; it now opens a real dialog.
+
+### Security
+
+- Public payloads never carry the secret, its hash, the share row id or the owner identity (`publicDocument`).
+- The owner share API is scoped by `creator_id = auth.uid()`: anonymous callers get 401, non-owners get 404 (no existence leak, no IDOR).
+- Public reads are resolved server-side with the service role after the token has been validated. No anonymous RLS policy was added and no existing policy was weakened.
+
+### Also in this release
+
+- Concurrent presentation writes: a canonical version registry (`src/lib/presentations/canonical-version.ts`) and a three-way document merge (`src/lib/presentations/merge.ts`), so a refused compare-and-swap save reconciles instead of dropping edits.
+- A `update_theme` presentation op, a self-scoped welcome-profile read RPC, and least-privilege hardening for the R1 file/zoom tables.
+
+## 2.2.5 - Presentation creative direction & repair recovery
 
 ### Added
 

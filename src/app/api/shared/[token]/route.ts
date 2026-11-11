@@ -20,6 +20,10 @@ export async function GET(req: NextRequest, props: { params: Promise<{ token: st
   const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
+  // Token resolution is the sensitive surface: an anonymous visitor can hit
+  // it as often as they like, so it is rate limited per client.
+  const limited = await rateLimit({ request: req, namespace: 'shared-read', limit: 120, windowMs: 60_000 });
+  if (limited.response) return limited.response;
   const row = await findSharedPresentation(params.token);
   if (!row) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
   return NextResponse.json({

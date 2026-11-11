@@ -12,138 +12,47 @@
 
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePresentationStore } from './store';
-import { ElementView, SlideSourceView } from './ElementView';
-import { ScaledSlide } from './ScaledSlide';
-import { entranceCss, MOTION_KEYFRAMES_CSS, slideTransitionCss } from '@/lib/presentations/motion';
-import { buildPresenterModel, formatElapsed, visibleSlides } from '@/lib/presentations/presenter';
-import { buildOrder, buildPlan, clampStep, exitMap, groupDelayOffsets, revealCss, revealsNextStep, visibleElementIds } from '@/lib/presentations/build';
+import { SlideStage } from './PresentationStage';
+import { useDeckPlayback, usePrefersReducedMotion } from './useDeckPlayback';
+import { formatElapsed } from '@/lib/presentations/presenter';
+import { buildPlan, clampStep, revealsNextStep } from '@/lib/presentations/build';
 import { playTransitionSound } from '@/lib/presentations/transition-sound';
-import { stageCssVars } from '@/lib/presentations/stage-baseline';
+import { requestFullscreenBestEffort } from './fullscreen';
 import { ToolButton } from './editor-ui';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, MonitorPlay, StickyNote, X } from 'lucide-react';
 
 const CHROME_IDLE_MS = 2600;
-const LEAVE_MS = 260;
 
 /**
  * Ask the browser for fullscreen from inside a user gesture (the Present
- * button's click handler). Failure is expected and harmless — some browsers and
- * embedded contexts refuse it — so it is swallowed and presentation mode simply
- * runs windowed. Call this synchronously from a click handler, never from an
- * effect.
+ * button's click handler). Re-exported from `./fullscreen` so the public
+ * viewer and the Studio share one implementation.
  */
-export function requestFullscreenBestEffort(target?: HTMLElement | null): void {
-  try {
-    const el = target ?? document.documentElement;
-    if (!el || document.fullscreenElement) return;
-    const result = el.requestFullscreen?.();
-    if (result && typeof result.catch === 'function') result.catch(() => {});
-  } catch {
-    /* fullscreen refused: present windowed */
-  }
-}
-
-function usePrefersReducedMotion(): [boolean, (v: boolean) => void] {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    setReduced(!!mq?.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq?.addEventListener?.('change', onChange);
-    return () => mq?.removeEventListener?.('change', onChange);
-  }, []);
-  return [reduced, setReduced];
-}
-
-/** One slide, rendered exactly as the exported HTML renders it. */
-function SlideStage({ slideId, reduced, step, leaving, muted }: { slideId: string; reduced: boolean; step?: number; leaving?: boolean; muted?: boolean }) {
-  const { doc } = usePresentationStore();
-  const slide = doc.slides.find((s) => s.id === slideId);
-  if (!slide) return null;
-  const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
-  const transition = reduced ? null : slideTransitionCss(slide, rtl);
-  const revealed = step === undefined ? null : visibleElementIds(slide, step);
-  const exits = leaving ? exitMap(slide, reduced) : null;
-  return (
-    <ScaledSlide
-      background={slide.background?.fill ?? '#fff'}
-      cssVars={stageCssVars(doc.theme)}
-      className="max-h-full w-full max-w-[1600px]"
-      style={{
-        ...(transition ? { animation: transition } : {}),
-        ...(muted ? { opacity: 0.5 } : {}),
-      }}
-    >
-      <style>{MOTION_KEYFRAMES_CSS}</style>
-      <SlideSourceView slide={slide} />
-      {[...slide.elements]
-        .sort((a, b) => a.layerIndex - b.layerIndex)
-        .filter((e) => !e.hidden && (revealed === null || revealed.has(e.id)))
-        .map((e) => (
-          <PresentElement key={e.id} id={e.id} slideId={slide.id} reduced={reduced} leave={exits?.get(e.id)} />
-        ))}
-    </ScaledSlide>
-  );
-}
-
-function PresentElement({ id, slideId, reduced, leave }: { id: string; slideId: string; reduced: boolean; leave?: string }) {
-  const { doc } = usePresentationStore();
-  const slide = doc.slides.find((s) => s.id === slideId);
-  const el = slide?.elements.find((e) => e.id === id);
-  if (!el || !slide) return null;
-  const position = Math.max(buildOrder(slide).indexOf(id), 0);
-  const extraDelay = groupDelayOffsets(slide).get(el.id) ?? 0;
-  const animation = leave ?? revealCss(el.animation, position, reduced, extraDelay);
-  // Slide pixels, not percentages: the stage is a real 1280×720 surface that
-  // scales as one unit, so geometry and type stay locked together.
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: el.x,
-        top: el.y,
-        width: el.w,
-        height: el.h,
-        transform: `rotate(${el.rotation ?? 0}deg)`,
-        ...(animation ? { animation } : {}),
-      }}
-    >
-      <ElementView el={el} />
-    </div>
-  );
-}
+export { requestFullscreenBestEffort };
 
 export function PresentationMode({ onExit }: { onExit: () => void }) {
   const { doc } = usePresentationStore();
-  const [idx, setIdx] = useState(0);
-  const [step, setStep] = useState(0);
-  const [reduced, setReduced] = usePrefersReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const [view, setView] = useState<'stage' | 'presenter'>('stage');
   const [showNotes, setShowNotes] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [leaving, setLeaving] = useState(false);
   const [chrome, setChrome] = useState(true);
   const [laserOn, setLaserOn] = useState(false);
   const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedAt = useRef(Date.now());
 
-  const slides = visibleSlides(doc);
-  const model = buildPresenterModel(doc, idx, step);
-  const plan = useMemo(
-    () => (model.slide ? buildPlan(model.slide) : { mode: 'auto' as const, order: [], total: 0, groups: [] }),
-    [model.slide],
-  );
-  const stepRef = useRef(step);
-  stepRef.current = step;
+  // One playback lifecycle for every surface (Present Mode and the public
+  // viewer share it): navigation state, build steps, exit animations and the
+  // "no double navigation" guarantees all live in the hook.
+  const { slides, idx, step, leaving, model, plan, advance, retreat, goTo } = useDeckPlayback(doc, reduced);
+
   const idxRef = useRef(idx);
   idxRef.current = idx;
-  const hasExits = useMemo(() => (model.slide ? exitMap(model.slide, false).size > 0 : false), [model.slide]);
 
   // ── fullscreen: entered by the Present button's own click, observed here ───
   // Browsers only allow requestFullscreen() from inside a user gesture, so this
@@ -161,7 +70,6 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
     return () => {
       document.removeEventListener('fullscreenchange', onChange);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-      if (leaveTimer.current) clearTimeout(leaveTimer.current);
       if (chromeTimer.current) clearTimeout(chromeTimer.current);
     };
   }, []);
@@ -195,57 +103,10 @@ export function PresentationMode({ onExit }: { onExit: () => void }) {
    * StrictMode — so one keypress skipped a slide in development. Deriving the
    * next position from the current value also makes held keys and rapid
    * clicks behave, instead of queueing stale transitions.
+   *
+   * The behaviour itself now lives in `useDeckPlayback`, shared with the
+   * public presentation viewer.
    */
-  const goTo = useCallback((nextIdx: number, nextStep: number) => {
-    // Never let a pending exit-animation timer fire after an explicit jump:
-    // it would navigate a second time and replay animations on the new slide.
-    if (leaveTimer.current) {
-      clearTimeout(leaveTimer.current);
-      leaveTimer.current = null;
-    }
-    setLeaving(false);
-    const i = Math.max(0, Math.min(slides.length - 1, nextIdx));
-    idxRef.current = i;
-    stepRef.current = nextStep;
-    setIdx(i);
-    setStep(nextStep);
-  }, [slides.length]);
-
-  const advance = useCallback(() => {
-    const s = stepRef.current;
-    // A manual build reveals one step per press before the slide changes.
-    if (revealsNextStep(plan, s)) {
-      const next = clampStep(plan, s + 1);
-      stepRef.current = next;
-      setStep(next);
-      return;
-    }
-    // Leaving a slide plays any exit animations before the next one.
-    if (!reduced && hasExits) {
-      setLeaving(true);
-      if (leaveTimer.current) clearTimeout(leaveTimer.current);
-      leaveTimer.current = setTimeout(() => {
-        setLeaving(false);
-        goTo(idxRef.current + 1, 0);
-      }, LEAVE_MS);
-      return;
-    }
-    goTo(idxRef.current + 1, 0);
-  }, [plan, reduced, hasExits, goTo]);
-
-  const retreat = useCallback(() => {
-    // Going back is immediate: playing an exit animation first would make the
-    // backwards gesture feel laggy, and there is nothing to un-wind.
-    if (leaveTimer.current) clearTimeout(leaveTimer.current);
-    setLeaving(false);
-    if (stepRef.current > 0) {
-      const next = Math.max(0, stepRef.current - 1);
-      stepRef.current = next;
-      setStep(next);
-      return;
-    }
-    goTo(idxRef.current - 1, 0);
-  }, [goTo]);
 
   useEffect(() => {
     const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 1000);

@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { usePresentationStore } from './store';
 import { deleteVersion, listVersions, renameVersion, restoreVersion } from '@/lib/presentations/client';
 import type { VersionRow } from '@/lib/presentations/client';
+import { adoptCanonicalVersion } from '@/lib/presentations/canonical-version';
 import { useStudio } from './Studio';
 import { PRESENTATION_SCHEMA_VERSION } from '@/lib/presentations/schema';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
@@ -46,6 +47,9 @@ export function VersionHistory() {
     try {
       const res = await restoreVersion(presentationId, v.id);
       commitExternal(res.document, `Restore version ${v.version}`);
+      // The restore wrote this exact document as the new row version: adopt
+      // it as the canonical merge base so the next autosave CASes against it.
+      if (res.version >= 1) adoptCanonicalVersion(presentationId, res.version, res.document);
       setRestored(`Restored v${v.version}.`);
       await refresh();
     } catch (e) {

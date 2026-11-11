@@ -57,6 +57,7 @@ import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload, X, LayoutPanelLeft } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
+import { ShareDialog } from './ShareDialog';
 import type { SharedRole } from '@/lib/presentations/client';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { prepareImageForUpload } from './image-upload';
@@ -158,6 +159,9 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   // properties dock is showing. Opening one always raises the dock, so a click
   // on a toolbar tool is never silently swallowed by a closed panel.
   const [toolPanel, setToolPanelState] = useState<ToolPanelId | null>(null);
+  // The Share dialog is the professional sharing surface: it owns the
+  // visibility, the link, the role, the copy action and the revocation.
+  const [shareOpen, setShareOpen] = useState(false);
   const setToolPanel = useCallback((next: ToolPanelId | null) => {
     setToolPanelState(next);
     if (next) {
@@ -564,8 +568,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           label={t('studio.share.title')}
           iconOnly
           tip="left"
-          active={toolPanel === 'share'}
-          onClick={() => setToolPanel(toolPanel === 'share' ? null : 'share')}
+          onClick={() => setShareOpen(true)}
           icon={<Share2 size={15} strokeWidth={1.75} />}
         />
       )}
@@ -916,6 +919,12 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           </div>
         )}
         {presenting && <PresentationMode onExit={() => setPresenting(false)} />}
+        <ShareDialog
+          open={shareOpen}
+          presentationId={presentationId}
+          title={doc.title}
+          onClose={() => setShareOpen(false)}
+        />
         <ConfirmDialog {...confirmProps} open={confirmOpen} onCancel={closeConfirm} />
       </div>
     </StudioContext.Provider>

@@ -34,6 +34,7 @@ describe('welcome privacy — column grants must be revoked', () => {
     const allMigrations = [
       'supabase/migrations/20260902000001_welcome_profile_grants.sql',
       'supabase/migrations/20260902000002_revoke_welcome_broad_grants.sql',
+      'supabase/migrations/20261110000001_welcome_profile_self_service.sql',
     ];
     for (const rel of allMigrations) {
       const src = read(rel);
@@ -50,21 +51,25 @@ describe('welcome privacy — authoritative API read path', () => {
   const dashboardSrc = read('src/app/(app)/dashboard/page.tsx');
   const serverSrc = read('src/lib/supabase/server.ts');
 
-  it('status route verifies auth via createServerSupabaseClient and uses service role scoped to auth.uid()', () => {
-    expect(statusSrc).toContain('createServerSupabaseClient');
-    expect(statusSrc).toContain('auth.getUser()');
-    expect(statusSrc).toContain('createServiceSupabaseClient');
-    // Must not trust client-supplied user ID
-    expect(statusSrc).not.toMatch(/body\.user_?id|searchParams.*userId|req\.nextUrl.*userId/i);
+  it('status route verifies auth and reads only the caller row through the self-scoped RPC', () => {
+    // Auth is verified via the shared transient-tolerant lookup (getVerifiedUser
+    // internally calls auth.getUser() with one bounded retry — see rbac.test.ts).
+    expect(statusSrc).toContain('getVerifiedUser');
+    expect(statusSrc).toContain("rpc('get_my_welcome_profile'");
+    // The direct profiles read survives only as the guarded rolling-deploy
+    // fallback; it must stay scoped to the verified user id.
+    expect(statusSrc).toContain('SUPABASE_SERVICE_ROLE_KEY');
     expect(statusSrc).toContain("eq('id', user.id)");
+    // Must not trust a client-supplied user ID.
+    expect(statusSrc).not.toMatch(/body\.user_?id|searchParams.*userId|req\.nextUrl.*userId/i);
   });
 
-  it('complete route verifies auth and uses service role scoped to verified user.id for updates', () => {
-    // Auth is verified via the shared transient-tolerant lookup (getVerifiedUser
-    // internally calls auth.getUser() with one bounded retry — see rbac.test.ts),
-    // never via a client-supplied id.
+  it('complete route verifies auth and writes only the caller row with the server-only client', () => {
     expect(completeSrc).toContain('getVerifiedUser');
-    expect(completeSrc).toContain('createServiceSupabaseClient');
+    // ME-11: completion must NOT be a client-executable RPC. r1_onboarded is
+    // intentionally non-self-writable, so the write stays server-only.
+    expect(completeSrc).not.toContain("rpc('complete_my_welcome_profile'");
+    expect(completeSrc).toContain('SUPABASE_SERVICE_ROLE_KEY');
     expect(completeSrc).toContain("eq('id', user.id)");
     expect(completeSrc).not.toMatch(/body\.user_?id/i);
   });
@@ -112,5 +117,61 @@ describe('welcome privacy — existing RLS intact', () => {
     expect(reapply).not.toContain('welcome_assessment');
     expect(reapply).not.toContain('first_name');
     expect(reapply).not.toContain('education_level');
+  });
+});
+
+describe('welcome privacy — self-scoped read RPC migration', () => {
+  const migration = read(
+    'supabase/migrations/20261110000001_welcome_profile_self_service.sql',
+  );
+
+  it('is SECURITY DEFINER, self-scoped, and pins the search_path', () => {
+    expect(migration).toMatch(/SECURITY DEFINER/);
+    expect(migration).toContain('SET search_path = public, pg_temp');
+
+    // The only row predicate is auth.uid().
+    expect(migration).toMatch(/WHERE p\.id = auth\.uid\(\)/i);
+  });
+
+  it('grants EXECUTE only to authenticated, never PUBLIC or anon', () => {
+    expect(migration).toMatch(
+      /REVOKE ALL ON FUNCTION public\.get_my_welcome_profile\(\) FROM PUBLIC, anon/i,
+    );
+    expect(migration).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_my_welcome_profile\(\) TO authenticated/i,
+    );
+    expect(migration).not.toMatch(/GRANT EXECUTE[^;]*TO\s+(PUBLIC|anon)/i);
+  });
+
+  it('keeps welcome completion server-only so the ME-11 gate bypass stays closed', () => {
+    // Comments explain the decision; only executable SQL matters here.
+    const sqlOnly = migration.replace(/--.*$/gm, '');
+
+    // No client-executable write RPC and no self-write of the gate flag.
+    expect(sqlOnly).not.toMatch(
+      /CREATE OR REPLACE FUNCTION public\.complete_my_welcome_profile/i,
+    );
+    expect(sqlOnly).not.toMatch(/r1_onboarded\s*=\s*TRUE/i);
+    // The only profile privilege granted is the server-only fallback's
+    // SELECT/UPDATE, never to a client role.
+    expect(sqlOnly).toMatch(
+      /GRANT SELECT, UPDATE ON TABLE public\.profiles TO service_role/i,
+    );
+    expect(sqlOnly).not.toMatch(
+      /GRANT\s+(INSERT|DELETE|ALL)\s+ON\s+(TABLE\s+)?public\.profiles/i,
+    );
+  });
+
+  it('does not re-introduce broad table or welcome-column grants', () => {
+    expect(migration).not.toMatch(
+      /GRANT\s+SELECT\s+ON\s+(TABLE\s+)?public\.profiles\s+TO\s+(authenticated|anon)/i,
+    );
+    expect(migration).not.toMatch(/GRANT\s+SELECT\s*\([^)]*welcome_assessment[^)]*\)/i);
+    expect(migration).not.toMatch(
+      /GRANT\s+(INSERT|UPDATE|DELETE|ALL)\s+ON\s+(TABLE\s+)?public\.profiles\s+TO\s+(authenticated|anon)/i,
+    );
+    expect(migration).not.toMatch(/DISABLE ROW LEVEL SECURITY/i);
+    // Table-level SELECT stays explicitly denied to the client roles.
+    expect(migration).toContain('REVOKE SELECT ON TABLE public.profiles FROM anon, authenticated');
   });
 });

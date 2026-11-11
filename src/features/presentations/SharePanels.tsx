@@ -20,8 +20,8 @@ import {
   type SharedRole,
   type ShareState,
 } from '@/lib/presentations/client';
-import { canComment } from '@/lib/presentations/sharing';
-import { EmptyHint, SelectField, Segmented, TextField, ToolButton } from './editor-ui';
+import { canComment, publicShareUrl } from '@/lib/presentations/sharing';
+import { EmptyHint, TextField, ToolButton } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 
@@ -39,17 +39,21 @@ export function SharedRoleBadge({ role }: { role: SharedRole }) {
 }
 
 function sharedUrl(token: string): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/s/${token}`;
+  return publicShareUrl(token);
 }
 
-export function SharePanel({ presentationId }: { presentationId: string }) {
-  const { t } = useI18n();
+/**
+ * The sharing state of one presentation and the operations on it.
+ *
+ * Shared by the properties panel and the Share dialog so both surfaces
+ * behave identically: the same load, the same mutation, the same feedback.
+ */
+export function useShareControls(presentationId: string) {
   const [state, setState] = useState<ShareState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { open, dialogProps, confirm, close } = useConfirm();
 
   const refresh = useCallback(async () => {
     try {
@@ -64,116 +68,43 @@ export function SharePanel({ presentationId }: { presentationId: string }) {
     void refresh();
   }, [refresh]);
 
-  const update = async (input: { visibility: 'private' | 'link'; linkRole?: SharedRole; regenerate?: boolean }) => {
-    setBusy(true);
-    try {
-      setState(await setShareState(presentationId, input));
-      setError(null);
-      setCopied(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update sharing settings.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const update = useCallback(
+    async (input: { visibility: 'private' | 'link'; linkRole?: SharedRole; regenerate?: boolean }) => {
+      setBusy(true);
+      try {
+        const next = await setShareState(presentationId, input);
+        setState(next);
+        setError(null);
+        setCopied(false);
+        setNotice(next.status === 'active' && !input.regenerate ? 'studio.share.linkCreated' : null);
+        return next;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not update sharing settings.');
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [presentationId],
+  );
 
-  const copyLink = async (token: string) => {
+  const copyLink = useCallback(async (token: string) => {
     const url = sharedUrl(token);
     try {
       await navigator.clipboard?.writeText(url);
       setCopied(true);
+      setNotice(null);
       setTimeout(() => setCopied(false), 2000);
     } catch {
+      // Clipboard blocked (insecure context, denied permission): surface the
+      // URL so the owner can still copy it by hand.
       setError(url);
     }
-  };
+  }, []);
 
-  if (error && !state) {
-    return (
-      <div className="space-y-1.5 p-3">
-        <p className="text-xs text-red-600" role="alert">{error}</p>
-        <ToolButton label={t('studio.share.retry')} size="xs" onClick={() => void refresh()} />
-      </div>
-    );
-  }
-  if (!state) {
-    return (
-      <div className="space-y-1.5 p-3" aria-live="polite">
-        <div className="h-7 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
-        <div className="h-7 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
-      </div>
-    );
-  }
-
-  const link = state.visibility === 'link' && state.token ? sharedUrl(state.token) : null;
-
-  return (
-    <div className="space-y-2 p-3" data-testid="share-panel">
-      <Segmented
-        ariaLabel={t('studio.share.visibility')}
-        value={state.visibility}
-        options={[
-          { value: 'private', label: t('studio.share.private'), title: t('studio.share.privateHint') },
-          { value: 'link', label: t('studio.share.link'), title: t('studio.share.linkHint') },
-        ]}
-        onChange={(v) => void update({ visibility: v })}
-      />
-      {state.visibility === 'link' && (
-        <>
-          <SelectField
-            label={t('studio.share.role')}
-            value={state.linkRole}
-            options={(['view', 'comment', 'edit'] as const).map((r) => ({ value: r, label: t(`studio.share.role.${r}`) }))}
-            onChange={(v) => void update({ visibility: 'link', linkRole: v as SharedRole })}
-          />
-          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            {t(`studio.share.roleDesc.${state.linkRole}`)}
-          </p>
-          {link && (
-            <label className="flex flex-col gap-1">
-              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">{t('studio.share.linkLabel')}</span>
-              <span className="flex items-center gap-1">
-                <input
-                  readOnly
-                  value={link}
-                  aria-label={t('studio.share.linkLabel')}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 min-w-0 flex-1 rounded-[5px] border border-slate-200 bg-white px-1.5 font-mono text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
-                />
-                <ToolButton
-                  label={copied ? t('studio.share.copied') : t('studio.share.copyLink')}
-                  size="xs"
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => void copyLink(state.token as string)}
-                />
-              </span>
-            </label>
-          )}
-          <div className="flex items-center gap-1">
-            <ToolButton
-              label={t('studio.share.regenerate')}
-              size="xs"
-              disabled={busy}
-              onClick={() => {
-                confirm({
-                  title: t('studio.share.regenerate'),
-                  message: t('studio.share.regenerateConfirm'),
-                  confirmLabel: t('studio.share.regenerate'),
-                  destructive: false,
-                  onConfirm: () => void update({ visibility: 'link', regenerate: true }),
-                });
-              }}
-            />
-            <EmptyHint>{t('studio.share.regenerateHint')}</EmptyHint>
-          </div>
-        </>
-      )}
-      {error && <p className="text-[11px] text-red-600" role="alert">{error}</p>}
-      <ConfirmDialog {...dialogProps} open={open} onCancel={close} />
-    </div>
-  );
+  return { state, error, notice, busy, copied, refresh, update, copyLink };
 }
+
 
 export function CommentsPanel({
   presentationId,

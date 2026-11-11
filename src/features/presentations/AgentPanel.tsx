@@ -34,6 +34,7 @@ import type { QualityReport } from '@/lib/presentations/quality-contract';
 import { runRenderedDeckPass, nextPaint } from './rendered-verification';
 import { captureSlideStage } from './slide-capture';
 import { attachVersionQuality, loadPresentationRemote } from '@/lib/presentations/client';
+import { adoptCanonicalVersion } from '@/lib/presentations/canonical-version';
 import { fingerprint } from '@/lib/presentations/fingerprint';
 import {
   recoverVisionRepair,
@@ -343,7 +344,7 @@ export function AgentPanel() {
 
   /** Shared tail for both mutating requests: show the result on the canvas. */
   const land = useCallback(
-    async (runId: string, data: { status?: string; document?: Presentation; summary?: Summary }, label: string) => {
+    async (runId: string, data: { status?: string; document?: Presentation; summary?: Summary; version?: unknown }, label: string) => {
       if (data.status !== 'applied' || !data.document) return false;
       const summary = (data.summary ?? {}) as Summary;
       const names = (Array.isArray(summary.affectedSlides) ? (summary.affectedSlides as string[]) : [])
@@ -356,12 +357,18 @@ export function AgentPanel() {
       await stage(runId, 'editing', names.slice(0, 2).join(' · '));
       await stage(runId, 'validating');
       commitExternal(data.document, `AI: ${label.slice(0, 80)}`);
+      // The commit put this exact document into the editor and the server
+      // holds it at `version`: adopt both as the canonical merge base, so the
+      // follow-up autosave CASes instead of blind-writing (and a concurrent
+      // autosave merges instead of conflicting).
+      const committedVersion = asVersion(data.version);
+      if (committedVersion !== null) adoptCanonicalVersion(presentationId, committedVersion, data.document);
       reveal(summary, data.document);
       drop(runId);
       push({ kind: 'done', lines: asLines(summary), counts: countsOf(summary) });
       return true;
     },
-    [doc.slides, stage, commitExternal, reveal, drop, push],
+    [doc.slides, stage, commitExternal, presentationId, reveal, drop, push],
   );
 
   const clearProposal = useCallback(() => {
@@ -571,6 +578,11 @@ export function AgentPanel() {
       );
 
       if (result.ok && result.applied) {
+        // The verified repair was committed to the editor during measurement
+        // and the server holds it at `version`: adopt it as the canonical
+        // merge base for the autosaves that follow.
+        const appliedVersion = asVersion(result.applied.version);
+        if (appliedVersion !== null) adoptCanonicalVersion(presentationId, appliedVersion, result.applied.document);
         drop(runId);
         push({ kind: 'done', lines: ['Redraw applied'], counts: { created: 0, modified: 1, deleted: 0 } });
         push({ kind: 'agent', text: result.message });

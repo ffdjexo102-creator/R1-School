@@ -127,7 +127,9 @@ CREATE TRIGGER trg_r1_brand_profiles_updated_at
     FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
 
 -- ----------------------------------------------------------------------------
--- RLS: owner-only (service-role API route is the only writer/reader path)
+-- RLS: owner-only for top-level rows; children are scoped through their file.
+-- The app uses the authenticated client for these tables, so policies must
+-- cover the actual write paths without widening access beyond the owner.
 -- ----------------------------------------------------------------------------
 ALTER TABLE public.r1_files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.r1_file_versions ENABLE ROW LEVEL SECURITY;
@@ -141,10 +143,7 @@ DO $$
 DECLARE
   t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'r1_files','r1_file_versions','r1_file_references',
-    'r1_assets','r1_brand_profiles','r1_file_chunks','r1_processing_jobs'
-  ] LOOP
+  FOREACH t IN ARRAY ARRAY['r1_files','r1_brand_profiles'] LOOP
     EXECUTE format('DROP POLICY IF EXISTS "%s_select_own" ON public.%I', t, t);
     EXECUTE format(
       'CREATE POLICY "%s_select_own" ON public.%I FOR SELECT TO authenticated USING (owner_id = auth.uid())',
@@ -168,34 +167,61 @@ BEGIN
   END LOOP;
 END $$;
 
--- Chunks/jobs/versions/references are owned through their parent file.
--- Tighten their policies to be parent-scoped (owner of the file sees child rows).
+-- Child rows are owned through their parent file. Tables that carry
+-- created_by additionally pin it to the caller so ownership cannot be forged.
 DO $$
+DECLARE
+  t TEXT;
 BEGIN
-  DROP POLICY IF EXISTS "r1_file_versions_select_own" ON public.r1_file_versions;
-  CREATE POLICY "r1_file_versions_select_own" ON public.r1_file_versions
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()));
+  FOREACH t IN ARRAY ARRAY[
+    'r1_file_versions','r1_file_references','r1_assets'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS "%s_select_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_select_own" ON public.%I FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_insert_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_insert_own" ON public.%I FOR INSERT TO authenticated WITH CHECK (created_by = auth.uid() AND EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_update_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_update_own" ON public.%I FOR UPDATE TO authenticated USING (created_by = auth.uid() AND EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid())) WITH CHECK (created_by = auth.uid() AND EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_delete_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_delete_own" ON public.%I FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+  END LOOP;
 
-  DROP POLICY IF EXISTS "r1_file_references_select_own" ON public.r1_file_references;
-  CREATE POLICY "r1_file_references_select_own" ON public.r1_file_references
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()));
-
-  DROP POLICY IF EXISTS "r1_assets_select_own" ON public.r1_assets;
-  CREATE POLICY "r1_assets_select_own" ON public.r1_assets
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()));
-
-  DROP POLICY IF EXISTS "r1_file_chunks_select_own" ON public.r1_file_chunks;
-  CREATE POLICY "r1_file_chunks_select_own" ON public.r1_file_chunks
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()));
-
-  DROP POLICY IF EXISTS "r1_processing_jobs_select_own" ON public.r1_processing_jobs;
-  CREATE POLICY "r1_processing_jobs_select_own" ON public.r1_processing_jobs
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()));
+  -- These child tables have no created_by column; parent ownership is the
+  -- only security boundary.
+  FOREACH t IN ARRAY ARRAY['r1_file_chunks','r1_processing_jobs'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS "%s_select_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_select_own" ON public.%I FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_insert_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_insert_own" ON public.%I FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_update_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_update_own" ON public.%I FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid())) WITH CHECK (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+    EXECUTE format('DROP POLICY IF EXISTS "%s_delete_own" ON public.%I', t, t);
+    EXECUTE format(
+      'CREATE POLICY "%s_delete_own" ON public.%I FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.r1_files f WHERE f.id = file_id AND f.owner_id = auth.uid()))',
+      t, t
+    );
+  END LOOP;
 END $$;
 
 -- ----------------------------------------------------------------------------

@@ -75,12 +75,18 @@ export function createServerSupabaseClient() {
  * Service-role client — bypasses RLS/column grants.
  * Use ONLY server-side, scoped to the authenticated user's own row (auth.uid()).
  * Never expose to the client bundle.
+ *
+ * IMPORTANT: when SUPABASE_SERVICE_ROLE_KEY is missing (local dev, misconfigured
+ * deploy), this returns the cookie-authenticated client instead. That client is
+ * NOT privileged: RLS and column-level REVOKEs still apply, so privileged
+ * queries can fail with 42501. Callers that require privileged access must
+ * check the key and fail closed — see the welcome status/complete routes.
  */
 export function createServiceSupabaseClient() {
   const url = getSupabaseUrl();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!serviceKey) {
-    // Fallback to anon client if service key not configured (dev); caller should handle gracefully.
+    // Not privileged: RLS and column grants still apply to this fallback.
     return createServerSupabaseClient() as any;
   }
   // Service role does not need cookies — it has full DB access.

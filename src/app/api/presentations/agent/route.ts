@@ -6,6 +6,7 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
+import { fingerprint } from '@/lib/presentations/fingerprint';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
 import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildAgentUserPrompt, buildRefinementUserPrompt } from '@/lib/presentations/agent/prompts';
@@ -48,6 +49,187 @@ import { buildReferenceSection } from '@/lib/files/agent-bridge';
 import type { QualityReport } from '@/lib/presentations/quality-contract';
 
 export const runtime = 'nodejs';
+
+/**
+ * Stable failure codes returned to the client. The human-readable message
+ * stays in the existing `errors[]` envelope so every current caller keeps
+ * working; `code`/`requestId` are additive.
+ */
+type RouteErrorCode =
+  | 'invalid_request'
+  | 'invalid_stored_document'
+  | 'agent_no_key'
+  | 'agent_safety'
+  | 'agent_bad_response'
+  | 'agent_transport'
+  | 'agent_timeout'
+  | 'cancelled'
+  | 'stale_version'
+  | 'save_rejected'
+  | 'save_conflict'
+  | 'save_forbidden'
+  | 'database_unavailable'
+  | 'save_failed'
+  | 'internal_error';
+
+function newRequestId(): string {
+  try {
+    return (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.()
+      ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+
+function errorResponse(
+  status: number,
+  message: string,
+  code: RouteErrorCode,
+  requestId: string,
+  options: { retryable?: boolean; op?: string } = {},
+): NextResponse {
+  return NextResponse.json(
+    {
+      status: 'error' as const,
+      code,
+      requestId,
+      ...(options.retryable ? { retryable: true } : {}),
+      errors: [{ index: -1, op: options.op ?? '*', message }],
+    },
+    { status, headers: { 'X-Request-Id': requestId } },
+  );
+}
+
+/**
+ * A persistence failure that belongs to the database, not to the request.
+ * Kept as a distinct type so the route can map it to an honest status and a
+ * retryable flag instead of letting a raw throw become Next's opaque 500.
+ */
+class PresentationSaveError extends Error {
+  readonly dbCode: string;
+  readonly dbStatus?: number;
+  readonly dbMessage: string;
+
+  constructor(error: { code?: string; message?: string; status?: number }) {
+    super('The AI result could not be saved.');
+    this.name = 'PresentationSaveError';
+    this.dbCode = String(error.code ?? '');
+    this.dbStatus = typeof error.status === 'number' ? error.status : undefined;
+    this.dbMessage = String(error.message ?? '');
+  }
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const name = (error as { name?: string }).name;
+  return name === 'AbortError' || name === 'TimeoutError';
+}
+
+function looksLikePostgrestError(error: unknown): error is { code?: string; message?: string; status?: number } {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { name?: unknown; code?: unknown; message?: unknown };
+  // PostgREST/Supabase errors are plain objects with a machine code. A plain
+  // Error (our own bug) has a name but no code and must reach the generic
+  // handler so its stack is logged instead of being mislabelled as a DB fault.
+  if (e.name === 'PostgrestError') return true;
+  return typeof e.code === 'string' && e.code.length > 0 && typeof e.message === 'string';
+}
+
+/**
+ * Convert anything that escaped the request into a stable JSON failure.
+ *
+ * The browser never receives a stack, SQL text, provider body, key or file
+ * path. Full diagnostics — including the correlation id — are written to the
+ * server log exactly once.
+ */
+function failureResponse(error: unknown, requestId: string): NextResponse {
+  if (error instanceof AgentError) {
+    if (error.code === 'no_key') {
+      return errorResponse(401, error.message, 'agent_no_key', requestId);
+    }
+    if (error.code === 'safety') {
+      return errorResponse(422, error.message, 'agent_safety', requestId);
+    }
+    if (error.code === 'timeout') {
+      return errorResponse(504, AGENT_TIMEOUT_MESSAGE, 'agent_timeout', requestId);
+    }
+    if (error.code === 'bad_response') {
+      return errorResponse(422, error.message, 'agent_bad_response', requestId);
+    }
+    return errorResponse(502, error.message, 'agent_transport', requestId, { retryable: true });
+  }
+
+  if (error instanceof PresentationSaveError || looksLikePostgrestError(error)) {
+    const dbCode = error instanceof PresentationSaveError ? error.dbCode : String(error.code ?? '');
+    const dbStatus = error instanceof PresentationSaveError ? error.dbStatus : error.status;
+    const dbMessage = error instanceof PresentationSaveError ? error.dbMessage : String(error.message ?? '');
+    console.error(
+      `[presentations/agent] requestId=${requestId} persistence failed code=${dbCode || 'unknown'} status=${dbStatus ?? 'n/a'}: ${dbMessage}`,
+    );
+    // A check-constraint violation is the result's fault (422); a serialization
+    // failure or stale snapshot is retryable (409); a permission failure is
+    // honest (403); a timeout/deadlock/network blip is temporary (503).
+    if (dbCode === '23514') {
+      return errorResponse(
+        422,
+        'The AI result exceeded the presentation limits and was not saved. Ask for a smaller change and try again.',
+        'save_rejected',
+        requestId,
+      );
+    }
+    if (dbCode === '40001' || dbCode === '40P01' || dbCode === '23505') {
+      return errorResponse(
+        409,
+        'This presentation changed while the AI was saving. Nothing was overwritten — retry against the latest version.',
+        'save_conflict',
+        requestId,
+        { retryable: true },
+      );
+    }
+    if (dbCode === '42501' || dbStatus === 403) {
+      return errorResponse(
+        403,
+        'You do not have permission to save this presentation.',
+        'save_forbidden',
+        requestId,
+      );
+    }
+    if (
+      dbCode === '57014' ||
+      dbStatus === 0 ||
+      dbStatus === 503 ||
+      /timeout|timed out|fetch failed|network|econnreset|eai_again|enotfound/i.test(dbMessage)
+    ) {
+      return errorResponse(
+        503,
+        'The presentation database is temporarily unavailable. Nothing was saved — try again in a moment.',
+        'database_unavailable',
+        requestId,
+        { retryable: true },
+      );
+    }
+    return errorResponse(
+      500,
+      `The AI result could not be saved. Nothing was overwritten. Reference: ${requestId}`,
+      'save_failed',
+      requestId,
+      { retryable: true },
+    );
+  }
+
+  // Unknown failure: the only case that is genuinely our bug. Log the full
+  // stack server-side and return a safe, correlated message.
+  console.error(
+    `[presentations/agent] requestId=${requestId} unhandled failure:`,
+    error instanceof Error ? error.stack ?? error.message : error,
+  );
+  return errorResponse(
+    500,
+    `The presentation request failed before anything was saved. Reference: ${requestId}`,
+    'internal_error',
+    requestId,
+  );
+}
 
 const TalkTurnSchema = z.object({
   role: z.enum(['user', 'agent']),
@@ -218,6 +400,160 @@ async function loadOwned(supabase: ReturnType<typeof createServerSupabaseClient>
   return data as null | { id: string; title: string; document: unknown; theme: unknown; version: number };
 }
 
+/**
+ * Build the scoped model context defensively. The context digester walks
+ * stored slide/element state; a document that passed the schema but carries
+ * an unexpected shape must yield a clear 422, not escape as a 500 before the
+ * route's main try block.
+ */
+function buildContext(
+  doc: Presentation,
+  slideId: string,
+  elementIds: string[],
+  requestId: string,
+): { ctx: ReturnType<typeof buildAgentContext> } | { response: NextResponse } {
+  try {
+    return { ctx: buildAgentContext(doc, { slideId: slideId || null, elementIds }) };
+  } catch (error) {
+    console.error(
+      `[presentations/agent] requestId=${requestId} context build failed presentation=${doc.id}:`,
+      error instanceof Error ? error.stack ?? error.message : error,
+    );
+    return {
+      response: errorResponse(
+        422,
+        'The selected slide could not be read for AI editing. Nothing was changed — reopen the presentation and try again.',
+        'invalid_stored_document',
+        requestId,
+      ),
+    };
+  }
+}
+
+/**
+ * Everything a commit needs to reconcile itself if the row moves underneath
+ * it: the document the result was derived from (the merge base), the
+ * operations that produced it, and how to re-run them. Absent for callers
+ * that cannot rebase — those keep the strict fence (stale ⇒ 409, no write).
+ */
+interface CommitRebase {
+  /** The document this request read — the common ancestor of any rebase. */
+  base: Presentation;
+  /** The operations that produced the document being committed. */
+  ops: AgentOp[];
+  /** Slide ops resolve against when a `slideRef` has no id yet. */
+  defaultSlideId: string;
+  destructive: boolean;
+}
+
+/** Bounded rebase attempts after a compare-and-swap miss. Never a blind loop. */
+const MAX_COMMIT_REBASES = 2;
+
+/** Slides that differ between two revisions: edited, added, or removed. */
+function divergedSlides(a: Presentation, b: Presentation): Set<string> {
+  const out = new Set<string>();
+  const bById = new Map(b.slides.map((s) => [s.id, s]));
+  for (const s of a.slides) {
+    const t = bById.get(s.id);
+    if (!t || fingerprint(s) !== fingerprint(t)) out.add(s.id);
+  }
+  for (const s of b.slides) {
+    if (!a.slides.some((x) => x.id === s.id)) out.add(s.id);
+  }
+  return out;
+}
+
+/**
+ * Deck-scoped operations and the exact document field each one writes. Two
+ * writers touching *different* deck fields (or a deck field and a slide) are
+ * independent and rebase cleanly; only a collision on the SAME field is a
+ * conflict.
+ */
+const DECK_OP_FIELDS: Partial<Record<AgentOp['op'], readonly string[]>> = {
+  apply_theme: ['theme'],
+  update_title: ['title'],
+  set_deck_story: ['story'],
+};
+
+/**
+ * True when re-running this batch on `latest` could destroy someone else's
+ * work: a slide the batch rewrote that also changed underneath, or a
+ * deck-level field the batch writes that changed underneath. Independent
+ * changes (other slides, other fields) are NOT overlapping — they rebase.
+ */
+function rebaseOverlaps(
+  rebase: CommitRebase,
+  derivedFrom: Presentation,
+  pending: Presentation,
+  latest: Presentation,
+): boolean {
+  const ours = divergedSlides(derivedFrom, pending);
+  const theirs = divergedSlides(derivedFrom, latest);
+  for (const id of ours) if (theirs.has(id)) return true;
+  for (const op of rebase.ops) {
+    const fields = DECK_OP_FIELDS[op.op];
+    if (!fields) continue;
+    for (const field of fields) {
+      const a = (derivedFrom as unknown as Record<string, unknown>)[field];
+      const b = (latest as unknown as Record<string, unknown>)[field];
+      if (fingerprint(a) !== fingerprint(b)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Version-history checkpoint for a committed document. Secondary to the deck
+ * itself: a failed checkpoint is logged (with detail enough to repair it),
+ * never allowed to turn a successful save into an error the user would retry
+ * into a version conflict.
+ */
+async function insertCheckpoint(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  id: string,
+  version: number,
+  label: string,
+  snapshot: Presentation,
+): Promise<void> {
+  try {
+    const { error } = await supabase.from('presentation_versions').insert({
+      presentation_id: id,
+      version,
+      label: label.slice(0, 200),
+      snapshot,
+    });
+    if (error) {
+      console.warn(
+        `[presentations/agent] checkpoint insert failed presentation=${id} version=${version} code=${error.code ?? 'unknown'}: ${error.message ?? 'unknown error'}`,
+      );
+    }
+  } catch (error) {
+    console.warn(
+      `[presentations/agent] checkpoint insert threw presentation=${id} version=${version}:`,
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
+/**
+ * Commit a document with a version fence, reconciling instead of discarding
+ * when the fence is refused.
+ *
+ * The update only lands while the row is still at `expectedVersion` — a
+ * worker that outlived its lock (or lost a race) can never overwrite a newer
+ * version, even one committed after this request's lock expired. When the row
+ * HAS moved, rather than failing the whole AI transaction the commit re-reads
+ * the latest state and, within a bounded budget:
+ *
+ *   1. version-only move (the document is byte-identical) → re-fence and
+ *      commit the same result — the deterministic autosave-echo collision;
+ *   2. independent changes (nothing this batch rewrote also changed) →
+ *      re-run the same operations against the latest document (no model
+ *      re-call) and commit the reconciled result — both sides survive;
+ *   3. overlapping changes → StaleVersionError ⇒ 409 with nothing written;
+ *      the client merges or asks the user. Never a blind repeat, never an
+ *      overwrite of either side.
+ */
 async function saveDocument(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   id: string,
@@ -225,31 +561,76 @@ async function saveDocument(
   doc: Presentation,
   label: string,
   expectedVersion: number,
-): Promise<{ version: number }> {
-  // Fencing: the update only lands when the row is still at the version this
-  // request read. A worker that outlived its lock (or lost a race) gets zero
-  // rows back instead of overwriting the newer version — the commit is safe
-  // even when the advisory lock has expired.
-  const nextVersion = expectedVersion + 1;
-  const { data, error } = await supabase
-    .from('presentations')
-    .update({ document: doc, theme: doc.theme, title: doc.title, version: nextVersion })
-    .eq('id', id)
-    .eq('creator_id', userId)
-    .eq('version', expectedVersion)
-    .select('version');
-  if (error) throw new Error('Could not save the AI result.');
-  if (!data || data.length === 0) throw new StaleVersionError(expectedVersion);
-  await supabase.from('presentation_versions').insert({
-    presentation_id: id,
-    version: nextVersion,
-    label: label.slice(0, 200),
-    snapshot: doc,
-  });
-  return { version: nextVersion };
+  rebase?: CommitRebase,
+): Promise<{ version: number; document: Presentation }> {
+  let pending = doc;
+  let expected = expectedVersion;
+  let derivedFrom: Presentation | null = rebase ? rebase.base : null;
+
+  for (let attempt = 0; ; attempt += 1) {
+    const nextVersion = expected + 1;
+    const { data, error } = await supabase
+      .from('presentations')
+      .update({ document: pending, theme: pending.theme, title: pending.title, version: nextVersion })
+      .eq('id', id)
+      .eq('creator_id', userId)
+      .eq('version', expected)
+      .select('version');
+    if (error) throw new PresentationSaveError(error);
+    if (data && data.length > 0) {
+      await insertCheckpoint(supabase, id, nextVersion, label, pending);
+      return { version: nextVersion, document: pending };
+    }
+
+    // The row moved: the fence refused the write. Reconcile or report —
+    // never overwrite, never loop without a bound.
+    if (!rebase || !derivedFrom || attempt >= MAX_COMMIT_REBASES) {
+      throw new StaleVersionError(expected);
+    }
+    const { data: latestRow, error: readError } = await supabase
+      .from('presentations')
+      .select('document,version')
+      .eq('id', id)
+      .eq('creator_id', userId)
+      .maybeSingle();
+    if (readError) throw new PresentationSaveError(readError);
+    if (!latestRow || typeof latestRow.version !== 'number') throw new StaleVersionError(expected);
+
+    let latestDoc: Presentation;
+    try {
+      latestDoc = migratePresentation(latestRow.document);
+    } catch {
+      // Stored document unreadable: reconciliation is impossible, so report
+      // the conflict and let the client re-read (it will get a clean 422).
+      throw new StaleVersionError(latestRow.version);
+    }
+
+    // 1. Version-only move — the exact document this commit was built from is
+    //    still what is stored (an echo autosave, a restore of the same state).
+    //    Re-fence at the new version and commit the same result.
+    if (fingerprint(latestDoc) === fingerprint(derivedFrom)) {
+      expected = latestRow.version;
+      continue;
+    }
+
+    // 2/3. The document changed. The overlap check decides between a rebase
+    //      and a conflict — both sides' data stays intact either way.
+    if (rebaseOverlaps(rebase, derivedFrom, pending, latestDoc)) {
+      throw new StaleVersionError(latestRow.version);
+    }
+    const rebased = runPipeline(latestDoc, rebase.ops, rebase.defaultSlideId, rebase.destructive);
+    // A re-run that now demands a preview (or fails validation) changes the
+    // commit policy: report the conflict instead of guessing.
+    if (!rebased.ok || rebased.needsPreview) throw new StaleVersionError(latestRow.version);
+
+    pending = rebased.document;
+    derivedFrom = latestDoc;
+    expected = latestRow.version;
+  }
 }
 
 export async function POST(req: NextRequest) {
+  const requestId = newRequestId();
   const csrf = originGuard(req);
   if (csrf) return csrf;
   const auth = await requireAuth();
@@ -260,17 +641,37 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = RequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Invalid request.' }] }, { status: 400 });
+    return errorResponse(400, 'Invalid request.', 'invalid_request', requestId);
   }
   const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext } = parsed.data;
   // Model selection: an explicit model must be one this account can run (400
   // otherwise — never silently substituted); absent → the saved "presentation"
   // preference; no preference → the curated default agent model.
-  const modelSelection = await resolveRequestModel({ feature: 'presentation', requested: parsed.data.model });
+  // The config loader is designed to degrade to empty config; this boundary
+  // covers an unexpected failure in provider/model catalogs so it cannot turn
+  // into an opaque 500 before the main error handler is even entered.
+  let modelSelection: Awaited<ReturnType<typeof resolveRequestModel>>;
+  try {
+    modelSelection = await resolveRequestModel({ feature: 'presentation', requested: parsed.data.model });
+  } catch (error) {
+    console.error(
+      `[presentations/agent] requestId=${requestId} model selection failed:`,
+      error instanceof Error ? error.stack ?? error.message : error,
+    );
+    return errorResponse(
+      503,
+      'Model selection is temporarily unavailable. Try again in a moment.',
+      'database_unavailable',
+      requestId,
+      { retryable: true },
+    );
+  }
   if (modelSelection.error) {
-    return NextResponse.json(
-      { status: 'error', errors: [{ index: -1, op: '*', message: modelSelection.error.message }] },
-      { status: modelSelection.error.status },
+    return errorResponse(
+      modelSelection.error.status,
+      modelSelection.error.message,
+      'invalid_request',
+      requestId,
     );
   }
   const model = modelSelection.model ?? DEFAULT_AGENT_MODEL;
@@ -302,8 +703,20 @@ export async function POST(req: NextRequest) {
     let doc: Presentation;
     try {
       doc = migratePresentation(row.document);
-    } catch {
-      return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Stored document is invalid.' }] }, { status: 500 });
+    } catch (error) {
+      // Corrupt/unsupported stored data is a client-visible data problem, not
+      // a server crash. It must never masquerade as an opaque 500: the user
+      // gets a stable code and the correlation id, the server gets the detail.
+      console.error(
+        `[presentations/agent] requestId=${requestId} stored document rejected presentation=${presentationId}:`,
+        error instanceof Error ? error.message : error,
+      );
+      return errorResponse(
+        422,
+        'This presentation’s stored document could not be read by the current editor. Nothing was changed — reopen the deck or restore a previous version.',
+        'invalid_stored_document',
+        requestId,
+      );
     }
 
     const defaultSlideId = slideId ?? doc.slides[0]?.id ?? '';
@@ -325,7 +738,9 @@ export async function POST(req: NextRequest) {
       if (!intent) {
         return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'Say what you would like to change.' }] }, { status: 400 });
       }
-      const ctx = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
+      const built = buildContext(doc, defaultSlideId, elementIds, requestId);
+      if ('response' in built) return built.response;
+      const ctx = built.ctx;
       try {
         if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
         const { response } = await runAgentTurn(
@@ -365,7 +780,9 @@ export async function POST(req: NextRequest) {
       // dark title slide", "build a sophisticated timeline") is generated as
       // real HTML/CSS; a precise edit stays on the structured operation path.
       // `action:'design'` forces design mode without adding any UI.
-      const ctx0 = buildAgentContext(doc, { slideId: defaultSlideId || null, elementIds });
+      const built = buildContext(doc, defaultSlideId, elementIds, requestId);
+      if ('response' in built) return built.response;
+      const ctx0 = built.ctx;
       const routing = action === 'design'
         ? { route: 'design' as const, reason: 'design mode requested explicitly' }
         : detectDesignIntent(intent, elementIds.length > 0);
@@ -584,8 +1001,15 @@ export async function POST(req: NextRequest) {
         );
       }
       // Awaited: the fenced commit below must stay inside this try so a stale
-      // row maps to 409 instead of escaping as an unhandled rejection.
-      return await commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), baseVersion, { quality, enhanced: enhanced.enhanced });
+      // row maps to 409 instead of escaping as an unhandled rejection. The
+      // rebase plan lets a moved row reconcile (echo autosave / independent
+      // edits) instead of discarding the whole build.
+      return await commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), baseVersion, { quality, enhanced: enhanced.enhanced }, {
+        base: doc,
+        ops: finalOps,
+        defaultSlideId,
+        destructive: modelDestructive,
+      });
     }
 
     // action === 'apply': client sends back preview ops; NEVER trust them —
@@ -619,11 +1043,21 @@ export async function POST(req: NextRequest) {
     if (budget.signal.aborted) {
       return budget.timedOut() ? timeoutResponse() : cancelledResponse();
     }
-    return await commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit', baseVersion);
+    return await commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit', baseVersion, undefined, {
+      base: doc,
+      ops: clean,
+      defaultSlideId,
+      destructive: false,
+    });
   } catch (e) {
     // Fencing: the row moved underneath this worker — report, never overwrite.
     if (e instanceof StaleVersionError) return staleResponse();
-    throw e;
+    // A client disconnect / deadline abort is not a server fault. Before this
+    // boundary existed, the abort error escaped as an opaque 500.
+    if (budget.signal.aborted || isAbortError(e)) {
+      return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+    }
+    return failureResponse(e, requestId);
   } finally {
     budget.dispose();
     releaseLock(presentationId, owner);
@@ -744,7 +1178,7 @@ async function generateDesign(args: {
   // Last fully-validated design, retained so a budget expiry still ships
   // proven work instead of discarding it (commit policy: validated work is
   // preserved; only unvalidated drafts are dropped).
-  let lastGood: { result: PipelineSuccess; artifact: { summary: unknown; plan: DesignPlan; design: { html: string; css?: string; js?: string } } } | null = null;
+  let lastGood: { result: PipelineSuccess; artifact: { summary: unknown; plan: DesignPlan; design: { html: string; css?: string; js?: string } }; ops: AgentOp[] } | null = null;
 
   for (let attempt = 0; attempt < MAX_DESIGN_ATTEMPTS; attempt += 1) {
     // No new attempt starts without time left; cancellation stops immediately.
@@ -870,7 +1304,7 @@ async function generateDesign(args: {
     // (bounded by MAX_DESIGN_ATTEMPTS); on the final attempt the best design
     // we have ships with the gap reported — a heuristic never takes a slide away.
     const reqCheck = inspectRequirements(result.document, requirements, { structuralOnly: true });
-    lastGood = { result, artifact };
+    lastGood = { result, artifact, ops };
     if (reqCheck.unmet.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
       problems = reqCheck.unmet;
       lastError = `Requirement check: ${reqCheck.unmet[0]}`;
@@ -888,6 +1322,11 @@ async function generateDesign(args: {
       designPlan: artifact.plan,
       attempts: attempt + 1,
       requirements: { checked: reqCheck.checked, unmet: reqCheck.unmet },
+    }, {
+      base: doc,
+      ops,
+      defaultSlideId: slideId,
+      destructive: true,
     });
   }
 
@@ -903,6 +1342,11 @@ async function generateDesign(args: {
       attempts: MAX_DESIGN_ATTEMPTS,
       timedOut: true,
       note: 'Refinement ran out of execution budget; the last validated design was kept.',
+    }, {
+      base: doc,
+      ops: lastGood.ops,
+      defaultSlideId: slideId,
+      destructive: true,
     });
   }
   if (budget.timedOut()) return timeoutResponse();
@@ -923,6 +1367,7 @@ async function commitResult(
   label: string,
   baseVersion: number,
   extra?: Record<string, unknown>,
+  rebase?: CommitRebase,
 ) {
   // Final whole-document gate before persistence.
   const check = validatePresentation(result.document);
@@ -932,17 +1377,21 @@ async function commitResult(
       { status: 422 },
     );
   }
-  // saveDocument throws StaleVersionError when the row moved: the POST
-  // handler maps it to 409 and nothing is overwritten.
-  const { version } = await saveDocument(supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200), baseVersion);
+  // saveDocument throws StaleVersionError when the row moved and could not be
+  // reconciled: the POST handler maps it to 409 and nothing is overwritten.
+  // When it CAN reconcile (version-only move, independent changes) it returns
+  // the document it actually persisted — which is what the client must adopt.
+  const { version, document: saved } = await saveDocument(
+    supabase, presentationId, userId, result.document, `AI: ${label}`.slice(0, 200), baseVersion, rebase,
+  );
   // slideCount is the verification the client reports back ("created N
   // slides"): the number of slides the committed document actually holds.
   return NextResponse.json({
     status: 'applied' as const,
-    document: result.document,
+    document: saved,
     summary: result.summary,
     version,
-    slideCount: result.document.slides.length,
+    slideCount: saved.slides.length,
     ...(extra ?? {}),
   });
 }

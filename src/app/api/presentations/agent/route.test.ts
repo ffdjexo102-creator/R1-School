@@ -32,11 +32,17 @@ const mocks = vi.hoisted(() => ({
   saved: [] as Record<string, unknown>[],
   versions: [] as Record<string, unknown>[],
   tables: { versions: [] as Record<string, unknown>[] },
+  /** When set, the compare-and-swap UPDATE answers with this PostgREST error. */
+  saveError: null as null | { code: string; message: string; status?: number },
+  /** When set, the version-history checkpoint INSERT answers with this error. */
+  versionError: null as null | { code: string; message: string },
+  /** How many compare-and-swap attempts to refuse before letting one land
+   *  (0 = none). Simulates a row that keeps moving under a rebasing commit. */
+  casMissesRemaining: 0,
 }));
 
-function builder(rows: Record<string, unknown>[]) {
+function builder(rows: Record<string, unknown>[], name = '') {
   let current = rows;
-  let eqCount = 0;
   let updating = false;
   let pendingPatch: Record<string, unknown> | null = null;
   const b: Record<string, unknown> = {};
@@ -45,6 +51,16 @@ function builder(rows: Record<string, unknown>[]) {
     // patch lands atomically — exactly like PostgREST. Zero matched rows
     // means a newer version moved underneath the worker: nothing persists.
     if (updating) {
+      if (mocks.saveError) {
+        pendingPatch = null;
+        return Promise.resolve({ data: null, error: mocks.saveError });
+      }
+      if (mocks.casMissesRemaining > 0) {
+        // Another writer won the race: the fence filters, nothing lands.
+        mocks.casMissesRemaining -= 1;
+        pendingPatch = null;
+        return Promise.resolve({ data: [], error: null });
+      }
       if (current.length > 0 && pendingPatch) {
         for (const r of current) Object.assign(r, pendingPatch);
         mocks.saved.push(pendingPatch);
@@ -56,7 +72,6 @@ function builder(rows: Record<string, unknown>[]) {
   });
   b.eq = vi.fn((k: string, v: unknown) => {
     current = current.filter((r) => r[k] === v);
-    eqCount += 1;
     return b;
   });
   b.maybeSingle = vi.fn(async () => ({ data: current[0] ?? null, error: null }));
@@ -67,12 +82,14 @@ function builder(rows: Record<string, unknown>[]) {
     return b;
   });
   b.insert = vi.fn(async (row: unknown) => {
+    if (mocks.versionError) return { data: null, error: mocks.versionError };
     for (const r of (Array.isArray(row) ? row : [row]) as Record<string, unknown>[]) {
       mocks.versions.push(r);
       mocks.tables.versions.push(r);
     }
     return { data: null, error: null };
   });
+  void name;
   return b;
 }
 
@@ -157,6 +174,9 @@ afterEach(() => {
   mocks.saved = [];
   mocks.versions = [];
   mocks.tables.versions.length = 0;
+  mocks.saveError = null;
+  mocks.versionError = null;
+  mocks.casMissesRemaining = 0;
 });
 
 describe('POST /api/presentations/agent', () => {
@@ -543,9 +563,11 @@ describe('POST /api/presentations/agent · execution budget and fencing', () => 
     const { runAgentTurn } = await import('@/lib/presentations/agent/model');
     (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
       async () => {
-        // A newer transaction lands while this worker awaits the model.
+        // A newer transaction lands while this worker awaits the model: it
+        // edits the SAME slide this batch is about to rewrite.
         mocks.doc!.version = 4;
-        mocks.doc!.title = 'Newer title';
+        const slides = (mocks.doc!.document as { slides: Record<string, unknown>[] }).slides;
+        slides[0].name = 'Newer name by another writer';
         return { response: mocks.modelResponse, model: 'stub' };
       },
     );
@@ -557,8 +579,80 @@ describe('POST /api/presentations/agent · execution budget and fencing', () => 
     expect(mocks.saved).toHaveLength(0);
     expect(mocks.versions).toHaveLength(0);
     // The newer version is untouched by the stale worker.
-    expect(mocks.doc!.title).toBe('Newer title');
+    const slides = (mocks.doc!.document as { slides: Record<string, unknown>[] }).slides;
+    expect(slides[0].name).toBe('Newer name by another writer');
     expect(mocks.doc!.version).toBe(4);
+  });
+
+  it('commits a version-only move by re-fencing (autosave echo, no 409)', async () => {
+    // Deterministic trigger for the original bug: an autosave bumps the version
+    // while the AI request is in flight, but writes byte-identical content.
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      async () => {
+        mocks.doc!.version = 7; // echo autosave: version moved, document did not
+        return { response: mocks.modelResponse, model: 'stub' };
+      },
+    );
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('applied');
+    // Re-fenced onto the moved row, so the commit landed on top of v7.
+    expect(data.version).toBe(8);
+    expect(data.document.slides[0].elements[0].text.paragraphs[0].runs[0].text).toBe('Budgeted');
+    expect(mocks.saved).toHaveLength(1);
+    expect((mocks.doc!.document as { title: string }).title).toBe('T');
+  });
+
+  it('rebases over an independent change so both writers keep their work', async () => {
+    // Another writer changed a deck field this batch never touches; the AI
+    // result must be re-applied on top of it instead of being rejected or
+    // clobbering it.
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      async () => {
+        mocks.doc!.version = 5;
+        (mocks.doc!.document as { title: string }).title = 'Renamed by a collaborator';
+        return { response: mocks.modelResponse, model: 'stub' };
+      },
+    );
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('applied');
+    // The AI edit survived…
+    expect(data.document.slides[0].elements[0].text.paragraphs[0].runs[0].text).toBe('Budgeted');
+    // …and so did the collaborator's change.
+    expect(data.document.title).toBe('Renamed by a collaborator');
+    expect(data.version).toBe(6);
+    expect(mocks.saved).toHaveLength(1);
+    expect(mocks.doc!.version).toBe(6);
+  });
+
+  it('stops after the bounded rebase budget instead of looping', async () => {
+    // The row keeps moving under every attempt: exactly MAX_COMMIT_REBASES
+    // reconciliations are tried, then the commit reports 409.
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    mocks.casMissesRemaining = 3;
+    const { runAgentTurn } = await import('@/lib/presentations/agent/model');
+    (runAgentTurn as unknown as { mockImplementationOnce: (fn: () => Promise<unknown>) => void }).mockImplementationOnce(
+      async () => {
+        return { response: mocks.modelResponse, model: 'stub' };
+      },
+    );
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(409);
+    const data = await res.json();
+    expect(data.errors[0].message).toMatch(/changed while the AI was working/i);
+    expect(mocks.saved).toHaveLength(0);
+    // Bounded: initial attempt + MAX_COMMIT_REBASES retries.
+    expect(mocks.casMissesRemaining).toBe(0);
   });
 
   it('rejects a second concurrent transaction while one holds the lock', async () => {
@@ -580,5 +674,115 @@ describe('POST /api/presentations/agent · execution budget and fencing', () => 
     const res2 = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
     expect(res2.status).toBe(200);
     expect((await res2.json()).status).toBe('applied');
+  });
+});
+
+describe('POST /api/presentations/agent · failure boundary', () => {
+  function retitleResponse() {
+    return {
+      plan: ['Retitle'], summary: ['Edit text'],
+      destructive: false,
+      operations: [{ op: 'update_text', slideId: 'slide-1', elementId: 'el-1', text: { paragraphs: [{ runs: [{ text: 'Boundary' }] }] } }],
+    };
+  }
+
+  it('maps a transient database save failure to a structured retryable 503', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    mocks.saveError = {
+      code: '57014',
+      message: 'canceling statement due to statement timeout',
+      status: 500,
+    };
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('X-Request-Id')).toBeTruthy();
+    const data = await res.json();
+    expect(data.status).toBe('error');
+    expect(data.code).toBe('database_unavailable');
+    expect(data.retryable).toBe(true);
+    expect(typeof data.requestId).toBe('string');
+    expect(data.errors[0].message).toMatch(/temporarily unavailable|nothing was saved/i);
+    // Provider/SQL internals never cross the boundary.
+    const body = JSON.stringify(data);
+    expect(body).not.toContain('statement timeout');
+    expect(body).not.toContain('57014');
+    expect(mocks.saved).toHaveLength(0);
+  });
+
+  it('maps a check-constraint rejection to 422 without leaking SQL text', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    mocks.saveError = {
+      code: '23514',
+      message: 'new row for relation "presentations" violates check constraint "presentations_title_check"',
+      status: 400,
+    };
+    const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+    expect(res.status).toBe(422);
+    const data = await res.json();
+    expect(data.code).toBe('save_rejected');
+    const body = JSON.stringify(data);
+    expect(body).not.toContain('presentations_title_check');
+    expect(body).not.toContain('new row for relation');
+  });
+
+  it('turns an unexpected internal exception into a correlated 500 with no stack leak', async () => {
+    ownDoc();
+    mocks.modelError = new Error('SECRET_INTERNAL_TOKEN: invariant exploded at /srv/app/route.ts');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+      expect(res.status).toBe(500);
+      const data = await res.json();
+      expect(data.status).toBe('error');
+      expect(data.code).toBe('internal_error');
+      expect(typeof data.requestId).toBe('string');
+      expect(data.errors[0].message).toContain(data.requestId);
+      const body = JSON.stringify(data);
+      expect(body).not.toContain('SECRET_INTERNAL_TOKEN');
+      expect(body).not.toContain('/srv/app/route.ts');
+      expect(body).not.toContain('at ');
+      // Full diagnostics still reach the server log, correlated by request id.
+      expect(logged).toHaveBeenCalled();
+      expect(String(logged.mock.calls[0]?.join(' '))).toContain(data.requestId);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('reports an unreadable stored document as 422, not a 500', async () => {
+    ownDoc();
+    mocks.doc!.document = { schemaVersion: 999999, slides: [] };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle' }));
+      expect(res.status).toBe(422);
+      const data = await res.json();
+      expect(data.code).toBe('invalid_stored_document');
+      expect(data.errors[0].message).toMatch(/could not be read|nothing was changed/i);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('keeps a successful save successful when only the version checkpoint fails', async () => {
+    ownDoc();
+    mocks.modelResponse = retitleResponse();
+    mocks.versionError = { code: '42501', message: 'permission denied for table presentation_versions' };
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await POST(req({ presentationId: PID, action: 'plan', intent: 'retitle', slideId: 'slide-1' }));
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.status).toBe('applied');
+      expect(data.version).toBe(4);
+      // The deck itself was persisted exactly once; the checkpoint failure is
+      // logged and never turns the commit into a retryable error.
+      expect(mocks.saved).toHaveLength(1);
+      expect(warned).toHaveBeenCalled();
+    } finally {
+      warned.mockRestore();
+    }
   });
 });

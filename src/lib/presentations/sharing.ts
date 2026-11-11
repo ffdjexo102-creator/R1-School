@@ -18,6 +18,7 @@
 
 import type { DeckComment, Presentation, ShareRole, Sharing } from './schema';
 import { MAX_DECK_COMMENTS } from './schema';
+import { SITE_URL } from '@/lib/site-config';
 
 /**
  * Web Crypto UUID (Node 19+ API routes and all browsers). No node:crypto
@@ -39,9 +40,39 @@ export function isShareRole(v: unknown): v is ShareRole {
   return v === 'view' || v === 'comment' || v === 'edit';
 }
 
-/** Unguessable 64-hex-char link secret. */
+/**
+ * Unguessable 64-hex-char link secret.
+ *
+ * LEGACY: kept so documents shared before the hashed-token migration still
+ * validate. New share links are minted server-side by
+ * `newPublicToken()` (32 random bytes, base64url) and are never stored in
+ * the clear - see `share-token-server.ts`.
+ */
 export function newShareToken(): string {
   return `${uuid().replace(/-/g, '')}${uuid().replace(/-/g, '')}`;
+}
+
+/**
+ * The public route of a shared presentation. One canonical path for every
+ * deployment (Vercel, Cloudflare Workers / OpenNext, desktop preview).
+ */
+export const PUBLIC_SHARE_PATH_PREFIX = '/presentation/share';
+
+/** The public path of a share secret. */
+export function publicSharePath(token: string): string {
+  return `${PUBLIC_SHARE_PATH_PREFIX}/${encodeURIComponent(token)}`;
+}
+
+/**
+ * The absolute public URL of a share secret.
+ *
+ * The origin is NEVER hardcoded: the running origin wins (so previews and
+ * every deployment target produce a working link) and the application's
+ * configured canonical origin (`NEXT_PUBLIC_APP_URL`) is the fallback.
+ */
+export function publicShareUrl(token: string, origin?: string): string {
+  const base = (origin ?? (typeof window !== 'undefined' ? window.location.origin : SITE_URL)).replace(/\/+$/, '');
+  return `${base}${publicSharePath(token)}`;
 }
 
 export function getSharing(doc: Pick<Presentation, 'sharing'>): Sharing {
@@ -78,7 +109,13 @@ export function publicSharing(doc: Pick<Presentation, 'sharing'>): PublicSharing
   return { visibility: s.visibility, linkRole: s.linkRole };
 }
 
-/** Document safe to send to link holders: no secret, no owner identity. */
+/**
+ * Document safe to send to link holders: no secret, no owner identity.
+ *
+ * The secret, its hash, the share row id and the revocation timestamp are
+ * ALL stripped: a link holder learns the content, never how it is addressed
+ * inside the database and never who owns it.
+ */
 export function publicDocument(doc: Presentation): Presentation {
   const s = getSharing(doc);
   return {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Studio, type SharedStudioAccess } from '@/features/presentations/Studio';
 import { loadLocalDraft, loadPresentationRemote, loadSharedPresentation } from '@/lib/presentations/client';
+import { adoptCanonicalVersion } from '@/lib/presentations/canonical-version';
 import { migratePresentation } from '@/lib/presentations/schema';
 import type { Presentation } from '@/lib/presentations/schema';
 
@@ -37,14 +38,23 @@ export default function PresentationEditorPage(props: { params: Promise<{ id: st
         const remote = await loadPresentationRemote(params.id);
         if (cancelled) return;
         let initial = migratePresentation({ ...remote.document, title: remote.title });
+        // The loaded copy IS what the server holds: adopt its version as the
+        // canonical merge base so the first autosave can CAS against it.
+        // (A local draft that wins below does NOT descend from this copy, so
+        // it deliberately skips adoption — its first save runs versionless.)
+        let adoptLoaded = true;
         // A newer local draft (offline edits) takes precedence until saved.
         const draft = await loadLocalDraft(params.id);
         if (draft && !cancelled) {
           try {
             initial = migratePresentation(draft);
+            adoptLoaded = false;
           } catch { /* keep remote */ }
         }
-        if (!cancelled) setDoc(initial);
+        if (!cancelled) {
+          if (adoptLoaded) adoptCanonicalVersion(params.id, remote.version, initial);
+          setDoc(initial);
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load presentation.');
       }

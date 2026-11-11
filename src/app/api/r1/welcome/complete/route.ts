@@ -179,10 +179,31 @@ export async function POST(req: NextRequest) {
     };
     const declaredStage = stageMap[data.educationLevel] ?? null;
 
-    // Persist to profiles — privileged service-role write scoped to verified auth user.
-    // Do NOT rely on broad anon/authenticated UPDATE grants for welcome columns.
-    // The service client bypasses column-level grants/RLS but is still scoped to
-    // the verified user.id (never a client-supplied ID).
+    // Persist to profiles — privileged server-side write scoped to the verified
+    // user.id (never a client-supplied ID).
+    //
+    // Why service-role only: 20260815000003 (ME-11) deliberately revoked UPDATE
+    // on r1_onboarded / r1_onboarded_at and the integrity columns from
+    // anon/authenticated so a learner cannot mark the mandatory Welcome gate as
+    // complete with a direct PostgREST UPDATE. A self-scoped write RPC for the
+    // client role would re-open exactly that bypass (one RPC call could set
+    // r1_onboarded = TRUE with a forged assessment), so completion stays on the
+    // server-only client. The read path uses a self-scoped RPC because reading
+    // your own row is not a privilege escalation.
+    //
+    // Fail closed: if the server-only key is absent, refuse the write instead of
+    // silently falling back to the authenticated role, which has no UPDATE
+    // privilege on these columns and would fail with 42501 mid-flow.
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error(
+        '[welcome/complete] SUPABASE_SERVICE_ROLE_KEY is not configured; refusing to write welcome completion with the authenticated role.',
+      );
+      return NextResponse.json(
+        { error: 'Service temporarily unavailable — please retry' },
+        { status: 503 },
+      );
+    }
+
     const displayName = `${data.firstName} ${data.lastName}`.trim();
 
     const fullUpdate: Record<string, unknown> = {
@@ -197,14 +218,13 @@ export async function POST(req: NextRequest) {
       r1_onboarded_at: new Date().toISOString(),
     };
     if (declaredStage !== null) {
-      (fullUpdate as any).declared_stage = declaredStage;
-      (fullUpdate as any).declared_stage_at = new Date().toISOString();
+      fullUpdate.declared_stage = declaredStage;
+      fullUpdate.declared_stage_at = new Date().toISOString();
     }
 
-    // Use service role for the privileged update (scoped to user.id).
     // Transient outbound socket blips (fetch failed / UND_ERR_SOCKET) are
-    // retried ONCE — a momentary network hiccup used to 500 the whole
-    // completion and strand the user on /welcome with no visible error.
+    // retried ONCE — a momentary network hiccup must not strand the user on
+    // /welcome with no visible error.
     const service = createServiceSupabaseClient();
     const runFullUpdate = async () => {
       try {

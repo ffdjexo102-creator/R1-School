@@ -598,8 +598,21 @@ export type ShareRole = z.infer<typeof ShareRoleSchema>;
 export const SharingSchema = z.object({
   visibility: ShareVisibilitySchema.optional().default('private'),
   linkRole: ShareRoleSchema.optional().default('view'),
-  /** Unguessable link secret. Absent until the owner enables link sharing. */
+  /**
+   * Unguessable link secret. Absent until the owner enables link sharing.
+   *
+   * LEGACY: decks shared before the hashed-token migration keep their
+   * plaintext secret here. New shares NEVER store the plaintext: they store
+   * `tokenHash` (the lookup key) plus the id of the `presentation_shares`
+   * row that owns the encrypted secret.
+   */
   token: z.string().trim().min(16).max(128).optional(),
+  /** HMAC-SHA256 of the live public secret - the lookup key, never a secret. */
+  tokenHash: z.string().trim().min(16).max(128).optional(),
+  /** Id of the `presentation_shares` row that owns the live link. */
+  shareId: z.string().trim().max(80).optional(),
+  /** ISO timestamp of the last revocation (empty while the link is live). */
+  revokedAt: z.string().max(40).optional(),
   updatedAt: z.string().optional().default(''),
 });
 export type Sharing = z.infer<typeof SharingSchema>;

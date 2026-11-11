@@ -11,6 +11,12 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY="replace-with-anon-key"
 SUPABASE_SERVICE_ROLE_KEY="replace-with-service-role-key"
 NEXT_PUBLIC_APP_URL="http://localhost:8788"
 
+# Optional but recommended: keys the public presentation share tokens (HMAC
+# lookup key + AES-256-GCM envelope key). Falls back to SUPABASE_SERVICE_ROLE_KEY
+# when unset. MUST stay stable once set - changing it invalidates every live
+# share link. Never expose it to the client.
+# PRESENTATION_SHARE_SECRET="replace-with-a-long-random-value"
+
 # The app accepts either GEMINI_API_KEY or GOOGLE_API_KEY.
 GEMINI_API_KEY="replace-with-gemini-api-key"
 # GEMINI_MODEL="gemini-2.0-flash"

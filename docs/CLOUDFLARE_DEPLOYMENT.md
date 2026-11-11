@@ -87,9 +87,17 @@ Set server-only values as Worker secrets, not as build-time variables:
 ```bash
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.jsonc
 npx wrangler secret put GEMINI_API_KEY --config wrangler.jsonc
+npx wrangler secret put PRESENTATION_SHARE_SECRET --config wrangler.jsonc
 ```
 
 The AI layer accepts either `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
+
+`PRESENTATION_SHARE_SECRET` keys the public presentation share tokens (the
+HMAC lookup key and the AES-256-GCM envelope key). It is optional - without
+it the token key falls back to `SUPABASE_SERVICE_ROLE_KEY` - but when it IS
+set it must stay **stable for the lifetime of the deployment**: changing it
+invalidates every live share link, because the lookup key is derived from the
+same secret. See `docs/PUBLIC_PRESENTATION_SHARING.md`.
 
 Optional non-secret runtime variables (`GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`,
 `R1_WORK_PROJECT_QUOTA_BYTES`, `R1_AGENT_TIMEOUT_MS`,
@@ -97,8 +105,9 @@ Optional non-secret runtime variables (`GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`,
 can be added in the Cloudflare dashboard or as Wrangler variables. They are not
 required for the default deployment.
 
-Never place `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, or any other
-server-only value in a `NEXT_PUBLIC_*` variable.
+Never place `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`,
+`PRESENTATION_SHARE_SECRET`, or any other server-only value in a
+`NEXT_PUBLIC_*` variable.
 
 ## Deploying
 

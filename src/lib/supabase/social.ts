@@ -488,26 +488,35 @@ export async function syncProfileToDb(profile: {
   };
 
   const sync = async (p: typeof payload): Promise<void> => {
-    // Own-row UPDATE first: `id` is deliberately excluded (the column-level
-    // grant on profiles has no UPDATE(id)), and `return=minimal` avoids the
-    // SELECT on revoked PII columns that made the old `return=representation`
-    // upsert 403. RLS restricts the UPDATE to the caller's own row.
-    const { id: _id, ...writable } = p;
-    const { error, count } = await client
-      .from('profiles')
-      .update(writable, { count: 'exact' })
-      .eq('id', profile.id);
+    // Self-scoped write RPC (migration 20261110000003 / 00005).
+    //
+    // Why not a direct table write? The client role has NO table-level
+    // SELECT on `profiles` (the PII / welcome columns are revoked and the
+    // table-level grant stays revoked), and a PostgREST `count: 'exact'`
+    // answers with `SELECT count(*)`, which a column-level grant cannot
+    // satisfy - the update then failed with
+    // "permission denied for table profiles".
+    //
+    // The RPC is SECURITY DEFINER and can only touch the caller's OWN row
+    // (auth.uid()) and only the four ordinary profile columns, so the
+    // integrity columns (r1_onboarded, r1_onboarded_at, is_verified,
+    // xp_total, ...) stay unreachable and the mandatory Welcome gate cannot
+    // be bypassed from the browser.
+    const { data, error } = await client.rpc('update_my_profile', {
+      p_display_name: p.display_name,
+      p_username: p.username,
+      p_bio: p.bio,
+      p_avatar_url: p.avatar_url,
+    });
     if (error) throw error;
-    if ((count ?? 0) > 0) return;
-
-    // Row missing (e.g. pre-existing auth user): create it. ignore-duplicates
-    // keeps the insert a no-op if the row appeared meanwhile; PostgREST does
-    // not evaluate RETURNING for ignore-duplicates, so no revoked PII column
-    // is selected.
-    const { error: insertError } = await client
-      .from('profiles')
-      .upsert(p, { onConflict: 'id', ignoreDuplicates: true });
-    if (insertError) throw insertError;
+    const result = (data ?? {}) as { ok?: boolean; reason?: string };
+    if (result.ok === false) {
+      // A structured refusal (the username belongs to somebody else) is
+      // reported as an error so the caller can retry with a unique one.
+      throw new Error(
+        result.reason === 'username_taken' ? 'username already taken' : 'profile update rejected',
+      );
+    }
   };
 
   try {

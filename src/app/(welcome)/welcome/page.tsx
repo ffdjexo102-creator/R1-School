@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -53,6 +53,19 @@ const AUTO_ADVANCE_MS = 480;
 
 export default function WelcomePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Where the learner was headed before the Welcome gate bounced them here
+  // (the middleware preserves it as ?next=). Finishing the Welcome hands them
+  // back to that destination; without it they land on the dashboard.
+  const nextPath = (() => {
+    const raw = searchParams?.get('next');
+    if (!raw) return '/dashboard';
+    // Only same-origin, path-like targets are accepted - never an absolute
+    // URL, so the parameter cannot be used as an open redirect.
+    if (!raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+    return raw;
+  })();
 
   // Shared per-feature selector: the assessment runs on the saved "welcome"
   // model (the POST below sends no model; the server resolves the preference).
@@ -115,7 +128,7 @@ export default function WelcomePage() {
         ]);
         if (cancelled) return;
         if (meRes?.r1?.onboarded === true || meRes?.onboarded === true) {
-          router.replace('/dashboard');
+          router.replace(nextPath);
           return;
         }
         const connected = aiRes?.connected === true;
@@ -133,7 +146,7 @@ export default function WelcomePage() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, nextPath]);
 
   const handleValidateKey = useCallback(async () => {
     setValidating(true);
@@ -337,14 +350,15 @@ export default function WelcomePage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Failed to save. Please try again.');
-      router.push('/dashboard');
+      // Hand the learner back to where they were headed before the gate.
+      router.push(nextPath);
       router.refresh();
     } catch (e: any) {
       setSaveError(e?.message || 'Failed to save your result. Please retry.');
     } finally {
       setSaving(false);
     }
-  }, [result, educationLevel, firstName, lastName, specialization, academicYear, questions, answers, router]);
+  }, [result, educationLevel, firstName, lastName, specialization, academicYear, questions, answers, router, nextPath]);
 
   const progressPct = (() => {
     if (step === 'apiKey') return 5;

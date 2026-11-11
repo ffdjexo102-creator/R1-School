@@ -246,7 +246,14 @@ export async function middleware(request: NextRequest) {
 
     const completed = await resolveWelcomeCompleted(user.id, supabase);
     if (completed === false) {
-      const r = NextResponse.redirect(new URL('/welcome', request.url));
+      // Remember where the learner was headed so the Welcome Experience can
+      // hand them back to it when they finish, instead of always dumping
+      // them on the dashboard.
+      const welcomeUrl = new URL('/welcome', request.url);
+      if (pathname && pathname !== '/welcome' && !welcomeUrl.searchParams.has('next')) {
+        welcomeUrl.searchParams.set('next', pathname + (request.nextUrl.search || ''));
+      }
+      const r = NextResponse.redirect(welcomeUrl);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }

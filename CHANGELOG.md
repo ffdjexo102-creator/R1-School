@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.2.7 - Welcome Experience access repair
+
+### Fixed
+
+- **The Welcome Experience was broken by a grant regression.** `20261110000001` (the self-scoped welcome read RPC) ended with `REVOKE SELECT ON TABLE public.profiles FROM anon, authenticated`. In PostgreSQL a table-level REVOKE also strips the column-level SELECT grants recorded for the same columns - and `20260815000004` had deliberately granted exactly such a whitelist (`id, display_name, username, bio, avatar_url, gender, flowers_count, xp_total, current_level, is_active, is_verified, declared_stage, declared_stage_at, r1_onboarded, r1_onboarded_at, updated_at`). The whitelist was therefore wiped while the table-level SELECT stayed revoked, and every client read of `profiles` answered **403 "permission denied for table profiles"**: the social profile reads, the chat author map, `/api/r1/me` (so the Welcome page could not recognise a returning learner) and the mandatory Welcome gate in the middleware.
+- **The profile write failed the same way.** `syncProfileToDb` used `.update(writable, { count: 'exact' })`, and PostgREST answers a count with `SELECT count(*)`, which a column-level grant cannot satisfy - the update failed with "permission denied for table profiles", and the unique-username retry failed with it.
+- **The Welcome now hands the learner back to where they were going.** The middleware keeps the requested destination as `?next=` when it bounces a learner into `/welcome`, and the Welcome Experience returns there on completion instead of always landing on the dashboard. The `next` value is accepted only as a same-origin path, so it cannot be used as an open redirect.
+
+### Added
+
+- `public.update_my_profile(...)` - a self-scoped `SECURITY DEFINER` write RPC. It can only touch the caller's own row (`auth.uid()`) and only the four ordinary profile columns, so the integrity columns (`r1_onboarded`, `r1_onboarded_at`, `is_verified`, `xp_total`, ...) stay unreachable from the browser and the mandatory Welcome gate cannot be bypassed with a forged payload. `syncProfileToDb` now uses it.
+
+### Security
+
+- The table-level SELECT on `public.profiles` stays revoked, and so do the PII / welcome columns (`first_name`, `last_name`, `education_level`, `education_specialization`, `academic_year`, `welcome_assessment`). Only the 20260815000004 whitelist is readable, so `SELECT *` over the table remains impossible for a client role.
+- Verified live against the database: the whitelist columns are readable, `email` is not, `update_my_profile` only writes the caller's own row, and a NULL argument leaves a field untouched.
+
+### Migrations
+
+- `20261110000003_profile_self_service_access.sql` - the self-scoped write RPC.
+- `20261110000004_profile_select_whitelist.sql` - restores the column-level SELECT whitelist. The table-level REVOKE has to run **first**: in PostgreSQL it also strips the column grants, so the two statements in the wrong order cancel each other out.
+- `20261110000005_update_my_profile_null_safety.sql` - a NULL argument now means "leave this field alone" instead of overwriting the username with a generated one.
+
 ## 2.2.6 - Public presentation sharing
 
 ### Added

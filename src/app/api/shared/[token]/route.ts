@@ -12,6 +12,13 @@ export const runtime = 'nodejs';
 const MAX_DOC_BYTES = 2_000_000;
 
 /**
+ * Token-scoped responses are never cached: the body is the presentation
+ * behind a capability URL, and it must stop being served the moment the
+ * owner revokes or rotates the link.
+ */
+const NO_STORE = { 'Cache-Control': 'private, no-store, max-age=0, must-revalidate' };
+
+/**
  * Link-holder access. No login required: the unguessable token IS the
  * credential, validated server-side against the stored secret on every
  * request. Owner identity is never selected, never returned.
@@ -25,17 +32,20 @@ export async function GET(req: NextRequest, props: { params: Promise<{ token: st
   const limited = await rateLimit({ request: req, namespace: 'shared-read', limit: 120, windowMs: 60_000 });
   if (limited.response) return limited.response;
   const row = await findSharedPresentation(params.token);
-  if (!row) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
-  return NextResponse.json({
-    presentation: {
-      id: row.id,
-      title: row.title,
-      document: publicDocument(row.document),
-      version: row.version,
-      updated_at: row.updated_at,
+  if (!row) return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: NO_STORE });
+  return NextResponse.json(
+    {
+      presentation: {
+        id: row.id,
+        title: row.title,
+        document: publicDocument(row.document),
+        version: row.version,
+        updated_at: row.updated_at,
+      },
+      role: sharedRole(row),
     },
-    role: sharedRole(row),
-  });
+    { headers: NO_STORE },
+  );
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ token: string }> }) {

@@ -14,6 +14,7 @@ import { ChatProvider } from '@/context/ChatContext';
 import { WelcomeGate } from '@/components/r1/WelcomeGate';
 import { GlobalQuickAI } from '@/components/ai/GlobalQuickAI';
 import { GlobalQuickNote } from '@/components/quick-note/GlobalQuickNote';
+import { isPublicSharePath } from '@/lib/presentations/public-route';
 
 const SIDEBAR_STORAGE_KEY = 'r1-sidebar-collapsed';
 
@@ -24,7 +25,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isWelcomePage = pathname === '/welcome' || pathname === '/connect-ai';
   // Standalone public pages with their own full-bleed design (no app chrome,
   // no sidebar, body-level scroll). Same branch as the landing page.
-  const isStandalonePage = pathname === '/portfolio';
+  //
+  // A public presentation share link belongs here too: it is served to
+  // anonymous visitors, so it must not render the authenticated workspace
+  // (sidebar, header, account menus, the floating AI/note triggers, the chat
+  // provider) and must not be wrapped in the Welcome gate, which would send
+  // every visitor without a session to the sign-in page.
+  const isStandalonePage = pathname === '/portfolio' || isPublicSharePath(pathname);
   // The presentation editor is a full-viewport workspace that owns its own AI
   // agent. The global floating AI/note triggers would sit on top of the editor's
   // docked composer — covering its Send control — and would offer a second,

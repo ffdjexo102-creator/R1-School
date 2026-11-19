@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.2.8 - Public presentation links no longer require authentication
+
+### Fixed
+
+- **A valid public presentation link now opens for an anonymous visitor, including in Chrome Incognito / Private Browsing.** The redirect came from the client-side Welcome gate: `AppShell` wraps every page in `<WelcomeGate>`, and before this change the gate sent *every* visitor without a session to `/auth/login` — including visitors holding a share link.
+  - `AppShell` now renders the two public presentation share routes as standalone pages (`/presentation/share/<token>` and `/s/<token>`): no sidebar, no header, no floating AI/note triggers, no chat provider, and no Welcome gate around the viewer.
+  - `WelcomeGate` now allows those routes through without asking for a session (the `AppShell` branch and the gate agree).
+  - The middleware now explicitly exempts the public share routes, so no future change to the gated prefixes can lock a shared deck behind a sign-in page.
+- **The legacy `/s/<token>` short link works anonymously too** (it now also hands an anonymous visitor back to the canonical route).
+- **The Welcome now hands the learner back to where they were going.** The middleware keeps the requested destination as `?next=` when it bounces a learner into `/welcome`, and the Welcome Experience returns there on completion. The value is accepted only as a same-origin path, so it cannot be used as an open redirect.
+
+### Security
+
+- Public share routes are anonymous by design and nothing else changes: authentication is still required for the Studio, the dashboard and private presentations; owner share-link mutations are still 401 for anonymous callers; the RLS policies are unchanged; and the public viewer exposes no owner identity, no Studio UI and no editing controls.
+
+### Tests
+
+- `src/lib/presentations/public-route.test.ts` — the public-path predicate never widens onto neighbouring paths (`/settings`, `/studio`, …).
+- `src/components/r1/WelcomeGate.public-share.test.tsx` — the gate allows anonymous visitors on the share routes and still gates `/dashboard`.
+- `src/components/layout/AppShell.public-share.test.tsx` — the share routes render without the authenticated workspace chrome, private routes keep it.
+- `src/app/presentation/share/[token]/page.test.tsx` — the page renders the viewer for a valid token and the unavailable state otherwise.
+- `src/app/api/shared/[token]/route.test.ts` — token-scoped responses are never cached.
+
 ## 2.2.7 - Welcome Experience access repair
 
 ### Fixed

@@ -81,6 +81,11 @@ describe('GET /api/shared/[token]', () => {
     expect(body.role).toBe('view');
   });
 
+  it('is never cached: the body is a capability URL payload', async () => {
+    const res = await GET(request('GET'), { params });
+    expect(res.headers.get('cache-control')).toContain('no-store');
+  });
+
   it('never leaks the secret or the owner', async () => {
     const res = await GET(request('GET'), { params });
     const body = await res.json();

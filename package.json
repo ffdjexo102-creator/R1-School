@@ -1,6 +1,6 @@
 {
   "name": "r1-school-app",
-  "version": "2.2.7",
+  "version": "2.2.8",
   "private": true,
   "description": "R1 University — AI-powered learning platform (web + Electron desktop)",
   "author": "R1 University",

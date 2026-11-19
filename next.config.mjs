@@ -87,6 +87,22 @@ const nextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      // Token-scoped presentation responses must never be cached by a shared
+      // cache or a browser: the response body is the presentation behind a
+      // capability URL, and it changes the moment the owner revokes or
+      // rotates the link.
+      {
+        source: '/presentation/share/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
+      {
+        source: '/s/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
+      {
+        source: '/api/shared/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
     ];
   },
   images: {

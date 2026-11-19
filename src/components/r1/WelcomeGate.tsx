@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { evaluateWelcomeGate, type WelcomeGateDecision } from '@/lib/r1/guard';
+import { isPublicSharePath } from '@/lib/presentations/public-route';
 import { fetchR1Me } from '@/lib/r1/me-client';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/provider';
@@ -35,6 +36,14 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
     (async () => {
       // System pages (e.g. the RBAC /forbidden rewrite) are not gated.
       if (pathname === '/forbidden') {
+        if (!cancelled) setDecision('allowed');
+        return;
+      }
+      // A public presentation share link is a CAPABILITY URL: it is served to
+      // anonymous visitors by design, so the gate must never send them to the
+      // sign-in page. (The application shell renders these routes standalone -
+      // this is the second, independent layer: neither can drift.)
+      if (isPublicSharePath(pathname)) {
         if (!cancelled) setDecision('allowed');
         return;
       }

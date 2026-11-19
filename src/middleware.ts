@@ -11,6 +11,7 @@ import {
   resolveAiConnected,
 } from '@/lib/r1/guard';
 import { isBetaPath, canAccessBetaForPath } from '@/lib/beta/beta-access';
+import { isPublicSharePath } from '@/lib/presentations/public-route';
 
 // Role-protected route prefixes — Phase 1 RBAC.
 // /teacher/*  → requires teacher (admins implicitly pass)
@@ -120,6 +121,13 @@ export async function middleware(request: NextRequest) {
 
   // Nothing to enforce for this path — short-circuit before any auth call.
   const isLanding = pathname === '/';
+  // A public presentation share link is a capability URL: it is served to
+  // anonymous visitors and must never be auth-gated, welcome-gated or
+  // beta-gated. Exempted explicitly so no future change to the gated
+  // prefixes can lock a shared deck behind a sign-in page.
+  if (isPublicSharePath(pathname)) {
+    return response;
+  }
   if (!gatedByWelcome && !onWelcomePage && !protectedRoute && !betaRoute && !isLanding) {
     return response;
   }

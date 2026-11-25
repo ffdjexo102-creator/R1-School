@@ -2,6 +2,11 @@
  * @type {import('next').NextConfig}
  ********************************************************************/
 
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 // Baseline Content-Security-Policy. Next.js hydration needs inline scripts
 // and CSS-in-JS needs inline styles, so 'unsafe-inline' is required here
 // (there are no user-controlled script/style sinks in the app — see
@@ -79,6 +84,10 @@ const distDir =
 const nextConfig = {
   // Remove the framework identity leak (ME-19).
   distDir,
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist', '@napi-rs/canvas'],
+  turbopack: {
+    root: __dirname,
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

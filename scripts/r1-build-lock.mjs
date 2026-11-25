@@ -5,13 +5,10 @@
  * Shared helpers for `scripts/r1-build.mjs` and `scripts/r1-orchestrator.mjs`:
  *  - exclusive build lock (`.next-build.lock`) so two `next build`
  *    invocations can never write to `.next` at the same time;
- *  - production-build integrity check, including webpack chunk existence,
- *    so a torn/hybrid `.next` is never mistaken for a valid build.
- *
- * The `Cannot find module './1682.js'` failure happens when
- * `.next/server/webpack-runtime.js` references a chunk file that does not
- * exist in `.next/server` — the signature of two writers (dev + prod build,
- * or two concurrent prod builds) interleaving in the same directory.
+ *  - production-build integrity check supporting both Next.js 16 Turbopack
+ *    artifacts (`BUILD_ID`, `routes-manifest.json`, `server/app-paths-manifest.json`)
+ *    and `--webpack` builds (`webpack-runtime.js` chunk existence) so a
+ *    torn/hybrid `.next` is never mistaken for a valid build.
  */
 
 import fs from 'node:fs';
@@ -146,31 +143,80 @@ export function verifyWebpackRuntimeChunks(distDir) {
   return { ok: missing.length === 0, missing };
 }
 
+function hasValidJsonObject(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Full production-build validity check for `<distDir>`:
- * BUILD_ID + required-server-files.json + prerender-manifest.json present,
- * no dev contamination (`static/development`, unhashed-only chunks), and all
- * webpack-runtime chunk references resolvable.
+ * Full production-build integrity check for `<distDir>`:
+ *  1. Core Next.js 16 / Turbopack manifests: non-empty `BUILD_ID`,
+ *     valid `routes-manifest.json`, and valid `server/app-paths-manifest.json`.
+ *  2. No dev contamination (`static/development`, or legacy unhashed-only
+ *     webpack client chunks).
+ *  3. Bundler-aware runtime check: if `server/webpack-runtime.js` exists
+ *     (`--webpack` builds), validate referenced server chunks; otherwise treat
+ *     it as a Next.js 16 Turbopack build verified via its manifests.
+ * Returns `{ ok, missing, bundler }`.
+ */
+export function verifyProductionBuild(distDir) {
+  const missing = [];
+  const buildIdPath = path.join(distDir, 'BUILD_ID');
+  try {
+    if (!fs.existsSync(buildIdPath) || fs.readFileSync(buildIdPath, 'utf-8').trim().length === 0) {
+      missing.push('BUILD_ID');
+    }
+  } catch {
+    missing.push('BUILD_ID');
+  }
+
+  if (!hasValidJsonObject(path.join(distDir, 'routes-manifest.json'))) {
+    missing.push('routes-manifest.json');
+  }
+  if (!hasValidJsonObject(path.join(distDir, 'server', 'app-paths-manifest.json'))) {
+    missing.push('server/app-paths-manifest.json');
+  }
+
+  const devStatic = path.join(distDir, 'static', 'development');
+  if (fs.existsSync(devStatic)) {
+    missing.push('static/development (dev contamination)');
+  }
+
+  try {
+    const chunksDir = path.join(distDir, 'static', 'chunks');
+    if (fs.existsSync(chunksDir)) {
+      const files = fs.readdirSync(chunksDir);
+      const hasHashed = files.some((f) => /-[a-f0-9]{8,}\.js$/.test(f));
+      const hasUnhashedMain = files.includes('main-app.js') && files.includes('webpack.js');
+      if (hasUnhashedMain && !hasHashed) {
+        missing.push('static/chunks (unhashed dev contamination)');
+      }
+    }
+  } catch {}
+
+  const hasWebpackRuntime = fs.existsSync(path.join(distDir, 'server', 'webpack-runtime.js'));
+  const bundler = hasWebpackRuntime ? 'webpack' : 'turbopack';
+  if (hasWebpackRuntime) {
+    const rt = verifyWebpackRuntimeChunks(distDir);
+    if (!rt.ok) {
+      missing.push(...rt.missing);
+    }
+  }
+
+  return { ok: missing.length === 0, missing, bundler };
+}
+
+/**
+ * Boolean wrapper around `verifyProductionBuild(distDir)` for build guards.
  */
 export function isDistBuildValid(distDir) {
-  const buildId = path.join(distDir, 'BUILD_ID');
-  const required = path.join(distDir, 'required-server-files.json');
-  const prerender = path.join(distDir, 'prerender-manifest.json');
-  const devStatic = path.join(distDir, 'static', 'development');
   try {
-    if (!fs.existsSync(buildId) || !fs.existsSync(required) || !fs.existsSync(prerender)) return false;
-    if (fs.existsSync(devStatic)) return false;
-    if (fs.readFileSync(buildId, 'utf-8').trim().length === 0) return false;
-    try {
-      const chunksDir = path.join(distDir, 'static', 'chunks');
-      if (fs.existsSync(chunksDir)) {
-        const files = fs.readdirSync(chunksDir);
-        const hasHashed = files.some((f) => /-[a-f0-9]{8,}\.js$/.test(f));
-        const hasUnhashedMain = files.includes('main-app.js') && files.includes('webpack.js');
-        if (hasUnhashedMain && !hasHashed) return false;
-      }
-    } catch {}
-    return verifyWebpackRuntimeChunks(distDir).ok;
+    return verifyProductionBuild(distDir).ok;
   } catch {
     return false;
   }

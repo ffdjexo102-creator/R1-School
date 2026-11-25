@@ -9,11 +9,25 @@ import { R1Textarea } from '@/components/r1/R1Forms';
 import { MarkdownRenderer } from '@/components/ai/MarkdownRenderer';
 import { ModelSelector } from '@/components/ai/ModelSelector';
 import { useModelSelection } from '@/lib/ai/use-model-selection';
-import { sendGeminiStreamingMessage } from '@/lib/ai/gemini';
+import {
+  sendGeminiStreamingMessage,
+  trimChatHistoryForInference,
+  type StreamDoneMeta,
+  type TruncationReason,
+} from '@/lib/ai/gemini';
 import { detectContentDir } from '@/lib/i18n/direction';
 import { useI18n } from '@/lib/i18n/provider';
 
-type ChatMsg = { id: string; role: 'user' | 'assistant'; content: string };
+const CONTINUE_GENERATING_PROMPT =
+  'Continue directly from where you stopped without repeating previous text.';
+
+type ChatMsg = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  truncated?: boolean;
+  truncationReason?: TruncationReason;
+};
 
 export function GlobalQuickAI() {
   const { t } = useI18n();
@@ -63,6 +77,91 @@ export function GlobalQuickAI() {
     return () => document.removeEventListener('mousedown', onClick);
   }, [open]);
 
+  const streamForMessage = useCallback(
+    (
+      targetMsgId: string,
+      rawHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+      preserveExistingOnError: boolean,
+    ) => {
+      const history = trimChatHistoryForInference(rawHistory);
+      let pendingDelta = '';
+      let rafId: number | null = null;
+      let renderedFirstChunk = false;
+
+      const flushPending = () => {
+        if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (!pendingDelta) return;
+        const delta = pendingDelta;
+        pendingDelta = '';
+        setMessages((prev) => prev.map((m) => (m.id === targetMsgId ? { ...m, content: m.content + delta } : m)));
+      };
+
+      // Reuse existing AI Tutor backend — no new API, no new auth.
+      // Model: the account's "tutor" selection (omitted → server resolves it).
+      const selectedModel = tutorModels.state?.selection?.modelId;
+      sendGeminiStreamingMessage(
+        {
+          ...(selectedModel ? { model: selectedModel } : {}),
+          persona: 'tutor',
+          messages: history,
+        },
+        (chunk) => {
+          pendingDelta += chunk;
+          if (!renderedFirstChunk || typeof requestAnimationFrame !== 'function') {
+            renderedFirstChunk = true;
+            flushPending();
+            return;
+          }
+          if (rafId === null) {
+            rafId = requestAnimationFrame(() => {
+              rafId = null;
+              flushPending();
+            });
+          }
+        },
+        (_model, meta?: StreamDoneMeta) => {
+          flushPending();
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === targetMsgId
+                ? {
+                    ...m,
+                    truncated: meta?.truncated === true,
+                    truncationReason: meta?.truncationReason,
+                  }
+                : m,
+            ),
+          );
+          setLoading(false);
+        },
+        (err) => {
+          flushPending();
+          setError(err);
+          setMessages((prev) =>
+            prev.map((m) => {
+              if (m.id !== targetMsgId) return m;
+              if (m.content.trim()) {
+                return {
+                  ...m,
+                  truncated: true,
+                  truncationReason: 'stream_interrupted',
+                };
+              }
+              return preserveExistingOnError
+                ? { ...m, truncated: true, truncationReason: 'stream_interrupted' }
+                : { ...m, content: `Unable to respond: ${err}` };
+            }),
+          );
+          setLoading(false);
+        },
+      );
+    },
+    [tutorModels.state],
+  );
+
   const handleSend = useCallback(() => {
     const text = input.trim();
     if (!text || loading) return;
@@ -74,30 +173,35 @@ export function GlobalQuickAI() {
     setInput('');
     setLoading(true);
 
-    const history = [...messages, userMsg].map((m) => ({ role: m.role, content: m.content }));
-
-    // Reuse existing AI Tutor backend — no new API, no new auth.
-    // Model: the account's "tutor" selection (omitted → server resolves it).
-    const selectedModel = tutorModels.state?.selection?.modelId;
-    sendGeminiStreamingMessage(
-      {
-        ...(selectedModel ? { model: selectedModel } : {}),
-        persona: 'tutor',
-        messages: history.map((m) => ({ role: m.role as any, content: m.content })),
-      },
-      (chunk) => {
-        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: m.content + chunk } : m)));
-      },
-      () => {
-        setLoading(false);
-      },
-      (err) => {
-        setError(err);
-        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: m.content || `Unable to respond: ${err}` } : m)));
-        setLoading(false);
-      }
+    streamForMessage(
+      aiId,
+      [...messages, userMsg].map((m) => ({ role: m.role, content: m.content })),
+      false,
     );
-  }, [input, loading, messages, tutorModels.state]);
+  }, [input, loading, messages, streamForMessage]);
+
+  const handleContinue = useCallback(
+    (targetMsgId: string) => {
+      if (loading) return;
+      const targetIdx = messages.findIndex((m) => m.id === targetMsgId);
+      if (targetIdx < 0) return;
+
+      setError('');
+      setLoading(true);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetMsgId ? { ...m, truncated: false, truncationReason: undefined } : m,
+        ),
+      );
+
+      const history = [
+        ...messages.slice(0, targetIdx + 1).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user' as const, content: CONTINUE_GENERATING_PROMPT },
+      ];
+      streamForMessage(targetMsgId, history, true);
+    },
+    [loading, messages, streamForMessage],
+  );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -199,7 +303,7 @@ export function GlobalQuickAI() {
                 </div>
               </div>
             )}
-            {messages.map((m) => (
+            {messages.map((m, idx) => (
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   dir={detectContentDir(m.content)}
@@ -211,9 +315,29 @@ export function GlobalQuickAI() {
                 >
                   {m.role === 'assistant' ? (
                     m.content ? (
-                      <div className="prose prose-sm max-w-none dark:prose-invert prose-p:leading-relaxed prose-p:text-[13px]">
-                        <MarkdownRenderer content={m.content} />
-                      </div>
+                      <>
+                        <div className="prose prose-sm max-w-none dark:prose-invert prose-p:leading-relaxed prose-p:text-[13px]">
+                          <MarkdownRenderer content={m.content} />
+                        </div>
+                        {m.truncated && !loading && idx === messages.length - 1 && (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 dark:border-slate-800">
+                            <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                              {m.truncationReason === 'max_tokens'
+                                ? 'Response reached the length limit.'
+                                : 'Response was interrupted.'}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleContinue(m.id)}
+                              className="h-6 px-2 text-[11px]"
+                            >
+                              Continue generating
+                            </Button>
+                          </div>
+                        )}
+                      </>
                     ) : loading ? (
                       <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                         <Loader2 className="h-3 w-3 animate-spin" /> Thinking…

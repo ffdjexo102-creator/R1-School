@@ -26,6 +26,12 @@ export type ModelTransport = <T>(options: {
   signal?: AbortSignal;
   /** User-selected model, honored by the transport when it supports one. */
   model?: string;
+  /** Skip corrective retry turns when fast-failing parallel shards. */
+  noRetry?: boolean;
+  /** Cap fallback model candidates in the transport. */
+  maxAttempts?: number;
+  /** Cap per-candidate retries in the combo runner. */
+  maxRetries?: number;
 }) => Promise<T>;
 
 export interface AgentModelResult<T = AgentResponse> {
@@ -123,6 +129,30 @@ export interface AgentTurnOptions<T> {
    * response that never claims success.
    */
   signal?: AbortSignal;
+  /** Skip corrective retry turns when fast-failing parallel shards. */
+  noRetry?: boolean;
+  /** Cap fallback model candidates in the transport. */
+  maxAttempts?: number;
+  /** Cap per-candidate retries in the combo runner. */
+  maxRetries?: number;
+}
+
+function isTimeoutError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (error instanceof AgentError && error.code === 'timeout') return true;
+  if (error && typeof error === 'object') {
+    const e = error as { name?: string; category?: string; status?: number; message?: string };
+    if (
+      e.name === 'AbortError' ||
+      e.name === 'TimeoutError' ||
+      e.category === 'timeout' ||
+      e.status === 408
+    ) {
+      return true;
+    }
+    if (typeof e.message === 'string' && /timed out/i.test(e.message)) return true;
+  }
+  return false;
 }
 
 export async function runAgentTurn<T = AgentResponse>(
@@ -155,6 +185,9 @@ export async function runAgentTurn<T = AgentResponse>(
       timeoutMs: options.timeoutMs ?? 120000,
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.model ? { model: options.model } : {}),
+      ...(options.noRetry !== undefined ? { noRetry: options.noRetry } : {}),
+      ...(options.maxAttempts !== undefined ? { maxAttempts: options.maxAttempts } : {}),
+      ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
     });
   };
 
@@ -177,8 +210,7 @@ export async function runAgentTurn<T = AgentResponse>(
     try {
       corrected = await call(correction, maxTokens);
     } catch (e) {
-      if (e instanceof AgentError && e.code === 'timeout') throw e;
-      if (options.signal?.aborted) throw new AgentError('timeout', timeoutMessage);
+      if (isTimeoutError(e, options.signal)) throw new AgentError('timeout', timeoutMessage);
       const msg = e instanceof Error ? e.message : String(e);
       if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
       // Still an unreadable answer: report the answer, not the wire.
@@ -197,12 +229,16 @@ export async function runAgentTurn<T = AgentResponse>(
   try {
     raw = await call(userPrompt, maxTokens);
   } catch (e) {
-    if (e instanceof AgentError && e.code === 'timeout') throw e;
-    if (options.signal?.aborted) throw new AgentError('timeout', timeoutMessage);
+    if (isTimeoutError(e, options.signal)) throw new AgentError('timeout', timeoutMessage);
     const msg = e instanceof Error ? e.message : String(e);
     if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
-    // A reply we cannot read is recovered once; anything else is a real outage.
-    if (isAnswerError(msg)) return recover(`the reply could not be parsed — ${msg.slice(0, 300)}`);
+    // A reply we cannot read is recovered once (unless fast-fail noRetry is enabled).
+    if (isAnswerError(msg)) {
+      if (options.noRetry) {
+        throw new AgentError('bad_response', `The AI reply was not valid JSON: ${msg.slice(0, 200)}`);
+      }
+      return recover(`the reply could not be parsed — ${msg.slice(0, 300)}`);
+    }
     throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
   }
 
@@ -210,6 +246,9 @@ export async function runAgentTurn<T = AgentResponse>(
     return { response: parse(raw), model: options.model ?? DEFAULT_AGENT_MODEL };
   } catch (firstErr) {
     const detail = firstErr instanceof Error ? firstErr.message : String(firstErr);
+    if (options.noRetry) {
+      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`);
+    }
     return recover(describeRejection(raw, detail));
   }
 }

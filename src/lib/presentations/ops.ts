@@ -66,6 +66,9 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
         if (next.slides.some((s) => s.id === parsed.data)) throw new Error(`Duplicate slide id ${parsed.data}`);
       }
       const slide = createSlide(typeof p.name === 'string' ? p.name : '');
+      if (next.theme?.tokens?.bg) {
+        slide.background = { fill: next.theme.tokens.bg };
+      }
       if (requested) slide.id = requested;
       if (typeof p.afterSlideId === 'string') {
         const idx = next.slides.findIndex((s) => s.id === p.afterSlideId);

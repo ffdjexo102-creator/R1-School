@@ -69,7 +69,7 @@ async function mount(
   if (!slide) throw new Error(`deck has no slide ${slideId}`);
   if (!root) root = createRoot(host());
   flushSync(() => {
-    root!.render(<SlideScene slide={slide} />);
+    root!.render(<SlideScene slide={slide} theme={deck.theme} />);
   });
   if (options.waitForFonts !== false && typeof document.fonts?.ready?.then === 'function') {
     await document.fonts.ready;
@@ -97,6 +97,7 @@ async function mountMobile(deck: Presentation, slideId: string, timeoutMs = 8000
     root!.render(
       <DeckSlidePreview
         slide={slide}
+        theme={deck.theme}
         onInspect={(evidence) => {
           captured.evidence = evidence;
         }}

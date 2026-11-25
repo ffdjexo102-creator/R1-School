@@ -9,20 +9,22 @@ import {
   getGeminiFallbackModel,
   toGeminiParts,
   geminiErrorToR1Error,
+  isMaxTokensFinishReason,
+  resolveGeminiThinkingConfig,
 } from '@/lib/ai/gemini';
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { requireWelcomeCompleted } from '@/lib/r1/guard-server';
-import { buildAiContext } from '@/lib/r1/context';
-import { buildR1Me } from '@/lib/r1/engine';
-import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { buildTrustedIdentityBlock } from '@/lib/ai/identity';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
+import { loadMyAiConfig } from '@/lib/ai/store';
+import { resolveTutorSystemContext } from '@/lib/ai/tutor-context';
 import { buildCandidates, executeWithCandidates, type RunCompletionOutcome } from '@/lib/ai/runtime';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { ProviderError } from '@/lib/ai/providers/errors';
+import { readChunkWithIdleTimeout } from '@/lib/ai/providers/stream-timeout';
 import type { ComboCandidate } from '@/lib/ai/combo';
 import type { CompletionMessage, ContentPart } from '@/lib/ai/providers/types';
 import {
@@ -31,7 +33,12 @@ import {
   formatDocumentText,
 } from '@/lib/ai/documents';
 
+export const maxDuration = 120;
+
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
+const ADAPTIVE_LENGTH_RULE =
+  'RESPONSE PACING: Be direct and concise for simple questions; provide thorough, structured explanations for complex study topics without filler.';
 
 function getDefaultModel(): string {
   return getGeminiModel();
@@ -87,6 +94,10 @@ function toGeminiContents(messages: any[]): Array<{ role: string; parts: any[] }
 }
 
 export async function POST(req: NextRequest) {
+  const reqStartedAt = Date.now();
+  const serverTimingHeader = () => ({
+    'Server-Timing': `prep;dur=${Math.max(0, Date.now() - reqStartedAt)}`,
+  });
   try {
     const csrf = originGuard(req);
     if (csrf) return csrf;
@@ -94,19 +105,25 @@ export async function POST(req: NextRequest) {
     const auth = await requireAuth();
     if (!auth.ok) return auth.response;
 
-    const limited = await rateLimit({
-      request: req,
-      namespace: 'ai-chat',
-      limit: RATE_LIMIT_PER_WINDOW,
-      windowMs: RATE_LIMIT_WINDOW_MS,
-      userId: auth.user.id,
-    });
+    const [limited, welcome, parsedBody] = await Promise.all([
+      rateLimit({
+        request: req,
+        namespace: 'ai-chat',
+        limit: RATE_LIMIT_PER_WINDOW,
+        windowMs: RATE_LIMIT_WINDOW_MS,
+        userId: auth.user.id,
+      }),
+      requireWelcomeCompleted(auth.user.id),
+      req.json().then(
+        (value) => ({ ok: true as const, value }),
+        (err) => ({ ok: false as const, err }),
+      ),
+    ]);
     if (limited.response) return limited.response;
-
-    const welcome = await requireWelcomeCompleted(auth.user.id);
     if (!welcome.ok) return welcome.response;
+    if (!parsedBody.ok) throw parsedBody.err;
 
-    const body = await req.json();
+    const body = parsedBody.value ?? {};
     const {
       apiKey: clientApiKey,
       model: requestedModelRaw,
@@ -114,62 +131,6 @@ export async function POST(req: NextRequest) {
       messages = [],
       stream = false,
     } = body;
-
-    // Per-feature model selection: validate an explicit request against the
-    // models this user can actually run (400 on a non-available model), else
-    // fall back to their saved "tutor" preference, else the global default.
-    const selection = await resolveRequestModel({ feature: 'tutor', requested: requestedModelRaw });
-    if (selection.error) {
-      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
-    }
-    const selectedModel = selection.model;
-
-    const { temperature, top_p, max_tokens } = GEMINI_INFERENCE_DEFAULTS;
-
-    // Admin provider registry (for model/baseUrl) — key itself via centralized resolver P1-03
-    const adminProvider = await getActiveProviderConfig().catch(() => null);
-    const apiKey = await resolveAiKey({ clientKey: typeof clientApiKey === 'string' ? clientApiKey : undefined });
-
-    // Generic validation — length only, no prefix enforcement (Gemini keys vary)
-    const missingGeminiKey =
-      !apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200;
-
-    // Provider Layer (Agent 3): resolve the configured candidate chain once.
-    // Empty candidates → nothing configured → the legacy Gemini loop below is
-    // the whole behaviour, and a missing Gemini key stays a 401 as before.
-    const runtimePlan = await buildCandidates({
-      modelOverride: selectedModel,
-    }).catch(() => ({ configured: false, candidates: [] as ComboCandidate[] }));
-    const useProviderLayer = runtimePlan.configured && runtimePlan.candidates.length > 0;
-
-    if (missingGeminiKey && !useProviderLayer) {
-      return NextResponse.json(
-        {
-          error: 'Gemini API Key is missing or invalid. Please configure your Gemini API key in AI Tutor Settings or set GEMINI_API_KEY in .env.local.',
-        },
-        { status: 401 }
-      );
-    }
-
-    const personaConfig = SYSTEM_PERSONAS[persona as PersonaType] || SYSTEM_PERSONAS.tutor;
-
-    const r1 = await buildR1Me(auth.user.id);
-    const r1Block = buildAiContext(r1.domain, r1.placement, r1.profile, r1.strategy, r1.profile_detail);
-    const policyBlock = await buildLessonPolicyContext(auth.user.id);
-    const identityBlock = buildTrustedIdentityBlock();
-    const systemInstruction = `${personaConfig.prompt}\n\n${r1Block}${
-      policyBlock ? `\n\n${policyBlock}` : ''
-    }\n\n${identityBlock}`;
-
-    // Admin provider registry — if an admin has configured a Gemini provider, use its model/baseUrl
-    const adminModel = adminProvider?.provider === 'gemini' && adminProvider.model_id ? adminProvider.model_id : null;
-    const adminBaseUrl = adminProvider?.provider === 'gemini' && adminProvider.base_url ? adminProvider.base_url.replace(/\/$/, '') : null;
-    const GEMINI_BASE = adminBaseUrl || GEMINI_API_BASE;
-    const DEFAULT_MODEL = adminModel || getDefaultModel();
-    const FALLBACK_MODELS = adminModel ? [adminModel, ...getFallbackModels().filter((m) => m !== adminModel)] : getFallbackModels();
-    // Honor the resolved selection first, then the existing fallback chain.
-    const requestedModel = selectedModel || DEFAULT_MODEL;
-    const candidateModels = Array.from(new Set([requestedModel, ...FALLBACK_MODELS]));
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Message history is required.' }, { status: 400 });
@@ -203,10 +164,92 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: formatError }, { status: 413 });
     }
 
-    const formattedMessages = messages.map((m: any) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    const [userAiConfig, adminProvider, apiKey, tutorContext] = await Promise.all([
+      loadMyAiConfig().catch(() => undefined),
+      getActiveProviderConfig().catch(() => null),
+      resolveAiKey({ clientKey: typeof clientApiKey === 'string' ? clientApiKey : undefined }),
+      resolveTutorSystemContext(auth.user.id),
+    ]);
+
+    // Per-feature model selection: validate an explicit request against the
+    // models this user can actually run (400 on a non-available model), else
+    // fall back to their saved "tutor" preference, else the global default.
+    const selection = await resolveRequestModel({
+      feature: 'tutor',
+      requested: requestedModelRaw,
+      config: userAiConfig,
+      legacyKey: apiKey,
+      adminProvider,
+    });
+    if (selection.error) {
+      return NextResponse.json({ error: selection.error.message, code: selection.error.code }, { status: selection.error.status });
+    }
+    const selectedModel = selection.model;
+
+    const { temperature, top_p, max_tokens } = GEMINI_INFERENCE_DEFAULTS;
+
+    // Generic validation — length only, no prefix enforcement (Gemini keys vary)
+    const missingGeminiKey =
+      !apiKey || !apiKey.trim() || apiKey.trim().length < 15 || apiKey.trim().length > 200;
+
+    // Provider Layer (Agent 3): resolve the configured candidate chain once.
+    // Empty candidates → nothing configured → the legacy Gemini loop below is
+    // the whole behaviour, and a missing Gemini key stays a 401 as before.
+    const runtimePlan = await buildCandidates({
+      modelOverride: selectedModel,
+      config: userAiConfig,
+      legacyKey: apiKey,
+      adminProvider,
+    }).catch(() => ({ configured: false, candidates: [] as ComboCandidate[] }));
+    const useProviderLayer = runtimePlan.configured && runtimePlan.candidates.length > 0;
+
+    if (missingGeminiKey && !useProviderLayer) {
+      return NextResponse.json(
+        {
+          error: 'Gemini API Key is missing or invalid. Please configure your Gemini API key in AI Tutor Settings or set GEMINI_API_KEY in .env.local.',
+        },
+        { status: 401 }
+      );
+    }
+
+    const personaConfig = SYSTEM_PERSONAS[persona as PersonaType] || SYSTEM_PERSONAS.tutor;
+    const identityBlock = buildTrustedIdentityBlock();
+
+    // Extract client-supplied system messages (e.g. active lesson context),
+    // deduplicating against the authoritative server R1 block so neither path
+    // drops lesson instructions or doubles system tokens.
+    const extraSystemParts: string[] = [];
+    const seenExtraSystem = new Set<string>();
+    const formattedMessages: Array<{ role: string; content: unknown }> = [];
+    for (const m of messages) {
+      if (m?.role === 'system') {
+        const text = typeof m?.content === 'string' ? m.content.trim() : '';
+        if (text && !tutorContext.r1Block.includes(text) && !seenExtraSystem.has(text)) {
+          seenExtraSystem.add(text);
+          extraSystemParts.push(text);
+        }
+        continue;
+      }
+      formattedMessages.push({ role: m.role, content: m.content });
+    }
+    if (formattedMessages.length === 0) {
+      return NextResponse.json({ error: 'Message history is required.' }, { status: 400 });
+    }
+
+    const extraSystem = extraSystemParts.join('\n\n').slice(0, 2000).trim();
+    const systemInstruction = `${personaConfig.prompt}\n\n${ADAPTIVE_LENGTH_RULE}\n\n${tutorContext.r1Block}${
+      tutorContext.policyBlock ? `\n\n${tutorContext.policyBlock}` : ''
+    }\n\n${identityBlock}${extraSystem ? `\n\n${extraSystem}` : ''}`;
+
+    // Admin provider registry — if an admin has configured a Gemini provider, use its model/baseUrl
+    const adminModel = adminProvider?.provider === 'gemini' && adminProvider.model_id ? adminProvider.model_id : null;
+    const adminBaseUrl = adminProvider?.provider === 'gemini' && adminProvider.base_url ? adminProvider.base_url.replace(/\/$/, '') : null;
+    const GEMINI_BASE = adminBaseUrl || GEMINI_API_BASE;
+    const DEFAULT_MODEL = adminModel || getDefaultModel();
+    const FALLBACK_MODELS = adminModel ? [adminModel, ...getFallbackModels().filter((m) => m !== adminModel)] : getFallbackModels();
+    // Honor the resolved selection first, then the existing fallback chain.
+    const requestedModel = selectedModel || DEFAULT_MODEL;
+    const candidateModels = Array.from(new Set([requestedModel, ...FALLBACK_MODELS]));
 
     // Binary payloads (images, PDFs) make the model read the file first, so
     // those turns get the long timeout.
@@ -215,7 +258,10 @@ export async function POST(req: NextRequest) {
         Array.isArray(m.content) &&
         m.content.some((p: any) => p?.type === 'image_url' || p?.type === 'pdf_url')
     );
-    const timeoutMs = hasBinaryInput ? 90000 : 30000;
+    const timeoutMs = hasBinaryInput ? 90_000 : 25_000;
+    const maxRetries = hasBinaryInput ? 2 : 1;
+    const deadlineMs = hasBinaryInput ? 115_000 : 55_000;
+    const retryTimeouts = hasBinaryInput;
 
     // ── Provider Layer execution (configured providers/combos only) ────────
     if (useProviderLayer) {
@@ -225,7 +271,11 @@ export async function POST(req: NextRequest) {
         temperature,
         topP: top_p,
         maxTokens: max_tokens,
+        thinkingBudget: 0,
         timeoutMs,
+        maxRetries,
+        deadlineMs,
+        retryTimeouts,
         signal: req.signal,
       };
 
@@ -235,6 +285,8 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',
             'Connection': 'keep-alive',
+            'X-Accel-Buffering': 'no',
+            ...serverTimingHeader(),
           },
         });
       }
@@ -244,11 +296,17 @@ export async function POST(req: NextRequest) {
           runtimePlan.candidates,
           runtimeOptions,
         );
-        return NextResponse.json({
-          message: outcome.text,
-          model: outcome.model,
-          tokens_used: outcome.tokensUsed ?? 0,
-        });
+        const truncated = isMaxTokensFinishReason(outcome.finishReason);
+        return NextResponse.json(
+          {
+            message: outcome.text,
+            model: outcome.model,
+            tokens_used: outcome.tokensUsed ?? 0,
+            ...(outcome.finishReason ? { finish_reason: outcome.finishReason } : {}),
+            ...(truncated ? { truncated: true } : {}),
+          },
+          { headers: serverTimingHeader() },
+        );
       } catch (err: unknown) {
         const { status, message } = providerErrorStatus(err);
         console.warn(
@@ -260,11 +318,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const contents = toGeminiContents(formattedMessages);
     let lastErrorText = '';
     let lastStatus = 404;
 
     for (const candidateModel of candidateModels) {
-      const contents = toGeminiContents(formattedMessages);
+      const thinkingConfig = resolveGeminiThinkingConfig(candidateModel, 0);
       const payload: Record<string, unknown> = {
         contents,
         systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -272,6 +331,7 @@ export async function POST(req: NextRequest) {
           temperature,
           topP: top_p,
           maxOutputTokens: max_tokens,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       };
 
@@ -320,11 +380,75 @@ export async function POST(req: NextRequest) {
               const decoder = new TextDecoder();
               const encoder = new TextEncoder();
               let buffer = '';
+              let finishReason: string | undefined;
+              let emittedAnyText = false;
+
+              const processLines = (lines: string[]) => {
+                let batchText = '';
+                for (const line of lines) {
+                  const trimmed = line.trim();
+                  if (!trimmed || !trimmed.startsWith('data: ')) continue;
+                  const dataStr = trimmed.slice(6).trim();
+                  if (!dataStr || dataStr === '[DONE]') continue;
+                  try {
+                    const parsed = JSON.parse(dataStr);
+                    // Gemini chunk: {candidates:[{content:{parts:[{text}]}}]}
+                    if (parsed.promptFeedback?.blockReason) {
+                      batchText += 'Response was blocked by safety filters. Please rephrase your request.';
+                      continue;
+                    }
+                    const cands = parsed.candidates;
+                    if (Array.isArray(cands)) {
+                      for (const c of cands) {
+                        if (c.finishReason === 'SAFETY') {
+                          batchText += 'Response was blocked by safety filters.';
+                          continue;
+                        }
+                        if (typeof c.finishReason === 'string' && c.finishReason) {
+                          finishReason = c.finishReason;
+                        }
+                        const parts = c.content?.parts;
+                        if (Array.isArray(parts)) {
+                          for (const p of parts) {
+                            if (typeof p.text === 'string' && p.text) {
+                              batchText += p.text;
+                            }
+                          }
+                        }
+                      }
+                    }
+                  } catch {
+                    // skip unparseable
+                  }
+                }
+                if (batchText) {
+                  emittedAnyText = true;
+                  const chunk = { choices: [{ delta: { content: batchText } }] };
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                }
+              };
+
               try {
                 while (true) {
-                  const { done, value } = await reader.read();
+                  const { done, value } = await readChunkWithIdleTimeout(reader, timeoutMs, {
+                    providerId: 'gemini',
+                    modelId: candidateModel,
+                    signal: req.signal,
+                  });
                   if (done) {
-                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, model: candidateModel })}\n\n`));
+                    buffer += decoder.decode();
+                    if (buffer.trim()) processLines(buffer.split('\n'));
+                    const truncated = isMaxTokensFinishReason(finishReason);
+                    controller.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({
+                          done: true,
+                          model: candidateModel,
+                          ...(finishReason ? { finishReason } : {}),
+                          ...(truncated ? { truncated: true } : {}),
+                        })}\n\n`,
+                      ),
+                    );
                     controller.close();
                     break;
                   }
@@ -337,45 +461,34 @@ export async function POST(req: NextRequest) {
                   buffer += decoder.decode(value, { stream: true });
                   const lines = buffer.split('\n');
                   buffer = lines.pop() || '';
-                  for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed || !trimmed.startsWith('data: ')) continue;
-                    const dataStr = trimmed.slice(6).trim();
-                    if (!dataStr || dataStr === '[DONE]') continue;
-                    try {
-                      const parsed = JSON.parse(dataStr);
-                      // Gemini chunk: {candidates:[{content:{parts:[{text}]}}]}
-                      if (parsed.promptFeedback?.blockReason) {
-                        const safetyMsg = 'Response was blocked by safety filters. Please rephrase your request.';
-                        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: safetyMsg } }] })}\n\n`));
-                        continue;
-                      }
-                      const cands = parsed.candidates;
-                      if (Array.isArray(cands)) {
-                        for (const c of cands) {
-                          if (c.finishReason === 'SAFETY') {
-                            const safetyMsg = 'Response was blocked by safety filters.';
-                            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: safetyMsg } }] })}\n\n`));
-                            continue;
-                          }
-                          const parts = c.content?.parts;
-                          if (Array.isArray(parts)) {
-                            for (const p of parts) {
-                              if (typeof p.text === 'string' && p.text) {
-                                const chunk = { choices: [{ delta: { content: p.text } }] };
-                                controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
-                              }
-                            }
-                          }
-                        }
-                      }
-                    } catch {
-                      // skip unparseable
-                    }
-                  }
+                  processLines(lines);
                 }
               } catch (e) {
-                try { controller.error(e); } catch {}
+                if (emittedAnyText) {
+                  try {
+                    controller.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({
+                          done: true,
+                          model: candidateModel,
+                          finishReason: 'STREAM_INTERRUPTED',
+                          truncated: true,
+                        })}\n\n`,
+                      ),
+                    );
+                    controller.close();
+                  } catch {}
+                } else {
+                  try {
+                    const { message } = providerErrorStatus(e);
+                    controller.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({ error: message, done: true })}\n\n`,
+                      ),
+                    );
+                    controller.close();
+                  } catch {}
+                }
               }
             },
           });
@@ -385,6 +498,8 @@ export async function POST(req: NextRequest) {
               'Content-Type': 'text/event-stream',
               'Cache-Control': 'no-cache',
               'Connection': 'keep-alive',
+              'X-Accel-Buffering': 'no',
+              ...serverTimingHeader(),
             },
           });
         }
@@ -408,11 +523,22 @@ export async function POST(req: NextRequest) {
         const assistantContent = parts.map((p: any) => p.text ?? '').join('') || 'No completion returned from Gemini.';
         const tokensUsed = data.usageMetadata?.totalTokenCount ?? 0;
 
-        return NextResponse.json({
-          message: assistantContent,
-          model: candidateModel,
-          tokens_used: tokensUsed,
-        });
+        const finishReason =
+          typeof candidate?.finishReason === 'string' && candidate.finishReason
+            ? candidate.finishReason
+            : undefined;
+        const truncated = isMaxTokensFinishReason(finishReason);
+
+        return NextResponse.json(
+          {
+            message: assistantContent,
+            model: candidateModel,
+            tokens_used: tokensUsed,
+            ...(finishReason ? { finish_reason: finishReason } : {}),
+            ...(truncated ? { truncated: true } : {}),
+          },
+          { headers: serverTimingHeader() },
+        );
       }
 
       const errorText = await geminiRes.text().catch(() => '');
@@ -594,6 +720,7 @@ function providerSseStream(
   const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
+      let emittedChunk = false;
       const write = (payload: unknown) => {
         try {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
@@ -603,16 +730,33 @@ function providerSseStream(
       };
       executeWithCandidates(candidates, {
         ...options,
-        onChunk: (text: string) => write({ choices: [{ delta: { content: text } }] }),
+        onChunk: (text: string) => {
+          if (text) emittedChunk = true;
+          write({ choices: [{ delta: { content: text } }] });
+        },
       })
         .then((outcome) => {
-          write({ done: true, model: outcome.model, provider: outcome.providerId });
+          const truncated = isMaxTokensFinishReason(outcome.finishReason);
+          write({
+            done: true,
+            model: outcome.model,
+            provider: outcome.providerId,
+            ...(outcome.finishReason ? { finishReason: outcome.finishReason } : {}),
+            ...(truncated ? { truncated: true } : {}),
+          });
           controller.close();
         })
         .catch((err: unknown) => {
-          const { message } = providerErrorStatus(err);
-          write({ choices: [{ delta: { content: message } }] });
-          write({ done: true });
+          if (emittedChunk) {
+            write({
+              done: true,
+              finishReason: 'STREAM_INTERRUPTED',
+              truncated: true,
+            });
+          } else {
+            const { message } = providerErrorStatus(err);
+            write({ error: message, done: true });
+          }
           controller.close();
         });
     },

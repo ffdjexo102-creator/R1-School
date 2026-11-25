@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-04T13:38:58.681Z",
+  "generatedAt": "2026-11-24T07:48:47.240Z",
   "browser": "Chromium 156.0.8078.4",
-  "baseUrl": "http://127.0.0.1:63763/",
+  "baseUrl": "http://127.0.0.1:62991/",
   "deckSlides": [
     {
       "id": "slide-1l7qmtz",
@@ -265,7 +265,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 899
+              "waitedMs": 895
             },
             "defects": [],
             "ok": true
@@ -824,7 +824,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 919
+              "waitedMs": 909
             },
             "defects": [],
             "ok": true
@@ -1375,7 +1375,7 @@
               "pending": 0,
               "total": 1,
               "settled": true,
-              "waitedMs": 910
+              "waitedMs": 915
             },
             "defects": [],
             "ok": true
@@ -1884,52 +1884,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.493Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.825Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.494Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.827Z"
             }
           },
           "verifiedIds": [
@@ -1993,32 +1993,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:01.495Z"
+              "lastCheckedAt": "2026-11-24T07:48:50.828Z"
             }
           },
           "verifiedIds": [
@@ -2064,52 +2064,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.718Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.016Z"
             }
           },
           "verifiedIds": [
@@ -2173,32 +2173,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:06.719Z"
+              "lastCheckedAt": "2026-11-24T07:48:56.017Z"
             }
           },
           "verifiedIds": [
@@ -2244,52 +2244,52 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-6u9vqm": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-1ergumf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-16jw0vf": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-1rnjpyg": {
               "state": "flagged",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.404Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.768Z"
             }
           },
           "verifiedIds": [
@@ -2353,32 +2353,32 @@
             "slide-1l7qmtz": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             },
             "slide-7k0f2x": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             },
             "slide-1rjtekm": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             },
             "slide-1avkdf6": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             },
             "slide-10mwbwk": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             },
             "slide-11gv4zh": {
               "state": "verified",
               "version": 0,
-              "lastCheckedAt": "2026-11-04T13:39:10.405Z"
+              "lastCheckedAt": "2026-11-24T07:48:59.769Z"
             }
           },
           "verifiedIds": [
@@ -2416,12 +2416,12 @@
       "available": true,
       "width": 1280,
       "height": 720,
-      "bytes": 45864,
+      "bytes": 45824,
       "fidelity": "exact",
       "warnings": [],
-      "capturedAt": "2026-11-04T13:39:03.369Z",
+      "capturedAt": "2026-11-24T07:48:52.673Z",
       "hasPngDataUrl": true,
-      "dataUrlLength": 61174,
+      "dataUrlLength": 61122,
       "settle": {
         "status": "settled",
         "pending": 0,
@@ -2437,7 +2437,7 @@
       "boxHeight": 200,
       "svgWidth": 560,
       "svgHeight": 200,
-      "labels": 4,
+      "labels": 11,
       "overflowBottom": 0,
       "overflowRight": 0,
       "widthAttr": "100%",
@@ -2531,52 +2531,52 @@
           "slide-16a95ah": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:01.576Z"
+            "lastCheckedAt": "2026-11-24T07:48:50.920Z"
           },
           "slide-1d6uhhx": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:01.805Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.121Z"
           },
           "slide-12zovi4": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:01.990Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.311Z"
           },
           "slide-1uub9ti": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.166Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.492Z"
           },
           "slide-olm6a3": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.338Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.687Z"
           },
           "slide-32biza": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.517Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.852Z"
           },
           "slide-4g2in5": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.713Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.021Z"
           },
           "slide-1djbftj": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.860Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.202Z"
           },
           "slide-sh0mhn": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.999Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.359Z"
           },
           "slide-ev4z7o": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:03.170Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.496Z"
           }
         },
         "verifiedIds": [
@@ -2652,52 +2652,52 @@
           "slide-16a95ah": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:01.576Z"
+            "lastCheckedAt": "2026-11-24T07:48:50.920Z"
           },
           "slide-1d6uhhx": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:01.805Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.121Z"
           },
           "slide-12zovi4": {
             "state": "verified",
             "version": 3,
-            "lastCheckedAt": "2026-11-04T13:39:03.558Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.897Z"
           },
           "slide-1uub9ti": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.166Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.492Z"
           },
           "slide-olm6a3": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.338Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.687Z"
           },
           "slide-32biza": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.517Z"
+            "lastCheckedAt": "2026-11-24T07:48:51.852Z"
           },
           "slide-4g2in5": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.713Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.021Z"
           },
           "slide-1djbftj": {
             "state": "verified",
             "version": 1,
-            "lastCheckedAt": "2026-11-04T13:39:02.860Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.202Z"
           },
           "slide-sh0mhn": {
             "state": "flagged",
             "version": 4,
-            "lastCheckedAt": "2026-11-04T13:39:03.900Z"
+            "lastCheckedAt": "2026-11-24T07:48:53.193Z"
           },
           "slide-ev4z7o": {
             "state": "stale_modified",
             "version": 2,
-            "lastCheckedAt": "2026-11-04T13:39:03.170Z"
+            "lastCheckedAt": "2026-11-24T07:48:52.496Z"
           }
         },
         "verifiedIds": [
@@ -2901,7 +2901,7 @@
             "rendered": {
               "available": true,
               "characters": 79,
-              "mediaBlocks": 0,
+              "mediaBlocks": 3,
               "assetsFailed": 0,
               "assetsPending": 0
             }
@@ -2932,7 +2932,7 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 34,
+              "characters": 100,
               "mediaBlocks": 1,
               "assetsFailed": 0,
               "assetsPending": 0
@@ -2964,7 +2964,7 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 81,
+              "characters": 154,
               "mediaBlocks": 0,
               "assetsFailed": 0,
               "assetsPending": 0
@@ -2997,8 +2997,8 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 165,
-              "mediaBlocks": 0,
+              "characters": 189,
+              "mediaBlocks": 1,
               "assetsFailed": 0,
               "assetsPending": 0
             }
@@ -3285,7 +3285,7 @@
             "rendered": {
               "available": true,
               "characters": 79,
-              "mediaBlocks": 0,
+              "mediaBlocks": 3,
               "assetsFailed": 0,
               "assetsPending": 0
             }
@@ -3316,7 +3316,7 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 34,
+              "characters": 100,
               "mediaBlocks": 1,
               "assetsFailed": 0,
               "assetsPending": 0
@@ -3348,7 +3348,7 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 81,
+              "characters": 154,
               "mediaBlocks": 0,
               "assetsFailed": 0,
               "assetsPending": 0
@@ -3381,8 +3381,8 @@
             "hasHeading": true,
             "rendered": {
               "available": true,
-              "characters": 165,
-              "mediaBlocks": 0,
+              "characters": 189,
+              "mediaBlocks": 1,
               "assetsFailed": 0,
               "assetsPending": 0
             }

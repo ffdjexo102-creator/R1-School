@@ -22,7 +22,7 @@ import {
   getGeminiModel,
 } from '@/lib/ai/gemini';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
-import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
+import { getActiveProviderConfig, type AdminProviderConfig } from '@/lib/ai/provider-registry';
 import { registerBuiltinProviders, BUILTIN_PROVIDER_IDS } from './providers/builtin';
 import { createCustomProviderClient } from './providers/custom';
 import { ProviderError } from './providers/errors';
@@ -226,6 +226,8 @@ export async function buildCandidates(options: {
   modelOverride?: string;
   keys?: Map<string, string>;
   config?: MyAiConfig;
+  legacyKey?: string;
+  adminProvider?: AdminProviderConfig | null;
 } = {}): Promise<BuildCandidatesResult> {
   const config = options.config ?? (await loadMyAiConfig());
   const configured = hasUserConfiguration(config);
@@ -237,7 +239,7 @@ export async function buildCandidates(options: {
   // Resolved once, before branch selection: the user's selection may itself be
   // a Gemini model that only the legacy path can call (Gemini keys live in the
   // onboarding store, not in a connection row).
-  const legacyKey = await resolveAiKey();
+  const legacyKey = options.legacyKey !== undefined ? options.legacyKey : await resolveAiKey();
 
   // Models that must run on the legacy Gemini path (Gemini catalog / onboarding
   // models have no connection row). An explicit override is resolved against
@@ -342,7 +344,10 @@ export async function buildCandidates(options: {
     let adminBase: string | null = null;
     let adminModel: string | null = null;
     try {
-      const admin = await getActiveProviderConfig().catch(() => null);
+      const admin =
+        options.adminProvider !== undefined
+          ? options.adminProvider
+          : await getActiveProviderConfig().catch(() => null);
       if (admin && admin.provider === 'gemini') {
         if (admin.base_url) adminBase = admin.base_url.replace(/\/+$/, '');
         if (admin.model_id) adminModel = admin.model_id;
@@ -376,9 +381,14 @@ export interface RunCompletionOptions {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
+  thinkingBudget?: number;
+  jsonMode?: boolean;
   timeoutMs?: number;
+  deadlineMs?: number;
+  retryTimeouts?: boolean;
   signal?: AbortSignal;
   maxAttempts?: number;
+  maxRetries?: number;
 }
 
 export interface RunCompletionOutcome {
@@ -417,6 +427,10 @@ function buildRequest(
     temperature: options.temperature ?? GEMINI_INFERENCE_DEFAULTS.temperature,
     topP: options.topP ?? GEMINI_INFERENCE_DEFAULTS.top_p,
     maxTokens: options.maxTokens ?? GEMINI_INFERENCE_DEFAULTS.max_tokens,
+    ...(typeof options.thinkingBudget === 'number'
+      ? { thinkingBudget: options.thinkingBudget }
+      : {}),
+    ...(options.jsonMode !== undefined ? { jsonMode: options.jsonMode } : {}),
     timeoutMs: options.timeoutMs,
     signal: options.signal,
   };
@@ -461,6 +475,9 @@ export async function executeWithCandidates(
     { candidates, request: buildRequest(candidates, options), runner: candidateRunner },
     {
       maxAttempts: options.maxAttempts,
+      ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
+      ...(options.retryTimeouts !== undefined ? { retryTimeouts: options.retryTimeouts } : {}),
+      ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
       signal: options.signal,
       onChunk: options.onChunk,
       onAttempt: logAttempt,

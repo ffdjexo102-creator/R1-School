@@ -8,6 +8,7 @@ export interface PlacedNode {
   id: string;
   label: string;
   date: string;
+  description: string;
   x: number; // center, slide coords
   y: number; // center, slide coords
 }
@@ -35,6 +36,7 @@ export function layoutTimeline(
       id: e.id,
       label: e.label,
       date: e.date,
+      description: e.description ?? '',
       x: n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1),
       y,
     }));
@@ -47,6 +49,7 @@ export function layoutTimeline(
     id: e.id,
     label: e.label,
     date: e.date,
+    description: e.description ?? '',
     x,
     y: n === 1 ? (y0 + y1) / 2 : y0 + ((y1 - y0) * i) / (n - 1),
   }));
@@ -54,7 +57,7 @@ export function layoutTimeline(
 }
 
 export interface FlowNode { id: string; label: string; x: number; y: number; w: number; h: number }
-export interface FlowEdge { id: string; from: string; to: string; x1: number; y1: number; x2: number; y2: number }
+export interface FlowEdge { id: string; from: string; to: string; label: string; x1: number; y1: number; x2: number; y2: number }
 export interface FlowLayout { nodes: FlowNode[]; edges: FlowEdge[] }
 
 /**
@@ -125,7 +128,7 @@ export function layoutFlowchart(
     const b = byId.get(e.to);
     if (!a || !b) continue;
     edges.push({
-      id: e.id, from: e.from, to: e.to,
+      id: e.id, from: e.from, to: e.to, label: e.label ?? '',
       x1: a.x + a.w, y1: a.y + a.h / 2, x2: b.x, y2: b.y + b.h / 2,
     });
   }

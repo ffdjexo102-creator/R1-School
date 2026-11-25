@@ -2,7 +2,6 @@
 // Extracts headings (as sections), paragraphs, tables, and embedded-image
 // count. Original bytes stay in the file store untouched.
 
-import mammoth from 'mammoth';
 import type { Extraction, SheetTable } from './types';
 import { detectColumnTypes } from './csv';
 
@@ -12,6 +11,8 @@ interface DocxParts {
 }
 
 async function mammothParts(buffer: Buffer): Promise<DocxParts> {
+  const mammothMod = await import('mammoth');
+  const mammoth = mammothMod.default ?? mammothMod;
   const [raw, html] = await Promise.all([
     mammoth.extractRawText({ buffer }),
     mammoth.convertToHtml({ buffer }),

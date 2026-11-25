@@ -2,10 +2,10 @@
 // Per-page text with page-number provenance. Scanned/image PDFs yield little
 // text — surfaced as a warning, never an exception.
 
-import { PDFParse } from 'pdf-parse';
 import type { Extraction } from './types';
 
 export async function extractPdf(buffer: Buffer): Promise<Extraction> {
+  const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   const result = await parser.getText();
 

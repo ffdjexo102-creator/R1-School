@@ -157,4 +157,12 @@ describe('runAgentTurn recovery', () => {  it('returns the first valid answer wi
     expect(err).toBeInstanceOf(AgentError);
     expect((err as AgentError).code).toBe('timeout');
   });
+
+  it('skips the corrective retry when noRetry is true for fast-fail shards', async () => {
+    const t = vi.fn(transportThat('malformed')) as unknown as ModelTransport & { mock: { calls: unknown[] } };
+    const err = await runAgentTurn('sys', 'user', t, undefined, 1000, { noRetry: true }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentError);
+    expect((err as AgentError).code).toBe('bad_response');
+    expect(callCount(t)).toBe(1);
+  });
 });

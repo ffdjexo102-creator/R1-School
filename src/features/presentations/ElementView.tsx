@@ -9,6 +9,7 @@ import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
 import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
 import { layoutFlowchart, layoutTimeline } from '@/lib/presentations/compose';
+import { inferIconForText, renderR1IconSvg, renderSubjectIllustrationSvg } from '@/lib/presentations/icons';
 
 function cssAppearance(el: PresentationElement): React.CSSProperties {
   const a = el.appearance ?? {};
@@ -150,25 +151,60 @@ export function TimelineView({ el }: { el: PresentationElement }) {
   const MUTED = 'var(--r1-diagram-muted, #78716C)';
   const TEXT = 'var(--r1-diagram-text, #111827)';
   const SURFACE = 'var(--r1-diagram-surface, #FFFFFF)';
+  const LINE = 'var(--r1-diagram-line, #E2E8F0)';
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity, color: TEXT }}>
-      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4, color: TEXT }}>{t.title}</div> : null}
+    <div style={{ position: 'relative', width: '100%', height: '100%', opacity: el.appearance?.opacity, color: TEXT }}>
+      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(16, el.w * 0.024), marginBottom: 8, color: TEXT }}>{t.title}</div> : null}
       {/* axis */}
       <div style={{
         position: 'absolute',
-        left: sx(Math.min(laid.axis.x1, laid.axis.x2)), top: sy(Math.min(laid.axis.y1, laid.axis.y2)),
+        left: horizontal ? sx(Math.min(laid.axis.x1, laid.axis.x2)) : 44,
+        top: sy(Math.min(laid.axis.y1, laid.axis.y2)),
         ...(horizontal
-          ? { width: `${(Math.abs(laid.axis.x2 - laid.axis.x1) / Math.max(1, el.w)) * 100}%`, height: 3 }
-          : { height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`, width: 3 }),
-        background: ACCENT, borderRadius: 2,
+          ? { width: `${(Math.abs(laid.axis.x2 - laid.axis.x1) / Math.max(1, el.w)) * 100}%`, height: 3, transform: 'translateY(-50%)' }
+          : { height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`, width: 3, transform: 'translateX(-50%)' }),
+        background: MUTED, opacity: 0.45, borderRadius: 2,
       }} />
-      {laid.nodes.map((n) => (
-        <div key={n.id} style={{ position: 'absolute', left: sx(n.x), top: sy(n.y), transform: 'translate(-50%,-50%)', textAlign: 'center', maxWidth: horizontal ? `${90 / Math.max(1, laid.nodes.length)}%` : '70%' }}>
-          <div style={{ width: 14, height: 14, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, margin: '0 auto 4px' }} />
-          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.2, color: TEXT }}>{n.label}</div>
-          {n.date ? <div style={{ fontSize: 11, color: MUTED }}>{n.date}</div> : null}
-        </div>
-      ))}
+      {laid.nodes.map((n, i) => {
+        const above = i % 2 === 0;
+        const cardW = Math.max(160, Math.min(240, Math.round((el.w / Math.max(1, laid.nodes.length)) * 0.92)));
+        const cardShift = i === 0 ? '-18%' : i === laid.nodes.length - 1 ? '-82%' : '-50%';
+        if (!horizontal) {
+          return (
+            <div key={n.id} style={{ position: 'absolute', left: 44, top: sy(n.y), transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ width: 16, height: 16, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, transform: 'translateX(-50%)', flexShrink: 0 }} />
+              <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: '10px 14px', minWidth: 140 }}>
+                {n.date ? <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT, marginBottom: 3 }}>{n.date}</div> : null}
+                <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.25, color: TEXT }}>{n.label}</div>
+                {n.description ? <div style={{ fontSize: 13, lineHeight: 1.35, color: MUTED, marginTop: 4 }}>{n.description}</div> : null}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={n.id} style={{ position: 'absolute', left: sx(n.x), top: sy(n.y) }}>
+            <div style={{ position: 'absolute', left: 0, top: 0, width: 16, height: 16, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, transform: 'translate(-50%,-50%)', zIndex: 2 }} />
+            <div style={{ position: 'absolute', left: 0, ...(above ? { bottom: 9 } : { top: 9 }), width: 2, height: 20, background: ACCENT, opacity: 0.45, transform: 'translateX(-50%)' }} />
+            <div style={{
+              position: 'absolute',
+              left: 0,
+              ...(above ? { bottom: 28 } : { top: 28 }),
+              transform: `translateX(${cardShift})`,
+              width: cardW,
+              background: SURFACE,
+              border: `1px solid ${LINE}`,
+              borderRadius: 12,
+              padding: el.h >= 300 ? '12px 14px' : '8px 12px',
+              boxShadow: '0 8px 20px -8px rgba(15,23,42,0.14)',
+              textAlign: 'start',
+            }}>
+              {n.date ? <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT, marginBottom: 3 }}>{n.date}</div> : null}
+              <div style={{ fontWeight: 700, fontSize: el.h >= 300 ? 16 : 14, lineHeight: 1.25, color: TEXT }}>{n.label}</div>
+              {n.description ? <div style={{ fontSize: 13, lineHeight: 1.35, color: MUTED, marginTop: 4 }}>{n.description}</div> : null}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -182,9 +218,11 @@ export function FlowchartView({ el }: { el: PresentationElement }) {
   const ACCENT = 'var(--r1-diagram-accent, #047857)';
   const TEXT = 'var(--r1-diagram-text, #111827)';
   const SURFACE = 'var(--r1-diagram-surface, #FFFFFF)';
+  const MUTED = 'var(--r1-diagram-muted, #64748B)';
+  const LINE = 'var(--r1-diagram-line, #E2E8F0)';
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', opacity: el.appearance?.opacity, color: TEXT }}>
-      {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(14, el.w * 0.028), marginBottom: 4, color: TEXT }}>{d.title}</div> : null}
+    <div style={{ position: 'relative', width: '100%', height: '100%', opacity: el.appearance?.opacity, color: TEXT }}>
+      {d.title ? <div style={{ fontWeight: 700, fontSize: Math.max(16, el.w * 0.024), marginBottom: 6, color: TEXT }}>{d.title}</div> : null}
       <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
         <defs>
           <marker id={`fl-${el.id}`} markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
@@ -192,18 +230,35 @@ export function FlowchartView({ el }: { el: PresentationElement }) {
           </marker>
         </defs>
         {laid.edges.map((e) => (
-          <line key={e.id} x1={px(e.x1)} y1={py(e.y1)} x2={px(e.x2)} y2={py(e.y2)} strokeWidth={2} markerEnd={`url(#fl-${el.id})`} style={{ stroke: ACCENT }} />
+          <line key={e.id} x1={px(e.x1)} y1={py(e.y1)} x2={px(e.x2)} y2={py(e.y2)} strokeWidth={2.5} markerEnd={`url(#fl-${el.id})`} style={{ stroke: ACCENT, opacity: 0.8 }} />
         ))}
       </svg>
-      {laid.nodes.map((n) => (
+      {laid.edges.filter((e) => e.label).map((e) => (
+        <div key={`${e.id}-lbl`} style={{
+          position: 'absolute', left: px((e.x1 + e.x2) / 2), top: py((e.y1 + e.y2) / 2),
+          transform: 'translate(-50%,-50%)', background: SURFACE, color: MUTED,
+          fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, border: `1px solid ${LINE}`,
+        }}>
+          {e.label}
+        </div>
+      ))}
+      {laid.nodes.map((n, idx) => (
         <div key={n.id} style={{
           position: 'absolute', left: px(n.x), top: py(n.y),
           width: `${(n.w / Math.max(1, el.w)) * 100}%`, height: `${(n.h / Math.max(1, el.h)) * 100}%`,
-          background: SURFACE, border: `2px solid ${ACCENT}`, borderRadius: 10,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 600, padding: 4, textAlign: 'center', color: TEXT,
+          background: SURFACE, border: `2px solid ${ACCENT}`, borderRadius: 12,
+          boxShadow: '0 8px 20px -8px rgba(15,23,42,0.14)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          fontSize: 15, fontWeight: 700, padding: '8px 12px', textAlign: 'center', color: TEXT,
         }}>
-          {n.label}
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            width: 22, height: 22, borderRadius: 6, background: ACCENT, color: '#ffffff',
+            fontSize: 12, fontWeight: 700, flexShrink: 0,
+          }}>
+            {idx + 1}
+          </span>
+          <span>{n.label}</span>
         </div>
       ))}
     </div>
@@ -258,19 +313,122 @@ export function SlideSourceView({ slide }: { slide: Slide }) {
   );
 }
 
+function renderStatusPill(text: string): React.ReactNode {
+  const key = text.trim().toLowerCase();
+  const styles: Record<string, { bg: string; fg: string; border: string }> = {
+    high: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    critical: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    fail: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    no: { bg: '#f1f5f9', fg: '#475569', border: '#cbd5e1' },
+    medium: { bg: '#fef3c7', fg: '#92400e', border: '#fde68a' },
+    moderate: { bg: '#fef3c7', fg: '#92400e', border: '#fde68a' },
+    low: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    pass: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    yes: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    active: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    done: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+  };
+  const s = styles[key];
+  if (!s) return text;
+  return (
+    <span style={{
+      display: 'inline-block', padding: '3px 10px', borderRadius: 999,
+      fontSize: 13, fontWeight: 700, background: s.bg, color: s.fg, border: `1px solid ${s.border}`, lineHeight: 1.25,
+    }}>
+      {text.trim()}
+    </span>
+  );
+}
+
+function StatCardView({ el }: { el: PresentationElement }) {
+  const txt = el.text;
+  const lines = (txt?.paragraphs ?? [])
+    .flatMap((p) => {
+      const joined = p.runs.map((r) => r.text).join('');
+      const firstRun = p.runs[0];
+      return joined.split('\n').map((line) => ({
+        text: line.trim(),
+        fontSize: firstRun?.fontSize,
+        color: firstRun?.color,
+        fontFamily: firstRun?.fontFamily,
+      }));
+    })
+    .filter((l) => l.text.length > 0);
+  const a = cssAppearance(el);
+  const fill = a.background ?? 'var(--r1-diagram-surface, #ffffff)';
+  const border = a.border ?? '1px solid var(--r1-diagram-line, #e2e8f0)';
+  const radius = a.borderRadius ?? 16;
+  const iconSvg = renderR1IconSvg(inferIconForText(lines.map((l) => l.text).join(' ')), { size: 17 });
+  if (lines.length >= 2 && (lines[0].fontSize ?? 24) <= 36) {
+    const valSize = Math.max(lines[0].fontSize ?? 48, 48);
+    const valColor = lines[0].color ?? 'var(--r1-diagram-text, #0f172a)';
+    const lblSize = Math.max(lines[1].fontSize ?? 18, 16);
+    const lblColor = lines[1].color ?? 'var(--r1-diagram-muted, #475569)';
+    return (
+      <div style={{
+        ...a, position: 'relative', width: '100%', height: '100%', padding: '24px 26px',
+        background: fill, border, borderRadius: radius,
+        boxShadow: a.boxShadow ?? '0 12px 28px -12px rgba(15,23,42,0.14)',
+        display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8,
+      }}>
+        <div style={{ position: 'absolute', top: 0, left: 22, right: 22, height: 4, borderRadius: '0 0 4px 4px', background: 'var(--r1-diagram-accent, #047857)' }} />
+        <div
+          style={{
+            position: 'absolute', top: 20, right: 20, width: 32, height: 32, borderRadius: 10,
+            background: 'rgba(16,185,129,0.1)', color: 'var(--r1-diagram-accent, #047857)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+          dangerouslySetInnerHTML={{ __html: iconSvg }}
+        />
+        <div style={{
+          fontFamily: 'var(--r1-font-display, Charter, Georgia, serif)', fontSize: valSize,
+          fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em', color: valColor, paddingRight: 38,
+        }}>
+          {lines[0].text}
+        </div>
+        <div>
+          <div style={{ fontSize: lblSize, fontWeight: 600, lineHeight: 1.3, color: lblColor }}>{lines[1].text}</div>
+          {lines.slice(2).map((d, idx) => (
+            <div key={idx} style={{ fontSize: 13, fontWeight: 700, color: 'var(--r1-diagram-accent, #047857)', marginTop: 2 }}>{d.text}</div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ ...a, position: 'relative', width: '100%', height: '100%', padding: '24px 26px', background: fill, border, borderRadius: radius, boxShadow: a.boxShadow ?? '0 12px 28px -12px rgba(15,23,42,0.14)' }}>
+      <div style={{ position: 'absolute', top: 0, left: 22, right: 22, height: 4, borderRadius: '0 0 4px 4px', background: 'var(--r1-diagram-accent, #047857)' }} />
+      {txt ? <TextView content={txt} kind={el.kind} /> : null}
+    </div>
+  );
+}
+
 function ElementViewInner({ el }: { el: PresentationElement }) {
   if (el.hidden) return null;
   switch (el.kind) {
     case 'html':
       return <CustomCodeView el={el} />;
     case 'heading': case 'subheading': case 'paragraph': case 'caption':
-    case 'quote': case 'label': case 'list': case 'numbered-list':
+    case 'label': case 'list': case 'numbered-list':
     case 'slide-title': case 'header': case 'footer': case 'page-number':
     case 'citation': case 'metric':
       return el.text ? <TextView content={el.text} kind={el.kind} /> : null;
-    case 'callout': case 'stat-card':
+    case 'quote':
+      return el.text ? (
+        <div style={{ width: '100%', height: '100%', borderLeft: '4px solid var(--r1-diagram-accent, #047857)', paddingLeft: 24, display: 'flex', alignItems: 'center' }}>
+          <TextView content={el.text} kind="quote" />
+        </div>
+      ) : null;
+    case 'stat-card':
+      return <StatCardView el={el} />;
+    case 'callout':
       return (
-        <div style={{ ...cssAppearance(el), width: '100%', height: '100%', padding: 16 }}>
+        <div style={{
+          ...cssAppearance(el),
+          width: '100%', height: '100%', padding: '16px 20px',
+          borderLeft: '4px solid var(--r1-diagram-accent, #047857)',
+          borderRadius: el.appearance?.radius ?? 12,
+        }}>
           {el.text ? <TextView content={el.text} kind={el.kind} /> : null}
         </div>
       );
@@ -355,33 +513,47 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
       return el.imageSlot?.status === 'filled' && el.imageSlot?.imageUrl ? (
         <CroppedImage el={el} src={el.imageSlot.imageUrl} alt={subject} />
       ) : (
-        <div style={{ width: '100%', height: '100%', border: '2px dashed #9ca3af', background: '#f9fafb', color: '#4b5563', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 12, fontSize: 15 }}>
-          Image needed: {subject}
-        </div>
+        <div
+          style={{ width: '100%', height: '100%' }}
+          role="img"
+          aria-label={subject}
+          dangerouslySetInnerHTML={{ __html: renderSubjectIllustrationSvg(subject) }}
+        />
       );
     }
     case 'table': {
       const t: TableData = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
       const style = t.style ?? {};
+      const hasExplicitBorder = style.borderColor !== undefined || style.borderWidth !== undefined;
       const borderColor = style.borderColor ?? '#d1d5db';
       const borderWidth = style.borderWidth ?? 1;
       const border = borderWidth > 0 ? `${borderWidth}px solid ${borderColor}` : 'none';
       const fontSize = style.fontSize ?? 15;
       const cell = (header: boolean, row: number, col: number, text: string, key: string) => {
         const cs = tableCellStyle(t, header, row, col);
+        const hasOverride = Boolean((t.cells ?? {})[`${header ? 0 : row + 1}:${col}`]);
+        const bgVal = header
+          ? (cs.background === '#f9fafb' && !style.headerBackground && !hasOverride ? 'var(--r1-diagram-surface, #f8fafc)' : cs.background)
+          : (cs.background ?? (row % 2 === 1 ? 'rgba(148, 163, 184, 0.06)' : undefined));
+        const borderStyle: React.CSSProperties = hasExplicitBorder
+          ? { border }
+          : header
+            ? { border: 'none', borderBottom: '2px solid var(--r1-diagram-accent, #047857)' }
+            : { border: 'none', borderBottom: '1px solid var(--r1-diagram-line, #e2e8f0)' };
+        const rendered = !header && !hasOverride && !cs.color ? renderStatusPill(text) : text;
         return header ? (
           <th
             key={key} dir="auto" data-cell={tableCellKey(0, col)}
-            style={{ border, padding: '6px 10px', background: cs.background, color: cs.color, fontSize }}
+            style={{ ...borderStyle, padding: '12px 16px', textAlign: 'start', background: bgVal, color: cs.color, fontSize: Math.max(13, fontSize - 2), fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}
           >
-            {text}
+            {rendered}
           </th>
         ) : (
           <td
             key={key} dir="auto" data-cell={tableCellKey(row + 1, col)}
-            style={{ border, padding: '6px 10px', background: cs.background, color: cs.color, fontSize }}
+            style={{ ...borderStyle, padding: '12px 16px', textAlign: 'start', background: bgVal, color: cs.color, fontSize }}
           >
-            {text}
+            {rendered}
           </td>
         );
       };

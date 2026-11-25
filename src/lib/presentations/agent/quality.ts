@@ -14,6 +14,8 @@ import type { Presentation, PresentationElement } from '../schema';
 import { textToPlain } from '../schema';
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../schema';
 import { customCodeScope, hiddenRootDeclaration, sanitizeCustomCode } from '../custom-code';
+import { auditSlideSourceContrast } from '../contrast-guard';
+import { findTheme } from '../themes';
 import type { AgentOp } from './ops-schema';
 
 export type WeaknessKind =
@@ -125,6 +127,10 @@ function contrastRatio(a: string, b: string): number | null {
  */
 export function inspectPresentation(doc: Presentation): Inspection {
   const weaknesses: Weakness[] = [];
+  const effectiveTokens = {
+    ...(findTheme(doc.theme?.name)?.tokens ?? {}),
+    ...(doc.theme?.tokens ?? {}),
+  };
 
   for (const slide of doc.slides) {
     const visible = slide.elements.filter((e) => !e.hidden);
@@ -210,12 +216,15 @@ export function inspectPresentation(doc: Presentation): Inspection {
       }
 
       if (el.kind === 'image-slot' && el.imageSlot?.status !== 'filled') {
-        weaknesses.push({
-          kind: 'uncaptioned-image',
-          slideId: slide.id,
-          message: `image slot ${el.id} ("${el.imageSlot?.subject ?? ''}") is still empty`,
-          severity: 40,
-        });
+        const subject = el.imageSlot?.subject?.trim() ?? '';
+        if (!subject) {
+          weaknesses.push({
+            kind: 'uncaptioned-image',
+            slideId: slide.id,
+            message: `image slot ${el.id} is missing a descriptive subject`,
+            severity: 40,
+          });
+        }
       }
     }
 
@@ -288,6 +297,18 @@ export function inspectPresentation(doc: Presentation): Inspection {
           slideId: slide.id,
           message: `the authored scene hides its own root (${hidden}), so the slide renders blank`,
           severity: 75,
+        });
+      }
+      const sourceContrast = auditSlideSourceContrast(slide.source, {
+        themeTokens: effectiveTokens,
+        slideBackgroundFill: bg,
+      });
+      for (const issue of sourceContrast.slice(0, 2)) {
+        weaknesses.push({
+          kind: 'low-contrast',
+          slideId: slide.id,
+          message: issue,
+          severity: 82,
         });
       }
     }

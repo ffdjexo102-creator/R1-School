@@ -9,7 +9,7 @@ import type { Presentation } from '@/lib/presentations/schema';
 import { fingerprint } from '@/lib/presentations/fingerprint';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { buildAgentContext } from '@/lib/presentations/agent/context';
-import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildAgentUserPrompt, buildRefinementUserPrompt } from '@/lib/presentations/agent/prompts';
+import { AGENT_FIELD_GUIDE, buildAgentSystemPrompt, buildRefinementUserPrompt, buildShardSystemPrompt } from '@/lib/presentations/agent/prompts';
 import { runAgentTurn, AgentError, AGENT_TIMEOUT_MESSAGE } from '@/lib/presentations/agent/model';
 import {
   AGENT_REQUEST_TIMEOUT_MS,
@@ -25,12 +25,15 @@ import { AgentOpSchema, assertNoDangerousMarkup } from '@/lib/presentations/agen
 import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
 import { formatCodeWithinLimits } from '@/lib/presentations/code-format';
 import { SLIDE_SOURCE_LIMITS } from '@/lib/presentations/custom-code';
-import { enhancePrompt, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
+import { buildFallbackSpec, renderExecutionSpec } from '@/lib/presentations/agent/enhance';
 import { changedSourceSlideIds, inspectPresentation, runRefineLoop } from '@/lib/presentations/agent/quality';
 import { pruneEmptyCreatedTrailingSlides } from '@/lib/presentations/agent/slide-hygiene';
-import { DEFAULT_AGENT_MODEL } from '@/lib/presentations/agent/model-choice';
+import { DEFAULT_AGENT_MODEL, resolveFastDeckModel } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
-import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, prepareDesign, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { mergeShardOperations, runParallelDeckGeneration } from '@/lib/presentations/agent/parallel-deck';
+import { buildInstantCoverOperations, pickAgencyThemeName } from '@/lib/presentations/agent/archetypes';
+import { AGENT_STREAM_CONTENT_TYPE, encodeNdjsonLine, type AgentStreamEvent } from '@/lib/presentations/agent/stream-protocol';
 import type { DesignPlan } from '@/lib/presentations/agent/design';
 import { inspectDesignComposition } from '@/lib/presentations/agent/design-review';
 import {
@@ -45,10 +48,13 @@ import { buildDiscussionSystemPrompt, buildDiscussionUserPrompt, parseAgentDiscu
 import { INTENT_MAX, extractRequirements, parseSlideCount } from '@/lib/presentations/agent/intent-spec';
 import { inspectRequirements } from '@/lib/presentations/agent/requirements';
 import { buildReferenceSection } from '@/lib/files/agent-bridge';
+import { enforceDocumentContrast } from '@/lib/presentations/contrast-guard';
+import { findTheme } from '@/lib/presentations/themes';
 
 import type { QualityReport } from '@/lib/presentations/quality-contract';
 
 export const runtime = 'nodejs';
+export const maxDuration = 120;
 
 /**
  * Stable failure codes returned to the client. The human-readable message
@@ -267,6 +273,10 @@ const RequestSchema = z.object({
     fileIds: z.array(z.string().trim().min(1).max(80)).max(20),
     taskQuery: z.string().trim().max(2000).optional(),
   }).optional(),
+  /** Explicit studio theme requested by the client (overrides prompt heuristic). */
+  theme: z.string().trim().min(1).max(80).optional(),
+  /** Opt-in NDJSON progressive streaming for multi-slide deck generation. */
+  stream: z.boolean().optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -331,11 +341,16 @@ function collectSceneFindings(
   authored: ReadonlySet<string>,
 ): { authored: string[]; advisory: string[] } {
   const out: { authored: string[]; advisory: string[] } = { authored: [], advisory: [] };
+  const themeTokens = {
+    ...(findTheme(doc.theme?.name)?.tokens ?? {}),
+    ...(doc.theme?.tokens ?? {}),
+  };
   doc.slides.forEach((slide, i) => {
     if (!slide.source || (!slide.source.html && !slide.source.css)) return;
     const review = inspectDesignComposition(
       { html: slide.source.html, css: slide.source.css, js: slide.source.js },
       null,
+      { themeTokens, slideBackgroundFill: slide.background?.fill },
     );
     for (const c of review.critiques) {
       const line = `slide ${i + 1}${slide.name ? ` “${slide.name}”` : ''}: ${c}`;
@@ -359,10 +374,9 @@ function collectSceneFindings(
 }
 
 /**
- * The Creative Director stage, resolved once per request. One model leg when
- * the budget allows; the deterministic fallback otherwise. It never throws and
- * never blocks the request — a deck without a direction is built from the
- * request itself, exactly as before this stage existed.
+ * The Creative Director stage, resolved deterministically once per request.
+ * Resolves palette, typography, narrative arc, and non-repeating slide
+ * compositions in <1ms without spending a blocking pre-generation LLM leg.
  */
 async function resolveDeckDirection(args: {
   intent: string;
@@ -377,16 +391,6 @@ async function resolveDeckDirection(args: {
     doc: args.doc,
     requirements: args.requirements,
     slidePlan: args.slidePlan,
-    run: async ({ systemPrompt, userPrompt }) => {
-      const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 2400, {
-        parse: (raw) => (raw as { direction?: unknown })?.direction ?? raw,
-        ...(args.model ? { model: args.model } : {}),
-        timeoutMs: args.budget.timeoutMsFor(60000),
-        signal: args.budget.signal,
-      });
-      return response;
-    },
-    canStartLeg: () => args.budget.canStartLeg(),
   });
 }
 
@@ -643,7 +647,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return errorResponse(400, 'Invalid request.', 'invalid_request', requestId);
   }
-  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext } = parsed.data;
+  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext, theme: requestedThemeRaw } = parsed.data;
   // Model selection: an explicit model must be one this account can run (400
   // otherwise — never silently substituted); absent → the saved "presentation"
   // preference; no preference → the curated default agent model.
@@ -690,6 +694,7 @@ export async function POST(req: NextRequest) {
     AGENT_REQUEST_TIMEOUT_MS,
     (req as { signal?: AbortSignal }).signal,
   );
+  let streamOwnsCleanup = false;
   try {
     const supabase = createServerSupabaseClient();
     const row = await loadOwned(supabase, presentationId, auth.user.id);
@@ -780,7 +785,19 @@ export async function POST(req: NextRequest) {
       // dark title slide", "build a sophisticated timeline") is generated as
       // real HTML/CSS; a precise edit stays on the structured operation path.
       // `action:'design'` forces design mode without adding any UI.
-      const built = buildContext(doc, defaultSlideId, elementIds, requestId);
+      const requestedTheme = findTheme(requestedThemeRaw);
+      const workingDoc: Presentation = requestedTheme
+        ? {
+            ...doc,
+            theme: {
+              name: requestedTheme.name,
+              variant: requestedTheme.variant,
+              tokens: { ...requestedTheme.tokens },
+              fontPair: { ...requestedTheme.fontPair },
+            },
+          }
+        : doc;
+      const built = buildContext(workingDoc, defaultSlideId, elementIds, requestId);
       if ('response' in built) return built.response;
       const ctx0 = built.ctx;
       const routing = action === 'design'
@@ -791,33 +808,28 @@ export async function POST(req: NextRequest) {
         // Awaited (not floating): generateDesign's commit must stay inside
         // this try so fencing failures map to 409 instead of escaping.
         return await generateDesign({
-          supabase, presentationId, userId: auth.user.id, doc, intent,
+          supabase, presentationId, userId: auth.user.id, doc: workingDoc, intent,
           slideId: defaultSlideId, ctx: ctx0, label: label ?? intent.slice(0, 120), model,
           renderProblems, budget, baseVersion, referenceSection,
         });
       }
 
-      // ── prompt enhancement layer ────────────────────────────────────────
-      // Every request is first turned into an execution specification. It can
-      // only improve the request, never replace it (the original intent is kept
-      // verbatim in the spec), and it degrades to a deterministic spec when the
-      // enhancement model is unavailable, so it is never a point of failure.
-      // The enhancement call is clamped to the remaining budget; when none
-      // remains it resolves deterministically without a model call.
-      const enhanced = await enhancePrompt(intent, { doc, model, timeoutMs: budget.timeoutMsFor(60000), signal: budget.signal });
+      // ── prompt enhancement layer (deterministic fast-path) ──────────────
+      // Build the execution specification synchronously using the deterministic
+      // builder (with rotating agency slide archetypes) so zero blocking LLM
+      // round-trips sit ahead of generation.
+      const enhanced = { spec: buildFallbackSpec(intent, workingDoc), enhanced: false };
       const ctx = ctx0;
       // Deterministic, verbatim requirement extraction — independent of any
-      // model, so requirements exist even when enhancement is unavailable.
+      // model, so requirements exist immediately.
       const requirements = extractRequirements(intent);
 
       // ── creative direction (deck level) ────────────────────────────────
-      // The Creative Director decides the narrative, the visual system and the
-      // per-slide layout variety BEFORE any operation is generated. It reads
-      // the execution spec's slide plan so its per-slide plan matches the deck
-      // that is about to be built. One model leg, deterministic fallback.
+      // The Creative Director resolves the narrative, visual system and
+      // per-slide layout variety deterministically before generation starts.
       const directionResult = await resolveDeckDirection({
         intent,
-        doc,
+        doc: workingDoc,
         model,
         budget,
         requirements,
@@ -825,190 +837,211 @@ export async function POST(req: NextRequest) {
       });
       const creativeDirection = renderCreativeDirection(directionResult.direction);
 
-      // Token budget scales with requested slide count (generation needs room
-      // for complete JSON; truncation otherwise fails extraction). The shared
-      // parser reads the count whether it was written as digits ("4 slides")
-      // or as a number word ("four slides") — a spelled-out count used to
-      // fall back to the small single-slide budget and truncate the batch.
+      // Token budget scales with requested slide count. Decks of 5+ slides
+      // automatically shard into parallel 3-slide workers via Promise.all and
+      // route heavy reasoning picks (e.g. Pro) to fast low-latency Flash.
       const requested = Math.min(20, requestedSlideCount(intent));
-      const tokenBudget = requested > 3 ? Math.min(32000, 4000 + requested * 2600) : 6000;
+      const tokenBudget = requested > 2 ? Math.min(32000, 5000 + requested * 3200) : 8000;
+      const isSharded = requested >= 5;
+      const systemPrompt = isSharded ? buildShardSystemPrompt() : buildAgentSystemPrompt();
+      const deckModel = isSharded ? resolveFastDeckModel(model) : model;
+      const hasExistingSlide = workingDoc.slides.length > 0 && Boolean(defaultSlideId);
+      const resolvedThemeName = requestedTheme
+        ? requestedTheme.name
+        : pickAgencyThemeName(intent, doc.theme?.name);
+      const wantsStream = parsed.data.stream === true && requested >= 2;
+      const planLabel = label ?? intent.slice(0, 120);
+
+      if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+
+      if (wantsStream) {
+        let cleanedUp = false;
+        let closed = false;
+        const releaseResources = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
+          budget.dispose();
+          releaseLock(presentationId, owner);
+        };
+
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const emit = (event: AgentStreamEvent) => {
+              if (closed) return;
+              try {
+                controller.enqueue(encodeNdjsonLine(event));
+              } catch {
+                closed = true;
+              }
+            };
+
+            try {
+              // Event 1 (<5ms): Emit an agency-grade Slide 1 cover preview immediately.
+              const instantCoverOps = buildInstantCoverOperations({
+                intent: enhanced.spec.intent,
+                title: workingDoc.title,
+                themeName: resolvedThemeName,
+                hasExistingSlide,
+                defaultSlideId,
+                totalSlides: requested,
+                direction: directionResult.direction,
+              });
+              const draftPipe = runPipeline(workingDoc, instantCoverOps, defaultSlideId, false);
+              if (draftPipe.ok) {
+                emit({
+                  type: 'draft',
+                  phase: 'planning',
+                  document: draftPipe.document,
+                  completedSlides: 1,
+                  totalSlides: requested,
+                  detail: `Previewing slide 1 of ${requested}`,
+                });
+              }
+
+              const generated = await runParallelDeckGeneration({
+                systemPrompt,
+                intent: enhanced.spec.intent,
+                ctx,
+                executionSpec: renderExecutionSpec(enhanced.spec, creativeDirection),
+                referenceSection,
+                requestedSlides: requested,
+                defaultSlideId,
+                hasExistingSlide,
+                tokenBudget,
+                model: deckModel,
+                budget,
+                direction: directionResult.direction,
+                slidePlan: enhanced.spec.slidePlan,
+                themeName: resolvedThemeName,
+                onShardComplete: ({ completedShards, totalSlides, shard, usedFallback }) => {
+                  const hasShard0 = completedShards.some((s) => s.shardIndex === 0);
+                  const previewShards = hasShard0
+                    ? completedShards
+                    : [
+                        { shardIndex: 0, startSlide: 1, endSlide: 1, operations: instantCoverOps, destructive: false },
+                        ...completedShards,
+                      ];
+                  const mergedPreview = mergeShardOperations(previewShards, totalSlides, hasExistingSlide, defaultSlideId);
+                  const partialPipe = runPipeline(workingDoc, mergedPreview.operations, defaultSlideId, false);
+                  if (partialPipe.ok) {
+                    emit({
+                      type: 'progress',
+                      phase: 'editing',
+                      document: partialPipe.document,
+                      completedSlides: partialPipe.document.slides.length,
+                      totalSlides,
+                      shardIndex: shard.shardIndex,
+                      usedFallback,
+                      detail: `${partialPipe.document.slides.length} of ${totalSlides} slides ready`,
+                    });
+                  }
+                },
+              });
+
+              const finalRes = await finalizePlanGeneration({
+                supabase,
+                presentationId,
+                userId: auth.user.id,
+                doc: workingDoc,
+                persistBaseDoc: doc,
+                intent,
+                defaultSlideId,
+                label: planLabel,
+                baseVersion,
+                enhanced: enhanced.enhanced,
+                requirements,
+                referenceSection,
+                requested,
+                modelOps: generated.operations,
+                modelDestructive: generated.destructive,
+                fallbackShards: generated.fallbackShards,
+                model,
+                budget,
+              });
+              const payload = ((await finalRes.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+              emit({ type: finalRes.ok ? 'done' : 'error', status: finalRes.status, payload });
+            } catch (err) {
+              const errRes = mapRouteException(err, budget, requestId);
+              const errPayload = ((await errRes.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+              emit({ type: 'error', status: errRes.status, payload: errPayload });
+            } finally {
+              releaseResources();
+              if (!closed) {
+                closed = true;
+                try {
+                  controller.close();
+                } catch {
+                  /* stream already closed */
+                }
+              }
+            }
+          },
+          cancel() {
+            closed = true;
+            releaseResources();
+          },
+        });
+
+        streamOwnsCleanup = true;
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            'Content-Type': AGENT_STREAM_CONTENT_TYPE,
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
+            'X-Request-Id': requestId,
+          },
+        });
+      }
 
       let modelOps;
       let modelDestructive = false;
+      let fallbackShards: number[] = [];
       try {
-        if (!budget.canStartLeg()) return budget.timedOut() ? timeoutResponse() : cancelledResponse();
-        const { response } = await runAgentTurn(
-          buildAgentSystemPrompt(),
-          buildAgentUserPrompt(enhanced.spec.intent, ctx, renderExecutionSpec(enhanced.spec, creativeDirection), referenceSection),
-          undefined,
-          AGENT_FIELD_GUIDE,
+        const generated = await runParallelDeckGeneration({
+          systemPrompt,
+          intent: enhanced.spec.intent,
+          ctx,
+          executionSpec: renderExecutionSpec(enhanced.spec, creativeDirection),
+          referenceSection,
+          requestedSlides: requested,
+          defaultSlideId,
+          hasExistingSlide,
           tokenBudget,
-          { model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
-        );
-        modelOps = response.operations;
-        modelDestructive = response.destructive;
+          model: deckModel,
+          budget,
+          direction: directionResult.direction,
+          slidePlan: enhanced.spec.slidePlan,
+          themeName: resolvedThemeName,
+        });
+        modelOps = generated.operations;
+        modelDestructive = generated.destructive;
+        fallbackShards = generated.fallbackShards;
       } catch (e) {
         if (e instanceof AgentError) {
-          if (e.code === 'timeout') return timeoutResponse();
-          if (budget.signal.aborted) return cancelledResponse();
-          const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : e.code === 'bad_response' ? 422 : 502;
-          return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
+          return mapAgentError(e, budget);
         }
         throw e;
       }
-      // A text-only reply with no operations must never become a "successful"
-      // commit: persisting an unchanged document as a new AI version looks
-      // like success while creating no slides.
-      if (!modelOps || modelOps.length === 0) {
-        return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'The AI returned no usable operations, so nothing was created.' }] }, { status: 422 });
-      }
-      const result = runPipeline(doc, modelOps, defaultSlideId, modelDestructive);
-      if (!result.ok) {
-        return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
-      }
-
-      // ── quality loop ────────────────────────────────────────────────────
-      // INSPECT is deterministic (no model call): geometry inspection plus
-      // requirement verification (did the build satisfy the user's literal
-      // requirements?) plus scene composition findings on slides this request
-      // authored. REFINE is bounded, and a refinement is adopted only when it
-      // applies cleanly AND leaves the deck no worse on both axes — so the
-      // first valid build can never be replaced by a worse or broken one, and
-      // a pass cannot fix layout by dropping a requirement. A refinement is a
-      // second transaction against the built document; its operations travel
-      // back to the client with the preview so 'apply' re-validates the whole
-      // batch exactly as before.
-      const inspection = inspectPresentation(result.document);
-      const authoredIds = authoredSourceSlides(doc, result.document);
-      const scene = collectSceneFindings(result.document, authoredIds);
-      const reqReport = inspectRequirements(result.document, requirements);
-      let finalOps = modelOps;
-      let finalResult = result;
-      let quality: QualityReport = {
-        inspected: inspection.weaknesses.length,
-        passes: 0,
-        resolved: 0,
-        remaining: inspection.weaknesses.length,
-        notes: [],
-      };
-
-      const shouldRefine =
-        inspection.weaknesses.length > 0 ||
-        reqReport.unmet.length > 0 ||
-        scene.authored.length > 0;
-      if (shouldRefine && process.env.NODE_ENV !== 'test') {
-        // Element ids are derived from the op's own ref (see stableElementId),
-        // so a refinement written against the built document resolves when the
-        // whole batch is replayed from the original document.
-        const refineOps: AgentOp[] = [];
-        const loop = await runRefineLoop(result.document, (ops) => {
-          const refined = runPipeline(result.document, ops, defaultSlideId, false);
-          if (!refined.ok) return null;
-          refineOps.push(...ops);
-          return refined.document;
-        }, {
-          maxPasses: 2,
-          // A refinement round never starts without time left in the request
-          // budget; the loop then keeps the last validated document.
-          shouldContinue: () => budget.canStartLeg(),
-          // Unmet requirements and authored-scene defects keep the loop alive
-          // just like geometry weaknesses do.
-          recheck: (d) => [
-            ...inspectRequirements(d, requirements).unmet,
-            ...collectSceneFindings(d, authoredIds).authored,
-          ],
-          refiner: async ({ document, report, weaknesses }) => {
-            // Recompute from the document the refiner is looking at: what is
-            // unmet NOW, and which scenes still fall short.
-            const unmet = inspectRequirements(document, requirements).unmet;
-            const scenes = collectSceneFindings(document, authoredIds);
-            const { response } = await runAgentTurn(
-              buildAgentSystemPrompt(),
-              buildRefinementUserPrompt(report, weaknesses.slice(0, 12), {
-                requirements,
-                unmetRequirements: unmet,
-                sceneFindings: scenes.authored,
-                advisorySceneFindings: scenes.advisory,
-                referenceSection,
-              }),
-              undefined,
-              AGENT_FIELD_GUIDE,
-              4000,
-              { model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
-            );
-            return response.operations;
-          },
-        });
-        quality = {
-          inspected: inspection.weaknesses.length,
-          passes: loop.passes,
-          resolved: loop.resolved,
-          remaining: loop.remaining,
-          notes: loop.notes,
-        };
-        if (loop.passes > 0 && refineOps.length > 0) {
-          // Replay the whole transaction (build + refinements) from the original
-          // document so the committed document and the operations the client
-          // will re-validate stay in lockstep.
-          const combined = [...modelOps, ...refineOps];
-          const replay = runPipeline(doc, combined, defaultSlideId, modelDestructive);
-          if (replay.ok) {
-            finalOps = combined;
-            finalResult = replay;
-          }
-        }
-      }
-
-      // ── post-build guard: no accidental empty final slide ───────────────
-      // `create_slide` legitimately makes an empty slide (a human adding one
-      // expects that), but a generation batch that emits `create_slide` and
-      // then runs out of operations used to ship a blank white last slide.
-      // The guard is narrow: trailing, created by THIS request, and painting
-      // nothing. A theme background, authored scene, hidden slide or single
-      // shape all disqualify it. The same `delete_slide` op is appended to the
-      // operations the client replays, so the preview and the commit agree.
-      const hygiene = pruneEmptyCreatedTrailingSlides(doc, finalResult.document);
-      if (hygiene.removedSlideIds.length > 0) {
-        const guardOps: AgentOp[] = hygiene.removedSlideIds.map((slideId) => ({ op: 'delete_slide', slideId }));
-        const replay = runPipeline(doc, [...finalOps, ...guardOps], defaultSlideId, modelDestructive);
-        if (replay.ok) {
-          finalOps = [...finalOps, ...guardOps];
-          finalResult = replay;
-          quality.notes = [
-            ...quality.notes,
-            `Removed ${guardOps.length} empty slide${guardOps.length === 1 ? '' : 's'} the build created but never filled.`,
-          ];
-        }
-      }
-
-      // Requirement verification on the document that actually ships.
-      const finalReq = inspectRequirements(finalResult.document, requirements);
-      quality.requirements = { checked: finalReq.checked, unmet: finalReq.unmet };
-
-      // Commit policy on budget expiry (explicit): cancellation before a
-      // commit never persists anything (499). A deadline expiry after a valid
-      // result was built still ships that validated result — the same commit
-      // the path would have made — with the shortfall recorded in quality
-      // notes, rather than discarding proven work. Anything earlier is a 504
-      // with nothing saved.
-      if (budget.signal.aborted) {
-        return budget.timedOut() ? timeoutResponse() : cancelledResponse();
-      }
-
-      if (finalResult.needsPreview) {
-        return NextResponse.json(
-          { status: 'preview' as const, operations: finalOps, summary: finalResult.summary, quality, enhanced: enhanced.enhanced },
-        );
-      }
-      // Awaited: the fenced commit below must stay inside this try so a stale
-      // row maps to 409 instead of escaping as an unhandled rejection. The
-      // rebase plan lets a moved row reconcile (echo autosave / independent
-      // edits) instead of discarding the whole build.
-      return await commitResult(supabase, presentationId, auth.user.id, finalResult, label ?? intent.slice(0, 120), baseVersion, { quality, enhanced: enhanced.enhanced }, {
-        base: doc,
-        ops: finalOps,
+      return await finalizePlanGeneration({
+        supabase,
+        presentationId,
+        userId: auth.user.id,
+        doc: workingDoc,
+        persistBaseDoc: doc,
+        intent,
         defaultSlideId,
-        destructive: modelDestructive,
+        label: planLabel,
+        baseVersion,
+        enhanced: enhanced.enhanced,
+        requirements,
+        referenceSection,
+        requested,
+        modelOps,
+        modelDestructive,
+        fallbackShards,
+        model,
+        budget,
       });
     }
 
@@ -1040,10 +1073,14 @@ export async function POST(req: NextRequest) {
     if (!result.ok) {
       return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
     }
+    const contrastedApply: PipelineSuccess = {
+      ...result,
+      document: enforceDocumentContrast(result.document, findTheme(result.document.theme?.name)?.tokens),
+    };
     if (budget.signal.aborted) {
       return budget.timedOut() ? timeoutResponse() : cancelledResponse();
     }
-    return await commitResult(supabase, presentationId, auth.user.id, result, label ?? 'AI edit', baseVersion, undefined, {
+    return await commitResult(supabase, presentationId, auth.user.id, contrastedApply, label ?? 'AI edit', baseVersion, undefined, {
       base: doc,
       ops: clean,
       defaultSlideId,
@@ -1059,8 +1096,10 @@ export async function POST(req: NextRequest) {
     }
     return failureResponse(e, requestId);
   } finally {
-    budget.dispose();
-    releaseLock(presentationId, owner);
+    if (!streamOwnsCleanup) {
+      budget.dispose();
+      releaseLock(presentationId, owner);
+    }
   }
 }
 
@@ -1075,7 +1114,7 @@ export async function POST(req: NextRequest) {
  * attempt never destroys the previous design — the deck simply keeps what it
  * had, which is also the "first valid design is preserved" rule.
  */
-const MAX_DESIGN_REFINE = 2;
+const MAX_DESIGN_REFINE = 1;
 const MAX_DESIGN_ATTEMPTS = 1 + MAX_DESIGN_REFINE;
 
 async function generateDesign(args: {
@@ -1128,36 +1167,7 @@ async function generateDesign(args: {
     .map((s) => compositionForLayout(sceneLayoutSignature(s.source!.html, s.source!.css)))
     .filter((c) => c.length > 0);
 
-  let brief = '';
-  let planned: DesignPlan | null = null;
-  try {
-    // Same broker, same correction retry — planning adds no new transport.
-    // Skipped outright when the budget cannot start another leg.
-    if (!budget.canStartLeg()) throw new AgentError('timeout', AGENT_TIMEOUT_MESSAGE);
-    planned = await planDesign(
-      intent,
-      async ({ systemPrompt, userPrompt }) => {
-        const { response } = await runAgentTurn(systemPrompt, userPrompt, undefined, undefined, 1600, {
-          parse: (raw) => (raw as { plan?: unknown })?.plan ?? raw,
-          ...(model ? { model } : {}),
-          timeoutMs: budget.timeoutMsFor(120000),
-          signal: budget.signal,
-        });
-        return response;
-      },
-      slideIndex,
-      doc.slides.length,
-      requirements,
-      directionText,
-      neighbourCompositions,
-    );
-    brief = renderDesignBrief(planned);
-  } catch {
-    // Planning is guidance: if it fails, the generator still designs from the
-    // request itself rather than the request failing.
-    brief = '';
-    planned = null;
-  }
+  const brief = '';
 
   let problems: string[] = [];
   // A style/motion/typography request edits the existing scene in place (the
@@ -1253,20 +1263,26 @@ async function generateDesign(args: {
     }
 
     // Visual quality is judged the same way a designer would judge it: does
-    // this look like a designed slide, and does it honour the brief? These
-    // findings steer refinement rather than rejecting the artifact, because a
-    // heuristic must never be able to take a slide away — on the final
-    // attempt the best design we have is shipped.
-    const review = inspectDesignComposition(artifact.design, artifact.plan);
-    const critiques = [...review.critiques];
-    if (planned && planned.composition !== artifact.plan.composition) {
-      critiques.push(
-        `the brief chose the “${planned.composition}” composition and this attempt uses “${artifact.plan.composition}” — implement the brief's composition, or explain in the plan why this content demands a different one`,
-      );
-    }
-    if (critiques.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
-      problems = critiques;
-      lastError = `Design inspection: ${critiques[0]}`;
+    // this look like a designed slide, and does it honour the brief? Only
+    // critical placeholder or document-prose defects trigger a second LLM turn;
+    // minor heuristic critiques never force a slow retry when inspectDesign passed.
+    const themeTokens = {
+      ...(findTheme(doc.theme?.name)?.tokens ?? {}),
+      ...(doc.theme?.tokens ?? {}),
+    };
+    const activeSlideBg = doc.slides.find((s) => s.id === slideId)?.background;
+    const activeSlideFill =
+      typeof activeSlideBg === 'string' ? activeSlideBg : activeSlideBg?.fill;
+    const review = inspectDesignComposition(artifact.design, artifact.plan, {
+      themeTokens,
+      slideBackgroundFill: artifact.plan.palette[0] ?? activeSlideFill,
+    });
+    const criticalCritiques = review.critiques.filter((c) =>
+      /placeholder text|reads as a document|poor contrast|low contrast/i.test(c),
+    );
+    if (criticalCritiques.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
+      problems = criticalCritiques;
+      lastError = `Design inspection: ${criticalCritiques[0]}`;
       continue;
     }
 
@@ -1304,7 +1320,13 @@ async function generateDesign(args: {
     // (bounded by MAX_DESIGN_ATTEMPTS); on the final attempt the best design
     // we have ships with the gap reported — a heuristic never takes a slide away.
     const reqCheck = inspectRequirements(result.document, requirements, { structuralOnly: true });
-    lastGood = { result, artifact, ops };
+    const contrastedDoc = enforceDocumentContrast(
+      result.document,
+      findTheme(doc.theme?.name)?.tokens,
+    );
+    const contrastedResult =
+      contrastedDoc === result.document ? result : { ...result, document: contrastedDoc };
+    lastGood = { result: contrastedResult, artifact, ops };
     if (reqCheck.unmet.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
       problems = reqCheck.unmet;
       lastError = `Requirement check: ${reqCheck.unmet[0]}`;
@@ -1316,7 +1338,7 @@ async function generateDesign(args: {
       // unseen work — report, do not persist.
       return budget.timedOut() ? timeoutResponse() : cancelledResponse();
     }
-    return await commitResult(supabase, presentationId, userId, result, label, baseVersion, {
+    return await commitResult(supabase, presentationId, userId, contrastedResult, label, baseVersion, {
       mode: 'design',
       designSummary: artifact.summary,
       designPlan: artifact.plan,
@@ -1335,7 +1357,15 @@ async function generateDesign(args: {
   // Cancellation, or expiry with nothing validated, saves nothing.
   if (budget.signal.aborted && !budget.timedOut()) return cancelledResponse();
   if (lastGood && budget.timedOut()) {
-    return await commitResult(supabase, presentationId, userId, lastGood.result, label, baseVersion, {
+    const safeLastDoc = enforceDocumentContrast(
+      lastGood.result.document,
+      findTheme(doc.theme?.name)?.tokens,
+    );
+    const safeLastResult =
+      safeLastDoc === lastGood.result.document
+        ? lastGood.result
+        : { ...lastGood.result, document: safeLastDoc };
+    return await commitResult(supabase, presentationId, userId, safeLastResult, label, baseVersion, {
       mode: 'design',
       designSummary: lastGood.artifact.summary,
       designPlan: lastGood.artifact.plan,
@@ -1393,5 +1423,188 @@ async function commitResult(
     version,
     slideCount: saved.slides.length,
     ...(extra ?? {}),
+  });
+}
+
+function mapAgentError(e: AgentError, budget: AgentBudget): NextResponse {
+  if (e.code === 'timeout') return timeoutResponse();
+  if (budget.signal.aborted) return cancelledResponse();
+  const status = e.code === 'no_key' ? 401 : e.code === 'safety' ? 422 : e.code === 'bad_response' ? 422 : 502;
+  return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: e.message }] }, { status });
+}
+
+function mapRouteException(error: unknown, budget: AgentBudget, requestId: string): NextResponse {
+  if (error instanceof AgentError) return mapAgentError(error, budget);
+  if (error instanceof StaleVersionError) return staleResponse();
+  if (budget.signal.aborted || isAbortError(error)) {
+    return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+  }
+  return failureResponse(error, requestId);
+}
+
+async function finalizePlanGeneration(args: {
+  supabase: ReturnType<typeof createServerSupabaseClient>;
+  presentationId: string;
+  userId: string;
+  doc: Presentation;
+  persistBaseDoc?: Presentation;
+  intent: string;
+  defaultSlideId: string;
+  label: string;
+  baseVersion: number;
+  enhanced: boolean;
+  requirements: string[];
+  referenceSection?: string;
+  requested: number;
+  modelOps: AgentOp[];
+  modelDestructive: boolean;
+  fallbackShards: number[];
+  model?: string;
+  budget: AgentBudget;
+}): Promise<NextResponse> {
+  const {
+    supabase,
+    presentationId,
+    userId,
+    doc,
+    persistBaseDoc,
+    intent,
+    defaultSlideId,
+    label,
+    baseVersion,
+    enhanced,
+    requirements,
+    referenceSection,
+    requested,
+    modelOps,
+    modelDestructive,
+    fallbackShards,
+    model,
+    budget,
+  } = args;
+
+  if (!modelOps || modelOps.length === 0) {
+    return NextResponse.json({ status: 'error', errors: [{ index: -1, op: '*', message: 'The AI returned no usable operations, so nothing was created.' }] }, { status: 422 });
+  }
+  const result = runPipeline(doc, modelOps, defaultSlideId, modelDestructive);
+  if (!result.ok) {
+    return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
+  }
+
+  const inspection = inspectPresentation(result.document);
+  const reqReport = inspectRequirements(result.document, requirements);
+  let finalOps = modelOps;
+  let finalResult = result;
+  let quality: QualityReport = {
+    inspected: inspection.weaknesses.length,
+    passes: 0,
+    resolved: 0,
+    remaining: inspection.weaknesses.length,
+    notes: [],
+  };
+
+  const hasActionableDefect = requested >= 5
+    ? inspection.weaknesses.some((w) => w.severity >= 75) ||
+      reqReport.unmet.some((u) => /slide/i.test(u))
+    : inspection.weaknesses.some((w) => w.severity >= 65) || reqReport.unmet.length > 0;
+  const shouldRefine = hasActionableDefect && budget.remainingMs() > 45_000;
+  if (shouldRefine && process.env.NODE_ENV !== 'test') {
+    const authoredIds = authoredSourceSlides(doc, result.document);
+    const refineOps: AgentOp[] = [];
+    const loop = await runRefineLoop(result.document, (ops) => {
+      const refined = runPipeline(result.document, ops, defaultSlideId, false);
+      if (!refined.ok) return null;
+      refineOps.push(...ops);
+      return refined.document;
+    }, {
+      maxPasses: 1,
+      shouldContinue: () => budget.canStartLeg(),
+      recheck: (d) => [
+        ...inspectRequirements(d, requirements).unmet,
+        ...collectSceneFindings(d, authoredIds).authored,
+      ],
+      refiner: async ({ document, report, weaknesses }) => {
+        const unmet = inspectRequirements(document, requirements).unmet;
+        const scenes = collectSceneFindings(document, authoredIds);
+        const { response } = await runAgentTurn(
+          buildAgentSystemPrompt(),
+          buildRefinementUserPrompt(report, weaknesses.slice(0, 12), {
+            requirements,
+            unmetRequirements: unmet,
+            sceneFindings: scenes.authored,
+            advisorySceneFindings: scenes.advisory,
+            referenceSection,
+          }),
+          undefined,
+          AGENT_FIELD_GUIDE,
+          4000,
+          { model, timeoutMs: budget.timeoutMsFor(120000), signal: budget.signal },
+        );
+        return response.operations;
+      },
+    });
+    quality = {
+      inspected: inspection.weaknesses.length,
+      passes: loop.passes,
+      resolved: loop.resolved,
+      remaining: loop.remaining,
+      notes: loop.notes,
+    };
+    if (loop.passes > 0 && refineOps.length > 0) {
+      const combined = [...modelOps, ...refineOps];
+      const replay = runPipeline(doc, combined, defaultSlideId, modelDestructive);
+      if (replay.ok) {
+        finalOps = combined;
+        finalResult = replay;
+      }
+    }
+  }
+
+  if (fallbackShards.length > 0) {
+    quality.notes = [
+      ...quality.notes,
+      `Used instant agency fallback template on ${fallbackShards.length} shard${fallbackShards.length === 1 ? '' : 's'} for fast completion.`,
+    ];
+  }
+
+  const hygiene = pruneEmptyCreatedTrailingSlides(doc, finalResult.document);
+  if (hygiene.removedSlideIds.length > 0) {
+    const guardOps: AgentOp[] = hygiene.removedSlideIds.map((id) => ({ op: 'delete_slide', slideId: id }));
+    const replay = runPipeline(doc, [...finalOps, ...guardOps], defaultSlideId, modelDestructive);
+    if (replay.ok) {
+      finalOps = [...finalOps, ...guardOps];
+      finalResult = replay;
+      quality.notes = [
+        ...quality.notes,
+        `Removed ${guardOps.length} empty slide${guardOps.length === 1 ? '' : 's'} the build created but never filled.`,
+      ];
+    }
+  }
+
+  const finalReq = inspectRequirements(finalResult.document, requirements);
+  quality.requirements = { checked: finalReq.checked, unmet: finalReq.unmet };
+
+  if (budget.signal.aborted) {
+    return budget.timedOut() ? timeoutResponse() : cancelledResponse();
+  }
+
+  if (finalResult.needsPreview) {
+    return NextResponse.json(
+      { status: 'preview' as const, operations: finalOps, summary: finalResult.summary, quality, enhanced },
+    );
+  }
+  const safeFinalDoc = enforceDocumentContrast(
+    finalResult.document,
+    findTheme(finalResult.document.theme?.name)?.tokens,
+  );
+  const safeFinalResult =
+    safeFinalDoc === finalResult.document
+      ? finalResult
+      : { ...finalResult, document: safeFinalDoc };
+  return await commitResult(supabase, presentationId, userId, safeFinalResult, label || intent.slice(0, 120), baseVersion, { quality, enhanced }, {
+    base: persistBaseDoc ?? doc,
+    ops: finalOps,
+    defaultSlideId,
+    destructive: modelDestructive,
   });
 }

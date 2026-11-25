@@ -12,7 +12,7 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { buildR1Me } from '../engine';
-import type { R1ProfileClassification } from '../types';
+import type { R1Me, R1ProfileClassification } from '../types';
 import { computePolicy, buildPolicyExecutionBlock } from './policy-engine';
 import type { R1LearningState, R1ReviewTask } from './types';
 
@@ -100,13 +100,18 @@ export async function fetchDueReviews(
  * The policy execution block for a learner's CURRENT R1 state, or null when
  * the learner has no R1 placement (nothing to adapt) or anything fails.
  */
-export async function buildLessonPolicyContext(userId: string): Promise<string | null> {
+export async function buildLessonPolicyContext(
+  userId: string,
+  preloadedR1?: R1Me | null
+): Promise<string | null> {
   try {
-    const r1 = await buildR1Me(userId);
+    const r1 = preloadedR1 !== undefined ? preloadedR1 : await buildR1Me(userId);
     if (!r1 || !r1.onboarded || !r1.domain || !r1.placement) return null;
 
-    const state = await fetchLearningState(userId, r1.domain.id);
-    const due = await fetchDueReviews(userId, r1.domain.id, 3);
+    const [state, due] = await Promise.all([
+      fetchLearningState(userId, r1.domain.id),
+      fetchDueReviews(userId, r1.domain.id, 3),
+    ]);
 
     const policy = computePolicy({
       domainSlug: r1.domain.slug,

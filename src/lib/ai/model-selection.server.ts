@@ -10,7 +10,7 @@
 import { GEMINI_MODELS } from '@/lib/ai/gemini';
 import { getProviderDefinition } from '@/lib/ai/providers/registry';
 import { registerBuiltinProviders } from '@/lib/ai/providers/builtin';
-import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
+import { getActiveProviderConfig, type AdminProviderConfig } from '@/lib/ai/provider-registry';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { loadMyAiConfig, type AiConnection, type MyAiConfig } from '@/lib/ai/store';
 import {
@@ -32,8 +32,10 @@ export interface AvailableModelsResult {
 
 export interface ModelSelectionDeps {
   config?: MyAiConfig;
-  /** Resolved Gemini key ('' when none). Supplied by tests to skip the RPC. */
+  /** Resolved Gemini key ('' when none). Supplied by tests or routes to skip the RPC. */
   legacyKey?: string;
+  /** Pre-loaded admin provider config (skips duplicate provider-registry query). */
+  adminProvider?: AdminProviderConfig | null;
 }
 
 function providerName(providerId: string): string {
@@ -129,7 +131,10 @@ export async function loadAvailableModels(deps: ModelSelectionDeps = {}): Promis
 
   // 4. Admin provider registry (org-wide Gemini model), when configured.
   try {
-    const admin = await getActiveProviderConfig().catch(() => null);
+    const admin =
+      deps.adminProvider !== undefined
+        ? deps.adminProvider
+        : await getActiveProviderConfig().catch(() => null);
     if (admin && admin.enabled !== false && admin.model_id && admin.provider === 'gemini') {
       push('gemini', null, admin.model_id, 'admin', Boolean(legacyKey), admin.name || undefined);
     }
@@ -191,6 +196,7 @@ export async function resolveRequestModel(input: {
   requested?: unknown;
   config?: MyAiConfig;
   legacyKey?: string;
+  adminProvider?: AdminProviderConfig | null;
 }): Promise<ResolveRequestModelResult> {
   if (!isModelSelectionFeature(input.feature)) {
     return { error: { code: 'invalid_feature', message: 'Unknown AI feature.', status: 400 } };
@@ -205,7 +211,11 @@ export async function resolveRequestModel(input: {
     requested === undefined || requested === null || (typeof requested === 'string' && !rawRequested);
 
   const config = input.config ?? (await loadMyAiConfig());
-  const { options } = await loadAvailableModels({ config, legacyKey: input.legacyKey });
+  const { options } = await loadAvailableModels({
+    config,
+    legacyKey: input.legacyKey,
+    adminProvider: input.adminProvider,
+  });
 
   if (!absent && !rawRequested) {
     return { error: { code: 'invalid_model', message: 'Invalid model selection.', status: 400 } };

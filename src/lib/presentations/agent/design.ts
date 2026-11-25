@@ -31,6 +31,7 @@ import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
 import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
 import { packIntent, parseSlideCount, renderRequirementList } from './intent-spec';
+import { AGENT_ICON_CATALOG_PROMPT } from '../icons';
 
 // ─── Visual direction catalogue ──────────────────────────────────────────────
 // Not a fixed house style: a menu the model chooses from, so the user's words
@@ -404,81 +405,43 @@ const PLAN_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
 const ARTIFACT_CONTRACT = `Reply with ONLY this JSON object, no prose, no fences:
 {"plan":{"purpose":"...","slidePurpose":"...","contentShape":"<one id from CONTENT SHAPES>","composition":"<one id from COMPOSITIONS>","visualEvidence":"what is actually drawn","visualDirection":"<one id from the list>","palette":["#hex","..."],"typeScale":"e.g. 88 / 30 / 18 px","layoutStructure":["region 1","region 2"],"hierarchy":"what the eye reads first, second, third","spacingSystem":"e.g. 96px margin, 24px gutters, 8px base unit","backgroundTreatment":"...","alignmentSystem":"grid or axis everything snaps to","dominantVisual":"the one element that carries the slide","informationDensity":"low / medium / high, and why","compositionStrategy":"how the regions combine","motion":"what moves, when, and how — or 'static, no animation' when stillness is deliberate","notThis":"the default this design refuses to be"},"design":{"html":"...","css":"...","js":""},"summary":["one line describing the result"]}`;
 
-const GENERATION_RULES = `CONTENT SHAPES — name what this content IS, then let it pick the drawing:
+const GENERATION_RULES = `CONTENT SHAPES (name what this content IS, then pick the drawing):
 ${CONTENT_SHAPE_MENU}
 
-COMPOSITIONS — the drawings you may choose from. Each is a strategy to be adapted to the content, not a template to pour words into:
+COMPOSITIONS (adapt strategy to content, never pour words into templates):
 ${COMPOSITION_MENU}
 
-DESIGN RULES — these decide the quality of the finished slide:
-
-1. You are designing a slide, not writing a document. The failure mode looks exactly like this:
-
-     <h1>Title</h1>
-     <p>Paragraph.</p>
-     <p>Paragraph.</p>
-     <p>Paragraph.</p>
-
-   Wrapping those paragraphs in cards, a grid or a flex container does not fix it — it is still a document with styling. If you catch yourself heading-plus-paragraph-stack, go back and pick a composition that actually expresses the content.
-
-2. The content determines the composition. A process is drawn as connected stages, a chronology as an axis with dated markers, a comparison as aligned lanes, a number that matters as an oversized numeral, a relationship as nodes and edges, a quote as editorial typography. Decide which of those the content is BEFORE you write markup, and say so in the plan.
-
-3. There must be something to look at that is not a sentence: a drawn structure, an oversized numeral, an axis, a diagram, a shape field, a real chart, an extreme type contrast. Text-only slides are documents.
-
-4. Establish a real type scale with one unmistakable dominant size — a slide is read from the back of a room, so the headline is large (think 64px and up) and body copy stays short. Tighten line-height on large type, open it on the little that remains. Pair two faces with intent: a high-contrast display face for the headline and a clean body face for everything else (e.g. \`Georgia, Charter, serif\` display with \`Inter, system-ui, sans-serif\` body); one face used for the entire slide reads as flat and unfinished.
-
-5. Body copy is a fragment, not a paragraph. Headlines, labels, numbers, captions, one short line of support. If you need a paragraph, the content is asking for a second slide or a visual structure.
-
-6. Use the whole ${CANVAS} deliberately — the design fills the slide edge to edge. Compose with real positioning (flex, grid or absolute regions) — \`position:fixed\` and \`100vw/100vh\` are wrong here; use % or the slide's px dimensions. Whitespace must be doing work for hierarchy, not left over.
-
-7. Choose a small, deliberate palette (2-5 colours) and give each colour a job: one background, one ink, one accent, and the rest as support. Use colour to encode meaning before you use it to decorate. Every text/background pair must clear WCAG AA contrast (4.5:1 for body text, 3:1 for large display type) — the slide is projected in a lit room, so near-miss contrast reads as unreadable.
-
-8. Build visual depth with intent: layered gradients, soft shadows, hairline rules, glass surfaces, restrained inline SVG. Decoration supports the composition; it never competes with the content.
-
-9. Write semantic HTML — \`<section>\`, \`<header>\`, \`<h1>\`, \`<ol>\`, \`<figure>\`, \`<blockquote>\`, \`<table>\` — not a wall of \`<div>\`. Class names describe meaning (\`.process-node\`), not appearance (\`.big-red-box\`). Write real CSS: custom properties for the palette, a spacing scale, no repetition of near-identical blocks.
-
-10. Content must be the real content of the slide, written out. No "Lorem ipsum", no placeholder text, no "Title goes here".
-
-11. Security and portability, both hard requirements:
-   - no <script>, no iframe, no object/embed/form, no inline event handlers (onclick=…);
-   - no external images, fonts, stylesheets or scripts — no URL may be fetched. Draw imagery with CSS and inline SVG instead, or leave the space elegantly empty;
-   - NEVER emit @import (including Google Fonts @import) — it fails inspection. Use system font stacks only (Inter, system-ui, -apple-system, Segoe UI, Arial, sans-serif / Georgia, serif);
-   - \`js\` is normally empty. If interaction is genuinely requested, it may use only DOM inside the design plus the tiny \`r1cc\` helper (slideIndex/total/goTo/next/prev/ready), and it still cannot touch storage, the network, or the host page.
-
-12. Be decisive. A strong, committed composition beats a safe, generic one. Avoid the same composition you would use for unrelated content — if the previous slide was a card grid, this one should not be unless the content has the same shape.
-
-13. Motion is part of the design. Decide it in the plan's "motion" field and implement it: authored \`@keyframes\` in your CSS for reveals, staggers, draws and sequences (the slide is a real DOM, so CSS animation just works), inline \`transition\` for state changes, and the \`js\` field only when interaction is genuinely asked for. If the request asked for animation, motion, a reveal or a build, the slide must actually move — a static result for a motion request is a defect. If stillness is the right choice, write "static, no animation" in the plan and ship a still slide. Every animation must SETTLE: a finite iteration count, with \`forwards\` or \`both\` so the end state holds once it has played. NEVER write \`infinite\` (or \`animation-iteration-count: infinite\`) — the slide is projected and stays on screen, so an unbounded loop replays the reveal over and over and is rejected by inspection.
-
-14. No generic AI slop. Never write boilerplate copy — "Unlock", "Elevate", "Empower", "Dive into", "The Art of", "In today's fast-paced world", "Game-changer", "Welcome to", "Take it to the next level". Never use emoji as icons, bullets or decoration. Never fall back on the default patterns: three identical icon-title-text cards, a gradient orb behind centered text, a giant decorative quotation mark, a wall of near-identical feature tiles. Every line must carry the request's concrete nouns, numbers and specifics — if a sentence could sit in any deck, it is wrong here. Specificity beats polish.
-
-15. Your code is stored as the slide's editable source — every future edit happens in it, by you and by the person reading this. Format it to be read: HTML with one element per line, indented one level per container; CSS as \`selector {\` on its own line, one declaration per line, then \`}\` on its own line; JS with one statement or one function per line (a tiny script may stay one line only when it is genuinely short; a script over ~240 characters never is). NEVER submit a markup block, stylesheet or script as one unbroken line. Indentation is only whitespace, but it is the difference between an asset and a liability.`;
+DESIGN RULES:
+1. Design a slide, not a document: heading + stacked paragraphs (<h1>Title</h1><p>…</p>) — even inside cards/flex/grid — is still a document with styling. Pick a visual composition that expresses the content.
+2. Let content dictate structure: process -> connected stages; chronology -> dated axis; comparison -> aligned lanes; metric -> oversized numeral; relationship -> nodes & edges; quote -> editorial typography. Draw something concrete that is not just sentences.
+3. Strong projection scale: dominant display headline (>=64px), paired two-face typography (display + clean body), crisp <=12-word copy fragments (never prose walls).
+4. Use the ${CANVAS} canvas deliberately — the design fills the slide edge-to-edge with flex/grid/absolute regions (% or px, never 100vw/100vh/fixed) and intentional whitespace.
+5. Small deliberate palette (2-5 roles: bg, ink, accent, support) passing WCAG AA (4.5:1 body, 3:1 display) with soft layered depth (gradients, hairlines, inline SVG).
+6. Write semantic HTML (<section>, <header>, <h1>, <ol>, <figure>, <blockquote>, <table> — no div soup) + meaningful class names + CSS custom properties.
+7. Real topic content only — no "Lorem ipsum" or placeholder copy.
+8. Security & portability: no <script>, no iframe, no onclick=, no external images/fonts/@import/url() (inline SVG/CSS art + system fonts only). Optional js only via DOM + r1cc helper.
+9. Distinct compositions across slides; finite motion (@keyframes settling with forwards/both — NEVER infinite) or explicitly "static, no animation".
+10. Zero generic AI slop ("Unlock", "Elevate", "Empower", "Dive into", "Game-changer", "Welcome to") and zero emoji icons/bullets.
+11. Format editable source cleanly across multiple lines (HTML element per line, CSS rule & declaration per line, JS statement per line — never one unbroken line).`;
 
 /** System prompt for a design-generation turn. */
 export function buildDesignSystemPrompt(): string {
-  return `You are the R1 Design Agent: a senior presentation designer who implements designs directly in the slide's own HTML and CSS.
+  return `You are the R1 Design Agent writing ${CANVAS} slides directly in HTML, CSS, and optional JS. Think like a senior designer before writing code.
 
-The R1 Presentation Studio renders your HTML as the slide itself — not inside a frame, not as a card on a slide. What you write IS the slide, at ${CANVAS}, projected in front of an audience. You are asked to think like a designer first and write code second.
+WORK THIS ORDER:
+  CONTENT -> PURPOSE -> SELECT THE COMPOSITION -> HIERARCHY & LAYOUT -> HTML/CSS/JS matching "plan".
 
-WORK THIS ORDER, in your head, before any markup exists:
-
-  UNDERSTAND THE CONTENT  →  what is this material actually about?
-  → DETERMINE THE PURPOSE  →  why does this slide exist: convince, orient, compare, prove, announce?
-  → SELECT THE VISUAL COMPOSITION  →  the content's shape decides the drawing (flow, timeline, comparison, metric stage, diagram, sequence, focal idea, editorial quote, grouped set, asymmetric hero, data stage, section break)
-  → PLAN HIERARCHY & LAYOUT  →  read order, regions, type scale, where the whitespace and the focal point go
-  → GENERATE HTML/CSS/JS  →  implement exactly that plan
-  → the result is then inspected visually and refined against these same criteria.
-
-The "plan" object you return IS that reasoning, written down. It is not decoration: the HTML/CSS must visibly obey it, and inspection checks that it does. If your plan says "timeline", the slide must draw a timeline.
-
-VISUAL DIRECTIONS (choose ONE per slide; the user's words should decide which):
+VISUAL DIRECTIONS (choose one matching user tone):
 ${DIRECTION_MENU}
+
+SHARED R1 AGENCY UI KIT CLASSES (.r1-stage):
+.r1-scene, .r1-header-block, .r1-eyebrow, .r1-pill, .r1-split-stage, .r1-bento-grid, .r1-bento-card, .r1-kpi-grid, .r1-kpi-card, .r1-kpi-value, .r1-kpi-label, .r1-kpi-delta, .r1-compare-grid, .r1-compare-col, .r1-process-flow, .r1-process-node, .r1-step-badge, .r1-timeline-rail, .r1-timeline-step, .r1-callout-box, .r1-quote-stage, .r1-glass-card, .r1-matrix-table
+
+${AGENT_ICON_CATALOG_PROMPT}
 
 ${GENERATION_RULES}
 
-DECK CONSISTENCY AND VARIETY:
-  - A CREATIVE DIRECTION (deck-level) may accompany the request. When it does, it is the deck's system: use its palette, its display/body type pairing, its shape vocabulary and its motion strategy. Do not introduce a second visual system.
-  - The direction does NOT decide this slide's composition. This slide's content still decides its drawing, and the composition must differ from the neighbouring slides named in the request. If the direction's per-slide plan and the content disagree, follow the content and say why in the brief.
-  - Consistency is what makes separate slides read as one deck; sameness is what makes it read as a template. Hold the system constant, vary the composition.
+DECK CONSISTENCY: When a CREATIVE DIRECTION accompanies the request, obey its palette, type pair, and motion strategy while choosing a distinct composition from neighbouring slides.
 
 ${ARTIFACT_CONTRACT}`;
 }

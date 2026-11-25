@@ -76,6 +76,12 @@ export interface ExecuteComboOptions<T = CompletionResult> {
    */
   maxRetries?: number;
   /**
+   * Whether a `timeout` retries the same candidate before advancing to the next
+   * candidate (default `true`). Interactive routes set `false` so a stalled
+   * primary falls back cleanly on the first timeout instead of blocking 2x.
+   */
+  retryTimeouts?: boolean;
+  /**
    * Backoff before retry N (0-based). Defaults to exponential backoff with
    * jitter; inject a constant in tests to keep them fast and deterministic.
    */
@@ -228,7 +234,14 @@ export async function executeCombo<T = CompletionResult>(
       };
 
       try {
-        const completion = await input.runner(candidate, input.request, options.onChunk ? onChunk : undefined);
+        const remaining = Math.max(1_000, deadlineMs - (Date.now() - startedAt));
+        const scopedRequest =
+          input.request.timeoutMs !== undefined
+            ? { ...input.request, timeoutMs: Math.min(input.request.timeoutMs, remaining) }
+            : options.deadlineMs !== undefined
+              ? { ...input.request, timeoutMs: remaining }
+              : input.request;
+        const completion = await input.runner(candidate, scopedRequest, options.onChunk ? onChunk : undefined);
         let value: T;
         if (options.transform) {
           try {
@@ -324,6 +337,14 @@ export async function executeCombo<T = CompletionResult>(
           } else {
             halt = true;
           }
+          break;
+        }
+        if (
+          options.retryTimeouts === false &&
+          error.category === 'timeout' &&
+          index < planned.length - 1
+        ) {
+          advanced = true;
           break;
         }
         if (!RETRYABLE[error.category] || retry >= maxRetries) {

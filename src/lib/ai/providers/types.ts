@@ -94,6 +94,8 @@ export interface CompletionRequest {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
+  thinkingBudget?: number;
+  jsonMode?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
 }

@@ -267,30 +267,32 @@ export interface FinalizePayload {
 export async function buildR1Me(userId: string): Promise<R1Me> {
   const supabase = createServerSupabaseClient();
 
-  const { data: profileRow } = await supabase
-    .from('profiles')
-    .select('r1_onboarded, r1_onboarded_at')
-    .eq('id', userId)
-    .maybeSingle();
-  const onboarded = !!profileRow?.r1_onboarded;
+  const [{ data: profileRow }, { data: placementRow }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('r1_onboarded, r1_onboarded_at')
+      .eq('id', userId)
+      .maybeSingle(),
+    supabase
+      .from('r1_learner_placements')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
+  const onboarded = !!profileRow?.r1_onboarded;
   if (!onboarded) {
     return { onboarded: false, domain: null, stage: null, level: null, profile: null, placement: null, strategy: [], path: [], context: buildAiContext(null, null, null, []), profile_detail: null };
   }
 
-  const { data: placementRow } = await supabase
-    .from('r1_learner_placements')
-    .select('*')
-    .eq('user_id', userId)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
   if (!placementRow) {
     return { onboarded: true, domain: null, stage: null, level: null, profile: null, placement: null, strategy: [], path: [], context: buildAiContext(null, null, null, []), profile_detail: null };
   }
 
-  const domain = await fetchDomainById(placementRow.domain_id);
-  const [profile, stages, levels] = await Promise.all([
+  const [domain, profile, stages, levels] = await Promise.all([
+    fetchDomainById(placementRow.domain_id),
     supabase.from('r1_learner_profiles').select('dimensions, diagnostics').eq('user_id', userId).eq('domain_id', placementRow.domain_id).maybeSingle(),
     fetchDomainStages(placementRow.domain_id),
     fetchDomainLevels(placementRow.domain_id),

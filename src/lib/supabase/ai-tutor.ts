@@ -160,19 +160,19 @@ export async function saveAiMessage(
   const client = createClient();
   const hasMetadata = await hasMetadataColumns();
 
-  if (settings && hasMetadata) {
-    const { error: updateError } = await client
-      .from('ai_conversations')
-      .update({
-        model_name: settings.modelName,
-        persona: settings.persona,
-        power_mode: settings.powerMode,
-      })
-      .eq('id', conversationId);
-    if (updateError) throw new Error(updateError.message);
-  }
+  const updatePromise =
+    settings && hasMetadata
+      ? client
+          .from('ai_conversations')
+          .update({
+            model_name: settings.modelName,
+            persona: settings.persona,
+            power_mode: settings.powerMode,
+          })
+          .eq('id', conversationId)
+      : null;
 
-  const { error } = await client.from('ai_messages').insert({
+  const insertPromise = client.from('ai_messages').insert({
     conversation_id: conversationId,
     role: input.role,
     content: input.content,
@@ -180,6 +180,14 @@ export async function saveAiMessage(
     ...(hasMetadata ? { metadata: input.metadata ?? {} } : {}),
   });
 
+  if (updatePromise) {
+    const [updateRes, insertRes] = await Promise.all([updatePromise, insertPromise]);
+    if (updateRes.error) throw new Error(updateRes.error.message);
+    if (insertRes.error) throw new Error(insertRes.error.message);
+    return;
+  }
+
+  const { error } = await insertPromise;
   if (error) throw new Error(error.message);
 }
 

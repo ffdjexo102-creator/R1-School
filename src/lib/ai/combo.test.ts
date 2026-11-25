@@ -320,6 +320,28 @@ describe('executeCombo', () => {
     expect(outcome.attempts[2]).toMatchObject({ status: 'ok', retry: 2 });
   });
 
+  it('advances immediately to fallback candidate on timeout when retryTimeouts is false', async () => {
+    const runner = vi
+      .fn()
+      .mockRejectedValueOnce(new ProviderError('stalled candidate', { category: 'timeout' }))
+      .mockResolvedValueOnce(completion('fast fallback'));
+    const outcome = await executeCombo(
+      {
+        candidates: [candidate('p1', 'm1', 'c1'), candidate('p2', 'm2', 'c2')],
+        request: { ...baseRequest, timeoutMs: 25_000 },
+        runner,
+      },
+      { maxRetries: 1, retryTimeouts: false, deadlineMs: 55_000, retryDelayMs: () => 0 },
+    );
+    expect(outcome.ok).toBe(true);
+    expect(outcome.value?.text).toBe('fast fallback');
+    expect(outcome.fellBack).toBe(true);
+    expect(runner).toHaveBeenCalledTimes(2);
+    expect(outcome.attempts).toHaveLength(2);
+    expect(outcome.attempts[0]).toMatchObject({ status: 'error', category: 'timeout', retry: 0 });
+    expect(outcome.attempts[1]).toMatchObject({ status: 'ok', providerId: 'p2', fallback: true });
+  });
+
   it('gives up on a candidate after maxRetries and moves to the next one', async () => {
     const runner = vi
       .fn()

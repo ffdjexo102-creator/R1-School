@@ -197,45 +197,29 @@ const VARIETY_MENU = `LAYOUT FAMILIES (choose one per slide; neighbours must dif
   - plain: intentionally minimal type-only — allowed ONCE, not as a default`;
 
 const RULES = `CREATIVE DIRECTION RULES
-
-1. Understand the brief first. Identify the audience, the purpose of the deck, the language it is written in, and every constraint the user stated. State them; do not restate the request verbatim as a topic.
-
-2. Enrich the brief, never invent facts. You may infer angle, emphasis, sequence, emotional register, what the audience already knows and what they need to be shown. You may NOT add statistics, dates, names, quotations, citations, case studies or claims that the request or deck does not contain. If a slide needs evidence that is missing, say "evidence needed: <what kind>" instead of manufacturing it. Specificity must come from the user's content, never from plausible-sounding fiction.
-
-3. Decide the narrative once, for the deck. What is the opening claim, which slides develop it, where is the turn, what is the close? Each slide must exist because the argument needs it.
-
-4. Commit to ONE visual concept for the whole deck: a design language, a palette with a job for every colour, a two-face type pairing (display + body), and a shape vocabulary (the forms/lines/frames you will reuse). Consistency is what makes separate slides read as one deck.
-
-5. Choose imagery with intent. Prefer drawn structure — inline SVG, CSS diagrams, data visualisation, type-as-image, cropped fields — over decorative shapes. Never fetch external assets, and never add a shape that does not carry meaning.
-
-6. Motion is first-class. State what moves, when, and how it settles: entrance reveals, sequenced builds, diagram/timeline progression, emphasis and transformation. Essential content must be visible when motion is disabled or has not started, and every animation must settle (finite, forwards/both). If stillness is the deliberate choice, say "static, no animation".
-
-7. Guarantee variety. Assign each slide a layout family from the menu. No two neighbouring slides may share a layout family, and no layout family may appear three times in a row. The composition must follow from the content's shape: a process is drawn as a flow, a chronology as an axis, a comparison as lanes, a quantity as oversized numerals, a relationship as nodes and edges.
-
-8. Text-only is an exception, not the default. A slide may be type-only only when it is deliberately a section break/statement, and even then its scale must do the work. Every other slide must have something to look at that is not a sentence.`;
+1. Extract audience, purpose, language, and constraints from the brief.
+2. Enrich structure and angle, never invent facts: never fabricate statistics, dates, names, quotes, or sources; mark gaps as "evidence needed: <kind>".
+3. Decide one cohesive narrative arc, palette, display/body type pairing, and shape vocabulary across the deck.
+4. Prefer inline SVG/CSS diagrams and real data visuals; zero external URLs or decorative filler.
+5. Motion is first-class: specify settling reveals/staggers (finite, forwards/both) or explicitly "static, no animation".
+6. No two neighbouring slides may share a layout family; choose the family matching each slide's content shape.
+7. Text-only is an exception reserved for intentional section breaks; every other slide must show a concrete visual device, not just sentences.`;
 
 export function buildCreativeDirectionSystemPrompt(): string {
-  return `You are the Creative Director of an R1 presentation. You do not write slides. You decide the deck: its argument, its visual concept, its system, and how each slide differs from the next. Generation implements your direction.
-
-Work in this order:
-  1. READ the brief: audience, purpose, language, constraints.
-  2. FIND the argument: what must the audience believe or do by the end?
-  3. ENRICH without inventing: angle, emphasis, sequence, register, what evidence belongs where.
-  4. COMMIT to a visual concept: design language, palette, type pairing, shape vocabulary, imagery and motion.
-  5. PLAN the deck slide by slide: a visual concept and layout family for each, with neighbours deliberately different.
+  return `You are the Creative Director of an R1 presentation (decide argument, visual system, and per-slide layout variety without writing slide markup):
 
 ${RULES}
 
-VISUAL DIRECTIONS (choose one):
+VISUAL DIRECTIONS:
 ${DIRECTION_MENU}
 
 ${VARIETY_MENU}
 
-COMPOSITIONS (the drawing each slide's content asks for):
+COMPOSITIONS:
 ${COMPOSITION_MENU}
 
 Reply with ONLY this JSON object, no prose, no fences:
-{"audience":"...","purpose":"...","language":"...","narrative":"the deck's arc in 2–4 sentences","tone":"...","designLanguage":"the shared visual concept and why it fits this content","palette":["#hex (role)","..."],"typePairing":{"display":"font stack","body":"font stack"},"shapeVocabulary":["..."],"imageStrategy":"...","motionStrategy":"what moves, when, how it settles — or 'static, no animation'","transitionStrategy":"...","layoutVariety":"how the deck avoids one template","slides":[{"title":"...","visualConcept":"what the audience sees","composition":"<composition id>","layoutClass":"<layout family>"}],"enrichment":["structural insight, not a new fact"]}`;
+{"audience":"...","purpose":"...","language":"...","narrative":"2-4 sentence arc","tone":"...","designLanguage":"shared concept","palette":["#hex (role)","..."],"typePairing":{"display":"font stack","body":"font stack"},"shapeVocabulary":["..."],"imageStrategy":"...","motionStrategy":"what moves, when, settles — or 'static, no animation'","transitionStrategy":"...","layoutVariety":"...","slides":[{"title":"...","visualConcept":"visual device seen","composition":"<composition id>","layoutClass":"<layout family>"}],"enrichment":["structural insight, not a new fact"]}`;
 }
 
 export interface CreativeDirectionUserPromptArgs {
@@ -268,36 +252,28 @@ export function buildCreativeDirectionUserPrompt(args: CreativeDirectionUserProm
   return parts.join('\n\n');
 }
 
-/** Render a direction as the compact instruction generation actually reads. */
+/** Render a direction as the lean governing block generation actually reads. */
 export function renderCreativeDirection(direction: CreativeDirection): string {
   const slides = direction.slides.length > 0
     ? direction.slides
-        .map((s, i) => `  ${i + 1}. [${s.layoutClass}${s.title ? ` · ${s.title}` : ''}] composition: ${s.composition} — ${s.visualConcept}`)
+        .map((s, i) => `  ${i + 1}. [${s.layoutClass}${s.title ? ` · ${s.title}` : ''}] ${s.composition} — ${s.visualConcept}`)
         .join('\n')
-    : '  - (the deck order is in the slide plan; give every slide a different layout family)';
+    : '  - (follow slide plan order; give every slide a distinct layout family)';
   const enrichment = direction.enrichment.length > 0
-    ? `\nENRICHMENT (structure, not new facts):\n${direction.enrichment.map((e) => `  - ${e}`).join('\n')}`
+    ? `\nENRICHMENT: ${direction.enrichment.join(' | ')}`
     : '';
-  return `CREATIVE DIRECTION (deck-level — this governs every slide; do not contradict it):
-AUDIENCE: ${direction.audience}
-PURPOSE: ${direction.purpose}${direction.language ? `\nLANGUAGE: ${direction.language}` : ''}
-NARRATIVE ARC: ${direction.narrative}
-TONE: ${direction.tone}
-VISUAL CONCEPT: ${direction.designLanguage}
-PALETTE: ${direction.palette.join(', ')}
-TYPE PAIRING: display ${direction.typePairing.display} / body ${direction.typePairing.body}
-SHAPE VOCABULARY: ${direction.shapeVocabulary.join(', ')}
-IMAGE STRATEGY: ${direction.imageStrategy}
-MOTION: ${direction.motionStrategy}
-TRANSITIONS: ${direction.transitionStrategy || 'none — each slide stands on its own'}
-LAYOUT VARIETY: ${direction.layoutVariety}
-PER-SLIDE VISUAL PLAN:
+  return `CREATIVE DIRECTION (governing deck system):
+AUDIENCE: ${direction.audience} | PURPOSE: ${direction.purpose}${direction.language ? ` | LANGUAGE: ${direction.language}` : ''}
+NARRATIVE: ${direction.narrative} | TONE: ${direction.tone}
+PALETTE: ${direction.palette.join(', ')} | TYPE: display ${direction.typePairing.display} / body ${direction.typePairing.body}
+SHAPES: ${direction.shapeVocabulary.join(', ')}
+MOTION: ${direction.motionStrategy} | TRANSITIONS: ${direction.transitionStrategy || 'none'}
+SLIDE VISUAL PLAN:
 ${slides}${enrichment}
-RULES OF THE DIRECTION:
-  - No two neighbouring slides may share a layout family; never repeat one three times.
-  - Every slide must show something that is not a sentence. A type-only slide is allowed only as a deliberate section break.
-  - Use the palette and type pairing above; do not introduce a second visual system.
-  - Never invent statistics, names, dates, quotes or sources. If evidence is missing, label where it belongs.`;
+DIRECTION RULES:
+- No two neighbouring slides may share a layout family.
+- Every slide must draw a concrete visual device that is not a sentence (type-only only for section breaks).
+- Never invent statistics, names, dates, quotes, or sources; mark missing evidence.`;
 }
 
 // ─── Deterministic fallback ──────────────────────────────────────────────────
@@ -426,8 +402,8 @@ export function buildCreativeDirectionFallback(
       display: String(options.doc?.theme?.fontPair?.display ?? 'Charter, Georgia, serif'),
       body: String(options.doc?.theme?.fontPair?.body ?? 'Inter, system-ui, sans-serif'),
     },
-    shapeVocabulary: ['hairline rules', 'contained colour fields', 'drawn connectors', 'oversized numerals', 'cropped image fields'],
-    imageStrategy: 'Draw imagery with inline SVG, CSS diagrams, data visualisation and type-as-image. No external assets are fetched. If a slide needs a photograph, leave a labelled image slot instead of inventing a URL.',
+    shapeVocabulary: ['hairline rules', 'bento surfaces with top accent bars', 'drawn SVG connectors and icons', 'oversized display numerals', 'comparison lanes'],
+    imageStrategy: 'Draw imagery with crisp inline SVG icons/diagrams, CSS bento/comparison grids, native data visualisation and type-as-image. Never fetch external assets. If a slide needs a photograph, emit a descriptive image-slot subject (rendered as a bespoke architectural SVG until replaced).',
     motionStrategy: wantsMotion
       ? 'Entrance reveals that settle: the dominant element arrives first, supporting content and diagram steps stagger after it, all finite and holding their end state.'
       : 'Static, no animation by default. If motion is requested, use finite entrance reveals that settle; essential content must be visible without it.',

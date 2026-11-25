@@ -229,6 +229,12 @@ interface LlmCallOptions {
    * that reject the parameter degrade to prompt-only JSON (one retry).
    */
   jsonMode?: boolean;
+  /** Skip the second JSON-repair LLM roundtrip when fast-failing parallel shards. */
+  noRetry?: boolean;
+  /** Cap the number of fallback model candidates attempted per call. */
+  maxAttempts?: number;
+  /** Cap same-candidate retries inside the provider combo runner. */
+  maxRetries?: number;
   /**
    * Binary attachments sent alongside the prompt. The model reads PDFs natively,
    * so the reference paper is attached as bytes rather than being parsed
@@ -314,7 +320,10 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       temperature,
       topP: GEMINI_INFERENCE_DEFAULTS.top_p,
       maxTokens,
+      jsonMode,
       timeoutMs,
+      ...(options.maxAttempts !== undefined ? { maxAttempts: options.maxAttempts } : {}),
+      ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
       ...(signal ? { signal } : {}),
     });
     if (outcome?.text?.trim()) return outcome.text;
@@ -330,9 +339,13 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
   // A user-selected model leads the chain; the configured env primary/fallback
   // remain behind it so a transient outage of the pick degrades to a working
   // model rather than failing the whole request.
-  const candidateModels = modelOverride
+  const allCandidateModels = modelOverride
     ? [modelOverride, ...getFallbackModels().filter((m) => m !== modelOverride)]
     : getFallbackModels();
+  const candidateModels =
+    typeof options.maxAttempts === 'number' && options.maxAttempts > 0
+      ? allCandidateModels.slice(0, options.maxAttempts)
+      : allCandidateModels;
 
   const runChain = async (useJsonMode: boolean): Promise<string> => {
     let lastErrorText = '';
@@ -467,7 +480,19 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
  *  gets the one bounded retry for genuinely transient faults. */
 function isTerminalLlmError(err: unknown): boolean {
   if (err instanceof LlmProviderError) {
-    return err.status === 400 || err.status === 401 || err.status === 422;
+    return err.status === 400 || err.status === 401 || err.status === 408 || err.status === 422;
+  }
+  if (err && typeof err === 'object') {
+    const e = err as { name?: string; category?: string; status?: number };
+    if (
+      e.name === 'AbortError' ||
+      e.name === 'TimeoutError' ||
+      e.category === 'timeout' ||
+      e.category === 'cancelled' ||
+      e.status === 408
+    ) {
+      return true;
+    }
   }
   const msg = err instanceof Error ? err.message : String(err ?? '');
   return /safety/i.test(msg);
@@ -482,10 +507,11 @@ const RETRY_JSON_INSTRUCTION = `
 
 CRITICAL: your previous reply was not valid JSON, so it cannot be used. Reply again with ONLY the JSON object itself — no prose and no markdown fences. Inside JSON string values, write every backslash as two backslashes (e.g. write \\\\frac inside the JSON so the rendered text contains \\frac), every double quote as \\" and every newline as \\n. Keep all of the educational content exactly as intended.`;
 
-/** One-shot LLM call + strict JSON extraction (one bounded corrective retry). */
+/** One-shot LLM call + strict JSON extraction (one bounded corrective retry, unless noRetry is set). */
 export async function generateJson<T>(options: LlmCallOptions): Promise<T> {
+  const maxLoops = options.noRetry ? 1 : 2;
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxLoops; attempt += 1) {
     try {
       const attemptOptions =
         attempt === 0

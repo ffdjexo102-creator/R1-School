@@ -8,7 +8,9 @@ import type { Presentation, PresentationElement, Slide, TextContent } from './sc
 import { tableCellStyle } from './schema';
 import { clampPolygonSides, polygonPoints } from './geometry';
 import { buildPlan } from './build';
+import { layoutFlowchart, layoutTimeline } from './compose';
 import { customCodeScope, slideSourceScope } from './custom-code';
+import { inferIconForText, renderR1IconSvg, renderSubjectIllustrationSvg } from './icons';
 import { entranceCss, slideTransitionCss } from './motion';
 import { SLIDE_HEIGHT, SLIDE_WIDTH, textToPlain } from './schema';
 
@@ -114,13 +116,73 @@ export function renderImageBody(src: string, alt: string, el: PresentationElemen
   return `<div role="img" aria-label="${escapeHtml(alt)}" style="width:100%;height:100%;background-image:url(&quot;${url}&quot;);background-size:${100 / ew}% ${100 / eh}%;background-position:${px}% ${py}%;background-repeat:no-repeat;"></div>`;
 }
 
+function statusPillHtml(text: string): string | null {
+  const trimmed = text.trim();
+  const key = trimmed.toLowerCase();
+  const styles: Record<string, { bg: string; fg: string; border: string }> = {
+    high: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    critical: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    fail: { bg: '#fee2e2', fg: '#991b1b', border: '#fecaca' },
+    no: { bg: '#f1f5f9', fg: '#475569', border: '#cbd5e1' },
+    medium: { bg: '#fef3c7', fg: '#92400e', border: '#fde68a' },
+    moderate: { bg: '#fef3c7', fg: '#92400e', border: '#fde68a' },
+    low: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    pass: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    yes: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    active: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+    done: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
+  };
+  const s = styles[key];
+  if (!s) return null;
+  return `<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:${s.bg};color:${s.fg};border:1px solid ${s.border};line-height:1.25;">${escapeHtml(trimmed)}</span>`;
+}
+
+function renderStatCardHtml(el: PresentationElement): string {
+  const txt = el.text ?? EMPTY_TEXT;
+  const lines = txt.paragraphs
+    .flatMap((p) => {
+      const joined = p.runs.map((r) => r.text).join('');
+      const firstRun = p.runs[0];
+      return joined.split('\n').map((line) => ({
+        text: line.trim(),
+        fontSize: firstRun?.fontSize,
+        color: firstRun?.color,
+        fontFamily: firstRun?.fontFamily,
+      }));
+    })
+    .filter((l) => l.text.length > 0);
+  const a = el.appearance ?? {};
+  const fill = a.fill ? escapeHtml(String(a.fill)) : 'var(--r1-diagram-surface, #ffffff)';
+  const stroke = a.stroke && (a.strokeWidth ?? 0) > 0
+    ? `${a.strokeWidth}px solid ${escapeHtml(String(a.stroke))}`
+    : '1px solid var(--r1-diagram-line, #e2e8f0)';
+  const radius = a.radius ?? 16;
+  const shellStyle = `position:relative;width:100%;height:100%;padding:24px 26px;background:${fill};border:${stroke};border-radius:${radius}px;box-shadow:0 12px 28px -12px rgba(15,23,42,0.14);display:flex;flex-direction:column;justify-content:space-between;gap:8px;`;
+  const accentBar = `<div style="position:absolute;top:0;left:22px;right:22px;height:4px;border-radius:0 0 4px 4px;background:var(--r1-diagram-accent, #047857);"></div>`;
+  const iconBadge = `<div style="position:absolute;top:20px;right:20px;width:32px;height:32px;border-radius:10px;background:rgba(16,185,129,0.1);color:var(--r1-diagram-accent, #047857);display:flex;align-items:center;justify-content:center;">${renderR1IconSvg(inferIconForText(lines.map((l) => l.text).join(' ')), { size: 17 })}</div>`;
+
+  if (lines.length >= 2 && (lines[0].fontSize ?? 24) <= 36) {
+    const valSize = Math.max(lines[0].fontSize ?? 48, 48);
+    const valColor = lines[0].color ? escapeHtml(lines[0].color) : 'var(--r1-diagram-text, #0f172a)';
+    const lblSize = Math.max(lines[1].fontSize ?? 18, 16);
+    const lblColor = lines[1].color ? escapeHtml(lines[1].color) : 'var(--r1-diagram-muted, #475569)';
+    const deltaHtml = lines.slice(2).map((d) =>
+      `<div style="font-size:13px;font-weight:700;color:var(--r1-diagram-accent, #047857);margin-top:2px;">${escapeHtml(d.text)}</div>`
+    ).join('');
+    return `<div style="${shellStyle}">${accentBar}${iconBadge}<div style="font-family:var(--r1-font-display, Charter, Georgia, serif);font-size:${valSize}px;font-weight:700;line-height:1.05;letter-spacing:-0.02em;color:${valColor};padding-right:38px;">${escapeHtml(lines[0].text)}</div><div><div style="font-size:${lblSize}px;font-weight:600;line-height:1.3;color:${lblColor};">${escapeHtml(lines[1].text)}</div>${deltaHtml}</div></div>`;
+  }
+  return `<div style="${shellStyle}">${accentBar}${renderTextContent(el.kind, txt)}</div>`;
+}
+
 export function renderElement(el: PresentationElement): string {
   if (el.hidden) return '';
   switch (el.kind) {
+    case 'stat-card':
+      return positioned(el, renderStatCardHtml(el), 'div');
     case 'heading': case 'subheading': case 'paragraph': case 'caption':
     case 'quote': case 'label': case 'list': case 'numbered-list':
     case 'slide-title': case 'header': case 'footer': case 'page-number':
-    case 'citation': case 'callout': case 'stat-card': case 'metric':
+    case 'citation': case 'callout': case 'metric':
       return positioned(el, renderTextContent(el.kind, el.text ?? EMPTY_TEXT), 'div');
     case 'image':
       return positioned(
@@ -132,25 +194,35 @@ export function renderElement(el: PresentationElement): string {
       const subject = el.imageSlot?.subject ?? 'Image needed';
       const body = el.imageSlot?.status === 'filled' && el.imageSlot?.imageUrl
         ? renderImageBody(el.imageSlot.imageUrl, subject, el)
-        : `<div class="r1-img-slot" role="img" aria-label="${escapeHtml(`Image needed: ${subject}`)}">Image needed: ${escapeHtml(subject)}</div>`;
-      return positioned(el, `<figure>${body}</figure>`, 'div');
+        : `<div class="r1-img-slot" style="width:100%;height:100%;border:none;background:transparent;padding:0;" role="img" aria-label="${escapeHtml(subject)}">${renderSubjectIllustrationSvg(subject)}</div>`;
+      return positioned(el, `<figure style="width:100%;height:100%;">${body}</figure>`, 'div');
     }
     case 'media-frame':
       return positioned(el, '<div class="r1-media-frame"></div>', 'div');
     case 'table': {
       const t = el.tableData ?? { headers: [], rows: [], style: {}, cells: {} };
       const style = t.style ?? {};
+      const hasExplicitBorder = style.borderColor !== undefined || style.borderWidth !== undefined;
       const bw = style.borderWidth ?? 1;
       const border = bw > 0 ? `${bw}px solid ${escapeHtml(style.borderColor ?? '#d1d5db')}` : 'none';
       const fontSize = style.fontSize ?? 15;
       const cell = (header: boolean, row: number, col: number, text: string): string => {
         const cs = tableCellStyle(t, header, row, col);
-        const bg = cs.background ? `background:${escapeHtml(cs.background)};` : '';
+        const hasOverride = Boolean((t.cells ?? {})[`${header ? 0 : row + 1}:${col}`]);
+        const bgVal = header
+          ? (cs.background === '#f9fafb' && !style.headerBackground && !hasOverride ? 'var(--r1-diagram-surface, #f8fafc)' : cs.background)
+          : (cs.background ?? (row % 2 === 1 ? 'rgba(148, 163, 184, 0.06)' : ''));
+        const bg = bgVal ? `background:${escapeHtml(bgVal)};` : '';
         const fg = cs.color ? `color:${escapeHtml(cs.color)};` : '';
-        const inner = escapeHtml(text);
+        const borderCss = hasExplicitBorder
+          ? `border:${border};`
+          : header
+            ? 'border:none;border-bottom:2px solid var(--r1-diagram-accent, #047857);'
+            : 'border:none;border-bottom:1px solid var(--r1-diagram-line, #e2e8f0);';
+        const inner = !header && !hasOverride && !cs.color ? (statusPillHtml(text) ?? escapeHtml(text)) : escapeHtml(text);
         return header
-          ? `<th dir="auto" style="border:${border};padding:6px 10px;font-size:${fontSize}px;${bg}${fg}">${inner}</th>`
-          : `<td dir="auto" style="border:${border};padding:6px 10px;font-size:${fontSize}px;${bg}${fg}">${inner}</td>`;
+          ? `<th dir="auto" style="${borderCss}padding:12px 16px;text-align:start;font-size:${Math.max(13, fontSize - 2)}px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;${bg}${fg}">${inner}</th>`
+          : `<td dir="auto" style="${borderCss}padding:12px 16px;text-align:start;font-size:${fontSize}px;${bg}${fg}">${inner}</td>`;
       };
       return positioned(
         el,
@@ -163,21 +235,68 @@ export function renderElement(el: PresentationElement): string {
       return positioned(el, renderChartSvg(el), 'div');
     case 'timeline': {
       const t = el.timelineData ?? { title: '', events: [] };
-      return positioned(
-        el,
-        `<div class="r1-timeline"><h2>${escapeHtml(t.title)}</h2><ol>` +
-          t.events.map((e) => `<li data-event-id="${escapeHtml(e.id)}"><strong>${escapeHtml(e.label)}</strong> <span>${escapeHtml(e.date)}</span><p>${escapeHtml(e.description)}</p></li>`).join('') +
-          `</ol></div>`,
-        'div',
-      );
+      const horizontal = el.w >= el.h;
+      const laid = layoutTimeline(t, { x: 0, y: 0, w: el.w, h: el.h }, horizontal ? 'horizontal' : 'vertical');
+      const sx = (x: number) => `${((x / Math.max(1, el.w)) * 100).toFixed(2)}%`;
+      const sy = (y: number) => `${((y / Math.max(1, el.h)) * 100).toFixed(2)}%`;
+      const ACCENT = 'var(--r1-diagram-accent, #047857)';
+      const MUTED = 'var(--r1-diagram-muted, #64748b)';
+      const TEXT = 'var(--r1-diagram-text, #0f172a)';
+      const SURFACE = 'var(--r1-diagram-surface, #ffffff)';
+      const LINE = 'var(--r1-diagram-line, #e2e8f0)';
+      const titleHtml = t.title ? `<div style="font-weight:700;font-size:${Math.max(16, Math.round(el.w * 0.024))}px;color:${TEXT};margin-bottom:8px;">${escapeHtml(t.title)}</div>` : '';
+      const axisStyle = horizontal
+        ? `left:${sx(Math.min(laid.axis.x1, laid.axis.x2))};top:${sy(laid.axis.y1)};width:${(((Math.abs(laid.axis.x2 - laid.axis.x1)) / Math.max(1, el.w)) * 100).toFixed(2)}%;height:3px;transform:translateY(-50%);`
+        : `left:44px;top:${sy(Math.min(laid.axis.y1, laid.axis.y2))};height:${(((Math.abs(laid.axis.y2 - laid.axis.y1)) / Math.max(1, el.h)) * 100).toFixed(2)}%;width:3px;transform:translateX(-50%);`;
+      const nodesHtml = laid.nodes.map((n, i) => {
+        const above = i % 2 === 0;
+        const cardW = Math.max(160, Math.min(240, Math.round((el.w / Math.max(1, laid.nodes.length)) * 0.92)));
+        const cardShift = i === 0 ? '-18%' : i === laid.nodes.length - 1 ? '-82%' : '-50%';
+        const descHtml = n.description ? `<div style="font-size:13px;line-height:1.35;color:${MUTED};margin-top:4px;">${escapeHtml(n.description)}</div>` : '';
+        const dateHtml = n.date ? `<div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${ACCENT};margin-bottom:3px;">${escapeHtml(n.date)}</div>` : '';
+        if (!horizontal) {
+          return (
+            `<div data-event-id="${escapeHtml(n.id)}" style="position:absolute;left:44px;top:${sy(n.y)};transform:translateY(-50%);display:flex;align-items:center;gap:16px;">` +
+            `<div style="width:16px;height:16px;border-radius:50%;background:${ACCENT};border:3px solid ${SURFACE};box-shadow:0 0 0 2px ${ACCENT};transform:translateX(-50%);flex-shrink:0;"></div>` +
+            `<div style="background:${SURFACE};border:1px solid ${LINE};border-radius:12px;padding:10px 14px;min-width:140px;">${dateHtml}<div style="font-weight:700;font-size:15px;color:${TEXT};">${escapeHtml(n.label)}</div>${descHtml}</div></div>`
+          );
+        }
+        const stemPos = above ? 'bottom:9px;' : 'top:9px;';
+        const cardPos = above ? 'bottom:28px;' : 'top:28px;';
+        return (
+          `<div data-event-id="${escapeHtml(n.id)}" style="position:absolute;left:${sx(n.x)};top:${sy(n.y)};">` +
+          `<div style="position:absolute;left:0;top:0;width:16px;height:16px;border-radius:50%;background:${ACCENT};border:3px solid ${SURFACE};box-shadow:0 0 0 2px ${ACCENT};transform:translate(-50%,-50%);z-index:2;"></div>` +
+          `<div style="position:absolute;left:0;${stemPos}width:2px;height:20px;background:${ACCENT};opacity:0.45;transform:translateX(-50%);"></div>` +
+          `<div style="position:absolute;left:0;${cardPos}transform:translateX(${cardShift});width:${cardW}px;background:${SURFACE};border:1px solid ${LINE};border-radius:12px;padding:12px 14px;box-shadow:0 8px 20px -8px rgba(15,23,42,0.14);text-align:start;">` +
+          `${dateHtml}<div style="font-weight:700;font-size:16px;line-height:1.25;color:${TEXT};">${escapeHtml(n.label)}</div>${descHtml}</div></div>`
+        );
+      }).join('');
+      return positioned(el, `<div class="r1-timeline" style="position:relative;width:100%;height:100%;color:${TEXT};">${titleHtml}<div style="position:absolute;${axisStyle}background:${MUTED};border-radius:2px;opacity:0.45;"></div>${nodesHtml}</div>`, 'div');
     }
     case 'flowchart': {
       const d = el.diagramData ?? { title: '', nodes: [], edges: [] };
+      const laid = layoutFlowchart(d, { x: 0, y: 0, w: el.w, h: el.h });
+      const px = (x: number) => `${((x / Math.max(1, el.w)) * 100).toFixed(2)}%`;
+      const py = (y: number) => `${((y / Math.max(1, el.h)) * 100).toFixed(2)}%`;
+      const ACCENT = 'var(--r1-diagram-accent, #047857)';
+      const TEXT = 'var(--r1-diagram-text, #0f172a)';
+      const SURFACE = 'var(--r1-diagram-surface, #ffffff)';
+      const MUTED = 'var(--r1-diagram-muted, #64748b)';
+      const titleHtml = d.title ? `<div style="font-weight:700;font-size:${Math.max(16, Math.round(el.w * 0.024))}px;color:${TEXT};margin-bottom:6px;">${escapeHtml(d.title)}</div>` : '';
+      const edgesSvg = laid.edges.map((e) =>
+        `<line x1="${px(e.x1)}" y1="${py(e.y1)}" x2="${px(e.x2)}" y2="${py(e.y2)}" stroke-width="2.5" marker-end="url(#fl-${escapeHtml(el.id)})" style="stroke:${ACCENT};opacity:0.8;" />`
+      ).join('');
+      const edgeLabels = laid.edges.filter((e) => e.label).map((e) =>
+        `<div style="position:absolute;left:${px((e.x1 + e.x2) / 2)};top:${py((e.y1 + e.y2) / 2)};transform:translate(-50%,-50%);background:${SURFACE};color:${MUTED};font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--r1-diagram-line, #e2e8f0);">${escapeHtml(e.label)}</div>`
+      ).join('');
+      const nodesHtml = laid.nodes.map((n, idx) =>
+        `<div data-node-id="${escapeHtml(n.id)}" style="position:absolute;left:${px(n.x)};top:${py(n.y)};width:${((n.w / Math.max(1, el.w)) * 100).toFixed(2)}%;height:${((n.h / Math.max(1, el.h)) * 100).toFixed(2)}%;background:${SURFACE};border:2px solid ${ACCENT};border-radius:12px;box-shadow:0 8px 20px -8px rgba(15,23,42,0.14);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;padding:8px 12px;text-align:center;color:${TEXT};"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:${ACCENT};color:#ffffff;font-size:12px;font-weight:700;flex-shrink:0;">${idx + 1}</span><span>${escapeHtml(n.label)}</span></div>`
+      ).join('');
       return positioned(
         el,
-        `<div class="r1-diagram"><h2>${escapeHtml(d.title)}</h2><ul>` +
-          d.nodes.map((n) => `<li data-node-id="${escapeHtml(n.id)}">${escapeHtml(n.label)}</li>`).join('') +
-          `</ul></div>`,
+        `<div class="r1-diagram" style="position:relative;width:100%;height:100%;color:${TEXT};">${titleHtml}` +
+        `<svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;"><defs><marker id="fl-${escapeHtml(el.id)}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke-width="1.5" style="stroke:${ACCENT};" /></marker></defs>${edgesSvg}</svg>` +
+        `${edgeLabels}${nodesHtml}</div>`,
         'div',
       );
     }
@@ -240,6 +359,13 @@ const CHART_COLORS = ['#1d4ed8', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8
  */
 const CHART_SVG_ATTRS = 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"';
 
+function formatChartTick(v: number): string {
+  if (!Number.isFinite(v)) return '';
+  if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (Math.abs(v) >= 10_000) return `${(v / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
 export function renderChartSvg(el: PresentationElement): string {
   const data = el.chartData ?? { labels: [], series: [] };
   const W = 560;
@@ -251,10 +377,11 @@ export function renderChartSvg(el: PresentationElement): string {
   if (el.kind === 'pie-chart' || el.kind === 'donut-chart') {
     const total = first.values.reduce((a, b) => a + b, 0) || 1;
     let acc = 0;
-    const cx = W / 2;
+    const hasLegend = data.labels.length > 0 && data.labels.length <= 6;
+    const cx = hasLegend ? 168 : W / 2;
     const cy = H / 2;
-    const r = 120;
-    const inner = el.kind === 'donut-chart' ? 62 : 0;
+    const r = 116;
+    const inner = el.kind === 'donut-chart' ? 66 : 0;
     const slices = first.values.map((v, i) => {
       const a0 = (acc / total) * Math.PI * 2 - Math.PI / 2;
       acc += v;
@@ -274,29 +401,39 @@ export function renderChartSvg(el: PresentationElement): string {
         const iy0 = cy + inner * Math.sin(a1);
         const ix1 = cx + inner * Math.cos(a0);
         const iy1 = cy + inner * Math.sin(a0);
-        return `<path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${ix0},${iy0} A${inner},${inner} 0 ${large} 0 ${ix1},${iy1} Z" fill="${color}"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></path>`;
+        return `<path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${ix0},${iy0} A${inner},${inner} 0 ${large} 0 ${ix1},${iy1} Z" fill="${color}" stroke="#ffffff" stroke-width="2"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></path>`;
       }
-      return `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z" fill="${color}"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></path>`;
+      return `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z" fill="${color}" stroke="#ffffff" stroke-width="2"><title>${escapeHtml(data.labels[i] ?? '')}: ${v}</title></path>`;
     });
-    return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${slices.join('')}</svg>`;
+    const centerLabel = inner > 0
+      ? `<text x="${cx}" y="${cy - 2}" font-size="24" font-weight="700" text-anchor="middle" fill="#0f172a">${escapeHtml(formatChartTick(total))}</text>` +
+        `<text x="${cx}" y="${cy + 18}" font-size="12" font-weight="600" text-anchor="middle" fill="#64748b">${escapeHtml(first.name || 'Total')}</text>`
+      : '';
+    const legendItems = hasLegend
+      ? first.values.map((v, i) => {
+          const ly = 64 + i * 38;
+          const color = escapeHtml(first.color ?? CHART_COLORS[i % CHART_COLORS.length]);
+          const pct = Math.round((v / total) * 100);
+          return `<g><rect x="330" y="${ly}" width="12" height="12" rx="3" fill="${color}"/><text x="350" y="${ly + 11}" font-size="13" font-weight="600" fill="#334155">${escapeHtml(data.labels[i] ?? '')}</text><text x="536" y="${ly + 11}" font-size="13" font-weight="700" text-anchor="end" fill="#0f172a">${pct}%</text></g>`;
+        }).join('')
+      : '';
+    return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${slices.join('')}${centerLabel}${legendItems}</svg>`;
   }
   // Bar / line / area: deterministic scaling, no lib.
-  const max = Math.max(...first.values, 1);
   const n = first.values.length;
-  const padL = 40;
-  const padB = 32;
-  const padT = 16;
-  const iw = W - padL - 16;
-  const ih = H - padT - padB;
-  // Phase 6: multi-series. Stacked flag rides on element metadata (no schema
-  // change); series[0]=X + series[1]=Y with metadata.scatter renders points.
   const meta = (el.metadata ?? {}) as Record<string, unknown>;
   const allSeries = data.series.length > 1 ? data.series : [first];
+  const padL = 52;
+  const padB = 34;
+  const padT = allSeries.length > 1 ? 46 : 30;
+  const iw = W - padL - 20;
+  const ih = H - padT - padB;
   if (meta.scatter === true && allSeries.length >= 2 && allSeries[0].values.length === allSeries[1].values.length) {
     return renderScatterSvg(allSeries[0], allSeries[1], data.labels, W, H, padL, padB, padT, iw, ih);
   }
   const stacked = meta.stacked === true;
   const colorAt = (i: number) => escapeHtml(allSeries[0].color ?? CHART_COLORS[i % CHART_COLORS.length]);
+  void n;
   return renderMultiSeriesSvg(allSeries, data.labels, el.kind, stacked, colorAt, W, H, padL, padB, padT, iw, ih);
 }
 
@@ -316,7 +453,7 @@ function renderScatterSvg(
   const py = (y: number) => padT + ih - ((y - minY) / (maxY - minY)) * ih;
   const color = escapeHtml(sy.color ?? CHART_COLORS[0]);
   const dots = xs.map((x, i) => `<circle cx="${px(x).toFixed(1)}" cy="${py(ys[i]).toFixed(1)}" r="5" fill="${color}"><title>${escapeHtml(labels[i] ?? '')}: (${x}, ${ys[i]})</title></circle>`).join('');
-  const axis = `<text x="${padL + iw}" y="${H - 10}" font-size="11" text-anchor="end" fill="#6b7280">${escapeHtml(sx.name ?? 'X')}</text><text x="${padL + 2}" y="${padT}" font-size="11" fill="#6b7280">${escapeHtml(sy.name ?? 'Y')}</text>`;
+  const axis = `<text x="${padL + iw}" y="${H - 10}" font-size="12" text-anchor="end" fill="#64748b">${escapeHtml(sx.name ?? 'X')}</text><text x="${padL + 2}" y="${padT}" font-size="12" fill="#64748b">${escapeHtml(sy.name ?? 'Y')}</text>`;
   return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter chart">${dots}${axis}</svg>`;
 }
 
@@ -333,19 +470,39 @@ function renderMultiSeriesSvg(
   const ys = (v: number) => padT + ih - (v / max) * ih;
   const xs = (i: number) => padL + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
   const colors = series.map((_, i) => escapeHtml(series[i].color ?? CHART_COLORS[i % CHART_COLORS.length]));
+
+  const gridLines = [0, 0.5, 1].map((frac) => {
+    const val = max * frac;
+    const gy = ys(val);
+    const dash = frac === 0 ? '' : ' stroke-dasharray="4 4"';
+    const stroke = frac === 0 ? '#cbd5e1' : '#e2e8f0';
+    return `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${padL + iw}" y2="${gy.toFixed(1)}" stroke="${stroke}" stroke-width="1"${dash}/>` +
+      `<text x="${padL - 8}" y="${(gy + 4).toFixed(1)}" font-size="12" text-anchor="end" fill="#64748b">${escapeHtml(formatChartTick(val))}</text>`;
+  }).join('');
+
   let body = '';
+  const slot = iw / Math.max(1, n);
   if (kind === 'bar-chart') {
-    const slot = iw / Math.max(1, n);
-    const bw = Math.max(6, (slot / series.length) * 0.7);
+    const groupW = slot * 0.72;
+    const gap = series.length > 1 && !stacked ? 3 : 0;
+    const bw = stacked ? Math.max(8, groupW) : Math.max(6, (groupW - gap * (series.length - 1)) / series.length);
+    const showValLabels = !stacked && n <= 8 && series.length <= 2;
     body = series.map((s, si) => {
       let acc = 0;
       return s.values.map((v, i) => {
         const base = stacked ? acc : 0;
         if (stacked) acc += v;
-        const x = padL + slot * i + (slot - bw * series.length) / 2 + si * bw;
+        const totalGroupW = stacked ? bw : bw * series.length + gap * (series.length - 1);
+        const x = stacked
+          ? padL + slot * i + (slot - totalGroupW) / 2
+          : padL + slot * i + (slot - totalGroupW) / 2 + si * (bw + gap);
         const y = ys(base + v);
-        const hh = ys(base) - y;
-        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></rect>`;
+        const hh = Math.max(0, ys(base) - y);
+        const rx = stacked ? 0 : 4;
+        const valText = showValLabels && v > 0 && y > 22
+          ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" font-size="12" font-weight="600" text-anchor="middle" fill="#475569">${escapeHtml(formatChartTick(v))}</text>`
+          : '';
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="${rx}" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></rect>${valText}`;
       }).join('');
     }).join('');
   } else if (kind === 'area-chart') {
@@ -355,26 +512,31 @@ function renderMultiSeriesSvg(
       const topPts = s.values.map((v, i) => { acc[i] += v; return { x: xs(i), y: ys(base[i] + v) }; });
       const botPts = base.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
       const topStr = topPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      const poly = `<polygon points="${botPts} ${topStr}" fill="${colors[si]}" opacity="0.4"/>`;
+      const poly = `<polygon points="${botPts} ${topStr}" fill="${colors[si]}" opacity="0.32"/>`;
       const line = `<polyline points="${topStr}" fill="none" stroke="${colors[si]}" stroke-width="2.5"/>`;
       return poly + line;
     }).join('');
     if (!stacked) {
       body = series.map((s, si) => {
         const pts = s.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
-        return `<polygon points="${padL},${padT + ih} ${pts} ${padL + iw},${padT + ih}" fill="${colors[si]}" opacity="0.25"/><polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="2.5"/>`;
+        return `<polygon points="${padL},${padT + ih} ${pts} ${padL + iw},${padT + ih}" fill="${colors[si]}" opacity="0.22"/><polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="2.5"/>` +
+          s.values.map((v, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="4" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></circle>`).join('');
       }).join('');
     }
   } else {
     body = series.map((s, si) => {
       const pts = s.values.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
-      return `<polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="3"/>` +
-        s.values.map((v, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="4" fill="${colors[si]}"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></circle>`).join('');
+      return `<polyline points="${pts}" fill="none" stroke="${colors[si]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+        s.values.map((v, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="4.5" fill="${colors[si]}" stroke="#ffffff" stroke-width="1.5"><title>${escapeHtml(s.name)} ${escapeHtml(labels[i] ?? '')}: ${v}</title></circle>`).join('');
     }).join('');
   }
-  const labelsSvg = labels.map((l, i) => `<text x="${xs(i).toFixed(1)}" y="${H - 8}" font-size="12" text-anchor="middle" fill="#6b7280">${escapeHtml(l)}</text>`).join('');
-  const legend = series.length > 1 ? series.map((s, i) => `<g><rect x="${padL + i * 90}" y="4" width="10" height="10" fill="${colors[i]}"/><text x="${padL + i * 90 + 14}" y="13" font-size="11" fill="#374151">${escapeHtml(s.name)}</text></g>`).join('') : '';
-  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${legend}${body}${labelsSvg}</svg>`;
+  const labelX = (i: number) => (kind === 'bar-chart' ? padL + slot * (i + 0.5) : xs(i));
+  const labelsSvg = labels.map((l, i) => `<text x="${labelX(i).toFixed(1)}" y="${H - 10}" font-size="12" font-weight="500" text-anchor="middle" fill="#64748b">${escapeHtml(l)}</text>`).join('');
+  const legendStep = Math.min(140, Math.max(96, Math.floor(iw / Math.max(1, series.length))));
+  const legend = series.length > 1
+    ? series.map((s, i) => `<g><rect x="${padL + i * legendStep}" y="4" width="11" height="11" rx="3" fill="${colors[i]}"/><text x="${padL + i * legendStep + 16}" y="14" font-size="12" font-weight="600" fill="#334155">${escapeHtml(s.name)}</text></g>`).join('')
+    : '';
+  return `<svg ${CHART_SVG_ATTRS} viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart">${legend}${gridLines}${body}${labelsSvg}</svg>`;
 }
 
 export function renderSlide(slide: Slide, index: number): string {

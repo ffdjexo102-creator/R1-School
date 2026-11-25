@@ -1,4 +1,5 @@
 import { ProviderError, classifyHttpStatus, toProviderError } from './errors';
+import { readChunkWithIdleTimeout } from './stream-timeout';
 import type {
   CompletionMessage,
   CompletionRequest,
@@ -12,7 +13,7 @@ import type {
   ResolvedConnection,
 } from './types';
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 const LIST_TIMEOUT_MS = 15_000;
 
 function cleanBase(baseUrl: string): string {
@@ -378,12 +379,7 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
       let sawDone = false;
 
       try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+        const processLines = (lines: string[]) => {
           for (const rawLine of lines) {
             const line = rawLine.trim();
             if (!line.startsWith('data:')) continue;
@@ -418,6 +414,24 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
               /* usage is optional in streaming responses */
             }
           }
+        };
+
+        const idleTimeoutMs = Math.min(request.timeoutMs ?? 30_000, 30_000);
+        for (;;) {
+          const { done, value } = await readChunkWithIdleTimeout(reader, idleTimeoutMs, {
+            providerId: connection.providerId,
+            modelId: request.model,
+            signal: request.signal,
+          });
+          if (done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) processLines(buffer.split('\n'));
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          processLines(lines);
         }
       } finally {
         try {

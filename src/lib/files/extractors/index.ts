@@ -4,9 +4,6 @@
 
 import { extractCsv } from './csv';
 import { extractSvg } from './svg';
-import { extractDocx } from './docx';
-import { extractXlsx } from './xlsx';
-import { extractPdf } from './pdf';
 import type { Extraction } from './types';
 
 export type ExtractionOutcome =
@@ -67,12 +64,18 @@ export async function extractFile(buffer: Buffer, mime: string): Promise<Extract
         return { ok: true, extraction: extractCsv(buffer) };
       case 'image/svg+xml':
         return { ok: true, extraction: extractSvg(buffer) };
-      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
+        const { extractDocx } = await import('./docx');
         return { ok: true, extraction: await extractDocx(buffer) };
-      case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+      }
+      case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {
+        const { extractXlsx } = await import('./xlsx');
         return { ok: true, extraction: extractXlsx(buffer) };
-      case 'application/pdf':
+      }
+      case 'application/pdf': {
+        const { extractPdf } = await import('./pdf');
         return { ok: true, extraction: await extractPdf(buffer) };
+      }
       case 'image/png':
       case 'image/jpeg':
         return { ok: true, extraction: await imageMetadata(buffer, mime) };

@@ -21,7 +21,8 @@ import React, { memo, useEffect, useId } from 'react';
 import { ScaledSlide } from '../ScaledSlide';
 import { ElementView, SlideSourceView } from '../ElementView';
 import { inspectRenderedSlideSettled, type RenderedSlideEvidence } from '@/lib/presentations/render-inspection';
-import type { Slide } from '@/lib/presentations/schema';
+import type { Presentation, Slide } from '@/lib/presentations/schema';
+import { stageCssVars } from '@/lib/presentations/stage-baseline';
 import { cn } from '@/lib/utils';
 
 function nextPaint(): Promise<void> {
@@ -36,6 +37,7 @@ function nextPaint(): Promise<void> {
 
 export interface DeckSlidePreviewProps {
   slide: Slide;
+  theme?: Presentation['theme'];
   className?: string;
   /**
    * Called with real rendered evidence once this slide has painted and its
@@ -44,7 +46,7 @@ export interface DeckSlidePreviewProps {
   onInspect?: (evidence: RenderedSlideEvidence) => void;
 }
 
-function SlidePreviewInner({ slide, className, onInspect }: DeckSlidePreviewProps) {
+function SlidePreviewInner({ slide, theme, className, onInspect }: DeckSlidePreviewProps) {
   const instanceId = useId();
   const ordered = React.useMemo(
     () => [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex).filter((e) => !e.hidden),
@@ -77,6 +79,7 @@ function SlidePreviewInner({ slide, className, onInspect }: DeckSlidePreviewProp
       data-slide-id={slide.id}
       data-preview-instance={instanceId}
       background={slide.background?.fill ?? '#ffffff'}
+      cssVars={stageCssVars(theme)}
       className={cn('rounded-[4px] ring-1 ring-black/10 dark:ring-white/10', className)}
       aria-hidden="true"
     >

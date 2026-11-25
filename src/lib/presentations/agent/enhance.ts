@@ -57,12 +57,12 @@ ${ENHANCE_SCHEMA_HINT}
 Field guidance:
 - intent: the user's request, kept intact and made specific enough to execute.
 - explicitRequirements: what the user literally asked for. Extract EVERY literal constraint the request states — slide counts, audience, must-include content, must-not content, motion, layout and style directives — one per item, up to 48 items. Never summarise requirements away or merge them into one line: anything you drop here is a requirement the builder never sees.
-- inferredRequirements: what a professional would add (structure, tone, an opening/closing, source attribution, pacing).
-- slidePlan: one line per slide, in order, each naming what that slide must achieve.
-- visualSystem: typography scale, colour, spacing rhythm, alignment, contrast. Name real decisions, not "use good design".
-- technicalNotes: how to build it, and explicitly where authored HTML/CSS/JS is the better implementation than a component.
-- customCodeOpportunities: concrete visuals better built in code (bespoke diagram, simulation, custom animation, data-driven visual, interactive object).
-- qualityBar: what "done" means for this deck (no overflow, no clipping, deliberate whitespace, consistent system).`;
+- inferredRequirements: what a professional would add (clear narrative arc, distinct visual archetype per slide, inline SVG iconography instead of emojis, high-contrast type scale >= 48px display / >= 16px body, data visualization where numbers/comparisons exist, strong closing CTA).
+- slidePlan: one line per slide, in order, each naming both what the slide must achieve AND its visual layout archetype (e.g. "slide 1: Cover Hero — bold thesis on dark field", "slide 2: Problem Split — asymmetric context + 3 icon cards", "slide 3: Market KPI & Chart Stage — oversized metrics + bar/area chart", "slide 4: Process Flow — 4 connected architecture stages", "slide 5: Competitor Matrix — structured 3-lane comparison", "slide 6: Roadmap Timeline — dated milestones with descriptions", "slide 7: Closing CTA — decisive takeaway + next steps"). Never assign the same layout twice in a row.
+- visualSystem: pick an R1 theme (R1 Midnight Executive, R1 Swiss Neon, R1 Obsidian Keynote, R1 Parchment, R1 Editorial, R1 Ink, R1 Minimal, R1 Data), typography scale (e.g. 64-76px display / 18-20px body / 13px tracked eyebrow), 2-5 hex palette roles, 64px/80px margins on 1280x720, and WCAG AA contrast.
+- technicalNotes: how to build it cleanly — combine set_slide_source scenes using the pre-loaded R1 Agency UI Kit (.r1-scene, .r1-split-stage, .r1-kpi-grid, .r1-compare-grid, .r1-process-flow, .r1-timeline-rail, .r1-bento-grid, .r1-callout-box) and crisp inline SVG icons with native R1 data components (bar-chart, line-chart, donut-chart, stat-card, table, timeline, flowchart) where structured data belongs.
+- customCodeOpportunities: concrete visuals better built in authored HTML/CSS/SVG (hero scene, bespoke process diagram, bento grid, custom comparison lanes, interactive object).
+- qualityBar: what "done" means for this deck (no overflow, no clipping, >=48px display hierarchy, deliberate whitespace, zero generic filler, varied layouts across neighbours).`;
 
 /** Heuristic signals from the raw request — used by the model prompt and the fallback. */
 function readSignals(intent: string): {
@@ -91,6 +91,15 @@ function readSignals(intent: string): {
 
 const SLIDE_SIZE = '1280x720';
 
+const AGENCY_SLIDE_ARCHETYPES = [
+  'split-stage context & icon cards',
+  'KPI metric grid & data chart',
+  'connected process flow',
+  'structured comparison matrix',
+  'dated timeline rail',
+  'bento feature grid',
+] as const;
+
 /**
  * Deterministic specification. Runs when there is no AI key, when the model
  * call fails, or when its answer does not parse. It is deliberately simple and
@@ -105,8 +114,11 @@ export function buildFallbackSpec(intent: string, doc: Presentation | null): Enh
   const plan: string[] = [];
   if (s.slideCount > 0) {
     plan.push(`slide 1: open with the single idea the request is about — one strong headline, nothing else competing`);
-    for (let i = 2; i <= Math.min(s.slideCount, 12); i += 1) {
-      const role = i === s.slideCount ? 'close: the takeaway or call to action' : `slide ${i}: develop the next part of the request (one idea per slide)`;
+    for (let i = 2; i <= Math.min(s.slideCount, 20); i += 1) {
+      const archetype = AGENCY_SLIDE_ARCHETYPES[(i - 2) % AGENCY_SLIDE_ARCHETYPES.length];
+      const role = i === s.slideCount
+        ? 'close: the takeaway or call to action'
+        : `slide ${i}: develop the next part of the request (one idea per slide) — ${archetype}`;
       plan.push(role);
     }
   } else {
@@ -128,10 +140,10 @@ export function buildFallbackSpec(intent: string, doc: Presentation | null): Enh
       s.isEdit ? 'Change only what the request asks for; leave everything else exactly as it is.' : 'A deliberate close that matches the opening.',
     ],
     slidePlan: plan,
-    visualSystem: `Canvas is ${SLIDE_SIZE}. Keep a ~96px margin on every edge and ~1088px of usable content width. One display size for headlines and one for body, high contrast, no more than two accent colours.`,
+    visualSystem: `Canvas is ${SLIDE_SIZE}. Keep 64px-96px margins and ~1088px usable width. Display headlines 56-76px, body 16-20px, tracked uppercase eyebrows 13px. Use one coherent R1 theme (e.g. R1 Midnight Executive, R1 Swiss Neon, R1 Editorial, R1 Ink) with WCAG AA contrast and at most two accent hues.`,
     technicalNotes: [
-      'Prefer a real R1 component when it fits the content (text, image slot, table, chart, timeline, flowchart).',
-      'Use kind:"html" with props.code for anything the components do not cover: bespoke diagrams, advanced layouts, custom animation, simulations, data-driven visuals, interactive learning objects, SVG or canvas artwork.',
+      'Use set_slide_source with R1 Agency UI Kit classes (.r1-scene, .r1-split-stage, .r1-kpi-grid, .r1-compare-grid, .r1-process-flow, .r1-timeline-rail, .r1-bento-grid, .r1-callout-box) and crisp inline 24x24 SVG icons for bespoke agency scenes.',
+      'Pair with real R1 components where structured data fits (bar-chart, line-chart, donut-chart, stat-card, table, timeline, flowchart, image-slot).',
       'Authored code is sanitized: semantic markup, block-scoped CSS, no network calls, no external assets, no eval, no frame access. Scripts run in a sandboxed runtime (present mode + export).',
     ].join(' '),
     customCodeOpportunities: [

@@ -37,7 +37,7 @@ export const POWER_PRESETS: PowerPreset[] = [
 export const GEMINI_INFERENCE_DEFAULTS = {
   temperature: 0.6,
   top_p: 0.95,
-  max_tokens: 2048,
+  max_tokens: 4096,
 } as const;
 
 export const LOCAL_STORAGE_KEY_POWER_MODE = 'r1_ai_power_mode';
@@ -236,6 +236,79 @@ export interface ChatMessage {
   tokensUsed?: number;
 }
 
+export const CHAT_CONTEXT_WINDOW_DEFAULTS = {
+  maxMessages: 20,
+  maxTotalChars: 28_000,
+} as const;
+
+function messageCharCount(content: ChatMessage['content']): number {
+  if (typeof content === 'string') return content.length;
+  if (!Array.isArray(content)) return 0;
+  let total = 0;
+  for (const part of content) {
+    if (part?.type === 'text' && typeof part.text === 'string') {
+      total += part.text.length;
+    } else if (part?.type === 'document_text' && typeof part.document?.text === 'string') {
+      total += part.document.text.length;
+    }
+  }
+  return total;
+}
+
+/**
+ * Bound outgoing chat history to a recent sliding window so multi-turn chats
+ * stay fast (low prompt prefill latency) and under server/provider caps while
+ * preserving system/lesson instructions and the active user turn.
+ */
+export function trimChatHistoryForInference(
+  messages: ChatMessage[],
+  options?: { maxMessages?: number; maxTotalChars?: number },
+): ChatMessage[] {
+  if (!Array.isArray(messages) || messages.length === 0) return [];
+  const maxMessages = Math.max(1, options?.maxMessages ?? CHAT_CONTEXT_WINDOW_DEFAULTS.maxMessages);
+  const maxTotalChars = Math.max(1, options?.maxTotalChars ?? CHAT_CONTEXT_WINDOW_DEFAULTS.maxTotalChars);
+
+  const systemMessages: ChatMessage[] = [];
+  const seenSystem = new Set<string>();
+  const nonSystem: ChatMessage[] = [];
+
+  for (const m of messages) {
+    if (!m) continue;
+    if (m.role === 'system') {
+      const text = typeof m.content === 'string' ? m.content.trim() : '';
+      if (!text || seenSystem.has(text)) continue;
+      seenSystem.add(text);
+      systemMessages.push(m);
+    } else {
+      nonSystem.push(m);
+    }
+  }
+
+  const firstUserIdx = nonSystem.findIndex((m) => m.role === 'user');
+  if (firstUserIdx < 0) return systemMessages;
+
+  const conversational = nonSystem.slice(firstUserIdx);
+  const lastTurn = conversational[conversational.length - 1];
+  const keptReversed: ChatMessage[] = [lastTurn];
+  let totalChars = messageCharCount(lastTurn.content);
+
+  for (let i = conversational.length - 2; i >= 0; i -= 1) {
+    if (keptReversed.length >= maxMessages) break;
+    const turn = conversational[i];
+    const turnChars = messageCharCount(turn.content);
+    if (totalChars + turnChars > maxTotalChars) break;
+    keptReversed.push(turn);
+    totalChars += turnChars;
+  }
+
+  const kept = keptReversed.reverse();
+  while (kept.length > 1 && kept[0].role === 'assistant' && kept.some((m) => m.role === 'user')) {
+    kept.shift();
+  }
+
+  return [...systemMessages, ...kept];
+}
+
 function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | null {
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
@@ -322,12 +395,49 @@ export interface GeminiCallOptions {
   temperature?: number;
   top_p?: number;
   max_tokens?: number;
+  thinkingBudget?: number;
   signal?: AbortSignal;
   timeoutMs?: number;
 }
 
+export type GeminiThinkingConfig =
+  | { thinkingBudget: number }
+  | { thinkingLevel: 'minimal' | 'low' | 'medium' | 'high' };
+
+/**
+ * Resolve safe Gemini thinking configuration without breaking models that
+ * disallow numeric `thinkingBudget: 0` (e.g. Gemini 2.5 Pro, Gemini 3.x Pro)
+ * or deprecate `thinkingBudget` in favor of `thinkingLevel` (Gemini 3.x Flash).
+ */
+export function resolveGeminiThinkingConfig(
+  modelId: string,
+  thinkingBudget?: number,
+): GeminiThinkingConfig | undefined {
+  if (typeof thinkingBudget !== 'number' || Number.isNaN(thinkingBudget)) {
+    return undefined;
+  }
+  const normalized = (modelId || '').trim().replace(/^models\//i, '').toLowerCase();
+  if (!normalized) return undefined;
+
+  if (thinkingBudget === 0) {
+    if (/^gemini-2\.5-flash/.test(normalized)) {
+      return { thinkingBudget: 0 };
+    }
+    if (/^gemini-3(?:\.\d+)?-flash/.test(normalized)) {
+      return { thinkingLevel: 'minimal' };
+    }
+    return undefined;
+  }
+
+  if (thinkingBudget > 0 && /^gemini-2\.5/.test(normalized)) {
+    return { thinkingBudget };
+  }
+  return undefined;
+}
+
 function buildGeminiPayload(options: GeminiCallOptions): Record<string, unknown> {
-  const { systemInstruction, messages, temperature, top_p, max_tokens } = options;
+  const { systemInstruction, messages, temperature, top_p, max_tokens, thinkingBudget } = options;
+  const resolvedModel = options.model || getGeminiModel();
   // Gemini contents: only user and model roles; system goes to systemInstruction
   const contents: Array<Record<string, unknown>> = [];
   for (const m of messages) {
@@ -338,15 +448,19 @@ function buildGeminiPayload(options: GeminiCallOptions): Record<string, unknown>
     contents.push({ role, parts });
   }
 
+  const thinkingConfig = resolveGeminiThinkingConfig(resolvedModel, thinkingBudget);
+  const generationConfig: Record<string, unknown> = {
+    // Verified current for gemini-3.5-flash-lite / 3.1-flash-lite / 3.1-pro / 3.7-flash.
+    // These parameters remain supported via generationConfig on current 3.x models.
+    temperature: temperature ?? GEMINI_INFERENCE_DEFAULTS.temperature,
+    topP: top_p ?? GEMINI_INFERENCE_DEFAULTS.top_p,
+    maxOutputTokens: max_tokens ?? GEMINI_INFERENCE_DEFAULTS.max_tokens,
+    ...(thinkingConfig ? { thinkingConfig } : {}),
+  };
+
   const payload: Record<string, unknown> = {
     contents,
-    generationConfig: {
-      // Verified current for gemini-3.5-flash-lite / 3.1-flash-lite / 3.1-pro / 3.7-flash.
-      // These parameters remain supported via generationConfig on current 3.x models.
-      temperature: temperature ?? GEMINI_INFERENCE_DEFAULTS.temperature,
-      topP: top_p ?? GEMINI_INFERENCE_DEFAULTS.top_p,
-      maxOutputTokens: max_tokens ?? GEMINI_INFERENCE_DEFAULTS.max_tokens,
-    },
+    generationConfig,
   };
   if (systemInstruction?.trim()) {
     payload.systemInstruction = { parts: [{ text: systemInstruction }] };
@@ -499,19 +613,14 @@ export async function streamGemini(
   let buffer = '';
 
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (options.signal?.aborted) {
-        reader.cancel();
-        const err: any = new Error('Request was cancelled.');
-        err.status = 499;
-        err.code = 'cancelled';
-        throw err;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+    const processLines = (lines: string[]) => {
+      let batchText = '';
+      const flushBatch = () => {
+        if (batchText) {
+          onChunk(batchText);
+          batchText = '';
+        }
+      };
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed || !trimmed.startsWith('data: ')) continue;
@@ -526,11 +635,12 @@ export async function streamGemini(
               const parts = c.content?.parts;
               if (Array.isArray(parts)) {
                 for (const p of parts) {
-                  if (typeof p.text === 'string' && p.text) onChunk(p.text);
+                  if (typeof p.text === 'string' && p.text) batchText += p.text;
                 }
               }
               // Check for safety block in stream
               if (c.finishReason === 'SAFETY') {
+                flushBatch();
                 const err: any = new Error('Response was blocked by safety filters.');
                 err.status = 422;
                 err.code = 'safety_block';
@@ -539,6 +649,7 @@ export async function streamGemini(
               }
             }
           } else if (parsed.promptFeedback?.blockReason) {
+            flushBatch();
             const err: any = new Error('Response was blocked by safety filters.');
             err.status = 422;
             err.code = 'safety_block';
@@ -550,6 +661,27 @@ export async function streamGemini(
           // Skip unparseable lines
         }
       }
+      flushBatch();
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim()) processLines(buffer.split('\n'));
+        break;
+      }
+      if (options.signal?.aborted) {
+        reader.cancel();
+        const err: any = new Error('Request was cancelled.');
+        err.status = 499;
+        err.code = 'cancelled';
+        throw err;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      processLines(lines);
     }
   } finally {
     try { reader.releaseLock(); } catch {}
@@ -604,10 +736,24 @@ export async function sendGeminiChatMessage(params: GeminiCompletionParams): Pro
   }
 }
 
+export type TruncationReason = 'max_tokens' | 'stream_interrupted';
+
+export interface StreamDoneMeta {
+  finishReason?: string;
+  truncated: boolean;
+  truncationReason?: TruncationReason;
+}
+
+export function isMaxTokensFinishReason(reason?: string | null): boolean {
+  if (!reason) return false;
+  const norm = reason.trim().toUpperCase();
+  return norm === 'MAX_TOKENS' || norm === 'LENGTH';
+}
+
 export async function sendGeminiStreamingMessage(
   params: GeminiCompletionParams,
   onChunk: (text: string) => void,
-  onDone: (model: string) => void,
+  onDone: (model: string, meta?: StreamDoneMeta) => void,
   onError: (error: string) => void,
 ): Promise<void> {
   try {
@@ -629,35 +775,81 @@ export async function sendGeminiStreamingMessage(
     const decoder = new TextDecoder();
     let buffer = '';
     let detectedModel = params.model || getGeminiModel();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+    let receivedDone = false;
+
+    const processLines = (lines: string[]): boolean => {
+      let batchText = '';
+      const flushBatch = () => {
+        if (batchText) {
+          onChunk(batchText);
+          batchText = '';
+        }
+      };
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed || !trimmed.startsWith('data: ')) continue;
         const dataStr = trimmed.slice(6);
         if (dataStr === '[DONE]') {
-          onDone(detectedModel);
-          return;
+          receivedDone = true;
+          flushBatch();
+          onDone(detectedModel, { truncated: false });
+          return true;
         }
         try {
           const parsed = JSON.parse(dataStr);
           if (parsed.done === true) {
+            receivedDone = true;
             if (parsed.model) detectedModel = parsed.model;
-            onDone(detectedModel);
-            return;
+            const finishReason =
+              typeof parsed.finishReason === 'string' && parsed.finishReason
+                ? parsed.finishReason
+                : undefined;
+            const hitMaxTokens = isMaxTokensFinishReason(finishReason);
+            const isInterrupted = finishReason === 'STREAM_INTERRUPTED';
+            const truncated = parsed.truncated === true || hitMaxTokens || isInterrupted;
+            const truncationReason: TruncationReason | undefined = truncated
+              ? isInterrupted
+                ? 'stream_interrupted'
+                : 'max_tokens'
+              : undefined;
+            flushBatch();
+            onDone(detectedModel, {
+              finishReason,
+              truncated,
+              ...(truncationReason ? { truncationReason } : {}),
+            });
+            return true;
           }
           const delta = parsed.choices?.[0]?.delta?.content;
-          if (delta) onChunk(delta);
+          if (delta) batchText += delta;
         } catch {
           // skip
         }
       }
+      flushBatch();
+      return false;
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim() && processLines(buffer.split('\n'))) return;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      if (processLines(lines)) return;
     }
-    onDone(detectedModel);
+
+    if (!receivedDone) {
+      onDone(detectedModel, {
+        finishReason: 'STREAM_INTERRUPTED',
+        truncated: true,
+        truncationReason: 'stream_interrupted',
+      });
+    }
   } catch (err: any) {
     console.error('Gemini Streaming Error:', err);
     onError(err.message || 'Streaming connection failed');

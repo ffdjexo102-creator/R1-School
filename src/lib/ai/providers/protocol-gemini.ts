@@ -1,8 +1,10 @@
+import { resolveGeminiThinkingConfig } from '@/lib/ai/gemini';
 import {
   ProviderError,
   classifyHttpStatus,
   toProviderError,
 } from './errors';
+import { readChunkWithIdleTimeout } from './stream-timeout';
 import type {
   CompletionMessage,
   CompletionRequest,
@@ -16,7 +18,7 @@ import type {
   ResolvedConnection,
 } from './types';
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 const LIST_TIMEOUT_MS = 15_000;
 
 function cleanBase(baseUrl: string): string {
@@ -86,6 +88,9 @@ function buildPayload(request: CompletionRequest): Record<string, unknown> {
   if (typeof request.temperature === 'number') generationConfig.temperature = request.temperature;
   if (typeof request.topP === 'number') generationConfig.topP = request.topP;
   if (typeof request.maxTokens === 'number') generationConfig.maxOutputTokens = request.maxTokens;
+  if (request.jsonMode) generationConfig.responseMimeType = 'application/json';
+  const thinkingConfig = resolveGeminiThinkingConfig(request.model, request.thinkingBudget);
+  if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
 
   const payload: Record<string, unknown> = { contents };
   if (Object.keys(generationConfig).length > 0) payload.generationConfig = generationConfig;
@@ -281,16 +286,26 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
         `${base}/models/${encodeURIComponent(request.model)}:generateContent`,
         connection,
       );
-      const result = await requestJson(
-        connection,
-        url,
-        {
-          method: 'POST',
-          headers: connectionHeaders(connection),
-          body: JSON.stringify(buildPayload(request)),
-        },
-        { timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal: request.signal },
-      );
+      const send = (req: CompletionRequest) =>
+        requestJson(
+          connection,
+          url,
+          {
+            method: 'POST',
+            headers: connectionHeaders(connection),
+            body: JSON.stringify(buildPayload(req)),
+          },
+          { timeoutMs: req.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal: req.signal },
+        );
+
+      let result = await send(request);
+      if (
+        result.status === 400 &&
+        request.jsonMode &&
+        /response_?mime|response ?schema|responseMime|ResponseSchema|json ?mode|JSON mode/i.test(result.body)
+      ) {
+        result = await send({ ...request, jsonMode: false });
+      }
       if (result.status < 200 || result.status >= 300) {
         throw mapError(connection, request.model, result.status, result.body);
       }
@@ -365,12 +380,7 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
       let finishReason: string | undefined;
 
       try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+        const processLines = (lines: string[]) => {
           for (const rawLine of lines) {
             const line = rawLine.trim();
             if (!line.startsWith('data:')) continue;
@@ -410,6 +420,24 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
               }
             }
           }
+        };
+
+        const idleTimeoutMs = Math.min(request.timeoutMs ?? 30_000, 30_000);
+        for (;;) {
+          const { done, value } = await readChunkWithIdleTimeout(reader, idleTimeoutMs, {
+            providerId: connection.providerId,
+            modelId: request.model,
+            signal: request.signal,
+          });
+          if (done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) processLines(buffer.split('\n'));
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          processLines(lines);
         }
       } finally {
         try {

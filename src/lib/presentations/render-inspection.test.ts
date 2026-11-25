@@ -285,3 +285,27 @@ describe('animation settlement', () => {
     expect(evidence.ok).toBe(false);
   });
 });
+
+describe('contrast', () => {
+  it('flags white text painted on an R1 Editorial cream surface', () => {
+    const root = stage(
+      '<div data-r1-slide-source="s1"><div data-r1-slide-root style="background-color:#faf7f1">'
+      + '<p style="font-size:20px;color:#ffffff">Unreadable white headline</p>'
+      + '</div></div>',
+    );
+    const evidence = inspect(root);
+    expect(kinds(evidence)).toContain('low-contrast');
+    expect(evidence.ok).toBe(false);
+  });
+
+  it('passes accessible dark ink on cream and white ink inside dark cards', () => {
+    const root = stage(
+      '<div data-r1-slide-source="s1"><div data-r1-slide-root style="background-color:#faf7f1">'
+      + '<h1 style="font-size:48px;color:#1c1917">Editorial Title</h1>'
+      + '<div style="background-color:#1c1917"><p style="font-size:20px;color:#ffffff">Inverted card text</p></div>'
+      + '</div></div>',
+    );
+    const evidence = inspect(root);
+    expect(kinds(evidence)).not.toContain('low-contrast');
+  });
+});

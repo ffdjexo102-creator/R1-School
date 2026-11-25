@@ -15,6 +15,7 @@
 
 import { CONTENT_SHAPES, COMPOSITIONS, compositionsFor } from './composition';
 import { wouldReformat } from '../code-format';
+import { auditSlideSourceContrast, type ContrastAuditOptions } from '../contrast-guard';
 import type { DesignPlan } from './design';
 
 export interface CompositionReview {
@@ -105,58 +106,6 @@ function readSignals(design: { html: string; css?: string; js?: string }): Signa
     classNames: classCounts(html),
     fontSizes: pxFontSizes(css),
   };
-}
-
-/** WCAG relative luminance / contrast, for the two-colour case only. */
-function parseColor(value: string): [number, number, number] | null {
-  const hex = value.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (hex) {
-    const h = hex[1];
-    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-    return [
-      parseInt(full.slice(0, 2), 16),
-      parseInt(full.slice(2, 4), 16),
-      parseInt(full.slice(4, 6), 16),
-    ];
-  }
-  const rgb = value.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
-  const named: Record<string, string> = { white: '#ffffff', black: '#000000' };
-  const key = value.trim().toLowerCase();
-  return named[key] ? parseColor(named[key]) : null;
-}
-
-function luminance([r, g, b]: [number, number, number]): number {
-  const f = (c: number) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-
-function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
-  const la = luminance(a);
-  const lb = luminance(b);
-  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-function findLowContrast(css: string): string | null {
-  for (const block of css.split('}')) {
-    const open = block.lastIndexOf('{');
-    if (open < 0) continue;
-    const decls = block.slice(open + 1);
-    const color = decls.match(/(?:^|[;\s])color\s*:\s*([^;]+)/i);
-    const bg = decls.match(/(?:^|[;\s])background(?:-color)?\s*:\s*([^;]+)/i);
-    if (!color || !bg) continue;
-    if (/gradient|inherit|initial|var\(/i.test(color[1]) || /gradient|inherit|initial|var\(/i.test(bg[1])) continue;
-    const fg = parseColor(color[1]);
-    const back = parseColor(bg[1]);
-    if (!fg || !back) continue;
-    const ratio = contrastRatio(fg, back);
-    if (ratio < 3) return `text at ${ratio.toFixed(1)}:1 contrast against its background in “${block.slice(0, open).trim().slice(0, 60)}”`;
-  }
-  return null;
 }
 
 const hasAnyClass = (s: Signals, re: RegExp): boolean => {
@@ -302,6 +251,7 @@ function checkSlop(s: Signals, plan: DesignPlan | null | undefined, critiques: s
 export function inspectDesignComposition(
   design: { html: string; css?: string; js?: string } | undefined | null,
   plan?: DesignPlan | null,
+  contrastOptions?: ContrastAuditOptions,
 ): CompositionReview {
   const critiques: string[] = [];
   if (!design || typeof design.html !== 'string' || design.html.trim().length === 0) {
@@ -360,9 +310,14 @@ export function inspectDesignComposition(
     critiques.push(`${repeats} identical blocks share one class — the composition repeats itself; vary the rhythm or choose a different composition`);
   }
 
-  // 5. Contrast: only two literal colours can be judged without rendering.
-  const lowContrast = findLowContrast(s.css);
-  if (lowContrast) critiques.push(`poor contrast: ${lowContrast}`);
+  // 5. Contrast: resolves theme CSS vars, gradients, container backgrounds, rgba/hsl, and inline styles.
+  const contrastFindings = auditSlideSourceContrast(
+    { html: s.html, css: s.css },
+    contrastOptions,
+  );
+  for (const finding of contrastFindings.slice(0, 2)) {
+    critiques.push(finding);
+  }
 
   // 6. Semantic markup: a wall of divs is a tell that nothing was modelled.
   if (!SEMANTIC_RE.test(s.html) && s.usesLayout) {

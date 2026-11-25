@@ -24,7 +24,7 @@ import {
   lockPath,
   prodDistDir,
   releaseBuildLock,
-  verifyWebpackRuntimeChunks,
+  verifyProductionBuild,
 } from './r1-build-lock.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -35,11 +35,10 @@ const isDev = mode === 'dev';
 
 function isProductionBuildValid() {
   // Production output lives in `.next` (dev uses `.next-dev` since the
-  // build-directory isolation fix). A dev-polluted or torn `.next` — e.g.
-  // `static/development` present, unhashed-only chunks, or a
-  // `webpack-runtime.js` referencing `./<id>.js` files that were never
-  // flushed because another writer touched `.next` mid-build — is invalid
-  // and must trigger a locked rebuild, never a server start.
+  // build-directory isolation fix). Verify core Next.js 16 / Turbopack
+  // manifests (`BUILD_ID`, `routes-manifest.json`,
+  // `server/app-paths-manifest.json`), absence of dev contamination, and
+  // webpack runtime chunks when a `--webpack` build is present.
   return isDistBuildValid(prodDistDir(repoRoot));
 }
 
@@ -110,10 +109,10 @@ async function ensureProductionBuild() {
       return false;
     }
     if (!isProductionBuildValid()) {
-      const check = verifyWebpackRuntimeChunks(distDir);
+      const check = verifyProductionBuild(distDir);
       console.error(
-        '[r1-orchestrator] Build finished but production output failed integrity verification' +
-          (check.missing.length > 0 ? ` (missing server chunks: ${check.missing.join(', ')})` : ' (.next/BUILD_ID still missing)') +
+        `[r1-orchestrator] Build finished (${check.bundler}) but production output failed integrity verification` +
+          (check.missing.length > 0 ? ` (invalid/missing artifacts: ${check.missing.join(', ')})` : '') +
           ' — aborting instead of starting on a corrupted build.'
       );
       return false;

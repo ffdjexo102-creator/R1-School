@@ -25,15 +25,19 @@ export type GuardResult =
   | { ok: true; user: User; roles: RoleName[] }
   | { ok: false; response: NextResponse };
 
-const UNAUTHORIZED = NextResponse.json(
-  { error: 'Authentication required.' },
-  { status: 401 }
-);
+function unauthorized(): NextResponse {
+  return NextResponse.json(
+    { error: 'Authentication required.' },
+    { status: 401 }
+  );
+}
 
-const FORBIDDEN = NextResponse.json(
-  { error: 'Forbidden: you do not have the required role for this operation.' },
-  { status: 403 }
-);
+function forbidden(): NextResponse {
+  return NextResponse.json(
+    { error: 'Forbidden: you do not have the required role for this operation.' },
+    { status: 403 }
+  );
+}
 
 function isRetryableAuthNetworkError(err: unknown): boolean {
   const e = err as { name?: string; status?: number; message?: string; cause?: { code?: string; message?: string } } | null;
@@ -156,11 +160,11 @@ export async function requireAnyRole(required: RoleName[]): Promise<GuardResult>
   const supabase = createServerSupabaseClient();
   const { user, unreachable } = await getVerifiedUser(supabase);
   if (unreachable) return { ok: false, response: serviceUnavailable() };
-  if (!user) return { ok: false, response: UNAUTHORIZED };
+  if (!user) return { ok: false, response: unauthorized() };
 
   const roles = await getServerRoles();
   const allowed = required.some((r) => satisfiesRole(roles, r));
-  if (!allowed) return { ok: false, response: FORBIDDEN };
+  if (!allowed) return { ok: false, response: forbidden() };
 
   return { ok: true, user, roles };
 }
@@ -173,6 +177,6 @@ export async function requireAuth(): Promise<GuardResult> {
   const supabase = createServerSupabaseClient();
   const { user, unreachable } = await getVerifiedUser(supabase);
   if (unreachable) return { ok: false, response: serviceUnavailable() };
-  if (!user) return { ok: false, response: UNAUTHORIZED };
+  if (!user) return { ok: false, response: unauthorized() };
   return { ok: true, user, roles: await getServerRoles() };
 }

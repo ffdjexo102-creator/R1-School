@@ -43,12 +43,15 @@ import {
   POWER_PRESETS,
   getStoredPowerMode,
   setStoredPowerMode,
-  sendGeminiStreamingMessage, 
+  sendGeminiStreamingMessage,
+  trimChatHistoryForInference,
   buildChatContentParts,
   validateChatImage,
   MAX_IMAGES_PER_MESSAGE,
   ChatContentPart,
   ChatFileInput,
+  type StreamDoneMeta,
+  type TruncationReason,
 } from '@/lib/ai/gemini';
 import {
   CHAT_FILE_ACCEPT,
@@ -79,7 +82,44 @@ import {
   renameAiConversation,
   deleteAiConversation,
 } from '@/lib/supabase/ai-tutor';
-import { fetchR1Me } from '@/lib/r1/me-client';
+
+const CONTINUE_GENERATING_PROMPT =
+  'Continue directly from where you stopped without repeating previous text.';
+
+/** Batch streamed deltas into per-frame UI updates while rendering the first chunk immediately. */
+function createChunkCoalescer(onFlush: (delta: string) => void) {
+  let pendingDelta = '';
+  let rafId: number | null = null;
+  let renderedFirst = false;
+
+  const flush = () => {
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (!pendingDelta) return;
+    const delta = pendingDelta;
+    pendingDelta = '';
+    onFlush(delta);
+  };
+
+  const push = (chunk: string) => {
+    pendingDelta += chunk;
+    if (!renderedFirst || typeof requestAnimationFrame !== 'function') {
+      renderedFirst = true;
+      flush();
+      return;
+    }
+    if (rafId === null) {
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        flush();
+      });
+    }
+  };
+
+  return { push, flush };
+}
 
 interface Message {
   id: string;
@@ -88,6 +128,8 @@ interface Message {
   timestamp: string;
   model?: string;
   tokensUsed?: number;
+  truncated?: boolean;
+  truncationReason?: TruncationReason;
   /** Image data URLs attached to this user message (display + API payload). */
   images?: string[];
   /** Documents attached to this user message (PDF / Word / text). */
@@ -238,26 +280,6 @@ function AITutorPageInner() {
     const qs = params.toString();
     router.push(`/ai-tutor${qs ? `?${qs}` : ''}`, { scroll: false });
   };
-
-  // â”€â”€ R1 Learning Engine context (deterministic snapshot injected into the
-  // system prompt â€” the LLM teaches, it never re-assesses the learner) â”€â”€â”€â”€â”€â”€â”€
-  const [r1Context, setR1Context] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    // Shared single-flight client with the gate fetches.
-    fetchR1Me()
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data) => {
-        if (!cancelled && data?.r1?.context) setR1Context(data.r1.context);
-      })
-      .catch(() => {
-        /* R1 unavailable (not migrated yet) â€” tutor works without it. */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -539,8 +561,17 @@ function AITutorPageInner() {
       documents: documentMeta.length ? documentMeta : undefined,
     };
 
+    const streamingMsgId = `msg_ai_${Date.now()}`;
+    const placeholderMsg: Message = {
+      id: streamingMsgId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      model: selectedModel,
+    };
+
     const newHistory = [...messages, userMsg];
-    setMessages(newHistory);
+    setMessages([...newHistory, placeholderMsg]);
     setInputValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     setAttachments([]);
@@ -566,6 +597,7 @@ function AITutorPageInner() {
         params.set('conversation', conv.id);
         router.push(`/ai-tutor?${params.toString()}`, { scroll: false });
       } catch {
+        setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId));
         setApiError('Could not start a new conversation. Please try again.');
         setIsLoading(false);
         return;
@@ -578,23 +610,22 @@ function AITutorPageInner() {
       powerMode: selectedPower,
     };
 
-    // Persist the user message (also re-saves model/persona/power + bumps updated_at).
-    try {
-      await saveAiMessage(
-        targetConversationId,
-        {
-          role: 'user',
-          content: userText,
-          metadata: {
-            ...(imageDataUrls.length ? { images: imageDataUrls } : {}),
-            ...(documentMeta.length ? { documents: documentMeta } : {}),
-          },
+    // Persist the user message in parallel with streaming so model latency
+    // starts immediately instead of waiting on Postgres round-trips.
+    const userSavePromise = saveAiMessage(
+      targetConversationId,
+      {
+        role: 'user',
+        content: userText,
+        metadata: {
+          ...(imageDataUrls.length ? { images: imageDataUrls } : {}),
+          ...(documentMeta.length ? { documents: documentMeta } : {}),
         },
-        currentSettings
-      );
-    } catch {
+      },
+      currentSettings
+    ).catch(() => {
       setApiError('Your message could not be saved to conversation history.');
-    }
+    });
 
     // Multimodal payload: the latest user message carries the attachments.
     const apiMessages: { role: 'user' | 'assistant'; content: string | ChatContentPart[] }[] =
@@ -604,20 +635,27 @@ function AITutorPageInner() {
       last.content = buildChatContentParts(String(last.content), fileInputs);
     }
 
-    const apiKey = undefined; // resolved server-side: env key, then the user's stored key
-    const streamingMsgId = `msg_ai_${Date.now()}`;
+    const trimmedPayloadMessages = trimChatHistoryForInference([
+      ...(lessonContext
+        ? [{
+            role: 'system' as const,
+            content: `The student is currently studying the lesson "${lessonContext}"${lessonPart ? ` (Part: "${lessonPart}")` : ''}. Answer specifically in the context of this lesson and part.`,
+          }]
+        : []),
+      ...apiMessages,
+    ]);
 
-    // Create a placeholder message that will be filled by streaming
-    const placeholderMsg: Message = {
-      id: streamingMsgId,
-      role: 'assistant',
-      content: '',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      model: selectedModel,
-    };
-    setMessages((prev) => [...prev, placeholderMsg]);
+    const apiKey = undefined; // resolved server-side: env key, then the user's stored key
 
     let streamedText = '';
+    const coalescer = createChunkCoalescer((delta) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === streamingMsgId ? { ...m, content: m.content + delta } : m
+        )
+      );
+    });
+    const flushPending = coalescer.flush;
 
     await sendGeminiStreamingMessage(
       {
@@ -626,63 +664,163 @@ function AITutorPageInner() {
         // account's saved "tutor" preference itself.
         model: tutorModels.state?.selection?.modelId,
         persona: selectedPersona,
-        messages: [
-          ...(r1Context
-            ? [{ role: 'system' as const, content: r1Context }]
-            : []),
-          ...(lessonContext
-            ? [{
-                role: 'system' as const,
-                content: `The student is currently studying the lesson "${lessonContext}"${lessonPart ? ` (Part: "${lessonPart}")` : ''}. Answer specifically in the context of this lesson and part.`,
-              }]
-            : []),
-          ...apiMessages,
-        ],
+        messages: trimmedPayloadMessages,
       },
       // onChunk â€” append each token to the streaming message
       (text: string) => {
         streamedText += text;
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === streamingMsgId ? { ...m, content: m.content + text } : m
-          )
-        );
+        coalescer.push(text);
       },
       // onDone â€” finalize the message, then persist it
-      (model: string) => {
+      (model: string, meta?: StreamDoneMeta) => {
+        flushPending();
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === streamingMsgId ? { ...m, model } : m
+            m.id === streamingMsgId
+              ? {
+                  ...m,
+                  model,
+                  truncated: meta?.truncated === true,
+                  truncationReason: meta?.truncationReason,
+                }
+              : m
           )
         );
         const finalContent = streamedText.trim() || '(no response)';
-        saveAiMessage(
-          targetConversationId,
-          { role: 'assistant', content: finalContent, metadata: { model } },
-          currentSettings
-        )
+        userSavePromise
+          .then(() =>
+            saveAiMessage(
+              targetConversationId,
+              { role: 'assistant', content: finalContent, metadata: { model } },
+              currentSettings
+            )
+          )
           .then(refreshConversationList)
           .catch(() => {});
         setIsLoading(false);
       },
-      // onError â€” show error message and persist it too
+      // onError — flush buffered chunks, show error message and persist it too
       (error: string) => {
+        flushPending();
         setApiError(error);
         const errorContent = `âŒ Gemini API Request Failed:\n${error}`;
+        const hasPartial = streamedText.trim().length > 0;
+        const persistedContent = hasPartial ? streamedText.trim() : errorContent;
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== streamingMsgId) return m;
+            if (hasPartial) {
+              return {
+                ...m,
+                truncated: true,
+                truncationReason: 'stream_interrupted',
+              };
+            }
+            return { ...m, content: errorContent };
+          })
+        );
+        userSavePromise
+          .then(() =>
+            saveAiMessage(
+              targetConversationId,
+              { role: 'assistant', content: persistedContent, metadata: { model: selectedModel } },
+              currentSettings
+            )
+          )
+          .then(refreshConversationList)
+          .catch(() => {});
+        setIsLoading(false);
+      }
+    );
+  };
+
+  const handleContinue = async (targetMsgId: string) => {
+    if (isLoading) return;
+    const targetIdx = messages.findIndex((m) => m.id === targetMsgId);
+    if (targetIdx < 0) return;
+
+    const historySlice = messages
+      .slice(0, targetIdx + 1)
+      .map((m) => ({ role: m.role, content: m.content }));
+    const trimmedPayloadMessages = trimChatHistoryForInference([
+      ...(lessonContext
+        ? [{
+            role: 'system' as const,
+            content: `The student is currently studying the lesson "${lessonContext}"${lessonPart ? ` (Part: "${lessonPart}")` : ''}. Answer specifically in the context of this lesson and part.`,
+          }]
+        : []),
+      ...historySlice,
+      { role: 'user' as const, content: CONTINUE_GENERATING_PROMPT },
+    ]);
+
+    setApiError(null);
+    setIsLoading(true);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === targetMsgId
+          ? { ...m, truncated: false, truncationReason: undefined }
+          : m
+      )
+    );
+
+    let continuedText = '';
+    const coalescer = createChunkCoalescer((delta) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetMsgId ? { ...m, content: m.content + delta } : m
+        )
+      );
+    });
+
+    await sendGeminiStreamingMessage(
+      {
+        model: tutorModels.state?.selection?.modelId,
+        persona: selectedPersona,
+        messages: trimmedPayloadMessages,
+      },
+      (text: string) => {
+        continuedText += text;
+        coalescer.push(text);
+      },
+      (model: string, meta?: StreamDoneMeta) => {
+        coalescer.flush();
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === streamingMsgId
-              ? { ...m, content: errorContent }
+            m.id === targetMsgId
+              ? {
+                  ...m,
+                  model,
+                  truncated: meta?.truncated === true,
+                  truncationReason: meta?.truncationReason,
+                }
               : m
           )
         );
-        saveAiMessage(
-          targetConversationId,
-          { role: 'assistant', content: errorContent, metadata: { model: selectedModel } },
-          currentSettings
-        )
-          .then(refreshConversationList)
-          .catch(() => {});
+        if (activeConversationId && continuedText.trim()) {
+          saveAiMessage(
+            activeConversationId,
+            { role: 'assistant', content: continuedText.trim(), metadata: { model } },
+            {
+              modelName: selectedModel,
+              persona: selectedPersona,
+              powerMode: selectedPower,
+            }
+          )
+            .then(refreshConversationList)
+            .catch(() => {});
+        }
+        setIsLoading(false);
+      },
+      (error: string) => {
+        coalescer.flush();
+        setApiError(error);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === targetMsgId
+              ? { ...m, truncated: true, truncationReason: 'stream_interrupted' }
+              : m
+          )
+        );
         setIsLoading(false);
       }
     );
@@ -897,7 +1035,7 @@ function AITutorPageInner() {
         </div>
       ) : (
       <div className="space-y-7">
-        {messages.map((msg) => (
+        {messages.map((msg, idx) => (
           <div key={msg.id} className={cn('flex gap-3', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
             {msg.role === 'assistant' && (
               <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
@@ -934,7 +1072,15 @@ function AITutorPageInner() {
                 )}
               >
                 {msg.role === 'assistant' ? (
-                  <MarkdownRenderer content={msg.content} />
+                  msg.content ? (
+                    <MarkdownRenderer content={msg.content} />
+                  ) : isLoading ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
+                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.15s]" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.3s]" />
+                    </div>
+                  ) : null
                 ) : (
                   <div dir={detectContentDir(msg.content)} className="break-words whitespace-pre-wrap font-normal">
                     {msg.content}
@@ -968,6 +1114,25 @@ function AITutorPageInner() {
                 )}
               </div>
 
+              {msg.role === 'assistant' && msg.truncated && !isLoading && idx === messages.length - 1 && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                  <span>
+                    {msg.truncationReason === 'max_tokens'
+                      ? 'Response reached the length limit.'
+                      : 'Response stream was interrupted.'}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleContinue(msg.id)}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    Continue generating
+                  </Button>
+                </div>
+              )}
+
               {/* Footer: timestamp + copy */}
               <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500', msg.role === 'user' && 'justify-end')}>
                 <span>{msg.timestamp}</span>
@@ -997,7 +1162,7 @@ function AITutorPageInner() {
           </div>
         ))}
 
-        {isLoading && (
+        {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
           <div className="flex items-center gap-3">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
               <Bot className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />

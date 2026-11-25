@@ -17,8 +17,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { isExecutionCommand } from '@/lib/presentations/agent/execution';
+import { readAgentResponse } from '@/lib/presentations/agent/stream-protocol';
 import type { Presentation } from '@/lib/presentations/schema';
 import { ToolButton } from './editor-ui';
+import { DeckSlidePreview } from './mobile/DeckSlidePreview';
 import { ModelSelector } from '@/components/ai/ModelSelector';
 import { useModelSelection } from '@/lib/ai/use-model-selection';
 import { findRenderedSlide, measureRenderedSlide } from './render-review';
@@ -210,6 +212,12 @@ export function AgentPanel() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [livePreview, setLivePreview] = useState<{
+    doc: Presentation;
+    completedSlides: number;
+    totalSlides: number;
+    isDraft: boolean;
+  } | null>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   /** The agreed task awaiting an explicit execution command. */
   const proposalRef = useRef<Proposal | null>(null);
@@ -314,19 +322,53 @@ export function AgentPanel() {
   // ── verb 1: execute the agreed task ─────────────────────────────────────
 
   const runPlan = useCallback(
-    async (intent: string, label: string) => {
+    async (intent: string, label: string, runId?: string) => {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // `elementIds` belongs under `selection` — the request schema reads it
         // from there, so spreading it at the top level silently dropped the
         // selection and every request arrived with none.
-        body: JSON.stringify({ presentationId, action: 'plan', intent, slideId: scope.slideId, selection: { elementIds: scope.elementIds }, label, model }),
+        body: JSON.stringify({
+          presentationId,
+          action: 'plan',
+          intent,
+          slideId: scope.slideId,
+          selection: { elementIds: scope.elementIds },
+          label,
+          model,
+          ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
+          stream: true,
+        }),
       });
-      const data = await res.json().catch(() => null);
-      return { res, data: data as (Summary & { status?: string; document?: Presentation; operations?: unknown[] }) | null };
+      const { status, data, streamed } = await readAgentResponse(res, {
+        onDraft: (ev) => {
+          setLivePreview({
+            doc: ev.document,
+            completedSlides: ev.completedSlides,
+            totalSlides: ev.totalSlides,
+            isDraft: true,
+          });
+          if (runId) patch(runId, { phase: ev.phase, ...(ev.detail ? { detail: ev.detail } : {}) });
+        },
+        onProgress: (ev) => {
+          setLivePreview({
+            doc: ev.document,
+            completedSlides: ev.completedSlides,
+            totalSlides: ev.totalSlides,
+            isDraft: false,
+          });
+          if (runId) patch(runId, { phase: ev.phase, ...(ev.detail ? { detail: ev.detail } : {}) });
+        },
+      });
+      return {
+        res,
+        status,
+        streamed,
+        data: data as (Summary & { status?: string; document?: Presentation; operations?: unknown[] }) | null,
+      };
     },
-    [presentationId, scope, model],
+    [presentationId, scope, model, patch],
   );
 
   const runApply = useCallback(
@@ -344,18 +386,27 @@ export function AgentPanel() {
 
   /** Shared tail for both mutating requests: show the result on the canvas. */
   const land = useCallback(
-    async (runId: string, data: { status?: string; document?: Presentation; summary?: Summary; version?: unknown }, label: string) => {
+    async (
+      runId: string,
+      data: { status?: string; document?: Presentation; summary?: Summary; version?: unknown },
+      label: string,
+      options?: { skipStageDelay?: boolean },
+    ) => {
       if (data.status !== 'applied' || !data.document) return false;
       const summary = (data.summary ?? {}) as Summary;
       const names = (Array.isArray(summary.affectedSlides) ? (summary.affectedSlides as string[]) : [])
         .map((id) => doc.slides.find((s) => s.id === id)?.name)
         .filter((n): n is string => Boolean(n));
-      // The stages below are the real steps: resolve the plan, apply it, then
-      // pass the store's validation gate. A fast response would flash them
-      // past, so each visible stage is held briefly.
-      await stage(runId, 'planning');
-      await stage(runId, 'editing', names.slice(0, 2).join(' · '));
-      await stage(runId, 'validating');
+      if (!options?.skipStageDelay) {
+        // The stages below are the real steps: resolve the plan, apply it, then
+        // pass the store's validation gate. A fast response would flash them
+        // past, so each visible stage is held briefly.
+        await stage(runId, 'planning');
+        await stage(runId, 'editing', names.slice(0, 2).join(' · '));
+        await stage(runId, 'validating');
+      } else {
+        patch(runId, { phase: 'validating', detail: names.slice(0, 2).join(' · ') });
+      }
       commitExternal(data.document, `AI: ${label.slice(0, 80)}`);
       // The commit put this exact document into the editor and the server
       // holds it at `version`: adopt both as the canonical merge base, so the
@@ -368,7 +419,7 @@ export function AgentPanel() {
       push({ kind: 'done', lines: asLines(summary), counts: countsOf(summary) });
       return true;
     },
-    [doc.slides, stage, commitExternal, presentationId, reveal, drop, push],
+    [doc.slides, stage, patch, commitExternal, presentationId, reveal, drop, push],
   );
 
   const clearProposal = useCallback(() => {
@@ -543,6 +594,7 @@ export function AgentPanel() {
                 body: JSON.stringify({
                   presentationId, action: 'design', intent, slideId: attempt.slideId,
                   renderProblems: attempt.defects.map((d) => d.detail), label, model,
+                  ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
                 }),
               });
               const data = (await res.json().catch(() => null)) as
@@ -604,9 +656,11 @@ export function AgentPanel() {
     async (intent: string, label: string) => {
       if (busy) return;
       setBusy(true);
+      setLivePreview(null);
       const runId = push({ kind: 'run', phase: 'thinking' });
       try {
-        const { res, data } = await runPlan(intent, label);
+        const { res, status, streamed, data } = await runPlan(intent, label, runId);
+        setLivePreview(null);
         if (data?.status === 'preview') {
           const summary = (data.summary ?? {}) as Summary;
           drop(runId);
@@ -619,8 +673,8 @@ export function AgentPanel() {
           });
           return;
         }
-        if (!(await land(runId, data ?? {}, label))) {
-          failWith(runId, errorList(data, res.status, 'The agent could not apply that'), intent, 'execute');
+        if (!(await land(runId, data ?? {}, label, { skipStageDelay: streamed }))) {
+          failWith(runId, errorList(data, status ?? res.status, 'The agent could not apply that'), intent, 'execute');
           return;
         }
         clearProposal();
@@ -646,6 +700,7 @@ export function AgentPanel() {
       } catch (e) {
         failWith(runId, [e instanceof Error ? e.message : 'Network error.'], intent, 'execute');
       } finally {
+        setLivePreview(null);
         setBusy(false);
       }
     },
@@ -929,7 +984,24 @@ export function AgentPanel() {
                 </div>
               )}
 
-              {t.kind === 'run' && <RunStrip phase={t.phase} detail={t.detail} />}
+              {t.kind === 'run' && (
+                <div className="space-y-2">
+                  <RunStrip phase={t.phase} detail={t.detail} />
+                  {livePreview && livePreview.doc.slides[0] && (
+                    <div
+                      className="overflow-hidden rounded-[8px] border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900/60"
+                      data-testid="agent-live-preview"
+                    >
+                      <p className="mb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {livePreview.isDraft
+                          ? `Slide 1 live preview · building ${livePreview.totalSlides} slides`
+                          : `${livePreview.completedSlides} of ${livePreview.totalSlides} slides ready`}
+                      </p>
+                      <DeckSlidePreview slide={livePreview.doc.slides[0]} theme={livePreview.doc.theme} />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {t.kind === 'done' && (
                 <div className="space-y-1.5 rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-2 dark:border-emerald-900 dark:bg-emerald-950/30">

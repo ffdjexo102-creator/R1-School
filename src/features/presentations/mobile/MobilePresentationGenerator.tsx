@@ -59,6 +59,7 @@ import type { RenderedSlideEvidence } from '@/lib/presentations/render-inspectio
 import { LOCALE_META, LOCALES, useI18n, type MessageKey } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { iconTapTarget } from '@/lib/touch-targets';
+import { readAgentResponse } from '@/lib/presentations/agent/stream-protocol';
 import { DeckSlidePreview } from './DeckSlidePreview';
 import {
   BRIEF_STYLES,
@@ -138,6 +139,13 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   const [run, setRun] = useState<RunState>(IDLE);
   const [elapsed, setElapsed] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [streamPreview, setStreamPreview] = useState<{
+    doc: Presentation;
+    completedSlides: number;
+    totalSlides: number;
+    isDraft: boolean;
+  } | null>(null);
+  const [streamSlideIndex, setStreamSlideIndex] = useState(0);
   /**
    * Real evidence from the preview stage that is actually on screen. Null means
    * "nothing was measured" — never "it looked fine".
@@ -229,6 +237,8 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
 
   const fail = useCallback(
     (messages: string[], cancelled = false) => {
+      setStreamPreview(null);
+      setStreamSlideIndex(0);
       patchRun({ leg: null, error: messages, cancelled });
     },
     [patchRun],
@@ -252,6 +262,8 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
         await savePresentationRemote(id, themed);
         doc = themed;
       }
+      setStreamPreview(null);
+      setStreamSlideIndex(0);
       patchRun({ leg: null, summary, quality, error: null });
       setDocument(doc);
       setSlideIndex(0);
@@ -275,6 +287,8 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     let id = deckId;
     // Move to the build step immediately: the reader must be able to watch the
     // real leg and reach Cancel, not sit on a form while a request is open.
+    setStreamPreview(null);
+    setStreamSlideIndex(0);
     setStep('build');
     patchRun({ leg: 'create', startedAt: Date.now(), error: null, cancelled: false });
 
@@ -291,11 +305,29 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       const planRes = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId: id, action: 'plan', intent, label, model }),
+        body: JSON.stringify({ presentationId: id, action: 'plan', intent, label, model, theme: themeName, stream: true }),
         signal: planController.signal,
       });
+      const selectedThemeDef = getTheme(themeName);
+      const { status: planStatus, data: planData } = await readAgentResponse(planRes, {
+        onDraft: (ev) => {
+          setStreamPreview({
+            doc: applyTheme(ev.document, selectedThemeDef),
+            completedSlides: ev.completedSlides,
+            totalSlides: ev.totalSlides,
+            isDraft: true,
+          });
+        },
+        onProgress: (ev) => {
+          setStreamPreview({
+            doc: applyTheme(ev.document, selectedThemeDef),
+            completedSlides: ev.completedSlides,
+            totalSlides: ev.totalSlides,
+            isDraft: false,
+          });
+        },
+      });
       abortRef.current = null;
-      const planData = (await planRes.json().catch(() => null)) as Record<string, unknown> | null;
 
       if (planData?.status === 'applied' && planData.document) {
         // A small batch commits on its own; the theme still has to be saved.
@@ -315,7 +347,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
         setStep('build');
         return;
       }
-      fail(errorMessages(planData, planRes.status, t('presentations.m.generateFailed')));
+      fail(errorMessages(planData, planStatus ?? planRes.status, t('presentations.m.generateFailed')));
     } catch (e) {
       if (isAbort(e)) fail([t('presentations.m.cancelled')], true);
       else fail([e instanceof Error ? e.message : t('presentations.m.networkError')]);
@@ -364,6 +396,8 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   }, []);
 
   const discardPending = useCallback(() => {
+    setStreamPreview(null);
+    setStreamSlideIndex(0);
     setRun((prev) => ({ ...prev, pending: null, error: null }));
     setStep('design');
   }, []);
@@ -666,6 +700,47 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     </div>
   );
 
+  const streamSlides = streamPreview?.doc.slides ?? [];
+  const activeStreamSlide = streamSlides[Math.min(streamSlideIndex, Math.max(0, streamSlides.length - 1))] ?? null;
+
+  const LiveStreamPreviewCard = activeStreamSlide && streamPreview ? (
+    <div className="space-y-2.5" data-testid="pgen-live-preview">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+        <span>
+          {streamPreview.isDraft
+            ? `Slide 1 live preview`
+            : `${formatNumber(streamPreview.completedSlides)} of ${formatNumber(streamPreview.totalSlides)} slides ready`}
+        </span>
+        {activeStreamSlide.name && (
+          <span className="truncate font-normal normal-case tracking-normal text-slate-400">
+            {activeStreamSlide.name}
+          </span>
+        )}
+      </div>
+      <DeckSlidePreview slide={activeStreamSlide} theme={streamPreview.doc.theme} />
+      {streamSlides.length > 1 && (
+        <ol className="flex items-center gap-1.5 overflow-x-auto py-1">
+          {streamSlides.map((s, idx) => (
+            <li key={s.id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => setStreamSlideIndex(idx)}
+                className={cn(
+                  'h-8 min-w-8 rounded-[5px] px-2 text-[11px] font-semibold tabular-nums transition-colors',
+                  idx === Math.min(streamSlideIndex, streamSlides.length - 1)
+                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                )}
+              >
+                {formatNumber(idx + 1)}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  ) : null;
+
   // ── STEP 3 · build (real legs + the route's own approval request) ─────────
   const buildStep = (
     <div className="space-y-5" data-testid="pgen-build">
@@ -680,6 +755,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
 
       {run.pending ? (
         <div className="r1-pgen-panel" role="region" aria-label={t('presentations.m.reviewTitle')}>
+          {LiveStreamPreviewCard}
           <ul className="space-y-1 text-[12.5px] leading-snug text-slate-700 dark:text-slate-300">
             {lines.map((l, i) => (
               <li key={i}>{l}</li>
@@ -720,6 +796,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
             <span className="min-w-0 truncate">{t('presentations.m.buildingHint')}</span>
             <span className="shrink-0 tabular-nums">{formatElapsed(elapsed)}</span>
           </p>
+          {LiveStreamPreviewCard}
           {run.error && <ErrorNote messages={run.error} cancelled={run.cancelled} onRetry={retry} />}
           {run.cancelled && deckId && (
             <Link
@@ -756,7 +833,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       </header>
 
       {current ? (
-        <DeckSlidePreview slide={current} onInspect={handleRendered} />
+        <DeckSlidePreview slide={current} theme={document_?.theme} onInspect={handleRendered} />
       ) : (
         <div className="r1-pgen-panel">{t('presentations.m.noSlides')}</div>
       )}

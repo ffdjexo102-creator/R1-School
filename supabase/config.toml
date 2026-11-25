@@ -19,7 +19,7 @@ port = 54323
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["https://r1school.app"]
+additional_redirect_urls = ["https://r1school.app", "r1university://auth-callback", "r1university://**"]
 jwt_expiry = 3600
 
 [auth.external.google]

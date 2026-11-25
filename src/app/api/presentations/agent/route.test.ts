@@ -437,6 +437,46 @@ describe('POST /api/presentations/agent', () => {
     expect(data.slideCount).toBe(4);
     expect(mocks.saved).toHaveLength(1);
   });
+
+  it('streams instant draft and progressive NDJSON events when stream: true on a multi-slide request', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      plan: ['Intro', 'Engine', 'Data'],
+      summary: ['Three slides'],
+      destructive: false,
+      operations: [
+        { op: 'rename_slide', slideId: 'slide-1', name: 'Intro' },
+        { op: 'set_slide_source', slideId: 'slide-1', source: { html: '<section class="r1-scene"><h1>Streaming Intro</h1></section>', css: '.r1-scene h1{font-size:64px}', js: '' } },
+        { op: 'create_slide', ref: 's2', name: 'Engine' },
+        { op: 'set_slide_source', slideRef: 's2', source: { html: '<section class="r1-scene"><ol class="r1-process-flow"><li class="r1-process-node"><h1>Flow</h1></li></ol></section>', css: '.r1-scene h1{font-size:56px}', js: '' } },
+        { op: 'create_slide', ref: 's3', name: 'Closing' },
+        { op: 'set_slide_source', slideRef: 's3', source: { html: '<section class="r1-scene"><blockquote class="closing-quote"><h1>Done</h1></blockquote></section>', css: '.r1-scene h1{font-size:64px}', js: '' } },
+      ],
+    };
+
+    const res = await POST(req({
+      presentationId: PID,
+      action: 'plan',
+      intent: 'Create a 3-slide presentation about Photon Engines',
+      slideId: 'slide-1',
+      stream: true,
+    }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+
+    const raw = await res.text();
+    const events = raw.trim().split('\n').map((line) => JSON.parse(line) as { type: string; document?: { slides: unknown[] }; status?: number; payload?: { status: string } });
+    expect(events.map((e) => e.type)).toEqual(['draft', 'done']);
+    expect(events[0].document?.slides).toHaveLength(1);
+    expect(['applied', 'preview']).toContain(events[1].payload?.status);
+
+    // Lock was released cleanly once the stream completed.
+    const { acquireLock, releaseLock } = await import('@/lib/presentations/agent/execution-budget');
+    const owner = acquireLock(PID);
+    expect(owner).toBeTruthy();
+    if (owner) releaseLock(PID, owner);
+  });
 });
 
 describe('POST /api/presentations/agent · discuss', () => {
@@ -784,5 +824,34 @@ describe('POST /api/presentations/agent · failure boundary', () => {
     } finally {
       warned.mockRestore();
     }
+  });
+
+  it('honors explicit R1 Editorial theme and repairs low-contrast white text before commit', async () => {
+    ownDoc();
+    mocks.modelResponse = {
+      ...designReply({
+        html: '<section class="slide"><header class="kicker">R1</header><h1 class="hero" style="color:#ffffff">Editorial Briefing</h1></section>',
+        css: '.slide{background:#FAF7F1;padding:72px}.kicker{color:rgba(255,255,255,0.85);font-size:14px}.hero{font-size:72px;color:#ffffff}',
+      }),
+      plan: {
+        ...designReply().plan,
+        palette: ['#FAF7F1', '#1C1917'],
+      },
+    };
+    const res = await POST(
+      req({
+        presentationId: PID,
+        action: 'design',
+        intent: 'Build an editorial briefing slide',
+        theme: 'R1 Editorial',
+      }),
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('applied');
+    expect(data.document.theme.name).toBe('R1 Editorial');
+    const slideSource = data.document.slides[0].source;
+    expect(slideSource.html).not.toContain('color:#ffffff');
+    expect(slideSource.css).not.toMatch(/color:\s*#ffffff/i);
   });
 });

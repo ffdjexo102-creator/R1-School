@@ -123,11 +123,31 @@ describe('measuring the rendered slide', () => {
     expect(measureRenderedSlide(root).join(' ')).toMatch(/low contrast/);
   });
 
+  it('flags translucent rgba and low-opacity text over a light R1 Editorial backdrop', () => {
+    const root = stage(
+      '<div class="surface" style="background-color:#faf7f1">'
+      + '<div class="translucent" style="background-color:rgba(255,255,255,0.6)">'
+      + '<p class="ghost" style="font-size:18px;color:rgba(28,25,23,0.12)">Too faint</p>'
+      + '</div></div>',
+    );
+    place(document.querySelector('.surface')!, rect(0, 0, 1280, 720));
+    place(document.querySelector('.translucent')!, rect(64, 64, 800, 300));
+    place(document.querySelector('.ghost')!, rect(96, 96, 400, 40));
+    expect(measureRenderedSlide(root).join(' ')).toMatch(/low contrast/);
+  });
+
   it('flags text density beyond what a projected slide carries', () => {
     const long = 'The pipeline turns a request into a slide by planning first. '.repeat(16);
     const root = stage(`<p class="essay" style="font-size:20px">${long}</p>`);
     place(document.querySelector('.essay')!, rect(96, 96, 1000, 500));
     expect(measureRenderedSlide(root).join(' ')).toMatch(/characters of text on one slide/);
+  });
+
+  it('ignores CSS inside style tags when measuring slide character density', () => {
+    const hugeCss = '.r1-stage .card { padding: 24px; border-radius: 16px; }\n'.repeat(160);
+    const root = stage(`<style>${hugeCss}</style><h1 class="hero" style="font-size:72px;color:#ffffff;background-color:#0b1020">Clean headline</h1>`);
+    place(document.querySelector('.hero')!, rect(96, 96, 800, 96));
+    expect(measureRenderedSlide(root)).toEqual([]);
   });
 
   it('never throws, and reports a bounded number of problems', () => {

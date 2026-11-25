@@ -47,6 +47,21 @@ export const DEFAULT_AGENT_MODEL = AGENT_MODEL_OPTIONS.find(
   (o) => o.id === DEFAULT_GEMINI_MODEL,
 )?.id ?? AGENT_MODEL_OPTIONS[0].id;
 
+/** High-speed Flash model used for parallel structural deck shards when a heavy Pro model is selected. */
+export const FAST_DECK_MODEL = 'gemini-3.7-flash';
+
+/**
+ * Route parallel multi-slide deck shards to a fast low-latency Gemini tier when
+ * the user selected a heavy Pro reasoning model, reserving Pro for refinement
+ * and complex single-slide work. Leaves Flash models and non-Gemini custom
+ * models untouched.
+ */
+export function resolveFastDeckModel(selectedModel?: string): string | undefined {
+  if (!selectedModel) return undefined;
+  if (/^gemini-.*-pro\b/i.test(selectedModel)) return FAST_DECK_MODEL;
+  return selectedModel;
+}
+
 /** Every selectable id, in picker order. */
 export const AGENT_MODEL_IDS: readonly string[] = AGENT_MODEL_OPTIONS.map((o) => o.id);
 

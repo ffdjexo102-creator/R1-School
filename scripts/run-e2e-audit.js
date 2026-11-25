@@ -106,8 +106,8 @@ assert(
 assert(
   frameworkSrc.includes('temperature: 0.6') &&
     frameworkSrc.includes('top_p: 0.95') &&
-    frameworkSrc.includes('max_tokens: 2048'),
-  'Inference defaults are exactly 0.6 / 0.95 / 2048'
+    frameworkSrc.includes('max_tokens: 4096'),
+  'Inference defaults are exactly 0.6 / 0.95 / 4096'
 );
 assert(
   !/\{ id: 'low'[\s\S]{0,300}?(temperature|top_p|max_tokens)/.test(frameworkSrc),

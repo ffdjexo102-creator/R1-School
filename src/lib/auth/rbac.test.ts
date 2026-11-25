@@ -62,6 +62,22 @@ describe('requireAuth transient-failure handling', () => {
     if (!res.ok) expect(res.response.status).toBe(401);
   });
 
+  it('returns fresh Response instances on consecutive unauthenticated requests so bodies never drain', async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    const { requireAuth } = await import('@/lib/auth/rbac');
+    const first = await requireAuth();
+    const second = await requireAuth();
+    expect(first.ok).toBe(false);
+    expect(second.ok).toBe(false);
+    if (!first.ok && !second.ok) {
+      expect(first.response).not.toBe(second.response);
+      expect(first.response.status).toBe(401);
+      expect(second.response.status).toBe(401);
+      await expect(first.response.json()).resolves.toEqual({ error: 'Authentication required.' });
+      await expect(second.response.json()).resolves.toEqual({ error: 'Authentication required.' });
+    }
+  });
+
   it('non-retryable throw → 401, never 503', async () => {
     mocks.getUser.mockRejectedValue(new Error('boom'));
     const { requireAuth } = await import('@/lib/auth/rbac');

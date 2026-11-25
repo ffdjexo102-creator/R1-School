@@ -63,26 +63,73 @@ export function contrastRatio(
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Nearest ancestor that actually paints a background. Null means "we don't know" — never guessed. */
-function effectiveBackground(el: HTMLElement, stop: Element): [number, number, number] | null {
+function blendOver(
+  fg: readonly [number, number, number],
+  bg: readonly [number, number, number],
+  alpha: number,
+): [number, number, number] {
+  const a = Math.max(0, Math.min(1, alpha));
+  return [
+    Math.round(fg[0] * a + bg[0] * (1 - a)),
+    Math.round(fg[1] * a + bg[1] * (1 - a)),
+    Math.round(fg[2] * a + bg[2] * (1 - a)),
+  ];
+}
+
+function effectiveOpacity(el: HTMLElement, stop: Element): number {
+  let acc = 1;
   let node: Element | null = el;
   while (node) {
-    const bg = parseCssColor(getComputedStyle(node as HTMLElement).backgroundColor);
-    if (bg && bg[3] > 0.05) return [bg[0], bg[1], bg[2]];
+    const raw = getComputedStyle(node as HTMLElement).opacity;
+    if (raw) {
+      const n = Number.parseFloat(raw);
+      if (Number.isFinite(n)) acc *= Math.max(0, Math.min(1, n));
+    }
     if (node === stop) break;
     node = node.parentElement;
   }
-  return null;
+  return acc;
+}
+
+/** Nearest ancestor that actually paints a background, compositing translucent layers. Null means "we don't know" — never guessed. */
+function effectiveBackground(el: HTMLElement, stop: Element): [number, number, number] | null {
+  const layers: [number, number, number, number][] = [];
+  let node: Element | null = el;
+  while (node) {
+    const bg = parseCssColor(getComputedStyle(node as HTMLElement).backgroundColor);
+    if (bg && bg[3] > 0.01) {
+      layers.push(bg);
+      if (bg[3] >= 0.99) break;
+    }
+    if (node === stop) break;
+    node = node.parentElement;
+  }
+  if (layers.length === 0) return null;
+  const outermost = layers[layers.length - 1];
+  if (outermost[3] < 0.5) return null;
+  let acc: [number, number, number] = [outermost[0], outermost[1], outermost[2]];
+  for (let i = layers.length - 2; i >= 0; i -= 1) {
+    const layer = layers[i];
+    acc = blendOver([layer[0], layer[1], layer[2]], acc, layer[3]);
+  }
+  return acc;
 }
 
 // ─── collection ──────────────────────────────────────────────────────────────
 
 function ownText(el: Element): string {
+  if (['style', 'script', 'noscript', 'template'].includes(el.tagName.toLowerCase())) return '';
   let out = '';
   for (const node of el.childNodes) {
     if (node.nodeType === 3) out += node.textContent ?? '';
   }
   return out.replace(/\s+/g, ' ').trim();
+}
+
+function visibleStageText(stage: HTMLElement): string {
+  const clone = stage.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('style, script, noscript, template').forEach((n) => n.remove());
+  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 function isRendered(el: HTMLElement): boolean {
@@ -151,7 +198,11 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
     // 2. Clipped inside its own box.
     const clipped: string[] = [];
     for (const el of texts) {
-      if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2) {
+      const cs = getComputedStyle(el);
+      const clips = cs.overflowY !== 'visible' || cs.overflowX !== 'visible';
+      const px = parseFloat(cs.fontSize) || 16;
+      const slack = clips ? 2 : Math.max(6, Math.round(px * 0.28));
+      if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + slack) {
         if (clipped.length < 3) clipped.push(label(el, ownText(el)));
       }
     }
@@ -210,9 +261,14 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
       if (!bg) continue; // no solid background found — a gradient we cannot judge
       const fg = parseCssColor(getComputedStyle(el).color);
       if (!fg) continue;
+      const fgAlpha = fg[3] * effectiveOpacity(el, stage);
+      const effectiveFg =
+        fgAlpha >= 0.99
+          ? ([fg[0], fg[1], fg[2]] as [number, number, number])
+          : blendOver([fg[0], fg[1], fg[2]], bg, fgAlpha);
       const px = parseFloat(getComputedStyle(el).fontSize) || 16;
       const need = px >= 18 ? 3 : 4.5;
-      const ratio = contrastRatio([fg[0], fg[1], fg[2]], bg);
+      const ratio = contrastRatio(effectiveFg, bg);
       if (ratio < need) {
         low.push(`${label(el, ownText(el))} is ${ratio.toFixed(1)}:1 against its background (needs ${need}:1)`);
       }
@@ -220,7 +276,7 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
     if (low.length > 0) findings.push(`low contrast: ${low.join('; ')}`);
 
     // 7. Density — how much a projected slide can carry.
-    const chars = (stage.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+    const chars = visibleStageText(stage).length;
     if (chars > 800) {
       findings.push(`${chars} characters of text on one slide — cut to a headline plus fragments, or split the content across slides`);
     }

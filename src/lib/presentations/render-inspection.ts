@@ -63,7 +63,8 @@ export type RenderDefectKind =
    * composition pass, not by a vision model, and attached to the rendered
    * evidence so the slide is flagged rather than silently passed.
    */
-  | 'visually-empty';
+  | 'visually-empty'
+  | 'low-contrast';
 
 export interface RenderDefect {
   kind: RenderDefectKind;
@@ -333,6 +334,92 @@ function paintsBackground(cs: CSSStyleDeclaration): boolean {
   return Boolean(cs.backgroundImage) && cs.backgroundImage !== 'none';
 }
 
+function inspectionRgbaOf(value: string): [number, number, number, number] | null {
+  const v = value.trim().toLowerCase();
+  if (!v) return null;
+  if (v === 'transparent') return [0, 0, 0, 0];
+  if (v === 'white') return [255, 255, 255, 1];
+  if (v === 'black') return [0, 0, 0, 1];
+  const rgb = rgbOf(v);
+  if (!rgb) return null;
+  return [rgb[0], rgb[1], rgb[2], parseAlpha(v)];
+}
+
+function blendRgb(
+  fg: readonly [number, number, number],
+  bg: readonly [number, number, number],
+  alpha: number,
+): [number, number, number] {
+  const a = Math.max(0, Math.min(1, alpha));
+  return [
+    Math.round(fg[0] * a + bg[0] * (1 - a)),
+    Math.round(fg[1] * a + bg[1] * (1 - a)),
+    Math.round(fg[2] * a + bg[2] * (1 - a)),
+  ];
+}
+
+function srgbChannel(n: number): number {
+  const c = n / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function wcagContrast(
+  fg: readonly [number, number, number],
+  bg: readonly [number, number, number],
+): number {
+  const lum = (c: readonly [number, number, number]) =>
+    0.2126 * srgbChannel(c[0]) + 0.7152 * srgbChannel(c[1]) + 0.0722 * srgbChannel(c[2]);
+  const a = lum(fg);
+  const b = lum(bg);
+  const hi = Math.max(a, b);
+  const lo = Math.min(a, b);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function effectiveNodeOpacity(el: HTMLElement, stop: HTMLElement): number {
+  let acc = 1;
+  let node: HTMLElement | null = el;
+  while (node) {
+    const raw = computed(node)?.opacity;
+    if (raw) {
+      const n = Number.parseFloat(raw);
+      if (Number.isFinite(n)) acc *= Math.max(0, Math.min(1, n));
+    }
+    if (node === stop) break;
+    node = node.parentElement;
+  }
+  return acc;
+}
+
+function effectiveStageBg(el: HTMLElement, stop: HTMLElement): [number, number, number] | null {
+  const layers: [number, number, number, number][] = [];
+  let node: HTMLElement | null = el;
+  while (node) {
+    const ncs = computed(node);
+    if (ncs) {
+      const bg = inspectionRgbaOf(ncs.backgroundColor);
+      if (bg && bg[3] > 0.01) {
+        layers.push(bg);
+        if (bg[3] >= 0.99) break;
+      }
+      if (ncs.backgroundImage && ncs.backgroundImage !== 'none') {
+        return null;
+      }
+    }
+    if (node === stop) break;
+    node = node.parentElement;
+  }
+  if (layers.length === 0) return null;
+  const outermost = layers[layers.length - 1];
+  if (outermost[3] < 0.5) return null;
+  let acc: [number, number, number] = [outermost[0], outermost[1], outermost[2]];
+  for (let i = layers.length - 2; i >= 0; i -= 1) {
+    const layer = layers[i];
+    acc = blendRgb([layer[0], layer[1], layer[2]], acc, layer[3]);
+  }
+  return acc;
+}
+
 function hasNonWhitePaint(cs: CSSStyleDeclaration): boolean {
   if (parseAlpha(cs.backgroundColor) > 0.05) {
     const rgb = rgbOf(cs.backgroundColor);
@@ -499,6 +586,8 @@ export function inspectRenderedSlide(
   const escapedLabels: string[] = [];
   let clippedCount = 0;
   const clippedLabels: string[] = [];
+  let lowContrastCount = 0;
+  const lowContrastLabels: string[] = [];
   let fullBleedNonWhite = false;
 
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('*')).slice(0, MAX_ELEMENTS);
@@ -581,6 +670,30 @@ export function inspectRenderedSlide(
         clippedCount += 1;
         if (clippedLabels.length < 3) clippedLabels.push(`<${tag}> "${text.slice(0, 32)}"`);
       }
+      const stageBg = effectiveStageBg(el, root);
+      if (stageBg) {
+        const fg = inspectionRgbaOf(cs.color);
+        if (fg) {
+          const fgAlpha = fg[3] * effectiveNodeOpacity(el, root);
+          const renderedFg =
+            fgAlpha >= 0.99
+              ? ([fg[0], fg[1], fg[2]] as const)
+              : blendRgb([fg[0], fg[1], fg[2]], stageBg, fgAlpha);
+          const fontSize = parseFloat(cs.fontSize) || 16;
+          const bold = parseFloat(cs.fontWeight) >= 700 || cs.fontWeight === 'bold';
+          const isLarge = fontSize >= 24 || (fontSize >= 18.66 && bold);
+          const requiredRatio = isLarge ? 3 : 4.5;
+          const ratio = wcagContrast(renderedFg, stageBg);
+          if (ratio < requiredRatio) {
+            lowContrastCount += 1;
+            if (lowContrastLabels.length < 3) {
+              lowContrastLabels.push(
+                `<${tag}> "${text.slice(0, 28)}" (${ratio.toFixed(1)}:1, needs ${requiredRatio}:1)`,
+              );
+            }
+          }
+        }
+      }
     } else if (el !== root && !isSceneContainer(el) && hasVisibleText(el) && clipsOverflow(el, cs)) {
       // A text box whose own text lives in child spans (`TextView` puts every
       // run in a span) still clips — the box itself is the one with the fixed
@@ -618,6 +731,12 @@ export function inspectRenderedSlide(
     defects.push({
       kind: 'clipped',
       detail: `text is cut off inside its own box: ${clippedLabels.join(', ')}`,
+    });
+  }
+  if (lowContrastCount > 0) {
+    defects.push({
+      kind: 'low-contrast',
+      detail: `${lowContrastCount} text element${lowContrastCount === 1 ? '' : 's'} fail WCAG contrast: ${lowContrastLabels.join('; ')}`,
     });
   }
   if (assets.failed.length > 0 || assets.pending.length > 0) {

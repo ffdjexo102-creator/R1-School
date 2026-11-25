@@ -25,7 +25,7 @@
 // the caller sets, so a light deck and a dark deck both get correct, matching
 // ink without per-surface special-casing.
 
-import { themeCssVars } from './themes';
+import { findTheme, themeCssVars } from './themes';
 
 /** The class every slide stage carries, so the baseline applies identically. */
 export const STAGE_BASELINE_CLASS = 'r1-stage';
@@ -58,9 +58,260 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
 .r1-stage blockquote { margin: 0 0 .5em; }
 .r1-stage figure { margin: 0; }
 .r1-stage img { max-width: 100%; height: auto; display: block; }
-.r1-stage table { border-collapse: collapse; width: 100%; }`;
+.r1-stage table { border-collapse: collapse; width: 100%; }
+
+/* ─── R1 Agency Slide UI Kit (shared by Canvas, Present, Preview & Export) ─── */
+.r1-stage .r1-scene {
+  position: absolute;
+  inset: 0;
+  padding: 64px 80px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+.r1-stage .r1-header-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.r1-stage .r1-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--r1-font-body, Inter, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--r1-accent, #047857);
+  margin: 0;
+}
+.r1-stage .r1-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: var(--r1-bg, #ffffff);
+  color: var(--r1-accent, #047857);
+  border: 1px solid var(--r1-accent, #047857);
+  width: fit-content;
+}
+.r1-stage .r1-split-stage {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 44px;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+}
+.r1-stage .r1-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  flex: 1;
+}
+.r1-stage .r1-bento-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  flex: 1;
+}
+.r1-stage .r1-card,
+.r1-stage .r1-bento-card,
+.r1-stage .r1-kpi-card {
+  position: relative;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 16px;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.14);
+}
+.r1-stage .r1-glass-card {
+  position: relative;
+  background: var(--r1-surface, #151F32);
+  border: 1px solid var(--r1-line, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  backdrop-filter: blur(10px);
+}
+.r1-stage .r1-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.r1-stage .r1-kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--r1-accent, #047857);
+}
+.r1-stage .r1-kpi-value {
+  font-family: var(--r1-font-display, Charter, Georgia, serif);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--r1-text, #0f172a);
+  margin: 4px 0 0;
+}
+.r1-stage .r1-kpi-label {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--r1-text, #0f172a);
+  margin: 0;
+}
+.r1-stage .r1-kpi-delta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--r1-accent, #047857);
+  margin: 0;
+}
+.r1-stage .r1-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+  flex: 1;
+}
+.r1-stage .r1-compare-col {
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.r1-stage .r1-compare-col.is-featured {
+  border: 2px solid var(--r1-accent, #047857);
+  box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.22);
+}
+.r1-stage .r1-process-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+  flex: 1;
+}
+.r1-stage .r1-process-node {
+  position: relative;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.r1-stage .r1-step-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--r1-bg, #ffffff);
+  color: var(--r1-accent, #047857);
+  border: 1.5px solid var(--r1-accent, #047857);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.r1-stage .r1-timeline-rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 32px;
+  flex: 1;
+}
+.r1-stage .r1-timeline-rail::before {
+  content: '';
+  position: absolute;
+  top: 45px;
+  left: 8px;
+  right: 24px;
+  height: 2px;
+  background: var(--r1-accent, #047857);
+  opacity: 0.35;
+}
+.r1-stage .r1-timeline-step {
+  position: relative;
+  padding-top: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r1-stage .r1-timeline-step::before {
+  content: '';
+  box-sizing: border-box;
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--r1-accent, #047857);
+  border: 3px solid var(--r1-bg, #ffffff);
+  box-shadow: 0 0 0 2px var(--r1-accent, #047857);
+}
+.r1-stage .r1-callout-box {
+  border-left: 4px solid var(--r1-accent, #047857);
+  background: var(--r1-surface, #f8fafc);
+  border-radius: 0 12px 12px 0;
+  padding: 16px 20px;
+}
+.r1-stage .r1-quote-stage {
+  border-left: 5px solid var(--r1-accent, #047857);
+  padding-left: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: center;
+}
+.r1-stage .r1-matrix-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.r1-stage .r1-matrix-table th {
+  text-align: left;
+  padding: 14px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--r1-accent, #047857);
+  color: var(--r1-text, #0f172a);
+}
+.r1-stage .r1-matrix-table td {
+  padding: 14px 18px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--r1-line, #e2e8f0);
+  color: var(--r1-text, #0f172a);
+}
+.r1-stage .r1-matrix-table tr:last-child td { border-bottom: none; }`;
 
 export interface StageTheme {
+  name?: string | null;
   tokens?: Record<string, string> | null;
   fontPair?: { display?: string; body?: string } | null;
 }
@@ -71,13 +322,24 @@ export interface StageTheme {
  * scene inherits when it sets no colour of its own.
  */
 export function stageCssVars(theme?: StageTheme | null): Record<string, string> {
-  const body = theme?.fontPair?.body ?? 'Inter, system-ui, sans-serif';
-  const display = theme?.fontPair?.display ?? 'Charter, Georgia, serif';
-  const ink = theme?.tokens?.text ?? '#111';
+  const named = findTheme(theme?.name);
+  const t: Record<string, string> = {
+    ...(named?.tokens ?? {}),
+    ...(theme?.tokens ?? {}),
+  };
+  const body = theme?.fontPair?.body || named?.fontPair?.body || 'Inter, system-ui, sans-serif';
+  const display = theme?.fontPair?.display || named?.fontPair?.display || 'Charter, Georgia, serif';
+  const ink = t.text ?? '#111';
   return {
-    ...themeCssVars(theme?.tokens),
+    ...themeCssVars(t),
     '--r1-font-body': body,
     '--r1-font-display': display,
     '--r1-stage-ink': ink,
+    '--r1-bg': t.bg ?? '#ffffff',
+    '--r1-surface': t.surface ?? '#f8fafc',
+    '--r1-text': t.text ?? '#0f172a',
+    '--r1-muted': t.muted ?? '#64748b',
+    '--r1-accent': t.accent ?? '#047857',
+    '--r1-line': t.line ?? '#e2e8f0',
   };
 }

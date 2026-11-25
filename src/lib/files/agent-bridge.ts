@@ -5,7 +5,6 @@
 
 import type { createServerSupabaseClient } from '@/lib/supabase/server';
 import { R1_FILE_BUCKET } from './types';
-import { extractFile } from './extractors';
 import { prepareReferenceContext } from './context';
 
 export interface ReferenceContextInput {
@@ -71,6 +70,7 @@ export async function buildReferenceSection(
           };
         }
         const buffer = Buffer.from(await blob.arrayBuffer());
+        const { extractFile } = await import('./extractors');
         const outcome = await extractFile(buffer, file.mime_type);
         return {
           fileId: file.id,

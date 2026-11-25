@@ -5,6 +5,7 @@
 // silently destroy overrides.
 
 import type { Presentation } from './schema';
+import { enforceDocumentContrast } from './contrast-guard';
 
 export interface ThemeDef {
   name: string;
@@ -25,11 +26,11 @@ export const R1_THEMES: ThemeDef[] = [
   {
     name: 'R1 Editorial',
     variant: 'editorial',
-    tokens: { bg: '#FAF7F1', surface: '#FFFFFF', text: '#1C1917', muted: '#78716C', accent: '#047857', line: '#E7E0D3' },
+    tokens: { bg: '#FAF7F1', surface: '#FFFFFF', text: '#1C1917', muted: '#57534E', accent: '#047857', line: '#E7E0D3' },
     fontPair: { display: SERIF, body: SANS },
     slideBackground: '#FAF7F1',
     textColor: '#1C1917',
-    mutedColor: '#78716C',
+    mutedColor: '#57534E',
     accentColor: '#047857',
     surfaceColor: '#FFFFFF',
   },
@@ -66,7 +67,61 @@ export const R1_THEMES: ThemeDef[] = [
     accentColor: '#0E7490',
     surfaceColor: '#FFFFFF',
   },
+  {
+    name: 'R1 Midnight Executive',
+    variant: 'hero',
+    tokens: { bg: '#0B1120', surface: '#151F32', text: '#F8FAFC', muted: '#94A3B8', accent: '#38BDF8', line: '#1E293B' },
+    fontPair: { display: SANS, body: SANS },
+    slideBackground: '#0B1120',
+    textColor: '#F8FAFC',
+    mutedColor: '#94A3B8',
+    accentColor: '#38BDF8',
+    surfaceColor: '#151F32',
+  },
+  {
+    name: 'R1 Swiss Neon',
+    variant: 'data',
+    tokens: { bg: '#090D16', surface: '#131B2E', text: '#F1F5F9', muted: '#94A3B8', accent: '#10B981', line: '#1E293B' },
+    fontPair: { display: SANS, body: SANS },
+    slideBackground: '#090D16',
+    textColor: '#F1F5F9',
+    mutedColor: '#94A3B8',
+    accentColor: '#10B981',
+    surfaceColor: '#131B2E',
+  },
+  {
+    name: 'R1 Obsidian Keynote',
+    variant: 'hero',
+    tokens: { bg: '#0F0F12', surface: '#18181D', text: '#FAFAFA', muted: '#A1A1AA', accent: '#6366F1', line: '#27272A' },
+    fontPair: { display: SERIF, body: SANS },
+    slideBackground: '#0F0F12',
+    textColor: '#FAFAFA',
+    mutedColor: '#A1A1AA',
+    accentColor: '#6366F1',
+    surfaceColor: '#18181D',
+  },
+  {
+    name: 'R1 Parchment',
+    variant: 'editorial',
+    tokens: { bg: '#F5F2EB', surface: '#FFFFFF', text: '#1C1917', muted: '#57534E', accent: '#B45309', line: '#E5E0D5' },
+    fontPair: { display: SERIF, body: SANS },
+    slideBackground: '#F5F2EB',
+    textColor: '#1C1917',
+    mutedColor: '#57534E',
+    accentColor: '#B45309',
+    surfaceColor: '#FFFFFF',
+  },
 ];
+
+export function findTheme(name?: string | null): ThemeDef | null {
+  if (!name) return null;
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  const exact = R1_THEMES.find((t) => t.name === trimmed);
+  if (exact) return exact;
+  const lower = trimmed.toLowerCase();
+  return R1_THEMES.find((t) => t.name.toLowerCase() === lower) ?? null;
+}
 
 export function getTheme(name: string): ThemeDef {
   return R1_THEMES.find((t) => t.name === name) ?? R1_THEMES[0];
@@ -157,5 +212,7 @@ export function applyTheme(doc: Presentation, def: ThemeDef): Presentation {
     }
   }
   next.metadata = { ...next.metadata, updatedAt: new Date().toISOString() };
-  return next;
+  // Repair any unreadable ink left behind when switching between dark and light themes
+  // (e.g., white text left in an HTML scene or styleTouched element when switching to R1 Editorial).
+  return enforceDocumentContrast(next, def.tokens);
 }

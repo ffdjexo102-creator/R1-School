@@ -16,16 +16,26 @@
 import React from 'react';
 import { ElementView, SlideSourceView } from '../ElementView';
 import { ScaledSlide } from '../ScaledSlide';
-import type { Slide } from '@/lib/presentations/schema';
+import type { Presentation, Slide } from '@/lib/presentations/schema';
+import { stageCssVars } from '@/lib/presentations/stage-baseline';
 
 function orderOf(slide: Slide) {
   return [...slide.elements].sort((a, b) => a.layerIndex - b.layerIndex);
 }
 
-export function SlideScene({ slide, className }: { slide: Slide; className?: string }) {
+export function SlideScene({
+  slide,
+  theme,
+  className,
+}: {
+  slide: Slide;
+  theme?: Presentation['theme'];
+  className?: string;
+}) {
   return (
     <ScaledSlide
       background={slide.background?.fill ?? '#fff'}
+      cssVars={stageCssVars(theme)}
       className={className}
       data-testid="ide-preview-scene"
       data-slide-id={slide.id}

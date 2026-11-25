@@ -46,6 +46,7 @@ export function PreviewPanel({
   className,
   dense,
 }: PreviewPanelProps) {
+  const { doc } = usePresentationStore();
   if (!slide) {
     return (
       <div className={cn('flex h-full items-center justify-center text-[12px] text-slate-500', className)}>
@@ -98,7 +99,7 @@ export function PreviewPanel({
           />
         ) : (
           <div className="rounded-[4px] shadow-elevated ring-1 ring-black/5">
-            <SlideScene slide={slide} />
+            <SlideScene slide={slide} theme={doc.theme} />
           </div>
         )}
       </div>

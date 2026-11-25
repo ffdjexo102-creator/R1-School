@@ -203,7 +203,7 @@ function AITutorPageInner() {
 
   // Mobile Back for this full-screen surface: history pop when there is
   // history (e.g. Community/Assistant â†’ here), Dashboard otherwise.
-  const goBack = useSmartBack('/dashboard');
+  const goBack = useSmartBack('/community');
 
   // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
   const keyboardOverlap = useKeyboardOverlap();

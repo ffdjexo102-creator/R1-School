@@ -30,10 +30,12 @@ export function isTrustedOrigin(req: NextRequest): boolean {
     return false;
   }
 
-  // Same host as the request (works behind a reverse proxy / on the deployed
-  // domain without config).
-  const requestHost = req.headers.get('host');
-  if (requestHost && url.host === requestHost) return true;
+  // Same host as the request (works behind a reverse proxy / Vercel without config).
+  const requestHost = req.headers.get('host')?.split(',')[0]?.trim();
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  if ((requestHost && url.host === requestHost) || (forwardedHost && url.host === forwardedHost)) {
+    return true;
+  }
 
   return APP_ORIGINS.has(url.origin);
 }

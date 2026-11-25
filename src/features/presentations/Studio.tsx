@@ -55,7 +55,7 @@ import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Upload, X, LayoutPanelLeft } from 'lucide-react';
+import { ArrowDownToLine, ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Sparkles, Upload, X, LayoutPanelLeft } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import { ShareDialog } from './ShareDialog';
 import type { SharedRole } from '@/lib/presentations/client';
@@ -111,8 +111,9 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   // command and the server re-enforces the role on each request.
   const readOnly = Boolean(shared && shared.role !== 'edit');
   const [presenting, setPresenting] = useState(false);
-  const [dockTab, setDockTab] = useState<'properties' | 'agent' | 'context' | 'comments' | 'animations' | 'visual'>(shared ? 'properties' : 'agent');
+  const [dockTab, setDockTab] = useState<'properties' | 'context' | 'comments' | 'animations' | 'visual'>('properties');
   const [dockOpen, setDockOpen] = useState(true);
+  const [agentOverlayOpen, setAgentOverlayOpen] = useState(false);
   const [dockWidth, setDockWidth] = useState(320);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
@@ -193,8 +194,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   // bottom panel for it, so a click on its activity-bar entry (or its palette
   // command) requests this dock instead of owning a second copy of the panel.
   const openAgentDock = useCallback(() => {
-    setDockTab('agent');
-    setDockOpen(true);
+    setAgentOverlayOpen(true);
   }, []);
   useEffect(() => {
     window.addEventListener('r1-ide:open-agent', openAgentDock);
@@ -670,11 +670,8 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               else { setDockTab('properties'); setDockOpen(true); }
             }}
             propertiesOpen={dockOpen && dockTab === 'properties'}
-            onToggleAgent={shared ? undefined : () => {
-              if (dockOpen && dockTab === 'agent') setDockOpen(false);
-              else { setDockTab('agent'); setDockOpen(true); }
-            }}
-            agentOpen={dockOpen && dockTab === 'agent'}
+            onToggleAgent={shared ? undefined : () => setAgentOverlayOpen((o) => !o)}
+            agentOpen={agentOverlayOpen}
             mode={mode}
             /* Phone: the Coding Mode switch is not offered (see the snap-back
                effect at the mode state). `undefined` makes the Toolbar drop
@@ -785,14 +782,6 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                     {!shared && (
                       <ToolButton label="Visual" size="sm" active={dockTab === 'visual'} onClick={() => setDockTab('visual')} />
                     )}
-                    {!shared && (
-                      <ToolButton
-                        label={t('studio.dock.agent')}
-                        size="sm"
-                        active={dockTab === 'agent'}
-                        onClick={() => setDockTab('agent')}
-                      />
-                    )}
                     {(shared || (doc.comments?.length ?? 0) > 0 || doc.sharing?.visibility === 'link') && (
                       <ToolButton
                         label={t('studio.comments.title')}
@@ -821,11 +810,6 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                     </span>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
-                    {/* One AgentPanel, one place: the right dock, in both modes.
-                        Mounting it twice would fork its transcript, so Coding
-                        Mode requests this dock instead of owning a copy. The
-                        panel is hidden — never unmounted — when another tab is
-                        selected, so switching tabs preserves the conversation. */}
                     {dockTab === 'context' ? (
                       <CodingContextPanel />
                     ) : dockTab === 'visual' ? (
@@ -839,45 +823,65 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                         mode={shared ? 'shared' : 'owner'}
                         role={shared?.role ?? 'edit'}
                       />
-                    ) : dockTab === 'properties' || shared ? (
+                    ) : (
                       <PropertiesBar />
-                    ) : null}
-                    {!shared && (
-                      <div
-                        data-testid="agent-keepalive"
-                        className={dockTab === 'agent' ? 'h-full min-h-0' : 'hidden'}
-                      >
-                        <AgentPanel />
-                      </div>
                     )}
                   </div>
                 </aside>
           </div>
         </div>
 
-        {/* Minimized agent: a viewport-anchored pill at the top-right edge.
-            It is `position: fixed`, so it never shifts the editor grid, and
-            the AgentPanel above stays mounted hidden — restoring is instant
-            and the conversation is untouched. In Coding Mode the editor
-            toolbar owns the top-right corner, so the non-agent affordance
-            sits at the bottom of the workspace instead of floating over
-            Apply/Reload and swallowing their clicks.
-
-            Neither this pill nor the reopeners below render while `presenting`:
-            the presenter overlay is full-screen and owns the viewport, and a
-            floating editor affordance has nowhere useful to sit — on a phone it
-            landed on top of the presenter's own "Snap guides" control. */}
-        {!presenting && !dockOpen && !shared && dockTab === 'agent' && (
-          <MinimizedAgent onRestore={() => setDockOpen(true)} />
+        {/* Non-blocking floating AI Agent overlay layer ABOVE Studio: the canvas,
+            filmstrip, toolbar, and Properties dock remain visible and interactive
+            underneath while the conversation stays alive across open/minimize. */}
+        {!shared && (
+          <div
+            data-testid="agent-overlay"
+            role="dialog"
+            aria-modal={false}
+            aria-label={t('studio.dock.agent')}
+            className={cn(
+              'fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-2xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-950/95',
+              'bottom-4 end-4 h-[min(600px,calc(100dvh-6rem))] w-[min(420px,calc(100vw-1.5rem))]',
+              'max-md:inset-x-2 max-md:bottom-2 max-md:end-2 max-md:h-[72dvh] max-md:w-auto',
+              agentOverlayOpen && !presenting ? 'flex' : 'hidden',
+            )}
+          >
+            <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/90 px-3 dark:border-slate-800 dark:bg-slate-900/90">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
+                </span>
+                <span>{t('studio.dock.agent')}</span>
+              </div>
+              <ToolButton
+                label="Minimize AI Agent"
+                iconOnly
+                size="sm"
+                tip="left"
+                onClick={() => setAgentOverlayOpen(false)}
+                icon={<ArrowDownToLine size={14} strokeWidth={1.75} />}
+              />
+            </div>
+            <div
+              data-testid="agent-keepalive"
+              className={agentOverlayOpen && !presenting ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}
+            >
+              <AgentPanel />
+            </div>
+          </div>
         )}
-        {!presenting && !dockOpen && (shared || dockTab !== 'agent') && (
+
+        {/* Minimized agent pill: viewport-anchored launcher that restores the
+            floating overlay instantly without shifting any Studio grid column. */}
+        {!presenting && !agentOverlayOpen && !shared && (
+          <MinimizedAgent onRestore={() => setAgentOverlayOpen(true)} />
+        )}
+        {!presenting && !dockOpen && (
           <div
             className={cn(
               'absolute z-20 flex flex-col items-center gap-1',
               mode === 'code' ? 'bottom-2 end-2' : 'end-2 top-[5.25rem]',
-              // Phone: the sheet opens from the bottom, so these reopeners sit
-              // at the bottom-end corner. The editor hides the five-item bar,
-              // so this is deliberate breathing room, not bar clearance.
               'max-md:bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] max-md:end-2 max-md:top-auto max-md:flex-row',
             )}
           >
@@ -889,16 +893,6 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               className="shadow-elevated"
               icon={<ChevronLeft size={15} strokeWidth={1.75} />}
             />
-            {!shared && (
-              <ToolButton
-                label={t('studio.agent.showAgent')}
-                iconOnly
-                tip="left"
-                onClick={() => { setDockTab('agent'); setDockOpen(true); }}
-                className="shadow-elevated"
-                icon={<ChevronRight size={15} strokeWidth={1.75} />}
-              />
-            )}
           </div>
         )}
 

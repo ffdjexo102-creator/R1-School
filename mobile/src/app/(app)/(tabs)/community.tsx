@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   ChipRow,
+  NotificationBellButton,
   Screen,
   SkeletonList,
   StateView,
@@ -210,6 +211,7 @@ export default function CommunityScreen() {
         title={t('community.title')}
         subtitle={t('community.subtitle')}
         kicker={t('nav.label')}
+        action={<NotificationBellButton />}
       />
       <Button
         label={t('community.newPost')}

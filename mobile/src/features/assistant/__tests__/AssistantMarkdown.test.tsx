@@ -100,4 +100,27 @@ describe('AssistantMarkdown component', () => {
     await fireEvent.press(getByLabelText('Copy code'));
     expect(jest.mocked(Clipboard.setStringAsync)).toHaveBeenCalledWith('const voltage = 12;');
   });
+
+  it('parses block and inline LaTeX math while leaving currency amounts untouched', async () => {
+    const md = [
+      'Price is $10 and $20, while $x^2 + y^2 = r^2$ or \\(\\alpha + \\beta\\).',
+      '',
+      '$$\\frac{a}{b} = \\sqrt{c}$$',
+    ].join('\n');
+    const blocks = parseMarkdownBlocks(md);
+    expect(blocks.map((b) => b.kind)).toEqual(['paragraph', 'math']);
+
+    const inlineTokens = tokenizeInline(
+      'Price is $10 and $20, while $x^2 + y^2 = r^2$ or \\(\\alpha + \\beta\\).',
+    );
+    expect(inlineTokens.filter((t) => t.kind === 'math')).toHaveLength(2);
+    expect(inlineTokens.some((t) => t.kind === 'text' && t.text.includes('$10 and $20'))).toBe(true);
+
+    const { getByText } = await render(
+      <Providers>
+        <AssistantMarkdown content={md} />
+      </Providers>,
+    );
+    expect(getByText('√')).toBeTruthy();
+  });
 });

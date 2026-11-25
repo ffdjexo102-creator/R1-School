@@ -245,7 +245,7 @@ export function Toolbar({
         {onToggleAgent && (
           <ToolButton
             label={t('studio.tools.agent')}
-            iconOnly
+            size="sm"
             active={agentOpen}
             onClick={onToggleAgent}
             tip="left"

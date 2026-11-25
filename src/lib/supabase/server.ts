@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { getSupabasePublicConfig, getSupabaseUrl } from './public-config';
+import { isSupabaseAuthSessionCookieName } from './session-recovery';
 
 // Auth cookies are hardened at write time so they can never be created
 // without these flags, regardless of caller-supplied options:
@@ -15,19 +16,13 @@ const HARDENED_COOKIE_OPTIONS: CookieOptions = {
   path: '/',
 };
 
-// The Supabase auth session cookie (sb-<ref>-auth-token, incl. chunk suffixes)
-// must stay readable by JavaScript: @supabase/ssr's createBrowserClient reads
-// and writes the session exclusively through document.cookie, which cannot see
-// httpOnly cookies. An httpOnly session cookie makes every browser-side
-// Supabase call lose its Authorization header — PostgREST then treats the
-// request as the anon role and answers 401.
-// All other cookies keep the hardened flags.
-function isSessionCookie(name: string): boolean {
-  return /^sb-.+-auth-token(\.\d+)?$/.test(name);
-}
-
-function cookieOptions(name: string, options: CookieOptions): CookieOptions {
-  return isSessionCookie(name)
+// All @supabase/ssr client cookies (sb-<ref>-auth-token, PKCE code-verifier,
+// user companion, and chunked variants) must remain browser-readable because
+// createBrowserClient reads and clears them exclusively via document.cookie.
+// Marking the PKCE code-verifier httpOnly prevents client retries/overwrites
+// over HTTPS in production (causing bad_code_verifier on Vercel callbacks).
+export function serverCookieOptions(name: string, options: CookieOptions): CookieOptions {
+  return isSupabaseAuthSessionCookieName(name)
     ? { ...options, ...HARDENED_COOKIE_OPTIONS, httpOnly: false }
     : { ...options, ...HARDENED_COOKIE_OPTIONS };
 }
@@ -60,7 +55,7 @@ export function createServerSupabaseClient() {
             const cookieStore = await cookies();
             for (const { name, value, options } of cookiesToSet) {
               // options (ssr defaults) spread FIRST so the hardened flags always win
-              cookieStore.set({ name, value, ...cookieOptions(name, options) });
+              cookieStore.set({ name, value, ...serverCookieOptions(name, options) });
             }
           } catch {
             // Server Component — can't set cookies

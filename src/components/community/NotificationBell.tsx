@@ -12,6 +12,7 @@ import {
   type CommunityNotification,
 } from '@/lib/community/api';
 import { formatRelative } from '@/lib/community/format';
+import { categorizeNotification, categoryLabel, resolveNotificationHref } from '@/lib/notifications/routes';
 import { useI18n } from '@/lib/i18n/provider';
 
 /**
@@ -36,10 +37,14 @@ export default function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     load();
-    const channel = subscribeToMyNotifications(userId, () => load());
-    return () => {
-      void channel.unsubscribe();
-    };
+    try {
+      const channel = subscribeToMyNotifications(userId, () => load());
+      return () => {
+        void channel.unsubscribe();
+      };
+    } catch {
+      return undefined;
+    }
   }, [load, userId]);
 
   // Close on outside click / Escape.
@@ -134,7 +139,8 @@ export default function NotificationBell({ userId }: { userId: string }) {
               </li>
             ) : (
               items.map((n) => {
-                const href = n.data?.post_id ? `/community/${n.data.post_id}` : '/community';
+                const href = resolveNotificationHref(n.data);
+                const category = categorizeNotification(n.type, n.data);
                 return (
                   <li key={n.id}>
                     <Link
@@ -145,9 +151,14 @@ export default function NotificationBell({ userId }: { userId: string }) {
                         !n.is_read && 'bg-primary/[0.04] dark:bg-primary/10',
                       )}
                     >
-                      <p className={cn('text-xs', !n.is_read ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-semibold text-slate-700 dark:text-slate-300')}>
-                        {n.title}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={cn('text-xs truncate', !n.is_read ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-semibold text-slate-700 dark:text-slate-300')}>
+                          {n.title}
+                        </p>
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                          {categoryLabel(category)}
+                        </span>
+                      </div>
                       {n.body && (
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{n.body}</p>
                       )}
@@ -158,6 +169,15 @@ export default function NotificationBell({ userId }: { userId: string }) {
               })
             )}
           </ul>
+          <div className="border-t border-slate-200 px-4 py-2 text-center dark:border-slate-800">
+            <Link
+              href="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              View all notifications
+            </Link>
+          </div>
         </div>
       )}
     </div>

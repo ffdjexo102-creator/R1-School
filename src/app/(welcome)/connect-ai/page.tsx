@@ -67,7 +67,7 @@ export default function ConnectAiPage() {
         const data = await res.json().catch(() => ({}));
         if (!cancelled) {
           if (res.ok && data.connected) {
-            router.replace('/dashboard');
+            router.replace('/community');
             return;
           }
           setChecking(false);

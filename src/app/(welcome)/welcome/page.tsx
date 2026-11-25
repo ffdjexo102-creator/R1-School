@@ -60,10 +60,10 @@ export default function WelcomePage() {
   // back to that destination; without it they land on the dashboard.
   const nextPath = (() => {
     const raw = searchParams?.get('next');
-    if (!raw) return '/dashboard';
+    if (!raw) return '/community';
     // Only same-origin, path-like targets are accepted - never an absolute
     // URL, so the parameter cannot be used as an open redirect.
-    if (!raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+    if (!raw.startsWith('/') || raw.startsWith('//')) return '/community';
     return raw;
   })();
 

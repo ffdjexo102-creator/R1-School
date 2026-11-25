@@ -1275,3 +1275,22 @@ html[dir='rtl'] .r1-anim-menu {
 html[lang='ar'] body {
   line-height: 1.75;
 }
+
+/* Keep KaTeX equations LTR-isolated inside Arabic RTL prose and scrollable on mobile. */
+.markdown-body .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+  font-size: 1.03em;
+}
+
+.markdown-body .katex-display {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.35rem 0.125rem;
+  margin: 0.5rem 0;
+}

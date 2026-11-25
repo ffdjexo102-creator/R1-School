@@ -229,10 +229,21 @@ export async function middleware(request: NextRequest) {
   // The reverse gate: a COMPLETED user who somehow lands on /welcome (typed
   // URL, bookmark, stale card link) is sent back to the application — the
   // Welcome Experience cannot be re-entered once r1_onboarded is true.
+function copySetCookies(from: NextResponse, to: NextResponse): void {
+  try {
+    for (const cookie of from.headers.getSetCookie()) {
+      to.headers.append('set-cookie', cookie);
+    }
+  } catch {
+    // getSetCookie unavailable in non-standard runtimes
+  }
+}
+
   const emailVerified = !!user && !!user.email_confirmed_at;
   if (user && !emailVerified) {
     if (isLanding || gatedByWelcome || onWelcomePage || protectedRoute || betaRoute) {
       const r = NextResponse.redirect(new URL('/auth/verify-email', request.url));
+      copySetCookies(response, r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -240,6 +251,7 @@ export async function middleware(request: NextRequest) {
 
   if (isLanding && user && emailVerified) {
     const r = NextResponse.redirect(new URL('/community', request.url));
+    copySetCookies(response, r);
     r.headers.set('X-Request-Id', requestId);
     return r;
   }
@@ -248,6 +260,7 @@ export async function middleware(request: NextRequest) {
     const aiConnected = await resolveAiConnected(user.id, supabase);
     if (aiConnected === false) {
       const r = NextResponse.redirect(new URL('/connect-ai', request.url));
+      copySetCookies(response, r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -262,6 +275,7 @@ export async function middleware(request: NextRequest) {
         welcomeUrl.searchParams.set('next', pathname + (request.nextUrl.search || ''));
       }
       const r = NextResponse.redirect(welcomeUrl);
+      copySetCookies(response, r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -269,6 +283,7 @@ export async function middleware(request: NextRequest) {
     const completed = await resolveWelcomeCompleted(user.id, supabase);
     if (completed === true) {
       const r = NextResponse.redirect(new URL('/community', request.url));
+      copySetCookies(response, r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -277,6 +292,7 @@ export async function middleware(request: NextRequest) {
     const aiConnected = await resolveAiConnected(user.id, supabase);
     if (aiConnected === false) {
       const r = NextResponse.redirect(new URL('/connect-ai', request.url));
+      copySetCookies(response, r);
       r.headers.set('X-Request-Id', requestId);
       return r;
     }
@@ -288,6 +304,7 @@ export async function middleware(request: NextRequest) {
       const loginUrl = new URL('/auth/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       const r = NextResponse.redirect(loginUrl);
+      copySetCookies(response, r);
       // Same hygiene as the bottom fall-through below: a presented-but-
       // unparseable cookie stops being replayed on every navigation.
       if (unparseableCookie) sweepUnparseable(r);

@@ -14,6 +14,7 @@ import { ElementView, SlideSourceView } from './ElementView';
 import { ToolButton } from './editor-ui';
 import { DEFAULT_TEXT_COLOR } from '@/lib/presentations/registry';
 import { stageCssVars, STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
+import { ArrowDownToLine, ArrowUpToLine, Copy, Lock, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LiveBounds { x: number; y: number; w: number; h: number; rotation: number }
@@ -666,7 +667,7 @@ export function SlideCanvas() {
           </button>
         </div>
       )}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950" style={{ minHeight: 0 }}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-slate-100/90 dark:bg-slate-950" style={{ minHeight: 0 }}>
       <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-2 md:p-5">
       <div
         data-surface
@@ -675,7 +676,7 @@ export function SlideCanvas() {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}
-        className="relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-elevated ring-1 ring-black/5"
+        className="relative shrink-0 overflow-hidden rounded-[4px] bg-white shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10"
       >
         <div
           data-slide-stage
@@ -747,7 +748,7 @@ export function SlideCanvas() {
                 style={{
                   position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h,
                   transform: `rotate(${b.rotation ?? 0}deg)`,
-                  outline: selected ? '2px solid #1d4ed8' : 'none',
+                  outline: selected ? '2px solid #4f46e5' : 'none',
                   outlineOffset: selected ? 0 : undefined,
                   cursor: el.locked ? 'not-allowed' : 'move',
                   opacity: el.locked ? 0.85 : 1,
@@ -854,6 +855,67 @@ export function SlideCanvas() {
                 )}
                 {selected && !el.locked && !readOnly && editingId !== el.id && !(cellEdit && cellEdit.id === el.id) && (
                   <>
+                    {selection.elementIds.length === 1 && !studio.cropId && (
+                      <div
+                        data-testid="element-quick-actions"
+                        onPointerDown={(ev) => ev.stopPropagation()}
+                        onDoubleClick={(ev) => ev.stopPropagation()}
+                        style={{
+                          position: 'absolute',
+                          ...(b.y < 52 ? { bottom: -40 } : { top: -40 }),
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          zIndex: 30,
+                        }}
+                        className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white/95 px-1.5 py-1 text-slate-700 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
+                      >
+                        <button
+                          type="button"
+                          title="Duplicate"
+                          aria-label="Duplicate element"
+                          onClick={() => dispatch({ type: 'duplicate_element', label: 'Duplicate', payload: { slideId: slide.id, elementIds: [el.id] } })}
+                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <Copy size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Bring to front"
+                          aria-label="Bring element to front"
+                          onClick={() => dispatch({ type: 'set_layer', label: 'Bring to front', payload: { slideId: slide.id, elementId: el.id, op: 'front' } })}
+                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <ArrowUpToLine size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Send to back"
+                          aria-label="Send element to back"
+                          onClick={() => dispatch({ type: 'set_layer', label: 'Send to back', payload: { slideId: slide.id, elementId: el.id, op: 'back' } })}
+                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <ArrowDownToLine size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Lock element"
+                          aria-label="Lock element"
+                          onClick={() => dispatch({ type: 'set_lock', label: 'Lock', payload: { slideId: slide.id, elementIds: [el.id], locked: true } })}
+                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <Lock size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete element"
+                          aria-label="Delete element"
+                          onClick={() => dispatch({ type: 'remove_element', label: 'Delete', payload: { slideId: slide.id, elementIds: [el.id] } })}
+                          className="rounded p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    )}
                     {HANDLES.map((h) => (
                       <span
                         key={h}
@@ -866,7 +928,10 @@ export function SlideCanvas() {
                           // fingertip. Desktop resolves to the same 12px boxes.
                           width: 'var(--r1-handle-size, 12px)',
                           height: 'var(--r1-handle-size, 12px)',
-                          background: '#fff', border: '2px solid #1d4ed8', borderRadius: 2,
+                          background: '#fff',
+                          border: '2px solid #4f46e5',
+                          borderRadius: h.length === 2 ? '50%' : 3,
+                          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.25)',
                           cursor: handleCursor(h),
                           ...(h.includes('n') ? { top: 'var(--r1-handle-offset, -7px)' } : {}),
                           ...(h.includes('s') ? { bottom: 'var(--r1-handle-offset, -7px)' } : {}),
@@ -888,8 +953,9 @@ export function SlideCanvas() {
                         width: 'var(--r1-rotate-size, 14px)',
                         height: 'var(--r1-rotate-size, 14px)',
                         borderRadius: '50%',
-                        background: '#1d4ed8',
+                        background: '#4f46e5',
                         border: '2px solid #fff',
+                        boxShadow: '0 1px 4px rgba(15, 23, 42, 0.25)',
                         cursor: 'grab',
                         touchAction: 'none',
                       }}

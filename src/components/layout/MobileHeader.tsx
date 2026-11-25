@@ -10,6 +10,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useI18n } from '@/lib/i18n/provider';
 import { iconTapTarget, labelTapTarget } from '@/lib/touch-targets';
 import { MobileSearchSheet } from '@/components/mobile';
+import NotificationBell from '@/components/community/NotificationBell';
 
 /**
  * Mobile-only top bar (hidden ≥768px — desktop keeps the Sidebar brand + Header).
@@ -34,7 +35,7 @@ export function MobileHeader() {
   return (
     <>
       <header className="md:hidden h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 z-20 px-4 flex items-center justify-between">
-        <Link href="/dashboard" className="flex items-center gap-2.5" aria-label={t('header.home')}>
+        <Link href="/community" className="flex items-center gap-2.5" aria-label={t('header.home')}>
           <img src="/logo.png" alt={t('app.name')} className="h-8 w-8 object-contain bg-transparent" />
           <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
             {t('app.name')}
@@ -77,9 +78,12 @@ export function MobileHeader() {
           </Button>
 
           {isAuthenticated && user ? (
-            <Link href="/profile" aria-label={t('header.myProfile')} className={labelTapTarget('ms-0.5 justify-center min-w-[44px]')}>
-              <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700" />
-            </Link>
+            <>
+              <NotificationBell userId={user.id} />
+              <Link href="/profile" aria-label={t('header.myProfile')} className={labelTapTarget('ms-0.5 justify-center min-w-[44px]')}>
+                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700" />
+              </Link>
+            </>
           ) : null}
         </div>
       </header>

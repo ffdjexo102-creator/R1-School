@@ -82,7 +82,7 @@ const AutoGrowTextarea = React.forwardRef<
       rows={1}
       spellCheck
       className={cn(
-        'max-h-32 min-h-[36px] w-full resize-none rounded-[18px] bg-slate-100 px-3.5 py-[8px] text-[13.5px] leading-[1.4] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500',
+        'max-h-24 min-h-[34px] w-full resize-none rounded-2xl bg-slate-100 px-3.5 py-[6px] text-[13.5px] leading-[1.35] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500',
         className,
       )}
       {...props}
@@ -1801,8 +1801,8 @@ function ChatPageInner() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Composer */}
-            <div className="shrink-0 border-t border-slate-200 bg-white/95 px-2.5 pb-2.5 pt-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-4">
+            {/* Compact WhatsApp-inspired R1 Composer */}
+            <div className="shrink-0 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-3 sm:py-2">
               {/* Image previews */}
 {imageAttachments.length > 0 && (
               <div className="mb-2 flex flex-wrap items-start gap-3 sm:gap-2">
@@ -1896,9 +1896,9 @@ function ChatPageInner() {
                       disabled={imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
                       title="Attach images (max 4, each under 20 MB)"
                       aria-label="Attach images"
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                     >
-                      <Paperclip className="h-[18px] w-[18px]" />
+                      <Paperclip className="h-[17px] w-[17px]" />
                     </button>
 
                     <button
@@ -1907,9 +1907,9 @@ function ChatPageInner() {
                       title="Emoji"
                       aria-label="Emoji"
                       aria-expanded={emojiOpen}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                     >
-                      <Smile className="h-[18px] w-[18px]" />
+                      <Smile className="h-[17px] w-[17px]" />
                     </button>
                     <EmojiPicker
                       isOpen={emojiOpen}
@@ -1939,7 +1939,7 @@ function ChatPageInner() {
                             : 'Send'
                         }
                         aria-label="Send"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:w-9"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
                       >
                         {imageSending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -1954,12 +1954,12 @@ function ChatPageInner() {
                         disabled={audioSending}
                         title="Record a voice message"
                         aria-label="Record a voice message"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:w-9 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
                       >
                         {audioSending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <Mic className="h-[18px] w-[18px]" />
+                          <Mic className="h-[17px] w-[17px]" />
                         )}
                       </button>
                     )}

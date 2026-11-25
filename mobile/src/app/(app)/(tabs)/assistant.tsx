@@ -170,6 +170,7 @@ export default function AssistantScreen() {
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
 
   const userId = user?.id ?? null;
 
@@ -880,56 +881,142 @@ export default function AssistantScreen() {
               </View>
             ) : null}
 
-            {/* Clean Rounded Mobile Composer pinned flush above keyboard */}
+            {/* Compact WhatsApp-inspired R1 Composer pinned cleanly above keyboard */}
             <View
               style={[
                 styles.composerOuter,
                 {
                   borderTopColor: theme.border,
                   backgroundColor: theme.background,
-                  paddingBottom: keyboardVisible ? spacing.xs : spacing.sm,
+                  paddingBottom: keyboardVisible ? spacing.xs : spacing.xs,
                 },
               ]}>
+              {attachMenuOpen ? (
+                <View style={[styles.attachDrawer, { flexDirection: direction.row }]}>
+                  <Pressable
+                    onPress={() => {
+                      setAttachMenuOpen(false);
+                      void attachImage('camera');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.camera')}
+                    style={({ pressed }) => [
+                      styles.attachActionPill,
+                      {
+                        flexDirection: direction.row,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.borderStrong,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}>
+                    <Icon name="camera-outline" size={16} color={theme.accentText} />
+                    <AppText variant="caption">{t('common.camera')}</AppText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setAttachMenuOpen(false);
+                      void attachImage('gallery');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('assistant.attachImage')}
+                    style={({ pressed }) => [
+                      styles.attachActionPill,
+                      {
+                        flexDirection: direction.row,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.borderStrong,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}>
+                    <Icon name="images-outline" size={16} color={theme.accentText} />
+                    <AppText variant="caption">{t('common.gallery')}</AppText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setAttachMenuOpen(false);
+                      void attachPdf();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('assistant.attachPdf')}
+                    style={({ pressed }) => [
+                      styles.attachActionPill,
+                      {
+                        flexDirection: direction.row,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.borderStrong,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}>
+                    <Icon name="document-outline" size={16} color={theme.accentText} />
+                    <AppText variant="caption">PDF</AppText>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {attachments.length > 0 ? (
+                <View style={[styles.attachmentBar, { flexDirection: direction.row }]}>
+                  {attachments.map((att) => (
+                    <View
+                      key={att.id}
+                      style={[
+                        styles.attachmentChip,
+                        { flexDirection: direction.row, backgroundColor: theme.surfaceSunken },
+                      ]}>
+                      {att.kind === 'image' && att.dataUrl ? (
+                        <Image
+                          source={{ uri: att.dataUrl }}
+                          style={styles.stagedThumb}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <Icon name="document-outline" size={14} color={theme.info} />
+                      )}
+                      <AppText variant="caption" numberOfLines={1} style={styles.attName}>
+                        {att.name}
+                      </AppText>
+                      <Pressable
+                        onPress={() =>
+                          setAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={t('common.remove')}
+                        hitSlop={8}
+                        style={styles.removeChipHit}>
+                        <Icon name="close-outline" size={14} color={theme.textMuted} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
               <View
                 style={[
-                  styles.composerCard,
-                  { backgroundColor: theme.surface, borderColor: theme.borderStrong },
+                  styles.composerPillRow,
+                  {
+                    flexDirection: direction.row,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
                 ]}>
-                {attachments.length > 0 ? (
-                  <View style={[styles.attachmentBar, { flexDirection: direction.row }]}>
-                    {attachments.map((att) => (
-                      <View
-                        key={att.id}
-                        style={[
-                          styles.attachmentChip,
-                          { flexDirection: direction.row, backgroundColor: theme.surfaceSunken },
-                        ]}>
-                        {att.kind === 'image' && att.dataUrl ? (
-                          <Image
-                            source={{ uri: att.dataUrl }}
-                            style={styles.stagedThumb}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <Icon name="document-outline" size={15} color={theme.info} />
-                        )}
-                        <AppText variant="caption" numberOfLines={1} style={styles.attName}>
-                          {att.name}
-                        </AppText>
-                        <Pressable
-                          onPress={() =>
-                            setAttachments((prev) => prev.filter((item) => item.id !== att.id))
-                          }
-                          accessibilityRole="button"
-                          accessibilityLabel={t('common.remove')}
-                          hitSlop={8}
-                          style={styles.removeChipHit}>
-                          <Icon name="close-outline" size={15} color={theme.textMuted} />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
+                <Pressable
+                  onPress={() => setAttachMenuOpen((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('assistant.attachImage')}
+                  accessibilityState={{ expanded: attachMenuOpen }}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.toolHit,
+                    {
+                      backgroundColor: attachMenuOpen ? theme.accentSoft : theme.surfaceSunken,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}>
+                  <Icon
+                    name={attachMenuOpen ? 'close-outline' : 'add'}
+                    size={19}
+                    color={attachMenuOpen ? theme.accentText : theme.textMuted}
+                  />
+                </Pressable>
 
                 <TextInput
                   value={draft}
@@ -945,76 +1032,38 @@ export default function AssistantScreen() {
                   ]}
                 />
 
-                <View style={[styles.composerFooter, { flexDirection: direction.row }]}>
-                  <View style={[styles.toolCluster, { flexDirection: direction.row }]}>
-                    <Pressable
-                      onPress={() => void attachImage('camera')}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('common.camera')}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.toolHit,
-                        { backgroundColor: theme.surfaceSunken, opacity: pressed ? 0.7 : 1 },
-                      ]}>
-                      <Icon name="camera-outline" size={18} color={theme.textMuted} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void attachImage('gallery')}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('assistant.attachImage')}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.toolHit,
-                        { backgroundColor: theme.surfaceSunken, opacity: pressed ? 0.7 : 1 },
-                      ]}>
-                      <Icon name="images-outline" size={18} color={theme.textMuted} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void attachPdf()}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('assistant.attachPdf')}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.toolHit,
-                        { backgroundColor: theme.surfaceSunken, opacity: pressed ? 0.7 : 1 },
-                      ]}>
-                      <Icon name="document-outline" size={18} color={theme.textMuted} />
-                    </Pressable>
-                  </View>
-
-                  {busy ? (
-                    <Pressable
-                      onPress={stopGeneration}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('assistant.stop')}
-                      style={({ pressed }) => [
-                        styles.sendCircle,
-                        { backgroundColor: theme.text, opacity: pressed ? 0.8 : 1 },
-                      ]}>
-                      <Icon name="stop" size={17} color={theme.background} />
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      onPress={() => void sendPrompt()}
-                      disabled={!canSend}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('assistant.send')}
-                      accessibilityState={{ disabled: !canSend, busy: false }}
-                      style={({ pressed }) => [
-                        styles.sendCircle,
-                        {
-                          backgroundColor: canSend ? theme.accent : theme.surfaceSunken,
-                          opacity: pressed ? 0.8 : 1,
-                        },
-                      ]}>
-                      <Icon
-                        name="arrow-up"
-                        size={20}
-                        color={canSend ? theme.onAccent : theme.textFaint}
-                      />
-                    </Pressable>
-                  )}
-                </View>
+                {busy ? (
+                  <Pressable
+                    onPress={stopGeneration}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('assistant.stop')}
+                    style={({ pressed }) => [
+                      styles.sendCircle,
+                      { backgroundColor: theme.text, opacity: pressed ? 0.8 : 1 },
+                    ]}>
+                    <Icon name="stop" size={15} color={theme.background} />
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={() => void sendPrompt()}
+                    disabled={!canSend}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('assistant.send')}
+                    accessibilityState={{ disabled: !canSend, busy: false }}
+                    style={({ pressed }) => [
+                      styles.sendCircle,
+                      {
+                        backgroundColor: canSend ? theme.accent : theme.surfaceSunken,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}>
+                    <Icon
+                      name="arrow-up"
+                      size={18}
+                      color={canSend ? theme.onAccent : theme.textFaint}
+                    />
+                  </Pressable>
+                )}
               </View>
             </View>
           </>
@@ -1184,16 +1233,16 @@ const styles = StyleSheet.create({
   screenContent: { flex: 1, paddingVertical: 0 },
   chatRoot: { flex: 1 },
   topBar: {
-    minHeight: 54,
+    minHeight: 46,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: 4,
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   iconCircle: {
-    width: hitTarget.min,
-    height: hitTarget.min,
+    width: 38,
+    height: 38,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1246,10 +1295,10 @@ const styles = StyleSheet.create({
   welcomeCard: { marginBottom: spacing.md },
   messages: {
     flexGrow: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
   },
   emptyHero: {
     flex: 1,
@@ -1295,11 +1344,12 @@ const styles = StyleSheet.create({
     maxWidth: '84%',
   },
   userBubble: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.xl,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 18,
+    borderBottomRightRadius: 4,
     borderWidth: StyleSheet.hairlineWidth,
-    gap: spacing.xs,
+    gap: 4,
   },
   assistantRow: {
     width: '100%',
@@ -1377,22 +1427,37 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   composerOuter: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
-  composerCard: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.xl,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xs,
+  attachDrawer: {
+    flexWrap: 'wrap',
     gap: spacing.xs,
+    paddingHorizontal: 2,
+  },
+  attachActionPill: {
+    minHeight: 32,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 5,
+  },
+  composerPillRow: {
+    alignItems: 'flex-end',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 6,
   },
   attachmentBar: {
     flexWrap: 'wrap',
     gap: spacing.xs,
-    paddingTop: spacing.xs,
+    paddingHorizontal: 2,
   },
   attachmentChip: {
     alignItems: 'center',
@@ -1410,38 +1475,30 @@ const styles = StyleSheet.create({
   },
   attName: { maxWidth: 140 },
   removeChipHit: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
   composerInput: {
-    fontSize: 16,
-    lineHeight: 22,
-    minHeight: 40,
-    maxHeight: 120,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  composerFooter: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: spacing.xxs,
-  },
-  toolCluster: {
-    alignItems: 'center',
-    gap: spacing.xs,
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    minHeight: 34,
+    maxHeight: 96,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   toolHit: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendCircle: {
-    width: hitTarget.min,
-    height: hitTarget.min,
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

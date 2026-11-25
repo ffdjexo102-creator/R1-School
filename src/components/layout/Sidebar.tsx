@@ -153,7 +153,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
     )}>
       {/* Brand — institutional lockup */}
       <div className={cn("h-14 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
-        <Link href="/dashboard" className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", collapsed && "flex-none justify-center gap-0")} title={t('app.name')}>
+        <Link href="/community" className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", collapsed && "flex-none justify-center gap-0")} title={t('app.name')}>
           <img src="/logo.png" alt={t('app.name')} className="h-9 w-9 shrink-0 object-contain bg-transparent transition-all duration-300" />
           <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
             <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-slate-900 dark:text-slate-100">{t('app.name')}</span>

@@ -2,7 +2,7 @@
  * Notifications inbox — backed by `public.notifications` under RLS + Realtime.
  */
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -10,6 +10,7 @@ import {
   Badge,
   Button,
   Card,
+  ChipRow,
   Divider,
   Icon,
   Screen,
@@ -87,8 +88,10 @@ export default function NotificationsScreen() {
     await markAllNotificationsRead(userId).catch(() => undefined);
   }, [state, userId]);
 
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const items = state.data ?? [];
   const unreadCount = items.filter((n) => !n.is_read).length;
+  const visibleItems = filter === 'unread' ? items.filter((n) => !n.is_read) : items;
 
   return (
     <Screen scroll refreshing={state.refreshing} onRefresh={state.reload}>
@@ -106,11 +109,22 @@ export default function NotificationsScreen() {
         ) : null}
       </View>
 
+      <View style={styles.filterWrap}>
+        <ChipRow
+          options={[
+            { value: 'all', label: `${t('common.all')} (${items.length})` },
+            { value: 'unread', label: `${unreadCount} unread` },
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+      </View>
+
       {state.loading ? (
         <SkeletonList rows={4} />
       ) : state.error ? (
         <StateView kind="error" body={t(state.error.messageKey)} onRetry={state.reload} />
-      ) : items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <StateView
           kind="empty"
           title={t('notifications.emptyTitle')}
@@ -118,7 +132,7 @@ export default function NotificationsScreen() {
         />
       ) : (
         <Card padded={false}>
-          {items.map((item, index) => (
+          {visibleItems.map((item, index) => (
             <View key={item.id}>
               {index > 0 ? <Divider inset={spacing.lg} /> : null}
               <Pressable
@@ -167,7 +181,8 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  topRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
+  topRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
+  filterWrap: { marginBottom: spacing.md },
   subtitle: { flex: 1 },
   row: { alignItems: 'flex-start', gap: spacing.md, padding: spacing.lg },
   iconBox: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },

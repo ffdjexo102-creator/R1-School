@@ -28,6 +28,10 @@ function tabIcon(name: IconName) {
   return TabBarIcon;
 }
 
+export const unstable_settings = {
+  initialRouteName: 'community',
+};
+
 export default function TabsLayout() {
   const theme = useTheme().theme;
   const { t } = useI18n();
@@ -47,6 +51,10 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: theme.background },
       }}>
       <Tabs.Screen
+        name="community"
+        options={{ title: t('nav.community'), tabBarIcon: tabIcon('people-outline') }}
+      />
+      <Tabs.Screen
         name="dashboard"
         options={{ title: t('nav.dashboard'), tabBarIcon: tabIcon('grid-outline') }}
       />
@@ -61,10 +69,6 @@ export default function TabsLayout() {
           tabBarIcon: tabIcon('chatbubbles-outline'),
           tabBarHideOnKeyboard: true,
         }}
-      />
-      <Tabs.Screen
-        name="community"
-        options={{ title: t('nav.community'), tabBarIcon: tabIcon('people-outline') }}
       />
       <Tabs.Screen
         name="profile"

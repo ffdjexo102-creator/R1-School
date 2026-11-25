@@ -23,6 +23,8 @@ type AuthTab = 'email' | 'phone';
 // the form rendered as if nothing had failed.
 function loginErrorCopy(code: string): string {
   switch (code) {
+    case 'access_denied':
+      return 'Sign-in was cancelled. You can try again whenever you like.';
     case 'session_used':
       return 'That sign-in attempt was already used or has expired. Please sign in again.';
     case 'auth_callback_error':
@@ -105,7 +107,7 @@ function LoginPageContent() {
   const handleGoogle = async () => {
     setError('');
     setLoading(true);
-    const res = await signInWithGoogle();
+    const res = await signInWithGoogle(nextPath);
     if (!res.success) {
       setError(res.error || 'Google sign-in failed.');
       setLoading(false);

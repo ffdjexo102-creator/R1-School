@@ -137,7 +137,7 @@ export function isInvalidAuthSession(error: unknown): boolean {
  *   sb-<ref>-auth-token-user                 (userStorage companion)
  */
 const SUPABASE_AUTH_COOKIE_PATTERN =
-  /^sb-.+-auth-token(?:(?:-code-verifier|-user)?\.\d+|-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]+-code-verifier|-user)?$/;
+  /^sb-.+-auth-token(?:(?:-code-verifier|-flows-code-verifier|-flow-[A-Za-z0-9_-]+-code-verifier|-user)?(?:\.\d+)?)?$/;
 
 /** True only for R1's own Supabase auth session cookies (never unrelated
  * cookies such as theme or consent cookies). */

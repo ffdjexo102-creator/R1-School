@@ -221,9 +221,9 @@ describe('Connect AI onboarding page', () => {
     storeSetItem.mockRestore();
   });
 
-  it('skips onboarding and redirects to /dashboard when already connected', async () => {
+  it('skips onboarding and redirects to /community when already connected', async () => {
     mockFetch(() => Promise.resolve(json({ connected: true })));
     render(<ConnectAiPage />);
-    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/community'));
   });
 });

@@ -7,7 +7,7 @@
  */
 
 export const ROUTES = {
-  home: '/dashboard',
+  home: '/community',
   signIn: '/sign-in',
   signUp: '/sign-up',
   resetPassword: '/reset-password',

@@ -1,12 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { detectContentDir } from '@/lib/i18n/direction';
+import { normalizeMathMarkdown } from '@/lib/ai/normalize-math';
 
 interface MarkdownRendererProps {
   content: string;
@@ -15,7 +16,8 @@ interface MarkdownRendererProps {
 }
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
-const REHYPE_PLUGINS = [rehypeKatex];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const REHYPE_PLUGINS: any[] = [[rehypeKatex, { throwOnError: false, strict: false }]];
 
 const MARKDOWN_COMPONENTS: Components = {
   // Headings
@@ -133,6 +135,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   language,
 }: MarkdownRendererProps) {
   const dir = detectContentDir(content, language);
+  const normalized = useMemo(() => normalizeMathMarkdown(content), [content]);
   return (
     <div dir={dir} lang={language || undefined} className={`markdown-body break-words ${className}`}>
       <ReactMarkdown
@@ -140,7 +143,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
         rehypePlugins={REHYPE_PLUGINS}
         components={MARKDOWN_COMPONENTS}
       >
-        {content}
+        {normalized}
       </ReactMarkdown>
     </div>
   );

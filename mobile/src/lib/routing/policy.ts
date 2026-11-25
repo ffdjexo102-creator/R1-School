@@ -15,7 +15,7 @@
 export const AUTH_ROUTES = ['/sign-in', '/sign-up', '/reset-password'] as const;
 
 /** The route an authenticated user lands on after sign-in. */
-export const HOME_ROUTE = '/dashboard';
+export const HOME_ROUTE = '/community';
 /** The route an unauthenticated user is sent to. */
 export const SIGN_IN_ROUTE = '/sign-in';
 

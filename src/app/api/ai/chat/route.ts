@@ -237,7 +237,9 @@ export async function POST(req: NextRequest) {
     }
 
     const extraSystem = extraSystemParts.join('\n\n').slice(0, 2000).trim();
-    const systemInstruction = `${personaConfig.prompt}\n\n${ADAPTIVE_LENGTH_RULE}\n\n${tutorContext.r1Block}${
+    const mathFormatRule =
+      'MATH NOTATION: Format all mathematical variables, equations, fractions, roots, matrices, integrals, and symbols in LaTeX using $...$ for inline math and $$...$$ on separate lines for block equations.';
+    const systemInstruction = `${personaConfig.prompt}\n\n${ADAPTIVE_LENGTH_RULE}\n\n${mathFormatRule}\n\n${tutorContext.r1Block}${
       tutorContext.policyBlock ? `\n\n${tutorContext.policyBlock}` : ''
     }\n\n${identityBlock}${extraSystem ? `\n\n${extraSystem}` : ''}`;
 

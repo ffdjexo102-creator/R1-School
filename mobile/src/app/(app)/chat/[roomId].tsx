@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -12,16 +12,15 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   AppText,
   Avatar,
-  Button,
   Card,
   Icon,
   Screen,
   Spinner,
   StateView,
-  TextField,
 } from '@/design/components';
 import { useTheme } from '@/design/theme';
 import { hitTarget, radius, spacing } from '@/design/tokens';
+import { useKeyboardOverlap } from '@/features/assistant/useKeyboardOverlap';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { useI18n } from '@/lib/i18n/provider';
@@ -131,6 +130,8 @@ export default function ChatThreadScreen() {
   const [pendingImage, setPendingImage] = useState<PickedImageAsset | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const { containerRef, keyboardOverlap, onContainerLayout } = useKeyboardOverlap(true);
 
   const state = useAsyncData<ThreadData>(
     async () => {
@@ -325,16 +326,20 @@ export default function ChatThreadScreen() {
   const isGroup = state.data.isGroup;
 
   return (
-    <Screen keyboard padded={false}>
+    <Screen keyboard={false} padded={false}>
       <Stack.Screen options={{ title }} />
-
-      <FlatList
-        ref={listRef}
-        data={messages}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.messages}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+      <View
+        ref={containerRef}
+        onLayout={onContainerLayout}
+        style={[styles.flex, { paddingBottom: keyboardOverlap }]}>
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.messages}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListEmptyComponent={
           <Card style={styles.emptyCard}>
             <AppText variant="small" tone="muted" align="center">
@@ -443,68 +448,136 @@ export default function ChatThreadScreen() {
         </View>
       ) : null}
 
-      <View
-        style={[
-          styles.composer,
-          { flexDirection: direction.row, borderTopColor: theme.border },
-        ]}>
-        <Pressable
-          onPress={() => void pickPhoto('camera')}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.camera')}
-          style={[styles.iconHitTarget, { backgroundColor: theme.surfaceSunken }]}>
-          <Icon name="camera-outline" size={20} color={theme.text} />
-        </Pressable>
-        <Pressable
-          onPress={() => void pickPhoto('gallery')}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.gallery')}
-          style={[styles.iconHitTarget, { backgroundColor: theme.surfaceSunken }]}>
-          <Icon name="images-outline" size={20} color={theme.text} />
-        </Pressable>
-        <TextField
-          label={t('chat.messagePlaceholder')}
-          placeholder={t('chat.messagePlaceholder')}
-          value={draft}
-          onChangeText={setDraft}
-          multiline
-          maxLength={4000}
-          style={styles.input}
-        />
-        <Button
-          label={t('chat.send')}
-          icon="send"
-          onPress={() => void send()}
-          loading={sending}
-          disabled={!draft.trim() && !pendingImage}
-          style={styles.send}
-        />
+        <View
+          style={[
+            styles.composerOuter,
+            { borderTopColor: theme.border, backgroundColor: theme.background },
+          ]}>
+          {attachOpen ? (
+            <View style={[styles.attachDrawer, { flexDirection: direction.row }]}>
+              <Pressable
+                onPress={() => {
+                  setAttachOpen(false);
+                  void pickPhoto('camera');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.camera')}
+                style={[
+                  styles.attachPill,
+                  {
+                    flexDirection: direction.row,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}>
+                <Icon name="camera-outline" size={16} color={theme.accentText} />
+                <AppText variant="caption">{t('common.camera')}</AppText>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setAttachOpen(false);
+                  void pickPhoto('gallery');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.gallery')}
+                style={[
+                  styles.attachPill,
+                  {
+                    flexDirection: direction.row,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}>
+                <Icon name="images-outline" size={16} color={theme.accentText} />
+                <AppText variant="caption">{t('common.gallery')}</AppText>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <View
+            style={[
+              styles.composerPill,
+              {
+                flexDirection: direction.row,
+                backgroundColor: theme.surface,
+                borderColor: theme.borderStrong,
+              },
+            ]}>
+            <Pressable
+              onPress={() => setAttachOpen((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.gallery')}
+              hitSlop={6}
+              style={[
+                styles.attachToggle,
+                { backgroundColor: attachOpen ? theme.accentSoft : theme.surfaceSunken },
+              ]}>
+              <Icon
+                name={attachOpen ? 'close-outline' : 'add'}
+                size={19}
+                color={attachOpen ? theme.accentText : theme.textMuted}
+              />
+            </Pressable>
+            <TextInput
+              placeholder={t('chat.messagePlaceholder')}
+              placeholderTextColor={theme.textFaint}
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              maxLength={4000}
+              accessibilityLabel={t('chat.messagePlaceholder')}
+              style={[
+                styles.input,
+                { color: theme.text, textAlign: direction.textAlign },
+              ]}
+            />
+            <Pressable
+              onPress={() => void send()}
+              disabled={sending || (!draft.trim() && !pendingImage)}
+              accessibilityRole="button"
+              accessibilityLabel={t('chat.send')}
+              style={[
+                styles.sendCircle,
+                {
+                  backgroundColor:
+                    draft.trim() || pendingImage ? theme.accent : theme.surfaceSunken,
+                },
+              ]}>
+              <Icon
+                name="send"
+                size={16}
+                color={draft.trim() || pendingImage ? theme.onAccent : theme.textFaint}
+              />
+            </Pressable>
+          </View>
+        </View>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   messages: {
     flexGrow: 1,
     justifyContent: 'flex-end',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
   },
   emptyCard: { marginTop: spacing.xl, paddingVertical: spacing.xl },
   messageRow: { alignItems: 'flex-end', gap: spacing.xs },
   messageRowMine: { justifyContent: 'flex-end' },
   bubble: {
     maxWidth: '82%',
-    gap: spacing.xs,
+    gap: 3,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: 7,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
+    borderRadius: 16,
   },
-  bubbleMine: { borderBottomRightRadius: radius.xs },
-  bubbleTheirs: { borderBottomLeftRadius: radius.xs },
+  bubbleMine: { borderBottomRightRadius: 4 },
+  bubbleTheirs: { borderBottomLeftRadius: 4 },
   chatImage: {
     width: 220,
     height: 165,
@@ -525,12 +598,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  errorWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
+  errorWrap: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
   errorCard: { borderColor: 'transparent' },
   pendingMediaBar: {
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
@@ -540,21 +613,60 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   pendingMediaName: { flex: 1 },
-  composer: {
-    alignItems: 'flex-end',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+  composerOuter: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
-  iconHitTarget: {
-    width: hitTarget.min,
-    height: hitTarget.min,
-    borderRadius: radius.md,
+  attachDrawer: {
+    gap: spacing.xs,
+  },
+  attachPill: {
+    minHeight: 32,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 5,
+  },
+  composerPill: {
+    alignItems: 'flex-end',
+    gap: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  attachToggle: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  input: { flex: 1 },
-  send: { width: 'auto' },
+  iconHitTarget: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    minHeight: 34,
+    maxHeight: 92,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
+  sendCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

@@ -11,6 +11,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Menu, MenuDivider, MenuItem, MenuLabel } from '@/components/ui/menu';
 import { LanguageMenu } from './LanguageMenu';
+import NotificationBell from '@/components/community/NotificationBell';
 import { useI18n } from '@/lib/i18n/provider';
 
 export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed: boolean; onToggleSidebar: () => void }) {
@@ -94,6 +95,8 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
               <Award className="h-3.5 w-3.5 text-slate-500" />
               <span className="tabular-nums">Level {user.level} · {user.xp.toLocaleString()} pts</span>
             </div>
+
+            <NotificationBell userId={user.id} />
 
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
             {/* Account menu - shared Menu primitive: portalled, Escape,

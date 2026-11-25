@@ -127,6 +127,15 @@ export function routeForNotificationData(
   if (typeof data.post_id === 'string' && data.post_id.trim()) {
     return `/community/${data.post_id.trim()}`;
   }
+  if (typeof data.lesson_id === 'string' && data.lesson_id.trim()) {
+    return `/lessons/${data.lesson_id.trim()}`;
+  }
+  if (typeof data.course_id === 'string' && data.course_id.trim()) {
+    return ROUTES.courses;
+  }
+  if (typeof data.presentation_id === 'string' && data.presentation_id.trim()) {
+    return `/presentation/${data.presentation_id.trim()}`;
+  }
   return ROUTES.notifications;
 }
 

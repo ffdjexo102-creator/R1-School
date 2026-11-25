@@ -14,6 +14,12 @@ describe('routeForNotificationData', () => {
     expect(routeForNotificationData({ post_id: 'post-99' })).toBe('/community/post-99');
   });
 
+  it('routes lesson_id, course_id, and presentation_id payloads cleanly', () => {
+    expect(routeForNotificationData({ lesson_id: 'les-1' })).toBe('/lessons/les-1');
+    expect(routeForNotificationData({ course_id: 'crs-2' })).toBe(ROUTES.courses);
+    expect(routeForNotificationData({ presentation_id: 'pres-3' })).toBe('/presentation/pres-3');
+  });
+
   it('falls back to the notifications inbox when payload is empty or unknown', () => {
     expect(routeForNotificationData(undefined)).toBe(ROUTES.notifications);
     expect(routeForNotificationData(null)).toBe(ROUTES.notifications);

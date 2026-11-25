@@ -8,21 +8,22 @@
  *  - unread notifications count via `public.notifications` + Realtime alert hook
  */
 
-import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import { AppHeader } from '@/design/components/AppHeader';
 import { AppText } from '@/design/components/AppText';
 import { Button } from '@/design/components/Button';
 import { Icon } from '@/design/components/Icon';
+import { NotificationBellButton } from '@/design/components/NotificationBellButton';
 import { Screen } from '@/design/components/Screen';
 import { Skeleton, SkeletonList } from '@/design/components/Feedback';
 import { StateView } from '@/design/components/StateView';
 import { Badge, Card, Divider, SectionHeader } from '@/design/components/Surfaces';
 import { FeatureCard } from '@/design/components/FeatureCard';
 import { useTheme } from '@/design/theme';
-import { hitTarget, radius, spacing } from '@/design/tokens';
+import { radius, spacing } from '@/design/tokens';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { fetchProfile } from '@/lib/supabase/profile';
@@ -31,11 +32,6 @@ import { API_ORIGIN, IS_API_ORIGIN_CONFIGURED } from '@/lib/supabase/env';
 import { useNetwork } from '@/lib/net/network';
 import { dashboardFeatures } from '@/features/registry';
 import { r1Fetch } from '@/features/shared/r1fetch';
-import { presentLocalNotification } from '@/lib/notifications/local';
-import {
-  getUnreadNotificationsCount,
-  subscribeToMyNotifications,
-} from '@/lib/supabase/notifications';
 import { navigatePush } from '@/lib/routing/navigation';
 import { ROUTES } from '@/lib/routing/routes';
 import { useI18n } from '@/lib/i18n/provider';
@@ -71,31 +67,6 @@ export default function DashboardScreen() {
     { enabled: Boolean(userId) && IS_API_ORIGIN_CONFIGURED },
   );
 
-  const unread = useAsyncData(
-    () => getUnreadNotificationsCount(userId as string),
-    [userId],
-    { enabled: Boolean(userId) },
-  );
-
-  const reloadUnread = unread.reload;
-
-  useEffect(() => {
-    if (!userId) return undefined;
-    const channel = subscribeToMyNotifications(userId, (inserted) => {
-      if (inserted) {
-        void presentLocalNotification({
-          title: inserted.title,
-          body: inserted.body,
-          data: inserted.data,
-        });
-      }
-      reloadUnread();
-    });
-    return () => {
-      void channel.unsubscribe();
-    };
-  }, [userId, reloadUnread]);
-
   const stats = {
     level: profile.data?.current_level ?? 1,
     xp: profile.data?.xp_total ?? 0,
@@ -104,7 +75,6 @@ export default function DashboardScreen() {
   const refreshing = profile.refreshing || plan.refreshing || welcome.refreshing;
   const onRefresh = () => {
     profile.reload();
-    unread.reload();
     if (IS_API_ORIGIN_CONFIGURED) {
       plan.reload();
       welcome.reload();
@@ -120,27 +90,6 @@ export default function DashboardScreen() {
 
   const heading = user ? profile.data?.display_name || user.displayName || user.email : '';
   const needsWelcome = welcome.data?.welcome?.onboarded === false;
-  const unreadCount = unread.data ?? 0;
-
-  const bellAction = (
-    <Pressable
-      onPress={() => navigatePush(ROUTES.notifications)}
-      accessibilityRole="button"
-      accessibilityLabel={t('nav.notifications')}
-      style={({ pressed }) => [
-        styles.bellButton,
-        {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}>
-      <Icon name="notifications-outline" size={20} color={theme.text} />
-      {unreadCount > 0 ? (
-        <View style={[styles.unreadBadge, { backgroundColor: theme.accent }]} />
-      ) : null}
-    </Pressable>
-  );
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={onRefresh}>
@@ -148,7 +97,7 @@ export default function DashboardScreen() {
         title={t('dashboard.greeting', { name: heading })}
         subtitle={t('dashboard.overview')}
         kicker={t('app.name')}
-        action={bellAction}
+        action={<NotificationBellButton />}
       />
 
       {needsWelcome ? (
@@ -291,22 +240,6 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   section: { marginTop: spacing.xxl, marginBottom: spacing.md },
-  bellButton: {
-    width: hitTarget.min,
-    height: hitTarget.min,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unreadBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   welcomeCard: { marginTop: spacing.lg, gap: spacing.sm },
   welcomeButton: { marginTop: spacing.xs },
   metrics: { alignItems: 'center', gap: spacing.lg, marginBottom: spacing.md },

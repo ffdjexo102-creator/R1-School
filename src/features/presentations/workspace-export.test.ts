@@ -85,8 +85,8 @@ describe('editor workspace architecture', () => {
     // has nowhere useful to sit: on a phone it landed on the presenter's own
     // "Snap guides" control. Both floating affordances must be gated on
     // `presenting` so the presenter sees only presenter controls.
-    expect(SRC).toMatch(/!presenting && !dockOpen && !shared && dockTab === 'agent' && \(\s*<MinimizedAgent/);
-    expect(SRC).toMatch(/!presenting && !dockOpen && \(shared \|\| dockTab !== 'agent'\)/);
+    expect(SRC).toMatch(/!presenting && !agentOverlayOpen && !shared && \(\s*<MinimizedAgent/);
+    expect(SRC).toMatch(/!presenting && !dockOpen && \(/);
   });
 
   it('keeps the JSX free of stray text nodes inside grid containers', () => {

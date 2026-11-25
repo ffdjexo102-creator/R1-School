@@ -15,11 +15,13 @@ import { useTheme } from '@/design/theme';
 import { fontFamily, radius, spacing } from '@/design/tokens';
 import { useI18n } from '@/lib/i18n/provider';
 import { copyTextToClipboard } from '@/lib/native/media';
+import { MathRenderer } from './MathRenderer';
 
 type BlockNode =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4; text: string }
   | { kind: 'paragraph'; text: string }
   | { kind: 'code'; language: string; code: string }
+  | { kind: 'math'; tex: string }
   | { kind: 'list'; ordered: boolean; items: { marker: string; text: string }[] }
   | { kind: 'quote'; text: string }
   | { kind: 'divider' }
@@ -30,6 +32,7 @@ type InlineToken =
   | { kind: 'bold'; text: string }
   | { kind: 'italic'; text: string }
   | { kind: 'code'; text: string }
+  | { kind: 'math'; tex: string }
   | { kind: 'link'; label: string; url: string };
 
 const HEADING_RE = /^(#{1,4})\s+(.+)$/;
@@ -57,6 +60,40 @@ export function parseMarkdownBlocks(source: string): BlockNode[] {
 
     if (!trimmed) {
       i += 1;
+      continue;
+    }
+
+    // Block display math: $$...$$ or \[...\] (single-line or multi-line, streaming-safe)
+    if (trimmed.startsWith('$$') || trimmed.startsWith('\\[')) {
+      const openDelim = trimmed.startsWith('$$') ? '$$' : '\\[';
+      const closeDelim = openDelim === '$$' ? '$$' : '\\]';
+      const afterOpen = trimmed.slice(openDelim.length);
+      const sameLineClose = afterOpen.indexOf(closeDelim);
+      if (sameLineClose !== -1) {
+        const tex = afterOpen.slice(0, sameLineClose).trim();
+        if (tex) blocks.push({ kind: 'math', tex });
+        const remainder = afterOpen.slice(sameLineClose + closeDelim.length).trim();
+        if (remainder) {
+          blocks.push({ kind: 'paragraph', text: remainder });
+        }
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [];
+      if (afterOpen.trim()) mathLines.push(afterOpen.trim());
+      i += 1;
+      while (i < lines.length && !lines[i].includes(closeDelim)) {
+        mathLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length && lines[i].includes(closeDelim)) {
+        const endIdx = lines[i].indexOf(closeDelim);
+        const beforeClose = lines[i].slice(0, endIdx).trim();
+        if (beforeClose) mathLines.push(beforeClose);
+        i += 1;
+      }
+      const tex = mathLines.join('\n').trim();
+      if (tex) blocks.push({ kind: 'math', tex });
       continue;
     }
 
@@ -150,6 +187,8 @@ export function parseMarkdownBlocks(source: string): BlockNode[] {
       if (
         !tLine ||
         FENCE_RE.test(tLine) ||
+        tLine.startsWith('$$') ||
+        tLine.startsWith('\\[') ||
         HEADING_RE.test(tLine) ||
         QUOTE_RE.test(tLine) ||
         DIVIDER_RE.test(tLine) ||
@@ -179,16 +218,28 @@ export function tokenizeInline(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   let cursor = 0;
 
-  // Safe, single-pass non-backtracking inline pattern scanner
-  const INLINE_RE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
+  // Safe, single-pass non-backtracking inline pattern scanner (supports inline LaTeX)
+  const INLINE_RE =
+    /(`[^`\n]+`|\\\([^)\n]+\\\)|\$(?!\s)[^$\n]*\S\$|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
   let match: RegExpExecArray | null;
   while ((match = INLINE_RE.exec(text)) !== null) {
+    const raw = match[0];
+    // Guard against treating two plain prices like "$10 and $20" as inline math
+    if (raw.startsWith('$') && raw.endsWith('$')) {
+      const inner = raw.slice(1, -1);
+      if (/^\d+(?:[.,]\d+)?\s/.test(inner)) {
+        continue;
+      }
+    }
     if (match.index > cursor) {
       tokens.push({ kind: 'text', text: text.slice(cursor, match.index) });
     }
-    const raw = match[0];
     if (raw.startsWith('`') && raw.endsWith('`')) {
       tokens.push({ kind: 'code', text: raw.slice(1, -1) });
+    } else if (raw.startsWith('\\(') && raw.endsWith('\\)')) {
+      tokens.push({ kind: 'math', tex: raw.slice(2, -2).trim() });
+    } else if (raw.startsWith('$') && raw.endsWith('$')) {
+      tokens.push({ kind: 'math', tex: raw.slice(1, -1).trim() });
     } else if (
       (raw.startsWith('**') && raw.endsWith('**')) ||
       (raw.startsWith('__') && raw.endsWith('__'))
@@ -259,6 +310,11 @@ function InlineText({
               ]}>
               {` ${tok.text} `}
             </Text>
+          );
+        }
+        if (tok.kind === 'math') {
+          return (
+            <MathRenderer key={idx} tex={tok.tex} />
           );
         }
         if (tok.kind === 'link') {
@@ -351,6 +407,9 @@ export function AssistantMarkdown({ content }: AssistantMarkdownProps) {
   return (
     <View style={styles.container}>
       {blocks.map((block, index) => {
+        if (block.kind === 'math') {
+          return <MathRenderer key={index} tex={block.tex} display />;
+        }
         if (block.kind === 'code') {
           return <CodeBlock key={index} language={block.language} code={block.code} />;
         }

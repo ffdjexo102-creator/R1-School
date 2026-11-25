@@ -8,10 +8,17 @@ const CONSUMABLE_TYPES: EmailOtpType[] = ['signup', 'email', 'recovery', 'email_
 
 function getPublicOrigin(request: Request): string {
   const url = new URL(request.url);
-  const host = url.host;
-  if (host.startsWith('0.0.0.0') || host.startsWith('[::') || host === '::') {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const rawHost = forwardedHost || request.headers.get('host')?.split(',')[0]?.trim() || url.host;
+  if (rawHost.startsWith('0.0.0.0') || rawHost.startsWith('[::') || rawHost === '::') {
     const port = url.port ? `:${url.port}` : '';
     return `${url.protocol}//localhost${port}`;
+  }
+  if (forwardedHost) {
+    const rawProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    const isLocal = rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1');
+    const proto = rawProto === 'http' && isLocal ? 'http' : rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    return `${proto}://${rawHost}`;
   }
   return url.origin;
 }
@@ -63,6 +70,10 @@ export async function GET(request: Request) {
       errorCode === 'flow_state_already_used' ||
       errorCode === 'flow_state_not_found' ||
       errorCode === 'bad_code_verifier';
+    console.warn('[auth/callback] exchangeCodeForSession failed', {
+      code: errorCode || undefined,
+      status: (error as { status?: unknown }).status ?? undefined,
+    });
     if (codeAlreadyConsumed) {
       const { data, error: userError } = await supabase.auth.getUser();
       if (!userError && data?.user) {
@@ -73,6 +84,11 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.redirect(`${origin}/auth/login?error=auth_callback_error`);
+  }
+
+  const providerError = searchParams.get('error');
+  if (providerError === 'access_denied') {
+    return NextResponse.redirect(`${origin}/auth/login?error=access_denied`);
   }
 
   // Nothing to consume.

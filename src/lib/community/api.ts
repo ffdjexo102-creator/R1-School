@@ -41,7 +41,17 @@ export interface CommunityNotification {
   title: string;
   body: string;
   type: string;
-  data: { post_id?: string; comment_id?: string; report_id?: string; status?: string };
+  data: {
+    post_id?: string;
+    comment_id?: string;
+    room_id?: string;
+    course_id?: string;
+    lesson_id?: string;
+    presentation_id?: string;
+    url?: string;
+    report_id?: string;
+    status?: string;
+  };
   is_read: boolean;
   created_at: string;
 }

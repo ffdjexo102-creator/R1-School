@@ -50,7 +50,7 @@ interface AuthContextType {
   }) => Promise<{ success: boolean; error?: string; pendingVerification?: boolean }>;
   signInWithEmail: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   // OAuth
-  signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
+  signInWithGoogle: (nextPath?: string) => Promise<{ success: boolean; error?: string }>;
   // Phone OTP
   signInWithPhone: (phone: string) => Promise<{ success: boolean; error?: string }>;
   verifyPhoneOtp: (phone: string, token: string) => Promise<{ success: boolean; error?: string }>;
@@ -387,11 +387,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // ── Google OAuth ───────────────────────────────────────────────────────────
-  const signInWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
+  const signInWithGoogle = async (nextPath?: string): Promise<{ success: boolean; error?: string }> => {
+    const safeNext =
+      nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
+        ? nextPath
+        : '/community';
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${getPublicOrigin()}/auth/callback`,
+        redirectTo: `${getPublicOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         queryParams: {
           access_type: 'offline',
           prompt: 'consent',

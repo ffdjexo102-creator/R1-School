@@ -1,7 +1,10 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import { collectSupabaseAuthCookieNames } from '@/lib/supabase/session-recovery';
+import {
+  collectSupabaseAuthCookieNames,
+  isSupabaseAuthSessionCookieName,
+} from '@/lib/supabase/session-recovery';
 import { createAuthServerObserver, type AuthServerVerdict } from '@/lib/supabase/auth-server-verdict';
 import { getSupabasePublicConfig, getSupabaseUrl } from '@/lib/supabase/public-config';
 
@@ -14,19 +17,11 @@ const HARDENED_COOKIE_OPTIONS: CookieOptions = {
   path: '/',
 };
 
-// The Supabase auth session cookie (sb-<ref>-auth-token, incl. chunk suffixes)
-// must stay readable by JavaScript: @supabase/ssr's createBrowserClient reads
-// and writes the session exclusively through document.cookie, which cannot see
-// httpOnly cookies. An httpOnly session cookie makes every browser-side
-// Supabase call lose its Authorization header — PostgREST then treats the
-// request as the anon role and answers 401.
-// All other cookies keep the hardened flags.
-function isSessionCookie(name: string): boolean {
-  return /^sb-.+-auth-token(\.\d+)?$/.test(name);
-}
-
-function cookieOptions(name: string, options: CookieOptions): CookieOptions {
-  return isSessionCookie(name)
+// All @supabase/ssr client cookies (session token, chunks, user, and PKCE
+// code-verifier cookies) stay readable by document.cookie so createBrowserClient
+// never loses access to the session or PKCE verifier over HTTPS on Vercel.
+export function middlewareCookieOptions(name: string, options: CookieOptions): CookieOptions {
+  return isSupabaseAuthSessionCookieName(name)
     ? { ...options, ...HARDENED_COOKIE_OPTIONS, httpOnly: false }
     : { ...options, ...HARDENED_COOKIE_OPTIONS };
 }
@@ -65,12 +60,12 @@ export async function updateSession(request: NextRequest): Promise<{
         },
         set(name: string, value: string, options: CookieOptions) {
           // options (ssr defaults) spread FIRST so the hardened flags always win
-          request.cookies.set({ name, value, ...cookieOptions(name, options) });
-          response.cookies.set({ name, value, ...cookieOptions(name, options) });
+          request.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
+          response.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
         },
         remove(name: string, options: CookieOptions) {
-          request.cookies.set({ name, value: '', ...cookieOptions(name, options) });
-          response.cookies.set({ name, value: '', ...cookieOptions(name, options) });
+          request.cookies.set({ name, value: '', ...middlewareCookieOptions(name, options) });
+          response.cookies.set({ name, value: '', ...middlewareCookieOptions(name, options) });
         },
       },
     }

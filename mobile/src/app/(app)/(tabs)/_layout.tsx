@@ -56,7 +56,11 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="assistant"
-        options={{ title: t('nav.aiTutor'), tabBarIcon: tabIcon('chatbubbles-outline') }}
+        options={{
+          title: t('nav.aiTutor'),
+          tabBarIcon: tabIcon('chatbubbles-outline'),
+          tabBarHideOnKeyboard: true,
+        }}
       />
       <Tabs.Screen
         name="community"

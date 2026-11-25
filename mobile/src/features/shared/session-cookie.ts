@@ -13,12 +13,12 @@
  * the phone with **zero server-side changes**, while the server keeps its
  * cookie-origin security model.
  *
- * Fidelity notes — verified against the installed `@supabase/ssr@0.1.0`
- * (`node_modules/@supabase/ssr/dist/index.mjs`):
+ * Fidelity notes — verified against both `@supabase/ssr@0.1.0` and the
+ * installed `@supabase/ssr@0.12.7` (`node_modules/@supabase/ssr/dist/module/cookies.js`):
  *  - key: `sb-<project-ref>-auth-token` (supabase-js default, since the server
  *    passes no `cookieOptions.name`);
- *  - value: the RAW `JSON.stringify(session)` string — 0.1.x does not
- *    base64-prefix — split so each chunk satisfies
+ *  - value: raw `JSON.stringify(session)` string (`decodeChunkedCookieValue()`
+ *    accepts raw JSON payloads directly without requiring a `base64-` prefix);
  *    `encodeURIComponent(chunk).length <= MAX_CHUNK_SIZE` (3180);
  *  - chunk names: `<key>.0`, `<key>.1`, ... (unsuffixed when it fits);
  *  - value encoding: the `cookie` package's `encode()`.

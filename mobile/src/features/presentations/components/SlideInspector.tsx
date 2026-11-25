@@ -53,14 +53,19 @@ export function SlideInspector({ document, slideId, deckTitle, onDocumentChange 
     );
   }
 
+  const rawNotes = typeof slide.notes === 'string' ? slide.notes : '';
+  const rawHtml = typeof slide.source?.html === 'string' ? slide.source.html : '';
+  const rawCss = typeof slide.source?.css === 'string' ? slide.source.css : '';
+  const rawJs = typeof slide.source?.js === 'string' ? slide.source.js : '';
+
   const value =
     tab === 'notes'
-      ? (slide.notes ?? '')
+      ? rawNotes
       : tab === 'html'
-        ? (slide.source?.html ?? '')
+        ? rawHtml
         : tab === 'css'
-          ? (slide.source?.css ?? '')
-          : (slide.source?.js ?? '');
+          ? rawCss
+          : rawJs;
 
   const handleChange = (text: string) => {
     if (tab === 'notes') onDocumentChange(setSlideNotes(document, slideId, text));
@@ -69,11 +74,16 @@ export function SlideInspector({ document, slideId, deckTitle, onDocumentChange 
 
   return (
     <View style={styles.root}>
-      <SlidePreview slide={slide} deckTitle={deckTitle} style={styles.preview} />
+      <SlidePreview
+        slide={slide}
+        deckTitle={deckTitle}
+        deckTheme={document.theme}
+        style={styles.preview}
+      />
 
       <TextField
         label={t('presentations.slideNameLabel')}
-        value={slide.name ?? ''}
+        value={typeof slide.name === 'string' ? slide.name : ''}
         onChangeText={(name) => onDocumentChange(renameSlide(document, slideId, name))}
         maxLength={120}
         style={styles.nameField}

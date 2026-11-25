@@ -26,7 +26,6 @@ import React, {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
 
@@ -38,7 +37,19 @@ import {
   type SessionProfile,
 } from '@/lib/auth/profile';
 import { isValidEmail, mapAuthError, normalizeEmail, validateCredentials } from '@/lib/auth/errors';
+import {
+  AUTH_REDIRECT_PATH,
+  authRedirectUrl,
+  parseAuthCode,
+  parseAuthError,
+  parseAuthTokens,
+  setOAuthInFlight,
+} from '@/lib/auth/oauth';
 import type { MessageKey } from '@/lib/i18n/messages';
+
+WebBrowser.maybeCompleteAuthSession();
+
+export { AUTH_REDIRECT_PATH, authRedirectUrl, parseAuthCode };
 
 /** Every auth action resolves to this — never throws at the call site. */
 export type AuthResult = { ok: true } | { ok: false; error: MessageKey };
@@ -69,29 +80,6 @@ export interface AuthValue {
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
-
-/** The deep link the OAuth / recovery redirect comes back on. */
-export const AUTH_REDIRECT_PATH = 'auth-callback';
-
-export function authRedirectUrl(): string {
-  return Linking.createURL(AUTH_REDIRECT_PATH);
-}
-
-/** Pure: pull the PKCE `code` out of a redirect URL, or null. */
-export function parseAuthCode(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    const code = parsed.searchParams.get('code');
-    if (code) return code;
-    // Some providers put the code in the fragment or a nested redirect target.
-    const hash = parsed.hash.replace(/^#/, '');
-    const fromHash = new URLSearchParams(hash).get('code');
-    return fromHash || null;
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = getSupabaseClient();
@@ -232,25 +220,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    setOAuthInFlight(true);
     try {
-      const redirectTo = authRedirectUrl();
+      const redirectTo = authRedirectUrl('oauth');
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: true },
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
       });
       if (error) return { ok: false, error: mapAuthError(error, 'signIn') };
       if (!data?.url) return { ok: false, error: 'auth.providerDisabled' };
 
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (result.type !== 'success') return { ok: false, error: 'auth.networkError' };
+      if (result.type !== 'success') {
+        const { data: current } = await supabase.auth.getSession();
+        if (current.session) return { ok: true };
+        return { ok: false, error: 'auth.googleCancelled' };
+      }
+
+      const oauthError = parseAuthError(result.url);
+      if (oauthError) return { ok: false, error: mapAuthError(oauthError, 'signIn') };
 
       const code = parseAuthCode(result.url);
-      if (!code) return { ok: false, error: 'auth.providerDisabled' };
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-      if (exchangeError) return { ok: false, error: mapAuthError(exchangeError, 'signIn') };
-      return { ok: true };
+      if (code) {
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeError) return { ok: false, error: mapAuthError(exchangeError, 'signIn') };
+        return { ok: true };
+      }
+
+      const tokens = parseAuthTokens(result.url);
+      if (tokens) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: tokens.accessToken,
+          refresh_token: tokens.refreshToken,
+        });
+        if (sessionError) return { ok: false, error: mapAuthError(sessionError, 'signIn') };
+        return { ok: true };
+      }
+
+      return { ok: false, error: 'auth.networkError' };
     } catch (error) {
       return { ok: false, error: mapAuthError(error, 'signIn') };
+    } finally {
+      setOAuthInFlight(false);
     }
   }, [supabase]);
 
@@ -260,7 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!isValidEmail(clean)) return { ok: false, error: 'auth.invalidEmail' };
       try {
         const { error } = await supabase.auth.resetPasswordForEmail(clean, {
-          redirectTo: authRedirectUrl(),
+          redirectTo: authRedirectUrl('recovery'),
         });
         if (error) return { ok: false, error: mapAuthError(error, 'reset') };
         return { ok: true };

@@ -59,3 +59,17 @@ export async function getAccessToken(): Promise<string | null> {
   const { data } = await getSupabaseClient().auth.getSession();
   return data.session?.access_token ?? null;
 }
+
+/**
+ * Force a session refresh (used after an HTTP 401 before failing loudly).
+ * Returns the fresh access token or null if the refresh token itself expired.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+    const { data, error } = await getSupabaseClient().auth.refreshSession();
+    if (error) return null;
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}

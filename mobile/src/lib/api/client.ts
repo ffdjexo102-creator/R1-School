@@ -19,7 +19,7 @@
  */
 
 import { API_ORIGIN, IS_API_ORIGIN_CONFIGURED } from '@/lib/supabase/env';
-import { getAccessToken } from '@/lib/supabase/client';
+import * as supabaseClient from '@/lib/supabase/client';
 import { AppError, describeForLog, isAbort, isNetworkFailure, kindForStatus } from './errors';
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
@@ -99,46 +99,60 @@ export async function apiFetch<T = unknown>(path: string, options: ApiFetchOptio
 
   const { method = 'GET', body, query, auth = 'required', timeoutMs = DEFAULT_TIMEOUT_MS, signal } = options;
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const perform = async (tokenOverride?: string | null): Promise<Response> => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-  if (auth !== 'none') {
-    const token = await getAccessToken();
-    if (!token) {
-      if (auth === 'required') throw new AppError('unauthorized');
-    } else {
-      headers.Authorization = `Bearer ${token}`;
+    if (auth !== 'none') {
+      const token = tokenOverride ?? (await supabaseClient.getAccessToken());
+      if (!token) {
+        if (auth === 'required') throw new AppError('unauthorized');
+      } else {
+        headers.Authorization = `Bearer ${token}`;
+      }
     }
-  }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  // Forward an externally supplied signal (component unmount) to the controller.
-  const forwardAbort = () => controller.abort();
-  signal?.addEventListener('abort', forwardAbort);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // Forward an externally supplied signal (component unmount) to the controller.
+    const forwardAbort = () => controller.abort();
+    signal?.addEventListener('abort', forwardAbort);
 
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, query), {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
-      // `no-store` equivalent: RN ignores cache headers, which is what we want.
-      cache: 'no-store',
-    });
-  } catch (error) {
-    if (isAbort(error)) {
-      if (signal?.aborted) throw error; // caller cancelled: let it propagate
-      throw new AppError('timeout', { detail: `${path} timed out after ${timeoutMs}ms` });
+    try {
+      return await fetch(buildUrl(path, query), {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+        // Prevent Android OkHttp CookieJar from caching or sending stale cookies.
+        credentials: 'omit',
+        cache: 'no-store',
+      });
+    } catch (error) {
+      if (isAbort(error)) {
+        if (signal?.aborted) throw error; // caller cancelled: let it propagate
+        throw new AppError('timeout', { detail: `${path} timed out after ${timeoutMs}ms` });
+      }
+      if (isNetworkFailure(error)) {
+        throw new AppError('offline', { detail: describeForLog(error) });
+      }
+      throw new AppError('unknown', { detail: describeForLog(error) });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', forwardAbort);
     }
-    if (isNetworkFailure(error)) {
-      throw new AppError('offline', { detail: describeForLog(error) });
+  };
+
+  let response = await perform();
+  if (
+    response.status === 401 &&
+    auth !== 'none' &&
+    typeof supabaseClient.refreshAccessToken === 'function'
+  ) {
+    const refreshed = await supabaseClient.refreshAccessToken();
+    if (refreshed) {
+      response = await perform(refreshed);
     }
-    throw new AppError('unknown', { detail: describeForLog(error) });
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', forwardAbort);
   }
 
   if (response.status === 204) return null as T;

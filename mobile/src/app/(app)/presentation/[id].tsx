@@ -3,24 +3,38 @@
  *
  * A thin shell: it fetches the deck through the shared `useAsyncData`
  * primitive, renders the honest non-content states (unconfigured, loading,
- * error, empty), and then mounts the editable surface keyed by the deck's
- * version. The key is the state model — see `DeckEditor` for why.
+ * error, empty), validates the document payload, and mounts the editable
+ * surface inside an `ErrorBoundary` keyed by deck id + version.
  */
 
 import React, { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { Button, Screen, SkeletonList, StateView } from '@/design/components';
+import { Button, ErrorBoundary, Screen, SkeletonList, StateView } from '@/design/components';
 import { spacing } from '@/design/tokens';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { useI18n } from '@/lib/i18n/provider';
 import { IS_API_ORIGIN_CONFIGURED } from '@/lib/supabase/env';
-import { navigatePush } from '@/lib/routing/navigation';
+import { navigatePush, navigateReplace } from '@/lib/routing/navigation';
 import { ROUTES } from '@/lib/routing/routes';
 
-import { fetchDeck } from '@/features/presentations/deck-api';
+import { fetchDeck, type DeckDocument } from '@/features/presentations/deck-api';
 import { DeckEditor } from '@/features/presentations/components/DeckEditor';
+
+function normalizeDocument(raw: unknown, fallbackId: string, fallbackTitle: string): DeckDocument | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Partial<DeckDocument>;
+  return {
+    schemaVersion: typeof record.schemaVersion === 'number' ? record.schemaVersion : 1,
+    id: typeof record.id === 'string' && record.id ? record.id : fallbackId,
+    title: typeof record.title === 'string' ? record.title : fallbackTitle,
+    ownerId: typeof record.ownerId === 'string' ? record.ownerId : '',
+    ...(record.theme && typeof record.theme === 'object' ? { theme: record.theme } : {}),
+    slides: Array.isArray(record.slides) ? record.slides : [],
+    ...record,
+  };
+}
 
 export default function DeckEditorScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -33,8 +47,6 @@ export default function DeckEditorScreen() {
 
   // Lifted above the keyed editor so selection survives a remount after save.
   const [selectedSlideId, setSelectedSlideId] = useState<string | null>(null);
-
-  // ── Honest non-content states ───────────────────────────────────────────────
 
   if (!IS_API_ORIGIN_CONFIGURED || !deckId) {
     return (
@@ -85,29 +97,52 @@ export default function DeckEditorScreen() {
     );
   }
 
-  if (!deck.data) {
+  const normalizedDoc = deck.data
+    ? normalizeDocument(deck.data.document, deck.data.id, deck.data.title)
+    : null;
+
+  if (!deck.data || !normalizedDoc) {
     return (
       <>
         <Stack.Screen options={{ title: t('presentations.title') }} />
         <Screen scroll>
-          <StateView kind="empty" title={t('presentations.emptyTitle')} onRetry={deck.reload} />
+          <StateView
+            kind="empty"
+            title={t('presentations.loadDeckError')}
+            onRetry={deck.reload}
+            action={
+              <Button
+                label={t('presentations.title')}
+                variant="ghost"
+                fullWidth={false}
+                onPress={() => navigateReplace(ROUTES.presentations)}
+                style={styles.backToList}
+              />
+            }
+          />
         </Screen>
       </>
     );
   }
 
-  // ── Editable surface, remounted whenever the server copy changes ────────────
-
   return (
-    <DeckEditor
-      key={`${deck.data.id}:${deck.data.version}`}
-      deckId={deckId}
-      serverDocument={deck.data.document}
-      version={deck.data.version}
-      selectedSlideId={selectedSlideId}
-      onSelectSlide={setSelectedSlideId}
-      onChangedOnServer={deck.reload}
-    />
+    <ErrorBoundary
+      fallbackTitle={t('presentations.loadDeckError')}
+      fallbackBody={t('state.errorBody')}
+      retryLabel={t('common.retry')}
+      backLabel={t('presentations.title')}
+      onReset={deck.reload}
+      onBack={() => navigateReplace(ROUTES.presentations)}>
+      <DeckEditor
+        key={`${deck.data.id}:${deck.data.version}`}
+        deckId={deckId}
+        serverDocument={normalizedDoc}
+        version={deck.data.version}
+        selectedSlideId={selectedSlideId}
+        onSelectSlide={setSelectedSlideId}
+        onChangedOnServer={deck.reload}
+      />
+    </ErrorBoundary>
   );
 }
 

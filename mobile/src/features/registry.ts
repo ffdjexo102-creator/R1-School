@@ -44,16 +44,28 @@ export const FEATURES: Feature[] = [
   {
     id: 'lessons',
     titleKey: 'nav.lessons',
-    blurbKey: 'lessons.emptyBody',
+    blurbKey: 'lessons.subtitle',
     icon: 'school-outline',
-    status: 'planned',
+    status: 'implemented',
     href: '/lessons',
+  },
+  {
+    id: 'assessments',
+    titleKey: 'nav.assessments',
+    blurbKey: 'assessments.subtitle',
+    icon: 'clipboard-outline',
+    // Overview, start/resume, one-question flow, submission and the server's
+    // score/advancement verdict all run against `/api/r1/assessments`. Written
+    // items are stored for human review rather than auto-graded.
+    status: 'implemented',
+    href: '/assessments',
   },
   {
     id: 'courses',
     titleKey: 'nav.courses',
+    blurbKey: 'courses.subtitle',
     icon: 'sparkles-outline',
-    status: 'planned',
+    status: 'implemented',
     href: '/courses',
   },
   {
@@ -61,7 +73,7 @@ export const FEATURES: Feature[] = [
     titleKey: 'nav.aiTutor',
     blurbKey: 'assistant.subtitle',
     icon: 'chatbubbles-outline',
-    status: 'planned',
+    status: 'implemented',
     href: '/assistant',
   },
   {
@@ -69,7 +81,7 @@ export const FEATURES: Feature[] = [
     titleKey: 'nav.chat',
     blurbKey: 'chat.subtitle',
     icon: 'chatbox-ellipses-outline',
-    status: 'planned',
+    status: 'implemented',
     href: '/chat',
   },
   {
@@ -77,7 +89,7 @@ export const FEATURES: Feature[] = [
     titleKey: 'nav.community',
     blurbKey: 'community.subtitle',
     icon: 'people-outline',
-    status: 'planned',
+    status: 'implemented',
     href: '/community',
   },
   {
@@ -101,14 +113,28 @@ export const FEATURES: Feature[] = [
     titleKey: 'nav.lab',
     blurbKey: 'lab.subtitle',
     icon: 'flask-outline',
-    status: 'planned',
+    status: 'integrated',
     href: '/lab',
+  },
+  {
+    id: 'r1tube',
+    titleKey: 'nav.r1tube',
+    blurbKey: 'r1tube.tagline',
+    icon: 'play-circle-outline',
+    // Discovery, watch page, comments, reactions, subscriptions, history,
+    // liked and Watch Later all call the real `/api/r1tube/*` routes with a
+    // session. Uploading and the teacher studio stay on the web.
+    status: 'integrated',
+    href: '/r1tube',
   },
   {
     id: 'progress',
     titleKey: 'nav.progress',
+    blurbKey: 'progress.subtitle',
     icon: 'ribbon-outline',
-    status: 'planned',
+    // Level, XP, the global leaderboard and the XP ledger all read real rows;
+    // no client-side level curve is invented.
+    status: 'implemented',
     href: '/progress',
   },
   {
@@ -118,6 +144,23 @@ export const FEATURES: Feature[] = [
     icon: 'card-outline',
     status: 'integrated',
     href: '/plans',
+  },
+  {
+    id: 'notifications',
+    titleKey: 'nav.notifications',
+    blurbKey: 'notifications.subtitle',
+    icon: 'notifications-outline',
+    status: 'implemented',
+    href: '/notifications',
+  },
+  {
+    id: 'staff',
+    titleKey: 'nav.staff',
+    blurbKey: 'staff.subtitle',
+    icon: 'shield-checkmark-outline',
+    status: 'integrated',
+    href: '/staff',
+    roles: ['teacher', 'admin', 'super_admin'],
   },
   {
     id: 'profile',
@@ -147,7 +190,18 @@ export function featuresForRoles(roles: readonly string[] | undefined): Feature[
 }
 
 /** The subset surfaced on the dashboard quick-access grid. */
-export const DASHBOARD_FEATURE_IDS = ['lessons', 'plans', 'community', 'assistant'] as const;
+export const DASHBOARD_FEATURE_IDS = [
+  'courses',
+  'lessons',
+  'assessments',
+  'presentations',
+  'lab',
+  'r1tube',
+  'community',
+  'assistant',
+  'chat',
+  'plans',
+] as const;
 
 export function dashboardFeatures(): Feature[] {
   return DASHBOARD_FEATURE_IDS.map((id) => featureById(id)).filter((f): f is Feature => Boolean(f));

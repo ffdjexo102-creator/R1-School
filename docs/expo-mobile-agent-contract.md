@@ -61,6 +61,7 @@ Data flow for a screen: `route file` → `useAsyncData` → `src/lib/supabase/<d
 | `/` | `index.tsx` | public — redirects to `/dashboard` or `/sign-in` |
 | `/sign-in`, `/sign-up`, `/reset-password` | `(auth)/*` | public |
 | `/dashboard`, `/lessons`, `/assistant`, `/community`, `/profile` | `(app)/(tabs)/*` | authenticated — the five tabs |
+| `/lessons/new`, `/lessons/[id]`, `/community/new`, `/community/[postId]`, `/chat/[roomId]` | `(app)/lessons/*`, `(app)/community/*`, `(app)/chat/*` | authenticated — pushed detail routes with a native header |
 | `/courses`, `/chat`, `/presentations`, `/lab`, `/progress`, `/plans`, `/settings`, `/update-password` | `(app)/*.tsx` | authenticated — pushed detail routes with a native header |
 | `*` | `+not-found.tsx` | public |
 
@@ -93,7 +94,7 @@ Palette provenance: the neutrals are the existing R1 "paper" ramp; the accent is
 
 **Primitives** — `src/design/components/index.ts` (import from the barrel):
 
-`AppText` · `Screen` · `Button` · `Icon` (Ionicons) · `TextField` · `Card` / `ListRow` / `Divider` / `SectionHeader` / `Badge` / `StatusDot` / `Kicker` · `Spinner` / `Skeleton` / `SkeletonList` · `StateView` · `AppHeader` · `FeatureCard`.
+`AppText` · `Screen` · `Button` · `Icon` (Ionicons) · `TextField` · `Avatar` · `Card` / `ListRow` / `Divider` / `SectionHeader` / `Badge` / `StatusDot` / `Kicker` · `Spinner` / `Skeleton` / `SkeletonList` · `StateView` · `AppHeader` · `FeatureCard`.
 
 **RTL.** Direction is a *value*, not a global mutation: `useI18n().direction` exposes `isRtl`, `row`, `textAlign`, `align()`, `start`, `end`. Arabic mirrors immediately with no relaunch — **use these helpers**, never `flexDirection: 'row'` / `marginLeft` / `textAlign: 'left'` by hand. (`I18nManager.allowRTL(true)` is on so native controls behave, but layout never reads `I18nManager.isRTL`.)
 
@@ -130,7 +131,7 @@ interface AuthValue {
 
 **Default: talk to Supabase directly** with the user's JWT (PostgREST + RPC). That is where RLS already lives, and it needs no new server code.
 
-**Exception: the Next.js `/api/*` surface**, which authenticates with the **session cookie** via `createServerSupabaseClient()`. A native client sends no cookie, so only routes with an explicit bearer fallback are reachable.
+**Exception: the Next.js `/api/*` surface**, which authenticates with the **session cookie** via `createServerSupabaseClient()`. Native clients have two ways in: routes with an explicit bearer fallback (below) and the session-cookie bridge (later in this section).
 
 ### The bearer allow-list (verified)
 
@@ -146,16 +147,37 @@ Both are verified **in this repository**:
 
 ### The documented gap
 
-Every other `/api/*` route is **cookie-only** and cannot serve the phone today. Two ways forward, both server-side work:
+Routes with **no** bearer fallback cannot be reached with `apiFetch()`. Two ways forward, both server-side work:
 
 1. Add the same `Authorization: Bearer <jwt>` fallback to that route, then add its path to `BEARER_SUPPORTED_ROUTES` (adding a path is a *claim* the server supports it — not a wish list), **or**
-2. Read the data directly from Supabase instead.
+2. Read the data directly from Supabase instead, **or**
+3. Use the cookie bridge below for a route that must run server-side (LLM calls, exports).
 
 Do **not** add a path to the allow-list "to make it work" — it will 401.
 
+### The session-cookie bridge (`src/features/shared/r1fetch.ts`)
+
+React Native can set a `Cookie` header directly, so a route that authenticates with the web session cookie **can** serve the phone. `r1Fetch`:
+
+1. reads the current Supabase session (`getSession()`),
+2. serialises the Supabase auth cookies into a `Cookie` header,
+3. calls `${API_ORIGIN}${path}` with that header and no `Origin` header (which the CSRF guard explicitly allows).
+
+Routes verified through this bridge (all kept server-side so provider keys never reach the phone):
+
+| Route | Use |
+|---|---|
+| `POST /api/lessons` | create a lesson shell |
+| `POST /api/lessons/blueprint` | plan the parts (explicit user action) |
+| `POST /api/lessons/part` | generate one part (never regenerates an existing one) |
+| `POST /api/ai/chat` | study assistant, non-streaming |
+| `GET/POST /api/presentations`, `/api/presentations/agent`, `/api/presentations/[id]/*` | Presentation Studio |
+
+`LONG_TIMEOUT_MS` (180 s) is the budget for LLM-backed calls; the default is 20 s. A route that is *not* on the bridge and not on the bearer allow-list must fail loudly — never silently.
+
 ### Config
 
-`EXPO_PUBLIC_R1_API_ORIGIN` (in `mobile/.env.local`, see `.env.example`) has no safe default. When unset, `apiFetch` throws a clear `AppError` naming the variable, and the Plans screen shows "not configured" — it never fabricates entitlement.
+`EXPO_PUBLIC_R1_API_ORIGIN` (in `mobile/.env.local`, see `.env.example`) defaults to `https://r1-univercity.vercel.app`. Override it to point at a preview deployment or `http://10.0.2.2:3000` for a local Next.js server on the Android emulator. `apiFetch` still throws a clear `AppError` naming the variable if the resolved origin is empty, and the Plans screen shows "not configured" — it never fabricates entitlement.
 
 ---
 
@@ -221,18 +243,21 @@ mobile/src/features/registry.ts            flip a status; never invent entries
 
 ```
 mobile/src/app/(app)/(tabs)/dashboard.tsx      (extend: real widgets)
-mobile/src/app/(app)/(tabs)/lessons.tsx        replace <FeaturePlaceholder featureId="lessons" />
-mobile/src/app/(app)/(tabs)/assistant.tsx      …assistant
-mobile/src/app/(app)/(tabs)/community.tsx      …community
-mobile/src/app/(app)/courses.tsx               …courses
-mobile/src/app/(app)/chat.tsx                  …chat
-mobile/src/app/(app)/presentations.tsx         …presentations
-mobile/src/app/(app)/lab.tsx                   …lab
-mobile/src/app/(app)/progress.tsx              …progress
+mobile/src/app/(app)/(tabs)/lessons.tsx        library — real data
+mobile/src/app/(app)/(tabs)/assistant.tsx      real chat via the cookie bridge
+mobile/src/app/(app)/(tabs)/community.tsx      feed — real data
+mobile/src/app/(app)/courses.tsx               still a placeholder
+mobile/src/app/(app)/chat.tsx                  room list — real data
+mobile/src/app/(app)/presentations.tsx         Presentation Studio
+mobile/src/app/(app)/lab.tsx                   still a placeholder
+mobile/src/app/(app)/progress.tsx              level/XP/leaderboard — real data
 mobile/src/app/(app)/settings.tsx              (extend with real settings)
 mobile/src/app/(app)/plans.tsx                 (extend: checkout is server-side)
+mobile/src/app/(app)/lessons/**                new + [id] detail/reader
+mobile/src/app/(app)/community/**              new + [postId] detail
+mobile/src/app/(app)/chat/**                   [roomId] thread
 mobile/src/components/<feature>/**             feature-scoped composites
-mobile/src/features/<feature>/**               feature-scoped hooks/components
+mobile/src/features/<feature>/**               feature-scoped hooks/components/API wrappers
 ```
 
 `dashboard.tsx`, `profile.tsx`, `settings.tsx` and `plans.tsx` already exist and are wired to real data — **extend** them, do not rewrite them.
@@ -255,14 +280,14 @@ From `mobile/`:
 npm install
 npm run typecheck   # tsc --noEmit            → expect 0 errors
 npm run lint        # expo lint               → expect 0 problems
-npm test            # jest                    → expect 10 suites / 115 tests
+npm test            # jest                    → expect 15 suites / 196 tests
 npm run doctor      # expo-doctor             → expect 20/20 checks
-npx expo export --platform ios --output-dir dist   # full Metro bundle, ≈1830 modules
+npx expo export --platform android --output-dir dist   # full Metro bundle, ≈1848 modules
 ```
 
 Use `npx expo install <pkg>` (never `npm install <pkg>`) so versions stay SDK-58 compatible, and `npx expo install --fix` / `expo-doctor` when drift appears — `expo-doctor` must report 20/20 before a change is considered done.
 
-Baseline (measured on this foundation): `tsc` clean · `expo lint` 0 problems · **115 tests passing in 10 suites** · `expo-doctor` **20/20** · iOS Metro export succeeded (1832 modules, Hermes bytecode, React Compiler enabled).
+Baseline (measured on this build): `tsc` clean · `expo lint` 0 problems · **196 tests passing in 15 suites** · `expo-doctor` **20/20** · Android Metro export succeeded (1848 modules, 5.1 MB Hermes bytecode, React Compiler enabled).
 
 ---
 
@@ -272,9 +297,14 @@ Baseline (measured on this foundation): `tsc` clean · `expo lint` 0 problems ·
 
 | Object | Use | Verified in |
 |---|---|---|
-| `profiles` (`id, display_name, username, bio, avatar_url, current_level, xp_total`) | profile read/upsert | `src/lib/supabase/social.ts`, `mobile/src/lib/supabase/profile.ts` |
+| `profiles` (`id, display_name, username, bio, avatar_url, current_level, xp_total`) | profile read/upsert, post/chat authorship | `src/lib/supabase/social.ts`, `mobile/src/lib/supabase/profile.ts`, `mobile/src/lib/supabase/social.ts` |
 | `get_my_roles()` RPC | trusted roles | same |
 | `auth.getSession` / `getUser` | identity | `@supabase/supabase-js` |
+| `community_posts`, `comments` | feed, detail, comments | `mobile/src/lib/supabase/social.ts` |
+| `toggle_like_post`, `toggle_like_comment` RPCs | reactions | same |
+| `xp_transactions`, `view_global_leaderboard` | progress ledger, leaderboard | same |
+| `chat_rooms`, `chat_participants`, `messages` | room list, thread, read receipts, realtime inserts | same |
+| `ai_lessons`, `ai_lesson_parts` | lesson library, blueprint, parts | `mobile/src/lib/supabase/lessons.ts` |
 
 **Next.js API reachable from the phone:**
 
@@ -282,10 +312,11 @@ Baseline (measured on this foundation): `tsc` clean · `expo lint` 0 problems ·
 |---|---|---|---|
 | `/api/plans/me` | GET | `Authorization: Bearer <jwt>` | `PlansMeResponse` |
 | `/api/plans/select` | POST | `Authorization: Bearer <jwt>` | `PlanSelectResult` / 402 / 409 |
+| `/api/lessons`, `/api/lessons/blueprint`, `/api/lessons/part` | POST | session-cookie bridge | `{ lesson }` / `LessonPartResult` |
+| `/api/ai/chat` | POST | session-cookie bridge | `{ message, model, tokens_used }` (non-streaming) |
+| `/api/presentations*` | GET/POST/DELETE | session-cookie bridge | `DeckSummary` / `AgentResult` etc. |
 
-Every other `/api/*` route is cookie-only — **a gap, not an interface**.
-
-**Feature status (from `registry.ts`):** `implemented` — dashboard, profile, settings; `integrated` — plans; `planned` — lessons, courses, assistant, chat, community, presentations, lab, progress.
+**Feature status (from `registry.ts`):** `implemented` — dashboard, profile, settings, progress; `integrated` — plans, assistant, presentations; `partial` — lessons, community, chat; `planned` — courses, lab.
 
 ---
 

@@ -18,6 +18,8 @@ import {
   escapeStyleBody,
   excerpt,
   MAX_SLIDE_SOURCE_BYTES,
+  resolveSlideBackground,
+  slidePayloadSizeReport,
   sourceSizeReport,
   stripMarkup,
 } from '../slide-document';
@@ -97,6 +99,62 @@ describe('buildSlideDocument', () => {
 
   it('handles empty parts without throwing', () => {
     expect(() => buildSlideDocument({ html: '', css: '', js: '' })).not.toThrow();
+  });
+
+  it('handles canonical server { fill, imageUrl } background objects without throwing', () => {
+    const doc = buildSlideDocument({
+      ...parts,
+      background: { fill: '#FAF7F1', imageUrl: 'https://example.com/bg.jpg' },
+    });
+    expect(doc).toContain('#FAF7F1');
+    expect(doc).toContain('https://example.com/bg.jpg');
+
+    // Malformed non-string values must never throw css.replace errors.
+    expect(() =>
+      buildSlideDocument({ ...parts, background: 42 as unknown }),
+    ).not.toThrow();
+    expect(resolveSlideBackground({ fill: '' }).fill).toBe('#ffffff');
+    expect(resolveSlideBackground({ imageUrl: 'javascript:alert(1)' }).css).toBe('#ffffff');
+  });
+
+  it('renders canonical v3 structured elements[] when slide.source HTML is empty', () => {
+    const doc = buildSlideDocument({
+      html: '',
+      css: '',
+      js: '',
+      theme: { name: 'R1 Editorial' },
+      elements: [
+        {
+          id: 'el-1',
+          kind: 'heading',
+          x: 80,
+          y: 90,
+          w: 800,
+          h: 120,
+          layerIndex: 1,
+          text: {
+            paragraphs: [
+              {
+                align: 'left',
+                runs: [{ text: 'Quarterly Review', bold: true, fontSize: 48, color: '#1C1917' }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(doc).toContain('r1-elements-stage');
+    expect(doc).toContain('Quarterly Review');
+    expect(doc).toContain('--r1-bg:#FAF7F1');
+    expect(doc).toContain('--r1-text:#1C1917');
+  });
+});
+
+describe('slidePayloadSizeReport', () => {
+  it('checks oversized structured element payloads as well as HTML source', () => {
+    const bigElements = [{ id: 'e1', kind: 'paragraph', data: 'x'.repeat(MAX_SLIDE_SOURCE_BYTES) }];
+    const report = slidePayloadSizeReport({ id: 's1', elements: bigElements });
+    expect(report.ok).toBe(false);
   });
 });
 

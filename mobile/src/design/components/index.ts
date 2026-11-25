@@ -28,6 +28,10 @@ export {
   type BadgeTone,
 } from './Surfaces';
 export { Spinner, Skeleton, SkeletonList, type SkeletonProps } from './Feedback';
+export { ProgressBar, type ProgressBarProps } from './Progress';
 export { StateView, type StateViewProps, type StateKind } from './StateView';
+export { ErrorBoundary, type ErrorBoundaryProps } from './ErrorBoundary';
 export { AppHeader, type AppHeaderProps } from './AppHeader';
+export { Avatar, initialsFor, type AvatarProps } from './Avatar';
+export { ChipRow, type ChipOption, type ChipRowProps } from './ChipRow';
 export { FeatureCard, type FeatureCardProps, type FeatureStatus } from './FeatureCard';

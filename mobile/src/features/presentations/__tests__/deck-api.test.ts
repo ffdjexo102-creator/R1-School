@@ -20,6 +20,7 @@ import {
   createDeck,
   createVersion,
   deleteDeck,
+  enableShareLink,
   exportDeckHtml,
   fetchDeck,
   isAgentErrorResult,
@@ -212,5 +213,27 @@ describe('agent turns', () => {
     expect(
       agentSummaryOf({ status: 'error', errors: [{ index: 0, op: 'rename', message: 'Bad id' }] }),
     ).toBe('Bad id');
+  });
+
+  it('enables a viewer share link via PUT /api/presentations/[id]/share', async () => {
+    mockR1Fetch.mockResolvedValueOnce({
+      sharing: {
+        visibility: 'link',
+        status: 'active',
+        linkRole: 'viewer',
+        token: 'tok-1',
+        url: 'https://r1-univercity.vercel.app/presentations/p1?share=tok-1',
+      },
+    });
+    const sharing = await enableShareLink('p1');
+    expect(mockR1Fetch).toHaveBeenCalledWith('/api/presentations/p1/share', {
+      method: 'PUT',
+      body: { visibility: 'link', linkRole: 'viewer' },
+      signal: undefined,
+    });
+    expect(sharing.url).toContain('share=tok-1');
+
+    mockR1Fetch.mockResolvedValueOnce({});
+    await expect(enableShareLink('p1')).rejects.toThrow('share-deck');
   });
 });

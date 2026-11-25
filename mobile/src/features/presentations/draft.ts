@@ -28,12 +28,26 @@ import { slidesOf } from './deck';
  * the document is a few KB, and a hand-rolled comparator that misses one field
  * is exactly how "unsaved" silently becomes "saved".
  */
+export function safeStringifyDocument(doc: DeckDocument | null | undefined): string | null {
+  if (!doc) return null;
+  try {
+    return JSON.stringify(doc);
+  } catch {
+    return null;
+  }
+}
+
 export function isDocumentDirty(
   original: DeckDocument | null | undefined,
   draft: DeckDocument | null | undefined,
+  precomputedOriginalJson?: string | null,
 ): boolean {
   if (!original || !draft) return false;
-  return JSON.stringify(original) !== JSON.stringify(draft);
+  if (original === draft) return false;
+  const origJson = precomputedOriginalJson ?? safeStringifyDocument(original);
+  const draftJson = safeStringifyDocument(draft);
+  if (origJson === null || draftJson === null) return false;
+  return origJson !== draftJson;
 }
 
 // ─── Agent turn interpretation ────────────────────────────────────────────────

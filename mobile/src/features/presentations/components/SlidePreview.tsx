@@ -1,8 +1,8 @@
 /**
  * Slide rendering — the preview canvas and the full-screen presentation.
  *
- * Slides are arbitrary HTML/CSS/JS, so a phone can only show them in a WebView.
- * Three deliberate decisions:
+ * Slides are arbitrary HTML/CSS/JS (or canonical v3 element lists), so a phone
+ * renders them inside a WebView. Three deliberate decisions:
  *
  *  1. **No static import.** `react-native-webview` ships native code. It is in
  *     Expo Go and in any `expo run:*` / EAS build, but not on web — and a hard
@@ -10,15 +10,19 @@
  *     work. The require is therefore guarded, and a missing module degrades to
  *     an explicit "preview needs a development build" state rather than a
  *     crash.
- *  2. **Taps fall through.** The WebView never receives touches, so the
- *     presenter can tap the slide itself to advance — the behaviour every
- *     presenter expects — while the slide's own JavaScript keeps working.
- *  3. **Guards before render.** An oversized slide is refused (a multi-megabyte
- *     document wedges a WebView on a phone) and the source is escaped on the
- *     way in, so a slide cannot break out of its wrapper tags.
+ *  2. **Taps fall through safely.** On Android Fabric/libhwui, setting
+ *     `pointerEvents="none"` directly on RNCWebView inside a ScrollView +
+ *     `overflow: 'hidden'` + transparent background can trigger native
+ *     RenderThread/touch dispatch failures. Instead, we keep the WebView
+ *     background opaque, use software layer rendering inside scroll previews on
+ *     Android, and catch touches with an overlay View above the WebView.
+ *  3. **Guards & recovery.** An oversized slide is refused gracefully, source is
+ *     escaped on entry, synchronous build failures are caught, and Android
+ *     WebView renderer crashes (`onRenderProcessGone`, `onError`) surface an
+ *     inline retry state instead of dropping to the Android home screen.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/design/components/AppText';
@@ -28,13 +32,9 @@ import { useTheme } from '@/design/theme';
 import { hitTarget, spacing } from '@/design/tokens';
 import { useI18n } from '@/lib/i18n/provider';
 
-import type { Slide } from '../deck-api';
-import { buildSlideDocument, sourceSizeReport } from '../slide-document';
+import type { DeckTheme, Slide } from '../deck-api';
+import { buildSlideDocument, resolveSlideBackground, slidePayloadSizeReport } from '../slide-document';
 
-/**
- * Loaded lazily so the module graph never hard-depends on native code.
- * `null` means "no WebView here" — preview and present then say so honestly.
- */
 const WebViewComponent = (() => {
   if (Platform.OS === 'web') return null;
   try {
@@ -49,40 +49,87 @@ export function isSlidePreviewAvailable(): boolean {
   return WebViewComponent !== null;
 }
 
+/**
+ * Scale fixed 1280x720 authored slide stages cleanly into the mobile WebView
+ * viewport without touching `buildSlideDocument()` output.
+ */
+const STAGE_SCALE_SCRIPT = `
+(function() {
+  try {
+    var scaleStage = function() {
+      var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      if (!vw || !vh) return;
+      var stages = document.querySelectorAll('.r1-elements-stage, .r1-stage');
+      for (var i = 0; i < stages.length; i++) {
+        var el = stages[i];
+        var sw = el.offsetWidth || el.scrollWidth || 0;
+        var sh = el.offsetHeight || el.scrollHeight || 0;
+        if (sw >= 900 || el.classList.contains('r1-elements-stage')) {
+          var targetW = sw >= 900 ? sw : 1280;
+          var targetH = sh >= 500 ? sh : 720;
+          var s = Math.min(vw / targetW, vh / targetH);
+          if (s > 0 && s < 2) {
+            el.style.width = targetW + 'px';
+            el.style.height = targetH + 'px';
+            el.style.position = 'absolute';
+            el.style.left = Math.max(0, (vw - targetW * s) / 2) + 'px';
+            el.style.top = Math.max(0, (vh - targetH * s) / 2) + 'px';
+            el.style.transformOrigin = '0 0';
+            el.style.transform = 'scale(' + s + ')';
+          }
+        }
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scaleStage, { once: true });
+    } else {
+      scaleStage();
+    }
+    window.addEventListener('resize', scaleStage);
+  } catch (e) {}
+  true;
+})();
+`;
+
 export interface SlidePreviewProps {
   slide: Slide | null | undefined;
   /** Deck title, used as the document title and the accessibility label. */
   deckTitle?: string;
+  /** Deck theme, used to populate `--r1-*` stage CSS variables. */
+  deckTheme?: DeckTheme | null;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function SlidePreview({ slide, deckTitle, style, testID }: SlidePreviewProps) {
+export function SlidePreview({ slide, deckTitle, deckTheme, style, testID }: SlidePreviewProps) {
   const { t } = useI18n();
   const theme = useTheme().theme;
+  const [renderFailed, setRenderFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const html = useMemo(() => {
-    if (!slide) return null;
-    return buildSlideDocument({
-      title: deckTitle ?? 'Slide',
-      html: slide.source?.html ?? '',
-      css: slide.source?.css ?? '',
-      js: slide.source?.js ?? '',
-      background: slide.background,
-    });
-  }, [slide, deckTitle]);
+  const slideKey = slide?.id ?? 'none';
 
-  const size = useMemo(
-    () =>
-      slide
-        ? sourceSizeReport({
-            html: slide.source?.html ?? '',
-            css: slide.source?.css ?? '',
-            js: slide.source?.js ?? '',
-          })
-        : null,
-    [slide],
-  );
+  const assembled = useMemo(() => {
+    if (!slide) return { html: null as string | null, buildFailed: false, bgFill: '#ffffff' };
+    try {
+      const bg = resolveSlideBackground(slide.background);
+      const html = buildSlideDocument({
+        title: typeof deckTitle === 'string' && deckTitle ? deckTitle : 'Slide',
+        html: typeof slide.source?.html === 'string' ? slide.source.html : '',
+        css: typeof slide.source?.css === 'string' ? slide.source.css : '',
+        js: typeof slide.source?.js === 'string' ? slide.source.js : '',
+        background: slide.background,
+        elements: Array.isArray(slide.elements) ? slide.elements : undefined,
+        theme: deckTheme,
+      });
+      return { html, buildFailed: false, bgFill: bg.fill };
+    } catch {
+      return { html: null as string | null, buildFailed: true, bgFill: '#ffffff' };
+    }
+  }, [slide, deckTitle, deckTheme]);
+
+  const size = useMemo(() => (slide ? slidePayloadSizeReport(slide) : null), [slide]);
 
   if (!WebViewComponent) {
     return (
@@ -103,29 +150,56 @@ export function SlidePreview({ slide, deckTitle, style, testID }: SlidePreviewPr
     );
   }
 
-  if (!html) {
+  if (assembled.buildFailed || renderFailed) {
+    return (
+      <View style={[styles.frame, { backgroundColor: theme.surfaceSunken }, style]} testID={testID}>
+        <StateView
+          kind="error"
+          title={t('presentations.previewCrash')}
+          onRetry={() => {
+            setRenderFailed(false);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (!assembled.html) {
     return <View style={[styles.frame, { backgroundColor: theme.surfaceSunken }, style]} testID={testID} />;
   }
 
   const WebView = WebViewComponent;
+  const frameBg = /^#[0-9a-f]{3,8}$/i.test(assembled.bgFill) ? assembled.bgFill : theme.surfaceSunken;
+
   return (
-    <View style={[styles.frame, { backgroundColor: theme.surfaceSunken }, style]} testID={testID}>
+    <View style={[styles.frame, { backgroundColor: frameBg }, style]} testID={testID}>
       <WebView
+        key={`${slideKey}:${reloadKey}`}
         originWhitelist={['*']}
-        source={{ html }}
+        source={{ html: assembled.html }}
         javaScriptEnabled
         domStorageEnabled={false}
         scrollEnabled={false}
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
         automaticallyAdjustContentInsets={false}
-        // The canvas is a display surface: taps belong to the presenter, not to
-        // the document, so the slide can be tapped to advance.
-        pointerEvents="none"
+        allowsFullscreenVideo={false}
+        setSupportMultipleWindows={false}
+        javaScriptCanOpenWindowsAutomatically={false}
+        mixedContentMode="never"
+        injectedJavaScript={STAGE_SCALE_SCRIPT}
+        androidLayerType={Platform.OS === 'android' ? 'software' : undefined}
+        onError={() => setRenderFailed(true)}
+        onHttpError={() => setRenderFailed(true)}
+        onRenderProcessGone={() => setRenderFailed(true)}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={styles.webview}
+        style={[styles.webview, { backgroundColor: frameBg }]}
       />
+      {/* Overlay view absorbs touches cleanly without relying on pointerEvents="none"
+          on the underlying native Android WebView surface. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-only" />
     </View>
   );
 }
@@ -138,6 +212,7 @@ export interface PresentModalProps {
   slides: Slide[];
   index: number;
   deckTitle?: string;
+  deckTheme?: DeckTheme | null;
   onIndexChange: (nextIndex: number) => void;
   onRequestClose: () => void;
 }
@@ -147,6 +222,7 @@ export function PresentModal({
   slides,
   index,
   deckTitle,
+  deckTheme,
   onIndexChange,
   onRequestClose,
 }: PresentModalProps) {
@@ -175,8 +251,6 @@ export function PresentModal({
       onRequestClose={onRequestClose}
       presentationStyle="fullScreen">
       <View style={[styles.presentRoot, { backgroundColor: theme.scrim }]}>
-        {/* The whole slide area advances on tap — left half goes back, right
-            half goes forward, matching how presenters actually click. */}
         <Pressable
           style={styles.presentStage}
           onPress={advance}
@@ -187,7 +261,12 @@ export function PresentModal({
             index: safeIndex + 1,
             total: slides.length,
           })}>
-          <SlidePreview slide={current} deckTitle={deckTitle} style={styles.presentCanvas} />
+          <SlidePreview
+            slide={current}
+            deckTitle={deckTitle}
+            deckTheme={deckTheme}
+            style={styles.presentCanvas}
+          />
         </Pressable>
 
         <View style={[styles.presentBar, { borderTopColor: theme.border }]}>
@@ -230,13 +309,14 @@ export function PresentModal({
 
 const styles = StyleSheet.create({
   frame: {
-    aspectRatio: 16 / 10,
+    aspectRatio: 16 / 9,
     borderRadius: 12,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(0,0,0,0.08)',
   },
-  webview: { flex: 1, backgroundColor: 'transparent' },
+  // 0.99 opacity avoids an Android WebView HW-clipping crash inside ScrollViews.
+  webview: { flex: 1, opacity: 0.99 },
   presentRoot: { flex: 1 },
   presentStage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   presentCanvas: {

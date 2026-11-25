@@ -70,7 +70,19 @@ export function setSlideSource(
 }
 
 export function setBackground(document: DeckDocument, slideId: string, background: string): DeckDocument {
-  return withSlide(document, slideId, (slide) => ({ ...slide, background }));
+  return withSlide(document, slideId, (slide) => {
+    const existingObj =
+      slide.background && typeof slide.background === 'object' && !Array.isArray(slide.background)
+        ? slide.background
+        : {};
+    return {
+      ...slide,
+      background: {
+        ...existingObj,
+        fill: background,
+      },
+    };
+  });
 }
 
 // ─── Visibility / ordering ────────────────────────────────────────────────────
@@ -124,7 +136,13 @@ export function addSlide(
   afterSlideId?: string,
 ): { document: DeckDocument; slideId: string } {
   const id = newSlideId();
-  const slide: Slide = { id, name: `Slide ${slidesOf(document).length + 1}`, source: { html: '', css: '', js: '' } };
+  const slide: Slide = {
+    id,
+    name: `Slide ${slidesOf(document).length + 1}`,
+    background: { fill: '#ffffff' },
+    elements: [],
+    source: { html: '', css: '', js: '' },
+  };
   const slides = slidesOf(document).slice();
   const at = afterSlideId ? slideIndex(document, afterSlideId) + 1 : slides.length;
   slides.splice(at < 0 ? slides.length : at, 0, slide);

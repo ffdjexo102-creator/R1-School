@@ -2,8 +2,8 @@
  * Plans & entitlement client contract.
  *
  * Pure display/classification helpers, plus the honest behaviour that matters
- * most: with no API origin configured, asking for the plan must fail loudly
- * (naming the missing variable) rather than returning an invented plan.
+ * most: without a session, asking for the plan must fail loudly rather than
+ * returning an invented plan.
  */
 
 import { describe, expect, it, jest } from '@jest/globals';
@@ -68,10 +68,11 @@ describe('select failure classification', () => {
   });
 });
 
-describe('fetchMyPlan without a configured API origin', () => {
-  it('fails with an AppError that names the missing environment variable', async () => {
-    // EXPO_PUBLIC_R1_API_ORIGIN is intentionally unset in the test environment.
+describe('fetchMyPlan without a session', () => {
+  it('fails with an unauthorized AppError instead of inventing a plan', async () => {
+    // `getAccessToken` is mocked to return null above, so the request must stop
+    // before any network call: the plan surface only ever shows server data.
     await expect(fetchMyPlan()).rejects.toBeInstanceOf(AppError);
-    await expect(fetchMyPlan()).rejects.toThrow(/EXPO_PUBLIC_R1_API_ORIGIN/);
+    await expect(fetchMyPlan()).rejects.toMatchObject({ kind: 'unauthorized' });
   });
 });

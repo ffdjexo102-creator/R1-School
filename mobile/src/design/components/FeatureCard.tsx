@@ -34,9 +34,9 @@ const STATUS_TONE: Record<FeatureStatus, BadgeTone> = {
 };
 
 const STATUS_KEY = {
-  implemented: 'common.all',
-  integrated: 'common.all',
-  partial: 'common.soon',
+  implemented: 'status.available',
+  integrated: 'status.available',
+  partial: 'status.partial',
   planned: 'common.notAvailable',
 } as const;
 
@@ -59,11 +59,11 @@ export function FeatureCard({
   statusLabel,
 }: FeatureCardProps) {
   const theme = useTheme().theme;
-  const { t } = useI18n();
+  const { t, direction } = useI18n();
 
   return (
     <Card onPress={onPress} accessibilityLabel={title} style={styles.card}>
-      <View style={styles.top}>
+      <View style={[styles.top, { flexDirection: direction.row }]}>
         <View style={[styles.iconBox, { backgroundColor: theme.accentSoft }]}>
           <Icon name={icon} size={20} color={theme.accentText} />
         </View>

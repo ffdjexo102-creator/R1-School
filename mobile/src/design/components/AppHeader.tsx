@@ -12,6 +12,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/design/components/AppText';
 import { Kicker } from '@/design/components/Surfaces';
+import { useI18n } from '@/lib/i18n/provider';
 import { OfflineBanner } from '@/lib/net/network';
 import { spacing } from '@/design/tokens';
 
@@ -36,9 +37,10 @@ export function AppHeader({
   style,
   testID,
 }: AppHeaderProps) {
+  const { direction } = useI18n();
   return (
     <View style={style} testID={testID}>
-      <View style={styles.row}>
+      <View style={[styles.row, { flexDirection: direction.row }]}>
         <View style={styles.body}>
           {kicker ? <Kicker>{kicker}</Kicker> : null}
           <AppText variant="display" numberOfLines={2}>

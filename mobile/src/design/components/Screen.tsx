@@ -36,6 +36,8 @@ export interface ScreenProps {
   background?: 'background' | 'surface';
   /** Wrap in a KeyboardAvoidingView — used by forms. */
   keyboard?: boolean;
+  /** Optional vertical offset passed to KeyboardAvoidingView. */
+  keyboardVerticalOffset?: number;
   /** Pull-to-refresh state and handler; both must be supplied to take effect. */
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -53,6 +55,7 @@ export function Screen({
   edges = ['top', 'bottom'],
   background = 'background',
   keyboard = false,
+  keyboardVerticalOffset = Platform.OS === 'android' ? 80 : 0,
   refreshing,
   onRefresh,
   contentContainerStyle,
@@ -98,7 +101,8 @@ export function Screen({
         {keyboard ? (
           <KeyboardAvoidingView
             style={styles.flex}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={keyboardVerticalOffset}>
             {body}
           </KeyboardAvoidingView>
         ) : (

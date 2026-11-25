@@ -31,10 +31,29 @@ export interface SlideSource {
   sourceVersion?: number;
 }
 
+export interface SlideBackgroundObject {
+  fill?: string;
+  imageUrl?: string;
+}
+
+/**
+ * The web schema stores `{ fill, imageUrl }` objects while older/local drafts
+ * may carry a plain CSS string. Supporting both prevents type-level drift.
+ */
+export type SlideBackground = string | SlideBackgroundObject;
+
+export interface DeckTheme {
+  name?: string;
+  variant?: string;
+  tokens?: Record<string, string>;
+  fontPair?: { display?: string; body?: string };
+}
+
 export interface Slide {
   id: string;
   name?: string;
-  background?: string;
+  background?: SlideBackground;
+  elements?: unknown[];
   source?: SlideSource;
   notes?: string;
   hidden?: boolean;
@@ -46,6 +65,7 @@ export interface DeckDocument {
   id: string;
   title: string;
   ownerId: string;
+  theme?: DeckTheme;
   slides: Slide[];
   [key: string]: unknown;
 }
@@ -158,6 +178,24 @@ export async function exportDeckHtml(id: string, signal?: AbortSignal): Promise<
   const response = await r1Fetch<Response>(`/api/presentations/${id}/export`, { signal, raw: true });
   if (!response.ok) throw new Error(`export failed: HTTP ${response.status}`);
   return response.text();
+}
+
+export interface DeckShareState {
+  visibility: 'private' | 'link';
+  status: 'private' | 'active' | 'revoked';
+  linkRole: 'viewer' | 'commenter' | 'editor';
+  token: string | null;
+  url: string | null;
+}
+
+export async function enableShareLink(id: string, signal?: AbortSignal): Promise<DeckShareState> {
+  const payload = await r1Fetch<{ sharing?: DeckShareState }>(`/api/presentations/${id}/share`, {
+    method: 'PUT',
+    body: { visibility: 'link', linkRole: 'viewer' },
+    signal,
+  });
+  if (!payload?.sharing?.url) throw new Error('share-deck: missing url');
+  return payload.sharing;
 }
 
 // ─── Versions ─────────────────────────────────────────────────────────────────

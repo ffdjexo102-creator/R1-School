@@ -19,8 +19,8 @@
  * honest behaviour for "I did not save" is "it did not save".
  */
 
-import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 
 import {
@@ -37,8 +37,14 @@ import {
 import { spacing } from '@/design/tokens';
 import { useI18n } from '@/lib/i18n/provider';
 import { AppError } from '@/lib/api/errors';
+import { copyTextToClipboard, shareTextFile } from '@/lib/native/media';
 
-import { saveDeck, type DeckDocument } from '../deck-api';
+import {
+  enableShareLink,
+  exportDeckHtml,
+  saveDeck,
+  type DeckDocument,
+} from '../deck-api';
 import {
   addSlide,
   canDeleteSlide,
@@ -50,7 +56,7 @@ import {
   slidesOf,
   visibleSlides,
 } from '../deck';
-import { isDocumentDirty } from '../draft';
+import { isDocumentDirty, safeStringifyDocument } from '../draft';
 import { PresentModal } from './SlidePreview';
 import { SlideInspector } from './SlideInspector';
 import { Checkpoints } from './Checkpoints';
@@ -85,12 +91,19 @@ export function DeckEditor({
   const [draft, setDraft] = useState<DeckDocument>(serverDocument);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AppError | null>(null);
+  const [sharingBusy, setSharingBusy] = useState(false);
+  const [exportingBusy, setExportingBusy] = useState(false);
+  const [shareStatus, setShareStatus] = useState<{ tone: 'accent' | 'danger'; text: string } | null>(
+    null,
+  );
   const [presenting, setPresenting] = useState(false);
   const [presentIndex, setPresentIndex] = useState(0);
 
   const slides = slidesOf(draft);
   const visible = visibleSlides(draft);
-  const dirty = isDocumentDirty(serverDocument, draft);
+  const serverSnapshot = useMemo(() => safeStringifyDocument(serverDocument), [serverDocument]);
+  const dirty = isDocumentDirty(serverDocument, draft, serverSnapshot);
+  const safeTitle = typeof draft.title === 'string' ? draft.title : '';
   // Falls back to the first slide when the selection no longer exists (after a
   // restore or an agent apply removed it) — derived, so no effect is needed.
   const activeSlideId =
@@ -100,7 +113,7 @@ export function DeckEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      await saveDeck(deckId, { document: draft, title: draft.title });
+      await saveDeck(deckId, { document: draft, title: safeTitle });
       // The save response carries no document, so the authoritative copy comes
       // back from a refetch — the same path restore and agent-apply take.
       onChangedOnServer();
@@ -109,7 +122,44 @@ export function DeckEditor({
     } finally {
       setSaving(false);
     }
-  }, [deckId, draft, onChangedOnServer]);
+  }, [deckId, draft, onChangedOnServer, safeTitle]);
+
+  const shareDeckLink = useCallback(async () => {
+    if (sharingBusy) return;
+    setSharingBusy(true);
+    setShareStatus(null);
+    try {
+      const sharing = await enableShareLink(deckId);
+      if (sharing.url) {
+        await copyTextToClipboard(sharing.url);
+        setShareStatus({ tone: 'accent', text: t('presentations.linkCopied') });
+      }
+    } catch {
+      setShareStatus({ tone: 'danger', text: t('presentations.shareError') });
+    } finally {
+      setSharingBusy(false);
+    }
+  }, [deckId, sharingBusy, t]);
+
+  const exportHtml = useCallback(async () => {
+    if (exportingBusy) return;
+    setExportingBusy(true);
+    setShareStatus(null);
+    try {
+      const html = await exportDeckHtml(deckId);
+      const slug = (safeTitle || 'presentation').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      await shareTextFile({
+        filename: `${slug || 'presentation'}.html`,
+        content: html,
+        mimeType: 'text/html',
+        dialogTitle: safeTitle || t('presentations.title'),
+      });
+    } catch {
+      setShareStatus({ tone: 'danger', text: t('error.unknown') });
+    } finally {
+      setExportingBusy(false);
+    }
+  }, [deckId, exportingBusy, safeTitle, t]);
 
   const saveButton = (
     <Button
@@ -127,7 +177,7 @@ export function DeckEditor({
     <>
       <Stack.Screen
         options={{
-          title: draft.title || t('presentations.title'),
+          title: safeTitle || t('presentations.title'),
           headerRight: () => saveButton,
         }}
       />
@@ -136,7 +186,7 @@ export function DeckEditor({
           <View style={styles.headerRow}>
             <TextField
               label={t('presentations.deckTitleLabel')}
-              value={draft.title}
+              value={safeTitle}
               onChangeText={(title) => setDraft({ ...draft, title })}
               maxLength={120}
               style={styles.titleField}
@@ -154,6 +204,12 @@ export function DeckEditor({
           {saveError ? (
             <AppText variant="small" tone="danger">
               {`${t('presentations.saveError')} — ${t(saveError.messageKey)}`}
+            </AppText>
+          ) : null}
+
+          {shareStatus ? (
+            <AppText variant="small" tone={shareStatus.tone}>
+              {shareStatus.text}
             </AppText>
           ) : null}
 
@@ -181,6 +237,28 @@ export function DeckEditor({
               style={styles.headerAction}
               testID="deck-present"
             />
+            <Button
+              label={t('presentations.shareLink')}
+              icon="link-outline"
+              variant="secondary"
+              fullWidth={false}
+              loading={sharingBusy}
+              onPress={() => void shareDeckLink()}
+              style={styles.headerAction}
+              testID="deck-share-link"
+            />
+            {Platform.OS !== 'web' ? (
+              <Button
+                label={t('courses.exportHtml')}
+                icon="share-social-outline"
+                variant="secondary"
+                fullWidth={false}
+                loading={exportingBusy}
+                onPress={() => void exportHtml()}
+                style={styles.headerAction}
+                testID="deck-export-html"
+              />
+            ) : null}
           </View>
 
           {visible.length === 0 ? (
@@ -202,18 +280,20 @@ export function DeckEditor({
             body={t('presentations.emptyBody')}
           />
         ) : (
-          slides.map((slide, index) => (
-            <Card
-              key={slide.id}
-              style={styles.slideCard}
-              selected={slide.id === activeSlideId}
-              onPress={() => onSelectSlide(slide.id)}
-              accessibilityLabel={
-                slide.name || t('presentations.slideOf', { index: index + 1, total: slides.length })
-              }>
-              <AppText variant="bodyStrong" numberOfLines={1}>
-                {slide.name || t('presentations.slideOf', { index: index + 1, total: slides.length })}
-              </AppText>
+          slides.map((slide, index) => {
+            const slideLabel =
+              (typeof slide.name === 'string' && slide.name) ||
+              t('presentations.slideOf', { index: index + 1, total: slides.length });
+            return (
+              <Card
+                key={slide.id || `slide-${index}`}
+                style={styles.slideCard}
+                selected={slide.id === activeSlideId}
+                onPress={() => onSelectSlide(slide.id)}
+                accessibilityLabel={slideLabel}>
+                <AppText variant="bodyStrong" numberOfLines={1}>
+                  {slideLabel}
+                </AppText>
 
               <View style={styles.slideMeta}>
                 <AppText variant="caption" tone="faint">
@@ -272,7 +352,8 @@ export function DeckEditor({
                 />
               </View>
             </Card>
-          ))
+            );
+          })
         )}
 
         <Button
@@ -295,7 +376,7 @@ export function DeckEditor({
             <SlideInspector
               document={draft}
               slideId={activeSlideId}
-              deckTitle={draft.title}
+              deckTitle={safeTitle}
               onDocumentChange={setDraft}
             />
           </>
@@ -314,7 +395,8 @@ export function DeckEditor({
         visible={presenting}
         slides={visible}
         index={presentIndex}
-        deckTitle={draft.title}
+        deckTitle={safeTitle}
+        deckTheme={draft.theme}
         onIndexChange={setPresentIndex}
         onRequestClose={() => setPresenting(false)}
       />

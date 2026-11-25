@@ -7,8 +7,9 @@
  *
  * The Supabase URL and publishable (anon) key fall back to the same public
  * values `src/lib/supabase/client.ts` uses, so a fresh clone runs against the
- * existing backend with no configuration. `EXPO_PUBLIC_R1_API_ORIGIN` has no
- * safe default and must be set to talk to the Next.js API surface.
+ * existing backend with no configuration. `EXPO_PUBLIC_R1_API_ORIGIN` also has
+ * a default (the production deployment); override it to point at a preview or
+ * a local Next.js server.
  */
 
 /** The R1 Supabase project (public). Mirrors the web client's fallback. */
@@ -20,11 +21,14 @@ export const SUPABASE_ANON_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj';
 
 /**
- * Origin of the R1 Next.js deployment, used only for the few `/api/*` routes
- * that accept `Authorization: Bearer <access_token>`. Trailing slashes are
+ * Origin of the R1 Next.js deployment. Covers both the bearer-token plan
+ * routes and the session-cookie bridge used by lessons, presentations and the
+ * assistant. Defaults to the production deployment; trailing slashes are
  * stripped so path joining is unambiguous.
  */
-export const API_ORIGIN = (process.env.EXPO_PUBLIC_R1_API_ORIGIN || '').replace(/\/+$/, '');
+export const API_ORIGIN = (
+  process.env.EXPO_PUBLIC_R1_API_ORIGIN || 'https://r1-univercity.vercel.app'
+).replace(/\/+$/, '');
 
 export const IS_API_ORIGIN_CONFIGURED = API_ORIGIN.length > 0;
 

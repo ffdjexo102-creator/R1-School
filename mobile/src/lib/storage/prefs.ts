@@ -16,6 +16,8 @@ export const PREF_KEYS = {
   theme: 'r1_school_theme',
   locale: 'r1-locale',
   onboardingTipsSeen: 'r1.mobile.tipsSeen',
+  notificationsEnabled: 'r1.mobile.notificationsEnabled',
+  labFavorites: 'r1.mobile.labFavorites',
 } as const;
 
 export type PrefKey = (typeof PREF_KEYS)[keyof typeof PREF_KEYS];

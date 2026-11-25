@@ -30,9 +30,28 @@ export default function AppLayout() {
       }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="courses" options={{ title: t('nav.courses') }} />
+      <Stack.Screen name="assessments" options={{ title: t('nav.assessments') }} />
+      <Stack.Screen name="lessons/new" options={{ title: t('lessons.newLesson') }} />
+      <Stack.Screen name="lessons/[id]" options={{ title: t('lessons.readerTitle') }} />
+      <Stack.Screen name="community/new" options={{ title: t('community.newPost') }} />
+      <Stack.Screen name="community/[postId]" options={{ title: t('community.postTitle') }} />
       <Stack.Screen name="chat" options={{ title: t('nav.chat') }} />
+      <Stack.Screen name="chat/new" options={{ title: t('chat.newChat') }} />
+      <Stack.Screen name="chat/[roomId]" options={{ title: t('chat.threadTitle') }} />
       <Stack.Screen name="presentations" options={{ title: t('nav.presentations') }} />
+      <Stack.Screen name="presentation/[id]" options={{ title: t('presentations.title') }} />
+      <Stack.Screen name="r1tube/index" options={{ title: t('nav.r1tube') }} />
+      <Stack.Screen name="r1tube/library" options={{ title: t('r1tube.home.library') }} />
+      <Stack.Screen name="r1tube/[id]" options={{ title: t('nav.r1tube') }} />
+      <Stack.Screen name="r1tube/channel/[id]" options={{ title: t('r1tube.channel.title') }} />
+      <Stack.Screen name="r1tube/subscriptions" options={{ title: t('r1tube.nav.subscriptions') }} />
+      <Stack.Screen name="r1tube/history" options={{ title: t('r1tube.nav.history') }} />
+      <Stack.Screen name="r1tube/liked" options={{ title: t('r1tube.nav.liked') }} />
+      <Stack.Screen name="r1tube/later" options={{ title: t('r1tube.nav.watchLater') }} />
       <Stack.Screen name="lab" options={{ title: t('nav.lab') }} />
+      <Stack.Screen name="lab/[simId]" options={{ title: t('nav.lab') }} />
+      <Stack.Screen name="notifications" options={{ title: t('nav.notifications') }} />
+      <Stack.Screen name="staff" options={{ title: t('nav.staff') }} />
       <Stack.Screen name="progress" options={{ title: t('nav.progress') }} />
       <Stack.Screen name="plans" options={{ title: t('nav.plans') }} />
       <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />

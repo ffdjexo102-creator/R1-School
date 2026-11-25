@@ -1,16 +1,9 @@
 /**
- * Settings — appearance, language, account and about.
- *
- * Appearance and language write through the theme and i18n providers (which
- * persist the choice), and changing the language to Arabic re-lays-out the whole
- * app immediately because direction is a value the primitives read rather than
- * `I18nManager` state. Everything else on this screen is read from the real
- * environment: the version from the manifest, the Supabase project ref from the
- * configured URL, and the connection state from NetInfo.
+ * Settings — appearance, language, notifications, account and about.
  */
 
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { AppText } from '@/design/components/AppText';
 import { Icon } from '@/design/components/Icon';
@@ -22,6 +15,11 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { useNetwork } from '@/lib/net/network';
 import { useI18n } from '@/lib/i18n/provider';
 import { LOCALE_META, LOCALES, type Locale } from '@/lib/i18n/config';
+import {
+  getNotificationsPreference,
+  requestNotificationPermission,
+  setNotificationsPreference,
+} from '@/lib/notifications/local';
 import { navigatePush } from '@/lib/routing/navigation';
 import { ROUTES } from '@/lib/routing/routes';
 import { APP_VERSION, SUPABASE_PROJECT_REF, describeApiOrigin } from '@/lib/config/app';
@@ -31,6 +29,28 @@ export default function SettingsScreen() {
   const { preference, setPreference, theme } = useTheme();
   const { user } = useAuth();
   const { isOnline, isUnknown } = useNetwork();
+
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+
+  useEffect(() => {
+    void getNotificationsPreference().then(setAlertsEnabled);
+  }, []);
+
+  const toggleAlerts = async (next: boolean) => {
+    setPermissionDenied(false);
+    if (next) {
+      const granted = await requestNotificationPermission();
+      if (!granted) {
+        setPermissionDenied(true);
+        setAlertsEnabled(false);
+        await setNotificationsPreference(false);
+        return;
+      }
+    }
+    setAlertsEnabled(next);
+    await setNotificationsPreference(next);
+  };
 
   const themeOptions: { value: ThemePreference; label: string }[] = [
     { value: 'system', label: t('settings.themeSystem') },
@@ -78,6 +98,31 @@ export default function SettingsScreen() {
       </Card>
       <AppText variant="caption" tone="faint" style={styles.help}>
         {t('settings.languageBody')}
+      </AppText>
+
+      <SectionHeader title={t('settings.notifications')} style={styles.section} />
+      <Card padded={false}>
+        <ListRow
+          title={t('settings.notificationsAlerts')}
+          leadingIcon="notifications-outline"
+          showChevron={false}
+          trailing={
+            <Switch
+              value={alertsEnabled}
+              onValueChange={(value) => void toggleAlerts(value)}
+              trackColor={{ false: theme.borderStrong, true: theme.accent }}
+            />
+          }
+        />
+        <Divider inset={spacing.lg} />
+        <ListRow
+          title={t('nav.notifications')}
+          leadingIcon="mail-unread-outline"
+          onPress={() => navigatePush(ROUTES.notifications)}
+        />
+      </Card>
+      <AppText variant="caption" tone={permissionDenied ? 'danger' : 'faint'} style={styles.help}>
+        {permissionDenied ? t('settings.notificationsDenied') : t('settings.notificationsBody')}
       </AppText>
 
       <SectionHeader title={t('settings.account')} style={styles.section} />

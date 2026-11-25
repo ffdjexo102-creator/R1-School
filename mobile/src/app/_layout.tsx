@@ -22,11 +22,13 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
+import { ErrorBoundary } from '@/design/components/ErrorBoundary';
 import { ThemeProvider, useTheme } from '@/design/theme';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { NetworkProvider } from '@/lib/net/network';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { useAuthDeepLink } from '@/lib/auth/use-auth-deep-link';
+import { useNotificationDeepLinks } from '@/lib/notifications/local';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   /* already hidden (fast refresh) */
@@ -39,6 +41,8 @@ function RootNavigator() {
   // Consume password-recovery deep links at the root so they work whether the
   // app opens signed-out or signed-in.
   useAuthDeepLink();
+  // Route Android notification taps to the referenced chat room / post / inbox.
+  useNotificationDeepLinks(isAuthenticated);
 
   // Keep the splash up only until the persisted session has been restored, so a
   // returning user never sees the sign-in screen flash before landing in the app.
@@ -55,6 +59,9 @@ function RootNavigator() {
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="index" />
+        {/* Outside both guards on purpose: the OAuth popup and recovery links
+            land here in either auth state. */}
+        <Stack.Screen name="auth-callback" />
         <Stack.Protected guard={isAuthenticated}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
@@ -74,7 +81,9 @@ export default function RootLayout() {
           <I18nProvider>
             <NetworkProvider>
               <AuthProvider>
-                <RootNavigator />
+                <ErrorBoundary>
+                  <RootNavigator />
+                </ErrorBoundary>
               </AuthProvider>
             </NetworkProvider>
           </I18nProvider>

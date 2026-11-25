@@ -9,17 +9,39 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FAF7F1",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.r1university.mobile"
     },
     "android": {
+      "package": "com.r1university.mobile",
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#12100E",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "r1university",
+              "host": "auth-callback"
+            },
+            {
+              "scheme": "r1university"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "predictiveBackGestureEnabled": true
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/r1-logo.png"
     },
     "plugins": [
@@ -50,7 +72,26 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow R1 University to access your photos to upload avatars and study attachments.",
+          "cameraPermission": "Allow R1 University to use your camera to capture study images and profile photos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#12100E",
+          "defaultChannel": "r1-updates",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

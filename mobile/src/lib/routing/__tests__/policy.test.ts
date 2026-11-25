@@ -87,6 +87,9 @@ describe('canAccessRoute', () => {
     expect(canAccessRoute('/admin', SUPER_ADMIN)).toBe(true);
     expect(canAccessRoute('/teacher', STUDENT)).toBe(false);
     expect(canAccessRoute('/teacher', ADMIN)).toBe(true);
+    expect(canAccessRoute('/staff', STUDENT)).toBe(false);
+    expect(canAccessRoute('/staff', ['teacher'])).toBe(true);
+    expect(canAccessRoute('/staff', ADMIN)).toBe(true);
   });
 
   it('accepts a user holding the role among others', () => {

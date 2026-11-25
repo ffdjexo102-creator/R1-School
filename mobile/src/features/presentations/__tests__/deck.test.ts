@@ -19,6 +19,7 @@ import {
   nextVisibleIndex,
   previousVisibleIndex,
   renameSlide,
+  setBackground,
   setSlideNotes,
   setSlideSource,
   slideCount,
@@ -121,6 +122,23 @@ describe('slide lifecycle', () => {
   it('merges source updates into the existing source object', () => {
     const next = setSlideSource(three(), 'a', { html: '<h1>Hi</h1>' });
     expect(findSlide(next, 'a')?.source).toMatchObject({ html: '<h1>Hi</h1>', css: '', js: '' });
+  });
+
+  it('creates canonical server-compatible slides with object background and preserves imageUrl in setBackground', () => {
+    const { document, slideId } = addSlide(three());
+    const added = findSlide(document, slideId);
+    expect(added?.background).toEqual({ fill: '#ffffff' });
+    expect(added?.elements).toEqual([]);
+
+    const withBg = setBackground(
+      deck([slide('a', { background: { fill: '#ffffff', imageUrl: 'https://example.com/a.png' } })]),
+      'a',
+      '#1C1917',
+    );
+    expect(findSlide(withBg, 'a')?.background).toEqual({
+      fill: '#1C1917',
+      imageUrl: 'https://example.com/a.png',
+    });
   });
 });
 

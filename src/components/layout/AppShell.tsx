@@ -32,11 +32,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // provider) and must not be wrapped in the Welcome gate, which would send
   // every visitor without a session to the sign-in page.
   const isStandalonePage = pathname === '/portfolio' || isPublicSharePath(pathname);
-  // The presentation editor is a full-viewport workspace that owns its own AI
-  // agent. The global floating AI/note triggers would sit on top of the editor's
-  // docked composer — covering its Send control — and would offer a second,
-  // competing way into the same agent, so they are suppressed there.
-  const isEditorWorkspace = !!pathname && pathname.startsWith('/presentations/');
+  // The presentation editor and active PhET simulation workspace are
+  // full-viewport tools that own their own AI Tutor / Notes panels. The global
+  // floating AI/note triggers would overlap canvas/simulation controls (such as
+  // PhET's bottom-right Reset/Menu buttons), so they are suppressed there.
+  const isEditorWorkspace =
+    !!pathname &&
+    (pathname.startsWith('/presentations/') || pathname.startsWith('/lab/sim/'));
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -55,18 +57,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   if (isAuthPage) {
-    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
+    return <div className="min-h-screen bg-background text-foreground w-full transition-colors duration-200">{children}</div>;
   }
 
   if (isLandingPage || isWelcomePage || isStandalonePage) {
-    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 w-full transition-colors duration-200">{children}</div>;
+    return <div className="min-h-screen bg-background text-foreground w-full transition-colors duration-200">{children}</div>;
   }
 
   return (
     <ChatProvider>
       <WelcomeGate>
         <MobileNavVisibilityProvider>
-          <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+          <div className="flex h-screen w-full overflow-hidden bg-background text-foreground transition-colors duration-200">
             <Sidebar collapsed={sidebarCollapsed} />
             <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
               <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />

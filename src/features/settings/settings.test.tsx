@@ -22,7 +22,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/provider';
 import type { Locale } from '@/lib/i18n/config';
@@ -33,6 +33,8 @@ const updateProfileMock = vi.fn();
 const updatePasswordMock = vi.fn();
 const signOutMock = vi.fn();
 const setThemeMock = vi.fn();
+const setModeMock = vi.fn();
+const setThemeIdMock = vi.fn();
 const routerPushMock = vi.fn();
 
 const mockUser = {
@@ -79,7 +81,15 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 
 vi.mock('@/context/ThemeContext', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: vi.fn(), setTheme: setThemeMock }),
+  useTheme: () => ({
+    theme: 'light',
+    mode: 'light',
+    themeId: 'green',
+    toggleTheme: vi.fn(),
+    setTheme: setThemeMock,
+    setMode: setModeMock,
+    setThemeId: setThemeIdMock,
+  }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -99,11 +109,30 @@ function hasClass(el: HTMLElement, cls: string): boolean {
   return el.className.split(/\s+/).includes(cls);
 }
 
+beforeAll(() => {
+  if (!window.localStorage) {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => (store.has(k) ? store.get(k) : null),
+        setItem: (k: string, v: string) => void store.set(k, String(v)),
+        removeItem: (k: string) => void store.delete(k),
+        clear: () => store.clear(),
+        key: () => null,
+        length: 0,
+      },
+    });
+  }
+});
+
 beforeEach(() => {
   updateProfileMock.mockReset().mockResolvedValue({ success: true });
   updatePasswordMock.mockReset().mockResolvedValue({ success: true });
   signOutMock.mockReset().mockResolvedValue(undefined);
   setThemeMock.mockReset();
+  setModeMock.mockReset();
+  setThemeIdMock.mockReset();
   mockUser.role = 'student';
   mockUser.roles = ['student'];
   window.location.hash = '';
@@ -216,7 +245,7 @@ describe('phone landing page and drill-in', () => {
       'ada@example.com',
     );
     expect(within(home).getByTestId('settings-home-summary-appearance').textContent).toBe(
-      'Light · English',
+      'Green · Light · English',
     );
     expect(within(home).getByTestId('settings-home-summary-learning').textContent).toBe(
       'Stage 2 · Level 3',
@@ -318,19 +347,24 @@ describe('account section', () => {
 });
 
 describe('appearance section', () => {
-  it('offers exactly the implemented themes — Light and Dark, never System', () => {
+  it('offers all six application themes plus Light, Dark and System modes', () => {
     renderSettings();
     fireEvent.click(screen.getByTestId('settings-nav-appearance'));
+    for (const id of ['saffron', 'sky-day', 'sky-night', 'monochrome', 'green', 'red']) {
+      expect(screen.getByTestId(`settings-palette-${id}`)).toBeTruthy();
+    }
     expect(screen.getByTestId('settings-theme-light')).toBeTruthy();
     expect(screen.getByTestId('settings-theme-dark')).toBeTruthy();
-    expect(screen.queryByTestId('settings-theme-system')).toBeNull();
+    expect(screen.getByTestId('settings-theme-system')).toBeTruthy();
   });
 
-  it('applies the theme immediately', () => {
+  it('applies theme palette and appearance mode immediately', () => {
     renderSettings();
     fireEvent.click(screen.getByTestId('settings-nav-appearance'));
+    fireEvent.click(screen.getByTestId('settings-palette-saffron'));
+    expect(setThemeIdMock).toHaveBeenCalledWith('saffron');
     fireEvent.click(screen.getByTestId('settings-theme-dark'));
-    expect(setThemeMock).toHaveBeenCalledWith('dark');
+    expect(setModeMock).toHaveBeenCalledWith('dark');
   });
 });
 
@@ -387,14 +421,17 @@ describe('privacy section', () => {
   it('clears only device-local keys in two steps and stays signed in', () => {
     renderSettings();
     window.localStorage.setItem('r1_school_theme', 'dark');
+    window.localStorage.setItem('r1_school_theme_palette', 'saffron');
     window.localStorage.setItem('r1-presentation-agent-model', 'gemini-3.1-pro');
     fireEvent.click(screen.getByTestId('settings-nav-privacy'));
     const clear = screen.getByTestId('settings-clear-local');
     fireEvent.click(clear);
     // First click arms; nothing is removed yet.
     expect(window.localStorage.getItem('r1_school_theme')).toBe('dark');
+    expect(window.localStorage.getItem('r1_school_theme_palette')).toBe('saffron');
     fireEvent.click(clear);
     expect(window.localStorage.getItem('r1_school_theme')).toBeNull();
+    expect(window.localStorage.getItem('r1_school_theme_palette')).toBeNull();
     expect(window.localStorage.getItem('r1-presentation-agent-model')).toBeNull();
     expect(signOutMock).not.toHaveBeenCalled();
     expect(screen.getByText('Local preferences cleared.')).toBeTruthy();

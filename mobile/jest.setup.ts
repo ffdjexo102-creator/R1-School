@@ -41,12 +41,27 @@ jest.mock('expo-localization', () => ({
 }));
 
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { DEFAULT: 3 },
+  AndroidImportance: { MIN: 1, LOW: 2, DEFAULT: 3, HIGH: 4, MAX: 5 },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => undefined),
-  getPermissionsAsync: jest.fn(async () => ({ granted: false })),
-  requestPermissionsAsync: jest.fn(async () => ({ granted: false })),
-  scheduleNotificationAsync: jest.fn(async () => ''),
+  getPermissionsAsync: jest.fn(async () => ({
+    granted: false,
+    status: 'undetermined',
+    canAskAgain: true,
+  })),
+  requestPermissionsAsync: jest.fn(async () => ({
+    granted: false,
+    status: 'denied',
+    canAskAgain: false,
+  })),
+  scheduleNotificationAsync: jest.fn(async () => 'notif-1'),
+  setBadgeCountAsync: jest.fn(async () => true),
+  getExpoPushTokenAsync: jest.fn(async () => ({
+    type: 'expo',
+    data: 'ExponentPushToken[test-token-12345678]',
+  })),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   getLastNotificationResponseAsync: jest.fn(async () => null),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));

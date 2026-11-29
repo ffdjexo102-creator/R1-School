@@ -22,7 +22,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-e2e-audit.js",
     "test:adversarial": "node tests/security/run-adversarial.js",
-    "test:red-team": "node tests/security/run-red-team.js"
+    "test:red-team": "node tests/security/run-red-team.js",
+    "remotion:studio": "remotion studio src/remotion/index.ts",
+    "remotion:render": "remotion render src/remotion/index.ts R1ApplePromo out/r1-apple-promo.mp4"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
@@ -64,6 +66,9 @@
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.12",
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/tailwind": "4.0.547",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.4",
     "@types/node": "^20.11.30",
@@ -78,6 +83,7 @@
     "jsdom": "^30.0.1",
     "playwright": "^1.62.1",
     "postcss": "^8.4.38",
+    "remotion": "4.0.547",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.4.3",
     "vitest": "^4.1.10",

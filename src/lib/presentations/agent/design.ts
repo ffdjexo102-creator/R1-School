@@ -166,20 +166,45 @@ export function requestedSlideCount(intent: string): number {
  * Cues that the request is BUILDING A DECK — new slides to author — rather
  * than editing the slide the user happens to have selected.
  */
-const DECK_BUILD = /\b(slides?|deck|presentation|keynote|chapter|section|part)\b/i;
+const DECK_BUILD = /\b(slides?|decks?|presentations?|keynotes?|lectures?|briefings?|pitch(?:\s+decks?)?|chapters?|sections?|parts?)\b/i;
+const EXPLICIT_SINGLE_SLIDE = /\b(this slide|current slide|one slide|1 slide|single slide|a slide|title slide|cover slide|hero slide|closing slide|timeline slide|comparison slide|redesign this|restyle this|beautify this)\b/i;
+const STRUCTURAL_ADD_SLIDES_RE = /^\s*(?:please\s+)?add\s+(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:blank\s+)?slides?(?:\s+named\b|$)/i;
 
 /**
  * A request that asks for a multi-slide deck cannot be answered by designing
  * one slide: the design path writes exactly one slide's scene and never
- * creates slides, so "create a 4-slide presentation about X" used to land as
- * a single designed slide that every re-run overwrote. Multi-slide creation
- * belongs to the structured path, which creates each slide by ref and then
- * fills it — the count requirement is checked there too.
+ * creates slides, so both counted ("4-slide presentation about X") AND
+ * uncounted ("Create a presentation about X") deck requests route to the
+ * multi-slide architect/builder pipeline unless explicitly scoped to a single slide.
  */
-export function isMultiSlideDeckCreation(intent: string): boolean {
-  const count = requestedSlideCount(intent);
-  if (count < 2) return false;
-  return DECK_BUILD.test(intent);
+export function isMultiSlideDeckCreation(
+  intent: string,
+  options?: { existingSlideCount?: number; hasReferenceFiles?: boolean },
+): boolean {
+  const text = intent.trim();
+  if (!text) return false;
+  const count = requestedSlideCount(text);
+  if (count >= 2 && DECK_BUILD.test(text)) return true;
+  if (count === 1 || EXPLICIT_SINGLE_SLIDE.test(text)) return false;
+
+  if (!options) return false;
+
+  const hasDeckCreateVerb = /\b(create|build|generate|make|produce|compose|prepare|draft|turn\s+.{1,60}\s+into)\b/i.test(text);
+  const asksForWholeDeck = /\b(presentation|deck|pitch\s+deck|keynote|slideshow|slide\s*deck|briefing\s+deck)\b/i.test(text);
+  if (hasDeckCreateVerb && asksForWholeDeck) return true;
+
+  if (options.hasReferenceFiles && asksForWholeDeck && !STRUCTURED_EDIT.test(text)) {
+    return true;
+  }
+  if (
+    typeof options.existingSlideCount === 'number' &&
+    options.existingSlideCount === 0 &&
+    !STRUCTURAL_ADD_SLIDES_RE.test(text) &&
+    (hasDeckCreateVerb || asksForWholeDeck)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export interface DesignIntent {
@@ -194,7 +219,11 @@ export interface DesignIntent {
  * again), whereas forcing design mode onto a one-word colour change would be
  * destructive and slow.
  */
-export function detectDesignIntent(intent: string, hasSelection = false): DesignIntent {
+export function detectDesignIntent(
+  intent: string,
+  hasSelection = false,
+  options?: { existingSlideCount?: number; hasReferenceFiles?: boolean },
+): DesignIntent {
   const text = intent.trim();
   if (text.length === 0) return { route: 'auto', reason: 'empty request' };
 
@@ -203,9 +232,9 @@ export function detectDesignIntent(intent: string, hasSelection = false): Design
   if (hasSelection && PRECISE_TARGET.test(text) && STRUCTURED_EDIT.test(text)) {
     return { route: 'structured', reason: 'precise edit of a selected element' };
   }
-  // Building a multi-slide deck is a creation task, not a design-a-single-slide
-  // task: the design path writes one slide's scene and never creates slides.
-  if (isMultiSlideDeckCreation(text)) {
+  // Building a multi-slide deck (explicit count OR whole-deck creation ask)
+  // goes through the Architect + Deck Generation pipeline, never 1-slide overwrite.
+  if (isMultiSlideDeckCreation(text, options)) {
     return { route: 'structured', reason: 'multi-slide deck creation — the structured path creates each slide' };
   }
   // A one-line change with no design language is structured.

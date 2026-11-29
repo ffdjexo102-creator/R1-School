@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useI18n } from '@/lib/i18n/provider';
 import { LOCALE_META } from '@/lib/i18n/config';
+import { getAppThemeDefinition } from '@/lib/theme/themes';
 import { useModelSelection } from '@/lib/ai/use-model-selection';
 import {
   SECTION_ICONS,
@@ -47,7 +48,7 @@ export function SettingsHome({
 }) {
   const { t, locale, formatNumber } = useI18n();
   const { user } = useAuth();
-  const { theme } = useTheme();
+  const { theme, mode, themeId } = useTheme();
   // The default agent model is a real, persisted preference (the same store the
   // AI section and the Studio read), shown here as the value at a glance.
   const presentationModels = useModelSelection('presentation');
@@ -58,8 +59,19 @@ export function SettingsHome({
         case 'account':
           // The signed-in address — the one identity fact settings keeps fixed.
           return user?.email || null;
-        case 'appearance':
-          return `${theme === 'dark' ? t('settings.themeDark') : t('settings.themeLight')} · ${LOCALE_META[locale].label}`;
+        case 'appearance': {
+          const effectiveMode = mode ?? theme;
+          const modeLabel =
+            effectiveMode === 'system'
+              ? t('settings.themeSystem')
+              : effectiveMode === 'dark'
+                ? t('settings.themeDark')
+                : t('settings.themeLight');
+          const paletteLabel = themeId ? t(getAppThemeDefinition(themeId).labelKey) : null;
+          return paletteLabel
+            ? `${paletteLabel} · ${modeLabel} · ${LOCALE_META[locale].label}`
+            : `${modeLabel} · ${LOCALE_META[locale].label}`;
+        }
         case 'learning':
           return `${t('settings.stageCompact', { n: stageNumber(user?.stage) })} · ${t('dashboard.level', {
             level: formatNumber(user?.level ?? 1),
@@ -72,7 +84,7 @@ export function SettingsHome({
           return null;
       }
     },
-    [formatNumber, locale, presentationModels.state, t, theme, user?.email, user?.level, user?.stage],
+    [formatNumber, locale, mode, presentationModels.state, t, theme, themeId, user?.email, user?.level, user?.stage],
   );
 
   const groups = useMemo(

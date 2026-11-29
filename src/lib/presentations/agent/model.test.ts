@@ -4,10 +4,12 @@
 // error. A malformed reply is an ANSWER problem, so it is recovered from with a
 // correction turn, and a controlled error is returned only when that also fails.
 import { describe, expect, it, vi } from 'vitest';
+import { ProviderError } from '@/lib/ai/providers/errors';
 import { AgentError, runAgentTurn } from './model';
 import type { ModelTransport } from './model';
 
 vi.mock('@/lib/ai/resolve-key', () => ({ resolveAiKey: vi.fn(async () => 'test-key') }));
+vi.mock('@/lib/ai/store', () => ({ hasUsableProviderConnection: vi.fn(async () => false) }));
 
 const goodEnvelope = {
   plan: ['do the thing'],
@@ -164,5 +166,36 @@ describe('runAgentTurn recovery', () => {  it('returns the first valid answer wi
     expect(err).toBeInstanceOf(AgentError);
     expect((err as AgentError).code).toBe('bad_response');
     expect(callCount(t)).toBe(1);
+  });
+
+  it('classifies permanent auth/model errors without running corrective retries', async () => {
+    const authTransport = vi.fn(async () => {
+      throw new ProviderError('Invalid API key', { category: 'authentication_error', status: 401 });
+    }) as unknown as ModelTransport;
+    const authErr = await runAgentTurn('sys', 'user', authTransport).catch((e: unknown) => e);
+    expect(authErr).toBeInstanceOf(AgentError);
+    expect((authErr as AgentError).code).toBe('auth_error');
+    expect((authErr as AgentError).retryable).toBe(false);
+    expect((authTransport as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1);
+
+    const modelTransport = vi.fn(async () => {
+      throw new ProviderError('Unknown model', { category: 'invalid_model', status: 404 });
+    }) as unknown as ModelTransport;
+    const modelErr = await runAgentTurn('sys', 'user', modelTransport).catch((e: unknown) => e);
+    expect(modelErr).toBeInstanceOf(AgentError);
+    expect((modelErr as AgentError).code).toBe('invalid_model');
+    expect((modelErr as AgentError).retryable).toBe(false);
+    expect((modelTransport as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1);
+  });
+
+  it('preserves retryable and retryAfterMs for HTTP 429 rate limits', async () => {
+    const t = vi.fn(async () => {
+      throw new ProviderError('Rate limited', { category: 'rate_limited', status: 429, retryAfterMs: 4000 });
+    }) as unknown as ModelTransport;
+    const err = await runAgentTurn('sys', 'user', t).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentError);
+    expect((err as AgentError).code).toBe('rate_limited');
+    expect((err as AgentError).retryable).toBe(true);
+    expect((err as AgentError).retryAfterMs).toBe(4000);
   });
 });

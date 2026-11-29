@@ -100,6 +100,23 @@ export function statusForError(err: unknown): number {
 interface ClassifyOptions {
   providerId?: string;
   modelId?: string;
+  retryAfterMs?: number;
+}
+
+export function parseRetryAfterHeader(headerValue: string | null | undefined): number | undefined {
+  if (!headerValue || typeof headerValue !== 'string') return undefined;
+  const trimmed = headerValue.trim();
+  if (!trimmed) return undefined;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(60_000, Math.round(seconds * 1000));
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    return delta > 0 ? Math.min(60_000, delta) : 0;
+  }
+  return undefined;
 }
 
 function bodyHints(bodyText: string): {
@@ -143,6 +160,12 @@ export function classifyHttpStatus(
   const hints = bodyHints(bodyText);
   const base = { status, providerId: options.providerId, modelId: options.modelId };
 
+  if (hints.invalidKey && (status === 400 || status === 401 || status === 403)) {
+    return new ProviderError('Provider rejected the configured credentials.', {
+      ...base,
+      category: 'authentication_error',
+    });
+  }
   if (hints.contentPolicy && (status === 400 || status === 403 || status === 422)) {
     return new ProviderError('Provider blocked the request for policy reasons.', {
       ...base,
@@ -168,13 +191,14 @@ export function classifyHttpStatus(
     return new ProviderError('Provider rate limit exceeded.', {
       ...base,
       category: 'rate_limited',
-      retryAfterMs: parseRetryAfter(bodyText),
+      retryAfterMs: options.retryAfterMs ?? parseRetryAfter(bodyText),
     });
   }
   if (status === 502 || status === 503 || status === 504) {
     return new ProviderError('Provider temporarily unavailable.', {
       ...base,
       category: 'provider_unavailable',
+      retryAfterMs: options.retryAfterMs,
     });
   }
   if (status >= 500) {

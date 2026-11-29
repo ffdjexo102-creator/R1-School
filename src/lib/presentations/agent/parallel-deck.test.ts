@@ -477,6 +477,34 @@ describe('runParallelDeckGeneration', () => {
       budget.dispose();
     }
   });
+
+  it('rethrows permanent auth and invalid-model errors instead of masking them with fallback templates', async () => {
+    const doc = createPresentation('Auth Failure Test');
+    const ctx = buildAgentContext(doc, { slideId: null, elementIds: [] });
+    const budget = createAgentBudget(30_000);
+    const runTurn = vi.fn(async () => {
+      throw new AgentError('auth_error', 'Provider rejected credentials.', { retryable: false });
+    });
+
+    try {
+      await expect(
+        runParallelDeckGeneration({
+          systemPrompt: 'sys',
+          intent: 'Create a 6-slide deck on Optics',
+          ctx,
+          executionSpec: 'spec',
+          requestedSlides: 6,
+          defaultSlideId: '',
+          hasExistingSlide: false,
+          tokenBudget: 24_000,
+          budget,
+          runTurn: runTurn as never,
+        }),
+      ).rejects.toMatchObject({ code: 'auth_error', retryable: false });
+    } finally {
+      budget.dispose();
+    }
+  });
 });
 
 describe('instant cover, fast model tiering, and ultra-lean shard prompt', () => {
@@ -514,5 +542,122 @@ describe('instant cover, fast model tiering, and ultra-lean shard prompt', () =>
     expect(shard.length).toBeLessThan(full.length * 0.65);
     expect(shard).toContain('.r1-kpi-grid');
     expect(shard).toContain('INLINE SVG ICON SYSTEM');
+  });
+});
+
+describe('parallel-deck retryOnDefect recovery & total outage escalation', () => {
+  it('retries an incomplete shard once under retryOnDefect: true and completes all requested slides', async () => {
+    const doc = createPresentation('Renewable Grid');
+    const ctx = buildAgentContext(doc, { slideId: '', elementIds: [] });
+    const budget = createAgentBudget(60_000);
+    const shard0AttemptCounts = new Map<number, number>();
+
+    const makeValidSlideHtml = (title: string) =>
+      `<section class="r1-stage r1-scene"><header class="r1-header-block"><span class="r1-eyebrow">Grid</span><h1 class="r1-title">${title}</h1></header><p class="r1-body">Verified engineering findings with clear whitespace.</p></section>`;
+
+    const runTurn = vi.fn(async (_sys: string, userPrompt: string) => {
+      const isShard0 = userPrompt.includes('slides 1–3');
+      if (isShard0) {
+        const count = (shard0AttemptCounts.get(0) ?? 0) + 1;
+        shard0AttemptCounts.set(0, count);
+        if (count === 1) {
+          // Missing slide 2 & 3 on first attempt -> should trigger corrective retry
+          return {
+            response: {
+              plan: ['partial'],
+              operations: [
+                { op: 'create_slide', ref: 's1', name: 'Cover' },
+                { op: 'set_slide_source', slideRef: 's1', source: { html: makeValidSlideHtml('Cover'), css: '', js: '' } },
+              ],
+              summary: ['partial'],
+              destructive: false,
+            },
+          };
+        }
+        return {
+          response: {
+            plan: ['shard 0 fixed'],
+            operations: [
+              { op: 'create_slide', ref: 's1', name: 'Cover' },
+              { op: 'set_slide_source', slideRef: 's1', source: { html: makeValidSlideHtml('Cover'), css: '', js: '' } },
+              { op: 'create_slide', ref: 's2', name: 'Storage' },
+              { op: 'set_slide_source', slideRef: 's2', source: { html: makeValidSlideHtml('Storage'), css: '', js: '' } },
+              { op: 'create_slide', ref: 's3', name: 'Dispatch' },
+              { op: 'set_slide_source', slideRef: 's3', source: { html: makeValidSlideHtml('Dispatch'), css: '', js: '' } },
+            ],
+            summary: ['ok'],
+            destructive: false,
+          },
+        };
+      }
+      return {
+        response: {
+          plan: ['shard 1'],
+          operations: [
+            { op: 'create_slide', ref: 's4', name: 'Economics' },
+            { op: 'set_slide_source', slideRef: 's4', source: { html: makeValidSlideHtml('Economics'), css: '', js: '' } },
+            { op: 'create_slide', ref: 's5', name: 'Conclusion' },
+            { op: 'set_slide_source', slideRef: 's5', source: { html: makeValidSlideHtml('Conclusion'), css: '', js: '' } },
+          ],
+          summary: ['ok'],
+          destructive: false,
+        },
+      };
+    });
+
+    try {
+      const res = await runParallelDeckGeneration({
+        systemPrompt: 'sys',
+        intent: 'Create a 5-slide deck on Renewable Grid',
+        ctx,
+        executionSpec: 'spec',
+        requestedSlides: 5,
+        defaultSlideId: '',
+        hasExistingSlide: false,
+        tokenBudget: 24_000,
+        budget,
+        retryOnDefect: true,
+        runTurn: runTurn as never,
+      });
+
+      expect(shard0AttemptCounts.get(0)).toBe(2);
+      expect(res.fallbackShards).toEqual([]);
+      const pipe = runPipeline(doc, res.operations, '', false);
+      expect(pipe.ok).toBe(true);
+      if (pipe.ok) {
+        expect(pipe.document.slides).toHaveLength(5);
+      }
+    } finally {
+      budget.dispose();
+    }
+  });
+
+  it('throws loudly under retryOnDefect: true if all shards fail instead of faking success', async () => {
+    const doc = createPresentation('Outage Test');
+    const ctx = buildAgentContext(doc, { slideId: '', elementIds: [] });
+    const budget = createAgentBudget(10_000);
+    const runTurn = vi.fn(async () => {
+      throw new AgentError('rate_limited', 'Temporary quota saturation.', { retryable: true });
+    });
+
+    try {
+      await expect(
+        runParallelDeckGeneration({
+          systemPrompt: 'sys',
+          intent: 'Create a 5-slide presentation on Outage Test',
+          ctx,
+          executionSpec: 'spec',
+          requestedSlides: 5,
+          defaultSlideId: '',
+          hasExistingSlide: false,
+          tokenBudget: 24_000,
+          budget,
+          retryOnDefect: true,
+          runTurn: runTurn as never,
+        }),
+      ).rejects.toMatchObject({ code: 'rate_limited' });
+    } finally {
+      budget.dispose();
+    }
   });
 });

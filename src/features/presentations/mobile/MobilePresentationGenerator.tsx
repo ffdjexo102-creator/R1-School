@@ -60,6 +60,8 @@ import { LOCALE_META, LOCALES, useI18n, type MessageKey } from '@/lib/i18n/provi
 import { cn } from '@/lib/utils';
 import { iconTapTarget } from '@/lib/touch-targets';
 import { readAgentResponse } from '@/lib/presentations/agent/stream-protocol';
+import { SourceFilesTray } from '../SourceFilesTray';
+import type { AttachedSourceFile } from '../source-files';
 import { DeckSlidePreview } from './DeckSlidePreview';
 import {
   BRIEF_STYLES,
@@ -96,6 +98,8 @@ interface RunState {
   /** Server-returned operations awaiting the reader's approval. */
   pending: { operations: unknown[]; label: string } | null;
   error: string[] | null;
+  /** Permanent credential/model/config failure vs transient retryable error. */
+  errorKind: 'transient' | 'config' | null;
   /** True when the reader pressed Cancel rather than hitting a failure. */
   cancelled: boolean;
 }
@@ -107,6 +111,7 @@ const IDLE: RunState = {
   quality: null,
   pending: null,
   error: null,
+  errorKind: null,
   cancelled: false,
 };
 
@@ -139,6 +144,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   const [run, setRun] = useState<RunState>(IDLE);
   const [elapsed, setElapsed] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [sourceFiles, setSourceFiles] = useState<AttachedSourceFile[]>([]);
   const [streamPreview, setStreamPreview] = useState<{
     doc: Presentation;
     completedSlides: number;
@@ -167,10 +173,27 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   const activeDotRef = useRef<HTMLButtonElement>(null);
   const railRef = useRef<HTMLOListElement>(null);
 
-  const topicValid = isTopicValid(brief.topic);
-  const problem = topicProblem(brief.topic);
+  const readySourceFiles = useMemo(
+    () => sourceFiles.filter((f) => f.status === 'ready' && Boolean(f.fileId)),
+    [sourceFiles],
+  );
+  const readyFileIds = useMemo(
+    () => readySourceFiles.map((f) => f.fileId as string),
+    [readySourceFiles],
+  );
+  const uploadingFiles = useMemo(
+    () => sourceFiles.some((f) => f.status === 'uploading' || f.status === 'extracting'),
+    [sourceFiles],
+  );
+
+  const topicValid = isTopicValid(brief.topic) || readyFileIds.length > 0;
+  const problem = readyFileIds.length > 0 && !brief.topic.trim() ? null : topicProblem(brief.topic);
   const busy = run.leg !== null;
-  const deckTitle = oneLine(brief.title) || deriveTitle(brief.topic) || t('presentations.title');
+  const deckTitle =
+    oneLine(brief.title) ||
+    deriveTitle(brief.topic) ||
+    (readySourceFiles[0]?.name ? readySourceFiles[0].name.replace(/\.[^.]+$/, '') : '') ||
+    t('presentations.title');
 
   // A real clock, running only while a request is in flight.
   useEffect(() => {
@@ -235,11 +258,36 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     setRun((prev) => ({ ...prev, ...next }));
   }, []);
 
+function isConfigFailure(data: Record<string, unknown> | null, status: number): boolean {
+  const code = typeof data?.code === 'string' ? data.code : '';
+  if (
+    code === 'agent_no_key' ||
+    code === 'agent_auth' ||
+    code === 'agent_invalid_model' ||
+    code === 'invalid_request' ||
+    code === 'agent_safety'
+  ) {
+    return true;
+  }
+  return status === 401 || status === 403;
+}
+
   const fail = useCallback(
-    (messages: string[], cancelled = false) => {
-      setStreamPreview(null);
-      setStreamSlideIndex(0);
-      patchRun({ leg: null, error: messages, cancelled });
+    (
+      messages: string[],
+      cancelled = false,
+      options: { errorKind?: 'transient' | 'config' | null; preservePreview?: boolean } = {},
+    ) => {
+      if (!options.preservePreview) {
+        setStreamPreview(null);
+        setStreamSlideIndex(0);
+      }
+      patchRun({
+        leg: null,
+        error: messages,
+        errorKind: cancelled ? null : (options.errorKind ?? 'transient'),
+        cancelled,
+      });
     },
     [patchRun],
   );
@@ -282,7 +330,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       return;
     }
     inFlight.current = true;
-    const intent = composeIntent(brief);
+    const intent = composeIntent(brief, readySourceFiles.map((f) => f.name));
     const label = `${deckTitle} — ${formatNumber(brief.slideCount)} slides`.slice(0, 120);
     let id = deckId;
     // Move to the build step immediately: the reader must be able to watch the
@@ -290,11 +338,11 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     setStreamPreview(null);
     setStreamSlideIndex(0);
     setStep('build');
-    patchRun({ leg: 'create', startedAt: Date.now(), error: null, cancelled: false });
+    patchRun({ leg: 'create', startedAt: Date.now(), error: null, errorKind: null, cancelled: false });
 
     try {
       if (id === null) {
-        patchRun({ leg: 'create', startedAt: Date.now(), error: null, cancelled: false });
+        patchRun({ leg: 'create', startedAt: Date.now(), error: null, errorKind: null, cancelled: false });
         id = (await createPresentationRemote(deckTitle)).id;
         setDeckId(id);
       }
@@ -305,12 +353,23 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       const planRes = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId: id, action: 'plan', intent, label, model, theme: themeName, stream: true }),
+        body: JSON.stringify({
+          presentationId: id,
+          action: 'plan',
+          intent,
+          label,
+          model,
+          theme: themeName,
+          ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
+          stream: true,
+        }),
         signal: planController.signal,
       });
       const selectedThemeDef = getTheme(themeName);
-      const { status: planStatus, data: planData } = await readAgentResponse(planRes, {
+      let hadLivePreview = false;
+      const { status: planStatus, data: planData, interrupted } = await readAgentResponse(planRes, {
         onDraft: (ev) => {
+          hadLivePreview = true;
           setStreamPreview({
             doc: applyTheme(ev.document, selectedThemeDef),
             completedSlides: ev.completedSlides,
@@ -319,6 +378,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
           });
         },
         onProgress: (ev) => {
+          hadLivePreview = true;
           setStreamPreview({
             doc: applyTheme(ev.document, selectedThemeDef),
             completedSlides: ev.completedSlides,
@@ -343,11 +403,20 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
           summary: (planData.summary ?? null) as Record<string, unknown> | null,
           quality: readQuality(planData.quality),
           error: null,
+          errorKind: null,
         });
         setStep('build');
         return;
       }
-      fail(errorMessages(planData, planStatus ?? planRes.status, t('presentations.m.generateFailed')));
+      const effectiveStatus = planStatus ?? planRes.status;
+      fail(
+        errorMessages(planData, effectiveStatus, t('presentations.m.generateFailed')),
+        false,
+        {
+          errorKind: isConfigFailure(planData, effectiveStatus) ? 'config' : 'transient',
+          preservePreview: Boolean(interrupted && hadLivePreview),
+        },
+      );
     } catch (e) {
       if (isAbort(e)) fail([t('presentations.m.cancelled')], true);
       else fail([e instanceof Error ? e.message : t('presentations.m.networkError')]);
@@ -355,7 +424,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
       inFlight.current = false;
       abortRef.current = null;
     }
-  }, [brief, deckId, deckTitle, fail, finish, formatNumber, model, patchRun, themeName, themeOp, t, topicValid]);
+  }, [brief, deckId, deckTitle, fail, finish, formatNumber, model, patchRun, readyFileIds, readySourceFiles, themeName, themeOp, t, topicValid]);
 
   // ── verb 2: approve the plan the server asked about ──────────────────────
   const applyPending = useCallback(async () => {
@@ -398,14 +467,19 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
   const discardPending = useCallback(() => {
     setStreamPreview(null);
     setStreamSlideIndex(0);
-    setRun((prev) => ({ ...prev, pending: null, error: null }));
+    setRun((prev) => ({ ...prev, pending: null, error: null, errorKind: null }));
     setStep('design');
   }, []);
 
   const retry = useCallback(() => {
-    patchRun({ error: null, cancelled: false });
+    if (inFlight.current) return;
+    patchRun({ error: null, errorKind: null, cancelled: false });
+    if (run.pending) {
+      void applyPending();
+      return;
+    }
     void generate();
-  }, [generate, patchRun]);
+  }, [applyPending, generate, patchRun, run.pending]);
 
   // ── navigation between the two configuration steps ───────────────────────
   const nextFromBrief = useCallback(() => {
@@ -534,6 +608,12 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
         </div>
       </div>
 
+      <SourceFilesTray
+        files={sourceFiles}
+        onChange={setSourceFiles}
+        disabled={busy}
+      />
+
       <DetailsSummary>
         <Field label={t('presentations.m.titleLabel')} hint={t('presentations.m.titleHint')}>
           <Input
@@ -595,7 +675,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
 
       <Button
         onClick={nextFromBrief}
-        disabled={!topicValid}
+        disabled={!topicValid || uploadingFiles}
         size="lg"
         className="h-12 w-full gap-1.5"
         data-testid="pgen-continue"
@@ -764,7 +844,15 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
           </ul>
           <CountLedger counts={counts} label={countsLine(counts)} />
           {run.quality && <QualityLedger quality={run.quality} />}
-          {run.error && <ErrorNote messages={run.error} cancelled={run.cancelled} onRetry={retry} />}
+          {run.error && (
+            <ErrorNote
+              messages={run.error}
+              cancelled={run.cancelled}
+              isConfig={run.errorKind === 'config'}
+              busy={busy}
+              onRetry={retry}
+            />
+          )}
           <div className="flex flex-col gap-2 pt-1">
             <Button
               onClick={() => void applyPending()}
@@ -797,7 +885,15 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
             <span className="shrink-0 tabular-nums">{formatElapsed(elapsed)}</span>
           </p>
           {LiveStreamPreviewCard}
-          {run.error && <ErrorNote messages={run.error} cancelled={run.cancelled} onRetry={retry} />}
+          {run.error && (
+            <ErrorNote
+              messages={run.error}
+              cancelled={run.cancelled}
+              isConfig={run.errorKind === 'config'}
+              busy={busy}
+              onRetry={retry}
+            />
+          )}
           {run.cancelled && deckId && (
             <Link
               href={`/presentations/${deckId}`}
@@ -1176,10 +1272,14 @@ function RenderLedger({ evidence }: { evidence: RenderedSlideEvidence | null }) 
 function ErrorNote({
   messages,
   cancelled,
+  isConfig,
+  busy,
   onRetry,
 }: {
   messages: string[];
   cancelled: boolean;
+  isConfig?: boolean;
+  busy?: boolean;
   onRetry: () => void;
 }) {
   const { t } = useI18n();
@@ -1198,9 +1298,19 @@ function ErrorNote({
           <li key={i}>{m}</li>
         ))}
       </ul>
-      <Button variant="outline" size="sm" onClick={onRetry} className="mt-2 h-11">
-        {t('presentations.m.retry')}
-      </Button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={onRetry} disabled={busy} className="h-11">
+          {t('presentations.m.retry')}
+        </Button>
+        {isConfig && (
+          <Link
+            href="/settings#ai"
+            className="inline-flex h-11 items-center px-2 text-[12px] font-semibold text-emerald-700 underline underline-offset-4 dark:text-emerald-400"
+          >
+            {t('presentations.m.modelConfigure')}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

@@ -14,6 +14,12 @@ import { formatCodeWithinLimits } from '../code-format';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
 
+export interface ResolvedAssetEntry {
+  signedUrl: string;
+  fileName: string;
+  aspect?: string;
+}
+
 export interface RefScope {
   slides: Map<string, string>;
   elements: Map<string, string>;
@@ -227,12 +233,14 @@ function appearanceNeeds(appearance: Record<string, unknown>): Capability[] {
 /**
  * Translate one agent op to one command, mutating the ref scope for creates.
  * `defaultSlideId` scopes ops that omit slideId (current slide).
+ * `resolvedAssets` maps server-verified uploaded `assetId`s to signed URLs.
  */
 export function translateOp(
   doc: Presentation,
   op: AgentOp,
   scope: RefScope,
   defaultSlideId: string,
+  resolvedAssets?: ReadonlyMap<string, ResolvedAssetEntry>,
 ): Command {
   switch (op.op) {
     case 'create_slide': {
@@ -320,9 +328,48 @@ export function translateOp(
         if (scope.elements.has(op.ref)) throw new Error(`Duplicate element ref ${op.ref}`);
         scope.elements.set(op.ref, id);
       }
-      // Merge partial image-slot payloads over safe defaults (status/fit/focal).
+      // Merge partial image-slot payloads over safe defaults (status/fit/focal) and
+      // resolve server-verified uploaded image assets strictly via `assetId`.
       const baseProps = { ...(op.props ?? {}) } as Record<string, unknown>;
-      if (op.kind === 'image-slot') {
+      const rawAssetId =
+        typeof op.props?.assetId === 'string' && op.props.assetId.trim()
+          ? op.props.assetId.trim()
+          : typeof op.props?.imageSlot?.assetId === 'string' && op.props.imageSlot.assetId.trim()
+            ? op.props.imageSlot.assetId.trim()
+            : null;
+      delete baseProps.assetId;
+
+      if (rawAssetId) {
+        if (op.kind !== 'image' && op.kind !== 'image-slot' && op.kind !== 'media-frame') {
+          throw new Error(`add_element: assetId is only valid on image, image-slot, or media-frame (got ${op.kind})`);
+        }
+        const asset = resolvedAssets?.get(rawAssetId);
+        if (!asset || !asset.signedUrl) {
+          throw new Error(`Unknown or unauthorized uploaded visual asset "${rawAssetId}"`);
+        }
+        if (op.kind === 'image-slot') {
+          baseProps.imageSlot = {
+            fit: 'fill',
+            focalX: 0.5,
+            focalY: 0.5,
+            aspect: asset.aspect ?? '16:9',
+            ...((op.props as { imageSlot?: Record<string, unknown> } | undefined)?.imageSlot ?? {}),
+            status: 'filled',
+            assetId: rawAssetId,
+            imageUrl: asset.signedUrl,
+          };
+        } else {
+          baseProps.imageUrl = asset.signedUrl;
+          baseProps.fit = 'fill';
+          baseProps.focalX = 0.5;
+          baseProps.focalY = 0.5;
+          baseProps.metadata = {
+            ...((baseProps.metadata && typeof baseProps.metadata === 'object' ? baseProps.metadata : {}) as Record<string, unknown>),
+            sourceAssetId: rawAssetId,
+            sourceFileName: asset.fileName,
+          };
+        }
+      } else if (op.kind === 'image-slot') {
         baseProps.imageSlot = {
           status: 'missing', fit: 'fill', focalX: 0.5, focalY: 0.5, aspect: '16:9',
           ...((op.props as { imageSlot?: Record<string, unknown> } | undefined)?.imageSlot ?? {}),

@@ -685,3 +685,86 @@ export async function saveFeatureModelSelection(
     return null;
   }
 }
+
+/** True when the authenticated user has at least one enabled provider connection with credentials. */
+export async function hasUsableProviderConnection(): Promise<boolean> {
+  const config = await loadMyAiConfig();
+  return config.connections.some(
+    (conn) => conn.enabled && (conn.has_key === true || conn.auth_scheme === 'none'),
+  );
+}
+
+/**
+ * Store or update the API key on a user_ai_connections row for `providerId`,
+ * optionally creating the connection, registering a runnable model row, and
+ * promoting it to the account default. Never returns key material.
+ */
+export async function syncProviderConnectionKey(
+  providerId: string,
+  apiKey: string,
+  options: {
+    createIfMissing?: boolean;
+    modelId?: string;
+    baseUrl?: string;
+    setAsDefault?: boolean;
+  } = {},
+): Promise<{ connectionId: string; modelId?: string } | null> {
+  const cleanProvider = providerId.trim().toLowerCase();
+  const cleanKey = apiKey.trim();
+  if (!cleanProvider || !cleanKey) return null;
+
+  const config = await loadMyAiConfig();
+  const existing = config.connections.find((c) => c.provider_id === cleanProvider);
+  let connectionId: string | null = null;
+
+  if (existing) {
+    if (!existing.enabled) {
+      await updateConnection(existing.id, { enabled: true }).catch(() => null);
+    }
+    const ok = await setConnectionKey(existing.id, cleanKey);
+    if (!ok) return null;
+    connectionId = existing.id;
+  } else if (options.createIfMissing) {
+    const created = await createConnection({
+      providerId: cleanProvider,
+      ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+      apiKey: cleanKey,
+    });
+    if (!created.has_key) return null;
+    connectionId = created.id;
+  } else {
+    return null;
+  }
+
+  let resolvedModelId = options.modelId?.trim() || undefined;
+  if (resolvedModelId && connectionId) {
+    const alreadySaved = config.models.some(
+      (m) =>
+        m.enabled &&
+        m.model_id === resolvedModelId &&
+        (m.connection_id === connectionId || m.provider_id === cleanProvider),
+    );
+    if (!alreadySaved) {
+      await createModel({
+        connectionId,
+        providerId: cleanProvider,
+        modelId: resolvedModelId,
+        isDefault: options.setAsDefault === true,
+      }).catch(() => null);
+    }
+  } else if (!resolvedModelId && connectionId) {
+    resolvedModelId = config.models.find(
+      (m) => m.enabled && (m.connection_id === connectionId || m.provider_id === cleanProvider),
+    )?.model_id;
+  }
+
+  if (options.setAsDefault && connectionId && resolvedModelId) {
+    await savePreferences({
+      activeComboId: null,
+      defaultConnectionId: connectionId,
+      defaultModelId: resolvedModelId,
+    }).catch(() => null);
+  }
+
+  return { connectionId, ...(resolvedModelId ? { modelId: resolvedModelId } : {}) };
+}

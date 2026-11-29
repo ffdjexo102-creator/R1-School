@@ -1,24 +1,21 @@
 // ─── R1 Presentation Agent: parallel sharded deck generation ─────────────────
 //
-// Multi-slide decks (5–20 slides) used to be generated in one monolithic LLM
-// turn emitting 8,000–32,000 tokens in a single serial stream — frequently
-// pushing past gateway/proxy request timeouts (504).
-//
-// For decks of 5+ slides, this module splits generation into contiguous 3-slide
+// Multi-slide decks (5–20 slides) split generation into contiguous 3-slide
 // shards executed concurrently via Promise.all:
-//   • Every shard shares the exact same Creative Direction (palette, typography,
-//     visual concept, motion) and full Slide Plan so all slides read as one
-//     coherent agency-grade deck with zero repeated neighbour layouts.
+//   • Every shard shares the exact same PresentationBlueprint + CreativeDirection
+//     and its exact slide-range blueprint slice so all slides read as one coherent
+//     deck with zero repeated neighbour layouts.
 //   • Shard 0 owns deck-level setup (apply_theme, update_title, set_deck_story)
 //     and slides 1..endSlide.
 //   • Shards 1..N-1 emit only create_slide + content ops for their assigned slice.
-//   • mergeShardOperations() stitches all shards in slide order, deduplicates
-//     deck-level ops, and namespaces colliding slide/element refs so the
-//     downstream runPipeline() transaction stays atomic and replay-stable.
+//   • Optional single corrective retry heals malformed/incomplete shards when
+//     budget allows, and blueprint-grounded recovery fills any stubborn gaps.
 
 import { AgentError, runAgentTurn } from './model';
-import { buildFallbackShardOperations } from './archetypes';
+import { buildFallbackShardOperations, type BlueprintSlideInput } from './archetypes';
+import { blueprintSlidesAsInputs, renderBlueprintForPrompt, type PresentationBlueprint } from './architect';
 import type { CreativeDirection } from './creative-direction';
+import { inspectDesign } from './design';
 import { packIntent } from './intent-spec';
 import type { AgentOp } from './ops-schema';
 import type { AgentContext } from './context';
@@ -50,6 +47,7 @@ export interface BuildShardUserPromptArgs {
   ctx: AgentContext;
   executionSpec: string;
   referenceSection?: string;
+  blueprint?: PresentationBlueprint;
   shard: SlideShard;
   totalSlides: number;
   hasExistingSlide: boolean;
@@ -62,6 +60,8 @@ export interface RunParallelDeckGenerationArgs {
   ctx: AgentContext;
   executionSpec: string;
   referenceSection?: string;
+  blueprint?: PresentationBlueprint;
+  allowedAssetIds?: ReadonlySet<string>;
   requestedSlides: number;
   defaultSlideId: string;
   hasExistingSlide: boolean;
@@ -72,12 +72,13 @@ export interface RunParallelDeckGenerationArgs {
   slidePlan?: string[];
   themeName?: string;
   shardTimeoutMs?: number;
+  retryOnDefect?: boolean;
   onShardComplete?: (event: ShardProgressEvent) => void | Promise<void>;
   runTurn?: typeof runAgentTurn;
 }
 
 const DEFAULT_SHARD_SIZE = 3;
-const DEFAULT_SHARD_TIMEOUT_MS = 32_000;
+const DEFAULT_SHARD_TIMEOUT_MS = 42_000;
 const PARALLEL_THRESHOLD_SLIDES = 5;
 
 const DECK_LEVEL_OPS = new Set<AgentOp['op']>([
@@ -142,10 +143,6 @@ export function planSlideShards(
   return shards;
 }
 
-/**
- * Build a minimal context summary for parallel deck shards so we don't repeat
- * kilobytes of empty starter slide state into every concurrent worker.
- */
 function compactContextSummary(ctx: AgentContext, defaultSlideId: string): string {
   const slideSummary =
     ctx.slideCount > 1 && Array.isArray(ctx.slides)
@@ -160,10 +157,6 @@ function compactContextSummary(ctx: AgentContext, defaultSlideId: string): strin
   });
 }
 
-/**
- * Strip duplicated intent echoes and verbose boilerplate sections inside
- * `executionSpec` when sending parallel shard prompts to keep TTFT ultra-low.
- */
 function compactSpecForShard(executionSpec: string): string {
   if (!executionSpec) return '';
   return executionSpec
@@ -172,13 +165,14 @@ function compactSpecForShard(executionSpec: string): string {
     .trim();
 }
 
-/** Build an ultra-lean user prompt scoped to one parallel slide shard. */
+/** Build an authoritative, lean user prompt scoped to one parallel slide shard. */
 export function buildShardUserPrompt(args: BuildShardUserPromptArgs): string {
   const {
     intent,
     ctx,
     executionSpec,
     referenceSection,
+    blueprint,
     shard,
     totalSlides,
     hasExistingSlide,
@@ -223,10 +217,11 @@ export function buildShardUserPrompt(args: BuildShardUserPromptArgs): string {
     );
   }
 
+  const blueprintSlice = blueprint ? renderBlueprintForPrompt(blueprint, shard) : '';
   const trimmedSpec = compactSpecForShard(executionSpec);
   const parts = [
-    `USER INTENT:\n${packIntent(intent, 4000)}`,
-    trimmedSpec ? trimmedSpec : '',
+    `USER INTENT (authoritative design & goal instructions):\n${packIntent(intent, 4000)}`,
+    blueprintSlice ? blueprintSlice : trimmedSpec,
     referenceSection ? referenceSection.trim() : '',
     `DECK STATE: ${compactContextSummary(ctx, defaultSlideId)}`,
     assignmentLines.join('\n'),
@@ -287,8 +282,55 @@ function remapElementRefFields(
 }
 
 /**
+ * Verify that one shard actually produced usable operations covering all
+ * expected slides in `shard.startSlide..shard.endSlide`, with balanced source.
+ */
+export function validateShardOperations(
+  shard: SlideShard,
+  ops: AgentOp[],
+  hasExistingSlide: boolean,
+  defaultSlideId: string,
+): { ok: boolean; reason?: string } {
+  if (!Array.isArray(ops) || ops.length === 0) {
+    return { ok: false, reason: 'shard returned no operations' };
+  }
+  const expectedNewSlides =
+    shard.shardIndex === 0 && hasExistingSlide
+      ? Math.max(0, shard.endSlide - shard.startSlide)
+      : shard.endSlide - shard.startSlide + 1;
+  const createdCount = ops.filter((o) => o.op === 'create_slide').length;
+  if (createdCount < expectedNewSlides) {
+    return {
+      ok: false,
+      reason: `shard ${shard.shardIndex} created ${createdCount} slide(s) but needed ${expectedNewSlides} new slide(s) for slides ${shard.startSlide}–${shard.endSlide}`,
+    };
+  }
+
+  let authoredContentCount = 0;
+  for (const op of ops) {
+    if (op.op === 'set_slide_source') {
+      const check = inspectDesign(op.source);
+      if (!check.ok) {
+        return { ok: false, reason: `shard ${shard.shardIndex} emitted broken slide scene: ${check.problems[0]}` };
+      }
+      authoredContentCount += 1;
+    } else if (op.op === 'add_element') {
+      authoredContentCount += 1;
+    }
+  }
+  const neededSlides = shard.endSlide - shard.startSlide + 1;
+  if (authoredContentCount < neededSlides) {
+    return {
+      ok: false,
+      reason: `shard ${shard.shardIndex} only populated ${authoredContentCount} of ${neededSlides} assigned slides`,
+    };
+  }
+  void defaultSlideId;
+  return { ok: true };
+}
+
+/**
  * Merge ordered shard results into one valid, collision-free `AgentOp[]` batch.
- * Preserves existing test-stub behavior when Shard 0 already emits the full deck.
  */
 export function mergeShardOperations(
   shards: ShardGenerationResult[],
@@ -317,13 +359,27 @@ export function mergeShardOperations(
     if (shard.destructive) destructive = true;
 
     if (shard.shardIndex === 0) {
-      for (const op of shard.operations) {
-        if (DECK_LEVEL_OPS.has(op.op)) {
-          if (seenDeckOps.has(op.op)) continue;
-          seenDeckOps.add(op.op);
+      let lastShard0CreatedRef: string | null = null;
+      for (const rawOp of shard.operations) {
+        if (DECK_LEVEL_OPS.has(rawOp.op)) {
+          if (seenDeckOps.has(rawOp.op)) continue;
+          seenDeckOps.add(rawOp.op);
         }
-        if (op.op === 'create_slide' && op.ref) usedSlideRefs.add(op.ref);
+        if (rawOp.op === 'create_slide') {
+          const ref = rawOp.ref ?? `s${shard.startSlide + usedSlideRefs.size}`;
+          usedSlideRefs.add(ref);
+          lastShard0CreatedRef = ref;
+          merged.push(rawOp.ref ? rawOp : { ...rawOp, ref });
+          continue;
+        }
+        let op: AgentOp = rawOp;
         if (op.op === 'add_element' && op.ref) usedElementRefs.add(op.ref);
+        if (!hasExistingSlide && !defaultSlideId && SLIDE_SCOPED_OPS.has(op.op)) {
+          const scoped = op as AgentOp & { slideRef?: string; slideId?: string };
+          if (!scoped.slideRef && !scoped.slideId && lastShard0CreatedRef) {
+            op = { ...op, slideRef: lastShard0CreatedRef } as AgentOp;
+          }
+        }
         merged.push(op);
       }
       continue;
@@ -342,7 +398,6 @@ export function mergeShardOperations(
         continue;
       }
 
-      // Later shards must not delete slides owned by earlier shards or the starter slide.
       if (rawOp.op === 'delete_slide') {
         const targetRef = rawOp.slideRef ?? rawOp.slideId;
         if (!targetRef || !slideRefMap.has(targetRef)) continue;
@@ -417,14 +472,21 @@ export function mergeShardOperations(
 
 function isFatalDeckError(error: unknown, budget: AgentBudget): boolean {
   if (budget.signal.aborted) return true;
-  return error instanceof AgentError && (error.code === 'no_key' || error.code === 'safety');
+  return (
+    error instanceof AgentError &&
+    (error.code === 'no_key' ||
+      error.code === 'auth_error' ||
+      error.code === 'invalid_model' ||
+      error.code === 'invalid_request' ||
+      error.code === 'safety')
+  );
 }
 
 /**
- * Generate deck operations in one call for ≤4 slides, or as parallel 3-slide
- * shards via `Promise.all` for 5+ slides. Shards run with `noRetry: true` and
- * fall back immediately to pre-compiled agency archetypes if any worker stalls
- * or returns invalid output, firing `onShardComplete` as each shard lands.
+ * Generate deck operations in one call for <=4 slides, or as parallel 3-slide
+ * shards via `Promise.all` for 5+ slides. Supports blueprint-guided generation,
+ * optional targeted corrective retry (`retryOnDefect`), and blueprint-grounded
+ * fallback recovery if an individual worker fails.
  */
 export async function runParallelDeckGeneration(
   args: RunParallelDeckGenerationArgs,
@@ -435,6 +497,8 @@ export async function runParallelDeckGeneration(
     ctx,
     executionSpec,
     referenceSection,
+    blueprint,
+    allowedAssetIds,
     requestedSlides,
     defaultSlideId,
     hasExistingSlide,
@@ -445,14 +509,16 @@ export async function runParallelDeckGeneration(
     slidePlan,
     themeName,
     shardTimeoutMs = DEFAULT_SHARD_TIMEOUT_MS,
+    retryOnDefect = false,
     onShardComplete,
     runTurn = runAgentTurn,
   } = args;
 
   if (requestedSlides < PARALLEL_THRESHOLD_SLIDES) {
+    const bpText = blueprint ? `\n\n${renderBlueprintForPrompt(blueprint)}` : '';
     const { response } = await runTurn(
       systemPrompt,
-      buildAgentUserPrompt(intent, ctx, executionSpec, referenceSection),
+      buildAgentUserPrompt(intent, ctx, `${executionSpec}${bpText}`, referenceSection),
       undefined,
       AGENT_FIELD_GUIDE,
       tokenBudget,
@@ -468,52 +534,78 @@ export async function runParallelDeckGeneration(
   const shards = planSlideShards(requestedSlides, DEFAULT_SHARD_SIZE);
   const completedShards: ShardGenerationResult[] = [];
   const fallbackShards: number[] = [];
+  const blueprintSlides: BlueprintSlideInput[] | undefined = blueprint
+    ? blueprintSlidesAsInputs(blueprint)
+    : undefined;
+  let lastNonFatalError: unknown = null;
 
   const shardResults = await Promise.all(
     shards.map(async (shard): Promise<ShardGenerationResult> => {
       const shardSlideCount = shard.endSlide - shard.startSlide + 1;
-      const shardTokens = Math.min(10_500, 1800 + shardSlideCount * 2600);
+      const shardTokens = Math.min(11_500, 2200 + shardSlideCount * 2800);
       const shardPrompt = buildShardUserPrompt({
         intent,
         ctx,
         executionSpec,
         referenceSection,
+        blueprint,
         shard,
         totalSlides: requestedSlides,
         hasExistingSlide,
         defaultSlideId,
       });
 
-      let shardResult: ShardGenerationResult;
+      let shardResult: ShardGenerationResult | null = null;
       let usedFallback = false;
+      const maxTries = retryOnDefect && budget.remainingMs() > 28_000 ? 2 : 1;
+      let retryNote = '';
 
-      try {
-        const { response } = await runTurn(
-          systemPrompt,
-          shardPrompt,
-          undefined,
-          AGENT_FIELD_GUIDE,
-          shardTokens,
-          {
-            model,
-            timeoutMs: budget.timeoutMsFor(shardTimeoutMs),
-            signal: budget.signal,
-            noRetry: true,
-            maxAttempts: 1,
-            maxRetries: 0,
-          },
-        );
-        if (!response?.operations || response.operations.length === 0) {
-          throw new AgentError('bad_response', 'Shard returned empty operations');
+      for (let attempt = 0; attempt < maxTries; attempt += 1) {
+        if (attempt > 0 && !budget.canStartLeg()) break;
+        const promptForAttempt = retryNote
+          ? `${shardPrompt}\n\nPREVIOUS SHARD ATTEMPT WAS INCOMPLETE OR INVALID (${retryNote}). Emit complete, balanced HTML/CSS scenes covering ALL slides ${shard.startSlide}–${shard.endSlide}.`
+          : shardPrompt;
+        try {
+          const { response } = await runTurn(
+            systemPrompt,
+            promptForAttempt,
+            undefined,
+            AGENT_FIELD_GUIDE,
+            shardTokens,
+            {
+              model,
+              timeoutMs: budget.timeoutMsFor(shardTimeoutMs),
+              signal: budget.signal,
+              noRetry: true,
+              maxAttempts: 1,
+              maxRetries: 0,
+            },
+          );
+          if (!response?.operations || response.operations.length === 0) {
+            throw new AgentError('bad_response', 'Shard returned empty operations');
+          }
+          if (retryOnDefect) {
+            const check = validateShardOperations(shard, response.operations, hasExistingSlide, defaultSlideId);
+            if (!check.ok && attempt + 1 < maxTries) {
+              retryNote = check.reason ?? 'incomplete shard';
+              continue;
+            }
+          }
+          shardResult = {
+            ...shard,
+            operations: response.operations,
+            destructive: Boolean(response.destructive),
+            usedFallback: false,
+          };
+          break;
+        } catch (err) {
+          if (isFatalDeckError(err, budget)) throw err;
+          lastNonFatalError = err;
+          retryNote = err instanceof Error ? err.message : 'generation failed';
         }
-        shardResult = {
-          ...shard,
-          operations: response.operations,
-          destructive: Boolean(response.destructive),
-          usedFallback: false,
-        };
-      } catch (err) {
-        if (isFatalDeckError(err, budget)) throw err;
+      }
+
+      if (!shardResult) {
         usedFallback = true;
         fallbackShards.push(shard.shardIndex);
         shardResult = {
@@ -523,6 +615,8 @@ export async function runParallelDeckGeneration(
             totalSlides: requestedSlides,
             intent,
             slidePlan,
+            blueprintSlides,
+            allowedAssetIds,
             direction,
             themeName,
             hasExistingSlide,
@@ -550,6 +644,16 @@ export async function runParallelDeckGeneration(
       return shardResult;
     }),
   );
+
+  // If retryOnDefect is active (production outage scenario) and EVERY single shard failed,
+  // refuse to pretend a total LLM outage succeeded — surface the real error loudly.
+  if (retryOnDefect && fallbackShards.length === shards.length && lastNonFatalError) {
+    if (lastNonFatalError instanceof AgentError) throw lastNonFatalError;
+    throw new AgentError(
+      'transport',
+      lastNonFatalError instanceof Error ? lastNonFatalError.message : 'All deck generation workers failed.',
+    );
+  }
 
   const merged = mergeShardOperations(shardResults, requestedSlides, hasExistingSlide, defaultSlideId);
   return {

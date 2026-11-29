@@ -364,6 +364,14 @@ export interface GeminiNormalizedResponse {
 
 export function geminiErrorToR1Error(status: number, bodyText: string): { status: number; message: string; code: string } {
   const snippet = bodyText.slice(0, 300);
+  const low = bodyText.toLowerCase();
+  if (
+    low.includes('api_key_invalid') ||
+    low.includes('api key not valid') ||
+    low.includes('invalid api key')
+  ) {
+    return { status: 401, message: 'Gemini API key is invalid or unauthorized. Please check your key in AI settings.', code: 'unauthorized' };
+  }
   if (status === 400) {
     return { status: 400, message: 'Invalid request to AI provider.', code: 'bad_request' };
   }

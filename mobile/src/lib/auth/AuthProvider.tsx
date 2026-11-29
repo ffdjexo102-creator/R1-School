@@ -46,6 +46,7 @@ import {
   setOAuthInFlight,
 } from '@/lib/auth/oauth';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { unregisterPushDeviceForUser } from '@/lib/notifications/push-registration';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -301,13 +302,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    await unregisterPushDeviceForUser(userId).catch(() => undefined);
     try {
       await supabase.auth.signOut();
     } catch {
       /* the session may already be gone; the listener clears state regardless */
     }
     setProfile(null);
-  }, [supabase]);
+  }, [supabase, userId]);
 
   const refreshRoles = useCallback(async () => {
     setRolesTick((n) => n + 1);

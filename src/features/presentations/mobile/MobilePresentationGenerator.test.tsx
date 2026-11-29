@@ -446,6 +446,73 @@ describe('failure and recovery', () => {
     expect(agentCalls()).toHaveLength(2);
   });
 
+  it('shows AI settings link on config failure and retries cleanly when fixed', async () => {
+    agentPlan = () => ({
+      status: 401,
+      body: {
+        status: 'error',
+        code: 'agent_auth',
+        retryable: false,
+        errors: [{ index: -1, op: '*', message: 'Invalid API key.' }],
+      },
+    });
+    renderGenerator();
+    await reachDesign();
+    fireEvent.click(screen.getByTestId('pgen-generate'));
+
+    const alert = await screen.findByTestId('pgen-error');
+    expect(within(alert).getByText('Invalid API key.')).toBeTruthy();
+    expect(within(alert).getByText('Add a model in Settings').getAttribute('href')).toBe('/settings#ai');
+
+    agentPlan = () => ({ status: 200, body: { status: 'applied', document: fakeDocument() } });
+    fireEvent.click(within(alert).getByText('Try again'));
+    await screen.findByTestId('pgen-preview');
+    expect(createCalls()).toHaveLength(1);
+  });
+
+  it('recovers cleanly from an interrupted NDJSON stream without losing prompt or duplicating deck', async () => {
+    const encoder = new TextEncoder();
+    const baseFetch = globalThis.fetch;
+    let firstPlanCall = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/presentations/agent' && firstPlanCall) {
+          firstPlanCall = false;
+          const draftChunk = `${JSON.stringify({
+            type: 'draft',
+            phase: 'planning',
+            document: fakeDocument(1),
+            completedSlides: 1,
+            totalSlides: 2,
+          })}\n`;
+          const body = new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode(draftChunk));
+              controller.close(); // closes without terminal done/error
+            },
+          });
+          return new Response(body, {
+            status: 200,
+            headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8' },
+          });
+        }
+        return baseFetch(input, init);
+      }),
+    );
+
+    renderGenerator();
+    await reachDesign();
+    fireEvent.click(screen.getByTestId('pgen-generate'));
+
+    const alert = await screen.findByTestId('pgen-error');
+    expect(within(alert).getByText(/interrupted/i)).toBeTruthy();
+
+    fireEvent.click(within(alert).getByText('Try again'));
+    await screen.findByTestId('pgen-preview');
+    expect(createCalls()).toHaveLength(1);
+  });
+
   it('keeps the status code visible when the body said nothing', async () => {
     agentPlan = () => ({ status: 504, body: null });
     renderGenerator();
@@ -528,5 +595,78 @@ describe('RTL', () => {
     // "Next slide" in Arabic is the control that points the other way round.
     fireEvent.click(screen.getByLabelText('الشريحة التالية'));
     expect(screen.getByText('الشريحة 2 من 2')).toBeTruthy();
+  });
+});
+
+describe('source file uploads in MobilePresentationGenerator', () => {
+  it('uploads and extracts source files and forwards context.fileIds in plan requests', async () => {
+    const capturedAgentBodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (url.startsWith('/api/ai/selection')) return json(TWO_MODELS);
+        if (url === '/api/files' && method === 'POST') {
+          return json(
+            {
+              file: {
+                id: 'gen-file-1',
+                originalName: 'study-notes.txt',
+                kind: 'document',
+                sizeBytes: 180,
+                extension: 'txt',
+              },
+            },
+            201,
+          );
+        }
+        if (url === '/api/files/gen-file-1/extract' && method === 'POST') {
+          return json({ ok: true, status: 'ready', chunks: 2, tables: 0, images: 0 });
+        }
+        if (url === '/api/presentations' && method === 'POST') {
+          return json({ presentation: { id: 'deck-1', title: 'x', version: 1, updated_at: '', created_at: '' } }, 201);
+        }
+        if (url === '/api/presentations/agent' && method === 'POST') {
+          const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          capturedAgentBodies.push(body);
+          return json({ status: 'applied', document: fakeDocument(), summary: { lines: ['Create 2 slides'] } });
+        }
+        if (url.startsWith('/api/presentations/deck-1') && method === 'PATCH') return json({ ok: true });
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      }),
+    );
+
+    renderGenerator();
+    fireEvent.change(screen.getByLabelText('What is this presentation about?'), {
+      target: { value: 'Solar battery recycling chemistry' },
+    });
+
+    const input = screen.queryByTestId('source-files-input') as HTMLInputElement | null;
+    if (input) {
+      fireEvent.change(input, {
+        target: { files: [new File(['Lithium recovery reaches 96%.'], 'study-notes.txt', { type: 'text/plain' })] },
+      });
+      await waitFor(() => expect(screen.getByText('study-notes.txt')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/2 sections/)).toBeTruthy());
+    }
+
+    fireEvent.click(screen.getByTestId('pgen-continue'));
+    await screen.findByTestId('pgen-design');
+
+    if (!input) {
+      const step2Input = screen.getByTestId('source-files-input') as HTMLInputElement;
+      fireEvent.change(step2Input, {
+        target: { files: [new File(['Lithium recovery reaches 96%.'], 'study-notes.txt', { type: 'text/plain' })] },
+      });
+      await waitFor(() => expect(screen.getByText('study-notes.txt')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/2 sections/)).toBeTruthy());
+    }
+
+    fireEvent.click(screen.getByTestId('pgen-generate'));
+    await screen.findByTestId('pgen-preview');
+
+    expect(capturedAgentBodies).toHaveLength(1);
+    expect(capturedAgentBodies[0]?.context).toMatchObject({ fileIds: ['gen-file-1'] });
   });
 });

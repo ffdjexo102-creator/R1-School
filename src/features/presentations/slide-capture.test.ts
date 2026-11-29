@@ -154,3 +154,121 @@ describe('the success path produces a real 1280×720 PNG', () => {
     expect('settle' in summary).toBe(false);
   });
 });
+
+describe('KaTeX font-face resolution against stylesheet URLs', () => {
+  it('resolves ../media/KaTeX_* against sheet.href instead of doc.baseURI and prefers woff2', async () => {
+    stubRasteriser();
+    window.history.replaceState({}, '', '/presentations/deck-42');
+    const stage = makeStage();
+    stage.style.fontFamily = 'KaTeX_Main, serif';
+    Object.defineProperty(window, 'getComputedStyle', {
+      configurable: true,
+      value: () =>
+        ({
+          getPropertyValue: (prop: string) =>
+            prop === 'fontFamily' || prop === 'font-family' ? 'KaTeX_Main, serif' : '',
+          fontFamily: 'KaTeX_Main, serif',
+          overflowX: 'visible',
+          overflowY: 'visible',
+          backgroundImage: 'none',
+        }) as unknown as CSSStyleDeclaration,
+    });
+
+    const fetchedUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        fetchedUrls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          blob: async () => new Blob(['fontdata'], { type: 'font/woff2' }),
+        };
+      }),
+    );
+
+    const katexRule = {
+      cssText:
+        '@font-face { font-family: "KaTeX_Main"; src: url("../media/KaTeX_Main-Regular.abc123.woff2") format("woff2"), url("../media/KaTeX_Main-Regular.abc123.woff") format("woff"), url("../media/KaTeX_Main-Regular.abc123.ttf") format("truetype"); }',
+      style: {
+        getPropertyValue: (prop: string) => {
+          if (prop === 'font-family') return '"KaTeX_Main"';
+          if (prop === 'src') {
+            return 'url("../media/KaTeX_Main-Regular.abc123.woff2") format("woff2"), url("../media/KaTeX_Main-Regular.abc123.woff") format("woff"), url("../media/KaTeX_Main-Regular.abc123.ttf") format("truetype")';
+          }
+          return '';
+        },
+      },
+    };
+    const amsRule = {
+      cssText:
+        '@font-face { font-family: "KaTeX_AMS"; src: url("../media/KaTeX_AMS-Regular.def456.woff2") format("woff2"); }',
+      style: {
+        getPropertyValue: (prop: string) => {
+          if (prop === 'font-family') return '"KaTeX_AMS"';
+          if (prop === 'src') return 'url("../media/KaTeX_AMS-Regular.def456.woff2") format("woff2")';
+          return '';
+        },
+      },
+    };
+
+    Object.defineProperty(document, 'styleSheets', {
+      configurable: true,
+      value: [
+        {
+          href: `${window.location.origin}/_next/static/immutable/chunks/styles-hash.css`,
+          cssRules: [katexRule, amsRule],
+        },
+      ],
+    });
+
+    const result = await captureSlideStage(stage);
+    expect(result.available).toBe(true);
+    expect(fetchedUrls.some((u) => u.includes('/_next/static/immutable/media/KaTeX_Main-Regular.abc123.woff2'))).toBe(true);
+    expect(fetchedUrls.some((u) => u.includes('/_next/static/immutable/media/KaTeX_AMS-Regular.def456.woff2'))).toBe(true);
+    // Must NEVER resolve ../media/... against /presentations/deck-42 -> /media/KaTeX_...
+    expect(fetchedUrls.some((u) => /https?:\/\/[^/]+\/media\/KaTeX_/.test(u))).toBe(false);
+    // Legacy .woff/.ttf fallbacks are not fetched when woff2 succeeded
+    expect(fetchedUrls.some((u) => u.endsWith('.woff') || u.endsWith('.ttf'))).toBe(false);
+  });
+
+  it('does not fetch unused KaTeX font faces on plain non-math slides', async () => {
+    stubRasteriser();
+    const stage = makeStage();
+    Object.defineProperty(window, 'getComputedStyle', {
+      configurable: true,
+      value: () =>
+        ({
+          getPropertyValue: (prop: string) =>
+            prop === 'fontFamily' || prop === 'font-family' ? 'Inter, sans-serif' : '',
+          fontFamily: 'Inter, sans-serif',
+          overflowX: 'visible',
+          overflowY: 'visible',
+          backgroundImage: 'none',
+        }) as unknown as CSSStyleDeclaration,
+    });
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob([]) }));
+    vi.stubGlobal('fetch', fetchMock);
+    Object.defineProperty(document, 'styleSheets', {
+      configurable: true,
+      value: [
+        {
+          href: `${window.location.origin}/_next/static/immutable/chunks/styles-hash.css`,
+          cssRules: [
+            {
+              cssText: '@font-face { font-family: "KaTeX_Size1"; src: url("../media/KaTeX_Size1-Regular.111.woff2") format("woff2"); }',
+              style: {
+                getPropertyValue: (prop: string) =>
+                  prop === 'font-family' ? '"KaTeX_Size1"' : prop === 'src' ? 'url("../media/KaTeX_Size1-Regular.111.woff2")' : '',
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    await captureSlideStage(stage);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

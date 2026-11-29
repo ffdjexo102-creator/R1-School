@@ -29,7 +29,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ApiKeyInput, GeminiExternalLink } from '@/components/ai/onboarding';
 import { ModelSelector } from '@/components/ai/ModelSelector';
-import { useModelSelection } from '@/lib/ai/use-model-selection';
+import { notifySelectionChanged, useModelSelection } from '@/lib/ai/use-model-selection';
 import { CONNECT_AI_ERROR_MESSAGE, isValidApiKeyFormat } from '@/lib/ai/onboarding';
 import {
   EDUCATION_LEVELS,
@@ -50,6 +50,18 @@ type Step = 'booting' | 'apiKey' | 'intro' | 'profile' | 'education' | 'universi
 
 const GENERATING_MESSAGES = ['Preparing your assessment...', 'Generating questions...', 'Adapting to your level...'];
 const AUTO_ADVANCE_MS = 480;
+
+const WELCOME_PROVIDERS = [
+  { id: 'gemini', name: 'Google Gemini (Recommended)' },
+  { id: 'openrouter', name: 'OpenRouter' },
+  { id: 'groq', name: 'Groq' },
+  { id: 'nvidia', name: 'NVIDIA NIM' },
+  { id: 'vercel', name: 'Vercel AI Gateway' },
+  { id: 'opencode', name: 'OpenCode Zen' },
+  { id: 'cline', name: 'Cline' },
+] as const;
+
+type WelcomeProviderId = (typeof WELCOME_PROVIDERS)[number]['id'];
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -75,6 +87,8 @@ export default function WelcomePage() {
   const [aiConnected, setAiConnected] = useState<boolean | null>(null);
   const [bootError, setBootError] = useState('');
 
+  const [providerId, setProviderId] = useState<WelcomeProviderId>('gemini');
+  const [customModelId, setCustomModelId] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [validating, setValidating] = useState(false);
   const [apiKeyError, setApiKeyError] = useState('');
@@ -148,20 +162,42 @@ export default function WelcomePage() {
     };
   }, [router, nextPath]);
 
+  const trimmedKey = apiKey.trim();
+  const isKeyFormatValid =
+    providerId === 'gemini'
+      ? isValidApiKeyFormat(trimmedKey)
+      : trimmedKey.length >= 8 && trimmedKey.length <= 1000;
+
   const handleValidateKey = useCallback(async () => {
     setValidating(true);
     setApiKeyError('');
     setApiKeyValid(false);
     try {
-      const res = await fetch('/api/ai/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: apiKey.trim() }) });
+      const res = await fetch('/api/ai/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey: apiKey.trim(),
+          providerId,
+          ...(providerId !== 'gemini' && customModelId.trim() ? { modelId: customModelId.trim() } : {}),
+        }),
+      });
+      if (res.status === 401) {
+        setApiKeyError('Your session expired. Redirecting to sign in…');
+        router.replace('/auth/login?next=/welcome');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.connected) {
         setApiKeyValid(true);
         setAiConnected(true);
-        setTimeout(() => setStep('intro'), 700);
+        await welcomeModels.refresh().catch(() => undefined);
+        notifySelectionChanged('*');
+        setTimeout(() => setStep('intro'), 400);
       } else {
-        if (res.status === 401) setApiKeyError('Invalid API key. Please check your key and try again.');
-        else if (res.status === 429) setApiKeyError('Rate limit exceeded. Please wait a moment and try again.');
+        if (data?.code === 'invalid_key') setApiKeyError('Invalid API key. Please check your key and try again.');
+        else if (res.status === 429 || data?.code === 'rate_limited') setApiKeyError('Rate limit exceeded. Please wait a moment and try again.');
+        else if (data?.code === 'DATABASE_RPC_ERROR') setApiKeyError('Unable to save your API key right now. Please try again shortly.');
         else setApiKeyError(CONNECT_AI_ERROR_MESSAGE);
       }
     } catch {
@@ -169,7 +205,7 @@ export default function WelcomePage() {
     } finally {
       setValidating(false);
     }
-  }, [apiKey]);
+  }, [apiKey, customModelId, providerId, router, welcomeModels]);
 
   const canContinueProfile = firstName.trim().length >= 1 && lastName.trim().length >= 1;
   const requiresUni = educationLevel === 'university' || educationLevel === 'other';
@@ -428,14 +464,52 @@ export default function WelcomePage() {
               </div>
 
               <div className="space-y-3">
-                <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"><KeyRound className="h-3.5 w-3.5" /> Gemini API Key</label>
-                <ApiKeyInput value={apiKey} onChange={setApiKey} disabled={validating} placeholder="Paste your Gemini API key" />
+                <label htmlFor="welcome-provider" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">AI Provider</label>
+                <select
+                  id="welcome-provider"
+                  value={providerId}
+                  onChange={(e) => {
+                    setProviderId(e.target.value as WelcomeProviderId);
+                    setApiKeyError('');
+                    setApiKeyValid(false);
+                  }}
+                  disabled={validating}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  {WELCOME_PROVIDERS.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+                <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <KeyRound className="h-3.5 w-3.5" /> {providerId === 'gemini' ? 'Gemini API Key' : `${WELCOME_PROVIDERS.find((p) => p.id === providerId)?.name ?? 'Provider'} API Key`}
+                </label>
+                <ApiKeyInput
+                  value={apiKey}
+                  onChange={setApiKey}
+                  disabled={validating}
+                  placeholder={providerId === 'gemini' ? 'Paste your Gemini API key' : 'Paste your provider API key'}
+                />
+                {providerId !== 'gemini' && (
+                  <div className="space-y-1.5">
+                    <label htmlFor="welcome-model-id" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Default Model ID (optional)
+                    </label>
+                    <Input
+                      id="welcome-model-id"
+                      value={customModelId}
+                      onChange={(e) => setCustomModelId(e.target.value)}
+                      disabled={validating}
+                      placeholder="Auto-detect from provider or enter e.g. gpt-4o-mini"
+                      className="h-11"
+                    />
+                  </div>
+                )}
                 {apiKeyError && <p className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert"><AlertCircle className="h-4 w-4 shrink-0" /> {apiKeyError}</p>}
                 {apiKeyValid && <p className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> API key valid — continuing…</p>}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3">
-                <Button variant="ai" size="lg" className="flex-1" onClick={handleValidateKey} disabled={validating || !isValidApiKeyFormat(apiKey) || apiKeyValid}>
+                <Button variant="ai" size="lg" className="flex-1" onClick={handleValidateKey} disabled={validating || !isKeyFormatValid || apiKeyValid}>
                   {validating ? <><Loader2 className="h-4 w-4 animate-spin" /> Validating…</> : apiKeyValid ? <><CheckCircle2 className="h-4 w-4" /> Validated</> : <>Test connection</>}
                 </Button>
                 {apiKeyError && <Button variant="ghost" size="lg" onClick={() => { setApiKeyError(''); setApiKeyValid(false); }} className="sm:w-auto">Retry</Button>}
@@ -446,8 +520,8 @@ export default function WelcomePage() {
               </div>
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-2">
                 <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Don’t have a key yet?</p>
-                <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">Continue with an offline general placement. It’s not an AI diagnostic — you’ll get a valid result, but flagged as low-confidence. You can connect your Gemini key later and regenerate for an accurate specialized placement.</p>
-                <Button variant="outline" size="sm" onClick={() => { setAiConnected(true); setStep('intro'); }} className="w-full sm:w-auto gap-1.5">
+                <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">Continue with an offline general placement. It’s not an AI diagnostic — you’ll get a valid result, but flagged as low-confidence. You can connect your key later and regenerate for an accurate specialized placement.</p>
+                <Button variant="outline" size="sm" onClick={() => { setAiConnected(false); setStep('intro'); }} className="w-full sm:w-auto gap-1.5">
                   <ArrowRight className="h-3.5 w-3.5" /> Continue with offline placement
                 </Button>
               </div>

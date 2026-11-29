@@ -45,22 +45,22 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
   const otherAccounts = allAccounts.filter((a) => a.email.toLowerCase() !== user?.email.toLowerCase());
 
   return (
-    <header className="hidden md:flex h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-20 px-6 items-center justify-between">
+    <header className="hidden md:flex h-14 shrink-0 border-b border-border bg-navigation text-foreground z-20 px-6 items-center justify-between transition-colors duration-200">
       {/* Left Controls */}
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
           size="icon"
           onClick={onToggleSidebar}
-          className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
           title={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           aria-label={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           aria-expanded={!sidebarCollapsed}
         >
           {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </Button>
-        <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-        <span className="hidden lg:inline text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="h-5 w-px bg-border hidden sm:block" />
+        <span className="hidden lg:inline text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {t('header.academicYear')}
         </span>
       </div>
@@ -77,28 +77,28 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          className="h-8 w-8 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+          className="h-8 w-8 text-muted-foreground hover:text-foreground"
           title={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
           aria-label={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
         >
           {theme === 'dark' ? (
-            <Sun className="h-4 w-4 text-slate-400" />
+            <Sun className="h-4 w-4 text-muted-foreground" />
           ) : (
-            <Moon className="h-4 w-4 text-slate-600" />
+            <Moon className="h-4 w-4 text-muted-foreground" />
           )}
         </Button>
 
         {isAuthenticated && user ? (
           <>
             {/* Academic progress — restrained */}
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium">
-              <Award className="h-3.5 w-3.5 text-slate-500" />
+            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary border border-border text-foreground text-xs font-medium">
+              <Award className="h-3.5 w-3.5 text-primary" />
               <span className="tabular-nums">Level {user.level} · {user.xp.toLocaleString()} pts</span>
             </div>
 
             <NotificationBell userId={user.id} />
 
-            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+            <div className="h-5 w-px bg-border hidden sm:block" />
             {/* Account menu - shared Menu primitive: portalled, Escape,
                 outside-click and roving focus all come from the primitive. */}
             <Menu

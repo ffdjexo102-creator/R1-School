@@ -1,4 +1,4 @@
-import { ProviderError, classifyHttpStatus, toProviderError } from './errors';
+import { ProviderError, classifyHttpStatus, parseRetryAfterHeader, toProviderError } from './errors';
 import { readChunkWithIdleTimeout } from './stream-timeout';
 import type {
   CompletionMessage,
@@ -129,7 +129,7 @@ async function postJson(
   url: string,
   payload: unknown,
   options: ProviderCallOptions,
-): Promise<{ status: number; body: string }> {
+): Promise<{ status: number; body: string; retryAfterMs?: number }> {
   const timed = timedSignal(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
   try {
     const res = await fetch(url, {
@@ -139,7 +139,8 @@ async function postJson(
       signal: timed.signal,
     });
     const body = await res.text().catch(() => '');
-    return { status: res.status, body };
+    const retryAfterMs = parseRetryAfterHeader(res.headers?.get?.('retry-after'));
+    return { status: res.status, body, retryAfterMs };
   } catch (err) {
     if (timed.timeoutFired()) {
       throw new ProviderError('Provider request timed out.', {
@@ -164,10 +165,12 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
     modelId: string | undefined,
     status: number,
     body: string,
+    retryAfterMs?: number,
   ): ProviderError {
     return classifyHttpStatus(status, body, {
       providerId: connection.providerId,
       modelId,
+      retryAfterMs,
     });
   }
 
@@ -178,6 +181,7 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
     const timed = timedSignal(options.timeoutMs ?? LIST_TIMEOUT_MS, options.signal);
     let status: number;
     let body: string;
+    let retryAfterMs: number | undefined;
     try {
       const res = await fetch(endpoint(connection, '/models'), {
         method: 'GET',
@@ -185,6 +189,7 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
         signal: timed.signal,
       });
       status = res.status;
+      retryAfterMs = parseRetryAfterHeader(res.headers?.get?.('retry-after'));
       body = await res.text().catch(() => '');
     } catch (err) {
       if (timed.timeoutFired()) {
@@ -200,7 +205,7 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
     }
 
     if (status < 200 || status >= 300) {
-      throw mapError(connection, undefined, status, body);
+      throw mapError(connection, undefined, status, body, retryAfterMs);
     }
     let parsed: any;
     try {
@@ -301,7 +306,7 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
         { timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal: request.signal },
       );
       if (result.status < 200 || result.status >= 300) {
-        throw mapError(connection, request.model, result.status, result.body);
+        throw mapError(connection, request.model, result.status, result.body, result.retryAfterMs);
       }
       let data: any;
       try {
@@ -361,7 +366,8 @@ export function createOpenAiClient(definition: ProviderDefinition): ProviderClie
 
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        throw mapError(connection, request.model, res.status, body);
+        const retryAfterMs = parseRetryAfterHeader(res.headers?.get?.('retry-after'));
+        throw mapError(connection, request.model, res.status, body, retryAfterMs);
       }
       if (!res.body) {
         throw new ProviderError('Provider returned no response stream.', {

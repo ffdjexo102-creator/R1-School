@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
+  getDirectPhetHtmlUrl,
   getSimulationById,
+  getSimulationSources,
   LAB_SIMULATIONS,
   readLabFavorites,
   searchSimulations,
@@ -53,5 +55,22 @@ describe('Simulation Library catalog', () => {
 
     const afterRemove = await toggleLabFavorite('projectile-motion');
     expect(afterRemove).toEqual([]);
+  });
+
+  it('builds playable direct PhET HTML5 fallback URLs instead of marketing pages', () => {
+    const sim = getSimulationById('ohms-law')!;
+    expect(getDirectPhetHtmlUrl('ohms-law')).toBe(
+      'https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_en.html',
+    );
+    expect(getSimulationSources(sim, 'https://r1-univercity.vercel.app/')).toEqual({
+      primaryUrl: 'https://r1-univercity.vercel.app/phet/sims/ohms-law/ohms-law_en_phet.html',
+      fallbackUrl: 'https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_en.html',
+      infoUrl: 'https://phet.colorado.edu/en/simulations/ohms-law',
+    });
+    expect(getSimulationSources(sim, '')).toEqual({
+      primaryUrl: 'https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_en.html',
+      fallbackUrl: 'https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_en.html',
+      infoUrl: 'https://phet.colorado.edu/en/simulations/ohms-law',
+    });
   });
 });

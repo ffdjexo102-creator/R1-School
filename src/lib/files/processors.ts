@@ -20,10 +20,6 @@ export interface FileProcessor {
   process(input: { mime: string; sizeBytes: number; filename: string }): ProcessorResult;
 }
 
-/**
- * Phase 1: metadata-only processors (validate + declare status). Text and
- * structured extraction arrive in Phases 2–7 without changing this contract.
- */
 function metadataProcessor(kind: FileKind, extensions: string[]): FileProcessor {
   return {
     formats: extensions,
@@ -38,11 +34,11 @@ function metadataProcessor(kind: FileKind, extensions: string[]): FileProcessor 
 }
 
 export const PROCESSORS: FileProcessor[] = [
-  metadataProcessor('image', ['png', 'jpg', 'jpeg', 'svg']),
+  metadataProcessor('image', ['png', 'jpg', 'jpeg', 'webp', 'svg']),
   metadataProcessor('video', ['mp4', 'webm']),
   metadataProcessor('audio', ['mp3', 'wav']),
   metadataProcessor('presentation', ['pptx']),
-  metadataProcessor('document', ['pdf', 'docx']),
+  metadataProcessor('document', ['pdf', 'docx', 'txt', 'md']),
   metadataProcessor('spreadsheet', ['xlsx', 'csv']),
 ];
 

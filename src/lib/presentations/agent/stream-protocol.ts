@@ -61,7 +61,7 @@ export interface AgentStreamHandlers {
 export async function readAgentResponse(
   res: Response,
   handlers: AgentStreamHandlers = {},
-): Promise<{ status: number; data: Record<string, unknown> | null; streamed: boolean }> {
+): Promise<{ status: number; data: Record<string, unknown> | null; streamed: boolean; interrupted?: boolean }> {
   const contentType = res.headers?.get?.('content-type') ?? '';
   if (!contentType.includes('application/x-ndjson') || !res.body) {
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -73,6 +73,8 @@ export async function readAgentResponse(
   let buffer = '';
   let finalStatus = res.status;
   let finalPayload: Record<string, unknown> | null = null;
+  let sawTerminal = false;
+  let streamFailed = false;
 
   const consumeLine = (rawLine: string) => {
     const line = rawLine.trim();
@@ -93,6 +95,7 @@ export async function readAgentResponse(
       return;
     }
     if (parsed.type === 'done' || parsed.type === 'error') {
+      sawTerminal = true;
       finalStatus = typeof parsed.status === 'number' ? parsed.status : res.status;
       finalPayload = parsed.payload && typeof parsed.payload === 'object' ? parsed.payload : null;
     }
@@ -111,12 +114,37 @@ export async function readAgentResponse(
       buffer = lines.pop() ?? '';
       for (const line of lines) consumeLine(line);
     }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+    streamFailed = true;
   } finally {
     try {
       reader.releaseLock();
     } catch {
       /* ignore already released lock */
     }
+  }
+
+  if (!sawTerminal || streamFailed) {
+    return {
+      status: finalStatus >= 400 ? finalStatus : 502,
+      data: finalPayload ?? {
+        status: 'error',
+        code: 'stream_interrupted',
+        retryable: true,
+        errors: [
+          {
+            index: -1,
+            op: '*',
+            message:
+              'Generation stream was interrupted before completion. Your prompt is preserved — tap Retry to continue.',
+          },
+        ],
+      },
+      streamed: true,
+      interrupted: true,
+    };
   }
 
   return { status: finalStatus, data: finalPayload, streamed: true };

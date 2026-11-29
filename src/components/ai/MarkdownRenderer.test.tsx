@@ -43,4 +43,17 @@ describe('MarkdownRenderer KaTeX support', () => {
     const { container } = render(<MarkdownRenderer content={partial} />);
     expect(container.textContent?.length).toBeGreaterThan(0);
   });
+
+  it('renders superscripts, subscripts, large operators, math symbols, and nested expressions cleanly', () => {
+    const md = [
+      'Quantifiers and sets: $\\forall x \\in \\mathbb{R},\\ \\exists n \\ge 1 : a_{i,j}^{2n+1} \\le \\infty$.',
+      '',
+      '$$\\lim_{N \\to \\infty} \\prod_{k=1}^{N} \\left(1 + \\frac{\\Delta x_k}{k^2 + \\Omega_0}\\right) = \\sum_{m=0}^{\\infty} \\frac{\\lambda^m}{m!}$$',
+    ].join('\n');
+
+    const { container } = render(<MarkdownRenderer content={md} />);
+    expect(container.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('.katex-display')).toBeTruthy();
+    expect(container.querySelectorAll('.katex-error')).toHaveLength(0);
+  });
 });

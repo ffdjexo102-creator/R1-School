@@ -34,10 +34,10 @@ export function MobileHeader() {
 
   return (
     <>
-      <header className="md:hidden h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 z-20 px-4 flex items-center justify-between">
+      <header className="md:hidden h-14 shrink-0 border-b border-border bg-navigation text-foreground z-20 px-4 flex items-center justify-between transition-colors duration-200">
         <Link href="/community" className="flex items-center gap-2.5" aria-label={t('header.home')}>
           <img src="/logo.png" alt={t('app.name')} className="h-8 w-8 object-contain bg-transparent" />
-          <span className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
+          <span className="text-sm font-semibold text-foreground tracking-tight">
             {t('app.name')}
           </span>
         </Link>
@@ -53,7 +53,7 @@ export function MobileHeader() {
             aria-haspopup="dialog"
             aria-expanded={searchOpen}
             aria-controls="r1-mobile-search-sheet"
-            className={iconTapTarget('text-slate-500 dark:text-slate-400')}
+            className={iconTapTarget('text-muted-foreground hover:text-foreground')}
             title={t('nav.quickSwitcher.label')}
             aria-label={t('nav.quickSwitcher.label')}
           >
@@ -66,14 +66,14 @@ export function MobileHeader() {
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            className={iconTapTarget('text-slate-500 dark:text-slate-400')}
+            className={iconTapTarget('text-muted-foreground hover:text-foreground')}
             title={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
             aria-label={t('header.toggleTheme')}
           >
             {theme === 'dark' ? (
-              <Sun className="h-5 w-5 text-slate-400" />
+              <Sun className="h-5 w-5 text-muted-foreground" />
             ) : (
-              <Moon className="h-5 w-5 text-slate-600" />
+              <Moon className="h-5 w-5 text-muted-foreground" />
             )}
           </Button>
 
@@ -81,7 +81,7 @@ export function MobileHeader() {
             <>
               <NotificationBell userId={user.id} />
               <Link href="/profile" aria-label={t('header.myProfile')} className={labelTapTarget('ms-0.5 justify-center min-w-[44px]')}>
-                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700" />
+                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-border" />
               </Link>
             </>
           ) : null}

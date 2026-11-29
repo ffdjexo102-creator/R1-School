@@ -14,9 +14,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const PREF_KEYS = {
   theme: 'r1_school_theme',
+  themePalette: 'r1_school_theme_palette',
   locale: 'r1-locale',
   onboardingTipsSeen: 'r1.mobile.tipsSeen',
   notificationsEnabled: 'r1.mobile.notificationsEnabled',
+  notificationPrefs: 'r1.mobile.notificationPrefs',
+  expoPushToken: 'r1.mobile.expoPushToken',
+  expoPushTokenUserId: 'r1.mobile.expoPushTokenUserId',
   labFavorites: 'r1.mobile.labFavorites',
 } as const;
 

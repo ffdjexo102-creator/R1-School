@@ -211,8 +211,7 @@ export function Menu({
               transformOrigin: position?.placement === 'top' ? 'bottom' : 'top',
             }}
             className={cn(
-              'r1-anim-menu r1-scroll-none z-[70] overflow-y-auto overscroll-contain rounded-[8px] border border-slate-200 bg-white p-1 shadow-elevated',
-              'dark:border-slate-800 dark:bg-slate-950',
+              'r1-anim-menu r1-scroll-none z-[70] overflow-y-auto overscroll-contain rounded-[8px] border border-border bg-popover text-popover-foreground p-1 shadow-elevated',
               width,
             )}
           >
@@ -254,19 +253,19 @@ export function MenuItem({
       onClick={onSelect}
       className={cn(
         'flex w-full items-center gap-2 rounded-[5px] px-2 py-1.5 text-start text-[13px] transition-colors duration-100',
-        'focus-visible:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800',
+        'focus-visible:outline-none focus-visible:bg-accent',
         'disabled:pointer-events-none disabled:opacity-40',
         danger
           ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60'
           : active
-            ? 'bg-slate-100 font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
-            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800',
+            ? 'bg-accent font-medium text-accent-foreground'
+            : 'text-popover-foreground hover:bg-accent/60',
         className,
       )}
     >
-      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-slate-400">{icon}</span>}
+      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
       <span className="min-w-0 flex-1 truncate text-start">{label}</span>
-      {hint && <span className="shrink-0 text-[11px] text-slate-400">{hint}</span>}
+      {hint && <span className="shrink-0 text-[11px] text-muted-foreground">{hint}</span>}
     </button>
   );
 }
@@ -274,7 +273,7 @@ export function MenuItem({
 export function MenuLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400"
+      className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
       aria-hidden
     >
       {children}
@@ -283,5 +282,5 @@ export function MenuLabel({ children }: { children: React.ReactNode }) {
 }
 
 export function MenuDivider() {
-  return <div role="separator" className="my-1 h-px bg-slate-200 dark:bg-slate-800" />;
+  return <div role="separator" className="my-1 h-px bg-border" />;
 }

@@ -12,6 +12,7 @@ import { repairJsonText } from './json-repair';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
 import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
+import { isProviderError, parseRetryAfterHeader } from '@/lib/ai/providers/errors';
 import type { ContentPart } from '@/lib/ai/providers/types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -26,11 +27,13 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 export class LlmProviderError extends Error {
   readonly status?: number;
   readonly model?: string;
-  constructor(message: string, options: { status?: number; model?: string } = {}) {
+  readonly retryAfterMs?: number;
+  constructor(message: string, options: { status?: number; model?: string; retryAfterMs?: number } = {}) {
     super(message);
     this.name = 'LlmProviderError';
     this.status = options.status;
     this.model = options.model;
+    this.retryAfterMs = options.retryAfterMs;
   }
 }
 
@@ -350,8 +353,11 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
   const runChain = async (useJsonMode: boolean): Promise<string> => {
     let lastErrorText = '';
     let lastStatus = 404;
+    let lastRetryAfterMs: number | undefined;
+    let transientRetries = 0;
 
-    for (const model of candidateModels) {
+    for (let idx = 0; idx < candidateModels.length; idx += 1) {
+    const model = candidateModels[idx];
     if (signal?.aborted) {
       const cancelled: unknown = new Error('AI request was cancelled.');
       (cancelled as { name?: string }).name = 'AbortError';
@@ -402,6 +408,7 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       }
 
       lastStatus = response.status;
+      lastRetryAfterMs = parseRetryAfterHeader(response.headers?.get?.('retry-after'));
       const text = await response.text().catch(() => '');
       lastErrorText = text.slice(0, 500);
       const mapped = geminiErrorToR1Error(response.status, text);
@@ -412,7 +419,26 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
         console.warn(`[lessons:llm] Gemini model ${model} rejected responseMimeType; will retry without JSON mode`);
         continue;
       }
+      if (mapped.status === 401 || mapped.status === 403 || mapped.status === 400) {
+        console.error(`[lessons:llm] Gemini model ${model} rejected request (status ${response.status})`, lastErrorText);
+        throw new LlmProviderError(`Gemini API Error (${mapped.status}): ${mapped.message}`, {
+          status: mapped.status,
+          model,
+        });
+      }
       if ([500, 502, 503, 429, 404].includes(response.status)) {
+        if (
+          candidateModels.length === 1 &&
+          transientRetries < 1 &&
+          !options.noRetry &&
+          [429, 500, 502, 503].includes(response.status)
+        ) {
+          transientRetries += 1;
+          const waitMs = Math.min(3_000, lastRetryAfterMs ?? 300);
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          idx -= 1;
+          continue;
+        }
         console.warn(`[lessons:llm] Gemini model ${model} returned ${response.status}; trying fallback`);
         continue;
       }
@@ -423,12 +449,16 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       throw new LlmProviderError(`Gemini API Error (${mapped.status}): ${mapped.message}`, {
         status: mapped.status,
         model,
+        retryAfterMs: lastRetryAfterMs,
       });
     } catch (err: any) {
       clearTimeout(timeout);
       // Request-level cancellation wins over per-model fallback: an aborted
       // operation must stop, not try the next model.
       if (signal?.aborted) throw err;
+      if (err instanceof LlmProviderError && [400, 401, 403, 422].includes(err.status ?? 0)) {
+        throw err;
+      }
       if (err?.name === 'AbortError' || err?.message?.includes('abort')) {
         lastStatus = 408;
         lastErrorText = 'Request timed out';
@@ -451,9 +481,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
     }
     }
     console.error(`[lessons:llm] All Gemini models unavailable (last status ${lastStatus})`, lastErrorText);
+    const mappedLast = geminiErrorToR1Error(lastStatus, lastErrorText);
     throw new LlmProviderError(
-      `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
-      { status: lastStatus },
+      lastStatus === 429 || lastStatus === 404
+        ? mappedLast.message
+        : `All Gemini models unavailable (last status ${lastStatus}). Please try again later.`,
+      { status: lastStatus === 408 ? 408 : mappedLast.status || lastStatus, retryAfterMs: lastRetryAfterMs },
     );
   };
 
@@ -479,8 +512,25 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
  *  because the provider rejected its credentials" pattern). Everything else
  *  gets the one bounded retry for genuinely transient faults. */
 function isTerminalLlmError(err: unknown): boolean {
+  if (isProviderError(err)) {
+    return (
+      err.category === 'authentication_error' ||
+      err.category === 'invalid_model' ||
+      err.category === 'invalid_request' ||
+      err.category === 'content_policy' ||
+      err.category === 'cancelled' ||
+      err.category === 'timeout'
+    );
+  }
   if (err instanceof LlmProviderError) {
-    return err.status === 400 || err.status === 401 || err.status === 408 || err.status === 422;
+    return (
+      err.status === 400 ||
+      err.status === 401 ||
+      err.status === 403 ||
+      err.status === 404 ||
+      err.status === 408 ||
+      err.status === 422
+    );
   }
   if (err && typeof err === 'object') {
     const e = err as { name?: string; category?: string; status?: number };

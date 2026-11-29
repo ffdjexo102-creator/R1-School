@@ -10,12 +10,23 @@
     "backgroundColor": "#FAF7F1",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.r1university.mobile"
+      "bundleIdentifier": "com.r1university.mobile",
+      "infoPlist": {
+        "CFBundleLocalizations": [
+          "en",
+          "fr",
+          "ar"
+        ]
+      }
     },
     "android": {
       "package": "com.r1university.mobile",
       "versionCode": 1,
+      "googleServicesFile": "./android/app/google-services.json",
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#12100E",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
@@ -87,15 +98,26 @@
       [
         "expo-notifications",
         {
-          "color": "#12100E",
+          "color": "#166549",
           "defaultChannel": "r1-updates",
-          "enableRemoteNotifications": false
+          "enableRemoteNotifications": true
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5690d378-f861-4b54-b36a-8138735bb91c"
+      }
+    },
+    "owner": "youssouf-r1"
   }
 }

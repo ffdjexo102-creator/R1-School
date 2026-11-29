@@ -84,7 +84,7 @@ const FONT_TIMEOUT_MS = 1500;
 const IMAGE_TIMEOUT_MS = 1500;
 const ANIMATION_TIMEOUT_MS = 1500;
 const DECODE_TIMEOUT_MS = 5000;
-const MAX_FONT_FACES = 8;
+const MAX_FONT_FACES = 24;
 const MAX_FONT_BYTES = 4 * 1024 * 1024;
 
 function delay(ms: number): Promise<void> {
@@ -178,12 +178,23 @@ interface FontBundle {
   missing: Set<string>;
 }
 
+function matchesUsedFontFamily(family: string, usedFamilies?: Set<string>): boolean {
+  if (!usedFamilies || usedFamilies.size === 0) return true;
+  if (usedFamilies.has(family)) return true;
+  if (family.startsWith('katex_')) {
+    for (const used of usedFamilies) {
+      if (used.startsWith('katex_')) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Read same-origin `@font-face` rules and inline their sources as data URLs.
- * A stylesheet that throws on access (cross-origin CSS) is skipped; a family
- * with an unreadable source is recorded as missing so fidelity stays honest.
+ * Resolves relative URLs against `sheet.href` (matching CSS URL resolution)
+ * rather than `doc.baseURI`, preventing `/media/KaTeX_...` 404s on nested routes.
  */
-async function collectFontFaces(doc: Document): Promise<FontBundle> {
+async function collectFontFaces(doc: Document, usedFamilies?: Set<string>): Promise<FontBundle> {
   const rules: string[] = [];
   const missing = new Set<string>();
   let faces = 0;
@@ -196,6 +207,7 @@ async function collectFontFaces(doc: Document): Promise<FontBundle> {
     } catch {
       continue;
     }
+    const baseHref = sheet.href || doc.baseURI;
     for (const rule of Array.from(cssRules ?? [])) {
       if (faces >= MAX_FONT_FACES) break;
       // CSSFontFaceRule is not reliably constructible in jsdom; duck-type it.
@@ -204,12 +216,30 @@ async function collectFontFaces(doc: Document): Promise<FontBundle> {
       const family = firstFamily(face.style.getPropertyValue('font-family'));
       const src = face.style.getPropertyValue('src');
       if (!family || !src) continue;
+      if (!matchesUsedFontFamily(family, usedFamilies)) continue;
       const urls = cssUrls(src).filter((u) => !isDataUrl(u));
       if (urls.length === 0) continue;
+
+      // Prefer modern woff2 source first so legacy .woff/.ttf fallbacks are not fetched needlessly.
+      const woff2Url = urls.find((u) => /\.woff2(\?|#|$)/i.test(u));
+      if (woff2Url) {
+        const absoluteWoff2 = absolutise(woff2Url, baseHref);
+        const woff2Data = await fetchAsDataUrl(absoluteWoff2);
+        if (woff2Data) {
+          const rewritten = face.cssText.replace(
+            /src\s*:[^;]+;?/i,
+            `src: url("${woff2Data}") format("woff2");`,
+          );
+          rules.push(rewritten);
+          faces += 1;
+          continue;
+        }
+      }
+
       let next = face.cssText;
       let ok = true;
       for (const url of urls) {
-        const absolute = absolutise(url, doc.baseURI);
+        const absolute = absolutise(url, baseHref);
         const dataUrl = await fetchAsDataUrl(absolute);
         if (!dataUrl) {
           ok = false;
@@ -462,12 +492,12 @@ export async function captureSlideStage(
   }
 
   try {
-    const fonts = await collectFontFaces(doc);
+    const cloned = await cloneWithInlineStyles(stage, doc);
+    const fonts = await collectFontFaces(doc, cloned.usedFamilies);
     // A font bundle that large is not representable in the SVG image; drop it
     // and let the fidelity flag report that text may use fallback metrics.
     const fontsTruncated = fonts.css.length > MAX_FONT_BYTES;
     if (fontsTruncated) fonts.css = '';
-    const cloned = await cloneWithInlineStyles(stage, doc);
     if (cloned.missingAssets.length > 0) {
       return emptyResult(
         'asset-unavailable',

@@ -90,6 +90,46 @@ export function appliedDocumentOf(result: AgentResult): DeckDocument | null {
   return result.status === 'applied' && result.document ? result.document : null;
 }
 
+/** The monotonic deck version returned when a turn applied changes. */
+export function appliedVersionOf(result: AgentResult): number | undefined {
+  return result.status === 'applied' && typeof result.version === 'number'
+    ? result.version
+    : undefined;
+}
+
+export interface NormalizedAgentProposal {
+  title: string;
+  summary: string;
+  intent: string;
+  slideCount?: number;
+}
+
+/** Normalize a `discuss` proposal whether the server sends a string or structured object. */
+export function proposalOf(result: AgentResult): NormalizedAgentProposal | null {
+  if (result.status !== 'discuss' || !result.proposal) return null;
+  if (typeof result.proposal === 'string') {
+    const trimmed = result.proposal.trim();
+    if (!trimmed) return null;
+    return { title: '', summary: trimmed, intent: trimmed };
+  }
+  if (typeof result.proposal === 'object') {
+    const title = typeof result.proposal.title === 'string' ? result.proposal.title.trim() : '';
+    const summary = typeof result.proposal.summary === 'string' ? result.proposal.summary.trim() : '';
+    const intent =
+      typeof result.proposal.intent === 'string' && result.proposal.intent.trim()
+        ? result.proposal.intent.trim()
+        : summary || title;
+    if (!intent) return null;
+    return {
+      title,
+      summary: summary || intent,
+      intent,
+      slideCount: typeof result.proposal.slideCount === 'number' ? result.proposal.slideCount : undefined,
+    };
+  }
+  return null;
+}
+
 /** Human-readable failures from a `{status:'error'}` response, in server order. */
 export function operationFailureMessages(result: AgentResult): string[] {
   if (result.status !== 'error' || !Array.isArray(result.errors)) return [];

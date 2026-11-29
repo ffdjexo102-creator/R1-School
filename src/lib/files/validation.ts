@@ -50,15 +50,44 @@ export function extensionOf(filename: string): string {
 }
 
 /**
+ * Normalize common Web and Android SAF MIME quirks while preserving strict
+ * rejection of mismatched concrete formats (e.g. an image posing as a PDF).
+ */
+function normalizeBrowserMime(extension: string, expectedMime: string, rawMime: string): string {
+  const mime = rawMime.split(';')[0].trim().toLowerCase();
+  if (!mime || mime === 'application/octet-stream') {
+    return expectedMime;
+  }
+  if (extension === 'csv' && (mime === 'text/plain' || mime === 'application/vnd.ms-excel' || mime === 'application/csv')) {
+    return 'text/csv';
+  }
+  if (extension === 'md' && (mime === 'text/plain' || mime === 'text/x-markdown')) {
+    return 'text/markdown';
+  }
+  if ((extension === 'jpg' || extension === 'jpeg') && mime === 'image/pjpeg') {
+    return 'image/jpeg';
+  }
+  if (extension === 'svg' && (mime === 'application/svg+xml' || mime === 'text/xml')) {
+    return 'image/svg+xml';
+  }
+  if (extension === 'pptx' && (mime === 'application/zip' || mime === 'application/x-zip-compressed')) {
+    return expectedMime;
+  }
+  if ((extension === 'docx' || extension === 'xlsx') && mime === 'application/zip') {
+    return expectedMime;
+  }
+  return mime;
+}
+
+/**
  * Validate an upload candidate against the format registry.
  * Rules: known extension + consistent MIME + per-format size cap.
- * CSV may arrive as text/plain (browser quirk) — normalized to text/csv.
  */
 export function validateUpload(input: UploadCandidate): UploadValidation {
   const errors: string[] = [];
   const sanitizedName = sanitizeFilename(input.filename);
   const extension = extensionOf(input.filename);
-  const mime = input.mimeType.trim().toLowerCase() || '';
+  const rawMime = input.mimeType.trim().toLowerCase() || '';
 
   if (!input.filename.trim()) errors.push('File name is required.');
   if (!extension) {
@@ -76,22 +105,18 @@ export function validateUpload(input: UploadCandidate): UploadValidation {
   if (!format) {
     return {
       ok: false,
-      errors: [...errors, `Unsupported file format ".${extension}". Supported: pdf, docx, pptx, xlsx, csv, png, jpg, jpeg, svg, mp4, webm, mp3, wav.`],
+      errors: [
+        ...errors,
+        `Unsupported file format ".${extension}". Supported: pdf, docx, pptx, xlsx, csv, txt, md, png, jpg, jpeg, webp, svg, mp4, webm, mp3, wav.`,
+      ],
       sanitizedName,
       kind: null,
       extension,
-      mimeType: mime || null,
+      mimeType: rawMime || null,
     };
   }
 
-  // Normalize browser quirks.
-  let normalizedMime = mime;
-  if (format.extension === 'csv' && (mime === 'text/plain' || mime === '')) {
-    normalizedMime = 'text/csv';
-  }
-  if (!mime) {
-    normalizedMime = format.mime;
-  }
+  const normalizedMime = normalizeBrowserMime(format.extension, format.mime, rawMime);
 
   if (normalizedMime !== format.mime && !isSupportedMime(normalizedMime)) {
     errors.push(`MIME type "${input.mimeType}" does not match ".${extension}" (expected ${format.mime}).`);

@@ -2,6 +2,7 @@ import { resolveGeminiThinkingConfig } from '@/lib/ai/gemini';
 import {
   ProviderError,
   classifyHttpStatus,
+  parseRetryAfterHeader,
   toProviderError,
 } from './errors';
 import { readChunkWithIdleTimeout } from './stream-timeout';
@@ -132,12 +133,13 @@ async function requestJson(
   url: string,
   init: RequestInit,
   options: ProviderCallOptions,
-): Promise<{ status: number; body: string }> {
+): Promise<{ status: number; body: string; retryAfterMs?: number }> {
   const timed = timedSignal(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
   try {
     const res = await fetch(url, { ...init, signal: timed.signal });
     const body = await res.text().catch(() => '');
-    return { status: res.status, body };
+    const retryAfterMs = parseRetryAfterHeader(res.headers?.get?.('retry-after'));
+    return { status: res.status, body, retryAfterMs };
   } catch (err) {
     if (timed.timeoutFired()) {
       throw new ProviderError('Provider request timed out.', {
@@ -158,10 +160,12 @@ function mapError(
   modelId: string | undefined,
   status: number,
   body: string,
+  retryAfterMs?: number,
 ): ProviderError {
   const classified = classifyHttpStatus(status, body, {
     providerId: connection.providerId,
     modelId,
+    retryAfterMs,
   });
   return classified;
 }
@@ -212,7 +216,7 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
       timeoutMs: options.timeoutMs ?? LIST_TIMEOUT_MS,
     });
     if (result.status < 200 || result.status >= 300) {
-      throw mapError(connection, undefined, result.status, result.body);
+      throw mapError(connection, undefined, result.status, result.body, result.retryAfterMs);
     }
     let parsed: any;
     try {
@@ -307,7 +311,7 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
         result = await send({ ...request, jsonMode: false });
       }
       if (result.status < 200 || result.status >= 300) {
-        throw mapError(connection, request.model, result.status, result.body);
+        throw mapError(connection, request.model, result.status, result.body, result.retryAfterMs);
       }
       let data: any;
       try {
@@ -363,7 +367,8 @@ export function createGeminiClient(definition: ProviderDefinition): ProviderClie
 
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        throw mapError(connection, request.model, res.status, body);
+        const retryAfterMs = parseRetryAfterHeader(res.headers?.get?.('retry-after'));
+        throw mapError(connection, request.model, res.status, body, retryAfterMs);
       }
       if (!res.body) {
         throw new ProviderError('Provider returned no response stream.', {

@@ -18,6 +18,7 @@ import { buildLessonPolicyContext } from '@/lib/r1/learning-policy/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
 import { buildCandidates } from '@/lib/ai/runtime';
+import { dispatchServerNotification } from '@/lib/notifications/server-push';
 
 export const runtime = 'nodejs';
 
@@ -222,6 +223,14 @@ export async function POST(req: NextRequest) {
         .update({ status: 'ready' })
         .eq('id', lessonId);
     }
+
+    void dispatchServerNotification({
+      userId: user.id,
+      title: lesson.title ? `Lesson part ready: ${lesson.title}` : 'Lesson part ready',
+      body: `Part ${partNumber}${savedPart?.title ? ` \u2014 ${String(savedPart.title)}` : ''} is ready to study.`,
+      type: 'lesson',
+      data: { lesson_id: lessonId, part_number: partNumber },
+    }).catch(() => undefined);
 
     return NextResponse.json({
       part: savedPart as AiLessonPart,

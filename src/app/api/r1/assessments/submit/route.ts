@@ -26,6 +26,7 @@ import {
   fetchProjectScores,
 } from '@/lib/progression/db';
 import { projectEvidenceFromScores, xpForAction } from '@/lib/progression/xp';
+import { dispatchServerNotification } from '@/lib/notifications/server-push';
 import { apiError } from '@/lib/api-error';
 
 export const runtime = 'nodejs';
@@ -364,15 +365,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to record cycle result' }, { status: 500 });
     }
     const cycleRow = Array.isArray(cycleResult) ? cycleResult[0] : cycleResult;
+    const finalScore = cycleRow ? Number(cycleRow.pct ?? score.pct) : score.pct;
+    const finalPassed = cycleRow ? cycleRow.passed === true : score.passed;
+    const domainLabel = domain.name || domain.slug || 'Assessment';
+
+    void dispatchServerNotification({
+      userId: user.id,
+      title: finalPassed ? `${domainLabel} assessment passed` : `${domainLabel} assessment completed`,
+      body: `Score: ${Math.round(finalScore)}% (${score.correct}/${score.total})${xpAwarded != null ? ` \u00b7 ${xpAwarded} total XP` : ''}`,
+      type: 'assessment',
+      data: {
+        assessment_id: cycle.id,
+        score: finalScore,
+        passed: finalPassed,
+      },
+    }).catch(() => undefined);
 
     return NextResponse.json({
       ok: true,
       complete: true,
       result: {
-        score: cycleRow ? Number(cycleRow.pct ?? score.pct) : score.pct,
+        score: finalScore,
         correct: score.correct,
         total: score.total,
-        passed: cycleRow ? cycleRow.passed === true : score.passed,
+        passed: finalPassed,
         decision: decision.decision,
         from_level: decision.fromLevel,
         to_level: decision.toLevel,

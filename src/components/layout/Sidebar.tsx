@@ -97,12 +97,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0 mx-auto",
           isActive
             ? "bg-primary text-primary-foreground shadow-sm"
-            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100",
+            : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
           // Collapsed (rail) refinements
           collapsed &&
             (isActive
               ? "bg-primary text-primary-foreground"
-              : "hover:bg-slate-100 dark:hover:bg-slate-800")
+              : "hover:bg-accent/70")
         )}
       >
         <div className={cn("flex items-center min-w-0 gap-3", collapsed && "gap-0")}>
@@ -118,7 +118,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 "h-full w-full",
                 isActive
                   ? "text-primary-foreground"
-                  : "text-slate-500 dark:text-slate-400"
+                  : "text-muted-foreground"
               )}
             />
           </span>
@@ -148,16 +148,16 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-e border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
+      "hidden md:flex border-e border-sidebar-border bg-sidebar text-sidebar-foreground flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
       collapsed ? "w-[68px]" : "w-64"
     )}>
       {/* Brand — institutional lockup */}
-      <div className={cn("h-14 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
+      <div className={cn("h-14 flex items-center gap-2 border-b border-sidebar-border justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
         <Link href="/community" className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", collapsed && "flex-none justify-center gap-0")} title={t('app.name')}>
           <img src="/logo.png" alt={t('app.name')} className="h-9 w-9 shrink-0 object-contain bg-transparent transition-all duration-300" />
           <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-            <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-slate-900 dark:text-slate-100">{t('app.name')}</span>
-            <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{t('app.platform')}</span>
+            <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-sidebar-foreground">{t('app.name')}</span>
+            <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t('app.platform')}</span>
           </div>
         </Link>
       </div>
@@ -192,7 +192,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {pinnedItem && (
         <div
           className={cn(
-            "shrink-0 border-t border-slate-200 dark:border-slate-800 py-2",
+            "shrink-0 border-t border-sidebar-border py-2",
             collapsed ? "px-2 flex justify-center" : "px-3"
           )}
         >
@@ -203,29 +203,29 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {/* User footer */}
       {user && (
         <div className={cn(
-          "border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950",
+          "border-t border-sidebar-border bg-surface-secondary/60",
           collapsed ? "px-2 py-3" : "p-2"
         )}>
           <Link href="/profile" className={cn(
-            "flex items-center gap-3 p-2 rounded-md hover:bg-white dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors",
+            "flex items-center gap-3 p-2 rounded-md hover:bg-surface border border-transparent hover:border-border transition-colors",
             collapsed && "justify-center p-1.5 gap-0"
           )} title={collapsed ? user.displayName : undefined} aria-label={collapsed ? user.displayName : undefined}>
             <UserAvatar
               src={user.avatarUrl}
               name={user.displayName}
               size="sm"
-              className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700"
-              fallbackClassName="bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+              className="h-8 w-8 rounded border border-border"
+              fallbackClassName="bg-primary text-primary-foreground"
             />
             <div className={cn("flex-1 min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate leading-none">{user.displayName}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">{user.email}</p>
+              <p className="text-sm font-medium text-foreground truncate leading-none">{user.displayName}</p>
+              <p className="text-xs text-muted-foreground truncate mt-1">{user.email}</p>
             </div>
             {!collapsed && (
               isRtl ? (
-                <ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+                <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
               ) : (
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               )
             )}
           </Link>

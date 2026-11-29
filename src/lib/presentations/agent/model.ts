@@ -9,8 +9,10 @@
 // offending value, and the values that would have been accepted. Only a genuine
 // outage or a safety block is reported as an error.
 
-import { generateJson } from '@/lib/lessons/llm';
+import { generateJson, LlmProviderError } from '@/lib/lessons/llm';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
+import { hasUsableProviderConnection } from '@/lib/ai/store';
+import { isProviderError } from '@/lib/ai/providers/errors';
 import type { AgentResponse } from './ops-schema';
 import { parseAgentResponse } from './ops-schema';
 import { DEFAULT_AGENT_MODEL } from './model-choice';
@@ -39,15 +41,39 @@ export interface AgentModelResult<T = AgentResponse> {
   model: string;
 }
 
+export type AgentErrorCode =
+  | 'no_key'
+  | 'auth_error'
+  | 'invalid_model'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'safety'
+  | 'bad_response'
+  | 'transport'
+  | 'timeout';
+
 /**
  * Run one agent turn. Throws AgentError with a user-safe message on any
- * failure (no key, safety block, bad JSON, transport outage).
+ * failure (no key, auth/config failure, rate limit, timeout, bad JSON, transport outage).
  */
 export class AgentError extends Error {
-  code: 'no_key' | 'safety' | 'bad_response' | 'transport' | 'timeout';
-  constructor(code: AgentError['code'], message: string) {
+  code: AgentErrorCode;
+  readonly retryable: boolean;
+  readonly retryAfterMs?: number;
+  constructor(
+    code: AgentErrorCode,
+    message: string,
+    options: { retryable?: boolean; retryAfterMs?: number } = {},
+  ) {
     super(message);
     this.code = code;
+    this.retryable =
+      options.retryable ??
+      (code === 'rate_limited' ||
+        code === 'timeout' ||
+        code === 'transport' ||
+        code === 'bad_response');
+    this.retryAfterMs = options.retryAfterMs;
   }
 }
 
@@ -155,6 +181,72 @@ function isTimeoutError(error: unknown, signal?: AbortSignal): boolean {
   return false;
 }
 
+function classifyTransportError(error: unknown, signal?: AbortSignal): AgentError {
+  if (error instanceof AgentError) return error;
+  if (isTimeoutError(error, signal)) {
+    return new AgentError('timeout', AGENT_TIMEOUT_MESSAGE, { retryable: true });
+  }
+  if (isProviderError(error)) {
+    if (error.category === 'authentication_error') {
+      return new AgentError('auth_error', error.toClientMessage(), { retryable: false });
+    }
+    if (error.category === 'invalid_model') {
+      return new AgentError('invalid_model', error.toClientMessage(), { retryable: false });
+    }
+    if (error.category === 'invalid_request') {
+      return new AgentError('invalid_request', error.toClientMessage(), { retryable: false });
+    }
+    if (error.category === 'content_policy') {
+      return new AgentError(
+        'safety',
+        'The request was blocked by safety filters. Try rephrasing.',
+        { retryable: false },
+      );
+    }
+    if (error.category === 'rate_limited') {
+      return new AgentError('rate_limited', error.toClientMessage(), {
+        retryable: true,
+        retryAfterMs: error.retryAfterMs,
+      });
+    }
+    return new AgentError('transport', error.toClientMessage(), {
+      retryable: true,
+      retryAfterMs: error.retryAfterMs,
+    });
+  }
+  if (error instanceof LlmProviderError) {
+    if (error.status === 401 || error.status === 403) {
+      return new AgentError('auth_error', error.message, { retryable: false });
+    }
+    if (error.status === 404) {
+      return new AgentError('invalid_model', error.message, { retryable: false });
+    }
+    if (error.status === 400) {
+      return new AgentError('invalid_request', error.message, { retryable: false });
+    }
+    if (error.status === 429) {
+      return new AgentError('rate_limited', error.message, {
+        retryable: true,
+        retryAfterMs: error.retryAfterMs,
+      });
+    }
+  }
+  const msg = error instanceof Error ? error.message : String(error);
+  if (/safety/i.test(msg)) {
+    return new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.', {
+      retryable: false,
+    });
+  }
+  if (isAnswerError(msg)) {
+    return new AgentError('bad_response', `The AI reply was not valid JSON: ${msg.slice(0, 200)}`, {
+      retryable: true,
+    });
+  }
+  return new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`, {
+    retryable: true,
+  });
+}
+
 export async function runAgentTurn<T = AgentResponse>(
   systemPrompt: string,
   userPrompt: string,
@@ -166,15 +258,22 @@ export async function runAgentTurn<T = AgentResponse>(
   const parse = options.parse ?? ((raw: unknown) => parseAgentResponse(raw) as unknown as T);
   const apiKey = await resolveAiKey();
   if (!apiKey) {
-    throw new AgentError('no_key', 'No AI key configured. Connect your Gemini key in AI settings first.');
+    const hasConnection = await hasUsableProviderConnection().catch(() => false);
+    if (!hasConnection) {
+      throw new AgentError(
+        'no_key',
+        'No AI key configured. Connect an AI provider key in AI settings first.',
+        { retryable: false },
+      );
+    }
   }
   const timeoutMessage = AGENT_TIMEOUT_MESSAGE;
   if (options.signal?.aborted) {
-    throw new AgentError('timeout', timeoutMessage);
+    throw new AgentError('timeout', timeoutMessage, { retryable: true });
   }
   const call = (prompt: string, budget: number) => {
     if (options.signal?.aborted) {
-      return Promise.reject(new AgentError('timeout', timeoutMessage));
+      return Promise.reject(new AgentError('timeout', timeoutMessage, { retryable: true }));
     }
     return transport<unknown>({
       systemPrompt,
@@ -210,18 +309,15 @@ export async function runAgentTurn<T = AgentResponse>(
     try {
       corrected = await call(correction, maxTokens);
     } catch (e) {
-      if (isTimeoutError(e, options.signal)) throw new AgentError('timeout', timeoutMessage);
-      const msg = e instanceof Error ? e.message : String(e);
-      if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
-      // Still an unreadable answer: report the answer, not the wire.
-      if (isAnswerError(msg)) throw new AgentError('bad_response', `The AI reply was not valid JSON: ${msg.slice(0, 200)}`);
-      throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
+      throw classifyTransportError(e, options.signal);
     }
     try {
       return { response: parse(corrected), model: options.model ?? DEFAULT_AGENT_MODEL };
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`);
+      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`, {
+        retryable: true,
+      });
     }
   };
 
@@ -229,17 +325,13 @@ export async function runAgentTurn<T = AgentResponse>(
   try {
     raw = await call(userPrompt, maxTokens);
   } catch (e) {
-    if (isTimeoutError(e, options.signal)) throw new AgentError('timeout', timeoutMessage);
-    const msg = e instanceof Error ? e.message : String(e);
-    if (/safety/i.test(msg)) throw new AgentError('safety', 'The request was blocked by safety filters. Try rephrasing.');
-    // A reply we cannot read is recovered once (unless fast-fail noRetry is enabled).
-    if (isAnswerError(msg)) {
-      if (options.noRetry) {
-        throw new AgentError('bad_response', `The AI reply was not valid JSON: ${msg.slice(0, 200)}`);
-      }
+    const classified = classifyTransportError(e, options.signal);
+    if (classified.code === 'bad_response') {
+      if (options.noRetry) throw classified;
+      const msg = e instanceof Error ? e.message : String(e);
       return recover(`the reply could not be parsed — ${msg.slice(0, 300)}`);
     }
-    throw new AgentError('transport', `AI request failed: ${msg.slice(0, 200)}`);
+    throw classified;
   }
 
   try {
@@ -247,7 +339,9 @@ export async function runAgentTurn<T = AgentResponse>(
   } catch (firstErr) {
     const detail = firstErr instanceof Error ? firstErr.message : String(firstErr);
     if (options.noRetry) {
-      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`);
+      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`, {
+        retryable: true,
+      });
     }
     return recover(describeRejection(raw, detail));
   }

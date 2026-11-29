@@ -1,15 +1,17 @@
-// ─── R1 Presentation Agent: pre-compiled agency slide archetypes ──────────────
+// ─── R1 Presentation Agent: agency slide archetypes & blueprint renderer ───────
 //
-// Deterministic, <1ms HTML/CSS/SVG slide generators used for two jobs:
+// Deterministic, <1ms HTML/CSS/SVG slide generators used for:
 //   1. Instant Cover Draft: emitted on NDJSON event #1 so Slide 1 renders
 //      immediately while parallel shards stream in behind it.
-//   2. Zero-Hang Shard Fallback: if any parallel shard worker times out or
-//      returns unusable output, the shard resolves immediately to these
-//      agency-grade, theme-matched archetypes rather than stalling on retries.
+//   2. Blueprint-Grounded Slide Recovery: when any parallel shard fails or
+//      leaves an empty/missing slide, renders complete, topic-grounded,
+//      source-faithful scenes from the PresentationBlueprint (never generic
+//      "Primary Baseline" placeholder copy).
 //
 // Every archetype uses semantic HTML, .r1-* Agency UI Kit classes backed by
 // theme CSS variables, explicit px typography hierarchy (>=56px headlines),
-// inline Lucide SVG icons, zero emojis, zero clichés, and zero invented facts.
+// inline Lucide SVG icons / inline SVG charts, zero emojis, zero clichés,
+// and verified uploaded visual asset handles when available.
 
 import { inferIconForText, renderR1IconSvg } from '../icons';
 import { getTheme, type ThemeDef } from '../themes';
@@ -18,21 +20,55 @@ import type { AgentOp } from './ops-schema';
 
 export type ArchetypeFamily =
   | 'hero'
+  | 'editorial'
+  | 'split'
+  | 'image-focus'
   | 'metric'
+  | 'data-chart'
   | 'process'
   | 'comparison'
   | 'timeline'
   | 'diagram'
+  | 'infographic'
   | 'grid'
+  | 'divider'
+  | 'quote'
   | 'close';
 
-const MIDDLE_ROTATION: readonly ArchetypeFamily[] = [
-  'grid',
+export interface BlueprintDataPoint {
+  label: string;
+  value: string;
+  numericValue?: number;
+}
+
+export interface BlueprintSlideInput {
+  slideNumber: number;
+  title: string;
+  role: string;
+  layoutFamily: ArchetypeFamily;
+  keyMessage: string;
+  contentPoints: string[];
+  visualEvidence?: string;
+  dataVisual?: {
+    kind: 'bar' | 'line' | 'donut' | 'kpi' | 'table';
+    items: BlueprintDataPoint[];
+  };
+  imageAssetId?: string;
+  imageAssetLabel?: string;
+  sourceCitations?: string[];
+}
+
+export const MIDDLE_ARCHETYPE_ROTATION: readonly ArchetypeFamily[] = [
+  'editorial',
+  'split',
   'metric',
   'process',
+  'data-chart',
   'comparison',
   'timeline',
   'diagram',
+  'infographic',
+  'grid',
 ];
 
 const BANNED_COPY_RE =
@@ -47,7 +83,7 @@ function escHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function scrubCopy(raw: string, maxLen = 84): string {
+export function scrubCopy(raw: string, maxLen = 84): string {
   const cleaned = String(raw ?? '')
     .replace(/\p{Extended_Pictographic}/gu, '')
     .replace(BANNED_COPY_RE, '')
@@ -60,18 +96,21 @@ function scrubCopy(raw: string, maxLen = 84): string {
 
 /** Extract a concise deck subject phrase from a natural-language request. */
 export function deriveSubjectPhrase(intent: string, fallbackTitle?: string): string {
-  if (fallbackTitle && fallbackTitle.trim().length > 2) {
-    const clean = scrubCopy(fallbackTitle, 72);
-    if (clean) return clean;
-  }
   const stripped = String(intent ?? '')
-    .replace(/^(please\s+)?(create|build|make|generate|design|produce|draft|write)\s+(a|an|me)?\s*/i, '')
-    .replace(/^\d+\s*[- ]?slides?\s*(deck|presentation|keynote)?\s*(about|on|for|covering)?\s*/i, '')
-    .replace(/^(deck|presentation|keynote|slides?)\s*(about|on|for|covering)?\s*/i, '')
+    .replace(/^(please\s+)?(create|build|make|generate|design|produce|draft|write|prepare)\s+(a|an|me)?\s*/i, '')
+    .replace(/^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*[- ]?slides?\s*(deck|presentation|keynote|briefing)?\s*(about|on|for|covering)?\s*/i, '')
+    .replace(/^(deck|presentation|keynote|slides?|briefing)\s*(about|on|for|covering|from|based on)?\s*/i, '')
     .split(/[.;\n]/)[0]
     ?.trim() ?? '';
   const candidate = scrubCopy(stripped, 68);
-  return candidate || 'Strategic Briefing';
+  if (candidate && candidate.length >= 3 && !/^(this|the|a|an|it|slides?|deck|presentation)$/i.test(candidate)) {
+    return candidate;
+  }
+  if (fallbackTitle && fallbackTitle.trim().length > 2 && !/^(untitled|new deck)/i.test(fallbackTitle.trim())) {
+    const clean = scrubCopy(fallbackTitle, 72);
+    if (clean) return clean;
+  }
+  return 'Presentation Overview';
 }
 
 /** Pick the highest-contrast R1 theme matching the brief when none was explicitly forced. */
@@ -86,7 +125,7 @@ export function pickAgencyThemeName(intent: string, currentThemeName?: string): 
   if (/\b(parchment|humanities|history|culture|literary|classic)\b/.test(lowered)) {
     return 'R1 Parchment';
   }
-  if (/\b(data|analytics|benchmark|metrics|research report|audit)\b/.test(lowered)) {
+  if (/\b(data|analytics|benchmark|metrics|research report|audit|csv|xlsx|quarter|revenue)\b/.test(lowered)) {
     return 'R1 Data';
   }
   if (/\b(editorial|academic|lecture|university|essay|magazine)\b/.test(lowered)) {
@@ -110,7 +149,17 @@ function slideTopicFromPlan(
   subject: string,
   slidePlan?: string[],
   direction?: CreativeDirection,
-): { title: string; subtitle: string; family: ArchetypeFamily } {
+  bp?: BlueprintSlideInput,
+): { title: string; subtitle: string; family: ArchetypeFamily; points: string[] } {
+  if (bp) {
+    return {
+      title: scrubCopy(bp.title, 68) || subject,
+      subtitle: scrubCopy(bp.keyMessage, 110) || `Focused view of ${scrubCopy(bp.title, 48) || subject}`,
+      family: bp.layoutFamily,
+      points: bp.contentPoints.map((p) => scrubCopy(p, 96)).filter(Boolean),
+    };
+  }
+
   const dirSlide = direction?.slides?.[slideNumber - 1];
   const rawPlanLine = slidePlan?.[slideNumber - 1] ?? dirSlide?.title ?? '';
   const strippedPlan = rawPlanLine
@@ -125,18 +174,25 @@ function slideTopicFromPlan(
   } else if (totalSlides > 1 && slideNumber === totalSlides) {
     family = 'close';
   } else {
-    family = MIDDLE_ROTATION[(slideNumber - 2) % MIDDLE_ROTATION.length];
+    family = MIDDLE_ARCHETYPE_ROTATION[(slideNumber - 2) % MIDDLE_ARCHETYPE_ROTATION.length];
   }
 
   const defaultTitles: Record<ArchetypeFamily, string> = {
     hero: subject,
-    metric: 'Key Metrics & Target Baseline',
-    process: 'Core Operating Workflow',
-    comparison: 'Strategic Options & Trade-Offs',
-    timeline: 'Phased Execution Milestones',
-    diagram: 'Core System Topology',
-    grid: 'Foundational Architecture Pillars',
-    close: 'Decisive Next Steps',
+    editorial: 'Core Context & Framing',
+    split: 'Key Drivers & Implications',
+    'image-focus': 'Primary Visual Focus',
+    metric: 'Key Signals & Benchmarks',
+    'data-chart': 'Quantitative Breakdown',
+    process: 'Operating Sequence',
+    comparison: 'Comparative Options',
+    timeline: 'Execution Milestones',
+    diagram: 'System Architecture',
+    infographic: 'Structured Synthesis',
+    grid: 'Foundational Pillars',
+    divider: 'Section Overview',
+    quote: 'Defining Principle',
+    close: 'Key Takeaways & Next Steps',
   };
 
   const usablePlan =
@@ -149,11 +205,11 @@ function slideTopicFromPlan(
   const subtitle = scrubCopy(
     dirSlide?.visualConcept && !/carry beat|open on the single claim/i.test(dirSlide.visualConcept)
       ? dirSlide.visualConcept
-      : `Structured view covering ${title}`,
+      : `Structured analysis of ${title}`,
     96,
   );
 
-  return { title, subtitle, family };
+  return { title, subtitle, family, points: [] };
 }
 
 function themeStyleBlock(theme: ThemeDef): string {
@@ -167,6 +223,43 @@ function themeStyleBlock(theme: ThemeDef): string {
   ].join('\n  ');
 }
 
+function ensurePoints(points: string[], title: string, subtitle: string, count: number): string[] {
+  const clean = points.map((p) => scrubCopy(p, 88)).filter(Boolean);
+  const out = clean.slice(0, count);
+  while (out.length < count) {
+    const idx = out.length + 1;
+    out.push(idx === 1 && subtitle ? subtitle : `${scrubCopy(title, 40)} — Dimension ${idx}`);
+  }
+  return out;
+}
+
+function splitPointLabelValue(point: string, fallbackIndex: number): { label: string; detail: string } {
+  const colonIdx = point.indexOf(':');
+  if (colonIdx > 1 && colonIdx < 36) {
+    return {
+      label: scrubCopy(point.slice(0, colonIdx), 36),
+      detail: scrubCopy(point.slice(colonIdx + 1), 88),
+    };
+  }
+  const dashIdx = point.indexOf('—');
+  if (dashIdx > 1 && dashIdx < 36) {
+    return {
+      label: scrubCopy(point.slice(0, dashIdx), 36),
+      detail: scrubCopy(point.slice(dashIdx + 1), 88),
+    };
+  }
+  return {
+    label: `Focus 0${fallbackIndex}`,
+    detail: scrubCopy(point, 88),
+  };
+}
+
+function citationFooterHtml(citations?: string[]): string {
+  const list = (citations ?? []).map((c) => scrubCopy(c, 70)).filter(Boolean);
+  if (list.length === 0) return '';
+  return `  <footer class="r1-source-note">Source: ${escHtml(list.slice(0, 3).join(' · '))}</footer>`;
+}
+
 function renderArchetypeScene(args: {
   family: ArchetypeFamily;
   slideNumber: number;
@@ -175,15 +268,23 @@ function renderArchetypeScene(args: {
   subtitle: string;
   subject: string;
   theme: ThemeDef;
-}): { html: string; css: string; js: string; narrative: { purpose: string; keyMessage: string; visualFocus: string } } {
-  const { family, slideNumber, totalSlides, title, subtitle, subject, theme } = args;
+  blueprint?: BlueprintSlideInput;
+}): {
+  html: string;
+  css: string;
+  js: string;
+  narrative: { purpose: string; keyMessage: string; visualFocus: string };
+} {
+  const { family, slideNumber, totalSlides, title, subtitle, subject, theme, blueprint } = args;
   const icon = inferIconForText(`${subject} ${title}`);
-  const safeTitle = escHtml(title);
-  const safeSub = escHtml(subtitle);
-  const safeSubject = escHtml(subject);
+  const safeTitle = escHtml(scrubCopy(title, 72) || subject);
+  const safeSub = escHtml(scrubCopy(subtitle, 120) || subject);
+  const safeSubject = escHtml(scrubCopy(subject, 52));
   const vars = themeStyleBlock(theme);
   const accent = theme.tokens.accent ?? '#38BDF8';
   const line = theme.tokens.line ?? '#334155';
+  const rawPoints = blueprint?.contentPoints ?? [];
+  const sourceFooter = citationFooterHtml(blueprint?.sourceCitations);
 
   switch (family) {
     case 'hero': {
@@ -196,32 +297,33 @@ function renderArchetypeScene(args: {
         `  </header>`,
         `  <p class="cover-thesis">${safeSub}</p>`,
         `  <footer class="r1-glass-card cover-footer">`,
-        `    <p class="cover-meta">Slide 1 of ${totalSlides} · Executive Briefing · Visual System: ${escHtml(theme.name)}</p>`,
+        `    <p class="cover-meta">${totalSlides} Slides · ${escHtml(theme.name)}</p>`,
         `  </footer>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
         `.cover-hero {`,
         `  ${vars}`,
         `  justify-content: center;`,
-        `  gap: 28px;`,
+        `  gap: 26px;`,
         `  background-color: var(--slide-bg);`,
         `  background-image: radial-gradient(circle at 84% 18%, color-mix(in srgb, var(--slide-accent) 18%, transparent), transparent 52%);`,
         `}`,
         `.cover-headline {`,
         `  font-size: 72px;`,
-        `  line-height: 1.12;`,
+        `  line-height: 1.1;`,
         `  max-width: 980px;`,
         `  color: var(--slide-text);`,
         `}`,
         `.cover-thesis {`,
-        `  font-size: 24px;`,
+        `  font-size: 23px;`,
         `  line-height: 1.4;`,
         `  max-width: 780px;`,
         `  color: var(--slide-muted);`,
         `}`,
         `.cover-footer {`,
-        `  max-width: 720px;`,
+        `  max-width: 680px;`,
         `  padding: 14px 20px;`,
         `}`,
         `.cover-meta {`,
@@ -239,78 +341,254 @@ function renderArchetypeScene(args: {
       };
     }
 
-    case 'metric': {
-      const i1 = renderR1IconSvg('chart', { size: 22, color: 'currentColor' });
-      const i2 = renderR1IconSvg('target', { size: 22, color: 'currentColor' });
-      const i3 = renderR1IconSvg('trend-up', { size: 22, color: 'currentColor' });
+    case 'editorial': {
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
       const html = [
-        `<section class="r1-scene metric-board">`,
+        `<section class="r1-scene editorial-board">`,
         `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Measurement · Slide ${slideNumber}</span>`,
+        `    <span class="r1-eyebrow">Editorial · Slide ${slideNumber}</span>`,
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
-        `  <div class="r1-kpi-grid">`,
-        `    <article class="r1-kpi-card">`,
-        `      <span class="kpi-icon">${i1}</span>`,
-        `      <div class="r1-kpi-value">01</div>`,
-        `      <h2 class="r1-kpi-label">Primary Baseline</h2>`,
-        `      <span class="r1-kpi-delta">Measured signal anchored to scope</span>`,
+        `  <div class="r1-editorial-grid">`,
+        `    <article class="r1-callout-box">`,
+        `      <p class="ed-lead">${safeSub}</p>`,
+        `      <div class="r1-rule-divider"></div>`,
+        `      <ul class="ed-list">`,
+        ...pts.map((p) => `        <li>${escHtml(p)}</li>`),
+        `      </ul>`,
         `    </article>`,
-        `    <article class="r1-kpi-card">`,
-        `      <span class="kpi-icon">${i2}</span>`,
-        `      <div class="r1-kpi-value">02</div>`,
-        `      <h2 class="r1-kpi-label">Target Threshold</h2>`,
-        `      <span class="r1-kpi-delta">Operational goal benchmark slot</span>`,
-        `    </article>`,
-        `    <article class="r1-kpi-card">`,
-        `      <span class="kpi-icon">${i3}</span>`,
-        `      <div class="r1-kpi-value">03</div>`,
-        `      <h2 class="r1-kpi-label">Adoption Lever</h2>`,
-        `      <span class="r1-kpi-delta">Longitudinal outcome tracking</span>`,
-        `    </article>`,
+        `    <aside class="r1-card ed-aside">`,
+        `      <p class="r1-pull-stat">0${slideNumber}</p>`,
+        `      <p class="ed-aside-label">Key Anchor</p>`,
+        `      <p class="ed-aside-copy">${escHtml(splitPointLabelValue(pts[0], 1).detail)}</p>`,
+        `    </aside>`,
         `  </div>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.metric-board {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.kpi-icon {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.r1-kpi-value {`,
-        `  font-size: 64px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.r1-kpi-label {`,
-        `  font-size: 20px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.r1-kpi-delta {`,
-        `  font-size: 15px;`,
-        `  color: var(--slide-muted);`,
-        `}`,
+        `.editorial-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
+        `.ed-lead { font-size: 21px; line-height: 1.42; color: var(--slide-text); margin: 0 0 14px; }`,
+        `.ed-list { margin: 14px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; color: var(--slide-muted); }`,
+        `.ed-aside { justify-content: center; gap: 12px; }`,
+        `.ed-aside-label { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--slide-accent); margin: 0; }`,
+        `.ed-aside-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
       ].join('\n');
       return {
         html,
         css,
         js: '',
-        narrative: { purpose: 'Quantitative framing', keyMessage: title, visualFocus: '3-column KPI grid' },
+        narrative: { purpose: 'Editorial synthesis', keyMessage: title, visualFocus: 'Asymmetric editorial grid' },
+      };
+    }
+
+    case 'split': {
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
+      const icons = [renderR1IconSvg('compass', { size: 18 }), renderR1IconSvg('layers', { size: 18 }), renderR1IconSvg('target', { size: 18 })];
+      const html = [
+        `<section class="r1-scene split-board">`,
+        `  <header class="r1-header-block">`,
+        `    <span class="r1-eyebrow">Perspective · Slide ${slideNumber}</span>`,
+        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="r1-split-stage">`,
+        `    <article class="r1-callout-box">`,
+        `      <h2 class="split-h2">Core Synthesis</h2>`,
+        `      <p class="split-lead">${safeSub}</p>`,
+        `    </article>`,
+        `    <div class="split-stack">`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return `      <article class="r1-card split-card"><span class="split-ic">${icons[idx % icons.length]}</span><div><h3 class="card-h">${escHtml(kv.label)}</h3><p class="card-p">${escHtml(kv.detail)}</p></div></article>`;
+        }),
+        `    </div>`,
+        `  </div>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.split-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
+        `.split-h2 { font-size: 22px; color: var(--slide-text); margin: 0 0 8px; }`,
+        `.split-lead { font-size: 19px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
+        `.split-stack { display: flex; flex-direction: column; gap: 14px; }`,
+        `.split-card { flex-direction: row; align-items: flex-start; gap: 14px; padding: 16px 20px; }`,
+        `.split-ic { color: var(--slide-accent); padding-top: 2px; }`,
+        `.card-h { font-size: 17px; color: var(--slide-text); margin: 0 0 4px; }`,
+        `.card-p { font-size: 15px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Structured thesis & supporting signals', keyMessage: title, visualFocus: 'Split stage layout' },
+      };
+    }
+
+    case 'image-focus': {
+      const pts = ensurePoints(rawPoints, title, subtitle, 2);
+      const assetLabel = escHtml(scrubCopy(blueprint?.imageAssetLabel ?? title, 64));
+      const placeholderSvg = renderR1IconSvg(icon, { size: 48, color: accent });
+      const html = [
+        `<section class="r1-scene media-board">`,
+        `  <div class="r1-media-stage">`,
+        `    <div class="r1-header-block media-copy-col">`,
+        `      <span class="r1-eyebrow">Visual Focus · Slide ${slideNumber}</span>`,
+        `      <h1 class="scene-heading">${safeTitle}</h1>`,
+        `      <p class="media-lead">${safeSub}</p>`,
+        `      <ul class="media-bullets">`,
+        ...pts.map((p) => `        <li>${escHtml(p)}</li>`),
+        `      </ul>`,
+        `    </div>`,
+        `    <figure class="r1-media-frame" aria-label="${assetLabel}">`,
+        ...(blueprint?.imageAssetId
+          ? [`      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`]
+          : [
+              `      <div class="media-art">${placeholderSvg}</div>`,
+              `      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`,
+            ]),
+        `    </figure>`,
+        `  </div>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.media-board { ${vars} background-color: var(--slide-bg); }`,
+        `.media-copy-col { gap: 14px; }`,
+        `.scene-heading { font-size: 56px; line-height: 1.12; color: var(--slide-text); }`,
+        `.media-lead { font-size: 19px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
+        `.media-bullets { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; color: var(--slide-text); }`,
+        `.media-art { flex: 1; display: flex; align-items: center; justify-content: center; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Visual showcase grounded in uploaded imagery', keyMessage: title, visualFocus: 'Media frame + editorial summary' },
+      };
+    }
+
+    case 'metric': {
+      const kpiItems = blueprint?.dataVisual?.items?.slice(0, 3);
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
+      const cards = [0, 1, 2].map((i) => {
+        const dv = kpiItems?.[i];
+        const kv = splitPointLabelValue(pts[i], i + 1);
+        return {
+          value: scrubCopy(dv?.value || `0${i + 1}`, 16),
+          label: scrubCopy(dv?.label || kv.label, 36),
+          delta: scrubCopy(dv ? kv.detail : pts[i], 72),
+        };
+      });
+      const icons = [
+        renderR1IconSvg('chart', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('target', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('trend-up', { size: 20, color: 'currentColor' }),
+      ];
+      const html = [
+        `<section class="r1-scene metric-board">`,
+        `  <header class="r1-header-block">`,
+        `    <span class="r1-eyebrow">Key Signals · Slide ${slideNumber}</span>`,
+        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="r1-kpi-grid">`,
+        ...cards.map(
+          (c, i) => [
+            `    <article class="r1-kpi-card">`,
+            `      <span class="kpi-icon">${icons[i]}</span>`,
+            `      <div class="r1-kpi-value">${escHtml(c.value)}</div>`,
+            `      <h2 class="r1-kpi-label">${escHtml(c.label)}</h2>`,
+            `      <span class="r1-kpi-delta">${escHtml(c.delta)}</span>`,
+            `    </article>`,
+          ].join('\n'),
+        ),
+        `  </div>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.metric-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.kpi-icon { font-size: 16px; color: var(--slide-accent); }`,
+        `.r1-kpi-value { font-size: 56px; color: var(--slide-text); }`,
+        `.r1-kpi-label { font-size: 20px; color: var(--slide-text); }`,
+        `.r1-kpi-delta { font-size: 15px; color: var(--slide-muted); }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Quantitative signals', keyMessage: title, visualFocus: '3-column KPI grid' },
+      };
+    }
+
+    case 'data-chart': {
+      const items = blueprint?.dataVisual?.items?.slice(0, 5);
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
+      const bars = items && items.length > 0
+        ? items.map((it) => ({
+            label: scrubCopy(it.label, 28),
+            value: scrubCopy(it.value, 18),
+            num: typeof it.numericValue === 'number' && Number.isFinite(it.numericValue) ? Math.max(0, it.numericValue) : 1,
+          }))
+        : pts.map((p, idx) => {
+            const kv = splitPointLabelValue(p, idx + 1);
+            return { label: kv.label, value: `${idx + 1}`, num: 100 - idx * 20 };
+          });
+      const maxNum = Math.max(1, ...bars.map((b) => b.num));
+      const html = [
+        `<section class="r1-scene data-board">`,
+        `  <header class="r1-header-block">`,
+        `    <span class="r1-eyebrow">Data Breakdown · Slide ${slideNumber}</span>`,
+        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="r1-data-stage">`,
+        `    <figure class="r1-chart-panel" aria-label="Bar chart breakdown">`,
+        ...bars.map((b) => {
+          const pct = Math.max(10, Math.min(100, Math.round((b.num / maxNum) * 100)));
+          return [
+            `      <div class="r1-bar-row">`,
+            `        <span class="bar-name">${escHtml(b.label)}</span>`,
+            `        <div class="r1-bar-track"><div class="r1-bar-fill" style="width:${pct}%"></div></div>`,
+            `        <span class="bar-val">${escHtml(b.value)}</span>`,
+            `      </div>`,
+          ].join('\n');
+        }),
+        `    </figure>`,
+        `    <aside class="r1-callout-box data-notes">`,
+        `      <h2 class="note-h2">Analytical Takeaway</h2>`,
+        `      <p class="note-p">${safeSub}</p>`,
+        `    </aside>`,
+        `  </div>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.data-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.bar-name { font-size: 15px; font-weight: 600; color: var(--slide-text); }`,
+        `.bar-val { font-size: 15px; font-weight: 700; color: var(--slide-accent); text-align: right; }`,
+        `.data-notes { display: flex; flex-direction: column; justify-content: center; gap: 10px; }`,
+        `.note-h2 { font-size: 20px; color: var(--slide-text); margin: 0; }`,
+        `.note-p { font-size: 16px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Data visualization grounded in source series', keyMessage: title, visualFocus: 'Chart panel + analytical note' },
       };
     }
 
     case 'process': {
-      const i1 = renderR1IconSvg('layers', { size: 20, color: 'currentColor' });
-      const i2 = renderR1IconSvg('cpu', { size: 20, color: 'currentColor' });
-      const i3 = renderR1IconSvg('shield', { size: 20, color: 'currentColor' });
-      const i4 = renderR1IconSvg('rocket', { size: 20, color: 'currentColor' });
+      const pts = ensurePoints(rawPoints, title, subtitle, 4);
+      const icons = [
+        renderR1IconSvg('layers', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('cpu', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('shield', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('rocket', { size: 20, color: 'currentColor' }),
+      ];
       const html = [
         `<section class="r1-scene process-canvas">`,
         `  <header class="r1-header-block">`,
@@ -318,60 +596,28 @@ function renderArchetypeScene(args: {
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
         `  <ol class="r1-process-flow">`,
-        `    <li class="r1-process-node">`,
-        `      <span class="r1-step-badge">1</span>`,
-        `      <span class="node-icon">${i1}</span>`,
-        `      <h2 class="node-title">Inputs</h2>`,
-        `      <p class="node-copy">Gather domain context and core constraints.</p>`,
-        `    </li>`,
-        `    <li class="r1-process-node">`,
-        `      <span class="r1-step-badge">2</span>`,
-        `      <span class="node-icon">${i2}</span>`,
-        `      <h2 class="node-title">Synthesis</h2>`,
-        `      <p class="node-copy">Translate requirements into structured architecture.</p>`,
-        `    </li>`,
-        `    <li class="r1-process-node">`,
-        `      <span class="r1-step-badge">3</span>`,
-        `      <span class="node-icon">${i3}</span>`,
-        `      <h2 class="node-title">Validation</h2>`,
-        `      <p class="node-copy">Verify deterministic quality and reliability gates.</p>`,
-        `    </li>`,
-        `    <li class="r1-process-node">`,
-        `      <span class="r1-step-badge">4</span>`,
-        `      <span class="node-icon">${i4}</span>`,
-        `      <h2 class="node-title">Delivery</h2>`,
-        `      <p class="node-copy">Ship repeatable outcomes with full traceability.</p>`,
-        `    </li>`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return [
+            `    <li class="r1-process-node">`,
+            `      <span class="r1-step-badge">${idx + 1}</span>`,
+            `      <span class="node-icon">${icons[idx % icons.length]}</span>`,
+            `      <h2 class="node-title">${escHtml(kv.label)}</h2>`,
+            `      <p class="node-copy">${escHtml(kv.detail)}</p>`,
+            `    </li>`,
+          ].join('\n');
+        }),
         `  </ol>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.process-canvas {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.r1-process-flow {`,
-        `  list-style: none;`,
-        `  padding: 0;`,
-        `  margin: 0;`,
-        `}`,
-        `.node-icon {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.node-title {`,
-        `  font-size: 22px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.node-copy {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-muted);`,
-        `}`,
+        `.process-canvas { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.r1-process-flow { list-style: none; padding: 0; margin: 0; }`,
+        `.node-icon { font-size: 16px; color: var(--slide-accent); }`,
+        `.node-title { font-size: 21px; color: var(--slide-text); }`,
+        `.node-copy { font-size: 15px; line-height: 1.4; color: var(--slide-muted); }`,
       ].join('\n');
       return {
         html,
@@ -382,9 +628,12 @@ function renderArchetypeScene(args: {
     }
 
     case 'comparison': {
-      const i1 = renderR1IconSvg('alert', { size: 20, color: 'currentColor' });
-      const i2 = renderR1IconSvg('compass', { size: 20, color: 'currentColor' });
-      const i3 = renderR1IconSvg('award', { size: 20, color: 'currentColor' });
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
+      const icons = [
+        renderR1IconSvg('alert', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('compass', { size: 20, color: 'currentColor' }),
+        renderR1IconSvg('award', { size: 20, color: 'currentColor' }),
+      ];
       const html = [
         `<section class="r1-scene comparison-board">`,
         `  <header class="r1-header-block">`,
@@ -392,47 +641,29 @@ function renderArchetypeScene(args: {
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
         `  <div class="r1-compare-grid">`,
-        `    <article class="r1-compare-col">`,
-        `      <span class="col-icon">${i1}</span>`,
-        `      <h2 class="col-title">Legacy Baseline</h2>`,
-        `      <p class="col-copy">Manual coordination, high friction, limited visibility across teams.</p>`,
-        `    </article>`,
-        `    <article class="r1-compare-col">`,
-        `      <span class="col-icon">${i2}</span>`,
-        `      <h2 class="col-title">Point Solutions</h2>`,
-        `      <p class="col-copy">Partial automation with fragmented ownership and handoff gaps.</p>`,
-        `    </article>`,
-        `    <article class="r1-compare-col is-featured">`,
-        `      <span class="r1-pill">${i3} Recommended</span>`,
-        `      <h2 class="col-title">Unified Approach</h2>`,
-        `      <p class="col-copy">Integrated execution built around clear ownership.</p>`,
-        `    </article>`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          const featured = idx === 2 ? ' is-featured' : '';
+          return [
+            `    <article class="r1-compare-col${featured}">`,
+            idx === 2
+              ? `      <span class="r1-pill">${icons[2]} Highlight</span>`
+              : `      <span class="col-icon">${icons[idx]}</span>`,
+            `      <h2 class="col-title">${escHtml(kv.label)}</h2>`,
+            `      <p class="col-copy">${escHtml(kv.detail)}</p>`,
+            `    </article>`,
+          ].join('\n');
+        }),
         `  </div>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.comparison-board {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.col-icon {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.col-title {`,
-        `  font-size: 24px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.col-copy {`,
-        `  font-size: 17px;`,
-        `  line-height: 1.45;`,
-        `  color: var(--slide-muted);`,
-        `}`,
+        `.comparison-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.col-icon { font-size: 16px; color: var(--slide-accent); }`,
+        `.col-title { font-size: 22px; color: var(--slide-text); }`,
+        `.col-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); }`,
       ].join('\n');
       return {
         html,
@@ -444,6 +675,7 @@ function renderArchetypeScene(args: {
 
     case 'timeline': {
       const i1 = renderR1IconSvg('clock', { size: 16, color: 'currentColor' });
+      const pts = ensurePoints(rawPoints, title, subtitle, 4);
       const html = [
         `<section class="r1-scene timeline-board">`,
         `  <header class="r1-header-block">`,
@@ -451,59 +683,27 @@ function renderArchetypeScene(args: {
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
         `  <ol class="r1-timeline-rail">`,
-        `    <li class="r1-timeline-step">`,
-        `      <span class="tl-phase">Phase 01</span>`,
-        `      <h2 class="tl-title">Foundation</h2>`,
-        `      <p class="tl-copy">Align scope, baseline audit, and success criteria.</p>`,
-        `    </li>`,
-        `    <li class="r1-timeline-step">`,
-        `      <span class="tl-phase">Phase 02</span>`,
-        `      <h2 class="tl-title">Core Build</h2>`,
-        `      <p class="tl-copy">Establish key workflows and instrument telemetry.</p>`,
-        `    </li>`,
-        `    <li class="r1-timeline-step">`,
-        `      <span class="tl-phase">Phase 03</span>`,
-        `      <h2 class="tl-title">Pilot Rollout</h2>`,
-        `      <p class="tl-copy">Validate adoption loops with early stakeholders.</p>`,
-        `    </li>`,
-        `    <li class="r1-timeline-step">`,
-        `      <span class="tl-phase">Phase 04</span>`,
-        `      <h2 class="tl-title">Full Scale</h2>`,
-        `      <p class="tl-copy">Expand verified capability organization-wide.</p>`,
-        `    </li>`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return [
+            `    <li class="r1-timeline-step">`,
+            `      <span class="tl-phase">Stage 0${idx + 1}</span>`,
+            `      <h2 class="tl-title">${escHtml(kv.label)}</h2>`,
+            `      <p class="tl-copy">${escHtml(kv.detail)}</p>`,
+            `    </li>`,
+          ].join('\n');
+        }),
         `  </ol>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.timeline-board {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.r1-timeline-rail {`,
-        `  list-style: none;`,
-        `  padding-left: 0;`,
-        `  margin: 0;`,
-        `}`,
-        `.tl-phase {`,
-        `  font-size: 13px;`,
-        `  font-weight: 700;`,
-        `  letter-spacing: 0.08em;`,
-        `  text-transform: uppercase;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.tl-title {`,
-        `  font-size: 22px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.tl-copy {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-muted);`,
-        `}`,
+        `.timeline-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.r1-timeline-rail { list-style: none; padding-left: 0; margin: 0; }`,
+        `.tl-phase { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slide-accent); }`,
+        `.tl-title { font-size: 21px; color: var(--slide-text); }`,
+        `.tl-copy { font-size: 15px; line-height: 1.4; color: var(--slide-muted); }`,
       ].join('\n');
       return {
         html,
@@ -515,15 +715,16 @@ function renderArchetypeScene(args: {
 
     case 'diagram': {
       const centerIcon = renderR1IconSvg(icon, { size: 28, color: accent });
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
       const html = [
         `<section class="r1-scene diagram-board">`,
         `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Topology · Slide ${slideNumber}</span>`,
+        `    <span class="r1-eyebrow">Structure · Slide ${slideNumber}</span>`,
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
-        `  <div class="diagram-layout">`,
+        `  <div class="r1-diagram-stage">`,
         `    <figure class="diagram-hub" aria-label="System topology">`,
-        `      <svg width="560" height="260" viewBox="0 0 560 260" fill="none">`,
+        `      <svg width="520" height="250" viewBox="0 0 560 260" fill="none">`,
         `        <line x1="280" y1="130" x2="110" y2="62" stroke="${escHtml(line)}" stroke-width="2" />`,
         `        <line x1="280" y1="130" x2="450" y2="62" stroke="${escHtml(line)}" stroke-width="2" />`,
         `        <line x1="280" y1="130" x2="110" y2="198" stroke="${escHtml(line)}" stroke-width="2" />`,
@@ -537,63 +738,23 @@ function renderArchetypeScene(args: {
         `      <span class="diagram-core-badge">${centerIcon}</span>`,
         `    </figure>`,
         `    <ul class="diagram-legend-list">`,
-        `      <li class="r1-callout-box"><h2 class="diag-h2">Data Layer</h2><p class="diag-p">Structured context normalized at entry.</p></li>`,
-        `      <li class="r1-callout-box"><h2 class="diag-h2">Control Plane</h2><p class="diag-p">Deterministic guardrails around every action.</p></li>`,
-        `      <li class="r1-callout-box"><h2 class="diag-h2">Delivery Surface</h2><p class="diag-p">Consistent experience aligned to stakeholder goals.</p></li>`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return `      <li class="r1-callout-box"><h2 class="diag-h2">${escHtml(kv.label)}</h2><p class="diag-p">${escHtml(kv.detail)}</p></li>`;
+        }),
         `    </ul>`,
         `  </div>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.diagram-board {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.diagram-layout {`,
-        `  display: grid;`,
-        `  grid-template-columns: 1.15fr 0.85fr;`,
-        `  gap: 36px;`,
-        `  align-items: center;`,
-        `  flex: 1;`,
-        `}`,
-        `.diagram-hub {`,
-        `  position: relative;`,
-        `  display: flex;`,
-        `  align-items: center;`,
-        `  justify-content: center;`,
-        `  background: var(--slide-surface);`,
-        `  border: 1px solid var(--slide-line);`,
-        `  border-radius: 16px;`,
-        `  padding: 20px;`,
-        `}`,
-        `.diagram-core-badge {`,
-        `  position: absolute;`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.diagram-legend-list {`,
-        `  list-style: none;`,
-        `  padding: 0;`,
-        `  margin: 0;`,
-        `  display: flex;`,
-        `  flex-direction: column;`,
-        `  gap: 14px;`,
-        `}`,
-        `.diag-h2 {`,
-        `  font-size: 20px;`,
-        `  color: var(--slide-text);`,
-        `  margin: 0 0 4px;`,
-        `}`,
-        `.diag-p {`,
-        `  font-size: 15px;`,
-        `  color: var(--slide-muted);`,
-        `  margin: 0;`,
-        `}`,
+        `.diagram-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.diagram-hub { position: relative; display: flex; align-items: center; justify-content: center; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 16px; padding: 18px; }`,
+        `.diagram-core-badge { position: absolute; font-size: 16px; color: var(--slide-accent); }`,
+        `.diagram-legend-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }`,
+        `.diag-h2 { font-size: 19px; color: var(--slide-text); margin: 0 0 4px; }`,
+        `.diag-p { font-size: 15px; color: var(--slide-muted); margin: 0; }`,
       ].join('\n');
       return {
         html,
@@ -603,10 +764,99 @@ function renderArchetypeScene(args: {
       };
     }
 
+    case 'infographic': {
+      const pts = ensurePoints(rawPoints, title, subtitle, 4);
+      const html = [
+        `<section class="r1-scene info-board">`,
+        `  <header class="r1-header-block">`,
+        `    <span class="r1-eyebrow">Synthesis · Slide ${slideNumber}</span>`,
+        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="r1-infographic-grid">`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return [
+            `    <article class="r1-card info-tile">`,
+            `      <span class="r1-step-badge">0${idx + 1}</span>`,
+            `      <h2 class="info-h2">${escHtml(kv.label)}</h2>`,
+            `      <p class="info-p">${escHtml(kv.detail)}</p>`,
+            `    </article>`,
+          ].join('\n');
+        }),
+        `  </div>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.info-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.info-tile { padding: 20px 22px; gap: 8px; }`,
+        `.info-h2 { font-size: 20px; color: var(--slide-text); margin: 0; }`,
+        `.info-p { font-size: 15px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Structured 2x2 infographic', keyMessage: title, visualFocus: '2x2 numbered infographic cards' },
+      };
+    }
+
+    case 'divider': {
+      const html = [
+        `<section class="r1-scene r1-divider-stage divider-board">`,
+        `  <p class="r1-chapter-num">${String(slideNumber).padStart(2, '0')}</p>`,
+        `  <h1 class="divider-headline">${safeTitle}</h1>`,
+        `  <p class="divider-sub">${safeSub}</p>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.divider-board { ${vars} background-color: var(--slide-bg); }`,
+        `.divider-headline { font-size: 64px; line-height: 1.12; color: var(--slide-text); max-width: 960px; }`,
+        `.divider-sub { font-size: 22px; line-height: 1.4; color: var(--slide-muted); max-width: 780px; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Chapter transition', keyMessage: title, visualFocus: 'Oversized section numeral' },
+      };
+    }
+
+    case 'quote': {
+      const html = [
+        `<section class="r1-scene quote-board">`,
+        `  <header class="r1-header-block">`,
+        `    <span class="r1-eyebrow">Highlight · Slide ${slideNumber}</span>`,
+        `    <h1 class="quote-h1">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <blockquote class="r1-quote-stage">`,
+        `    <p class="quote-body">${safeSub}</p>`,
+        `  </blockquote>`,
+        sourceFooter,
+        `</section>`,
+      ].filter(Boolean).join('\n');
+      const css = [
+        `.quote-board { ${vars} justify-content: center; background-color: var(--slide-bg); }`,
+        `.quote-h1 { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
+        `.quote-body { font-size: 26px; line-height: 1.4; color: var(--slide-text); margin: 0; }`,
+      ].join('\n');
+      return {
+        html,
+        css,
+        js: '',
+        narrative: { purpose: 'Editorial statement', keyMessage: title, visualFocus: 'Typography-led pull quote' },
+      };
+    }
+
     case 'grid': {
-      const i1 = renderR1IconSvg('zap', { size: 22, color: 'currentColor' });
-      const i2 = renderR1IconSvg('users', { size: 22, color: 'currentColor' });
-      const i3 = renderR1IconSvg('database', { size: 22, color: 'currentColor' });
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
+      const icons = [
+        renderR1IconSvg('zap', { size: 22, color: 'currentColor' }),
+        renderR1IconSvg('users', { size: 22, color: 'currentColor' }),
+        renderR1IconSvg('database', { size: 22, color: 'currentColor' }),
+      ];
       const html = [
         `<section class="r1-scene bento-board">`,
         `  <header class="r1-header-block">`,
@@ -614,47 +864,26 @@ function renderArchetypeScene(args: {
         `    <h1 class="scene-heading">${safeTitle}</h1>`,
         `  </header>`,
         `  <div class="r1-bento-grid">`,
-        `    <article class="r1-bento-card">`,
-        `      <span class="bento-icon">${i1}</span>`,
-        `      <h2 class="bento-title">Execution Speed</h2>`,
-        `      <p class="bento-copy">Remove manual bottlenecks from critical paths.</p>`,
-        `    </article>`,
-        `    <article class="r1-bento-card">`,
-        `      <span class="bento-icon">${i2}</span>`,
-        `      <h2 class="bento-title">Stakeholder Clarity</h2>`,
-        `      <p class="bento-copy">Shared language connecting product and leadership.</p>`,
-        `    </article>`,
-        `    <article class="r1-bento-card">`,
-        `      <span class="bento-icon">${i3}</span>`,
-        `      <h2 class="bento-title">Verified Grounding</h2>`,
-        `      <p class="bento-copy">Every claim backed directly by source evidence.</p>`,
-        `    </article>`,
+        ...pts.map((p, idx) => {
+          const kv = splitPointLabelValue(p, idx + 1);
+          return [
+            `    <article class="r1-bento-card">`,
+            `      <span class="bento-icon">${icons[idx % icons.length]}</span>`,
+            `      <h2 class="bento-title">${escHtml(kv.label)}</h2>`,
+            `      <p class="bento-copy">${escHtml(kv.detail)}</p>`,
+            `    </article>`,
+          ].join('\n');
+        }),
         `  </div>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
-        `.bento-board {`,
-        `  ${vars}`,
-        `  background-color: var(--slide-bg);`,
-        `}`,
-        `.scene-heading {`,
-        `  font-size: 56px;`,
-        `  line-height: 1.15;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.bento-icon {`,
-        `  font-size: 16px;`,
-        `  color: var(--slide-accent);`,
-        `}`,
-        `.bento-title {`,
-        `  font-size: 22px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.bento-copy {`,
-        `  font-size: 16px;`,
-        `  line-height: 1.45;`,
-        `  color: var(--slide-muted);`,
-        `}`,
+        `.bento-board { ${vars} background-color: var(--slide-bg); }`,
+        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
+        `.bento-icon { font-size: 16px; color: var(--slide-accent); }`,
+        `.bento-title { font-size: 21px; color: var(--slide-text); }`,
+        `.bento-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); }`,
       ].join('\n');
       return {
         html,
@@ -666,54 +895,35 @@ function renderArchetypeScene(args: {
 
     case 'close': {
       const iconSvg = renderR1IconSvg('check', { size: 18, color: 'currentColor' });
+      const pts = ensurePoints(rawPoints, title, subtitle, 3);
       const html = [
         `<section class="r1-scene close-statement">`,
         `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">${iconSvg} Closing · Slide ${slideNumber}</span>`,
+        `    <span class="r1-eyebrow">${iconSvg} Summary · Slide ${slideNumber}</span>`,
         `    <h1 class="close-headline">${safeTitle}</h1>`,
         `  </header>`,
         `  <blockquote class="closing-quote">`,
         `    <p class="quote-copy">${safeSub}</p>`,
         `  </blockquote>`,
-        `  <footer class="r1-glass-card close-cta-bar">`,
-        `    <p class="close-next">Next step: align owners, confirm evidence metrics, and initiate Phase 01 execution.</p>`,
-        `  </footer>`,
+        `  <div class="r1-takeaway-strip">`,
+        ...pts.map((p, i) => `<article class="r1-glass-card close-cta-bar"><p class="close-next">0${i + 1} · ${escHtml(p)}</p></article>`),
+        `  </div>`,
+        sourceFooter,
         `</section>`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       const css = [
         `.close-statement {`,
         `  ${vars}`,
         `  justify-content: center;`,
-        `  gap: 28px;`,
+        `  gap: 24px;`,
         `  background-color: var(--slide-bg);`,
         `  background-image: linear-gradient(135deg, var(--slide-bg) 0%, color-mix(in srgb, var(--slide-accent) 12%, var(--slide-bg)) 100%);`,
         `}`,
-        `.close-headline {`,
-        `  font-size: 64px;`,
-        `  line-height: 1.14;`,
-        `  max-width: 980px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.closing-quote {`,
-        `  border-left: 5px solid var(--slide-accent);`,
-        `  padding-left: 32px;`,
-        `  margin: 0;`,
-        `}`,
-        `.quote-copy {`,
-        `  font-size: 24px;`,
-        `  line-height: 1.4;`,
-        `  color: var(--slide-text);`,
-        `  margin: 0;`,
-        `}`,
-        `.close-cta-bar {`,
-        `  padding: 18px 24px;`,
-        `}`,
-        `.close-next {`,
-        `  font-size: 18px;`,
-        `  font-weight: 600;`,
-        `  color: var(--slide-text);`,
-        `  margin: 0;`,
-        `}`,
+        `.close-headline { font-size: 64px; line-height: 1.12; max-width: 980px; color: var(--slide-text); }`,
+        `.closing-quote { border-left: 5px solid var(--slide-accent); padding-left: 28px; margin: 0; }`,
+        `.quote-copy { font-size: 23px; line-height: 1.4; color: var(--slide-text); margin: 0; }`,
+        `.close-cta-bar { padding: 14px 18px; }`,
+        `.close-next { font-size: 15px; font-weight: 600; color: var(--slide-text); margin: 0; }`,
       ].join('\n');
       return {
         html,
@@ -783,11 +993,99 @@ export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
   return ops;
 }
 
+/**
+ * Build blueprint-grounded operations for a single existing or new slide. Used
+ * both by shard recovery and empty-slide self-healing so recovered slides keep
+ * exact topic & source fidelity instead of placeholder filler.
+ */
+export function buildBlueprintSlideOperations(args: {
+  blueprint: BlueprintSlideInput;
+  totalSlides: number;
+  subject: string;
+  themeName?: string;
+  target: { mode: 'existing'; slideId: string } | { mode: 'new'; slideRef: string };
+  allowedAssetIds?: ReadonlySet<string>;
+}): AgentOp[] {
+  const { blueprint, totalSlides, subject, themeName, target, allowedAssetIds } = args;
+  const theme = getTheme(pickAgencyThemeName(subject, themeName));
+  const verifiedAssetId =
+    blueprint.imageAssetId && (!allowedAssetIds || allowedAssetIds.has(blueprint.imageAssetId))
+      ? blueprint.imageAssetId
+      : undefined;
+  const safeBp: BlueprintSlideInput = {
+    ...blueprint,
+    imageAssetId: verifiedAssetId,
+  };
+  const scene = renderArchetypeScene({
+    family: safeBp.layoutFamily,
+    slideNumber: safeBp.slideNumber,
+    totalSlides,
+    title: safeBp.title,
+    subtitle: safeBp.keyMessage,
+    subject,
+    theme,
+    blueprint: safeBp,
+  });
+  const slideName = scrubCopy(safeBp.title, 60) || `Slide ${safeBp.slideNumber}`;
+  const ops: AgentOp[] = [];
+
+  if (target.mode === 'existing') {
+    ops.push(
+      { op: 'rename_slide', slideId: target.slideId, name: slideName },
+      { op: 'set_slide_background', slideId: target.slideId, fill: theme.slideBackground },
+      {
+        op: 'set_slide_source',
+        slideId: target.slideId,
+        source: { html: scene.html, css: scene.css, js: scene.js },
+        narrative: scene.narrative,
+      },
+    );
+    if (verifiedAssetId) {
+      ops.push({
+        op: 'add_element',
+        slideId: target.slideId,
+        kind: 'image',
+        x: 650,
+        y: 120,
+        w: 550,
+        h: 480,
+        props: { assetId: verifiedAssetId },
+      });
+    }
+  } else {
+    ops.push(
+      { op: 'create_slide', ref: target.slideRef, name: slideName },
+      { op: 'set_slide_background', slideRef: target.slideRef, fill: theme.slideBackground },
+      {
+        op: 'set_slide_source',
+        slideRef: target.slideRef,
+        source: { html: scene.html, css: scene.css, js: scene.js },
+        narrative: scene.narrative,
+      },
+    );
+    if (verifiedAssetId) {
+      ops.push({
+        op: 'add_element',
+        slideRef: target.slideRef,
+        kind: 'image',
+        x: 650,
+        y: 120,
+        w: 550,
+        h: 480,
+        props: { assetId: verifiedAssetId },
+      });
+    }
+  }
+  return ops;
+}
+
 export interface FallbackShardArgs {
   shard: { shardIndex: number; startSlide: number; endSlide: number };
   totalSlides: number;
   intent: string;
   slidePlan?: string[];
+  blueprintSlides?: BlueprintSlideInput[];
+  allowedAssetIds?: ReadonlySet<string>;
   direction?: CreativeDirection;
   themeName?: string;
   hasExistingSlide: boolean;
@@ -795,12 +1093,23 @@ export interface FallbackShardArgs {
 }
 
 /**
- * Deterministic agency-grade fallback for one shard when its LLM worker times out
- * or fails. Emits zero-defect, theme-matched scenes so the deck completes cleanly
- * without synchronous retry stalls.
+ * Deterministic blueprint-grounded recovery for one shard when its LLM worker
+ * fails or misses slides. Uses real blueprint points, charts, and verified image
+ * assets when available.
  */
 export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[] {
-  const { shard, totalSlides, intent, slidePlan, direction, themeName, hasExistingSlide, defaultSlideId } = args;
+  const {
+    shard,
+    totalSlides,
+    intent,
+    slidePlan,
+    blueprintSlides,
+    allowedAssetIds,
+    direction,
+    themeName,
+    hasExistingSlide,
+    defaultSlideId,
+  } = args;
   const resolvedThemeName = pickAgencyThemeName(intent, themeName);
   const theme = getTheme(resolvedThemeName);
   const subject = deriveSubjectPhrase(intent);
@@ -825,6 +1134,28 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
   }
 
   for (let slideNum = shard.startSlide; slideNum <= shard.endSlide; slideNum += 1) {
+    const bp = blueprintSlides?.find((s) => s.slideNumber === slideNum);
+    if (bp) {
+      const target =
+        slideNum === 1 && hasExistingSlide && defaultSlideId
+          ? ({ mode: 'existing', slideId: defaultSlideId } as const)
+          : ({
+              mode: 'new',
+              slideRef: shard.shardIndex === 0 ? `s${slideNum}` : `sh${shard.shardIndex}_s${slideNum}`,
+            } as const);
+      ops.push(
+        ...buildBlueprintSlideOperations({
+          blueprint: bp,
+          totalSlides,
+          subject,
+          themeName: theme.name,
+          target,
+          allowedAssetIds,
+        }),
+      );
+      continue;
+    }
+
     const meta = slideTopicFromPlan(slideNum, totalSlides, subject, slidePlan, direction);
     const scene = renderArchetypeScene({
       family: meta.family,

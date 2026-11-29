@@ -4,8 +4,9 @@
  * studios (Circuit Lab, 3D CAD Studio, Physics Destruction Lab).
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 
 import {
@@ -49,15 +50,17 @@ export default function LabScreen() {
   const [query, setQuery] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void readLabFavorites().then((ids) => {
-      if (!cancelled) setFavorites(ids);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void readLabFavorites().then((ids) => {
+        if (!cancelled) setFavorites(ids);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
 
@@ -94,14 +97,35 @@ export default function LabScreen() {
         subtitle={t('lab.countLabel', { count: filtered.length })}
         kicker={t('nav.label')}
       />
-      <TextField
-        label={t('common.search')}
-        placeholder={t('lab.searchPlaceholder')}
-        value={query}
-        onChangeText={setQuery}
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <View style={[styles.searchRow, { flexDirection: direction.row }]}>
+        <TextField
+          label={t('common.search')}
+          placeholder={t('lab.searchPlaceholder')}
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.searchField}
+          testID="lab-search-input"
+        />
+        {query.length > 0 ? (
+          <Pressable
+            testID="lab-search-clear"
+            onPress={() => setQuery('')}
+            accessibilityRole="button"
+            accessibilityLabel={t('lab.clearSearch')}
+            style={({ pressed }) => [
+              styles.clearSearchButton,
+              {
+                backgroundColor: theme.surfaceSunken,
+                borderColor: theme.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}>
+            <Icon name="close-circle" size={20} color={theme.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
       <ChipRow options={filterOptions} value={filter} onChange={setFilter} />
     </View>
   );
@@ -114,21 +138,21 @@ export default function LabScreen() {
       </AppText>
       <View style={[styles.studioButtons, { flexDirection: direction.row }]}>
         <Button
-          label="Circuit Lab"
+          label={t('lab.circuits')}
           icon="open-outline"
           variant="secondary"
           fullWidth={false}
           onPress={() => openWebStudio('/lab/circuits')}
         />
         <Button
-          label="3D CAD Studio"
+          label={t('lab.cad')}
           icon="open-outline"
           variant="secondary"
           fullWidth={false}
           onPress={() => openWebStudio('/lab/cad')}
         />
         <Button
-          label="Destruction Lab"
+          label={t('lab.destruction')}
           icon="open-outline"
           variant="secondary"
           fullWidth={false}
@@ -141,23 +165,33 @@ export default function LabScreen() {
   const renderItem = ({ item }: { item: LabSimulation }) => {
     const saved = favoriteSet.has(item.id);
     return (
-      <Card
-        onPress={() => navigatePush(labSimPath(item.id))}
-        style={styles.simCard}
-        accessibilityLabel={item.title}>
+      <Card padded={false} style={styles.simCard}>
         <View style={[styles.simHead, { flexDirection: direction.row }]}>
-          <View style={styles.simTitleCol}>
-            <AppText variant="subheading" numberOfLines={2}>
-              {item.title}
-            </AppText>
-            <View style={[styles.badgeRow, { flexDirection: direction.row }]}>
-              <Badge label={item.discipline} tone={DISCIPLINE_TONES[item.discipline]} />
-              {item.subjects.slice(0, 2).map((subject) => (
-                <Badge key={subject} label={subject} tone="neutral" />
-              ))}
-            </View>
-          </View>
           <Pressable
+            testID={`lab-sim-card-${item.id}`}
+            onPress={() => navigatePush(labSimPath(item.id))}
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            style={({ pressed }) => [styles.simCardPress, { opacity: pressed ? 0.85 : 1 }]}>
+            <View style={styles.simTitleCol}>
+              <AppText variant="subheading" numberOfLines={2}>
+                {item.title}
+              </AppText>
+              <View style={[styles.badgeRow, { flexDirection: direction.row }]}>
+                <Badge label={item.discipline} tone={DISCIPLINE_TONES[item.discipline]} />
+                {item.subjects.slice(0, 2).map((subject) => (
+                  <Badge key={subject} label={subject} tone="neutral" />
+                ))}
+              </View>
+              {item.description ? (
+                <AppText variant="small" tone="muted" numberOfLines={2}>
+                  {item.description}
+                </AppText>
+              ) : null}
+            </View>
+          </Pressable>
+          <Pressable
+            testID={`lab-sim-fav-${item.id}`}
             onPress={() => void onToggleFavorite(item.id)}
             accessibilityRole="button"
             accessibilityLabel={t('lab.filter.saved')}
@@ -170,17 +204,12 @@ export default function LabScreen() {
             />
           </Pressable>
         </View>
-        {item.description ? (
-          <AppText variant="small" tone="muted" numberOfLines={2}>
-            {item.description}
-          </AppText>
-        ) : null}
       </Card>
     );
   };
 
   return (
-    <Screen padded={false}>
+    <Screen padded={false} edges={['bottom', 'left', 'right']}>
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
@@ -198,8 +227,19 @@ export default function LabScreen() {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.xl, paddingBottom: spacing.giant },
   header: { gap: spacing.md, marginBottom: spacing.md },
-  simCard: { gap: spacing.sm, marginBottom: spacing.md },
-  simHead: { alignItems: 'flex-start', gap: spacing.sm },
+  searchRow: { alignItems: 'flex-end', gap: spacing.sm },
+  searchField: { flex: 1 },
+  clearSearchButton: {
+    width: hitTarget.comfortable,
+    height: hitTarget.comfortable,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  simCard: { marginBottom: spacing.md },
+  simHead: { alignItems: 'flex-start', padding: spacing.lg, gap: spacing.sm },
+  simCardPress: { flex: 1 },
   simTitleCol: { flex: 1, gap: spacing.xs },
   badgeRow: { flexWrap: 'wrap', gap: spacing.xs },
   starHitTarget: {

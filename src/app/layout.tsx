@@ -7,6 +7,12 @@ import { AppShell } from '@/components/layout/AppShell';
 import { CookieJanitor } from '@/components/r1/CookieJanitor';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { COOKIE_KEY, LOCALE_META, resolveLocale } from '@/lib/i18n/config';
+import {
+  APP_THEME_IDS,
+  DEFAULT_APP_THEME_ID,
+  THEME_ID_STORAGE_KEY,
+  THEME_MODE_STORAGE_KEY,
+} from '@/lib/theme/themes';
 import { fontVariables } from './fonts';
 import {
   SITE_DESCRIPTION,
@@ -88,6 +94,11 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
 };
 
+function themeBootstrapScript(): string {
+  const allowed = JSON.stringify(APP_THEME_IDS);
+  return `(function(){try{var root=document.documentElement;var mode=localStorage.getItem(${JSON.stringify(THEME_MODE_STORAGE_KEY)});var id=localStorage.getItem(${JSON.stringify(THEME_ID_STORAGE_KEY)});var ids=${allowed};root.dataset.theme=ids.indexOf(id)!==-1?id:${JSON.stringify(DEFAULT_APP_THEME_ID)};var prefersDark=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches;var isDark=mode==='dark'||(mode!=='light'&&prefersDark);root.classList.toggle('dark',isDark);root.style.colorScheme=isDark?'dark':'light';}catch(e){}})();`;
+}
+
 export default async function RootLayout({
   children,
 }: {
@@ -105,10 +116,14 @@ export default async function RootLayout({
       lang={meta.htmlLang}
       dir={meta.dir}
       data-locale={locale}
+      data-theme={DEFAULT_APP_THEME_ID}
       className={fontVariables}
       suppressHydrationWarning
     >
-      <body className="bg-slate-50 font-sans dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
+      </head>
+      <body className="bg-background font-sans text-foreground min-h-screen antialiased transition-colors duration-200">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: siteJsonLd() }}

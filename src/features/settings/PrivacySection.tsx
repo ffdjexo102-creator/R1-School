@@ -18,6 +18,7 @@ import { useI18n } from '@/lib/i18n/provider';
  */
 export const LOCAL_PREFERENCE_KEYS = [
   'r1_school_theme',
+  'r1_school_theme_palette',
   'r1-agent-pill-pos-v1',
   'r1-presentation-agent-model',
   'r1-sidebar-collapsed',

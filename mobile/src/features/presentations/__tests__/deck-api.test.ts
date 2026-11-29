@@ -89,6 +89,14 @@ describe('deck CRUD', () => {
       signal: undefined,
     });
 
+    mockR1Fetch.mockResolvedValueOnce({ presentation: { id: 'p1', version: 4 } });
+    await saveDeck('p1', { title: 'CAS Rename', expectedVersion: 3 });
+    expect(mockR1Fetch).toHaveBeenLastCalledWith('/api/presentations/p1', {
+      method: 'PATCH',
+      body: { title: 'CAS Rename', expectedVersion: 3 },
+      signal: undefined,
+    });
+
     mockR1Fetch.mockResolvedValueOnce({ ok: true });
     await deleteDeck('p1');
     expect(mockR1Fetch).toHaveBeenLastCalledWith('/api/presentations/p1', {

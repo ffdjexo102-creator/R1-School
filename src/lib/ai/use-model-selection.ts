@@ -31,7 +31,7 @@ export interface UseModelSelection {
 /** Broadcast so every mounted selector for the same feature stays in sync. */
 const SELECTION_CHANGED_EVENT = 'r1:ai-model-selection-changed';
 
-function notifySelectionChanged(feature: ModelSelectionFeature): void {
+export function notifySelectionChanged(feature: ModelSelectionFeature | '*'): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(SELECTION_CHANGED_EVENT, { detail: { feature } }));
 }
@@ -81,7 +81,7 @@ export function useModelSelection(
     if (!feature || typeof window === 'undefined') return;
     const onChange = (event: Event) => {
       const detail = (event as CustomEvent<{ feature?: string }>).detail;
-      if (detail?.feature === feature) void load();
+      if (detail?.feature === feature || detail?.feature === '*') void load();
     };
     window.addEventListener(SELECTION_CHANGED_EVENT, onChange);
     return () => window.removeEventListener(SELECTION_CHANGED_EVENT, onChange);

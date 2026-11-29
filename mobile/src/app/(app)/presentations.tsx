@@ -43,9 +43,10 @@ import {
   saveDeck,
   type DeckSummary,
 } from '@/features/presentations/deck-api';
+import { MobileDeckGeneratorCard } from '@/features/presentations/components/MobileDeckGeneratorCard';
 import { deckRoute } from '@/features/presentations/routes';
 
-type FormMode = 'idle' | 'creating' | 'renaming';
+type FormMode = 'idle' | 'creating' | 'creating-ai' | 'renaming';
 
 function toAppError(error: unknown): AppError {
   return error instanceof AppError ? error : new AppError('unknown');
@@ -220,11 +221,37 @@ export default function PresentationsScreen() {
         </AppText>
 
         {mode === 'idle' ? (
-          <Button
-            label={t('presentations.newDeck')}
-            icon="add"
-            onPress={startCreate}
-            style={styles.newButton}
+          <View style={styles.topActions}>
+            <Button
+              label={t('presentations.newDeck')}
+              icon="add"
+              fullWidth={false}
+              onPress={startCreate}
+              style={styles.topActionButton}
+              testID="presentations-new-deck"
+            />
+            <Button
+              label={t('presentations.generateAi')}
+              variant="secondary"
+              icon="sparkles-outline"
+              fullWidth={false}
+              onPress={() => {
+                setRenaming(null);
+                setActionError(null);
+                setMode('creating-ai');
+              }}
+              style={styles.topActionButton}
+              testID="presentations-generate-ai"
+            />
+          </View>
+        ) : mode === 'creating-ai' ? (
+          <MobileDeckGeneratorCard
+            onCancel={cancelForm}
+            onGenerated={(deckId) => {
+              cancelForm();
+              void decks.reload();
+              navigatePush(deckRoute(deckId));
+            }}
           />
         ) : (
           <Card style={styles.formCard}>
@@ -344,6 +371,8 @@ export default function PresentationsScreen() {
 
 const styles = StyleSheet.create({
   subtitle: { marginTop: spacing.sm },
+  topActions: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  topActionButton: { flex: 1, minWidth: 140 },
   newButton: { marginTop: spacing.lg },
   formCard: { marginTop: spacing.lg, gap: spacing.md },
   formActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },

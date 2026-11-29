@@ -34,9 +34,27 @@ describe('extensionOf / format lookup', () => {
     expect(formatByExtension('exe')).toBeUndefined();
   });
 
-  it('covers all 13 required formats', () => {
+  it('covers all 16 registered formats including txt, md, and webp', () => {
     const exts = SUPPORTED_FORMATS.map((f) => f.extension).sort();
-    expect(exts).toEqual(['csv', 'csv', 'docx', 'jpeg', 'jpg', 'mp3', 'mp4', 'pdf', 'png', 'pptx', 'svg', 'wav', 'webm', 'xlsx'].filter((_, i, a) => a.indexOf(_) === i).sort());
+    expect(exts).toEqual(
+      ['csv', 'docx', 'jpeg', 'jpg', 'md', 'mp3', 'mp4', 'pdf', 'png', 'pptx', 'svg', 'txt', 'wav', 'webm', 'webp', 'xlsx']
+        .filter((_, i, a) => a.indexOf(_) === i)
+        .sort(),
+    );
+  });
+
+  it('normalizes Android/browser application/octet-stream and markdown quirks without relaxing concrete MIME mismatches', () => {
+    const md = validateUpload({ filename: 'notes.md', mimeType: 'text/plain', sizeBytes: 120 });
+    expect(md.ok).toBe(true);
+    expect(md.mimeType).toBe('text/markdown');
+
+    const safPptx = validateUpload({ filename: 'deck.pptx', mimeType: 'application/octet-stream', sizeBytes: 4096 });
+    expect(safPptx.ok).toBe(true);
+    expect(safPptx.kind).toBe('presentation');
+
+    const webp = validateUpload({ filename: 'hero.webp', mimeType: 'image/webp', sizeBytes: 2048 });
+    expect(webp.ok).toBe(true);
+    expect(webp.kind).toBe('image');
   });
 });
 

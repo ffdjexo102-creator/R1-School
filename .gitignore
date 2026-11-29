@@ -42,3 +42,7 @@ server.out.log
 server.err.log
 # Large local-only assets (over GitHub's 100MB limit)
 public/modelToUsed.glb
+# Firebase service accounts & native client config (never commit secrets)
+*firebase-adminsdk*.json
+*service-account*.json
+**/google-services.json

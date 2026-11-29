@@ -15,8 +15,11 @@ import {
   Info,
   Maximize,
   Minimize,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   StepForward,
   X,
@@ -54,26 +57,39 @@ const ACTIVITY_LABELS: Record<LabActivity['kind'], string> = {
   conclusion: 'Conclusion',
 };
 
+const EMPTY_PROGRESS: { completedActivities: string[]; notes: string } = {
+  completedActivities: [],
+  notes: '',
+};
+
+export function getOfficialPhetHtmlUrl(simId: string): string {
+  return `https://phet.colorado.edu/sims/html/${encodeURIComponent(simId)}/latest/${encodeURIComponent(simId)}_en.html`;
+}
+
 export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<SimBridge | null>(null);
   const stopWaitRef = useRef<(() => void) | null>(null);
+  const unsubPlayingRef = useRef<(() => void) | null>(null);
+  const activeSimIdRef = useRef(sim.id);
 
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>('loading');
   const [isPlaying, setIsPlaying] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [useOfficialFallback, setUseOfficialFallback] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>('lab');
   const [panelOpen, setPanelOpen] = useState(true);
-  const [expandedActivities, setExpandedActivities] = useState<Set<string>>(new Set([`${sim.id}-exploration`]));
+  const [expandedActivities, setExpandedActivities] = useState<Set<string>>(() => new Set([`${sim.id}-exploration`]));
   const [aiMessages, setAiMessages] = useState<ChatEntry[]>([]);
   // Shared "tutor" selection — same account-level model as Study Assistance.
   const tutorModels = useModelSelection('tutor');
   const [aiInput, setAiInput] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
-  const [progress, setProgress] = useState(() => getProgressForSim(sim.id));
-  const [notes, setNotes] = useState(() => getProgressForSim(sim.id).notes);
-  const [completion, setCompletion] = useState(() => getCompletionPercent(sim.id));
+  const [progress, setProgress] = useState<{ completedActivities: string[]; notes: string }>(EMPTY_PROGRESS);
+  const [notes, setNotes] = useState('');
+  const [completion, setCompletion] = useState(0);
 
   const experience = getExperienceForSim(sim.id);
   const aiContext = buildSimulationAiContext(sim);
@@ -83,8 +99,22 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   }, [sim.id, sim.title]);
 
   useEffect(() => {
-    setProgress(getProgressForSim(sim.id));
-    setNotes(getProgressForSim(sim.id).notes);
+    activeSimIdRef.current = sim.id;
+    stopWaitRef.current?.();
+    unsubPlayingRef.current?.();
+    unsubPlayingRef.current = null;
+    bridgeRef.current = null;
+    setBridgeStatus('loading');
+    setIsPlaying(true);
+    setReloadKey(0);
+    setUseOfficialFallback(false);
+    setExpandedActivities(new Set([`${sim.id}-exploration`]));
+    setAiMessages([]);
+    setAiInput('');
+    setAiBusy(false);
+    const loaded = getProgressForSim(sim.id);
+    setProgress(loaded);
+    setNotes(loaded.notes);
     setCompletion(getCompletionPercent(sim.id));
   }, [sim.id]);
 
@@ -92,19 +122,31 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
     const frame = iframeRef.current;
     if (!frame) return;
     stopWaitRef.current?.();
+    unsubPlayingRef.current?.();
+    unsubPlayingRef.current = null;
+    bridgeRef.current = null;
+    setBridgeStatus('loading');
     stopWaitRef.current = waitForSimBridge(frame, (status) => {
       setBridgeStatus(status);
       if (status === 'ready') {
-        bridgeRef.current = new SimBridge(frame);
-        setIsPlaying(bridgeRef.current.isPlaying);
+        const bridge = new SimBridge(frame);
+        bridgeRef.current = bridge;
+        setIsPlaying(bridge.isPlaying);
+        unsubPlayingRef.current?.();
+        unsubPlayingRef.current = bridge.subscribePlaying((playing) => {
+          setIsPlaying(playing);
+        });
       }
     });
   }, []);
 
   useEffect(() => {
     connectBridge();
-    return () => stopWaitRef.current?.();
-  }, [connectBridge]);
+    return () => {
+      stopWaitRef.current?.();
+      unsubPlayingRef.current?.();
+    };
+  }, [connectBridge, reloadKey, useOfficialFallback, sim.id]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -136,6 +178,29 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
     bridge.reset();
     setIsPlaying(true);
   };
+  const reloadSim = () => {
+    stopWaitRef.current?.();
+    unsubPlayingRef.current?.();
+    unsubPlayingRef.current = null;
+    bridgeRef.current = null;
+    setBridgeStatus('loading');
+    setIsPlaying(true);
+    setReloadKey((k) => k + 1);
+  };
+  const tryOfficialFallback = () => {
+    stopWaitRef.current?.();
+    unsubPlayingRef.current?.();
+    unsubPlayingRef.current = null;
+    bridgeRef.current = null;
+    setBridgeStatus('loading');
+    setUseOfficialFallback(true);
+    setReloadKey((k) => k + 1);
+  };
+  const handleIframeError = () => {
+    stopWaitRef.current?.();
+    stopWaitRef.current = null;
+    setBridgeStatus('unavailable');
+  };
   const toggleFullscreen = () => {
     const el = viewportRef.current;
     if (!el) return;
@@ -166,38 +231,47 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
   const sendAiMessage = () => {
     const text = aiInput.trim();
     if (!text || aiBusy) return;
+    const sendingSimId = sim.id;
     setAiInput('');
     setAiBusy(true);
-    const history: ChatEntry[] =
-      aiMessages.length === 0
-        ? [{ role: 'user', content: aiContext.systemBlock }, { role: 'user', content: text }]
-        : [...aiMessages, { role: 'user', content: text }];
-    setAiMessages([...history, { role: 'assistant', content: '' }]);
+    // Keep only learner/assistant turns in visible UI; pass systemBlock strictly
+    // in the API payload so the prompt instructions never appear as a chat bubble.
+    const visibleHistory: ChatEntry[] = [...aiMessages, { role: 'user', content: text }];
+    const apiMessages: ChatEntry[] = [{ role: 'user', content: aiContext.systemBlock }, ...visibleHistory];
+    setAiMessages([...visibleHistory, { role: 'assistant', content: '' }]);
     void sendGeminiStreamingMessage(
       {
         ...(tutorModels.state?.selection?.modelId ? { model: tutorModels.state.selection.modelId } : {}),
         persona: 'math_physics',
-        messages: history.map((m) => ({ role: m.role, content: m.content })),
+        messages: apiMessages.map((m) => ({ role: m.role, content: m.content })),
         stream: true,
       },
       (chunk) => {
+        if (activeSimIdRef.current !== sendingSimId) return;
         setAiMessages((prev) => {
           const next = [...prev];
+          if (next.length === 0) return next;
           next[next.length - 1] = { role: 'assistant', content: next[next.length - 1].content + chunk };
           return next;
         });
       },
-      () => setAiBusy(false),
+      () => {
+        if (activeSimIdRef.current !== sendingSimId) return;
+        setAiBusy(false);
+      },
       (error) => {
+        if (activeSimIdRef.current !== sendingSimId) return;
         setAiBusy(false);
         setAiMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: `⚠️ ${error}` }]);
       }
     );
   };
 
-  const simSrc = sim.launchUrl ?? (sim.origin === 'r1' ? `/r1sims/${sim.id}/${sim.file}` : `/phet/sims/${sim.id}/${sim.file}`);
+  const localSimSrc =
+    sim.launchUrl ?? (sim.origin === 'r1' ? `/r1sims/${sim.id}/${sim.file}` : `/phet/sims/${sim.id}/${sim.file}`);
+  const simSrc = useOfficialFallback ? getOfficialPhetHtmlUrl(sim.id) : localSimSrc;
   // Bridge is optional — PhET sim remains interactive via direct iframe even when R1's Play/Pause/Reset handle is not reachable.
-  // Only hard-block when phet global is definitively missing in first 5s; timeout (unsupported) still leaves iframe usable.
+  // Only block when the document is unavailable (404 / CSP / load failure); timeout (unsupported) still leaves iframe usable.
   const bridgeUnavailable = bridgeStatus === 'unavailable';
   const controlsDisabled = bridgeStatus !== 'ready';
   const showBridgeNotice = bridgeStatus === 'unsupported';
@@ -228,8 +302,8 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="mr-2 hidden items-center gap-2 sm:flex">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-1 hidden items-center gap-2 sm:flex">
             <span className="text-xs text-slate-500">{completion}% complete</span>
             <div className="r1-meter w-20" aria-hidden="true">
               <span style={{ width: `${completion}%` }} />
@@ -245,7 +319,25 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
           <Button variant="outline" size="sm" onClick={resetSim} disabled={controlsDisabled}>
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </Button>
-          <Button variant="outline" size="icon" onClick={toggleFullscreen}>
+          <Button variant="outline" size="sm" onClick={reloadSim} aria-label="Reload simulation">
+            <RefreshCw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reload</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPanelOpen((v) => !v)}
+            aria-label={panelOpen ? 'Hide lab panel' : 'Show lab panel'}
+            aria-expanded={panelOpen}
+          >
+            {panelOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+            <span className="hidden md:inline">{panelOpen ? 'Hide panel' : 'Show panel'}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          >
             {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </Button>
         </div>
@@ -254,16 +346,46 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
       {/* Single scroll owner: the page (app layout main) scrolls the whole
           workspace. The side panel sticks but never scrolls internally, so
           the page and the panel can never fight over vertical scroll. */}
-      <div className="grid min-h-0 flex-1 items-start gap-4 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_400px]">
+      <div
+        className={cn(
+          'grid min-h-0 flex-1 items-start gap-4',
+          panelOpen ? 'lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_400px]' : 'lg:grid-cols-1'
+        )}
+      >
         {/* Viewport + Experience below */}
-        <div className="flex min-h-0 flex-col gap-4">
+        <div className="flex min-h-0 flex-col gap-3">
           <div
             ref={viewportRef}
-            className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-950 dark:border-slate-800 sm:min-h-[420px]"
+            className="relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-950 dark:border-slate-800"
           >
-            <div className="relative aspect-[834/504] w-full max-h-full">
-              <iframe ref={iframeRef} src={simSrc} title={sim.title} onLoad={connectBridge} className="h-full w-full" allow="fullscreen" loading="eager" />
+            <div
+              className={cn(
+                'relative w-full',
+                isFullscreen ? 'h-full' : 'aspect-[834/504] max-h-[75vh]'
+              )}
+            >
+              <iframe
+                key={`${sim.id}-${reloadKey}-${useOfficialFallback ? 'phet' : 'local'}`}
+                ref={iframeRef}
+                src={simSrc}
+                title={sim.title}
+                onLoad={connectBridge}
+                onError={handleIframeError}
+                className="h-full w-full border-0"
+                allow="fullscreen; autoplay"
+                loading="eager"
+              />
             </div>
+            {isFullscreen && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label="Exit fullscreen"
+                className="absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-xs font-medium text-white shadow hover:bg-slate-800"
+              >
+                <Minimize className="h-3.5 w-3.5" aria-hidden="true" /> Exit fullscreen
+              </button>
+            )}
             {bridgeStatus === 'loading' && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/80 text-slate-100">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-600 border-t-white" />
@@ -271,22 +393,39 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
               </div>
             )}
             {bridgeUnavailable && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 p-8 text-center text-slate-100">
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-950/90 p-8 text-center text-slate-100">
                 <FlaskConical className="h-8 w-8 text-slate-400" />
                 <p className="text-sm font-medium">Simulation unavailable</p>
-                <p className="max-w-md text-xs text-slate-400">The PhET build could not be loaded. Check that the simulation file exists in public/phet and that the production server serves it. Relaunch from the Lab.</p>
-                <Link href="/lab" className="mt-2 text-xs font-semibold text-slate-100 underline underline-offset-4">
-                  Back to Physics Lab
-                </Link>
+                <p className="max-w-md text-xs text-slate-400">
+                  The PhET build could not be loaded cleanly. Retry loading the simulation or launch the official PhET build directly.
+                </p>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={reloadSim}>
+                    <RefreshCw className="h-3.5 w-3.5" /> Retry
+                  </Button>
+                  {!useOfficialFallback && (
+                    <Button variant="outline" size="sm" onClick={tryOfficialFallback} className="border-slate-600 bg-transparent text-slate-100 hover:bg-slate-800">
+                      Load official PhET
+                    </Button>
+                  )}
+                  <Link href="/lab" className="px-2 py-1 text-xs font-semibold text-slate-100 underline underline-offset-4">
+                    Back to Simulation Library
+                  </Link>
+                </div>
               </div>
             )}
-            {showBridgeNotice && (
-              <p className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-center gap-2 rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Direct simulation controls active — R1 Play/Pause is unavailable for this build.
-              </p>
-            )}
           </div>
+
+          {showBridgeNotice && (
+            <p className="flex items-center gap-2 rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {useOfficialFallback
+                  ? 'Running official PhET build directly — use the controls inside the simulation window.'
+                  : 'Direct simulation controls active — R1 Play/Pause is unavailable for this build.'}
+              </span>
+            </p>
+          )}
 
           {/* Quick stats bar */}
           <div className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900">
@@ -611,11 +750,7 @@ export function SimulationWorkspace({ sim }: { sim: SimulationDefinition }) {
               )}
             </div>
           </aside>
-        ) : (
-          <Button variant="outline" size="sm" onClick={() => setPanelOpen(true)} className="hidden h-fit gap-1.5 text-xs lg:inline-flex">
-            <Info className="h-3.5 w-3.5" aria-hidden="true" /> Show lab panel
-          </Button>
-        )}
+        ) : null}
       </div>
     </LabLTRBoundary>
   );

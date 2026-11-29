@@ -51,9 +51,12 @@ const runPatch = z.object({
 const elementProps = z.object({
   text: textPatch.optional(),
   appearance: appearancePatch.optional(),
+  /** Server-verified uploaded image asset handle (from ATTACHED REFERENCE FILES). */
+  assetId: idRef.optional(),
   imageSlot: z.object({
     subject: z.string().trim().min(1).max(300),
     aspect: z.string().trim().max(20).optional(),
+    assetId: idRef.optional(),
   }).strict().optional(),
   tableData: TableDataSchema.optional(),
   chartData: ChartDataSchema.optional(),
@@ -230,6 +233,22 @@ export function assertNoDangerousMarkup(value: unknown, path = '$'): void {
       assertNoDangerousMarkup(v, `${path}.${k}`);
     }
   }
+}
+
+/** Collect all server-verified `assetId` handles referenced inside an ops batch. */
+export function collectReferencedAssetIds(ops: AgentOp[]): string[] {
+  const out = new Set<string>();
+  for (const op of ops) {
+    if (op.op === 'add_element' && op.props) {
+      if (typeof op.props.assetId === 'string' && op.props.assetId.trim()) {
+        out.add(op.props.assetId.trim());
+      }
+      if (typeof op.props.imageSlot?.assetId === 'string' && op.props.imageSlot.assetId.trim()) {
+        out.add(op.props.imageSlot.assetId.trim());
+      }
+    }
+  }
+  return [...out];
 }
 
 /**

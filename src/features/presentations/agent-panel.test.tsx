@@ -308,3 +308,56 @@ describe('the model picker in the panel', () => {
     expect(calls[1].model).toBe(target.modelId);
   });
 });
+
+describe('source file uploads in AgentPanel', () => {
+  it('uploads and extracts attached source files, displays ready status, and forwards context.fileIds on submit', async () => {
+    const agentPayloads: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input);
+        if (url.includes('/api/ai/selection')) {
+          return { ok: true, status: 200, json: async () => selectionState() } as Response;
+        }
+        if (url === '/api/files' && init?.method === 'POST') {
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({
+              file: { id: 'src-file-1', originalName: 'brief.md', kind: 'markdown', sizeBytes: 120, extension: 'md' },
+            }),
+          } as Response;
+        }
+        if (url === '/api/files/src-file-1/extract' && init?.method === 'POST') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ok: true, status: 'ready', chunks: 3, tables: 1, images: 0 }),
+          } as Response;
+        }
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        agentPayloads.push(body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'discuss', reply: 'Grounded in brief.md.', proposal: null, needsInput: null }),
+        } as Response;
+      }),
+    );
+
+    renderPanel();
+    const input = screen.getByTestId('source-files-input') as HTMLInputElement;
+    const file = new File(['# Overview\n\nSolar efficiency is 24%.'], 'brief.md', { type: 'text/markdown' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(screen.getByText('brief.md')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/3 sections/)).toBeTruthy());
+
+    send('summarize the attached brief');
+    await waitFor(() => expect(agentPayloads).toHaveLength(1));
+    expect(agentPayloads[0]?.context).toEqual({
+      fileIds: ['src-file-1'],
+      taskQuery: 'summarize the attached brief',
+    });
+  });
+});

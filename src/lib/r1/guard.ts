@@ -156,11 +156,34 @@ export async function resolveAiConnected(
   userId: string,
   supabase: SupabaseClient
 ): Promise<boolean | null> {
+  void userId;
   try {
     const { data, error } = await supabase.rpc('has_my_gemini_key' as any);
-    if (!error) return data === true;
+    if (!error && data === true) return true;
     const legacy = await supabase.rpc('has_my_ai_key' as any);
-    if (!legacy.error) return legacy.data === true;
+    if (!legacy.error && legacy.data === true) return true;
+
+    const cfg = await supabase.rpc('get_my_ai_config' as any);
+    if (!cfg.error && cfg.data && typeof cfg.data === 'object') {
+      const conns = Array.isArray((cfg.data as any).connections)
+        ? ((cfg.data as any).connections as Array<{
+            enabled?: boolean;
+            has_key?: boolean;
+            auth_scheme?: string;
+          }>)
+        : [];
+      if (
+        conns.some(
+          (c) => c?.enabled !== false && (c?.has_key === true || c?.auth_scheme === 'none'),
+        )
+      ) {
+        return true;
+      }
+      return false;
+    }
+
+    if (!error) return false;
+    if (!legacy.error) return false;
     return null;
   } catch {
     return null;

@@ -284,11 +284,11 @@ export function inspectPresentation(doc: Presentation): Inspection {
         kind: 'thin-content',
         slideId: slide.id,
         message: 'slide has no content — no elements and no authored scene',
-        severity: 65,
+        severity: 98,
       });
     }
-    // The scene may hold real markup and still paint nothing: a hidden root is
-    // a blank slide no matter how much content sits under it.
+    // The scene may hold real markup and still paint nothing: a hidden root,
+    // unbalanced HTML/CSS, or fixed oversize dimensions exceeding 1280x720.
     if (sourceContent) {
       const hidden = hiddenRootDeclaration(slide.source?.css ?? '');
       if (hidden) {
@@ -296,7 +296,33 @@ export function inspectPresentation(doc: Presentation): Inspection {
           kind: 'blank-scene',
           slideId: slide.id,
           message: `the authored scene hides its own root (${hidden}), so the slide renders blank`,
-          severity: 75,
+          severity: 95,
+        });
+      }
+      const css = slide.source?.css ?? '';
+      if (/{[^}]*$/.test(css.trim())) {
+        weaknesses.push({
+          kind: 'broken-code',
+          slideId: slide.id,
+          message: 'slide stylesheet ends inside an unclosed CSS rule',
+          severity: 96,
+        });
+      }
+      if (/\b(?:width|min-width)\s*:\s*100vw\b|\b(?:height|min-height)\s*:\s*100vh\b/i.test(css)) {
+        weaknesses.push({
+          kind: 'overflow',
+          slideId: slide.id,
+          message: 'slide source uses 100vw/100vh viewport units instead of fitting inside the 1280x720 stage',
+          severity: 86,
+        });
+      }
+      const srcLen = sceneText(slide.source?.html ?? '').length;
+      if (srcLen > 1200) {
+        weaknesses.push({
+          kind: 'crowded',
+          slideId: slide.id,
+          message: `slide source holds ${srcLen} characters — condense to prevent text overflow on 1280x720`,
+          severity: 78,
         });
       }
       const sourceContrast = auditSlideSourceContrast(slide.source, {

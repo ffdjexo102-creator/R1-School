@@ -20,7 +20,7 @@ import {
   getVerifiedSimulations,
   getSimulationById,
 } from '@/lib/phet/registry';
-import type { Discipline, SimulationCategoryId } from '@/lib/phet/types';
+import type { Discipline, RecentExperiment, SimulationCategoryId } from '@/lib/phet/types';
 import { getRecentExperiments, clearRecentExperiments } from '@/lib/phet/recent';
 import { getFavorites, toggleFavorite, getCompletedIds, getRecommendedIds } from '@/lib/phet/favorites';
 import { getCompletionPercent } from '@/lib/phet/experiences';
@@ -60,7 +60,7 @@ export function SimulationLibraryPage() {
   const [page, setPage] = useState(1);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [showCompletedOnly, setShowCompletedOnly] = useState(false);
-  const [recent, setRecent] = useState(() => getRecentExperiments());
+  const [recent, setRecent] = useState<RecentExperiment[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   const [completed, setCompleted] = useState<Set<string>>(() => new Set());
   const [recentIds, setRecentIds] = useState<string[]>([]);

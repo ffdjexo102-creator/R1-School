@@ -81,3 +81,25 @@ export function pruneEmptyCreatedTrailingSlides(
   if (removedSlideIds.length === 0) return { document: after, removedSlideIds };
   return { document: { ...after, slides }, removedSlideIds };
 }
+
+/**
+ * Find ALL slides created in this transaction (start, middle, or tail) that
+ * remain completely empty so the repair pipeline can fill them rather than
+ * shipping a gap.
+ */
+export function findEmptyCreatedSlides(
+  before: Presentation,
+  after: Presentation,
+): { slideId: string; index: number }[] {
+  const beforeIds = new Set(before.slides.map((s) => s.id));
+  const created = after.slides.filter((s) => !beforeIds.has(s.id));
+  const filledAny = created.some((s) => !isRenderablyEmptySlide(s));
+  if (!filledAny) return [];
+  const out: { slideId: string; index: number }[] = [];
+  after.slides.forEach((s, index) => {
+    if (!beforeIds.has(s.id) && isRenderablyEmptySlide(s)) {
+      out.push({ slideId: s.id, index });
+    }
+  });
+  return out;
+}

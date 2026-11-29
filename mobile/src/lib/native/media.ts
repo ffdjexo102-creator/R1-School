@@ -102,6 +102,102 @@ export interface PickedPdfResult {
   sizeBytes: number;
 }
 
+export interface PickedSourceDocument {
+  uri: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  extension: string;
+}
+
+const SUPPORTED_SOURCE_EXTENSIONS = new Set([
+  'pdf',
+  'pptx',
+  'docx',
+  'xlsx',
+  'csv',
+  'txt',
+  'md',
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'svg',
+]);
+
+const EXTENSION_DEFAULT_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+};
+
+export function maxSourceBytesForExtension(ext: string): number {
+  const lower = ext.toLowerCase();
+  if (lower === 'pptx') return 50 * 1024 * 1024;
+  if (lower === 'pdf' || lower === 'docx' || lower === 'xlsx') return 25 * 1024 * 1024;
+  return 10 * 1024 * 1024;
+}
+
+/**
+ * Pick one or more reference documents or images on Android/iOS using the
+ * system SAF/Files picker and validate supported extensions & size caps.
+ */
+export async function pickSourceDocuments(): Promise<PickedSourceDocument[]> {
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'text/csv',
+      'text/plain',
+      'text/markdown',
+      'image/*',
+      '*/*',
+    ],
+    copyToCacheDirectory: true,
+    multiple: true,
+  });
+  if (picked.canceled || !picked.assets?.length) return [];
+
+  const results: PickedSourceDocument[] = [];
+  for (const asset of picked.assets) {
+    const rawName = asset.name || 'document';
+    const dotIdx = rawName.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? rawName.slice(dotIdx + 1).toLowerCase().trim() : '';
+    if (!SUPPORTED_SOURCE_EXTENSIONS.has(ext)) {
+      throw new Error(`UNSUPPORTED_SOURCE_TYPE:${ext || 'unknown'}`);
+    }
+    const maxBytes = maxSourceBytesForExtension(ext);
+    const sizeBytes = typeof asset.size === 'number' && asset.size >= 0 ? asset.size : 0;
+    if (sizeBytes > maxBytes) {
+      throw new Error(`SOURCE_FILE_TOO_LARGE:${rawName}`);
+    }
+    const fallbackMime = EXTENSION_DEFAULT_MIME[ext] ?? 'application/octet-stream';
+    const mimeType =
+      asset.mimeType && asset.mimeType !== 'application/octet-stream'
+        ? asset.mimeType
+        : fallbackMime;
+    results.push({
+      uri: asset.uri,
+      name: rawName,
+      mimeType,
+      sizeBytes,
+      extension: ext,
+    });
+  }
+  return results;
+}
+
 export async function pickPdfAsDataUrl(): Promise<PickedPdfResult | null> {
   const picked = await DocumentPicker.getDocumentAsync({
     type: 'application/pdf',

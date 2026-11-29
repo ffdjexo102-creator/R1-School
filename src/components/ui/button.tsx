@@ -8,12 +8,12 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
-        secondary: "bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-700/60 shadow-sm",
-        outline: "border border-slate-200 bg-transparent text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800",
-        ghost: "bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100",
+        secondary: "bg-secondary text-secondary-foreground border border-border hover:bg-secondary/80 shadow-sm",
+        outline: "border border-border bg-transparent text-foreground hover:bg-accent/60 hover:text-accent-foreground",
+        ghost: "bg-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         ai: "bg-ai text-white hover:bg-ai-dark shadow-sm",
-        destructive: "bg-danger text-white hover:bg-red-600 shadow-sm",
-        success: "bg-success text-white hover:bg-green-600 shadow-sm",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm",
+        success: "bg-success text-white hover:bg-success/90 shadow-sm",
       },
       size: {
         default: "h-10 px-4 py-2 rounded-[6px]",

@@ -51,6 +51,24 @@ const contentSecurityPolicy = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+// PhET HTML5 builds are self-contained third-party bundles (University of Colorado Boulder, CC BY 4.0)
+// whose runtime uses Function()/eval shims, data:audio/data:font URIs, and blob: workers.
+// Isolate those allowances strictly to static /phet/sims/* documents so app pages keep the strict CSP.
+const phetSimContentSecurityPolicy = [
+  "default-src 'self' data: blob:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
+  "style-src 'self' 'unsafe-inline' data: blob:",
+  "img-src 'self' data: blob: https://phet.colorado.edu",
+  "font-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   // HTTPS-only once served over TLS (ignored by browsers over plain http,
@@ -111,6 +129,13 @@ const nextConfig = {
       {
         source: '/api/shared/:path*',
         headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
+      {
+        source: '/phet/sims/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: phetSimContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
       },
     ];
   },

@@ -13,6 +13,7 @@ import {
 } from '@/components/ai/onboarding';
 import { ONBOARDING_STEPS, isValidApiKeyFormat } from '@/lib/ai/onboarding';
 import { stepKey } from '@/lib/ai/onboarding-i18n';
+import { notifySelectionChanged } from '@/lib/ai/use-model-selection';
 import { useI18n } from '@/lib/i18n/provider';
 
 const STEP_BY_ID = new Map(ONBOARDING_STEPS.map((s) => [s.id, s]));
@@ -105,6 +106,7 @@ export default function ConnectAiPage() {
       if (res.ok && data.connected) {
         setOnboarded(data.onboarded === true);
         setConnected(true);
+        notifySelectionChanged('*');
       } else {
         // Never surface raw upstream errors.
         setError(t('connectAi.error'));

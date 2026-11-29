@@ -133,8 +133,9 @@ export default function DeckEditorScreen() {
       backLabel={t('presentations.title')}
       onReset={deck.reload}
       onBack={() => navigateReplace(ROUTES.presentations)}>
+      <Stack.Screen options={{ headerShown: false }} />
       <DeckEditor
-        key={`${deck.data.id}:${deck.data.version}`}
+        key={deck.data.id}
         deckId={deckId}
         serverDocument={normalizedDoc}
         version={deck.data.version}

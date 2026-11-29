@@ -122,8 +122,13 @@ export function deriveTitle(topic: string): string {
  * Optional fields are omitted rather than sent empty so the model is not asked
  * to honour an empty constraint. The slide count is always stated.
  */
-export function composeIntent(brief: PresentationBrief): string {
-  const topic = oneLine(brief.topic).slice(0, TOPIC_MAX);
+export function composeIntent(brief: PresentationBrief, sourceFileNames: string[] = []): string {
+  const rawTopic = oneLine(brief.topic).slice(0, TOPIC_MAX);
+  const topic =
+    rawTopic ||
+    (sourceFileNames.length > 0
+      ? `the uploaded source material (${sourceFileNames.slice(0, 4).join(', ')})`
+      : 'Presentation overview');
   const slides = clampSlideCount(brief.slideCount);
   const audience = oneLine(brief.audience).slice(0, 240);
   const purpose = oneLine(brief.purpose).slice(0, 240);
@@ -133,6 +138,11 @@ export function composeIntent(brief: PresentationBrief): string {
   if (audience) lines.push(`Audience: ${audience}.`);
   if (purpose) lines.push(`Goal: ${purpose}.`);
   if (language) lines.push(`Write every slide in ${language}.`);
+  if (sourceFileNames.length > 0) {
+    lines.push(
+      `Ground every slide strictly in the attached reference file(s) (${sourceFileNames.join(', ')}), citing key facts and figures accurately without inventing unsupported numbers.`,
+    );
+  }
   lines.push(`Style: ${STYLE_DIRECTIVES[brief.style]}.`);
   lines.push(
     `The deck is empty — create all ${slides} slides from scratch, give each one a distinct job, ` +

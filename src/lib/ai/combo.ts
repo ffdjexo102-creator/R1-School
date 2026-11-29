@@ -351,7 +351,14 @@ export async function executeCombo<T = CompletionResult>(
           advanced = true;
           break;
         }
-        const delay = Math.max(0, retryDelayMs(retry, error.category));
+        const computedDelay = Math.max(0, retryDelayMs(retry, error.category));
+        const delay =
+          !options.retryDelayMs &&
+          typeof error.retryAfterMs === 'number' &&
+          Number.isFinite(error.retryAfterMs) &&
+          error.retryAfterMs > 0
+            ? Math.min(RETRY_MAX_DELAY_MS, Math.max(computedDelay, error.retryAfterMs))
+            : computedDelay;
         if (Date.now() - startedAt + delay > deadlineMs) {
           advanced = true;
           break;

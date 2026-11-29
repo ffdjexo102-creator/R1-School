@@ -27,7 +27,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { useI18n } from '@/lib/i18n/provider';
 import { useNetwork } from '@/lib/net/network';
-import { presentLocalNotification } from '@/lib/notifications/local';
+import { R1_ANDROID_CHANNELS, presentLocalNotification } from '@/lib/notifications/local';
 import { navigatePush } from '@/lib/routing/navigation';
 import { ROUTES } from '@/lib/routing/routes';
 import {
@@ -152,8 +152,11 @@ export default function ChatScreen() {
               ? labelsRef.current.photo
               : labelsRef.current.audio;
           void presentLocalNotification({
+            id: `chat-${incoming.id}`,
             title: knownRoom.title || labelsRef.current.titleFallback,
             body,
+            type: 'chat',
+            channelId: R1_ANDROID_CHANNELS.messages,
             data: { room_id: incoming.room_id },
           });
         }

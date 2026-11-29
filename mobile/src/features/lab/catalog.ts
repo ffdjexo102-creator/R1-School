@@ -21,6 +21,29 @@ export function getSimulationById(id: string): LabSimulation | undefined {
   return LAB_SIMULATIONS.find((sim) => sim.id === id);
 }
 
+/**
+ * Direct PhET HTML5 runtime bundle URL for native WebView fallback when the
+ * R1-hosted bundle is unreachable. Distinct from `sim.phetUrl` (the web landing page).
+ */
+export function getDirectPhetHtmlUrl(simId: string): string {
+  const encoded = encodeURIComponent(simId);
+  return `https://phet.colorado.edu/sims/html/${encoded}/latest/${encoded}_en.html`;
+}
+
+export function getSimulationSources(
+  sim: LabSimulation,
+  apiOrigin: string,
+): { primaryUrl: string; fallbackUrl: string; infoUrl: string } {
+  const origin = apiOrigin.replace(/\/+$/, '');
+  const fallbackUrl = getDirectPhetHtmlUrl(sim.id);
+  const primaryUrl = origin ? `${origin}${sim.launchUrl}` : fallbackUrl;
+  return {
+    primaryUrl,
+    fallbackUrl,
+    infoUrl: sim.phetUrl,
+  };
+}
+
 export function searchSimulations(options: {
   query?: string;
   filter?: LabFilter;

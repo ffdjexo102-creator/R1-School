@@ -45,6 +45,8 @@ import {
   type RepairDefect,
 } from './vision-repair-recovery';
 import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
+import { SourceFilesTray } from './SourceFilesTray';
+import type { AttachedSourceFile } from './source-files';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
 
@@ -212,6 +214,7 @@ export function AgentPanel() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sourceFiles, setSourceFiles] = useState<AttachedSourceFile[]>([]);
   const [livePreview, setLivePreview] = useState<{
     doc: Presentation;
     completedSlides: number;
@@ -319,6 +322,15 @@ export function AgentPanel() {
     [drop, push],
   );
 
+  const readyFileIds = useMemo(
+    () => sourceFiles.filter((f) => f.status === 'ready' && f.fileId).map((f) => f.fileId as string),
+    [sourceFiles],
+  );
+  const uploadingFiles = useMemo(
+    () => sourceFiles.some((f) => f.status === 'uploading' || f.status === 'extracting'),
+    [sourceFiles],
+  );
+
   // ── verb 1: execute the agreed task ─────────────────────────────────────
 
   const runPlan = useCallback(
@@ -338,6 +350,7 @@ export function AgentPanel() {
           label,
           model,
           ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
+          ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
           stream: true,
         }),
       });
@@ -368,7 +381,7 @@ export function AgentPanel() {
         data: data as (Summary & { status?: string; document?: Presentation; operations?: unknown[] }) | null,
       };
     },
-    [presentationId, scope, model, patch],
+    [presentationId, scope, model, doc.theme?.name, readyFileIds, patch],
   );
 
   const runApply = useCallback(
@@ -595,6 +608,7 @@ export function AgentPanel() {
                   presentationId, action: 'design', intent, slideId: attempt.slideId,
                   renderProblems: attempt.defects.map((d) => d.detail), label, model,
                   ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
+                  ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
                 }),
               });
               const data = (await res.json().catch(() => null)) as
@@ -744,12 +758,21 @@ export function AgentPanel() {
       const res = await fetch('/api/presentations/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presentationId, action: 'discuss', intent: text, slideId: scope.slideId, selection: { elementIds: scope.elementIds }, history, model }),
+        body: JSON.stringify({
+          presentationId,
+          action: 'discuss',
+          intent: text,
+          slideId: scope.slideId,
+          selection: { elementIds: scope.elementIds },
+          history,
+          model,
+          ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: text } } : {}),
+        }),
       });
       const data = (await res.json().catch(() => null)) as (Summary & { status?: string }) | null;
       return { res, data };
     },
-    [presentationId, scope, history, model],
+    [presentationId, scope, history, model, readyFileIds],
   );
 
   // ── the single composer entry point ─────────────────────────────────────
@@ -759,7 +782,7 @@ export function AgentPanel() {
   const submit = useCallback(
     (raw: string) => {
       const text = raw.trim();
-      if (!text || busy) return;
+      if (!text || busy || uploadingFiles) return;
       const agreed = proposalRef.current;
       if (agreed && isExecutionCommand(text, true).execute) {
         push({ kind: 'user', text, mode: 'execute' });
@@ -798,6 +821,9 @@ export function AgentPanel() {
 
   const composer = (
     <div className={started ? 'shrink-0 border-t border-slate-200 px-3 py-2.5 dark:border-slate-800' : 'px-5'}>
+      <div className="mb-2">
+        <SourceFilesTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} compact />
+      </div>
       <div
         className={
           started
@@ -822,10 +848,10 @@ export function AgentPanel() {
           className="max-h-32 min-h-[26px] w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
         />
         <ToolButton
-          label={busy ? 'Working' : 'Send'}
+          label={busy ? 'Working' : uploadingFiles ? 'Reading files' : 'Send'}
           iconOnly
           variant="primary"
-          disabled={busy || !draft.trim()}
+          disabled={busy || uploadingFiles || !draft.trim()}
           onClick={() => submit(draft)}
           tip="top"
         />
@@ -1079,7 +1105,14 @@ export function AgentPanel() {
                     label="Retry"
                     size="xs"
                     variant="outline"
-                    onClick={() => submit(t.retryText)}
+                    disabled={busy}
+                    onClick={() => {
+                      if (t.mode === 'execute') {
+                        void execute(t.retryText, t.retryText);
+                      } else {
+                        submit(t.retryText);
+                      }
+                    }}
                   />
                 </div>
               )}

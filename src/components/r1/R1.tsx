@@ -29,20 +29,20 @@ export function R1Masthead({
 }) {
   return (
     <header>
-      <p className="r1-kicker text-slate-400 dark:text-slate-500">{kicker}</p>
+      <p className="r1-kicker text-muted-foreground">{kicker}</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h1 className="r1-display text-[30px] leading-[1.15] font-normal text-slate-900 dark:text-white">
+        <h1 className="r1-display text-[30px] leading-[1.15] font-normal text-foreground">
           {title}
         </h1>
         {action && <div className="shrink-0 pb-0.5">{action}</div>}
       </div>
       {lede && (
-        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
           {lede}
         </p>
       )}
       {meta && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{meta}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{meta}</p>
       )}
       <div className="mt-4 space-y-[3px]" aria-hidden="true">
         <div className="r1-rule" />

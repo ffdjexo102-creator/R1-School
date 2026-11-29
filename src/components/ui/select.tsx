@@ -229,9 +229,8 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
         ref={ref ?? wrapperRef}
         data-testid={dataTestId}
         className={cn(
-          "relative flex h-10 w-full items-center rounded-lg border border-slate-200 bg-white text-sm text-slate-900 transition-colors",
-          "hover:bg-slate-50 focus-within:border-transparent focus-within:ring-2 focus-within:ring-primary/40",
-          "dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700/60",
+          "relative flex h-10 w-full items-center rounded-lg border border-input bg-card text-sm text-foreground transition-colors",
+          "hover:bg-accent/40 focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/50",
           size === "sm" && "h-8 text-xs",
           disabled && "pointer-events-none opacity-50",
           className
@@ -283,8 +282,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                 visibility: pos ? "visible" : "hidden",
               }}
               className={cn(
-                "r1-scroll-none max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/10",
-                "dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/50",
+                "r1-scroll-none max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground p-1 shadow-xl",
                 "transition-[opacity,transform] duration-150 ease-out",
                 pos ? "translate-y-0 scale-100 opacity-100" : "translate-y-1 scale-[0.98] opacity-0"
               )}
@@ -306,12 +304,12 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                       selected && "font-medium",
                       o.disabled && "pointer-events-none opacity-40",
                       activeIndex === i
-                        ? "bg-slate-100 dark:bg-slate-700/70"
+                        ? "bg-accent text-accent-foreground"
                         : cn(
-                            "text-slate-700 dark:text-slate-300",
+                            "text-popover-foreground",
                             selected
-                              ? "bg-slate-50 dark:bg-slate-700/30"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                              ? "bg-accent/50"
+                              : "hover:bg-accent/40"
                           )
                     )}
                   >

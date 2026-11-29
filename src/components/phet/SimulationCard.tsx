@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Atom,
@@ -99,6 +100,10 @@ function DifficultyTicks({ level }: { level: SimulationDifficulty }) {
 
 export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCardProps) {
   const { t } = useI18n();
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [sim.id]);
   const Icon = CATEGORY_ICONS[sim.category];
   const physicsGroupId = getPhysicsGroupForCategory(sim.category);
   const physicsGroup = physicsGroupId ? PHYSICS_GROUPS.find((g) => g.id === physicsGroupId)?.label : null;
@@ -119,16 +124,20 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
 
       {/* Thumbnail */}
       <div className="relative aspect-[16/10] overflow-hidden bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-        <img
-          src={thumbnail}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
-          onError={(e) => {
-            (e.target as HTMLImageElement).style.display = 'none';
-          }}
-        />
+        {imgFailed ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <Icon className="h-10 w-10 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+          </div>
+        ) : (
+          <img
+            src={thumbnail}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
+            onError={() => setImgFailed(true)}
+          />
+        )}
         {/* Origin — R1 label treatment, no blur */}
         <span
           className={cn(
@@ -141,10 +150,9 @@ export function SimulationCard({ sim, catalogNo, compact = false }: SimulationCa
           {sim.origin === 'r1' ? t('lab.card.origin.r1') : t('lab.card.origin.phet')}
         </span>
         {sim.verified && (
-          /* Top-right on desktop (original). Bottom-right on mobile so it does
-             not collide with the catalog's Save (heart) button pinned at the
-             card's top-right corner. */
-          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 md:top-2 md:bottom-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+          /* Pinned bottom-right across viewports so it never collides with the
+             catalog card's Save (heart) button pinned at the top-right corner. */
+          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" /> {t('lab.card.verified')}
           </span>
         )}

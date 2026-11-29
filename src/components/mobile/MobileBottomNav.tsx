@@ -59,7 +59,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t('nav.mobile')}
-      className="mobile-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 max-w-full border-t border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/90"
+      className="mobile-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 max-w-full border-t border-border bg-navigation/95 backdrop-blur supports-[backdrop-filter]:bg-navigation/90 pb-[env(safe-area-inset-bottom)] transition-colors duration-200"
     >
       <ul className="flex h-14 items-stretch" role="list">
         {items.map((item) => {
@@ -77,7 +77,7 @@ export function MobileBottomNav() {
                   'flex h-full min-w-0 items-center justify-center outline-offset-[-6px] transition-colors',
                   active
                     ? 'text-primary'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100',
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <span className="relative flex h-full w-full items-center justify-center">

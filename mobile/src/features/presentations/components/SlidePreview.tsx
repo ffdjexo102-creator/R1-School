@@ -23,7 +23,16 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { AppText } from '@/design/components/AppText';
 import { Button } from '@/design/components/Button';
@@ -31,8 +40,9 @@ import { StateView } from '@/design/components/StateView';
 import { useTheme } from '@/design/theme';
 import { hitTarget, spacing } from '@/design/tokens';
 import { useI18n } from '@/lib/i18n/provider';
+import { API_ORIGIN } from '@/lib/supabase/env';
 
-import type { DeckTheme, Slide } from '../deck-api';
+import type { DeckTheme, PresentationElement, Slide } from '../deck-api';
 import { buildSlideDocument, resolveSlideBackground, slidePayloadSizeReport } from '../slide-document';
 
 const WebViewComponent = (() => {
@@ -60,24 +70,23 @@ const STAGE_SCALE_SCRIPT = `
       var vw = window.innerWidth || document.documentElement.clientWidth || 0;
       var vh = window.innerHeight || document.documentElement.clientHeight || 0;
       if (!vw || !vh) return;
-      var stages = document.querySelectorAll('.r1-elements-stage, .r1-stage');
+      var stages = document.querySelectorAll('[data-slide-stage="true"]');
+      if (!stages.length) {
+        stages = document.querySelectorAll('.r1-elements-stage, .r1-canvas-frame');
+      }
       for (var i = 0; i < stages.length; i++) {
         var el = stages[i];
-        var sw = el.offsetWidth || el.scrollWidth || 0;
-        var sh = el.offsetHeight || el.scrollHeight || 0;
-        if (sw >= 900 || el.classList.contains('r1-elements-stage')) {
-          var targetW = sw >= 900 ? sw : 1280;
-          var targetH = sh >= 500 ? sh : 720;
-          var s = Math.min(vw / targetW, vh / targetH);
-          if (s > 0 && s < 2) {
-            el.style.width = targetW + 'px';
-            el.style.height = targetH + 'px';
-            el.style.position = 'absolute';
-            el.style.left = Math.max(0, (vw - targetW * s) / 2) + 'px';
-            el.style.top = Math.max(0, (vh - targetH * s) / 2) + 'px';
-            el.style.transformOrigin = '0 0';
-            el.style.transform = 'scale(' + s + ')';
-          }
+        var targetW = 1280;
+        var targetH = 720;
+        var s = Math.min(vw / targetW, vh / targetH);
+        if (s > 0 && s < 4) {
+          el.style.width = targetW + 'px';
+          el.style.height = targetH + 'px';
+          el.style.position = 'absolute';
+          el.style.left = Math.max(0, (vw - targetW * s) / 2) + 'px';
+          el.style.top = Math.max(0, (vh - targetH * s) / 2) + 'px';
+          el.style.transformOrigin = '0 0';
+          el.style.transform = 'scale(' + s + ')';
         }
       }
     };
@@ -87,6 +96,10 @@ const STAGE_SCALE_SCRIPT = `
       scaleStage();
     }
     window.addEventListener('resize', scaleStage);
+    window.addEventListener('load', scaleStage);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(scaleStage).observe(document.documentElement);
+    }
   } catch (e) {}
   true;
 })();
@@ -98,36 +111,69 @@ export interface SlidePreviewProps {
   deckTitle?: string;
   /** Deck theme, used to populate `--r1-*` stage CSS variables. */
   deckTheme?: DeckTheme | null;
+  /** Whether to render structured elements on top of raw HTML inside the WebView. */
+  showElementsOverlay?: boolean;
+  /** Optional filter selecting which `slide.elements` are painted inside the WebView layer. */
+  elementsFilter?: (el: PresentationElement) => boolean;
+  /** Base origin for resolving relative image paths inside slides. */
+  baseUrl?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function SlidePreview({ slide, deckTitle, deckTheme, style, testID }: SlidePreviewProps) {
+export function SlidePreview({
+  slide,
+  deckTitle,
+  deckTheme,
+  showElementsOverlay = true,
+  elementsFilter,
+  baseUrl,
+  style,
+  testID,
+}: SlidePreviewProps) {
   const { t } = useI18n();
   const theme = useTheme().theme;
   const [renderFailed, setRenderFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | undefined>(undefined);
 
   const slideKey = slide?.id ?? 'none';
+  const resolvedBaseUrl = baseUrl ?? (API_ORIGIN || undefined);
+
+  const handleLayout = (evt: LayoutChangeEvent) => {
+    const { width, height } = evt.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setViewportSize((prev) =>
+        prev && Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
+          ? prev
+          : { width, height },
+      );
+    }
+  };
 
   const assembled = useMemo(() => {
     if (!slide) return { html: null as string | null, buildFailed: false, bgFill: '#ffffff' };
     try {
-      const bg = resolveSlideBackground(slide.background);
+      const bg = resolveSlideBackground(slide.background, resolvedBaseUrl);
       const html = buildSlideDocument({
+        ...(typeof slide.id === 'string' && slide.id ? { slideId: slide.id } : {}),
         title: typeof deckTitle === 'string' && deckTitle ? deckTitle : 'Slide',
         html: typeof slide.source?.html === 'string' ? slide.source.html : '',
         css: typeof slide.source?.css === 'string' ? slide.source.css : '',
         js: typeof slide.source?.js === 'string' ? slide.source.js : '',
         background: slide.background,
         elements: Array.isArray(slide.elements) ? slide.elements : undefined,
+        includeElementsOverlay: showElementsOverlay,
+        elementsFilter,
         theme: deckTheme,
+        baseUrl: resolvedBaseUrl,
+        viewportSize,
       });
       return { html, buildFailed: false, bgFill: bg.fill };
     } catch {
       return { html: null as string | null, buildFailed: true, bgFill: '#ffffff' };
     }
-  }, [slide, deckTitle, deckTheme]);
+  }, [slide, deckTitle, deckTheme, showElementsOverlay, elementsFilter, resolvedBaseUrl, viewportSize]);
 
   const size = useMemo(() => (slide ? slidePayloadSizeReport(slide) : null), [slide]);
 
@@ -173,14 +219,21 @@ export function SlidePreview({ slide, deckTitle, deckTheme, style, testID }: Sli
   const frameBg = /^#[0-9a-f]{3,8}$/i.test(assembled.bgFill) ? assembled.bgFill : theme.surfaceSunken;
 
   return (
-    <View style={[styles.frame, { backgroundColor: frameBg }, style]} testID={testID}>
+    <View onLayout={handleLayout} style={[styles.frame, { backgroundColor: frameBg }, style]} testID={testID}>
       <WebView
         key={`${slideKey}:${reloadKey}`}
         originWhitelist={['*']}
-        source={{ html: assembled.html }}
+        source={
+          resolvedBaseUrl
+            ? { html: assembled.html, baseUrl: resolvedBaseUrl }
+            : { html: assembled.html }
+        }
         javaScriptEnabled
         domStorageEnabled={false}
         scrollEnabled={false}
+        textZoom={100}
+        setBuiltInZoomControls={false}
+        displayZoomControls={false}
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
         automaticallyAdjustContentInsets={false}

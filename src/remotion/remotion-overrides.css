@@ -1,0 +1,11 @@
+/*
+ * Deterministic frame overrides strictly scoped to the Remotion stage.
+ * Prevents CSS transitions and keyframe animations inside imported app UI
+ * components from lagging or desynchronizing across rendered frames.
+ */
+.remotion-stage *,
+.remotion-stage *::before,
+.remotion-stage *::after {
+  transition: none !important;
+  animation: none !important;
+}

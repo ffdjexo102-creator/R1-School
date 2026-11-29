@@ -20,3 +20,6 @@ ios/
 builds/
 *.keystore
 *.jks
+*firebase-adminsdk*.json
+*service-account*.json
+google-services.json

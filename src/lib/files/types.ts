@@ -31,19 +31,22 @@ export interface SupportedFormat {
 const MB = 1024 * 1024;
 
 /**
- * Format registry. Initial requirements per the roadmap: PDF, DOCX, PPTX,
- * XLSX, CSV, PNG, JPG/JPEG, SVG, MP4, WebM, MP3, WAV. New formats = one
- * registry entry + optional processor (see `processors.ts`).
+ * Format registry: PDF, DOCX, PPTX, XLSX, CSV, TXT, MD, PNG, JPG/JPEG,
+ * WEBP, SVG, MP4, WebM, MP3, WAV. New formats = one registry entry + optional
+ * processor (see `processors.ts`).
  */
 export const SUPPORTED_FORMATS: SupportedFormat[] = [
   { extension: 'pdf', mime: 'application/pdf', kind: 'document', maxBytes: 25 * MB, processor: 'text' },
   { extension: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'document', maxBytes: 25 * MB, processor: 'text' },
-  { extension: 'pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', kind: 'presentation', maxBytes: 50 * MB, processor: 'metadata' },
+  { extension: 'pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', kind: 'presentation', maxBytes: 50 * MB, processor: 'text' },
   { extension: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', kind: 'spreadsheet', maxBytes: 25 * MB, processor: 'structured' },
   { extension: 'csv', mime: 'text/csv', kind: 'spreadsheet', maxBytes: 10 * MB, processor: 'structured' },
+  { extension: 'txt', mime: 'text/plain', kind: 'document', maxBytes: 10 * MB, processor: 'text' },
+  { extension: 'md', mime: 'text/markdown', kind: 'document', maxBytes: 10 * MB, processor: 'text' },
   { extension: 'png', mime: 'image/png', kind: 'image', maxBytes: 10 * MB, processor: 'metadata' },
   { extension: 'jpg', mime: 'image/jpeg', kind: 'image', maxBytes: 10 * MB, processor: 'metadata' },
   { extension: 'jpeg', mime: 'image/jpeg', kind: 'image', maxBytes: 10 * MB, processor: 'metadata' },
+  { extension: 'webp', mime: 'image/webp', kind: 'image', maxBytes: 10 * MB, processor: 'metadata' },
   { extension: 'svg', mime: 'image/svg+xml', kind: 'image', maxBytes: 10 * MB, processor: 'metadata' },
   { extension: 'mp4', mime: 'video/mp4', kind: 'video', maxBytes: 200 * MB, processor: 'metadata' },
   { extension: 'webm', mime: 'video/webm', kind: 'video', maxBytes: 200 * MB, processor: 'metadata' },

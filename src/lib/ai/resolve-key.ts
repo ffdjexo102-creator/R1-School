@@ -19,6 +19,7 @@
 
 import { getMyGeminiKey } from '@/lib/ai/key-store';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
+import { loadConnectionKeys, loadMyAiConfig } from '@/lib/ai/store';
 
 export interface ResolveAiKeyOptions {
   /** Legacy client-supplied key from body.apiKey — lowest priority, deprecated */
@@ -37,10 +38,21 @@ function normalizeKey(v: unknown): string {
  * Returns '' if no key is available (caller should 401).
  */
 export async function resolveAiKey(options: ResolveAiKeyOptions = {}): Promise<string> {
-  // 1. BYO user key (fast path — one RPC)
+  // 1. BYO user key (fast path — one RPC; falls back to user's enabled Gemini connection row)
   try {
     const userKey = normalizeKey(await getMyGeminiKey().catch(() => ''));
     if (userKey) return userKey;
+  } catch {}
+  try {
+    const config = await loadMyAiConfig().catch(() => null);
+    const geminiConn = config?.connections.find(
+      (c) => c.enabled && c.has_key && c.provider_id === 'gemini',
+    );
+    if (geminiConn) {
+      const keys = await loadConnectionKeys().catch(() => new Map<string, string>());
+      const connKey = normalizeKey(keys.get(geminiConn.id) ?? '');
+      if (connKey) return connKey;
+    }
   } catch {}
 
   // 2. Admin provider registry (service-role bypasses RLS so any student benefits)

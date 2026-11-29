@@ -53,7 +53,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/55 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
       onClick={onCancel}
       role="presentation"
     >
@@ -67,7 +67,7 @@ export function ConfirmDialog({
         // destructive action becomes impossible to confirm). max-h + scroll +
         // overscroll-contain makes the sheet genuinely scrollable; safe-area
         // padding keeps the action row out of the home-indicator strip.
-        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-5 shadow-elevated sm:max-h-[90dvh] dark:border-slate-700 dark:bg-slate-900"
+        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-border bg-card text-card-foreground p-5 shadow-elevated sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel();
@@ -80,10 +80,10 @@ export function ConfirmDialog({
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
               {title}
             </h2>
-            <div className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+            <div className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
               {message}
             </div>
           </div>

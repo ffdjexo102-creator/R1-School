@@ -152,7 +152,9 @@ describe('buildSlideDocument', () => {
 
 describe('slidePayloadSizeReport', () => {
   it('checks oversized structured element payloads as well as HTML source', () => {
-    const bigElements = [{ id: 'e1', kind: 'paragraph', data: 'x'.repeat(MAX_SLIDE_SOURCE_BYTES) }];
+    const bigElements = [
+      { id: 'e1', kind: 'paragraph', x: 0, y: 0, w: 100, h: 40, layerIndex: 0, data: 'x'.repeat(MAX_SLIDE_SOURCE_BYTES) },
+    ];
     const report = slidePayloadSizeReport({ id: 's1', elements: bigElements });
     expect(report.ok).toBe(false);
   });
@@ -196,5 +198,39 @@ describe('plain text for list rows', () => {
     expect(out.length).toBe(22);
     expect(out.startsWith('a'.repeat(19))).toBe(true);
     expect(excerpt('<p>short</p>')).toBe('short');
+  });
+});
+
+describe('Agency baseline & hybrid overlay rendering', () => {
+  it('injects Agency UI Kit classes, scoped slideId root, and hybrid overlay toggle', () => {
+    const elements = [
+      { id: 'el1', kind: 'caption', x: 40, y: 650, w: 300, h: 40, layerIndex: 0, text: { paragraphs: [{ runs: [{ text: 'Figure 1' }] }] } },
+    ];
+    const htmlWithOverlay = buildSlideDocument({
+      slideId: 's_hero',
+      title: 'Briefing',
+      html: '<section class="r1-stage"><div class="r1-editorial-grid"><h1 class="r1-title">Energy</h1></div></section>',
+      css: '.r1s-s_hero .r1-title { color: #0F172A; }',
+      js: '',
+      elements,
+    });
+
+    expect(htmlWithOverlay).toContain('.r1-canvas-frame');
+    expect(htmlWithOverlay).toContain('.r1-editorial-grid');
+    expect(htmlWithOverlay).toContain('class="r1s-s_hero r1-stage-root"');
+    expect(htmlWithOverlay).toContain('class="r1-elements-overlay"');
+    expect(htmlWithOverlay).toContain('Figure 1');
+
+    const htmlWithoutOverlay = buildSlideDocument({
+      slideId: 's_hero',
+      title: 'Briefing',
+      html: '<section class="r1-stage"><h1>Energy</h1></section>',
+      css: '',
+      js: '',
+      elements,
+      includeElementsOverlay: false,
+    });
+    expect(htmlWithoutOverlay).not.toContain('<div class="r1-elements-overlay">');
+    expect(htmlWithoutOverlay).not.toContain('Figure 1');
   });
 });

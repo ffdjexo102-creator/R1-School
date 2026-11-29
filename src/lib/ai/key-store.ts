@@ -27,13 +27,18 @@ export async function hasMyGeminiKey(): Promise<boolean> {
 /** Store (or replace) the authenticated user's own Gemini key. Returns false on failure. */
 export async function saveMyGeminiKey(apiKey: string): Promise<boolean> {
   try {
+    const trimmed = apiKey.trim();
     const client = createServerSupabaseClient();
     const { data, error } = await client.rpc('save_my_gemini_key' as any, {
-      p_api_key: apiKey,
+      p_gemini_api_key: trimmed,
     } as any);
     if (error) {
-      // Try legacy name as fallback during transition
-      const legacy = await client.rpc('save_my_ai_key' as any, { p_api_key: apiKey } as any);
+      // Fallback for older RPC param name or legacy wrapper during rolling deploy
+      const compat = await client.rpc('save_my_gemini_key' as any, {
+        p_api_key: trimmed,
+      } as any);
+      if (!compat.error && compat.data === true) return true;
+      const legacy = await client.rpc('save_my_ai_key' as any, { p_api_key: trimmed } as any);
       if (legacy.error) {
         console.error(
           `[key-store] save_my_gemini_key RPC failed (${error.code ?? 'unknown'}): ${error.message ?? 'unknown error'}`,

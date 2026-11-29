@@ -1,11 +1,9 @@
 /**
- * Theme provider — light, dark, or follow the system.
+ * Theme provider — 6 application themes (Saffron, Sky Day, Sky Night,
+ * Monochrome, Green, Red) × independent Light / Dark / System appearance modes.
  *
- * The desktop product ships both a light and a dark theme and defaults to the
- * device's `prefers-color-scheme` (see src/context/ThemeContext.tsx). The phone
- * mirrors that behaviour and adds an explicit "system" preference, which is the
- * native convention. Resolution is pure (`resolveTheme`) so it can be unit
- * tested without rendering anything.
+ * Persisted cleanly to AsyncStorage via `PREF_KEYS.theme` (appearance mode)
+ * and `PREF_KEYS.themePalette` (theme identity) across restarts.
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -13,7 +11,17 @@ import { useColorScheme } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 
 import { PREF_KEYS, readPref, writePref } from '@/lib/storage/prefs';
-import { lightTheme, darkTheme, themes, type Theme } from '@/design/tokens';
+import {
+  APP_THEME_LIST,
+  DEFAULT_APP_THEME_ID,
+  darkTheme,
+  isAppThemeId,
+  lightTheme,
+  resolveThemeTokens,
+  type AppThemeId,
+  type MobileThemePalettePair,
+  type Theme,
+} from '@/design/tokens';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';
@@ -32,15 +40,19 @@ export function isThemePreference(value: unknown): value is ThemePreference {
 }
 
 interface ThemeContextValue {
-  /** The resolved theme object — read colours from here. */
+  /** The resolved theme tokens — read colours from here. */
   theme: Theme;
-  /** What the user chose. */
+  /** Selected global application theme identity. */
+  themeId: AppThemeId;
+  /** What appearance mode the user chose (`system | light | dark`). */
   preference: ThemePreference;
-  /** The scheme actually in effect. */
+  /** The concrete color scheme actually in effect (`light | dark`). */
   scheme: ColorScheme;
+  setThemeId: (next: AppThemeId) => void;
   setPreference: (next: ThemePreference) => void;
-  /** Flip to the opposite of what is currently shown. */
+  /** Flip light/dark opposite of what is currently shown. */
   toggle: () => void;
+  availableThemes: readonly MobileThemePalettePair[];
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -48,24 +60,25 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
+  const [themeId, setThemeIdState] = useState<AppThemeId>(DEFAULT_APP_THEME_ID);
 
-  // Hydrate the stored preference once, after the first paint. Until then the
-  // system scheme applies, which is exactly what a fresh install should show.
   useEffect(() => {
     let cancelled = false;
-    readPref(PREF_KEYS.theme).then((stored) => {
-      if (!cancelled && isThemePreference(stored)) setPreferenceState(stored);
-    });
+    Promise.all([readPref(PREF_KEYS.theme), readPref(PREF_KEYS.themePalette)]).then(
+      ([storedMode, storedPalette]) => {
+        if (cancelled) return;
+        if (isThemePreference(storedMode)) setPreferenceState(storedMode);
+        if (isAppThemeId(storedPalette)) setThemeIdState(storedPalette);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, []);
 
   const scheme = resolveTheme(preference, systemScheme);
-  const theme = themes[scheme];
+  const theme = resolveThemeTokens(themeId, scheme);
 
-  // Paint the native root view to match, so there is no white flash behind
-  // translucent navigation bars when the app is dark.
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.background).catch(() => {
       /* not supported on every platform — purely cosmetic */
@@ -73,8 +86,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme.background]);
 
   const setPreference = useCallback((next: ThemePreference) => {
-    setPreferenceState(next);
-    void writePref(PREF_KEYS.theme, next);
+    const normalized = isThemePreference(next) ? next : 'system';
+    setPreferenceState(normalized);
+    void writePref(PREF_KEYS.theme, normalized);
+  }, []);
+
+  const setThemeId = useCallback((next: AppThemeId) => {
+    const normalized = isAppThemeId(next) ? next : DEFAULT_APP_THEME_ID;
+    setThemeIdState(normalized);
+    void writePref(PREF_KEYS.themePalette, normalized);
   }, []);
 
   const toggle = useCallback(() => {
@@ -82,8 +102,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [scheme, setPreference]);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, preference, scheme, setPreference, toggle }),
-    [theme, preference, scheme, setPreference, toggle],
+    () => ({
+      theme,
+      themeId,
+      preference,
+      scheme,
+      setThemeId,
+      setPreference,
+      toggle,
+      availableThemes: APP_THEME_LIST,
+    }),
+    [theme, themeId, preference, scheme, setThemeId, setPreference, toggle],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

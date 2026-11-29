@@ -13,12 +13,14 @@ import {
   addSlide,
   canDeleteSlide,
   deleteSlide,
+  deleteSlides,
   duplicateSlide,
   findSlide,
   moveSlide,
   nextVisibleIndex,
   previousVisibleIndex,
   renameSlide,
+  reorderSlideToIndex,
   setBackground,
   setSlideNotes,
   setSlideSource,
@@ -124,11 +126,12 @@ describe('slide lifecycle', () => {
     expect(findSlide(next, 'a')?.source).toMatchObject({ html: '<h1>Hi</h1>', css: '', js: '' });
   });
 
-  it('creates canonical server-compatible slides with object background and preserves imageUrl in setBackground', () => {
+  it('creates canonical server-compatible slides with object background, no blank source, and preserves imageUrl in setBackground', () => {
     const { document, slideId } = addSlide(three());
     const added = findSlide(document, slideId);
     expect(added?.background).toEqual({ fill: '#ffffff' });
     expect(added?.elements).toEqual([]);
+    expect(added?.source).toBeUndefined();
 
     const withBg = setBackground(
       deck([slide('a', { background: { fill: '#ffffff', imageUrl: 'https://example.com/a.png' } })]),
@@ -139,6 +142,19 @@ describe('slide lifecycle', () => {
       fill: '#1C1917',
       imageUrl: 'https://example.com/a.png',
     });
+  });
+
+  it('drops blank slide source rather than persisting invalid empty HTML', () => {
+    const cleaned = setSlideSource(three(), 'a', { html: '   ', css: '', js: '' });
+    expect(findSlide(cleaned, 'a')?.source).toBeUndefined();
+  });
+
+  it('reorders slide directly to target index and guards multi-delete against emptying deck', () => {
+    const reordered = reorderSlideToIndex(three(), 'c', 0);
+    expect(slidesOf(reordered).map((s) => s.id)).toEqual(['c', 'a', 'b']);
+
+    const bulk = deleteSlides(three(), ['a', 'b', 'c']);
+    expect(slideCount(bulk)).toBe(1);
   });
 });
 

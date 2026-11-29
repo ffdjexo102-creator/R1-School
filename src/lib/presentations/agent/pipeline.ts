@@ -11,7 +11,7 @@ import { validatePresentation } from '../validator';
 import { requiresAiPreview } from '../registry';
 import type { AiOperationSummary } from '../registry';
 import type { AgentOp } from './ops-schema';
-import { createRefScope, translateOp } from './translate';
+import { createRefScope, translateOp, type ResolvedAssetEntry } from './translate';
 
 export interface PipelineSummary extends AiOperationSummary {
   createdSlides: number;
@@ -79,6 +79,10 @@ function labelFor(op: AgentOp): string {
   }
 }
 
+export interface PipelineOptions {
+  resolvedAssets?: ReadonlyMap<string, ResolvedAssetEntry>;
+}
+
 /**
  * Validate + translate + apply. Returns success with the new document, or
  * failure with per-op errors. The input doc is never mutated.
@@ -88,6 +92,7 @@ export function runPipeline(
   ops: AgentOp[],
   defaultSlideId: string,
   modelDestructive = false,
+  options?: PipelineOptions,
 ): PipelineSuccess | PipelineFailure {
   const scope = createRefScope();
   const errors: { index: number; op: string; message: string }[] = [];
@@ -100,7 +105,7 @@ export function runPipeline(
   for (let i = 0; i < ops.length; i += 1) {
     const op = ops[i];
     try {
-      const cmd = translateOp(working, op, scope, defaultSlideId);
+      const cmd = translateOp(working, op, scope, defaultSlideId, options?.resolvedAssets);
       const slidesBefore = slideIds(working);
       working = applyCommand(working, cmd);
       // Resolve create_slide refs by diffing (ops layer generates the id).

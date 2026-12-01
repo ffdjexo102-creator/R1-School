@@ -194,7 +194,8 @@ export async function POST(req: NextRequest) {
 
     // Provider Layer (Agent 3): resolve the configured candidate chain once.
     // Empty candidates → nothing configured → the legacy Gemini loop below is
-    // the whole behaviour, and a missing Gemini key stays a 401 as before.
+    // the whole behaviour. NOTE: missing/invalid AI provider keys must NEVER
+    // return HTTP 401 (401 is reserved strictly for R1 session auth).
     const runtimePlan = await buildCandidates({
       modelOverride: selectedModel,
       config: userAiConfig,
@@ -206,9 +207,10 @@ export async function POST(req: NextRequest) {
     if (missingGeminiKey && !useProviderLayer) {
       return NextResponse.json(
         {
-          error: 'Gemini API Key is missing or invalid. Please configure your Gemini API key in AI Tutor Settings or set GEMINI_API_KEY in .env.local.',
+          error: 'AI provider key is not configured. Please connect your Gemini or AI provider key in R1 AI Settings.',
+          code: 'ai_key_missing',
         },
-        { status: 401 }
+        { status: 400 }
       );
     }
 
@@ -310,13 +312,13 @@ export async function POST(req: NextRequest) {
           { headers: serverTimingHeader() },
         );
       } catch (err: unknown) {
-        const { status, message } = providerErrorStatus(err);
+        const { status, message, code } = providerErrorStatus(err);
         console.warn(
           `[ai:chat] provider layer failed status=${status} category=${
             err instanceof ProviderError ? err.category : 'unknown'
           }`,
         );
-        return NextResponse.json({ error: message }, { status });
+        return NextResponse.json({ error: message, ...(code ? { code } : {}) }, { status });
       }
     }
 
@@ -558,12 +560,19 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      // Auth / validation / safety — terminal
+      // Auth / validation / safety — terminal.
+      // Never map upstream provider key failures to HTTP 401 (reserved for R1 session auth).
       if (mapped.code === 'safety_block') {
         return NextResponse.json({ error: mapped.message }, { status: 422 });
       }
+      if (mapped.status === 401 || mapped.code === 'unauthorized') {
+        return NextResponse.json(
+          { error: mapped.message, code: 'invalid_ai_key' },
+          { status: 400 }
+        );
+      }
       return NextResponse.json(
-        { error: mapped.message },
+        { error: mapped.message, ...(mapped.code ? { code: mapped.code } : {}) },
         { status: mapped.status }
       );
     }
@@ -576,9 +585,10 @@ export async function POST(req: NextRequest) {
     if (lastStatus === 404) {
       return NextResponse.json({ error: 'All Gemini models are currently unavailable. The requested model may be retired — please try again.' }, { status: 404 });
     }
+    const safeLastStatus = lastStatus === 401 ? 502 : (lastStatus || 502);
     return NextResponse.json(
       { error: `All AI models are currently unavailable. Please try again in a moment.` },
-      { status: lastStatus || 502 }
+      { status: safeLastStatus }
     );
   } catch (err: any) {
     if (err?.status === 499) {
@@ -587,8 +597,10 @@ export async function POST(req: NextRequest) {
     console.error('Server AI Route Exception:', err);
     if (err?.status && err?.message) {
       // PH25: never echo the upstream provider's raw message to the client
-      // (it can carry provider internals); the status is safe to preserve.
-      return NextResponse.json({ error: 'The AI service returned an error. Please try again.' }, { status: err.status });
+      // (it can carry provider internals); the status is safe to preserve,
+      // except 401 which is reserved strictly for R1 session auth.
+      const safeStatus = err.status === 401 ? 502 : err.status;
+      return NextResponse.json({ error: 'The AI service returned an error. Please try again.' }, { status: safeStatus });
     }
     return NextResponse.json(
       { error: 'Internal Server Error during Gemini API execution' },
@@ -707,8 +719,15 @@ function toRuntimeMessages(formatted: any[]): CompletionMessage[] {
 }
 
 /** Sanitized client-facing failure for the provider layer (no upstream bodies). */
-function providerErrorStatus(err: unknown): { status: number; message: string } {
+function providerErrorStatus(err: unknown): { status: number; message: string; code?: string } {
   if (err instanceof ProviderError) {
+    if (err.category === 'authentication_error') {
+      return {
+        status: 400,
+        message: err.toClientMessage(),
+        code: 'invalid_ai_key',
+      };
+    }
     return { status: err.clientStatus, message: err.toClientMessage() };
   }
   return { status: 502, message: 'The AI service returned an error. Please try again.' };
@@ -756,8 +775,8 @@ function providerSseStream(
               truncated: true,
             });
           } else {
-            const { message } = providerErrorStatus(err);
-            write({ error: message, done: true });
+            const { message, code } = providerErrorStatus(err);
+            write({ error: message, ...(code ? { code } : {}), done: true });
           }
           controller.close();
         });

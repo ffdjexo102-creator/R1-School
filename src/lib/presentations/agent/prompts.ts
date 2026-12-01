@@ -14,32 +14,28 @@ function getThemeNames(): string[] {
   return R1_THEMES.map((t) => t.name);
 }
 
-const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT (pre-loaded on .r1-stage; combine with scoped CSS + vars --r1-bg, --r1-surface, --r1-text, --r1-muted, --r1-accent, --r1-line):
-- Shells & Editorial: .r1-scene (1280x720 flex, 64px 80px pad, overflow hidden), .r1-header-block, .r1-editorial-grid, .r1-split-stage, .r1-split-50, .r1-bento-grid, .r1-bento-grid-2, .r1-infographic-grid
-- Media & Visual Focus: .r1-media-stage, .r1-media-frame, .r1-media-caption (pair with native add_element kind:"image" using props.assetId when uploaded images exist)
-- Data & KPIs: .r1-kpi-grid > .r1-kpi-card (.r1-kpi-value >=56px, .r1-kpi-label, .r1-kpi-delta), .r1-data-stage > .r1-chart-panel, .r1-bar-row / .r1-bar-track / .r1-bar-fill, .r1-pull-stat
-- Comparisons & Matrices: .r1-compare-grid, .r1-compare-2 > .r1-compare-col (.is-featured); .r1-matrix-table
-- Process, Diagrams & Chronology: .r1-process-flow > .r1-process-node + .r1-step-badge; .r1-timeline-rail > .r1-timeline-step; .r1-diagram-stage
-- Dividers, Callouts & Conclusion: .r1-divider-stage + .r1-chapter-num, .r1-close-stage + .r1-takeaway-strip, .r1-eyebrow, .r1-pill, .r1-callout-box, .r1-quote-stage, .r1-glass-card, .r1-rule-divider, .r1-source-note
+const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT & ART DIRECTION SYSTEM (.r1-stage + vars --r1-bg, --r1-surface, --r1-surface-alt, --r1-text, --r1-muted, --r1-accent, --r1-accent-2, --r1-line, --r1-font-display, --r1-font-body):
+- Avoid uniform "header + 3 cards" repetition: match composition (\`data-layout="..."\` on root <section>) to content shape:
+  1. Hero covers: \`cinematic-asymmetric-hero\` (60/40 thesis + bespoke artwork) or \`editorial-poster-cover\` (full-width masthead + bottom strip)
+  2. Systems/mechanisms: \`layered-architecture-stage\` (full-width stacked tiers SVG) or \`network-constellation-stage\` (38/62 hub-and-spoke SVG)
+  3. Flows & time: \`process-flow-pipeline\` (curved SVG connectors) or \`chronological-ribbon-stage\` (.r1-timeline-axis-line)
+  4. Comparisons & data: \`structured-comparison-lanes\` (table/lanes) or \`data-story-canvas\` (headline metric + calibrated SVG bar/line/donut chart — verified numbers ONLY)
+  5. Geography, metaphors & breaks: \`spatial-atlas-composition\` (graticule SVG map), \`visual-metaphor-spotlight\`, \`split-42-58-showcase\` (verified assetId/visual), \`asymmetric-bento-mosaic\`, \`typographic-manifesto-band\`, \`chapter-monument-divider\`, \`synthesis-closing-matrix\`
+- Legacy UI Kit classes (also supported): .r1-scene, .r1-header-block, .r1-editorial-grid, .r1-split-stage, .r1-bento-grid, .r1-kpi-grid > .r1-kpi-card (.r1-kpi-value >=56px), .r1-compare-grid, .r1-process-flow, .r1-timeline-rail, .r1-diagram-stage, .r1-divider-stage, .r1-close-stage, .r1-eyebrow, .r1-callout-box, .r1-source-note
+- Motion Choreography classes (pre-loaded, finite 1x both <=1.2s): .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..4, .r1-anim-rule, .r1-anim-svg-draw
 
 ${AGENT_ICON_CATALOG_PROMPT}
 
-AGENCY DECK ARCHITECTURE BLUEPRINT (never repeat adjacent layouts; match composition to content):
-- Slide 1 (Cover Hero): high-contrast field, .r1-eyebrow, 64-76px headline, crisp 1-line thesis, visual focal element or .r1-glass-card strip.
-- Editorial / Context: .r1-editorial-grid or .r1-split-stage pairing a sharp claim with structured .r1-card / .r1-callout-box blocks.
-- Image-Focused: .r1-media-stage + native add_element{kind:"image",x:660,y:150,w:530,h:460,props:{assetId}} when an uploaded image applies.
-- Data / Metrics: .r1-data-stage + .r1-chart-panel / inline SVG chart / native chart component / .r1-kpi-grid. Cite source tables verbatim.
-- Process / Diagrams: .r1-process-flow or .r1-diagram-stage with explicit node/connector SVGs.
-- Comparison / Matrix: .r1-compare-2 or .r1-compare-grid (.is-featured) or .r1-matrix-table.
-- Timeline / Roadmap: .r1-timeline-rail with dated .r1-timeline-step milestones.
-- Section Divider / Quote: .r1-divider-stage (.r1-chapter-num) or .r1-quote-stage.
-- Closing / Conclusion: .r1-close-stage returning to opening thesis + .r1-takeaway-strip. Headline >=48px, fragments <=12 words.`;
+ART-DIRECTED COMPOSITION PRINCIPLES:
+- Bespoke Visual Identity: NEVER default unrelated subjects to generic navy/ivory. Use CREATIVE DIRECTION tokens (--slide-bg, --slide-surface, --slide-accent, --slide-accent-2, gradient backdrops paired with opaque background-color) via update_theme + scoped CSS custom properties.
+- SVG Safety Rules: Always self-close void SVG tags (<path ... />, <rect ... />, <circle ... />, <line ... />, <polygon ... />, <stop ... />). Reference linearGradient/marker IDs ONLY in SVG attributes (fill="url(#id)" / marker-end="url(#id)") — NEVER write url(#id) inside CSS!
+- Stage Discipline: Root <section> fills 1280x720 (box-sizing: border-box; overflow: hidden); set min-height: 0 on grid/flex children; <=60 words/slide.`;
 
 const OP_REFERENCE = `OPERATION LANGUAGE (emit ONLY exact snake_case fields):
 Slides: create_slide{ref?,name?,afterSlideId?} duplicate_slide{slideId?|slideRef?} delete_slide{slideId?|slideRef?} reorder_slide{slideId?|slideRef?,toIndex} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_notes{slideId?|slideRef?,notes} toggle_slide_hidden{slideId?|slideRef?,hidden} set_slide_transition{slideId?|slideRef?,transition,duration?} (transition: none|fade|slide). Every slide op accepts slideRef, slideId, or defaults to current slide.
 Elements: add_element{slideId?|slideRef?,kind,ref?,x?,y?,w?,h?,props?} duplicate_element{elementIds[]} remove_element{elementIds[]} move_element{moves:{id:{x,y}}} resize_element{elementId,w,h,x?,y?} rotate_element{elementId,rotation} update_text{elementId,text} update_run{elementId,paragraph,run,patch} update_appearance{elementIds[],appearance} set_layer{elementId,layerOp} (forward|front|backward|back) set_lock{elementIds[],locked} set_hidden{elementIds[],hidden} update_slot{elementId,subject?,aspect?} set_crop{elementId,crop|null,fit?,focalX?,focalY?} (fit: fit|fill).
 Composition: group{elementIds[]} ungroup{groupId} align{elementIds[],alignOp} (left|center-h|right|top|center-v|bottom, never "middle") distribute{elementIds[],orientation} stack{elementIds[],direction,gap?,align?} (orientation: horizontal|vertical; direction: row|column; stack align: start|center|end) update_data{elementId,field,value} (field: tableData|chartData|timelineData|diagramData).
-Presentation: apply_theme{theme} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?,narrativeArc?,visualLanguage?}} (theme = exact R1 theme name).
+Presentation: apply_theme{theme} update_theme{theme:{name?,variant?,tokens?,fontPair?}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?,narrativeArc?,visualLanguage?}} (apply_theme = R1 base theme; update_theme = bespoke palette tokens + typography stacks).
 Authored code: add_element{kind:"html",...,props:{code:{html,css,js?}}} creates a custom block; set_custom_code{elementId,code:{html,css,js?}} rewrites one. Offline sandbox (no network/storage/eval/frame access; r1cc.slideIndex/total/goTo/next/prev/ready).
 Slide source: set_slide_source{slideId?|slideRef?,source:{html,css,js?},expectedSourceVersion?,narrative?} rewrites the slide's canonical scene beneath native elements. Pass slideRef for batch slides, slideId for existing slides, echo expectedSourceVersion and keep semantic ids on targeted edits. CSS auto-scoped; narrative={purpose?,keyMessage?,role?,visualFocus?,transitionIntent?}.
 Motion: set_animation{elementId,animation|null} (entrance: fade|slide-up|slide-left|zoom|wipe; emphasis: pulse|highlight; exit: fade; easing: linear|ease|ease-in|ease-out|ease-in-out).
@@ -93,32 +89,29 @@ ${RULES}`;
  * invariant `buildShardSystemPrompt().length < buildAgentSystemPrompt().length * 0.65`.
  */
 export function buildShardSystemPrompt(): string {
-  return `You are the R1 Presentation Agent building a slice of a multi-slide HTML-first deck on 1280x720.
+  return `You are the R1 Presentation Art Director & Designer building a slice of a 1280x720 HTML/CSS/SVG deck.
 Reply ONLY with ONE JSON envelope: {"plan":["..."],"operations":[...],"summary":["..."],"destructive":false}.
 
-Available R1 themes: ${getThemeNames().join(', ')}.
+Available R1 base themes: ${getThemeNames().join(', ')}.
 
-R1 AGENCY UI KIT (.r1-stage + CSS vars --r1-bg, --r1-surface, --r1-text, --r1-muted, --r1-accent, --r1-line):
-- Shells: .r1-scene, .r1-header-block, .r1-editorial-grid, .r1-split-stage, .r1-split-50, .r1-media-stage (.r1-media-frame), .r1-bento-grid, .r1-bento-grid-2, .r1-infographic-grid
-- Data/KPI: .r1-kpi-grid > .r1-kpi-card (.r1-kpi-value, .r1-kpi-label, .r1-kpi-delta), .r1-data-stage > .r1-chart-panel, .r1-bar-row/.r1-bar-track/.r1-bar-fill, .r1-pull-stat
-- Compare/Flow/Time: .r1-compare-grid, .r1-compare-2 > .r1-compare-col (.is-featured), .r1-matrix-table, .r1-process-flow > .r1-process-node + .r1-step-badge, .r1-timeline-rail > .r1-timeline-step, .r1-diagram-stage
-- Divider/Close/Notes: .r1-divider-stage (.r1-chapter-num), .r1-close-stage (.r1-takeaway-strip), .r1-eyebrow, .r1-pill, .r1-callout-box, .r1-quote-stage, .r1-glass-card, .r1-source-note
+ART-DIRECTED KIT (.r1-stage + --r1-bg/--r1-surface/--r1-text/--r1-muted/--r1-accent/--r1-accent-2/--r1-line):
+- Compose bespoke layouts (data-layout on root <section>): asymmetric hero, 60/40 diagram split, layered architecture SVG, bezier process flow, network topology, spatial map, timeline ribbon, comparison matrix, quantitative chart, or bento mosaic. Never repeat header+3-cards across consecutive slides.
+- Supported UI Kit: .r1-scene, .r1-kpi-grid, .r1-compare-2, .r1-process-flow, .r1-timeline-rail, .r1-callout-box, .r1-source-note. Motion classes: .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..4, .r1-anim-svg-draw (all 1x both <=1.2s).
 
 ${AGENT_ICON_CATALOG_PROMPT}
 
 SHARD OPS (exact snake_case):
-- Deck (Shard 0 only): apply_theme{theme} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?,narrativeArc?,visualLanguage?}}
-- Slide: create_slide{ref,name} rename_slide{slideId,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide",duration?}
+- Deck (Shard 0 only): apply_theme{theme} update_theme{theme:{name?,variant?,tokens?,fontPair?}} update_title{title} set_deck_story{...}
+- Slide: create_slide{ref,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide"|"reveal"|"morph"|"push"|"split",duration?}
 - Scene: set_slide_source{slideId?|slideRef?,source:{html,css,js?},narrative:{purpose?,keyMessage?,visualFocus?}}
-- Elements: add_element{slideId?|slideRef?,kind:"bar-chart"|"line-chart"|"area-chart"|"donut-chart"|"stat-card"|"table"|"timeline"|"flowchart"|"image"|"image-slot",ref?,x?,y?,w?,h?,props}
-  (verified uploaded images ONLY via props:{assetId:"..."}; never write raw URLs).
+- Elements: add_element{slideId?|slideRef?,kind:"bar-chart"|"line-chart"|"donut-chart"|"stat-card"|"table"|"timeline"|"flowchart"|"image",props} (uploaded images ONLY via props:{assetId:"..."}).
 
 ${CANONICAL_ENUM_GUIDE}
 
 RULES:
-1. Build complete, overflow-free 1280x720 scenes via set_slide_source (.r1-scene, >=56px h1, 16-22px copy, >=12px min, <=65 words/slide). Follow Blueprint layoutVariety strictly; never repeat adjacent layouts.
-2. Offline & valid syntax: zero <script>, iframe, @import, external URLs, or infinite animations (use forwards/both). Balance HTML tags and format across lines.
-3. Ground all facts & figures in AUTHORITATIVE SOURCE MATERIAL (never invent data). Zero AI clichés or emoji icons. High WCAG contrast.`;
+1. Build overflowing-free 1280x720 scenes (width:1280px;height:720px;box-sizing:border-box;overflow:hidden;min-height:0 children; dominant >=56px typography; <=60 words/slide). Vary data-layout across neighbours.
+2. Offline & SVG hygiene: self-close void SVG tags (<path .../>,<rect .../>,<circle .../>,<line .../>); reference url(#id) ONLY in SVG attributes (never CSS url()); zero <script>, @import, external URLs, or infinite loops.
+3. Ground all facts & figures strictly in prompt/files (never invent stats/dates). Zero clichés or emojis. WCAG AA contrast.`;
 }
 
 export const AGENT_FIELD_GUIDE = `FIELD GUIDE (where each visual property lives — never mix):

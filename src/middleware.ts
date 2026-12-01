@@ -45,6 +45,29 @@ export async function middleware(request: NextRequest) {
   // requests are left to the route handler's own authorization logic.
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const { response: apiResponse, supabase: apiSupabase, authVerdict } = await updateSession(request);
+    const bearerMatch = /^Bearer\s+(\S+)$/i.exec(
+      (request.headers.get('authorization') || '').trim(),
+    );
+    const bearerToken = bearerMatch?.[1] || null;
+
+    if (bearerToken) {
+      try {
+        const { data, error } = await apiSupabase.auth.getUser(bearerToken);
+        if (!error && data?.user && !data.user.email_confirmed_at) {
+          const unverified = NextResponse.json(
+            { error: 'Email verification required' },
+            { status: 403 }
+          );
+          unverified.headers.set('X-Request-Id', requestId);
+          return unverified;
+        }
+      } catch {
+        // Transient/auth error — let the downstream route handler's requireAuth() handle it cleanly.
+      }
+      apiResponse.headers.set('X-Request-Id', requestId);
+      return apiResponse;
+    }
+
     const hasSessionCookie = request.cookies
       .getAll()
       .some((c) => isSupabaseAuthSessionCookieName(c.name));

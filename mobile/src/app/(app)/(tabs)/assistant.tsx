@@ -34,13 +34,17 @@ import { hitTarget, radius, spacing } from '@/design/tokens';
 import { AssistantMarkdown } from '@/features/assistant/AssistantMarkdown';
 import { streamTutorChat } from '@/features/assistant/chat-stream';
 import {
+  classifyAssistantError,
+  planRegenerateTurn,
+  type AssistantErrorState,
+} from '@/features/assistant/error-state';
+import {
   normalizePersona,
   PERSONA_LABEL_KEYS,
   SessionsSheet,
   type AssistantPersona,
 } from '@/features/assistant/SessionsSheet';
 import { useKeyboardOverlap } from '@/features/assistant/useKeyboardOverlap';
-import { isWelcomeRequiredError } from '@/features/shared/r1fetch';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { useI18n } from '@/lib/i18n/provider';
@@ -78,6 +82,7 @@ export interface ChatMessage {
   attachments?: MessageAttachment[];
   streaming?: boolean;
   stopped?: boolean;
+  persisted?: boolean;
 }
 
 type ApiContentPart =
@@ -138,13 +143,14 @@ function mapSavedMessage(row: TutorMessageRow): ChatMessage | null {
     role: row.role,
     content: row.content,
     attachments: attachments.length > 0 ? attachments : undefined,
+    persisted: true,
   };
 }
 
 export default function AssistantScreen() {
   const { t, direction } = useI18n();
   const theme = useTheme().theme;
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const busyRef = useRef(false);
   const loadSeqRef = useRef(0);
@@ -160,7 +166,7 @@ export default function AssistantScreen() {
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<AssistantErrorState | null>(null);
   const [welcomeRequired, setWelcomeRequired] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
 
@@ -173,6 +179,30 @@ export default function AssistantScreen() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
 
   const userId = user?.id ?? null;
+  const prevUserIdRef = useRef<string | null>(userId);
+
+  // Clear all in-memory chat state when switching accounts or signing out.
+  useEffect(() => {
+    if (prevUserIdRef.current !== userId) {
+      prevUserIdRef.current = userId;
+      activeAbortRef.current?.abort();
+      activeAbortRef.current = null;
+      busyRef.current = false;
+      loadSeqRef.current += 1;
+      setActiveConversationId(null);
+      setConversations([]);
+      setMessages([]);
+      setDraft('');
+      setAttachments([]);
+      setErrorState(null);
+      setSessionsError(null);
+      setWelcomeRequired(false);
+      setLoadingMessages(false);
+      setPersonaPickerOpen(false);
+      setShowScrollBottom(false);
+      setBusy(false);
+    }
+  }, [userId]);
 
   const scrollToBottom = useCallback((animated = true) => {
     listRef.current?.scrollToEnd({ animated });
@@ -250,7 +280,7 @@ export default function AssistantScreen() {
     setMessages([]);
     setDraft('');
     setAttachments([]);
-    setError(null);
+    setErrorState(null);
     setWelcomeRequired(false);
     setLoadingMessages(false);
     setPersonaPickerOpen(false);
@@ -268,7 +298,7 @@ export default function AssistantScreen() {
       setMessages([]);
       setDraft('');
       setAttachments([]);
-      setError(null);
+      setErrorState(null);
       setWelcomeRequired(false);
       setLoadingMessages(true);
       try {
@@ -282,7 +312,10 @@ export default function AssistantScreen() {
         setShowScrollBottom(false);
       } catch (thrown) {
         if (seq === loadSeqRef.current) {
-          setError(thrown instanceof Error ? thrown.message : t('assistant.loadSessionsError'));
+          setErrorState({
+            kind: 'retryable',
+            message: thrown instanceof Error ? thrown.message : t('assistant.loadSessionsError'),
+          });
         }
       } finally {
         if (seq === loadSeqRef.current) setLoadingMessages(false);
@@ -327,12 +360,12 @@ export default function AssistantScreen() {
           ...prev,
           { id: `${Date.now()}-${prev.length}`, kind: 'image', name: picked.fileName, dataUrl },
         ]);
-        setError(null);
+        setErrorState(null);
       } catch (thrown) {
         if (thrown instanceof Error && thrown.message === 'ATTACHMENT_TOO_LARGE') {
-          setError(t('assistant.attachmentLimit'));
+          setErrorState({ kind: 'forbidden', message: t('assistant.attachmentLimit') });
         } else {
-          setError(t('error.unknown'));
+          setErrorState({ kind: 'forbidden', message: t('error.unknown') });
         }
       }
     },
@@ -348,12 +381,12 @@ export default function AssistantScreen() {
         ...prev,
         { id: `${Date.now()}-${prev.length}`, kind: 'pdf', name: picked.name, dataUrl: picked.dataUrl },
       ]);
-      setError(null);
+      setErrorState(null);
     } catch (thrown) {
       if (thrown instanceof Error && thrown.message === 'ATTACHMENT_TOO_LARGE') {
-        setError(t('assistant.attachmentLimit'));
+        setErrorState({ kind: 'forbidden', message: t('assistant.attachmentLimit') });
       } else {
-        setError(t('error.unknown'));
+        setErrorState({ kind: 'forbidden', message: t('error.unknown') });
       }
     }
   }, [attachments.length, t]);
@@ -368,7 +401,7 @@ export default function AssistantScreen() {
       activeAbortRef.current = controller;
       busyRef.current = true;
       setPersonaPickerOpen(false);
-      setError(null);
+      setErrorState(null);
       setWelcomeRequired(false);
       setBusy(true);
 
@@ -417,7 +450,7 @@ export default function AssistantScreen() {
           .then(async (convId) => {
             if (!convId || loadSeqRef.current !== turnSeq) return;
             if (persistUserTurn) {
-              await saveAiMessage(
+              const savedUser = await saveAiMessage(
                 convId,
                 {
                   role: 'user',
@@ -430,11 +463,27 @@ export default function AssistantScreen() {
                   },
                 },
                 { persona },
-              ).catch(() => undefined);
+              )
+                .then(() => true)
+                .catch(() => false);
+              if (savedUser && loadSeqRef.current === turnSeq) {
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === persistUserTurn.id ? { ...m, persisted: true } : m)),
+                );
+              }
             }
-            await saveAiMessage(convId, { role: 'assistant', content: finalText }, { persona }).catch(
-              () => undefined,
-            );
+            const savedAssistant = await saveAiMessage(
+              convId,
+              { role: 'assistant', content: finalText },
+              { persona },
+            )
+              .then(() => true)
+              .catch(() => false);
+            if (savedAssistant && loadSeqRef.current === turnSeq) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === streamingId ? { ...m, persisted: true } : m)),
+              );
+            }
             const nowIso = new Date().toISOString();
             setConversations((prev) => {
               const updated = prev.map((c) =>
@@ -500,12 +549,14 @@ export default function AssistantScreen() {
             ...prev.filter((m) => m.id !== streamingId),
             { id: streamingId, role: 'assistant', content: t('assistant.stopped'), stopped: true },
           ]);
-        } else if (isWelcomeRequiredError(thrown)) {
-          setWelcomeRequired(true);
-          setError(null);
         } else {
-          const detail = thrown instanceof Error ? thrown.message : '';
-          setError(detail && detail.length <= 300 ? detail : t('assistant.error'));
+          const classified = classifyAssistantError(thrown, t);
+          if (classified.welcomeRequired) {
+            setWelcomeRequired(true);
+            setErrorState(null);
+          } else {
+            setErrorState(classified.errorState);
+          }
         }
       } finally {
         if (activeAbortRef.current === controller) activeAbortRef.current = null;
@@ -529,6 +580,7 @@ export default function AssistantScreen() {
         role: 'user',
         content: text,
         attachments: outgoingAttachments.length > 0 ? outgoingAttachments : undefined,
+        persisted: false,
       };
       const next = [...messages, userMessage];
 
@@ -546,18 +598,11 @@ export default function AssistantScreen() {
 
   const regenerateLast = useCallback(async () => {
     if (busyRef.current || messages.length === 0 || !IS_API_ORIGIN_CONFIGURED) return;
-    let lastUserIdx = -1;
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if (messages[i].role === 'user') {
-        lastUserIdx = i;
-        break;
-      }
-    }
-    if (lastUserIdx < 0) return;
-    const truncated = messages.slice(0, lastUserIdx + 1);
-    setMessages(truncated);
+    const plan = planRegenerateTurn(messages);
+    if (!plan) return;
+    setMessages(plan.truncated);
     isNearBottomRef.current = true;
-    await runCompletionTurn(truncated);
+    await runCompletionTurn(plan.truncated, plan.userToPersist);
   }, [messages, runCompletionTurn]);
 
   const handleListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -854,7 +899,7 @@ export default function AssistantScreen() {
               ) : null}
             </View>
 
-            {error ? (
+            {errorState ? (
               <View style={styles.errorWrap}>
                 <View
                   style={[
@@ -866,17 +911,47 @@ export default function AssistantScreen() {
                     },
                   ]}>
                   <AppText variant="small" tone="danger" style={styles.flex}>
-                    {error}
+                    {errorState.message}
                   </AppText>
-                  <Pressable
-                    onPress={() => void regenerateLast()}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.retry')}
-                    hitSlop={8}>
-                    <AppText variant="smallStrong" tone="danger">
-                      {t('common.retry')}
-                    </AppText>
-                  </Pressable>
+                  {errorState.kind === 'retryable' ? (
+                    <Pressable
+                      onPress={() => void regenerateLast()}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.retry')}
+                      hitSlop={8}>
+                      <AppText variant="smallStrong" tone="danger">
+                        {t('common.retry')}
+                      </AppText>
+                    </Pressable>
+                  ) : errorState.kind === 'reauth' ? (
+                    <Pressable
+                      onPress={() => void signOut()}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('assistant.signInAgain')}
+                      hitSlop={8}>
+                      <AppText variant="smallStrong" tone="danger">
+                        {t('assistant.signInAgain')}
+                      </AppText>
+                    </Pressable>
+                  ) : errorState.kind === 'ai_config' && API_ORIGIN ? (
+                    <Pressable
+                      onPress={() => void WebBrowser.openBrowserAsync(`${API_ORIGIN}/settings`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('assistant.openAiSettings')}
+                      hitSlop={8}>
+                      <AppText variant="smallStrong" tone="danger">
+                        {t('assistant.openAiSettings')}
+                      </AppText>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => setErrorState(null)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.close')}
+                      hitSlop={8}>
+                      <Icon name="close-outline" size={16} color={theme.danger} />
+                    </Pressable>
+                  )}
                 </View>
               </View>
             ) : null}

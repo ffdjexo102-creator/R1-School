@@ -1,22 +1,45 @@
-// ─── R1 Presentation Agent: agency slide archetypes & blueprint renderer ───────
+// ─── R1 Presentation Agent: Art-Directed Slide Architecture & Composition Renderer ─
 //
-// Deterministic, <1ms HTML/CSS/SVG slide generators used for:
+// Deterministic, <2ms HTML/CSS/SVG composition synthesizer used for:
 //   1. Instant Cover Draft: emitted on NDJSON event #1 so Slide 1 renders
-//      immediately while parallel shards stream in behind it.
-//   2. Blueprint-Grounded Slide Recovery: when any parallel shard fails or
-//      leaves an empty/missing slide, renders complete, topic-grounded,
-//      source-faithful scenes from the PresentationBlueprint (never generic
-//      "Primary Baseline" placeholder copy).
-//
-// Every archetype uses semantic HTML, .r1-* Agency UI Kit classes backed by
-// theme CSS variables, explicit px typography hierarchy (>=56px headlines),
-// inline Lucide SVG icons / inline SVG charts, zero emojis, zero clichés,
-// and verified uploaded visual asset handles when available.
+//      immediately with bespoke art direction while parallel shards stream.
+//   2. Blueprint-Grounded Slide Synthesis & Recovery: renders all 16 spatial
+//      compositions, domain-authentic typography/color systems, bespoke SVG
+//      visualizations, spatial maps, conceptual metaphors, quantitative charts,
+//      and purposeful finite motion choreography.
 
 import { inferIconForText, renderR1IconSvg } from '../icons';
 import { getTheme, type ThemeDef } from '../themes';
+import {
+  transformSlideContent,
+  type SlideVisualModel,
+  type VisualTransformationKind,
+} from './content-transformer';
 import type { CreativeDirection } from './creative-direction';
+import {
+  designSystemCssVars,
+  synthesizeDesignSystem,
+  type ArtDirectedDesignSystem,
+} from './design-system';
+import {
+  buildMotionCssForScene,
+  describeSlideChoreography,
+} from './motion-choreographer';
 import type { AgentOp } from './ops-schema';
+import {
+  COMPOSITION_BLUEPRINTS,
+  sequenceDeckCompositions,
+  type CompositionBlueprintId,
+} from './slide-composer';
+import {
+  renderConceptualMetaphorSvg,
+  renderHeroMotifSvg,
+  renderLayeredArchitectureSvg,
+  renderNetworkTopologySvg,
+  renderProcessPipelineSvg,
+  renderQuantitativeChartSvg,
+  renderSpatialMapSvg,
+} from './visual-graphics';
 
 export type ArchetypeFamily =
   | 'hero'
@@ -56,6 +79,10 @@ export interface BlueprintSlideInput {
   imageAssetId?: string;
   imageAssetLabel?: string;
   sourceCitations?: string[];
+  compositionBlueprint?: string;
+  transformationKind?: string;
+  motionProfile?: string;
+  transitionKind?: string;
 }
 
 export const MIDDLE_ARCHETYPE_ROTATION: readonly ArchetypeFamily[] = [
@@ -91,18 +118,42 @@ export function scrubCopy(raw: string, maxLen = 84): string {
     .trim();
   if (!cleaned) return '';
   if (cleaned.length <= maxLen) return cleaned;
-  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+  let sliced = cleaned.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  if (lastSpace >= Math.floor(maxLen * 0.62)) {
+    sliced = sliced.slice(0, lastSpace);
+  }
+  sliced = sliced
+    .replace(/[,:;.\-–—…\s]+$/, '')
+    .replace(/\s+(?:&|and|the|or|of|with|in|for|to|vs\.?)$/i, '')
+    .replace(/[,:;.\-–—…\s]+$/, '');
+  return `${sliced}…`;
 }
 
 /** Extract a concise deck subject phrase from a natural-language request. */
 export function deriveSubjectPhrase(intent: string, fallbackTitle?: string): string {
-  const stripped = String(intent ?? '')
+  let stripped = String(intent ?? '')
     .replace(/^(please\s+)?(create|build|make|generate|design|produce|draft|write|prepare)\s+(a|an|me)?\s*/i, '')
     .replace(/^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*[- ]?slides?\s*(deck|presentation|keynote|briefing)?\s*(about|on|for|covering)?\s*/i, '')
     .replace(/^(deck|presentation|keynote|slides?|briefing)\s*(about|on|for|covering|from|based on)?\s*/i, '')
     .split(/[.;\n]/)[0]
     ?.trim() ?? '';
-  const candidate = scrubCopy(stripped, 68);
+  const tailMatch = /\s+(?:with|including|featuring|comparing|from\s+\d{3,4})\b.*$/i.exec(stripped);
+  if (tailMatch && tailMatch.index >= 18) {
+    stripped = stripped.slice(0, tailMatch.index).trim();
+  }
+  const colonIdx = stripped.indexOf(':');
+  if (stripped.length > 56 && colonIdx >= 18) {
+    stripped = stripped.slice(0, colonIdx).trim();
+  }
+  if (stripped.length > 62) {
+    const lastSep = Math.max(stripped.lastIndexOf(' & '), stripped.lastIndexOf(', '));
+    if (lastSep >= 22 && lastSep <= 62) {
+      stripped = stripped.slice(0, lastSep).trim();
+    }
+  }
+  stripped = stripped.replace(/[.:\s]+$/, '').trim();
+  const candidate = scrubCopy(stripped, 64);
   if (candidate && candidate.length >= 3 && !/^(this|the|a|an|it|slides?|deck|presentation)$/i.test(candidate)) {
     return candidate;
   }
@@ -113,34 +164,12 @@ export function deriveSubjectPhrase(intent: string, fallbackTitle?: string): str
   return 'Presentation Overview';
 }
 
-/** Pick the highest-contrast R1 theme matching the brief when none was explicitly forced. */
+/** Pick the highest-contrast base R1 theme matching the subject when none was explicitly forced. */
 export function pickAgencyThemeName(intent: string, currentThemeName?: string): string {
-  const lowered = String(intent ?? '').toLowerCase();
-  if (/\b(neon|cyber|futur|crypto|devtool|fintech|terminal)\b/.test(lowered)) {
-    return 'R1 Swiss Neon';
-  }
-  if (/\b(keynote|product launch|hardware|apple|luxury|cinema)\b/.test(lowered)) {
-    return 'R1 Obsidian Keynote';
-  }
-  if (/\b(parchment|humanities|history|culture|literary|classic)\b/.test(lowered)) {
-    return 'R1 Parchment';
-  }
-  if (/\b(data|analytics|benchmark|metrics|research report|audit|csv|xlsx|quarter|revenue)\b/.test(lowered)) {
-    return 'R1 Data';
-  }
-  if (/\b(editorial|academic|lecture|university|essay|magazine)\b/.test(lowered)) {
-    return 'R1 Editorial';
-  }
-  if (/\b(minimal|clean|white)\b/.test(lowered)) {
-    return 'R1 Minimal';
-  }
-  if (/\b(investor|pitch|saas|ai|cloud|enterprise|executive|series [abc]|roadmap)\b/.test(lowered)) {
-    return 'R1 Midnight Executive';
-  }
   if (currentThemeName && currentThemeName.trim().length > 0) {
     return getTheme(currentThemeName).name;
   }
-  return 'R1 Midnight Executive';
+  return synthesizeDesignSystem({ intent }).baseThemeName;
 }
 
 function slideTopicFromPlan(
@@ -154,7 +183,7 @@ function slideTopicFromPlan(
   if (bp) {
     return {
       title: scrubCopy(bp.title, 68) || subject,
-      subtitle: scrubCopy(bp.keyMessage, 110) || `Focused view of ${scrubCopy(bp.title, 48) || subject}`,
+      subtitle: scrubCopy(bp.keyMessage, 125) || `Focused view of ${scrubCopy(bp.title, 48) || subject}`,
       family: bp.layoutFamily,
       points: bp.contentPoints.map((p) => scrubCopy(p, 96)).filter(Boolean),
     };
@@ -206,733 +235,739 @@ function slideTopicFromPlan(
     dirSlide?.visualConcept && !/carry beat|open on the single claim/i.test(dirSlide.visualConcept)
       ? dirSlide.visualConcept
       : `Structured analysis of ${title}`,
-    96,
+    110,
   );
 
   return { title, subtitle, family, points: [] };
 }
 
-function themeStyleBlock(theme: ThemeDef): string {
-  return [
-    `--slide-bg: var(--r1-bg, ${theme.tokens.bg});`,
-    `--slide-surface: var(--r1-surface, ${theme.tokens.surface});`,
-    `--slide-text: var(--r1-text, ${theme.tokens.text});`,
-    `--slide-muted: var(--r1-muted, ${theme.tokens.muted});`,
-    `--slide-accent: var(--r1-accent, ${theme.tokens.accent});`,
-    `--slide-line: var(--r1-line, ${theme.tokens.line});`,
-  ].join('\n  ');
+function resolveSlideDesignSystem(
+  intentOrSubject: string,
+  requestedThemeName?: string,
+  direction?: CreativeDirection,
+): ArtDirectedDesignSystem {
+  return synthesizeDesignSystem({
+    intent: intentOrSubject,
+    requestedThemeName,
+    presetTokens: direction?.designTokens,
+    artDirectionName: direction?.artDirectionName,
+    llmPalette: direction?.palette,
+    llmTypePairing: direction?.typePairing,
+    llmVisualMotif: direction?.visualMetaphor,
+  });
 }
 
-function ensurePoints(points: string[], title: string, subtitle: string, count: number): string[] {
-  const clean = points.map((p) => scrubCopy(p, 88)).filter(Boolean);
-  const out = clean.slice(0, count);
-  while (out.length < count) {
-    const idx = out.length + 1;
-    out.push(idx === 1 && subtitle ? subtitle : `${scrubCopy(title, 40)} — Dimension ${idx}`);
-  }
-  return out;
+function pickCompositionForSlide(
+  slideNumber: number,
+  totalSlides: number,
+  bp: BlueprintSlideInput | undefined,
+  model: SlideVisualModel,
+  ds: ArtDirectedDesignSystem,
+): CompositionBlueprintId {
+  const raw = bp?.compositionBlueprint as CompositionBlueprintId | undefined;
+  if (raw && raw in COMPOSITION_BLUEPRINTS) return raw;
+  const seq = sequenceDeckCompositions(
+    [
+      {
+        slideNumber,
+        totalSlides,
+        role: bp?.role,
+        layoutFamily: bp?.layoutFamily,
+        transformationKind: model.kind,
+        hasChart: Boolean(model.chart),
+        hasImageAsset: Boolean(bp?.imageAssetId),
+      },
+    ],
+    ds,
+  );
+  return seq[0]?.id ?? 'split-60-40-diagram';
 }
 
-function splitPointLabelValue(point: string, fallbackIndex: number): { label: string; detail: string } {
-  const colonIdx = point.indexOf(':');
-  if (colonIdx > 1 && colonIdx < 36) {
-    return {
-      label: scrubCopy(point.slice(0, colonIdx), 36),
-      detail: scrubCopy(point.slice(colonIdx + 1), 88),
-    };
-  }
-  const dashIdx = point.indexOf('—');
-  if (dashIdx > 1 && dashIdx < 36) {
-    return {
-      label: scrubCopy(point.slice(0, dashIdx), 36),
-      detail: scrubCopy(point.slice(dashIdx + 1), 88),
-    };
-  }
-  return {
-    label: `Focus 0${fallbackIndex}`,
-    detail: scrubCopy(point, 88),
-  };
-}
-
-function citationFooterHtml(citations?: string[]): string {
-  const list = (citations ?? []).map((c) => scrubCopy(c, 70)).filter(Boolean);
+function citationFooterHtml(citations?: string[], extraCitation?: string): string {
+  const list = [...(citations ?? []), ...(extraCitation ? [extraCitation] : [])]
+    .map((c) => scrubCopy(c, 64))
+    .filter(Boolean);
   if (list.length === 0) return '';
-  return `  <footer class="r1-source-note">Source: ${escHtml(list.slice(0, 3).join(' · '))}</footer>`;
+  return `  <footer class="r1-source-note art-footer">Source: ${escHtml([...new Set(list)].slice(0, 2).join(' · '))}</footer>`;
 }
 
-function renderArchetypeScene(args: {
+/**
+ * Clamp title font size dynamically for long titles while ensuring the slide always
+ * exposes >= 56px dominant display typography (or dominant 60-96px numeral alongside).
+ */
+function headlineSizePx(title: string, isCover: boolean): number {
+  const len = title.length;
+  if (isCover) {
+    if (len > 54) return 46;
+    if (len > 36) return 54;
+    return 62;
+  }
+  if (len > 52) return 38;
+  if (len > 38) return 44;
+  return 56;
+}
+
+export interface ArtDirectedRenderResult {
+  html: string;
+  css: string;
+  js: string;
+  compositionId: CompositionBlueprintId;
+  transformationKind: VisualTransformationKind;
+  transition: { kind: 'fade' | 'reveal' | 'morph' | 'push' | 'split'; duration: number };
+  narrative: { purpose: string; keyMessage: string; visualFocus: string };
+}
+
+/**
+ * Render one complete, overflow-protected, animated, art-directed 1280x720 HTML/CSS/SVG scene.
+ */
+export function renderArtDirectedSlideScene(args: {
   family: ArchetypeFamily;
   slideNumber: number;
   totalSlides: number;
   title: string;
   subtitle: string;
   subject: string;
-  theme: ThemeDef;
+  deckIntent?: string;
+  designSystem: ArtDirectedDesignSystem;
   blueprint?: BlueprintSlideInput;
-}): {
-  html: string;
-  css: string;
-  js: string;
-  narrative: { purpose: string; keyMessage: string; visualFocus: string };
-} {
-  const { family, slideNumber, totalSlides, title, subtitle, subject, theme, blueprint } = args;
-  const icon = inferIconForText(`${subject} ${title}`);
-  const safeTitle = escHtml(scrubCopy(title, 72) || subject);
-  const safeSub = escHtml(scrubCopy(subtitle, 120) || subject);
-  const safeSubject = escHtml(scrubCopy(subject, 52));
-  const vars = themeStyleBlock(theme);
-  const accent = theme.tokens.accent ?? '#38BDF8';
-  const line = theme.tokens.line ?? '#334155';
+  compositionId?: CompositionBlueprintId;
+  theme?: ThemeDef;
+}): ArtDirectedRenderResult {
+  const { family, slideNumber, totalSlides, title, subtitle, subject, deckIntent, designSystem: ds, blueprint } = args;
   const rawPoints = blueprint?.contentPoints ?? [];
-  const sourceFooter = citationFooterHtml(blueprint?.sourceCitations);
 
-  switch (family) {
-    case 'hero': {
-      const iconSvg = renderR1IconSvg(icon, { size: 18, color: 'currentColor' });
-      const html = [
-        `<section class="r1-scene cover-hero">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">${iconSvg} ${safeSubject}</span>`,
-        `    <h1 class="cover-headline">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <p class="cover-thesis">${safeSub}</p>`,
-        `  <footer class="r1-glass-card cover-footer">`,
-        `    <p class="cover-meta">${totalSlides} Slides · ${escHtml(theme.name)}</p>`,
-        `  </footer>`,
-        sourceFooter,
-        `</section>`,
+  const model = transformSlideContent({
+    slideNumber,
+    totalSlides,
+    title,
+    subtitle,
+    role: blueprint?.role,
+    layoutFamily: family,
+    contentPoints: rawPoints,
+    visualEvidence: blueprint?.visualEvidence,
+    subject,
+    domain: ds.domain,
+    intent: deckIntent ? `${deckIntent} ${title} ${subtitle}` : `${subject} ${title} ${subtitle}`,
+    imageAssetId: blueprint?.imageAssetId,
+    sourceCitations: blueprint?.sourceCitations,
+    ...(blueprint?.dataVisual
+      ? {
+          dataVisual: {
+            kind: blueprint.dataVisual.kind === 'table' ? 'bar' : blueprint.dataVisual.kind,
+            seriesName: title,
+            labels: blueprint.dataVisual.items.map((it) => it.label),
+            values: blueprint.dataVisual.items.map((it) => it.numericValue ?? 0),
+            displayValues: blueprint.dataVisual.items.map((it) => it.value),
+          },
+        }
+      : {}),
+  });
+
+  const compositionId =
+    args.compositionId && args.compositionId in COMPOSITION_BLUEPRINTS
+      ? args.compositionId
+      : pickCompositionForSlide(slideNumber, totalSlides, blueprint, model, ds);
+  const choreo = describeSlideChoreography(
+    compositionId,
+    model.kind,
+    slideNumber,
+    totalSlides,
+    blueprint?.role,
+  );
+  const vars = designSystemCssVars(ds);
+  const icon = inferIconForText(`${subject} ${title}`);
+  const safeTitle = escHtml(model.headline);
+  const safeSub = escHtml(model.thesis);
+  const safeEyebrow = escHtml(model.eyebrow);
+  const footer = citationFooterHtml(blueprint?.sourceCitations, model.sourceCitation);
+  const motionCss = buildMotionCssForScene(choreo.profile);
+
+  // Base shared CSS enforced on every slide root to prevent 1280x720 overflow or box-collapse
+  const baseSceneCss = [
+    `.art-scene { ${vars} padding: 48px 68px; width: 1280px; height: 720px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; background-color: var(--slide-bg); background-image: var(--slide-gradient); color: var(--slide-text); font-family: var(--r1-font-body); }`,
+    `.art-scene > * { min-height: 0; min-width: 0; }`,
+    `.art-hdr { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }`,
+    `.art-hdr-main { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }`,
+    `.art-hdr-row { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 28px; align-items: end; }`,
+    `.art-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--slide-accent); margin: 0; }`,
+    `.art-title { font-family: var(--r1-font-display); font-size: ${headlineSizePx(model.headline, slideNumber === 1)}px; font-weight: 700; line-height: 1.1; letter-spacing: ${ds.typeScale.titleTracking}; color: var(--slide-text); margin: 0; }`,
+    `.art-lead { font-size: 18px; line-height: 1.42; color: var(--slide-muted); margin: 0; max-width: 60ch; }`,
+    `.art-badge-num { font-family: var(--r1-font-display); font-size: 60px; font-weight: 700; line-height: 1; color: var(--slide-accent); margin: 0; }`,
+    `.art-hdr-num { font-family: var(--r1-font-display); font-size: 60px; font-weight: 700; line-height: 0.92; color: var(--slide-accent); opacity: 0.85; flex-shrink: 0; }`,
+    `.art-footer { font-size: 12px; color: var(--slide-muted); margin: 0; }`,
+    motionCss,
+  ].filter(Boolean);
+
+  const slideNumStr = String(slideNumber).padStart(2, '0');
+  const hdrWithNum = (extra = '') => [
+    `  <header class="art-hdr">`,
+    `    <div class="art-hdr-main">`,
+    `      <span class="art-eyebrow r1-choreo-kicker">${safeEyebrow}</span>`,
+    `      <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+    ...(extra ? [extra] : []),
+    `    </div>`,
+    `    <span class="art-hdr-num" aria-hidden="true">${slideNumStr}</span>`,
+    `  </header>`,
+  ].join('\n');
+  void hdrWithNum;
+
+  let innerHtml = '';
+  let extraCss: string[] = [];
+
+  switch (compositionId) {
+    case 'cinematic-asymmetric-hero': {
+      const iconSvg = renderR1IconSvg(icon, { size: 16, color: 'currentColor' });
+      const artSvg = renderHeroMotifSvg(ds.visualMotif, ds, slideNumber, model.headline);
+      const tags = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <div class="hero-split">`,
+        `    <div class="hero-left">`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${iconSvg} ${escHtml(ds.artDirectionName)}</span>`,
+        `      <h1 class="art-title hero-h1 r1-choreo-title">${safeTitle}</h1>`,
+        `      <div class="hero-rule r1-anim-rule"></div>`,
+        `      <p class="hero-thesis r1-choreo-sub">${safeSub}</p>`,
+        tags.length > 0
+          ? `      <div class="hero-tags">${tags.map((n, i) => `<span class="hero-pill r1-choreo-stagger-${i + 1}">${escHtml(n.label)}</span>`).join('')}</div>`
+          : '',
+        `    </div>`,
+        `    <figure class="hero-visual r1-choreo-panel" aria-label="${escHtml(ds.artDirectionName)} artwork">${artSvg}</figure>`,
+        `  </div>`,
       ].filter(Boolean).join('\n');
-      const css = [
-        `.cover-hero {`,
-        `  ${vars}`,
-        `  justify-content: center;`,
-        `  gap: 26px;`,
-        `  background-color: var(--slide-bg);`,
-        `  background-image: radial-gradient(circle at 84% 18%, color-mix(in srgb, var(--slide-accent) 18%, transparent), transparent 52%);`,
-        `}`,
-        `.cover-headline {`,
-        `  font-size: 72px;`,
-        `  line-height: 1.1;`,
-        `  max-width: 980px;`,
-        `  color: var(--slide-text);`,
-        `}`,
-        `.cover-thesis {`,
-        `  font-size: 23px;`,
-        `  line-height: 1.4;`,
-        `  max-width: 780px;`,
-        `  color: var(--slide-muted);`,
-        `}`,
-        `.cover-footer {`,
-        `  max-width: 680px;`,
-        `  padding: 14px 20px;`,
-        `}`,
-        `.cover-meta {`,
-        `  font-size: 15px;`,
-        `  font-weight: 600;`,
-        `  color: var(--slide-text);`,
-        `  margin: 0;`,
-        `}`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Opening cover claim', keyMessage: title, visualFocus: '72px display headline' },
-      };
+      extraCss = [
+        `.hero-split { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 40px; align-items: center; flex: 1; min-height: 0; }`,
+        `.hero-left { display: flex; flex-direction: column; justify-content: center; gap: 20px; min-width: 0; }`,
+        `.hero-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.06; }`,
+        `.hero-rule { width: 88px; height: 4px; border-radius: 999px; background: var(--slide-accent); }`,
+        `.hero-thesis { font-size: 21px; line-height: 1.42; color: var(--slide-muted); margin: 0; max-width: 48ch; }`,
+        `.hero-tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }`,
+        `.hero-pill { padding: 7px 14px; border-radius: 999px; background: var(--slide-surface); border: 1px solid var(--slide-line); font-size: 13px; font-weight: 600; color: var(--slide-text); }`,
+        `.hero-visual { width: 100%; height: 100%; max-height: 560px; display: flex; align-items: center; justify-content: center; margin: 0; }`,
+      ];
+      break;
     }
 
-    case 'editorial': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const html = [
-        `<section class="r1-scene editorial-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Editorial · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+    case 'editorial-poster-cover': {
+      const iconSvg = renderR1IconSvg(icon, { size: 16, color: 'currentColor' });
+      const artSvg = renderHeroMotifSvg(ds.visualMotif, ds, slideNumber, model.headline);
+      const pillars = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <header class="poster-top r1-choreo-kicker">`,
+        `    <span class="art-eyebrow">${iconSvg} ${escHtml(ds.artDirectionName)}</span>`,
+        `    <span class="poster-count">${String(totalSlides).padStart(2, '0')} SLIDES</span>`,
         `  </header>`,
-        `  <div class="r1-editorial-grid">`,
-        `    <article class="r1-callout-box">`,
-        `      <p class="ed-lead">${safeSub}</p>`,
-        `      <div class="r1-rule-divider"></div>`,
-        `      <ul class="ed-list">`,
-        ...pts.map((p) => `        <li>${escHtml(p)}</li>`),
-        `      </ul>`,
-        `    </article>`,
-        `    <aside class="r1-card ed-aside">`,
-        `      <p class="r1-pull-stat">0${slideNumber}</p>`,
-        `      <p class="ed-aside-label">Key Anchor</p>`,
-        `      <p class="ed-aside-copy">${escHtml(splitPointLabelValue(pts[0], 1).detail)}</p>`,
+        `  <div class="poster-mid">`,
+        `    <div class="poster-copy">`,
+        `      <h1 class="art-title poster-h1 r1-choreo-title">${safeTitle}</h1>`,
+        `      <p class="poster-sub r1-choreo-sub">${safeSub}</p>`,
+        `    </div>`,
+        `    <figure class="poster-art r1-choreo-panel">${artSvg}</figure>`,
+        `  </div>`,
+        `  <div class="poster-strip">`,
+        ...pillars.map(
+          (p, i) =>
+            `    <div class="poster-cell r1-choreo-stagger-${i + 1}"><span class="cell-num">${escHtml(p.badge)}</span><strong class="cell-lbl">${escHtml(p.label)}</strong></div>`,
+        ),
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.poster-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--slide-line); padding-bottom: 14px; }`,
+        `.poster-count { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-muted); letter-spacing: 0.1em; }`,
+        `.poster-mid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 36px; align-items: center; flex: 1; min-height: 0; }`,
+        `.poster-copy { display: flex; flex-direction: column; gap: 18px; }`,
+        `.poster-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.07; }`,
+        `.poster-sub { font-size: 20px; line-height: 1.44; color: var(--slide-muted); margin: 0; max-width: 52ch; }`,
+        `.poster-art { width: 100%; height: 100%; max-height: 390px; display: flex; align-items: center; justify-content: center; margin: 0; }`,
+        `.poster-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; border-top: 1px solid var(--slide-line); padding-top: 18px; }`,
+        `.poster-cell { display: flex; align-items: center; gap: 12px; }`,
+        `.cell-num { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+        `.cell-lbl { font-size: 15px; font-weight: 600; color: var(--slide-text); }`,
+      ];
+      break;
+    }
+
+    case 'layered-architecture-stage': {
+      const svg = renderLayeredArchitectureSvg(model, ds, slideNumber);
+      const callouts = model.nodes.slice(0, 2);
+      innerHtml = [
+        `  <header class="art-hdr-row">`,
+        `    <div class="art-hdr">`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${safeEyebrow}</span>`,
+        `      <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `    </div>`,
+        `    <p class="art-lead r1-choreo-sub">${safeSub}</p>`,
+        `  </header>`,
+        `  <div class="arch-body">`,
+        `    <figure class="arch-svg r1-choreo-panel">${svg}</figure>`,
+        `    <aside class="arch-notes">`,
+        `      <p class="art-badge-num">${String(slideNumber).padStart(2, '0')}</p>`,
+        ...callouts.map(
+          (n, i) =>
+            `      <div class="r1-callout-box arch-note-card r1-choreo-stagger-${i + 1}"><h2 class="arch-h2">${escHtml(n.label)}</h2><p class="arch-p">${escHtml(n.detail)}</p></div>`,
+        ),
         `    </aside>`,
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.editorial-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
-        `.ed-lead { font-size: 21px; line-height: 1.42; color: var(--slide-text); margin: 0 0 14px; }`,
-        `.ed-list { margin: 14px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; color: var(--slide-muted); }`,
-        `.ed-aside { justify-content: center; gap: 12px; }`,
-        `.ed-aside-label { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--slide-accent); margin: 0; }`,
-        `.ed-aside-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Editorial synthesis', keyMessage: title, visualFocus: 'Asymmetric editorial grid' },
-      };
+      extraCss = [
+        `.arch-body { display: grid; grid-template-columns: 1.38fr 0.62fr; gap: 28px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.arch-svg { width: 100%; height: 100%; max-height: 440px; margin: 0; display: flex; align-items: center; }`,
+        `.arch-notes { display: flex; flex-direction: column; justify-content: center; gap: 14px; }`,
+        `.arch-note-card { padding: 14px 18px; }`,
+        `.arch-h2 { font-size: 17px; color: var(--slide-text); margin: 0 0 4px; }`,
+        `.arch-p { font-size: 14px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+      ];
+      break;
     }
 
-    case 'split': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const icons = [renderR1IconSvg('compass', { size: 18 }), renderR1IconSvg('layers', { size: 18 }), renderR1IconSvg('target', { size: 18 })];
-      const html = [
-        `<section class="r1-scene split-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Perspective · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-split-stage">`,
-        `    <article class="r1-callout-box">`,
-        `      <h2 class="split-h2">Core Synthesis</h2>`,
-        `      <p class="split-lead">${safeSub}</p>`,
-        `    </article>`,
-        `    <div class="split-stack">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return `      <article class="r1-card split-card"><span class="split-ic">${icons[idx % icons.length]}</span><div><h3 class="card-h">${escHtml(kv.label)}</h3><p class="card-p">${escHtml(kv.detail)}</p></div></article>`;
-        }),
-        `    </div>`,
+    case 'process-flow-pipeline': {
+      const svg = renderProcessPipelineSvg(model, ds, slideNumber);
+      const tailNodes = model.nodes.slice(0, 2);
+      innerHtml = [
+        hdrWithNum(`      <p class="art-lead r1-choreo-sub">${safeSub}</p>`),
+        `  <figure class="proc-svg r1-choreo-panel">${svg}</figure>`,
+        `  <div class="proc-outcomes">`,
+        ...tailNodes.map(
+          (n, i) =>
+            `    <article class="proc-pill r1-choreo-stagger-${i + 1}"><span class="proc-tag">${escHtml(n.badge)}</span><span class="proc-copy"><strong>${escHtml(n.label)}:</strong> ${escHtml(n.detail)}</span></article>`,
+        ),
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.split-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
-        `.split-h2 { font-size: 22px; color: var(--slide-text); margin: 0 0 8px; }`,
-        `.split-lead { font-size: 19px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
-        `.split-stack { display: flex; flex-direction: column; gap: 14px; }`,
-        `.split-card { flex-direction: row; align-items: flex-start; gap: 14px; padding: 16px 20px; }`,
-        `.split-ic { color: var(--slide-accent); padding-top: 2px; }`,
-        `.card-h { font-size: 17px; color: var(--slide-text); margin: 0 0 4px; }`,
-        `.card-p { font-size: 15px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Structured thesis & supporting signals', keyMessage: title, visualFocus: 'Split stage layout' },
-      };
+      extraCss = [
+        `.proc-svg { width: 100%; height: 300px; margin: 0; display: flex; align-items: center; }`,
+        `.proc-outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }`,
+        `.proc-pill { display: flex; align-items: center; gap: 12px; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 12px; padding: 12px 16px; }`,
+        `.proc-tag { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+        `.proc-copy { font-size: 14px; line-height: 1.35; color: var(--slide-muted); }`,
+      ];
+      break;
     }
 
-    case 'image-focus': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 2);
-      const assetLabel = escHtml(scrubCopy(blueprint?.imageAssetLabel ?? title, 64));
-      const placeholderSvg = renderR1IconSvg(icon, { size: 48, color: accent });
-      const html = [
-        `<section class="r1-scene media-board">`,
-        `  <div class="r1-media-stage">`,
-        `    <div class="r1-header-block media-copy-col">`,
-        `      <span class="r1-eyebrow">Visual Focus · Slide ${slideNumber}</span>`,
-        `      <h1 class="scene-heading">${safeTitle}</h1>`,
-        `      <p class="media-lead">${safeSub}</p>`,
-        `      <ul class="media-bullets">`,
-        ...pts.map((p) => `        <li>${escHtml(p)}</li>`),
+    case 'network-constellation-stage': {
+      const svg = renderNetworkTopologySvg(model, ds, slideNumber);
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <span class="art-eyebrow r1-choreo-kicker">${safeEyebrow}</span>`,
+        `    <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="net-grid">`,
+        `    <aside class="net-left">`,
+        `      <p class="art-badge-num">${String(slideNumber).padStart(2, '0')}</p>`,
+        `      <p class="net-lead r1-choreo-sub">${safeSub}</p>`,
+        `      <ul class="net-list">`,
+        ...pts.map(
+          (n, i) =>
+            `        <li class="net-item r1-choreo-stagger-${i + 1}"><strong>${escHtml(n.label)}</strong><span>${escHtml(n.detail)}</span></li>`,
+        ),
         `      </ul>`,
+        `    </aside>`,
+        `    <figure class="net-svg r1-choreo-panel">${svg}</figure>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.net-grid { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 30px; align-items: center; flex: 1; min-height: 0; }`,
+        `.net-left { display: flex; flex-direction: column; gap: 14px; }`,
+        `.net-lead { font-size: 17px; line-height: 1.45; color: var(--slide-text); margin: 0; }`,
+        `.net-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }`,
+        `.net-item { background: var(--slide-surface); border-left: 3px solid var(--slide-accent); padding: 10px 14px; border-radius: 0 10px 10px 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--slide-muted); }`,
+        `.net-item strong { font-size: 15px; color: var(--slide-text); }`,
+        `.net-svg { width: 100%; height: 100%; max-height: 460px; margin: 0; display: flex; align-items: center; }`,
+      ];
+      break;
+    }
+
+    case 'data-story-canvas': {
+      const chart = model.chart;
+      const chartSvg = chart
+        ? renderQuantitativeChartSvg(chart, ds, slideNumber)
+        : renderLayeredArchitectureSvg(model, ds, slideNumber);
+      const metricHero = chart?.headlineMetric || model.nodes[0]?.badge || `0${slideNumber}`;
+      const takeaways = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <span class="art-eyebrow r1-choreo-kicker">${safeEyebrow}</span>`,
+        `    <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `  </header>`,
+        `  <div class="data-split">`,
+        `    <aside class="data-aside">`,
+        `      <div class="data-hero-box r1-metric-hero">`,
+        `        <span class="data-hero-label">Verified Signal</span>`,
+        `        <p class="data-hero-num">${escHtml(metricHero)}</p>`,
+        `        <p class="data-hero-sub">${safeSub}</p>`,
+        `      </div>`,
+        ...takeaways.slice(0, 2).map(
+          (n, i) =>
+            `      <div class="r1-callout-box data-callout r1-choreo-stagger-${i + 1}"><h2 class="data-h2">${escHtml(n.label)}</h2><p class="data-p">${escHtml(n.detail)}</p></div>`,
+        ),
+        `    </aside>`,
+        `    <figure class="data-chart-box r1-choreo-panel">${chartSvg}</figure>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.data-split { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 30px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.data-aside { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }`,
+        `.data-hero-box { background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 16px; padding: 20px 22px; }`,
+        `.data-hero-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--slide-accent); }`,
+        `.data-hero-num { font-family: var(--r1-font-display); font-size: 62px; font-weight: 700; line-height: 1.05; color: var(--slide-accent); margin: 6px 0; }`,
+        `.data-hero-sub { font-size: 15px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+        `.data-callout { padding: 12px 16px; }`,
+        `.data-h2 { font-size: 16px; color: var(--slide-text); margin: 0 0 3px; }`,
+        `.data-p { font-size: 13.5px; line-height: 1.38; color: var(--slide-muted); margin: 0; }`,
+        `.data-chart-box { width: 100%; height: 100%; max-height: 440px; margin: 0; display: flex; align-items: center; }`,
+      ];
+      break;
+    }
+
+    case 'chronological-ribbon-stage': {
+      const events = model.timeline ??
+        model.nodes.slice(0, 4).map((n, i) => ({ era: `Stage 0${i + 1}`, title: n.label, detail: n.detail }));
+      const clkSvg = renderR1IconSvg('clock', { size: 16, color: 'currentColor' });
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <div class="art-hdr-main">`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${clkSvg} ${safeEyebrow}</span>`,
+        `      <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `      <p class="art-lead r1-choreo-sub">${safeSub}</p>`,
         `    </div>`,
-        `    <figure class="r1-media-frame" aria-label="${assetLabel}">`,
+        `    <span class="art-hdr-num" aria-hidden="true">${slideNumStr}</span>`,
+        `  </header>`,
+        `  <div class="tl-stage">`,
+        `    <div class="r1-timeline-axis-line tl-bar"></div>`,
+        `    <ol class="tl-track" style="grid-template-columns: repeat(${Math.max(2, Math.min(4, events.length))}, minmax(0, 1fr));">`,
+        ...events.slice(0, 4).map(
+          (ev, idx) => [
+            `      <li class="tl-item r1-choreo-stagger-${idx + 1}">`,
+            `        <span class="tl-era">${escHtml(ev.era)}</span>`,
+            `        <span class="tl-dot"></span>`,
+            `        <article class="tl-card">`,
+            `          <h2 class="tl-h2">${escHtml(ev.title)}</h2>`,
+            `          <p class="tl-p">${escHtml(ev.detail)}</p>`,
+            `        </article>`,
+            `      </li>`,
+          ].join('\n'),
+        ),
+        `    </ol>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.tl-stage { position: relative; display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }`,
+        `.tl-bar { position: relative; top: 44px; height: 3px; width: 100%; background: var(--slide-accent); opacity: 0.45; border-radius: 2px; }`,
+        `.tl-track { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; align-items: stretch; }`,
+        `.tl-item { display: flex; flex-direction: column; gap: 14px; }`,
+        `.tl-era { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slide-accent); }`,
+        `.tl-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--slide-accent); border: 4px solid var(--slide-bg); box-shadow: 0 0 0 2px var(--slide-accent); }`,
+        `.tl-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 14px; padding: 18px 20px; flex: 1; display: flex; flex-direction: column; gap: 8px; }`,
+        `.tl-h2 { font-size: 19px; color: var(--slide-text); margin: 0; }`,
+        `.tl-p { font-size: 14.5px; line-height: 1.42; color: var(--slide-muted); margin: 0; }`,
+      ];
+      break;
+    }
+
+    case 'structured-comparison-lanes': {
+      const cmp = model.comparison ?? {
+        leftTitle: 'Baseline Structure',
+        rightTitle: 'Integrated Model',
+        rows: model.nodes.slice(0, 3).map((n) => ({
+          dimension: n.label,
+          left: n.detail,
+          right: 'Refined operational alignment',
+        })),
+      };
+      const scSvg = renderR1IconSvg('scale', { size: 16, color: 'currentColor' });
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <div class="art-hdr-main">`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${scSvg} ${safeEyebrow}</span>`,
+        `      <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `    </div>`,
+        `    <span class="art-hdr-num" aria-hidden="true">${slideNumStr}</span>`,
+        `  </header>`,
+        `  <table class="cmp-table r1-choreo-panel">`,
+        `    <thead>`,
+        `      <tr><th class="cmp-dim-h">Dimension</th><th>${escHtml(cmp.leftTitle)}</th><th class="cmp-hi-h">${escHtml(cmp.rightTitle)}</th></tr>`,
+        `    </thead>`,
+        `    <tbody>`,
+        ...cmp.rows.slice(0, 4).map(
+          (row) =>
+            `      <tr><td class="cmp-dim">${escHtml(row.dimension)}</td><td>${escHtml(row.left)}</td><td class="cmp-hi">${escHtml(row.right)}</td></tr>`,
+        ),
+        `    </tbody>`,
+        `  </table>`,
+      ].join('\n');
+      extraCss = [
+        `.cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 16px; overflow: hidden; flex: 1; }`,
+        `.cmp-table th { text-align: left; padding: 16px 22px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 2px solid var(--slide-line); color: var(--slide-muted); background: var(--slide-surface-alt); }`,
+        `.cmp-table th.cmp-hi-h { color: var(--slide-accent); border-bottom-color: var(--slide-accent); }`,
+        `.cmp-table td { padding: 16px 22px; font-size: 15.5px; line-height: 1.4; border-bottom: 1px solid var(--slide-line); color: var(--slide-muted); vertical-align: middle; }`,
+        `.cmp-table tr:last-child td { border-bottom: none; }`,
+        `.cmp-dim { font-weight: 700; color: var(--slide-text); width: 22%; }`,
+        `.cmp-hi { font-weight: 600; color: var(--slide-text); background: var(--slide-surface-alt); }`,
+      ];
+      break;
+    }
+
+    case 'spatial-atlas-composition': {
+      const svg = renderSpatialMapSvg(model, ds, slideNumber);
+      const zones = model.spatialZones ??
+        model.nodes.slice(0, 3).map((n, i) => ({
+          region: n.label,
+          role: `Zone 0${i + 1}`,
+          detail: n.detail,
+          xPct: 30 + i * 20,
+          yPct: 40,
+        }));
+      const glSvg = renderR1IconSvg('globe', { size: 16, color: 'currentColor' });
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <div class="art-hdr-main">`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${glSvg} ${safeEyebrow}</span>`,
+        `      <h1 class="art-title r1-choreo-title">${safeTitle}</h1>`,
+        `    </div>`,
+        `    <span class="art-hdr-num" aria-hidden="true">${slideNumStr}</span>`,
+        `  </header>`,
+        `  <div class="map-grid">`,
+        `    <figure class="map-svg r1-choreo-panel">${svg}</figure>`,
+        `    <aside class="map-zones">`,
+        ...zones.slice(0, 3).map(
+          (z, i) => [
+            `      <article class="map-card r1-choreo-stagger-${i + 1}">`,
+            `        <span class="map-role">${escHtml(z.role)}</span>`,
+            `        <h2 class="map-h2">${escHtml(z.region)}</h2>`,
+            `        <p class="map-p">${escHtml(z.detail)}</p>`,
+            `      </article>`,
+          ].join('\n'),
+        ),
+        `    </aside>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.map-grid { display: grid; grid-template-columns: 1.32fr 0.68fr; gap: 28px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.map-svg { width: 100%; height: 100%; max-height: 460px; margin: 0; display: flex; align-items: center; }`,
+        `.map-zones { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }`,
+        `.map-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-left: 3px solid var(--slide-accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }`,
+        `.map-role { font-family: var(--r1-font-mono); font-size: 12px; font-weight: 700; color: var(--slide-accent); text-transform: uppercase; }`,
+        `.map-h2 { font-size: 17px; color: var(--slide-text); margin: 0; }`,
+        `.map-p { font-size: 13.5px; line-height: 1.38; color: var(--slide-muted); margin: 0; }`,
+      ];
+      break;
+    }
+
+    case 'split-42-58-showcase': {
+      const assetLabel = escHtml(scrubCopy(blueprint?.imageAssetLabel ?? title, 64));
+      const metaphorSvg = renderConceptualMetaphorSvg(model, ds, slideNumber);
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <div class="show-grid">`,
+        `    <aside class="show-left">`,
+        `      <p class="art-badge-num">${String(slideNumber).padStart(2, '0')}</p>`,
+        `      <span class="art-eyebrow r1-choreo-kicker">${safeEyebrow}</span>`,
+        `      <h1 class="art-title show-h1 r1-choreo-title">${safeTitle}</h1>`,
+        `      <p class="show-lead r1-choreo-sub">${safeSub}</p>`,
+        `      <ul class="show-list">`,
+        ...pts.map((n, i) => `        <li class="r1-choreo-stagger-${i + 1}"><strong>${escHtml(n.label)}:</strong> ${escHtml(n.detail)}</li>`),
+        `      </ul>`,
+        `    </aside>`,
+        `    <figure class="r1-media-frame show-frame r1-choreo-panel" aria-label="${assetLabel}">`,
         ...(blueprint?.imageAssetId
           ? [`      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`]
           : [
-              `      <div class="media-art">${placeholderSvg}</div>`,
+              `      <div class="show-svg-box">${metaphorSvg}</div>`,
               `      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`,
             ]),
         `    </figure>`,
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.media-board { ${vars} background-color: var(--slide-bg); }`,
-        `.media-copy-col { gap: 14px; }`,
-        `.scene-heading { font-size: 56px; line-height: 1.12; color: var(--slide-text); }`,
-        `.media-lead { font-size: 19px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
-        `.media-bullets { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; color: var(--slide-text); }`,
-        `.media-art { flex: 1; display: flex; align-items: center; justify-content: center; }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Visual showcase grounded in uploaded imagery', keyMessage: title, visualFocus: 'Media frame + editorial summary' },
-      };
+      extraCss = [
+        `.show-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 36px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.show-left { background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 18px; padding: 28px 30px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }`,
+        `.show-h1 { font-size: ${Math.min(44, headlineSizePx(model.headline, false))}px; }`,
+        `.show-lead { font-size: 16.5px; line-height: 1.44; color: var(--slide-muted); margin: 0; }`,
+        `.show-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; color: var(--slide-muted); }`,
+        `.show-list strong { color: var(--slide-text); }`,
+        `.show-frame { max-height: 540px; height: 100%; justify-content: space-between; }`,
+        `.show-svg-box { flex: 1; min-height: 0; display: flex; align-items: center; }`,
+      ];
+      break;
     }
 
-    case 'metric': {
-      const kpiItems = blueprint?.dataVisual?.items?.slice(0, 3);
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const cards = [0, 1, 2].map((i) => {
-        const dv = kpiItems?.[i];
-        const kv = splitPointLabelValue(pts[i], i + 1);
-        return {
-          value: scrubCopy(dv?.value || `0${i + 1}`, 16),
-          label: scrubCopy(dv?.label || kv.label, 36),
-          delta: scrubCopy(dv ? kv.detail : pts[i], 72),
-        };
-      });
-      const icons = [
-        renderR1IconSvg('chart', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('target', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('trend-up', { size: 20, color: 'currentColor' }),
+    case 'asymmetric-bento-mosaic': {
+      const metaphorSvg = renderConceptualMetaphorSvg(model, ds, slideNumber);
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        hdrWithNum(),
+        `  <div class="mosaic-grid">`,
+        `    <figure class="mosaic-hero r1-choreo-panel">${metaphorSvg}</figure>`,
+        `    <div class="mosaic-right">`,
+        ...pts.map(
+          (n, i) => [
+            `      <article class="mosaic-tile r1-choreo-stagger-${i + 1}">`,
+            `        <span class="mosaic-idx">${escHtml(n.badge)}</span>`,
+            `        <div><h2 class="mosaic-h2">${escHtml(n.label)}</h2><p class="mosaic-p">${escHtml(n.detail)}</p></div>`,
+            `      </article>`,
+          ].join('\n'),
+        ),
+        `    </div>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.mosaic-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 26px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.mosaic-hero { width: 100%; height: 100%; max-height: 450px; margin: 0; display: flex; align-items: center; }`,
+        `.mosaic-right { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }`,
+        `.mosaic-tile { display: flex; align-items: flex-start; gap: 16px; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 14px; padding: 18px 20px; flex: 1; }`,
+        `.mosaic-idx { font-family: var(--r1-font-display); font-size: 32px; font-weight: 700; line-height: 1; color: var(--slide-accent); }`,
+        `.mosaic-h2 { font-size: 18px; color: var(--slide-text); margin: 0 0 4px; }`,
+        `.mosaic-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
       ];
-      const html = [
-        `<section class="r1-scene metric-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Key Signals · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-kpi-grid">`,
-        ...cards.map(
-          (c, i) => [
-            `    <article class="r1-kpi-card">`,
-            `      <span class="kpi-icon">${icons[i]}</span>`,
-            `      <div class="r1-kpi-value">${escHtml(c.value)}</div>`,
-            `      <h2 class="r1-kpi-label">${escHtml(c.label)}</h2>`,
-            `      <span class="r1-kpi-delta">${escHtml(c.delta)}</span>`,
+      break;
+    }
+
+    case 'typographic-manifesto-band': {
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        hdrWithNum(),
+        `  <blockquote class="man-quote r1-choreo-panel">`,
+        `    <p class="man-lead">${safeSub}</p>`,
+        `  </blockquote>`,
+        `  <div class="man-strip">`,
+        ...pts.map(
+          (n, i) => [
+            `    <article class="man-item r1-choreo-stagger-${i + 1}">`,
+            `      <span class="man-num">${escHtml(n.badge)}</span>`,
+            `      <h2 class="man-h2">${escHtml(n.label)}</h2>`,
+            `      <p class="man-p">${escHtml(n.detail)}</p>`,
             `    </article>`,
           ].join('\n'),
         ),
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.metric-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.kpi-icon { font-size: 16px; color: var(--slide-accent); }`,
-        `.r1-kpi-value { font-size: 56px; color: var(--slide-text); }`,
-        `.r1-kpi-label { font-size: 20px; color: var(--slide-text); }`,
-        `.r1-kpi-delta { font-size: 15px; color: var(--slide-muted); }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Quantitative signals', keyMessage: title, visualFocus: '3-column KPI grid' },
-      };
-    }
-
-    case 'data-chart': {
-      const items = blueprint?.dataVisual?.items?.slice(0, 5);
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const bars = items && items.length > 0
-        ? items.map((it) => ({
-            label: scrubCopy(it.label, 28),
-            value: scrubCopy(it.value, 18),
-            num: typeof it.numericValue === 'number' && Number.isFinite(it.numericValue) ? Math.max(0, it.numericValue) : 1,
-          }))
-        : pts.map((p, idx) => {
-            const kv = splitPointLabelValue(p, idx + 1);
-            return { label: kv.label, value: `${idx + 1}`, num: 100 - idx * 20 };
-          });
-      const maxNum = Math.max(1, ...bars.map((b) => b.num));
-      const html = [
-        `<section class="r1-scene data-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Data Breakdown · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-data-stage">`,
-        `    <figure class="r1-chart-panel" aria-label="Bar chart breakdown">`,
-        ...bars.map((b) => {
-          const pct = Math.max(10, Math.min(100, Math.round((b.num / maxNum) * 100)));
-          return [
-            `      <div class="r1-bar-row">`,
-            `        <span class="bar-name">${escHtml(b.label)}</span>`,
-            `        <div class="r1-bar-track"><div class="r1-bar-fill" style="width:${pct}%"></div></div>`,
-            `        <span class="bar-val">${escHtml(b.value)}</span>`,
-            `      </div>`,
-          ].join('\n');
-        }),
-        `    </figure>`,
-        `    <aside class="r1-callout-box data-notes">`,
-        `      <h2 class="note-h2">Analytical Takeaway</h2>`,
-        `      <p class="note-p">${safeSub}</p>`,
-        `    </aside>`,
-        `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.data-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.bar-name { font-size: 15px; font-weight: 600; color: var(--slide-text); }`,
-        `.bar-val { font-size: 15px; font-weight: 700; color: var(--slide-accent); text-align: right; }`,
-        `.data-notes { display: flex; flex-direction: column; justify-content: center; gap: 10px; }`,
-        `.note-h2 { font-size: 20px; color: var(--slide-text); margin: 0; }`,
-        `.note-p { font-size: 16px; line-height: 1.45; color: var(--slide-muted); margin: 0; }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Data visualization grounded in source series', keyMessage: title, visualFocus: 'Chart panel + analytical note' },
-      };
-    }
-
-    case 'process': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 4);
-      const icons = [
-        renderR1IconSvg('layers', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('cpu', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('shield', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('rocket', { size: 20, color: 'currentColor' }),
+      extraCss = [
+        `.man-quote { border-left: 6px solid var(--slide-accent); padding: 18px 32px; margin: 0; background: var(--slide-surface); border-radius: 0 16px 16px 0; }`,
+        `.man-lead { font-family: var(--r1-font-display); font-size: 28px; line-height: 1.32; color: var(--slide-text); margin: 0; }`,
+        `.man-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }`,
+        `.man-item { border-top: 2px solid var(--slide-line); padding-top: 16px; display: flex; flex-direction: column; gap: 6px; }`,
+        `.man-num { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+        `.man-h2 { font-size: 18px; color: var(--slide-text); margin: 0; }`,
+        `.man-p { font-size: 14.5px; line-height: 1.42; color: var(--slide-muted); margin: 0; }`,
       ];
-      const html = [
-        `<section class="r1-scene process-canvas">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Workflow · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <ol class="r1-process-flow">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return [
-            `    <li class="r1-process-node">`,
-            `      <span class="r1-step-badge">${idx + 1}</span>`,
-            `      <span class="node-icon">${icons[idx % icons.length]}</span>`,
-            `      <h2 class="node-title">${escHtml(kv.label)}</h2>`,
-            `      <p class="node-copy">${escHtml(kv.detail)}</p>`,
-            `    </li>`,
-          ].join('\n');
-        }),
-        `  </ol>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.process-canvas { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.r1-process-flow { list-style: none; padding: 0; margin: 0; }`,
-        `.node-icon { font-size: 16px; color: var(--slide-accent); }`,
-        `.node-title { font-size: 21px; color: var(--slide-text); }`,
-        `.node-copy { font-size: 15px; line-height: 1.4; color: var(--slide-muted); }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Process mechanics', keyMessage: title, visualFocus: '4-step ordered pipeline' },
-      };
+      break;
     }
 
-    case 'comparison': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const icons = [
-        renderR1IconSvg('alert', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('compass', { size: 20, color: 'currentColor' }),
-        renderR1IconSvg('award', { size: 20, color: 'currentColor' }),
+    case 'chapter-monument-divider': {
+      innerHtml = [
+        `  <div class="div-wrap">`,
+        `    <p class="div-num r1-choreo-kicker">${String(slideNumber).padStart(2, '0')}</p>`,
+        `    <h1 class="art-title div-h1 r1-choreo-title">${safeTitle}</h1>`,
+        `    <div class="hero-rule r1-anim-rule"></div>`,
+        `    <p class="div-sub r1-choreo-sub">${safeSub}</p>`,
+        `  </div>`,
+      ].join('\n');
+      extraCss = [
+        `.art-scene { background-image: linear-gradient(135deg, var(--slide-bg) 0%, var(--slide-surface-alt) 100%); justify-content: center; }`,
+        `.div-wrap { display: flex; flex-direction: column; justify-content: center; gap: 20px; max-width: 980px; }`,
+        `.div-num { font-family: var(--r1-font-display); font-size: 96px; font-weight: 700; line-height: 0.95; color: var(--slide-accent); margin: 0; }`,
+        `.div-h1 { font-size: 58px; line-height: 1.1; }`,
+        `.hero-rule { width: 96px; height: 4px; border-radius: 999px; background: var(--slide-accent); }`,
+        `.div-sub { font-size: 22px; line-height: 1.45; color: var(--slide-muted); margin: 0; max-width: 58ch; }`,
       ];
-      const html = [
-        `<section class="r1-scene comparison-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Comparison · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-compare-grid">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          const featured = idx === 2 ? ' is-featured' : '';
-          return [
-            `    <article class="r1-compare-col${featured}">`,
-            idx === 2
-              ? `      <span class="r1-pill">${icons[2]} Highlight</span>`
-              : `      <span class="col-icon">${icons[idx]}</span>`,
-            `      <h2 class="col-title">${escHtml(kv.label)}</h2>`,
-            `      <p class="col-copy">${escHtml(kv.detail)}</p>`,
-            `    </article>`,
-          ].join('\n');
-        }),
-        `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.comparison-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.col-icon { font-size: 16px; color: var(--slide-accent); }`,
-        `.col-title { font-size: 22px; color: var(--slide-text); }`,
-        `.col-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Strategic trade-offs', keyMessage: title, visualFocus: '3-lane comparison' },
-      };
+      break;
     }
 
-    case 'timeline': {
-      const i1 = renderR1IconSvg('clock', { size: 16, color: 'currentColor' });
-      const pts = ensurePoints(rawPoints, title, subtitle, 4);
-      const html = [
-        `<section class="r1-scene timeline-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">${i1} Sequence · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
+    case 'synthesis-closing-matrix': {
+      const checkSvg = renderR1IconSvg('check', { size: 16, color: 'currentColor' });
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        `  <header class="art-hdr">`,
+        `    <span class="art-eyebrow r1-choreo-kicker">${checkSvg} ${safeEyebrow}</span>`,
+        `    <h1 class="art-title close-h1 r1-choreo-title">${safeTitle}</h1>`,
         `  </header>`,
-        `  <ol class="r1-timeline-rail">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return [
-            `    <li class="r1-timeline-step">`,
-            `      <span class="tl-phase">Stage 0${idx + 1}</span>`,
-            `      <h2 class="tl-title">${escHtml(kv.label)}</h2>`,
-            `      <p class="tl-copy">${escHtml(kv.detail)}</p>`,
-            `    </li>`,
-          ].join('\n');
-        }),
-        `  </ol>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.timeline-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.r1-timeline-rail { list-style: none; padding-left: 0; margin: 0; }`,
-        `.tl-phase { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slide-accent); }`,
-        `.tl-title { font-size: 21px; color: var(--slide-text); }`,
-        `.tl-copy { font-size: 15px; line-height: 1.4; color: var(--slide-muted); }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Chronological milestones', keyMessage: title, visualFocus: 'Horizontal milestone rail' },
-      };
-    }
-
-    case 'diagram': {
-      const centerIcon = renderR1IconSvg(icon, { size: 28, color: accent });
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const html = [
-        `<section class="r1-scene diagram-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Structure · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-diagram-stage">`,
-        `    <figure class="diagram-hub" aria-label="System topology">`,
-        `      <svg width="520" height="250" viewBox="0 0 560 260" fill="none">`,
-        `        <line x1="280" y1="130" x2="110" y2="62" stroke="${escHtml(line)}" stroke-width="2" />`,
-        `        <line x1="280" y1="130" x2="450" y2="62" stroke="${escHtml(line)}" stroke-width="2" />`,
-        `        <line x1="280" y1="130" x2="110" y2="198" stroke="${escHtml(line)}" stroke-width="2" />`,
-        `        <line x1="280" y1="130" x2="450" y2="198" stroke="${escHtml(line)}" stroke-width="2" />`,
-        `        <circle cx="110" cy="62" r="22" stroke="${escHtml(accent)}" stroke-width="2" />`,
-        `        <circle cx="450" cy="62" r="22" stroke="${escHtml(accent)}" stroke-width="2" />`,
-        `        <circle cx="110" cy="198" r="22" stroke="${escHtml(accent)}" stroke-width="2" />`,
-        `        <circle cx="450" cy="198" r="22" stroke="${escHtml(accent)}" stroke-width="2" />`,
-        `        <circle cx="280" cy="130" r="46" stroke="${escHtml(accent)}" stroke-width="2.5" stroke-dasharray="6 4" />`,
-        `      </svg>`,
-        `      <span class="diagram-core-badge">${centerIcon}</span>`,
-        `    </figure>`,
-        `    <ul class="diagram-legend-list">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return `      <li class="r1-callout-box"><h2 class="diag-h2">${escHtml(kv.label)}</h2><p class="diag-p">${escHtml(kv.detail)}</p></li>`;
-        }),
-        `    </ul>`,
-        `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.diagram-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.diagram-hub { position: relative; display: flex; align-items: center; justify-content: center; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 16px; padding: 18px; }`,
-        `.diagram-core-badge { position: absolute; font-size: 16px; color: var(--slide-accent); }`,
-        `.diagram-legend-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }`,
-        `.diag-h2 { font-size: 19px; color: var(--slide-text); margin: 0 0 4px; }`,
-        `.diag-p { font-size: 15px; color: var(--slide-muted); margin: 0; }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'System relationships', keyMessage: title, visualFocus: 'Hub-and-spoke vector diagram' },
-      };
-    }
-
-    case 'infographic': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 4);
-      const html = [
-        `<section class="r1-scene info-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Synthesis · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-infographic-grid">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return [
-            `    <article class="r1-card info-tile">`,
-            `      <span class="r1-step-badge">0${idx + 1}</span>`,
-            `      <h2 class="info-h2">${escHtml(kv.label)}</h2>`,
-            `      <p class="info-p">${escHtml(kv.detail)}</p>`,
-            `    </article>`,
-          ].join('\n');
-        }),
-        `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.info-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.info-tile { padding: 20px 22px; gap: 8px; }`,
-        `.info-h2 { font-size: 20px; color: var(--slide-text); margin: 0; }`,
-        `.info-p { font-size: 15px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Structured 2x2 infographic', keyMessage: title, visualFocus: '2x2 numbered infographic cards' },
-      };
-    }
-
-    case 'divider': {
-      const html = [
-        `<section class="r1-scene r1-divider-stage divider-board">`,
-        `  <p class="r1-chapter-num">${String(slideNumber).padStart(2, '0')}</p>`,
-        `  <h1 class="divider-headline">${safeTitle}</h1>`,
-        `  <p class="divider-sub">${safeSub}</p>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.divider-board { ${vars} background-color: var(--slide-bg); }`,
-        `.divider-headline { font-size: 64px; line-height: 1.12; color: var(--slide-text); max-width: 960px; }`,
-        `.divider-sub { font-size: 22px; line-height: 1.4; color: var(--slide-muted); max-width: 780px; }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Chapter transition', keyMessage: title, visualFocus: 'Oversized section numeral' },
-      };
-    }
-
-    case 'quote': {
-      const html = [
-        `<section class="r1-scene quote-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Highlight · Slide ${slideNumber}</span>`,
-        `    <h1 class="quote-h1">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <blockquote class="r1-quote-stage">`,
-        `    <p class="quote-body">${safeSub}</p>`,
+        `  <blockquote class="close-quote r1-choreo-panel">`,
+        `    <p class="close-lead">${safeSub}</p>`,
         `  </blockquote>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.quote-board { ${vars} justify-content: center; background-color: var(--slide-bg); }`,
-        `.quote-h1 { font-size: 56px; line-height: 1.14; color: var(--slide-text); }`,
-        `.quote-body { font-size: 26px; line-height: 1.4; color: var(--slide-text); margin: 0; }`,
-      ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Editorial statement', keyMessage: title, visualFocus: 'Typography-led pull quote' },
-      };
-    }
-
-    case 'grid': {
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const icons = [
-        renderR1IconSvg('zap', { size: 22, color: 'currentColor' }),
-        renderR1IconSvg('users', { size: 22, color: 'currentColor' }),
-        renderR1IconSvg('database', { size: 22, color: 'currentColor' }),
-      ];
-      const html = [
-        `<section class="r1-scene bento-board">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">Pillars · Slide ${slideNumber}</span>`,
-        `    <h1 class="scene-heading">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <div class="r1-bento-grid">`,
-        ...pts.map((p, idx) => {
-          const kv = splitPointLabelValue(p, idx + 1);
-          return [
-            `    <article class="r1-bento-card">`,
-            `      <span class="bento-icon">${icons[idx % icons.length]}</span>`,
-            `      <h2 class="bento-title">${escHtml(kv.label)}</h2>`,
-            `      <p class="bento-copy">${escHtml(kv.detail)}</p>`,
+        `  <div class="close-strip">`,
+        ...pts.map(
+          (n, i) => [
+            `    <article class="close-card r1-choreo-stagger-${i + 1}">`,
+            `      <span class="close-idx">${escHtml(n.badge)}</span>`,
+            `      <h2 class="close-h2">${escHtml(n.label)}</h2>`,
+            `      <p class="close-p">${escHtml(n.detail)}</p>`,
             `    </article>`,
-          ].join('\n');
-        }),
+          ].join('\n'),
+        ),
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.bento-board { ${vars} background-color: var(--slide-bg); }`,
-        `.scene-heading { font-size: 56px; line-height: 1.15; color: var(--slide-text); }`,
-        `.bento-icon { font-size: 16px; color: var(--slide-accent); }`,
-        `.bento-title { font-size: 21px; color: var(--slide-text); }`,
-        `.bento-copy { font-size: 16px; line-height: 1.45; color: var(--slide-muted); }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Structured capability pillars', keyMessage: title, visualFocus: '3-column bento matrix' },
-      };
+      extraCss = [
+        `.art-scene { justify-content: center; gap: 26px; }`,
+        `.close-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.08; max-width: 980px; }`,
+        `.close-quote { border-left: 5px solid var(--slide-accent); padding: 14px 28px; margin: 0; }`,
+        `.close-lead { font-size: 21px; line-height: 1.42; color: var(--slide-text); margin: 0; }`,
+        `.close-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }`,
+        `.close-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-top: 3px solid var(--slide-accent); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }`,
+        `.close-idx { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+        `.close-h2 { font-size: 18px; color: var(--slide-text); margin: 0; }`,
+        `.close-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+      ];
+      break;
     }
 
-    case 'close': {
-      const iconSvg = renderR1IconSvg('check', { size: 18, color: 'currentColor' });
-      const pts = ensurePoints(rawPoints, title, subtitle, 3);
-      const html = [
-        `<section class="r1-scene close-statement">`,
-        `  <header class="r1-header-block">`,
-        `    <span class="r1-eyebrow">${iconSvg} Summary · Slide ${slideNumber}</span>`,
-        `    <h1 class="close-headline">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <blockquote class="closing-quote">`,
-        `    <p class="quote-copy">${safeSub}</p>`,
-        `  </blockquote>`,
-        `  <div class="r1-takeaway-strip">`,
-        ...pts.map((p, i) => `<article class="r1-glass-card close-cta-bar"><p class="close-next">0${i + 1} · ${escHtml(p)}</p></article>`),
+    case 'visual-metaphor-spotlight':
+    case 'split-60-40-diagram':
+    default: {
+      const svg =
+        compositionId === 'visual-metaphor-spotlight'
+          ? renderConceptualMetaphorSvg(model, ds, slideNumber)
+          : renderNetworkTopologySvg(model, ds, slideNumber);
+      const pts = model.nodes.slice(0, 3);
+      innerHtml = [
+        hdrWithNum(),
+        `  <div class="spot-grid">`,
+        `    <div class="spot-left">`,
+        `      <p class="spot-lead r1-choreo-sub">${safeSub}</p>`,
+        ...pts.map(
+          (n, i) => [
+            `      <article class="r1-callout-box spot-row r1-choreo-stagger-${i + 1}">`,
+            `        <h2 class="spot-h2">${escHtml(n.badge)} · ${escHtml(n.label)}</h2>`,
+            `        <p class="spot-p">${escHtml(n.detail)}</p>`,
+            `      </article>`,
+          ].join('\n'),
+        ),
+        `    </div>`,
+        `    <figure class="spot-svg r1-choreo-panel">${svg}</figure>`,
         `  </div>`,
-        sourceFooter,
-        `</section>`,
-      ].filter(Boolean).join('\n');
-      const css = [
-        `.close-statement {`,
-        `  ${vars}`,
-        `  justify-content: center;`,
-        `  gap: 24px;`,
-        `  background-color: var(--slide-bg);`,
-        `  background-image: linear-gradient(135deg, var(--slide-bg) 0%, color-mix(in srgb, var(--slide-accent) 12%, var(--slide-bg)) 100%);`,
-        `}`,
-        `.close-headline { font-size: 64px; line-height: 1.12; max-width: 980px; color: var(--slide-text); }`,
-        `.closing-quote { border-left: 5px solid var(--slide-accent); padding-left: 28px; margin: 0; }`,
-        `.quote-copy { font-size: 23px; line-height: 1.4; color: var(--slide-text); margin: 0; }`,
-        `.close-cta-bar { padding: 14px 18px; }`,
-        `.close-next { font-size: 15px; font-weight: 600; color: var(--slide-text); margin: 0; }`,
       ].join('\n');
-      return {
-        html,
-        css,
-        js: '',
-        narrative: { purpose: 'Decisive closing statement', keyMessage: title, visualFocus: '64px closing thesis and callout' },
-      };
+      extraCss = [
+        `.spot-grid { display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 32px; align-items: center; flex: 1; min-height: 0; }`,
+        `.spot-left { display: flex; flex-direction: column; gap: 14px; }`,
+        `.spot-lead { font-size: 17px; line-height: 1.44; color: var(--slide-muted); margin: 0 0 4px; }`,
+        `.spot-row { padding: 14px 18px; }`,
+        `.spot-h2 { font-size: 17px; color: var(--slide-text); margin: 0 0 3px; }`,
+        `.spot-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+        `.spot-svg { width: 100%; height: 100%; max-height: 450px; margin: 0; display: flex; align-items: center; }`,
+      ];
+      break;
     }
   }
+
+  const html = [
+    `<section class="r1-scene art-scene" data-layout="${escHtml(compositionId)}" data-motion="${escHtml(choreo.profile)}">`,
+    innerHtml,
+    footer,
+    `</section>`,
+  ].filter(Boolean).join('\n');
+
+  const css = [...baseSceneCss, ...extraCss].join('\n');
+
+  return {
+    html,
+    css,
+    js: '',
+    compositionId,
+    transformationKind: model.kind,
+    transition: { kind: choreo.transitionKind, duration: choreo.transitionDurationSec },
+    narrative: {
+      purpose: `${compositionId} (${model.kind})`,
+      keyMessage: model.headline,
+      visualFocus: `${ds.artDirectionName} · ${choreo.profile}`,
+    },
+  };
 }
 
 export interface InstantCoverArgs {
@@ -946,31 +981,41 @@ export interface InstantCoverArgs {
 }
 
 /**
- * Build deterministic Slide 1 cover operations (<1ms) so streaming UI can display
- * an agency-grade Slide 1 immediately while parallel shards generate the deck.
+ * Build deterministic Slide 1 cover operations (<2ms) emitting bespoke Art Direction
+ * theme tokens (`update_theme`), Slide 1 hero artwork, and finite motion choreography.
  */
 export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
-  const theme = getTheme(pickAgencyThemeName(args.intent, args.themeName));
+  const ds = resolveSlideDesignSystem(args.intent, args.themeName, args.direction);
   const subject = deriveSubjectPhrase(args.intent, args.title);
   const meta = slideTopicFromPlan(1, Math.max(1, args.totalSlides), subject, undefined, args.direction);
-  const scene = renderArchetypeScene({
+  const scene = renderArtDirectedSlideScene({
     family: 'hero',
     slideNumber: 1,
     totalSlides: Math.max(1, args.totalSlides),
     title: meta.title,
     subtitle: meta.subtitle,
     subject,
-    theme,
+    designSystem: ds,
   });
 
   const ops: AgentOp[] = [
-    { op: 'apply_theme', theme: theme.name },
+    { op: 'apply_theme', theme: ds.baseThemeName },
+    {
+      op: 'update_theme',
+      theme: {
+        name: ds.artDirectionName,
+        variant: ds.variant,
+        tokens: { ...ds.tokens },
+        fontPair: { display: ds.fontPair.display, body: ds.fontPair.body },
+      },
+    },
     { op: 'update_title', title: subject },
   ];
   if (args.hasExistingSlide && args.defaultSlideId) {
     ops.push(
       { op: 'rename_slide', slideId: args.defaultSlideId, name: meta.title.slice(0, 60) },
-      { op: 'set_slide_background', slideId: args.defaultSlideId, fill: theme.slideBackground },
+      { op: 'set_slide_background', slideId: args.defaultSlideId, fill: ds.tokens.bg },
+      { op: 'set_slide_transition', slideId: args.defaultSlideId, transition: scene.transition.kind, duration: scene.transition.duration },
       {
         op: 'set_slide_source',
         slideId: args.defaultSlideId,
@@ -981,7 +1026,8 @@ export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
   } else {
     ops.push(
       { op: 'create_slide', ref: 's1', name: meta.title.slice(0, 60) },
-      { op: 'set_slide_background', slideRef: 's1', fill: theme.slideBackground },
+      { op: 'set_slide_background', slideRef: 's1', fill: ds.tokens.bg },
+      { op: 'set_slide_transition', slideRef: 's1', transition: scene.transition.kind, duration: scene.transition.duration },
       {
         op: 'set_slide_source',
         slideRef: 's1',
@@ -994,20 +1040,22 @@ export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
 }
 
 /**
- * Build blueprint-grounded operations for a single existing or new slide. Used
- * both by shard recovery and empty-slide self-healing so recovered slides keep
- * exact topic & source fidelity instead of placeholder filler.
+ * Build blueprint-grounded operations for one slide with full Art Direction,
+ * bespoke SVG synthesis, and purposeful slide transition.
  */
 export function buildBlueprintSlideOperations(args: {
   blueprint: BlueprintSlideInput;
   totalSlides: number;
   subject: string;
+  deckIntent?: string;
   themeName?: string;
+  direction?: CreativeDirection;
+  designSystem?: ArtDirectedDesignSystem;
   target: { mode: 'existing'; slideId: string } | { mode: 'new'; slideRef: string };
   allowedAssetIds?: ReadonlySet<string>;
 }): AgentOp[] {
-  const { blueprint, totalSlides, subject, themeName, target, allowedAssetIds } = args;
-  const theme = getTheme(pickAgencyThemeName(subject, themeName));
+  const { blueprint, totalSlides, subject, deckIntent, themeName, direction, target, allowedAssetIds } = args;
+  const ds = args.designSystem ?? resolveSlideDesignSystem(subject, themeName, direction);
   const verifiedAssetId =
     blueprint.imageAssetId && (!allowedAssetIds || allowedAssetIds.has(blueprint.imageAssetId))
       ? blueprint.imageAssetId
@@ -1016,14 +1064,15 @@ export function buildBlueprintSlideOperations(args: {
     ...blueprint,
     imageAssetId: verifiedAssetId,
   };
-  const scene = renderArchetypeScene({
+  const scene = renderArtDirectedSlideScene({
     family: safeBp.layoutFamily,
     slideNumber: safeBp.slideNumber,
     totalSlides,
     title: safeBp.title,
     subtitle: safeBp.keyMessage,
     subject,
-    theme,
+    deckIntent,
+    designSystem: ds,
     blueprint: safeBp,
   });
   const slideName = scrubCopy(safeBp.title, 60) || `Slide ${safeBp.slideNumber}`;
@@ -1032,7 +1081,8 @@ export function buildBlueprintSlideOperations(args: {
   if (target.mode === 'existing') {
     ops.push(
       { op: 'rename_slide', slideId: target.slideId, name: slideName },
-      { op: 'set_slide_background', slideId: target.slideId, fill: theme.slideBackground },
+      { op: 'set_slide_background', slideId: target.slideId, fill: ds.tokens.bg },
+      { op: 'set_slide_transition', slideId: target.slideId, transition: scene.transition.kind, duration: scene.transition.duration },
       {
         op: 'set_slide_source',
         slideId: target.slideId,
@@ -1045,17 +1095,18 @@ export function buildBlueprintSlideOperations(args: {
         op: 'add_element',
         slideId: target.slideId,
         kind: 'image',
-        x: 650,
-        y: 120,
-        w: 550,
-        h: 480,
+        x: 620,
+        y: 110,
+        w: 580,
+        h: 490,
         props: { assetId: verifiedAssetId },
       });
     }
   } else {
     ops.push(
       { op: 'create_slide', ref: target.slideRef, name: slideName },
-      { op: 'set_slide_background', slideRef: target.slideRef, fill: theme.slideBackground },
+      { op: 'set_slide_background', slideRef: target.slideRef, fill: ds.tokens.bg },
+      { op: 'set_slide_transition', slideRef: target.slideRef, transition: scene.transition.kind, duration: scene.transition.duration },
       {
         op: 'set_slide_source',
         slideRef: target.slideRef,
@@ -1068,10 +1119,10 @@ export function buildBlueprintSlideOperations(args: {
         op: 'add_element',
         slideRef: target.slideRef,
         kind: 'image',
-        x: 650,
-        y: 120,
-        w: 550,
-        h: 480,
+        x: 620,
+        y: 110,
+        w: 580,
+        h: 490,
         props: { assetId: verifiedAssetId },
       });
     }
@@ -1088,14 +1139,15 @@ export interface FallbackShardArgs {
   allowedAssetIds?: ReadonlySet<string>;
   direction?: CreativeDirection;
   themeName?: string;
+  designSystem?: ArtDirectedDesignSystem;
   hasExistingSlide: boolean;
   defaultSlideId: string;
 }
 
 /**
- * Deterministic blueprint-grounded recovery for one shard when its LLM worker
- * fails or misses slides. Uses real blueprint points, charts, and verified image
- * assets when available.
+ * Deterministic blueprint-grounded synthesis/recovery for one shard. Emits
+ * custom Art Direction tokens (`update_theme`), varied non-repeating spatial
+ * compositions, inline SVG diagrams/charts/maps, and coordinated transitions.
  */
 export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[] {
   const {
@@ -1110,14 +1162,22 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
     hasExistingSlide,
     defaultSlideId,
   } = args;
-  const resolvedThemeName = pickAgencyThemeName(intent, themeName);
-  const theme = getTheme(resolvedThemeName);
+  const ds = args.designSystem ?? resolveSlideDesignSystem(intent, themeName, direction);
   const subject = deriveSubjectPhrase(intent);
   const ops: AgentOp[] = [];
 
   if (shard.shardIndex === 0) {
     ops.push(
-      { op: 'apply_theme', theme: theme.name },
+      { op: 'apply_theme', theme: ds.baseThemeName },
+      {
+        op: 'update_theme',
+        theme: {
+          name: ds.artDirectionName,
+          variant: ds.variant,
+          tokens: { ...ds.tokens },
+          fontPair: { display: ds.fontPair.display, body: ds.fontPair.body },
+        },
+      },
       { op: 'update_title', title: subject },
       {
         op: 'set_deck_story',
@@ -1127,11 +1187,42 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
           goal: direction?.purpose,
           tone: direction?.tone,
           narrativeArc: direction?.narrative,
-          visualLanguage: theme.name,
+          visualLanguage: ds.artDirectionName,
         },
       },
     );
   }
+
+  const deckInputs = Array.from({ length: Math.max(1, totalSlides) }, (_, idx) => {
+    const n = idx + 1;
+    const bpN = blueprintSlides?.find((s) => s.slideNumber === n);
+    const metaN = slideTopicFromPlan(n, totalSlides, subject, slidePlan, direction, bpN);
+    const modelN = transformSlideContent({
+      slideNumber: n,
+      totalSlides,
+      title: metaN.title,
+      subtitle: metaN.subtitle,
+      role: bpN?.role,
+      layoutFamily: metaN.family,
+      contentPoints: metaN.points,
+      visualEvidence: bpN?.visualEvidence,
+      subject,
+      domain: ds.domain,
+      intent: `${subject} ${metaN.title} ${metaN.subtitle}`,
+      imageAssetId: bpN?.imageAssetId,
+    });
+    return {
+      slideNumber: n,
+      totalSlides,
+      role: bpN?.role,
+      layoutFamily: metaN.family,
+      transformationKind:
+        (bpN?.transformationKind as VisualTransformationKind | undefined) ?? modelN.kind,
+      hasChart: Boolean(bpN?.dataVisual || modelN.chart),
+      hasImageAsset: Boolean(bpN?.imageAssetId),
+    };
+  });
+  const deckCompositions = sequenceDeckCompositions(deckInputs, ds);
 
   for (let slideNum = shard.startSlide; slideNum <= shard.endSlide; slideNum += 1) {
     const bp = blueprintSlides?.find((s) => s.slideNumber === slideNum);
@@ -1145,10 +1236,15 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
             } as const);
       ops.push(
         ...buildBlueprintSlideOperations({
-          blueprint: bp,
+          blueprint: bp.compositionBlueprint
+            ? bp
+            : { ...bp, compositionBlueprint: deckCompositions[slideNum - 1]?.id },
           totalSlides,
           subject,
-          themeName: theme.name,
+          deckIntent: intent,
+          themeName: ds.baseThemeName,
+          direction,
+          designSystem: ds,
           target,
           allowedAssetIds,
         }),
@@ -1157,21 +1253,24 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
     }
 
     const meta = slideTopicFromPlan(slideNum, totalSlides, subject, slidePlan, direction);
-    const scene = renderArchetypeScene({
+    const scene = renderArtDirectedSlideScene({
       family: meta.family,
       slideNumber: slideNum,
       totalSlides,
       title: meta.title,
       subtitle: meta.subtitle,
       subject,
-      theme,
+      deckIntent: intent,
+      designSystem: ds,
+      compositionId: deckCompositions[slideNum - 1]?.id,
     });
     const slideName = meta.title.slice(0, 60) || `Slide ${slideNum}`;
 
     if (slideNum === 1 && hasExistingSlide && defaultSlideId) {
       ops.push(
         { op: 'rename_slide', slideId: defaultSlideId, name: slideName },
-        { op: 'set_slide_background', slideId: defaultSlideId, fill: theme.slideBackground },
+        { op: 'set_slide_background', slideId: defaultSlideId, fill: ds.tokens.bg },
+        { op: 'set_slide_transition', slideId: defaultSlideId, transition: scene.transition.kind, duration: scene.transition.duration },
         {
           op: 'set_slide_source',
           slideId: defaultSlideId,
@@ -1185,7 +1284,8 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
     const ref = shard.shardIndex === 0 ? `s${slideNum}` : `sh${shard.shardIndex}_s${slideNum}`;
     ops.push(
       { op: 'create_slide', ref, name: slideName },
-      { op: 'set_slide_background', slideRef: ref, fill: theme.slideBackground },
+      { op: 'set_slide_background', slideRef: ref, fill: ds.tokens.bg },
+      { op: 'set_slide_transition', slideRef: ref, transition: scene.transition.kind, duration: scene.transition.duration },
       {
         op: 'set_slide_source',
         slideRef: ref,

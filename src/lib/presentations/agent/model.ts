@@ -91,7 +91,7 @@ const VALID_OPS = [
   'add_element', 'duplicate_element', 'remove_element', 'move_element', 'resize_element',
   'rotate_element', 'update_text', 'update_run', 'update_appearance', 'set_layer',
   'set_lock', 'set_hidden', 'update_slot', 'set_crop', 'group', 'ungroup', 'align',
-  'distribute', 'stack', 'update_data', 'apply_theme', 'update_title',
+  'distribute', 'stack', 'update_data', 'apply_theme', 'update_theme', 'update_title',
   'set_animation', 'set_custom_code', 'set_slide_source',
   'set_deck_story',
 ].join(', ');

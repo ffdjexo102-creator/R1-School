@@ -543,6 +543,28 @@ export function translateOp(
       if (!R1_THEMES.some((t) => t.name === op.theme)) throw new Error(`Unknown theme ${op.theme}`);
       return { type: 'apply_theme', label: `AI: theme ${op.theme}`, payload: { theme: op.theme } };
     }
+    case 'update_theme': {
+      assertNoDangerousMarkup(op.theme, 'update_theme');
+      const unsafeCssRe = /url\s*\(|@import|;|[{}]|expression\s*\(/i;
+      if (op.theme.tokens) {
+        for (const [k, v] of Object.entries(op.theme.tokens)) {
+          if (!/^[a-zA-Z0-9_-]{1,40}$/.test(k)) {
+            throw new Error(`Invalid theme token key "${k}"`);
+          }
+          if (unsafeCssRe.test(v)) {
+            throw new Error(`Unsafe CSS value in theme token "${k}"`);
+          }
+        }
+      }
+      if (op.theme.fontPair) {
+        for (const [fk, fv] of Object.entries(op.theme.fontPair)) {
+          if (typeof fv === 'string' && unsafeCssRe.test(fv)) {
+            throw new Error(`Unsafe CSS value in fontPair.${fk}`);
+          }
+        }
+      }
+      return { type: 'update_theme', label: 'AI: custom design system', payload: { theme: op.theme } };
+    }
     case 'update_title': {
       assertNoDangerousMarkup({ title: op.title }, 'update_title');
       return { type: 'update_title', label: 'AI: rename', payload: { title: op.title } };

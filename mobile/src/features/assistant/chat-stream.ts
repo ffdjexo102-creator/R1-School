@@ -8,13 +8,14 @@
  * true AbortSignal cancellation, 401 refresh retry, and graceful JSON fallback.
  */
 
-import { AppError, isAbort, kindForStatus } from '@/lib/api/errors';
+import { AppError, isAbort } from '@/lib/api/errors';
 import { API_ORIGIN, IS_API_ORIGIN_CONFIGURED, SUPABASE_URL } from '@/lib/supabase/env';
 import {
   buildUrl,
-  getSessionForBridge,
+  parseApiErrorPayload,
   r1Fetch,
-  refreshSessionForBridge,
+  refreshSessionDetailedForBridge,
+  resolveBridgeSession,
 } from '@/features/shared/r1fetch';
 import { buildSessionCookieHeader, type BridgeableSession } from '@/features/shared/session-cookie';
 
@@ -93,6 +94,7 @@ interface ParsedSseState {
   accumulated: string;
   model?: string;
   error?: string;
+  errorCode?: string;
   done: boolean;
   remainder: string;
 }
@@ -120,6 +122,7 @@ export function consumeSseChunk(chunk: string, state: ParsedSseState): { delta: 
         content?: string;
         message?: string;
         error?: string;
+        code?: string;
         done?: boolean;
         model?: string;
       };
@@ -128,6 +131,9 @@ export function consumeSseChunk(chunk: string, state: ParsedSseState): { delta: 
       }
       if (typeof frame.error === 'string' && frame.error) {
         state.error = frame.error;
+      }
+      if (typeof frame.code === 'string' && frame.code) {
+        state.errorCode = frame.code;
       }
       const token =
         frame.choices?.[0]?.delta?.content ??
@@ -151,18 +157,24 @@ export function consumeSseChunk(chunk: string, state: ParsedSseState): { delta: 
 }
 
 function parseErrorPayload(status: number, bodyText: string): AppError {
-  let detail = `/api/ai/chat -> HTTP ${status}`;
-  let requestId: string | undefined;
-  if (bodyText) {
-    try {
-      const parsed = JSON.parse(bodyText) as { error?: string; requestId?: string };
-      if (typeof parsed.error === 'string' && parsed.error) detail = parsed.error;
-      if (typeof parsed.requestId === 'string') requestId = parsed.requestId;
-    } catch {
-      if (bodyText.length <= 240) detail = bodyText;
-    }
-  }
-  return new AppError(kindForStatus(status), { status, detail, requestId });
+  return parseApiErrorPayload('/api/ai/chat', status, bodyText);
+}
+
+interface XhrAuthHeaders {
+  cookieHeader: string | null;
+  authorizationHeader: string | null;
+}
+
+function buildXhrAuthHeaders(session: BridgeableSession | null): XhrAuthHeaders {
+  return {
+    cookieHeader: buildSessionCookieHeader(session, SUPABASE_URL),
+    authorizationHeader: session?.access_token ? `Bearer ${session.access_token}` : null,
+  };
+}
+
+function extractSessionUserId(session: BridgeableSession | null | undefined): string | null {
+  const uid = (session?.user as { id?: unknown } | undefined)?.id;
+  return typeof uid === 'string' && uid ? uid : null;
 }
 
 interface XhrAttemptOutcome {
@@ -175,7 +187,7 @@ interface XhrAttemptOutcome {
 
 function runXhrStreamAttempt(
   url: string,
-  cookieHeader: string,
+  authHeaders: XhrAuthHeaders,
   bodyJson: string,
   timeoutMs: number,
   startedAt: number,
@@ -261,7 +273,12 @@ function runXhrStreamAttempt(
     xhr.open('POST', url, true);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.setRequestHeader('Accept', 'text/event-stream, application/json');
-    xhr.setRequestHeader('Cookie', cookieHeader);
+    if (authHeaders.authorizationHeader) {
+      xhr.setRequestHeader('Authorization', authHeaders.authorizationHeader);
+    }
+    if (authHeaders.cookieHeader) {
+      xhr.setRequestHeader('Cookie', authHeaders.cookieHeader);
+    }
     xhr.withCredentials = false;
 
     xhr.onprogress = () => {
@@ -287,9 +304,19 @@ function runXhrStreamAttempt(
       const contentType = xhr.getResponseHeader('content-type') || '';
       if (contentType.includes('application/json') || bodyText.trimStart().startsWith('{')) {
         try {
-          const parsed = JSON.parse(bodyText) as { message?: string; model?: string; error?: string };
+          const parsed = JSON.parse(bodyText) as {
+            message?: string;
+            model?: string;
+            error?: string;
+            code?: string;
+          };
           if (parsed.error && !parsed.message) {
-            fail(new AppError('server', { status, detail: parsed.error }));
+            fail(
+              parseErrorPayload(
+                parsed.code === 'ai_key_missing' || parsed.code === 'invalid_ai_key' ? 400 : 502,
+                bodyText,
+              ),
+            );
             return;
           }
           const reply = (parsed.message ?? '').trim();
@@ -312,7 +339,14 @@ function runXhrStreamAttempt(
       }
 
       if (state.error && !state.accumulated.trim()) {
-        fail(new AppError('server', { status: 502, detail: state.error }));
+        const errStatus =
+          state.errorCode === 'ai_key_missing' || state.errorCode === 'invalid_ai_key' ? 400 : 502;
+        fail(
+          parseErrorPayload(
+            errStatus,
+            JSON.stringify({ error: state.error, ...(state.errorCode ? { code: state.errorCode } : {}) }),
+          ),
+        );
         return;
       }
 
@@ -370,13 +404,25 @@ export async function streamTutorChat(
     return { text, model: res?.model, ttftMs: totalMs, totalMs, aborted: false };
   }
 
-  const buildCookie = (session: BridgeableSession | null) =>
-    buildSessionCookieHeader(session, SUPABASE_URL);
+  const resolved = await resolveBridgeSession();
+  if (!resolved.session) {
+    if (resolved.networkError) {
+      throw new AppError('offline', { detail: 'Network unavailable while refreshing session.' });
+    }
+    throw new AppError('unauthorized', {
+      status: 401,
+      code: 'session_expired',
+      detail: 'Your session has expired. Please sign in again.',
+    });
+  }
 
-  const session = await getSessionForBridge();
-  const cookieHeader = buildCookie(session);
-  if (!cookieHeader) {
-    throw new AppError('unauthorized');
+  const initialAuth = buildXhrAuthHeaders(resolved.session);
+  if (!initialAuth.cookieHeader && !initialAuth.authorizationHeader) {
+    throw new AppError('unauthorized', {
+      status: 401,
+      code: 'session_expired',
+      detail: 'Your session has expired. Please sign in again.',
+    });
   }
 
   const url = buildUrl('/api/ai/chat', undefined, API_ORIGIN);
@@ -385,7 +431,7 @@ export async function streamTutorChat(
   try {
     let outcome = await runXhrStreamAttempt(
       url,
-      cookieHeader,
+      initialAuth,
       bodyJson,
       timeoutMs,
       startedAt,
@@ -394,22 +440,38 @@ export async function streamTutorChat(
     );
 
     if (outcome.status === 401 && !outcome.aborted) {
-      const refreshed = await refreshSessionForBridge();
-      const nextCookie = buildCookie(refreshed);
-      if (!nextCookie) {
-        throw new AppError('unauthorized');
+      const initialErr = parseErrorPayload(401, outcome.text);
+      // Do NOT trigger session refresh or mask AI provider key failures as session expiration.
+      if (initialErr.kind !== 'unauthorized') {
+        throw initialErr;
       }
+
+      const refreshed = await refreshSessionDetailedForBridge(extractSessionUserId(resolved.session));
+      if (refreshed.networkError) {
+        throw new AppError('offline', { detail: 'Network unavailable while refreshing session.' });
+      }
+      const nextAuth = buildXhrAuthHeaders(refreshed.session);
+      if (!refreshed.session?.access_token || (!nextAuth.cookieHeader && !nextAuth.authorizationHeader)) {
+        throw new AppError('unauthorized', {
+          status: 401,
+          code: 'session_expired',
+          detail: initialErr.message,
+          requestId: initialErr.requestId,
+        });
+      }
+
       outcome = await runXhrStreamAttempt(
         url,
-        nextCookie,
+        nextAuth,
         bodyJson,
         timeoutMs,
         startedAt,
         options.signal,
         options.onToken,
       );
-      if (outcome.status === 401) {
-        throw new AppError('unauthorized');
+      if (outcome.status === 401 && !outcome.aborted) {
+        const retryErr = parseErrorPayload(401, outcome.text);
+        throw retryErr;
       }
     }
 

@@ -55,17 +55,15 @@ export async function updateSession(request: NextRequest): Promise<{
         fetch: observedFetch as any,
       },
       cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value;
+        getAll() {
+          return request.cookies.getAll();
         },
-        set(name: string, value: string, options: CookieOptions) {
-          // options (ssr defaults) spread FIRST so the hardened flags always win
-          request.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
-          response.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
-        },
-        remove(name: string, options: CookieOptions) {
-          request.cookies.set({ name, value: '', ...middlewareCookieOptions(name, options) });
-          response.cookies.set({ name, value: '', ...middlewareCookieOptions(name, options) });
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            // options (ssr defaults) spread FIRST so the hardened flags always win
+            request.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
+            response.cookies.set({ name, value, ...middlewareCookieOptions(name, options) });
+          }
         },
       },
     }

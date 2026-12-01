@@ -36,18 +36,20 @@ const MESSAGE_KEYS: Record<ErrorKind, MessageKey> = {
 export class AppError extends Error {
   readonly kind: ErrorKind;
   readonly status?: number;
+  readonly code?: string;
   readonly messageKey: MessageKey;
   /** Server-provided `requestId`, surfaced for support without leaking detail. */
   readonly requestId?: string;
 
   constructor(
     kind: ErrorKind,
-    options: { status?: number; detail?: string; requestId?: string } = {},
+    options: { status?: number; code?: string; detail?: string; requestId?: string } = {},
   ) {
     super(options.detail ?? kind);
     this.name = 'AppError';
     this.kind = kind;
     this.status = options.status;
+    this.code = options.code;
     this.requestId = options.requestId;
     this.messageKey = MESSAGE_KEYS[kind];
   }

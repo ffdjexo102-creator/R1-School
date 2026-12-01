@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
-import { getSupabasePublicConfig, getSupabaseUrl } from './public-config';
+import { cookies, headers } from 'next/headers';
+import { getSupabaseProjectRef, getSupabasePublicConfig, getSupabaseUrl } from './public-config';
 import { isSupabaseAuthSessionCookieName } from './session-recovery';
 
 // Auth cookies are hardened at write time so they can never be created
@@ -27,17 +27,53 @@ export function serverCookieOptions(name: string, options: CookieOptions): Cooki
     : { ...options, ...HARDENED_COOKIE_OPTIONS };
 }
 
+export function extractBearerTokenFromHeader(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const match = /^Bearer\s+(\S+)$/i.exec(value.trim());
+  return match?.[1] || null;
+}
+
+async function getRequestBearerToken(): Promise<string | null> {
+  if (typeof headers !== 'function') return null;
+  try {
+    const headerStore = await headers();
+    return extractBearerTokenFromHeader(headerStore?.get?.('authorization'));
+  } catch {
+    // Outside a request scope or partial test mock — fall back to cookies.
+    return null;
+  }
+}
+
 export function createServerSupabaseClient() {
   const { url, anonKey } = getSupabasePublicConfig();
+  const projectRef = getSupabaseProjectRef();
+  const authCookieName = projectRef ? `sb-${projectRef}-auth-token` : 'sb-auth-token';
+
   return createServerClient(
     url,
     anonKey,
     {
       cookies: {
-        // Next.js 16 requires awaiting cookies(). The Supabase SSR client
+        // Next.js 16 requires awaiting cookies() / headers(). The Supabase SSR client
         // supports async cookie methods, so callers can keep creating this
         // client synchronously instead of awaiting at every call site.
         async getAll() {
+          const bearerToken = await getRequestBearerToken();
+          if (bearerToken) {
+            return [
+              {
+                name: authCookieName,
+                value: JSON.stringify({
+                  access_token: bearerToken,
+                  refresh_token: '',
+                  token_type: 'bearer',
+                  expires_in: 3600,
+                  expires_at: Math.floor(Date.now() / 1000) + 300,
+                  user: { id: '' },
+                }),
+              },
+            ];
+          }
           try {
             return (await cookies()).getAll();
           } catch (error) {
@@ -51,6 +87,10 @@ export function createServerSupabaseClient() {
           }
         },
         async setAll(cookiesToSet) {
+          // Stateless Bearer API requests never mint or overwrite browser auth cookies.
+          if (await getRequestBearerToken()) {
+            return;
+          }
           try {
             const cookieStore = await cookies();
             for (const { name, value, options } of cookiesToSet) {

@@ -112,6 +112,27 @@ function serviceUnavailable(): NextResponse {
   return NextResponse.json({ error: 'Service temporarily unavailable — please retry' }, { status: 503 });
 }
 
+async function fetchRolesFromClient(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+): Promise<RoleName[]> {
+  try {
+    const { data, error } = await supabase.rpc('get_my_roles');
+    if (error) {
+      const e: any = error;
+      if (e?.status === 0 || e?.message === 'fetch failed') {
+        console.warn('[rbac] get_my_roles temporarily unreachable — treating as no roles');
+        return [];
+      }
+    }
+    const raw = Array.isArray(data) ? data : [];
+    return raw
+      .map((r) => (String(r) === 'super_admin' ? 'admin' : (r as RoleName)))
+      .filter((r): r is RoleName => ROLES.includes(r));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Resolve the CURRENT USER'S TRUSTED ROLES from the database (user_roles via
  * the get_my_roles SECURITY DEFINER RPC). The client can never tamper with
@@ -128,18 +149,7 @@ export async function getServerRoles(): Promise<RoleName[]> {
     }
     if (!user) return [];
 
-    const { data, error } = await supabase.rpc('get_my_roles');
-    if (error) {
-      const e: any = error;
-      if (e?.status === 0 || e?.message === 'fetch failed') {
-        console.warn('[rbac] get_my_roles temporarily unreachable — treating as no roles');
-        return [];
-      }
-    }
-    const raw = Array.isArray(data) ? data : [];
-    return raw
-      .map((r) => (String(r) === 'super_admin' ? 'admin' : (r as RoleName)))
-      .filter((r): r is RoleName => ROLES.includes(r));
+    return fetchRolesFromClient(supabase);
   } catch {
     return [];
   }
@@ -162,7 +172,7 @@ export async function requireAnyRole(required: RoleName[]): Promise<GuardResult>
   if (unreachable) return { ok: false, response: serviceUnavailable() };
   if (!user) return { ok: false, response: unauthorized() };
 
-  const roles = await getServerRoles();
+  const roles = await fetchRolesFromClient(supabase);
   const allowed = required.some((r) => satisfiesRole(roles, r));
   if (!allowed) return { ok: false, response: forbidden() };
 
@@ -178,5 +188,5 @@ export async function requireAuth(): Promise<GuardResult> {
   const { user, unreachable } = await getVerifiedUser(supabase);
   if (unreachable) return { ok: false, response: serviceUnavailable() };
   if (!user) return { ok: false, response: unauthorized() };
-  return { ok: true, user, roles: await getServerRoles() };
+  return { ok: true, user, roles: await fetchRolesFromClient(supabase) };
 }

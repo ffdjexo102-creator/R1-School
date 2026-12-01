@@ -83,6 +83,7 @@ const PARALLEL_THRESHOLD_SLIDES = 5;
 
 const DECK_LEVEL_OPS = new Set<AgentOp['op']>([
   'apply_theme',
+  'update_theme',
   'update_title',
   'set_deck_story',
 ]);
@@ -192,7 +193,7 @@ export function buildShardUserPrompt(args: BuildShardUserPromptArgs): string {
 
   if (shard.shardIndex === 0) {
     assignmentLines.push(
-      `1. Emit deck-level setup ops once: apply_theme (exact R1 theme name), update_title, and set_deck_story.`,
+      `1. Emit deck-level setup ops once: apply_theme (base theme), update_theme (custom Art Direction tokens & fontPair when specified in the Blueprint), update_title, and set_deck_story.`,
     );
     if (hasExistingSlide) {
       assignmentLines.push(
@@ -656,6 +657,32 @@ export async function runParallelDeckGeneration(
   }
 
   const merged = mergeShardOperations(shardResults, requestedSlides, hasExistingSlide, defaultSlideId);
+  if (
+    blueprint?.designSystem?.tokens &&
+    !merged.operations.some((op) => op.op === 'update_theme')
+  ) {
+    const customThemeOp: AgentOp = {
+      op: 'update_theme',
+      theme: {
+        name: blueprint.designSystem.artDirectionName || blueprint.themeName,
+        tokens: blueprint.designSystem.tokens,
+        ...(blueprint.designSystem.fontPair
+          ? {
+              fontPair: {
+                ...(blueprint.designSystem.fontPair.display ? { display: blueprint.designSystem.fontPair.display } : {}),
+                ...(blueprint.designSystem.fontPair.body ? { body: blueprint.designSystem.fontPair.body } : {}),
+              },
+            }
+          : {}),
+      },
+    };
+    const applyIdx = merged.operations.findIndex((op) => op.op === 'apply_theme');
+    if (applyIdx >= 0) {
+      merged.operations.splice(applyIdx + 1, 0, customThemeOp);
+    } else {
+      merged.operations.unshift(customThemeOp);
+    }
+  }
   return {
     ...merged,
     fallbackShards: fallbackShards.sort((a, b) => a - b),

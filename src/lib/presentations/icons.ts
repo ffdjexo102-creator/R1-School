@@ -26,7 +26,17 @@ export type R1IconName =
   | 'compass'
   | 'award'
   | 'building'
-  | 'microscope';
+  | 'microscope'
+  | 'atom'
+  | 'leaf'
+  | 'landmark'
+  | 'scale'
+  | 'git-branch'
+  | 'activity'
+  | 'flame'
+  | 'droplets'
+  | 'mountain'
+  | 'book-open';
 
 /**
  * Clean 24x24 stroke-based icon geometry (Lucide-compatible vector paths).
@@ -77,6 +87,26 @@ export const R1_ICON_PATHS: Record<R1IconName, string> = {
     '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
   microscope:
     '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>',
+  atom:
+    '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+  leaf:
+    '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  landmark:
+    '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+  scale:
+    '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  'git-branch':
+    '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  activity:
+    '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  flame:
+    '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  droplets:
+    '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
+  mountain:
+    '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+  'book-open':
+    '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
 };
 
 export const R1_ICON_NAMES = Object.keys(R1_ICON_PATHS) as R1IconName[];
@@ -126,6 +156,15 @@ const KEYWORD_ICON_RULES: Array<[RegExp, R1IconName]> = [
   [/\b(storage|record|ehr|warehouse|dataset|corpus)\b/i, 'database'],
   [/\b(enterprise|school|university|institution|org|company)\b/i, 'building'],
   [/\b(winner|leader|best|award|verified|quality)\b/i, 'award'],
+  [/\b(quantum|physics|photon|atom|electron|wave|relativit|particle|electrodynamic)\b/i, 'atom'],
+  [/\b(carbon|forest|ecology|biosphere|boreal|climate|green|sustainable|plant)\b/i, 'leaf'],
+  [/\b(ancient|bronze|civilization|rome|greece|empire|history|heritage|temple|dynasty)\b/i, 'landmark'],
+  [/\b(compare|versus|balance|equity|trade-?off|law|policy|governance)\b/i, 'scale'],
+  [/\b(branch|workflow|topology|reasoning|agentic|routing)\b/i, 'git-branch'],
+  [/\b(ocean|thermohaline|water|marine|circulation|river|hydrology)\b/i, 'droplets'],
+  [/\b(thermodynamic|heat|thermal|warming|combustion|tipping|energy)\b/i, 'flame'],
+  [/\b(terrain|elevation|lithosphere|tectonic|alpine)\b/i, 'mountain'],
+  [/\b(literature|philosophy|curriculum|archive|manuscript|chapter)\b/i, 'book-open'],
 ];
 
 /** Deterministically pick the most fitting icon name for a label or heading. */

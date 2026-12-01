@@ -30,9 +30,10 @@ import { changedSourceSlideIds, inspectPresentation, runRefineLoop } from '@/lib
 import { pruneEmptyCreatedTrailingSlides } from '@/lib/presentations/agent/slide-hygiene';
 import { DEFAULT_AGENT_MODEL, resolveFastDeckModel } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
-import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, prepareDesign, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import { mergeShardOperations, runParallelDeckGeneration } from '@/lib/presentations/agent/parallel-deck';
 import { buildInstantCoverOperations, pickAgencyThemeName } from '@/lib/presentations/agent/archetypes';
+import { buildSceneStabilizationOps } from '@/lib/presentations/agent/scene-stabilizer';
 import {
   blueprintToCreativeDirection,
   inferDesiredSlideCount,
@@ -433,11 +434,39 @@ async function resolveDeckDirection(args: {
   requirements?: string[];
   slidePlan?: string[];
 }): Promise<CreativeDirectionResult> {
+  const canUseModel =
+    process.env.NODE_ENV !== 'test' &&
+    args.budget.remainingMs() > 35_000 &&
+    args.budget.canStartLeg();
   return resolveCreativeDirection({
     intent: args.intent,
     doc: args.doc,
     requirements: args.requirements,
     slidePlan: args.slidePlan,
+    canStartLeg: () => canUseModel && args.budget.canStartLeg(),
+    ...(canUseModel
+      ? {
+          run: async ({ systemPrompt, userPrompt }) => {
+            const { response } = await runAgentTurn(
+              systemPrompt,
+              userPrompt,
+              undefined,
+              undefined,
+              3000,
+              {
+                parse: (raw) => raw,
+                ...(args.model ? { model: args.model } : {}),
+                timeoutMs: args.budget.timeoutMsFor(16_000),
+                signal: args.budget.signal,
+                noRetry: true,
+                maxAttempts: 1,
+                maxRetries: 0,
+              },
+            );
+            return response;
+          },
+        }
+      : {}),
   });
 }
 
@@ -932,9 +961,6 @@ export async function POST(req: NextRequest) {
         !modelSelection.optionKey || modelSelection.optionKey.startsWith('gemini|');
       const deckModel = isSharded && canFastRouteGemini ? resolveFastDeckModel(model) : model;
       const hasExistingSlide = workingDoc.slides.length > 0 && Boolean(defaultSlideId);
-      const resolvedThemeName = requestedTheme
-        ? requestedTheme.name
-        : blueprint?.themeName || pickAgencyThemeName(intent, doc.theme?.name);
       const wantsStream = parsed.data.stream === true && requested >= 2;
       const planLabel = label ?? intent.slice(0, 120);
       const retryShards = process.env.NODE_ENV !== 'test';
@@ -970,7 +996,7 @@ export async function POST(req: NextRequest) {
               const instantCoverOps = buildInstantCoverOperations({
                 intent: enhanced.spec.intent,
                 title: blueprint?.deckTitle || workingDoc.title,
-                themeName: resolvedThemeName,
+                ...(requestedTheme ? { themeName: requestedTheme.name } : {}),
                 hasExistingSlide,
                 defaultSlideId,
                 totalSlides: requested,
@@ -1006,7 +1032,7 @@ export async function POST(req: NextRequest) {
                 budget,
                 direction: directionResult.direction,
                 slidePlan: enhanced.spec.slidePlan,
-                themeName: resolvedThemeName,
+                ...(requestedTheme ? { themeName: requestedTheme.name } : {}),
                 retryOnDefect: retryShards,
                 onShardComplete: ({ completedShards, totalSlides, shard, usedFallback }) => {
                   const hasShard0 = completedShards.some((s) => s.shardIndex === 0);
@@ -1114,7 +1140,7 @@ export async function POST(req: NextRequest) {
           budget,
           direction: directionResult.direction,
           slidePlan: enhanced.spec.slidePlan,
-          themeName: resolvedThemeName,
+          ...(requestedTheme ? { themeName: requestedTheme.name } : {}),
           retryOnDefect: retryShards,
         });
         modelOps = generated.operations;
@@ -1282,13 +1308,47 @@ async function generateDesign(args: {
     .map((s) => compositionForLayout(sceneLayoutSignature(s.source!.html, s.source!.css)))
     .filter((c) => c.length > 0);
 
-  const brief = '';
+  let brief = '';
+  const restyle = isRestyleIntent(intent, Boolean(previous));
+  if (!restyle && process.env.NODE_ENV !== 'test' && budget.remainingMs() > 35_000 && budget.canStartLeg()) {
+    try {
+      const planned = await planDesign(
+        intent,
+        async ({ systemPrompt, userPrompt }) => {
+          const { response } = await runAgentTurn(
+            systemPrompt,
+            userPrompt,
+            undefined,
+            undefined,
+            2400,
+            {
+              parse: (raw) => raw,
+              ...(model ? { model } : {}),
+              timeoutMs: budget.timeoutMsFor(16_000),
+              signal: budget.signal,
+              noRetry: true,
+              maxAttempts: 1,
+              maxRetries: 0,
+            },
+          );
+          return response;
+        },
+        slideIndex || undefined,
+        doc.slides.length,
+        requirements,
+        directionText,
+        neighbourCompositions,
+      );
+      brief = renderDesignBrief(planned);
+    } catch {
+      brief = '';
+    }
+  }
 
   let problems: string[] = [];
   // A style/motion/typography request edits the existing scene in place (the
   // agent is shown the real code at readable size); anything else is a full
   // replacement and shows the compact summary of what is there now.
-  const restyle = isRestyleIntent(intent, Boolean(previous));
   const prevCaps = restyle ? { html: 2500, css: 4000, js: 2000 } : { html: 600, css: 400, js: 300 };
   let previousDesign = previous
     ? [
@@ -1648,29 +1708,43 @@ async function finalizePlanGeneration(args: {
     return NextResponse.json({ status: 'error', errors: result.errors }, { status: conflictStatus(result.errors) });
   }
 
-  const inspection = inspectPresentation(result.document);
-  const reqReport = inspectRequirements(result.document, requirements);
+  let finalOps = modelOps;
+  let finalResult = result;
   const initialAuthoredIds = authoredSourceSlides(doc, result.document);
+
+  // Deterministic scene stabilization (normalizes 100vw/100vh, bounds infinite loops,
+  // and holds reveal end states) before structural integrity & LLM refinement checks.
+  const stabilized = buildSceneStabilizationOps(finalResult.document, initialAuthoredIds);
+  if (stabilized.ops.length > 0) {
+    const stabilizedReplay = runPipeline(doc, [...finalOps, ...stabilized.ops], defaultSlideId, modelDestructive, { resolvedAssets });
+    if (stabilizedReplay.ok) {
+      finalOps = [...finalOps, ...stabilized.ops];
+      finalResult = stabilizedReplay;
+    }
+  }
+
+  const inspection = inspectPresentation(finalResult.document);
+  const reqReport = inspectRequirements(finalResult.document, requirements);
   const expectedSlides = isDeckGeneration && requested > 0 ? requested : 0;
-  const initialIntegrity = inspectDeckIntegrity(result.document, {
+  const initialIntegrity = inspectDeckIntegrity(finalResult.document, {
     expectedSlides,
     isDeckGeneration,
     authoredSlideIds: initialAuthoredIds,
   });
+  const initialScene = collectSceneFindings(finalResult.document, initialAuthoredIds);
 
-  let finalOps = modelOps;
-  let finalResult = result;
-  const repairedSlides = new Set<string>();
+  const repairedSlides = new Set<string>(stabilized.repairedSlideIds);
   let quality: QualityReport & { integrity?: Record<string, unknown> } = {
     inspected: inspection.weaknesses.length,
     passes: 0,
     resolved: 0,
     remaining: inspection.weaknesses.length,
-    notes: [],
+    notes: [...stabilized.notes],
   };
 
   const hasActionableDefect =
     !initialIntegrity.complete ||
+    initialScene.authored.length > 0 ||
     (requested >= 5
       ? inspection.weaknesses.some((w) => w.severity >= 75) ||
         reqReport.unmet.some((u) => /slide/i.test(u))
@@ -1678,8 +1752,8 @@ async function finalizePlanGeneration(args: {
   const shouldRefine = hasActionableDefect && budget.remainingMs() > 25_000;
   if (shouldRefine && process.env.NODE_ENV !== 'test') {
     const refineOps: AgentOp[] = [];
-    const loop = await runRefineLoop(result.document, (ops) => {
-      const refined = runPipeline(result.document, ops, defaultSlideId, false, { resolvedAssets });
+    const loop = await runRefineLoop(finalResult.document, (ops) => {
+      const refined = runPipeline(finalResult.document, ops, defaultSlideId, false, { resolvedAssets });
       if (!refined.ok) return null;
       refineOps.push(...ops);
       return refined.document;

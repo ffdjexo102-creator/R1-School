@@ -143,6 +143,18 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
   }).strict(),
   // ── presentation ──
   z.object({ op: z.literal('apply_theme'), theme: z.string().trim().min(1).max(120) }).strict(),
+  z.object({
+    op: z.literal('update_theme'),
+    theme: z.object({
+      name: z.string().trim().min(1).max(120).optional(),
+      variant: z.enum(['hero', 'editorial', 'minimal', 'two-column', 'data', 'quote', 'divider']).optional(),
+      tokens: z.record(z.string().trim().max(80)).optional(),
+      fontPair: z.object({
+        display: z.string().trim().min(1).max(120).optional(),
+        body: z.string().trim().min(1).max(120).optional(),
+      }).strict().optional(),
+    }).strict(),
+  }).strict(),
   z.object({ op: z.literal('update_title'), title: z.string().trim().min(1).max(300) }).strict(),
   z.object({
     op: z.literal('set_deck_story'),

@@ -56,7 +56,10 @@ export async function requireWelcomeCompleted(
   if (completed === false) {
     return {
       ok: false,
-      response: NextResponse.json({ error: WELCOME_REQUIRED_MESSAGE }, { status: 403 }),
+      response: NextResponse.json(
+        { error: WELCOME_REQUIRED_MESSAGE, code: 'welcome_required' },
+        { status: 403 }
+      ),
     };
   }
   return { ok: true };

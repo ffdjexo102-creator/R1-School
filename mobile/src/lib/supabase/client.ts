@@ -20,8 +20,17 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './env';
 import { secureAuthStorage } from './auth-storage';
+import {
+  getValidSessionWithAuth,
+  refreshSessionWithAuth,
+  resetSessionRefreshState,
+} from './session-refresh';
 
 let client: SupabaseClient | null = null;
+
+export function resetAuthRefreshState(): void {
+  resetSessionRefreshState();
+}
 
 export function getSupabaseClient(): SupabaseClient {
   if (!client) {
@@ -52,24 +61,22 @@ export function supabaseProjectRef(): string {
 }
 
 /**
- * The current access token, or null. Used by the API client below — never
- * logged, never stored anywhere else.
+ * The current valid access token, or null. Proactively refreshes if expired or
+ * expiring soon. Never logged, never stored anywhere else.
  */
 export async function getAccessToken(): Promise<string | null> {
-  const { data } = await getSupabaseClient().auth.getSession();
-  return data.session?.access_token ?? null;
+  const { session } = await getValidSessionWithAuth(getSupabaseClient().auth);
+  return session?.access_token ?? null;
 }
 
 /**
- * Force a session refresh (used after an HTTP 401 before failing loudly).
- * Returns the fresh access token or null if the refresh token itself expired.
+ * Force a deduplicated session refresh (used after an HTTP 401 before failing
+ * loudly). Returns the fresh access token or null if the refresh token expired.
  */
 export async function refreshAccessToken(): Promise<string | null> {
-  try {
-    const { data, error } = await getSupabaseClient().auth.refreshSession();
-    if (error) return null;
-    return data.session?.access_token ?? null;
-  } catch {
-    return null;
-  }
+  const auth = getSupabaseClient().auth;
+  const { data } = await auth.getSession().catch(() => ({ data: { session: null } }));
+  const expectedUid = data?.session?.user?.id ?? null;
+  const { session } = await refreshSessionWithAuth(auth, expectedUid);
+  return session?.access_token ?? null;
 }

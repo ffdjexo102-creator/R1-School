@@ -39,6 +39,7 @@ import { z } from 'zod';
 import type { Presentation } from '../schema';
 import { COMPOSITION_MENU, COMPOSITIONS } from './composition';
 import { VISUAL_DIRECTIONS } from './design';
+import { synthesizeDesignSystem } from './design-system';
 
 // ─── Schema ──────────────────────────────────────────────────────────────────
 
@@ -51,6 +52,10 @@ export const CreativeDirectionSlideSchema = z.object({
   composition: z.string().trim().min(1).max(80),
   /** A layout family used to guarantee neighbours differ. */
   layoutClass: z.string().trim().min(1).max(80),
+  /** Optional transformation & motion hints from the expanded engine. */
+  transformationKind: z.string().trim().max(80).optional(),
+  motionProfile: z.string().trim().max(80).optional(),
+  transitionKind: z.string().trim().max(40).optional(),
 }).strict();
 
 export const CreativeDirectionSchema = z.object({
@@ -63,11 +68,15 @@ export const CreativeDirectionSchema = z.object({
   tone: z.string().trim().min(1).max(240),
   /** The visual concept / design language shared by the whole deck. */
   designLanguage: z.string().trim().min(1).max(700),
+  /** Optional named Art Direction system & token map. */
+  artDirectionName: z.string().trim().max(120).optional(),
+  visualMetaphor: z.string().trim().max(240).optional(),
+  designTokens: z.record(z.string().trim().max(80)).optional(),
   /** 2–6 colours with a job each (background, ink, accent, support). */
   palette: z.array(z.string().trim().min(1).max(40)).min(2).max(6),
   typePairing: z.object({
-    display: z.string().trim().min(1).max(80),
-    body: z.string().trim().min(1).max(80),
+    display: z.string().trim().min(1).max(120),
+    body: z.string().trim().min(1).max(120),
   }).strict(),
   /** The shapes/lines/frames the deck may draw — a vocabulary, not a fixed set. */
   shapeVocabulary: z.array(z.string().trim().min(1).max(80)).min(1).max(8),
@@ -177,9 +186,35 @@ const LAYOUT_PATTERNS: Array<[RegExp, string]> = [
   [/\b(section|divider|chapter)\b/i, 'section'],
 ];
 
+const DATA_LAYOUT_FAMILY_MAP: Record<string, string> = {
+  'cinematic-asymmetric-hero': 'hero',
+  'editorial-poster-cover': 'hero',
+  'split-60-40-diagram': 'diagram',
+  'split-42-58-showcase': 'split',
+  'layered-architecture-stage': 'architecture',
+  'chronological-ribbon-stage': 'timeline',
+  'structured-comparison-lanes': 'comparison',
+  'data-story-canvas': 'data',
+  'process-flow-pipeline': 'process',
+  'network-constellation-stage': 'diagram',
+  'spatial-atlas-composition': 'spatial',
+  'asymmetric-bento-mosaic': 'grid',
+  'typographic-manifesto-band': 'quote',
+  'visual-metaphor-spotlight': 'metaphor',
+  'chapter-monument-divider': 'section',
+  'synthesis-closing-matrix': 'close',
+};
+
 /** Derive a layout family from a generated scene's markup/styles. */
 export function sceneLayoutSignature(html: string, css = ''): string {
-  const hay = `${String(html ?? '')} ${String(css ?? '')}`;
+  const htmlSrc = String(html ?? '');
+  const layoutAttr = /\bdata-layout\s*=\s*"([^"]+)"/i.exec(htmlSrc);
+  if (layoutAttr) {
+    const id = normaliseLayout(layoutAttr[1]);
+    if (DATA_LAYOUT_FAMILY_MAP[id]) return DATA_LAYOUT_FAMILY_MAP[id];
+    if (id.length > 0) return id;
+  }
+  const hay = `${htmlSrc} ${String(css ?? '')}`;
   for (const [re, id] of LAYOUT_PATTERNS) if (re.test(hay)) return id;
   return 'plain';
 }
@@ -359,13 +394,18 @@ export function buildCreativeDirectionFallback(
   const text = String(intent ?? '').slice(0, 10000);
   const requested = Math.min(12, Math.max(1, options.slidePlan?.length ?? 0));
   const baseComposition = pickComposition(text) || 'asymmetric-hero';
-  const tokens = options.doc?.theme?.tokens ?? {};
+  const ds = synthesizeDesignSystem({
+    intent: text,
+    requestedThemeName: options.doc?.theme?.name,
+  });
+  const docTokens = options.doc?.theme?.tokens ?? {};
   const palette = [
-    String(tokens.text ?? '#111827'),
-    String(tokens.surface ?? '#f8fafc'),
-    String(tokens.accent ?? tokens.primary ?? '#2563eb'),
-    String(tokens.muted ?? '#64748b'),
-  ].filter((c) => c.trim().length > 0).slice(0, 4);
+    String(docTokens.bg ?? ds.tokens.bg),
+    String(docTokens.surface ?? ds.tokens.surface),
+    String(docTokens.text ?? ds.tokens.text),
+    String(docTokens.accent ?? docTokens.primary ?? ds.tokens.accent),
+    String(ds.tokens.accentSecondary),
+  ].filter((c) => c.trim().length > 0).slice(0, 5);
   if (palette.length < 2) palette.push('#111827', '#f8fafc');
 
   const count = Math.max(requested, 1);
@@ -384,8 +424,8 @@ export function buildCreativeDirectionFallback(
     slides.push({
       title: planLine.replace(/^slide\s*\d+\s*:\s*/i, '').slice(0, 120),
       visualConcept: i === 0
-        ? `Open on the single claim this deck exists to make, drawn as ${composition}; one dominant element, nothing competing`
-        : `Carry beat ${i + 1} of the argument as ${composition}; one idea, drawn rather than described`,
+        ? `Open on the single claim this deck exists to make, drawn as ${composition}; paired with ${ds.visualMotif} artwork`
+        : `Carry beat ${i + 1} of the argument as ${composition}; one idea, drawn as structure rather than prose`,
       composition,
       layoutClass,
     });
@@ -400,32 +440,35 @@ export function buildCreativeDirectionFallback(
     }
   }
 
-  const wantsMotion = /\b(animat|motion|transition|build|reveal|sequence)\w*/i.test(text);
+  const wantsStatic = /\b(static only|no motion|no animation|disable motion)\b/i.test(text);
   const appreciates = /\b(students?|learners?|pupils?|kids?|children|teachers?)\b/i.test(text);
 
   return {
     audience: derivedAudience(text),
     purpose: derivedPurpose(text),
     language: derivedLanguage(text),
-    narrative: 'Open with the claim the deck exists to make. Develop it in ordered beats, each carrying one idea. Close by returning to the opening claim with the takeaway the audience should leave with.',
-    tone: appreciates ? 'clear, warm and direct — no jargon the audience has not met' : 'clear, confident and specific — no filler and no generic marketing language',
-    designLanguage: `One shared system across the deck: generous negative space, a strong type scale, and a drawn structure on every slide. The visual centre changes per slide (${[...new Set(slides.map((s) => s.composition))].slice(0, 4).join(', ')}), but the palette, type and shape language stay constant.`,
+    narrative: 'Open with the core thesis in bold editorial proportion. Develop the mechanism, evidence, and spatial/chronological context in varied visual forms. Close with synthesized structural takeaways.',
+    tone: appreciates ? 'clear, warm and direct — no jargon the audience has not met' : 'clear, confident and specific — authentic domain authority without generic filler',
+    designLanguage: `${ds.artDirectionName}: ${ds.rationale} Visual focus alternates intentionally across slides (${[...new Set(slides.map((s) => s.composition))].slice(0, 4).join(', ')}).`,
+    artDirectionName: ds.artDirectionName,
+    visualMetaphor: ds.visualMotif,
+    designTokens: { ...ds.tokens },
     palette,
     typePairing: {
-      display: String(options.doc?.theme?.fontPair?.display ?? 'Charter, Georgia, serif'),
-      body: String(options.doc?.theme?.fontPair?.body ?? 'Inter, system-ui, sans-serif'),
+      display: String(options.doc?.theme?.fontPair?.display ?? ds.fontPair.display),
+      body: String(options.doc?.theme?.fontPair?.body ?? ds.fontPair.body),
     },
-    shapeVocabulary: ['hairline rules', 'bento surfaces with top accent bars', 'drawn SVG connectors and icons', 'oversized display numerals', 'comparison lanes'],
-    imageStrategy: 'Draw imagery with crisp inline SVG icons/diagrams, CSS bento/comparison grids, native data visualisation and type-as-image. Never fetch external assets. If a slide needs a photograph, emit a descriptive image-slot subject (rendered as a bespoke architectural SVG until replaced).',
-    motionStrategy: wantsMotion
-      ? 'Entrance reveals that settle: the dominant element arrives first, supporting content and diagram steps stagger after it, all finite and holding their end state.'
-      : 'Static, no animation by default. If motion is requested, use finite entrance reveals that settle; essential content must be visible without it.',
-    transitionStrategy: wantsMotion ? 'A restrained transition between sections only — no motion on every slide.' : 'none — each slide stands on its own',
-    layoutVariety: 'Each slide takes a different layout family from the menu, chosen from what its content is. Neighbouring slides never share a family and no family appears three times in a row.',
+    shapeVocabulary: ds.shapeVocabulary,
+    imageStrategy: 'Draw domain visuals with bespoke inline SVG vector diagrams, spatial maps, conceptual metaphors, verified uploaded image assets, and calibrated quantitative SVG charts. Zero external URLs.',
+    motionStrategy: wantsStatic
+      ? 'Static, no animation requested.'
+      : 'Purposeful finite entrance choreography: masked display headline rises first (0.1s), optical rules extend, SVG diagram strokes construct smoothly (0.26s-1.1s), cards stagger into a settled state (1x both, never infinite).',
+    transitionStrategy: wantsStatic ? 'none — each slide stands on its own' : 'Coordinated fade, push, split, morph, and reveal transitions matched to narrative shifts.',
+    layoutVariety: 'Each slide takes a different layout family matched to its content transformation. Neighbouring slides never share a family or focal balance.',
     slides,
     enrichment: [
-      'Structure the argument before styling it: the opening states the claim, the middle proves it, the close returns to it.',
-      'Evidence needed wherever the brief makes a claim but supplies no number, date, name or source — label the gap instead of inventing one.',
+      'Transform prose processes, histories, geographies, comparisons, and datasets into structural visuals before styling them.',
+      'Evidence needed wherever the brief makes a claim without supplying verified figures, dates, or sources — flag the evidence gap instead of inventing one.',
     ],
   };
 }

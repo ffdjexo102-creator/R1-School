@@ -29,7 +29,8 @@ import { AppState } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
 
-import { getSupabaseClient } from '@/lib/supabase/client';
+import { getSupabaseClient, resetAuthRefreshState } from '@/lib/supabase/client';
+import { getValidSessionWithAuth } from '@/lib/supabase/session-refresh';
 import { syncProfileToDb } from '@/lib/supabase/profile';
 import {
   applyDbRoles,
@@ -106,19 +107,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
+    let activeUserId: string | null = null;
+
     supabase.auth
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
-        setSession(data.session ?? null);
+        const restored = data.session ?? null;
+        activeUserId = restored?.user?.id ?? null;
+        setSession(restored);
         setIsLoading(false);
       })
       .catch(() => {
         if (mounted) setIsLoading(false);
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (!mounted) return;
+      const nextUserId = next?.user?.id ?? null;
+      if (event === 'SIGNED_OUT' || (activeUserId && activeUserId !== nextUserId)) {
+        resetAuthRefreshState();
+      }
+      activeUserId = nextUserId;
       setSession(next ?? null);
     });
 
@@ -162,15 +172,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, rolesTick]);
 
-  // ── Refresh the session when the app returns to the foreground ─────────────
+  // ── Manage Supabase auto-refresh across Android background/foreground ──────
   useEffect(() => {
+    const authWithTimers = supabase.auth as unknown as {
+      startAutoRefresh?: () => void;
+      stopAutoRefresh?: () => void;
+    };
+    if (AppState.currentState === 'active') {
+      authWithTimers.startAutoRefresh?.();
+    }
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        // Touch the session so an expired access token is refreshed.
-        supabase.auth.getSession().catch(() => undefined);
+        authWithTimers.startAutoRefresh?.();
+        // Proactively refresh an expired access token after Android sleep/Doze.
+        void getValidSessionWithAuth(supabase.auth).catch(() => undefined);
+      } else {
+        authWithTimers.stopAutoRefresh?.();
       }
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      authWithTimers.stopAutoRefresh?.();
+    };
   }, [supabase]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -302,6 +325,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    resetAuthRefreshState();
     await unregisterPushDeviceForUser(userId).catch(() => undefined);
     try {
       await supabase.auth.signOut();

@@ -20,14 +20,27 @@ import { findTheme } from '../themes';
 import {
   MIDDLE_ARCHETYPE_ROTATION,
   deriveSubjectPhrase,
-  pickAgencyThemeName,
   scrubCopy,
   type ArchetypeFamily,
   type BlueprintSlideInput,
 } from './archetypes';
+import {
+  transformSlideContent,
+  type SlideVisualModel,
+  type VisualTransformationKind,
+} from './content-transformer';
 import type { CreativeDirection } from './creative-direction';
 import { isMultiSlideDeckCreation, requestedSlideCount, VISUAL_DIRECTIONS } from './design';
+import {
+  synthesizeDesignSystem,
+  type ArtDirectedDesignSystem,
+} from './design-system';
 import { clampIntent } from './intent-spec';
+import { describeSlideChoreography } from './motion-choreographer';
+import {
+  sequenceDeckCompositions,
+  type CompositionBlueprintId,
+} from './slide-composer';
 
 export const SLIDE_ROLES = [
   'cover',
@@ -108,6 +121,10 @@ export const SlideBlueprintSchema = z.object({
   imageAssetLabel: z.string().trim().max(120).optional(),
   sourceCitations: z.array(z.string().trim().max(140)).max(6).default([]),
   density: z.enum(['low', 'medium', 'high']).default('medium'),
+  compositionBlueprint: z.string().trim().max(80).optional(),
+  transformationKind: z.string().trim().max(80).optional(),
+  motionProfile: z.string().trim().max(80).optional(),
+  transitionKind: z.string().trim().max(40).optional(),
 });
 export type SlideBlueprint = z.infer<typeof SlideBlueprintSchema>;
 
@@ -122,6 +139,14 @@ export const PresentationBlueprintSchema = z.object({
     spacingDiscipline: z.string().trim().min(1).max(240),
     visualMotif: z.string().trim().min(1).max(240),
     motionPolicy: z.string().trim().min(1).max(240),
+    artDirectionName: z.string().trim().max(120).optional(),
+    paletteColors: z.array(z.string().trim().max(40)).max(6).optional(),
+    tokens: z.record(z.string().trim().max(140)).optional(),
+    fontPair: z.object({
+      display: z.string().trim().max(140).optional(),
+      body: z.string().trim().max(140).optional(),
+    }).optional(),
+    chartPalette: z.array(z.string().trim().max(40)).max(6).optional(),
   }),
   slides: z.array(SlideBlueprintSchema).min(1).max(20),
 });
@@ -377,9 +402,181 @@ function enforceLayoutDiversity(slides: SlideBlueprint[]): SlideBlueprint[] {
   });
 }
 
+interface DerivedBeat {
+  title: string;
+  keyMessage: string;
+  points: string[];
+  preferredFamily?: ArchetypeFamily;
+}
+
+function extractIntentClauses(intent: string, subject: string): string[] {
+  const cleaned = intent
+    .replace(/^(please\s+)?(create|build|make|generate|design|produce|draft|write|prepare)\s+(a|an|me)?\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*[- ]?slides?\s*(deck|presentation|keynote|briefing)?\s*(about|on|for|covering)?\s*/i, '')
+    .trim();
+  const rawSegments = cleaned
+    .split(/(?:[,;\n]|(?:\s+(?:&|and)\s+))+/i)
+    .map((s) => s.replace(/[.:;,\s]+$/, '').trim())
+    .map((s) => scrubCopy(s, 78))
+    .filter((s) => s.length >= 6 && s.toLowerCase() !== subject.toLowerCase());
+  const deduped: string[] = [];
+  const seen = new Set<string>();
+  for (const seg of rawSegments) {
+    const key = seg.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(seg);
+  }
+  return deduped;
+}
+
+const STAT_TOKEN_RE = /\d+(?:\.\d+)?\s*(?:%|(?:K|M|B)\b|(?:ms|months?|yrs?)\b)/;
+
+function deriveDomainBeats(
+  intent: string,
+  subject: string,
+  audience: string,
+  ds: ArtDirectedDesignSystem,
+): DerivedBeat[] {
+  const clauses = extractIntentClauses(intent, subject);
+  const hasExplicitStats = STAT_TOKEN_RE.test(intent);
+
+  const focalClause = (idx: number, fallback: string) => clauses[idx] || fallback;
+
+  const angleTemplates: Array<{
+    suffix: string;
+    family: ArchetypeFamily;
+    buildPoints: (topicSlice: string) => string[];
+  }> = [
+    {
+      suffix: 'Structural Architecture',
+      family: 'diagram',
+      buildPoints: (c) => [
+        `Core System: ${c}`,
+        `Hierarchical Layers: Distinct mechanisms interact across coupled boundaries`,
+        `Interface Flow: Signal propagation links core components seamlessly`,
+      ],
+    },
+    {
+      suffix: hasExplicitStats ? 'Measured Quantitative Profile' : 'Evolution & Chronological Trajectory',
+      family: hasExplicitStats ? 'data-chart' : 'timeline',
+      buildPoints: (c) =>
+        hasExplicitStats
+          ? [
+              `Measured Indicator: ${c}`,
+              ...clauses.filter((x) => /\d/.test(x)).slice(0, 3),
+            ].slice(0, 4)
+          : [
+              `Foundational Stage: Origins of ${c}`,
+              `Structural Expansion: Key transitions shaping ${subject}`,
+              `Inflection Point: Shifts defining modern understanding`,
+            ],
+    },
+    {
+      suffix: 'Operational Flow & Mechanism',
+      family: 'process',
+      buildPoints: (c) => [
+        `Stage 01: Primary inputs governing ${c}`,
+        `Stage 02: Core transformation pathway`,
+        `Stage 03: Feedback stabilization & control`,
+        `Stage 04: Observable system-level output`,
+      ],
+    },
+    {
+      suffix: 'Comparative Tension & Trade-Offs',
+      family: 'comparison',
+      buildPoints: (c) => [
+        `Baseline vs Target: ${c}`,
+        `Structural Scope: Narrow constraint vs adaptive integration`,
+        `Resilience Factor: Single-point fragility vs distributed redundancy`,
+      ],
+    },
+    {
+      suffix: 'Spatial & Relational Topology',
+      family: 'infographic',
+      buildPoints: (c) => [
+        `Primary Locus: Spatial concentration around ${c}`,
+        `Exchange Vectors: Directional transfer paths across boundaries`,
+        `Peripheral Dynamics: Boundary conditions influencing stability`,
+      ],
+    },
+    {
+      suffix: 'Governing Principles & Insights',
+      family: 'split',
+      buildPoints: (c) => [
+        `First Principle: ${c}`,
+        `Analytical Lens: Clarifying structure for ${audience}`,
+        `Diagnostic Signal: Identifying pivotal leverage points`,
+      ],
+    },
+  ];
+
+  // Put any clause containing explicit prompt numbers on an analytical chart/metric beat
+  const numericClauses = clauses.filter((c) => STAT_TOKEN_RE.test(c));
+
+  return angleTemplates.map((tpl, idx) => {
+    const clause =
+      tpl.family === 'data-chart' && numericClauses.length > 0
+        ? numericClauses.join(', ')
+        : focalClause(idx, subject);
+    const seg = clauses[idx];
+    const usableClauseTitle =
+      Boolean(seg) &&
+      seg.length >= 8 &&
+      seg.length <= 52 &&
+      !/^\d/.test(seg) &&
+      /[A-Za-z]{3,}.*\s+[A-Za-z]{3,}/.test(seg);
+    const titleBase = usableClauseTitle
+      ? seg
+      : `${ds.domain === 'environmental-science' && idx === 4 ? 'Global Circulation & Biomes' : `${subject}: ${tpl.suffix}`}`;
+    const cleanTitle = scrubCopy(titleBase, 62);
+    return {
+      title: cleanTitle,
+      keyMessage: scrubCopy(
+        `Focused view of ${scrubCopy(titleBase, 52)} across ${scrubCopy(subject, 48)}.`,
+        140,
+      ),
+      points: tpl.buildPoints(clause),
+      preferredFamily: tpl.family,
+    };
+  });
+}
+
+function visualModelToBlueprintFamily(kind: VisualTransformationKind, fallback: ArchetypeFamily): ArchetypeFamily {
+  switch (kind) {
+    case 'hero-thesis':
+      return 'hero';
+    case 'chronological-timeline':
+      return 'timeline';
+    case 'comparative-matrix':
+      return 'comparison';
+    case 'quantitative-chart':
+      return 'data-chart';
+    case 'process-pipeline':
+      return 'process';
+    case 'system-architecture':
+    case 'network-topology':
+      return 'diagram';
+    case 'spatial-map':
+    case 'proportional-infographic':
+      return 'infographic';
+    case 'conceptual-metaphor':
+      return 'split';
+    case 'typographic-statement':
+      return 'quote';
+    case 'editorial-showcase':
+      return 'image-focus';
+    case 'chapter-divider':
+      return 'divider';
+    case 'synthesis-close':
+      return 'close';
+    default:
+      return fallback;
+  }
+}
+
 /**
  * Deterministic smart Presentation Blueprint built locally from user intent,
- * document theme, extracted file headings/tables, and verified uploaded images.
+ * domain Art Direction, content-to-visual transformation, and source grounding.
  */
 export function buildDeterministicBlueprint(args: {
   intent: string;
@@ -404,19 +601,27 @@ export function buildDeterministicBlueprint(args: {
         Math.max(1, args.doc?.slides.length ?? 1),
     ),
   );
-  const themeName =
-    findTheme(args.requestedThemeName)?.name ??
-    pickAgencyThemeName(safeIntent, args.doc?.theme?.name);
-  const theme = findTheme(themeName);
-  const tokens = theme?.tokens ?? {};
   const visualDirection = detectVisualDirection(safeIntent);
   const language = detectLanguage(safeIntent);
   const audience = detectAudience(safeIntent);
   const purpose = detectPurpose(safeIntent, hasFiles);
+  const preserveExistingDeckTheme =
+    count === 1 && (args.doc?.slides.length ?? 0) > 1
+      ? findTheme(args.doc?.theme?.name)?.name
+      : undefined;
+  const ds = synthesizeDesignSystem({
+    intent: safeIntent,
+    audience,
+    tone: visualDirection,
+    requestedThemeName: args.requestedThemeName ?? preserveExistingDeckTheme,
+  });
+  const themeName = findTheme(args.requestedThemeName)?.name ?? ds.baseThemeName;
 
   const visualAssets: ResolvedUploadedAsset[] = bundle?.visualAssets ?? [];
   const tables = bundle?.tables ?? [];
   const sources = bundle?.sources ?? [];
+  const topicBeats = deriveDomainBeats(safeIntent, subject, audience, ds);
+  const wantsStatic = /\b(static only|no motion|no animation|disable motion)\b/i.test(safeIntent);
 
   const slides: SlideBlueprint[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -444,91 +649,192 @@ export function buildDeterministicBlueprint(args: {
     }
 
     const digest = num > 1 ? extractSourcePointsFromDigest(sources, num) : null;
+    const beat = num > 1 && num < count ? topicBeats[(num - 2) % topicBeats.length] : undefined;
+    if (!dataVisual && !imageAssetId && beat?.preferredFamily) {
+      family = beat.preferredFamily;
+    }
+
     const title =
       num === 1
         ? subject
         : num === count
-          ? 'Key Takeaways & Next Steps'
+          ? `${subject}: Strategic Takeaways`
           : digest?.title ||
             (family === 'data-chart' && tables[0]
               ? `${tables[0].sheetName}: Quantitative Analysis`
-              : `${subject}: Aspect ${num}`);
+              : beat?.title || `${subject}: Analytical Dimension ${num}`);
 
     const keyMessage =
       num === 1
-        ? `Focused synthesis covering ${subject}${sources.length ? ` grounded in ${sources.length} source file(s)` : ''}.`
-        : digest?.keyMessage || `Focused analysis of ${title}.`;
+        ? `An art-directed visual exploration of ${subject}${sources.length ? ` grounded in ${sources.length} source file(s)` : /[….!?]$/.test(subject) ? '' : '.'}`
+        : digest?.keyMessage || beat?.keyMessage || `Focused analysis of ${title}.`;
 
     const contentPoints =
       digest?.points ??
       (dataVisual
         ? dataVisual.items.map((it) => `${it.label}: ${it.value}`)
-        : [`Core principle: ${title}`, `Evidence & structure grounded in request scope`, `Clear actionability for ${audience}`]);
+        : num === 1
+          ? extractIntentClauses(safeIntent, subject).slice(0, 3)
+          : num === count
+            ? [
+                `Core Thesis: Synthesizing ${subject} across systems`,
+                `Design Lens: Tailored for ${audience}`,
+                `Next Horizon: Applying structured insights directly`,
+              ]
+            : beat?.points ?? [`Core mechanism: ${title}`, `Key drivers shaping ${subject}`]);
+
+    const transformed: SlideVisualModel = transformSlideContent({
+      slideNumber: num,
+      totalSlides: count,
+      title: scrubCopy(title, 120) || `Slide ${num}`,
+      subtitle: scrubCopy(keyMessage, 220) || title,
+      role: roleForFamily(family),
+      layoutFamily: family,
+      contentPoints: contentPoints.length > 0 ? contentPoints.slice(0, 5) : [subject],
+      subject,
+      domain: ds.domain,
+      intent: safeIntent,
+      imageAssetId,
+      sourceCitations: digest?.citations ?? (sources[0] ? [sources[0].fileName] : []),
+      ...(dataVisual
+        ? {
+            dataVisual: {
+              kind: dataVisual.kind === 'table' ? 'bar' : dataVisual.kind,
+              seriesName: tables[0]?.sheetName || title,
+              labels: dataVisual.items.map((it) => it.label),
+              values: dataVisual.items.map((it) => it.numericValue ?? 0),
+            },
+          }
+        : {}),
+    });
+
+    const mappedFamily =
+      num === 1
+        ? 'hero'
+        : count > 1 && num === count
+          ? 'close'
+          : imageAssetId
+            ? 'image-focus'
+            : dataVisual
+              ? 'data-chart'
+              : visualModelToBlueprintFamily(transformed.kind, family);
 
     slides.push({
       slideNumber: num,
       title: scrubCopy(title, 120) || `Slide ${num}`,
-      role: roleForFamily(family),
-      layoutFamily: family,
-      composition: compositionForFamily(family),
+      role: roleForFamily(mappedFamily),
+      layoutFamily: mappedFamily,
+      composition: compositionForFamily(mappedFamily),
       keyMessage: scrubCopy(keyMessage, 220) || title,
-      contentPoints: contentPoints.slice(0, 5),
+      contentPoints: (contentPoints.length > 0 ? contentPoints : [keyMessage]).slice(0, 5),
       visualEvidence: imageAssetId
-        ? `Uploaded image asset "${imageAssetLabel}" framed in .r1-media-frame alongside structured summary`
-        : dataVisual
-          ? `Bar chart panel rendering verified source figures from ${tables[0]?.fileName ?? 'data'}`
-          : `${compositionForFamily(family)} composition with inline SVG visual anchors`,
-      ...(dataVisual ? { dataVisual } : {}),
+        ? `Uploaded asset "${imageAssetLabel}" framed alongside editorial analysis`
+        : dataVisual || transformed.chart
+          ? `Calibrated SVG data visualization (${transformed.chart?.chartKind ?? dataVisual?.kind ?? 'bar'})`
+          : `${transformed.kind} visual structure synthesized from slide content`,
+      ...(dataVisual
+        ? { dataVisual }
+        : transformed.chart
+          ? {
+              dataVisual: {
+                kind: transformed.chart.chartKind === 'line-area' ? 'line' : transformed.chart.chartKind === 'donut' ? 'donut' : 'bar',
+                items: transformed.chart.labels.map((lbl, idx) => ({
+                  label: lbl,
+                  value: transformed.chart!.displayValues[idx] ?? String(transformed.chart!.values[idx]),
+                  numericValue: transformed.chart!.values[idx],
+                })),
+              },
+            }
+          : {}),
       ...(imageAssetId ? { imageAssetId, imageAssetLabel } : {}),
       sourceCitations: digest?.citations ?? (sources[0] ? [sources[0].fileName] : []),
-      density: family === 'hero' || family === 'divider' || family === 'close' ? 'low' : 'medium',
+      density: mappedFamily === 'hero' || mappedFamily === 'divider' || mappedFamily === 'close' ? 'low' : 'medium',
+      transformationKind: transformed.kind,
     });
   }
+
+  const normalizedSlides = enforceLayoutDiversity(slides);
+  const compSequence = sequenceDeckCompositions(
+    normalizedSlides.map((s) => ({
+      slideNumber: s.slideNumber,
+      totalSlides: count,
+      role: s.role,
+      layoutFamily: s.layoutFamily,
+      transformationKind: (s.transformationKind as VisualTransformationKind) || 'system-architecture',
+      hasChart: Boolean(s.dataVisual),
+      hasImageAsset: Boolean(s.imageAssetId),
+    })),
+    ds,
+  );
+
+  const enrichedSlides = normalizedSlides.map((s, idx) => {
+    const comp = compSequence[idx];
+    const choreo = describeSlideChoreography(
+      comp.id,
+      (s.transformationKind as VisualTransformationKind) || 'system-architecture',
+      s.slideNumber,
+      count,
+      s.role,
+    );
+    return {
+      ...s,
+      compositionBlueprint: comp.id as CompositionBlueprintId,
+      motionProfile: choreo.profile,
+      transitionKind: choreo.transitionKind,
+    };
+  });
 
   return {
     intentProfile: {
       topic: subject,
       audience,
       purpose,
-      tone: visualDirection === 'academic' ? 'scholarly, precise, and accessible' : 'confident, editorial, and clear',
+      tone: ds.rationale,
       language,
       desiredSlideCount: count,
       isDeckCreation: !EXPLICIT_SINGLE_SLIDE_RE.test(safeIntent),
       visualDirection,
-      designDirectives: [themeName, `visual direction: ${visualDirection}`],
+      designDirectives: [ds.artDirectionName, `visual motif: ${ds.visualMotif}`],
       contentConstraints: [],
       groundedInFiles: hasFiles,
     },
     deckTitle: subject,
     themeName,
-    narrativeArc: `Open with the thesis of ${subject}, build supporting evidence across structured non-repeating slides, and close with concrete takeaways.`,
+    narrativeArc: `Open on ${subject}'s central thesis, transform underlying concepts into varied visual structures (architecture, process, chronology, spatial maps, comparisons, grounded metrics), and converge on decisive strategic takeaways.`,
     designSystem: {
-      paletteHint: `${tokens.bg ?? '#0B1120'} / ${tokens.surface ?? '#151F32'} / ${tokens.accent ?? '#38BDF8'} / ${tokens.text ?? '#F8FAFC'}`,
-      typographyHierarchy: `Display 56-72px, subheading 20-24px, body 15-18px, eyebrow 13px tracked uppercase`,
-      spacingDiscipline: `1280x720 stage with 64px top/bottom, 80px left/right margins and <=65 words per slide`,
-      visualMotif: `R1 ${themeName} Agency UI Kit with inline SVG icons and clean hairline dividers`,
-      motionPolicy: /\b(animat|motion|reveal)\b/i.test(safeIntent)
-        ? 'finite entrance stagger settling with forwards'
-        : 'static, clean readability',
+      artDirectionName: ds.artDirectionName,
+      paletteHint: `${ds.tokens.bg} / ${ds.tokens.surface} / ${ds.tokens.accent} / ${ds.tokens.accentSecondary} / ${ds.tokens.text}`,
+      paletteColors: [ds.tokens.bg, ds.tokens.surface, ds.tokens.accent, ds.tokens.accentSecondary, ds.tokens.text],
+      tokens: { ...ds.tokens },
+      fontPair: { display: ds.fontPair.display, body: ds.fontPair.body },
+      chartPalette: [...ds.chartPalette],
+      typographyHierarchy: `${ds.fontPair.display} display (${ds.typeScale.coverTitlePx}px cover / ${ds.typeScale.slideTitlePx}px slides) paired with ${ds.fontPair.body} body (${ds.typeScale.bodyPx}px, ${ds.typeScale.measureCh}ch measure)`,
+      spacingDiscipline: `1280x720 precision stage with varied asymmetric/full-span compositions and <=60 words per slide`,
+      visualMotif: `${ds.artDirectionName} (${ds.visualMotif})`,
+      motionPolicy: wantsStatic
+        ? 'static, clean readability'
+        : 'Purposeful finite choreography (<=1.2s): masked headline rise, SVG stroke drawing, staggered node entry, settling 1x both',
     },
-    slides: enforceLayoutDiversity(slides),
+    slides: enrichedSlides,
   };
 }
 
-const ARCHITECT_SYSTEM_PROMPT = `You are the R1 Presentation Architect. Plan a complete, coherent, designer-grade slide presentation blueprint BEFORE any HTML/CSS is written.
+const ARCHITECT_SYSTEM_PROMPT = `You are the R1 Presentation Creative Director, Information Designer & Architect. Plan a coherent, bespoke, art-directed presentation blueprint BEFORE any HTML/CSS/SVG is written.
 
 RULES:
 1. Reply ONLY with one valid JSON object matching the schema below. No markdown fences or prose.
-2. STRICTLY SEPARATE DESIGN INSTRUCTIONS (tone, styling, count, audience) from AUTHORITATIVE SOURCE MATERIAL (facts, figures, quotes, citations).
-3. SOURCE INTEGRITY: Never invent statistics, dates, citations, names, or quantitative claims not supported by the prompt or attached files.
-4. VARIETY: No two consecutive slides may share the same \`layoutFamily\`. Match \`layoutFamily\` honestly to content (cover->hero, chapter->divider, thesis->editorial/split, photo->image-focus, KPIs->metric, table/series->data-chart, steps->process, vs->comparison, dates->timeline, system->diagram, 2x2->infographic).
-5. UPLOADED VISUAL ASSETS: Only reference an \`imageAssetId\` listed under VERIFIED UPLOADED VISUAL ASSETS. Never invent asset ids or URLs.
-6. DENSITY: Keep each slide concise (2-4 contentPoints, <=12 words each) so everything fits comfortably in 1280x720.
+2. CREATIVE DIRECTION: Analyze topic, audience, objective, and emotional tone to invent an authentic palette (\`designSystem.paletteColors\`: 4-5 hex colors with bg, surface, accent, secondaryAccent, text passing WCAG contrast) and bespoke font pairing (\`designSystem.fontPair\`) tailored to the subject — NEVER force unrelated subjects into the same generic ivory or navy look.
+3. VISUAL TRANSFORMATION: Transform prose concepts into concrete visual structures (processes -> process/flow, comparisons -> comparison matrix, chronology -> timeline, statistics -> data-chart, relationships -> diagram/network, spatial/geographic -> spatial map, key claim -> quote statement).
+4. SOURCE INTEGRITY: Never invent statistics, dates, citations, names, or quantitative claims not supported by the prompt or attached files.
+5. VARIETY: No two consecutive slides may share the same \`layoutFamily\`. Mix asymmetric splits, full-span SVG visualizations, timelines, comparison lanes, and editorial compositions.
+6. UPLOADED VISUAL ASSETS: Only reference an \`imageAssetId\` listed under VERIFIED UPLOADED VISUAL ASSETS.
+7. MOTION: Plan purposeful, finite-settling entrance choreography (\`designSystem.motionPolicy\`, e.g. staggered headline reveal + SVG path drawing + staggered nodes, settling 1x both).
+8. DENSITY: Keep each slide concise (2-4 contentPoints, <=12 words each) so everything fits comfortably in 1280x720.
 
-Available R1 themes: R1 Editorial, R1 Ink, R1 Minimal, R1 Data, R1 Midnight Executive, R1 Swiss Neon, R1 Obsidian Keynote, R1 Parchment.
+Available R1 base themes (fallback anchors): R1 Editorial, R1 Ink, R1 Minimal, R1 Data, R1 Midnight Executive, R1 Swiss Neon, R1 Obsidian Keynote, R1 Parchment.
 
 JSON shape:
-{"intentProfile":{"topic":"...","audience":"...","purpose":"...","tone":"...","language":"","desiredSlideCount":6,"isDeckCreation":true,"visualDirection":"editorial","designDirectives":["..."],"contentConstraints":["..."],"groundedInFiles":false},"deckTitle":"...","themeName":"R1 Midnight Executive","narrativeArc":"...","designSystem":{"paletteHint":"...","typographyHierarchy":"...","spacingDiscipline":"...","visualMotif":"...","motionPolicy":"..."},"slides":[{"slideNumber":1,"title":"...","role":"cover","layoutFamily":"hero","composition":"asymmetric-hero","keyMessage":"...","contentPoints":["..."],"visualEvidence":"...","imageAssetId":"optional verified id","sourceCitations":["optional file p.N"],"density":"low"}]}`;
+{"intentProfile":{"topic":"...","audience":"...","purpose":"...","tone":"...","language":"","desiredSlideCount":6,"isDeckCreation":true,"visualDirection":"editorial","designDirectives":["..."],"contentConstraints":["..."],"groundedInFiles":false},"deckTitle":"...","themeName":"R1 Midnight Executive","narrativeArc":"...","designSystem":{"artDirectionName":"...","paletteHint":"...","paletteColors":["#090E1A","#11192C","#38BDF8","#A78BFA","#F4F7FB"],"fontPair":{"display":"font stack","body":"font stack"},"typographyHierarchy":"...","spacingDiscipline":"...","visualMotif":"...","motionPolicy":"Purposeful finite stagger settling 1x both"},"slides":[{"slideNumber":1,"title":"...","role":"cover","layoutFamily":"hero","composition":"asymmetric-hero","compositionBlueprint":"cinematic-asymmetric-hero","transformationKind":"hero-thesis","motionProfile":"cinematic-statement","transitionKind":"fade","keyMessage":"...","contentPoints":["..."],"visualEvidence":"...","imageAssetId":"optional verified id","sourceCitations":["optional file p.N"],"density":"low"}]}`;
 
 /**
  * Plan a Presentation Blueprint using the LLM Architect when creating a deck
@@ -608,16 +914,62 @@ export async function planPresentationBlueprint(args: {
       findTheme(parsed.data.themeName)?.name ??
       fallbackBlueprint.themeName;
 
+    // Synthesize / verify custom LLM Art Direction palette & typography when provided
+    const synthesizedDs = synthesizeDesignSystem({
+      intent: fallbackBlueprint.intentProfile.topic || args.intent,
+      audience: parsed.data.intentProfile.audience,
+      tone: parsed.data.intentProfile.tone,
+      requestedThemeName: args.requestedThemeName,
+      llmPalette: parsed.data.designSystem.paletteColors,
+      llmTypePairing: parsed.data.designSystem.fontPair,
+      llmVisualMotif: parsed.data.designSystem.visualMotif,
+    });
+    const compSequence = sequenceDeckCompositions(
+      slides.map((s) => ({
+        slideNumber: s.slideNumber,
+        totalSlides: count,
+        role: s.role,
+        layoutFamily: s.layoutFamily,
+        transformationKind: (s.transformationKind as VisualTransformationKind) || 'system-architecture',
+        hasChart: Boolean(s.dataVisual),
+        hasImageAsset: Boolean(s.imageAssetId),
+      })),
+      synthesizedDs,
+    );
+    const enrichedLlmSlides = slides.map((s, idx) => ({
+      ...s,
+      compositionBlueprint: s.compositionBlueprint || compSequence[idx].id,
+      motionProfile:
+        s.motionProfile ||
+        describeSlideChoreography(
+          compSequence[idx].id,
+          (s.transformationKind as VisualTransformationKind) || 'system-architecture',
+          s.slideNumber,
+          count,
+          s.role,
+        ).profile,
+    }));
+
     return {
       blueprint: {
         ...parsed.data,
-        themeName,
+        themeName: args.requestedThemeName ? themeName : synthesizedDs.baseThemeName,
+        designSystem: {
+          ...parsed.data.designSystem,
+          artDirectionName: parsed.data.designSystem.artDirectionName || synthesizedDs.artDirectionName,
+          tokens: parsed.data.designSystem.tokens ?? { ...synthesizedDs.tokens },
+          fontPair: {
+            display: synthesizedDs.fontPair.display,
+            body: synthesizedDs.fontPair.body,
+          },
+          chartPalette: [...synthesizedDs.chartPalette],
+        },
         intentProfile: {
           ...parsed.data.intentProfile,
           desiredSlideCount: count,
           groundedInFiles: (args.sourceBundle?.fileIds.length ?? 0) > 0,
         },
-        slides,
+        slides: enrichedLlmSlides,
       },
       source: 'llm',
     };
@@ -644,17 +996,25 @@ export function renderBlueprintForPrompt(
       ? ` | DATA (${s.dataVisual.kind}): ${s.dataVisual.items.map((it) => `${it.label}=${it.value}`).join(', ')}`
       : '';
     const citeNote = s.sourceCitations.length > 0 ? ` | CITE: ${s.sourceCitations.join(', ')}` : '';
+    const compNote = s.compositionBlueprint ? ` · ${s.compositionBlueprint}` : '';
+    const motionNote = s.motionProfile ? ` | MOTION: ${s.motionProfile}` : '';
     return [
-      `  Slide ${s.slideNumber} [${s.layoutFamily} / ${s.role}]: "${s.title}"`,
+      `  Slide ${s.slideNumber} [${s.layoutFamily} / ${s.role}${compNote}]: "${s.title}"`,
       `    Message: ${s.keyMessage}`,
       `    Points: ${s.contentPoints.join(' · ')}`,
-      `    Visual: ${s.visualEvidence}${assetNote}${dataNote}${citeNote}`,
+      `    Visual: ${s.visualEvidence}${assetNote}${dataNote}${citeNote}${motionNote}`,
     ].join('\n');
   });
 
+  const dsTokens = blueprint.designSystem.tokens;
+  const paletteLine = dsTokens
+    ? `ART DIRECTION: ${blueprint.designSystem.artDirectionName ?? blueprint.themeName} | TOKENS: bg=${dsTokens.bg}, surface=${dsTokens.surface}, accent=${dsTokens.accent}, accent2=${dsTokens.accentSecondary ?? dsTokens.accent}, text=${dsTokens.text}, muted=${dsTokens.muted}`
+    : `ART DIRECTION: ${blueprint.designSystem.paletteHint}`;
+
   return [
-    `PRESENTATION ARCHITECT BLUEPRINT (authoritative structure — implement every slide completely):`,
-    `TOPIC: ${blueprint.intentProfile.topic} | AUDIENCE: ${blueprint.intentProfile.audience} | THEME: ${blueprint.themeName}`,
+    `PRESENTATION ARCHITECT BLUEPRINT (authoritative art direction & structure — implement every slide completely):`,
+    `TOPIC: ${blueprint.intentProfile.topic} | AUDIENCE: ${blueprint.intentProfile.audience} | BASE THEME: ${blueprint.themeName}`,
+    paletteLine,
     `ARC: ${blueprint.narrativeArc}`,
     `TYPOGRAPHY & SPACE: ${blueprint.designSystem.typographyHierarchy} | ${blueprint.designSystem.spacingDiscipline}`,
     `MOTION POLICY: ${blueprint.designSystem.motionPolicy}`,
@@ -663,15 +1023,16 @@ export function renderBlueprintForPrompt(
   ].join('\n');
 }
 
-/** Convert a `PresentationBlueprint` to `CreativeDirection` for existing downstream helpers. */
+/** Convert a `PresentationBlueprint` to `CreativeDirection` keeping custom Art Direction tokens. */
 export function blueprintToCreativeDirection(blueprint: PresentationBlueprint): CreativeDirection {
   const theme = findTheme(blueprint.themeName);
-  const tokens = theme?.tokens ?? {};
+  const tokens = blueprint.designSystem.tokens ?? theme?.tokens ?? {};
   const palette = [
     tokens.bg ?? '#0B1120',
     tokens.surface ?? '#151F32',
     tokens.text ?? '#F8FAFC',
     tokens.accent ?? '#38BDF8',
+    ...(tokens.accentSecondary ? [tokens.accentSecondary] : []),
   ];
   return {
     audience: blueprint.intentProfile.audience,
@@ -679,24 +1040,30 @@ export function blueprintToCreativeDirection(blueprint: PresentationBlueprint): 
     language: blueprint.intentProfile.language,
     narrative: blueprint.narrativeArc,
     tone: blueprint.intentProfile.tone,
-    designLanguage: `${blueprint.designSystem.visualMotif}; ${blueprint.designSystem.spacingDiscipline}`,
+    designLanguage: `${blueprint.designSystem.artDirectionName ?? blueprint.designSystem.visualMotif}; ${blueprint.designSystem.spacingDiscipline}`,
+    artDirectionName: blueprint.designSystem.artDirectionName,
+    visualMetaphor: blueprint.designSystem.visualMotif,
+    designTokens: Object.keys(tokens).length > 0 ? { ...tokens } : undefined,
     palette,
     typePairing: {
-      display: theme?.fontPair?.display ?? 'Charter, Georgia, serif',
-      body: theme?.fontPair?.body ?? 'Inter, system-ui, sans-serif',
+      display: blueprint.designSystem.fontPair?.display ?? theme?.fontPair?.display ?? 'Charter, Georgia, serif',
+      body: blueprint.designSystem.fontPair?.body ?? theme?.fontPair?.body ?? 'Inter, system-ui, sans-serif',
     },
-    shapeVocabulary: ['hairline rules', '.r1-card', '.r1-callout-box', 'inline SVG diagrams & charts', '.r1-media-frame'],
+    shapeVocabulary: ['bespoke domain SVG illustrations', 'hairline rules', 'multi-tier architecture stacks', 'process flow paths', 'comparison matrices'],
     imageStrategy: blueprint.intentProfile.groundedInFiles
-      ? 'Use verified uploaded image assetIds where assigned, plus inline SVG charts and diagrams.'
-      : 'Use crisp inline SVG charts, diagrams, icons, and structured UI Kit surfaces.',
+      ? 'Use verified uploaded image assetIds where assigned, plus bespoke inline SVG diagrams, spatial maps, and quantitative charts.'
+      : 'Synthesize domain-specific SVG diagrams, cartographic/spatial maps, conceptual metaphors, and strictly source-grounded quantitative charts.',
     motionStrategy: blueprint.designSystem.motionPolicy,
-    transitionStrategy: 'subtle fade or slide transitions between major sections',
-    layoutVariety: 'Each slide follows its assigned Blueprint layoutFamily with zero consecutive repeats.',
+    transitionStrategy: 'Coordinated fade, morph, push, split, and reveal transitions between slides',
+    layoutVariety: 'Each slide renders a distinct spatial composition matched to its content transformation with zero consecutive repeats.',
     slides: blueprint.slides.map((s) => ({
       title: s.title,
       visualConcept: s.visualEvidence,
-      composition: s.composition,
+      composition: s.compositionBlueprint || s.composition,
       layoutClass: s.layoutFamily,
+      ...(s.transformationKind ? { transformationKind: s.transformationKind } : {}),
+      ...(s.motionProfile ? { motionProfile: s.motionProfile } : {}),
+      ...(s.transitionKind ? { transitionKind: s.transitionKind } : {}),
     })),
     enrichment: blueprint.intentProfile.contentConstraints.slice(0, 8),
   };
@@ -714,5 +1081,9 @@ export function blueprintSlidesAsInputs(blueprint: PresentationBlueprint): Bluep
     ...(s.dataVisual ? { dataVisual: s.dataVisual } : {}),
     ...(s.imageAssetId ? { imageAssetId: s.imageAssetId, imageAssetLabel: s.imageAssetLabel } : {}),
     sourceCitations: s.sourceCitations,
+    ...(s.compositionBlueprint ? { compositionBlueprint: s.compositionBlueprint } : {}),
+    ...(s.transformationKind ? { transformationKind: s.transformationKind } : {}),
+    ...(s.motionProfile ? { motionProfile: s.motionProfile } : {}),
+    ...(s.transitionKind ? { transitionKind: s.transitionKind } : {}),
   }));
 }

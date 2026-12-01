@@ -423,7 +423,8 @@ export function buildDeterministicRepairOps(args: {
   const bpSlides: BlueprintSlideInput[] = blueprint ? blueprintSlidesAsInputs(blueprint) : [];
   const totalSlides = Math.max(integrity.expectedSlides, doc.slides.length, bpSlides.length, 1);
   const subject = blueprint?.deckTitle || deriveSubjectPhrase(intent, doc.title);
-  const themeName = blueprint?.themeName || doc.theme?.name;
+  const isCustomArtDirection = Boolean(blueprint?.designSystem?.artDirectionName);
+  const themeName = isCustomArtDirection ? undefined : (blueprint?.themeName || doc.theme?.name);
 
   // 1. Fill any existing slides that are empty or render blank
   const repairTargets = new Set<string>(integrity.emptySlideIds);

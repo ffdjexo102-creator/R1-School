@@ -117,6 +117,7 @@ const DROP_WITH_CONTENT = new Set([
 const ALLOWED_TAGS = new Set([
   // structure
   'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav',
+  'blockquote',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'small', 'strong', 'em',
   'b', 'i', 'u', 's', 'sub', 'sup', 'mark', 'abbr', 'cite', 'q', 'code', 'pre',
   'kbd', 'time', 'label', 'legend', 'details', 'summary', 'picture',
@@ -151,7 +152,7 @@ const ALLOWED_ATTRS = new Set([
   'headers', 'scope', 'datetime', 'start', 'reversed', 'open', 'media',
   'colspan', 'cellpadding', 'cellspacing', 'border', 'summary', 'aria-label',
   'aria-hidden', 'aria-describedby', 'aria-labelledby', 'data-value', 'data-label',
-  'data-key', 'data-state', 'align', 'valign', 'role', 'tabindex',
+  'data-key', 'data-state', 'data-layout', 'data-motion', 'align', 'valign', 'role', 'tabindex',
 ]);
 
 /** Attributes whose value is a URL and must therefore be validated. */

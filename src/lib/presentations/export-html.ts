@@ -137,7 +137,7 @@ section[data-slide-id] .r1-stage > div[data-element-id] { position: absolute; }
 section[data-slide-id] [data-r1cc] { width: 100%; height: 100%; }
 .r1-img-slot { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
   border: 2px dashed #9ca3af; background: #f9fafb; color: #4b5563; font-size: 20px; text-align: center; padding: 16px; }
-.r1-nav { position: sticky; bottom: 12px; display: flex; gap: 8px; justify-content: center; padding: 8px; }
+.r1-nav { display: flex; gap: 8px; justify-content: center; padding: 8px 8px 20px; }
 .r1-nav a { color: #fff; text-decoration: none; background: #1d4ed8; padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 h1, h2, h3 { font-family: var(--r1-font-display); margin: 0 0 .4em; }
 th, td { border: 1px solid #d1d5db; padding: 6px 10px; font-size: 14px; }

@@ -459,6 +459,89 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   line-height: 1.3;
   color: var(--r1-muted, #64748b);
   margin: 0;
+}
+
+/* ─── Motion Choreography System (finite-settling <= 1.5s, accessibility-safe) ─ */
+@keyframes r1FadeRise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes r1MaskReveal {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(10px); }
+  to { opacity: 1; clip-path: inset(0 0 0% 0); transform: translateY(0); }
+}
+@keyframes r1PanelSlide {
+  from { opacity: 0; transform: translateX(18px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes r1ScaleX {
+  from { opacity: 0; transform: scaleX(0.04); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+@keyframes r1ScaleY {
+  from { opacity: 0; transform: scaleY(0.05); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@keyframes r1DrawStroke {
+  from { stroke-dashoffset: 1200; opacity: 0.25; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes r1NodePop {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.r1-stage .r1-choreo-kicker {
+  animation: r1FadeRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.04s 1 both;
+}
+.r1-stage .r1-choreo-title {
+  animation: r1MaskReveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.1s 1 both;
+}
+.r1-stage .r1-choreo-sub {
+  animation: r1FadeRise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 both;
+}
+.r1-stage .r1-choreo-panel {
+  animation: r1PanelSlide 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.24s 1 both;
+}
+.r1-stage .r1-choreo-stagger-1 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.24s 1 both;
+}
+.r1-stage .r1-choreo-stagger-2 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.32s 1 both;
+}
+.r1-stage .r1-choreo-stagger-3 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.4s 1 both;
+}
+.r1-stage .r1-choreo-stagger-4 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.48s 1 both;
+}
+.r1-stage .r1-anim-rule {
+  transform-origin: left center;
+  animation: r1ScaleX 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s 1 both;
+}
+.r1-stage .r1-anim-bar-grow {
+  transform-origin: left center;
+  animation: r1ScaleX 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.3s 1 both;
+}
+.r1-stage .r1-anim-svg-draw,
+.r1-stage .r1-anim-svg-group path,
+.r1-stage .r1-anim-svg-group line,
+.r1-stage .r1-anim-svg-group polyline {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  animation: r1DrawStroke 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.26s 1 both;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .r1-stage [class*="r1-choreo-"],
+  .r1-stage [class*="r1-anim-"],
+  .r1-stage .r1-anim-svg-group * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }`;
 
 export interface StageTheme {

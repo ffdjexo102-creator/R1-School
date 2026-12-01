@@ -10,7 +10,33 @@ import { z } from 'zod';
 import { COMPONENT_KINDS, CustomCodeSchema, SlideSourcePayloadSchema } from '../schema';
 import { ChartDataSchema, DiagramDataSchema, TableDataSchema, TimelineDataSchema } from '../schema';
 import { TextContentSchema } from '../schema';
-import { AlignOpSchema, DistributeOrientationSchema, EasingSchema, EntranceTypeSchema, EmphasisTypeSchema, ExitTypeSchema, LayerOpSchema, SlideTransitionSchema, StackDirectionSchema } from './enums';
+import { AlignOpSchema, DistributeOrientationSchema, EasingSchema, EntranceTypeSchema, EmphasisTypeSchema, ExitTypeSchema, LayerOpSchema, SlideTransitionSchema, StackDirectionSchema, ThemeVariantSchema } from './enums';
+
+export const STORY_TONE_MAX = 120;
+
+/** Trim text on a clean word boundary without cutting words in half. */
+function trimWordBounded(raw: string, maxLen: number): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const bounded = lastSpace >= Math.floor(maxLen * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  return bounded.replace(/[,;:\-—–]+$/g, '').trim();
+}
+
+/**
+ * Semantically normalize `story.tone` so verbose sentences or rationale-length
+ * prose always condense into a concise tonal label <= STORY_TONE_MAX (120) chars.
+ */
+export function normalizeStoryTone(raw: string, maxLen = STORY_TONE_MAX): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const firstClause = clean.split(/\s*[—–:;.!?]\s*/)[0]?.trim() ?? '';
+  if (firstClause.length >= 8 && firstClause.length <= maxLen) {
+    return firstClause.replace(/[,;:\-—–]+$/g, '').trim();
+  }
+  return trimWordBounded(clean, maxLen);
+}
 
 const idRef = z.string().trim().min(1).max(80);
 const slideRef = z.string().trim().min(1).max(80);
@@ -147,11 +173,12 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
     op: z.literal('update_theme'),
     theme: z.object({
       name: z.string().trim().min(1).max(120).optional(),
-      variant: z.enum(['hero', 'editorial', 'minimal', 'two-column', 'data', 'quote', 'divider']).optional(),
-      tokens: z.record(z.string().trim().max(80)).optional(),
+      variant: ThemeVariantSchema.optional(),
+      tokens: z.record(z.string().trim().max(160)).optional(),
       fontPair: z.object({
         display: z.string().trim().min(1).max(120).optional(),
         body: z.string().trim().min(1).max(120).optional(),
+        mono: z.string().trim().min(1).max(120).optional(),
       }).strict().optional(),
     }).strict(),
   }).strict(),
@@ -162,7 +189,7 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
       topic: z.string().trim().max(300).optional(),
       audience: z.string().trim().max(300).optional(),
       goal: z.string().trim().max(500).optional(),
-      tone: z.string().trim().max(120).optional(),
+      tone: z.string().trim().max(STORY_TONE_MAX).optional(),
       narrativeArc: z.string().trim().max(500).optional(),
       visualLanguage: z.string().trim().max(500).optional(),
     }).strict(),
@@ -179,6 +206,280 @@ export const AgentOpSchema = z.discriminatedUnion('op', [
 
 export type AgentOp = z.infer<typeof AgentOpSchema>;
 
+/** Single authoritative list of every canonical operation discriminator in AgentOpSchema. */
+export const CANONICAL_OP_NAMES = AgentOpSchema.options.map(
+  (opt) => opt.shape.op.value,
+) as readonly AgentOp['op'][];
+
+const OP_NAME_ALIASES: Record<string, AgentOp['op']> = {
+  set_title: 'update_title',
+  set_deck_title: 'update_title',
+  rename_deck: 'update_title',
+  rename_presentation: 'update_title',
+  update_deck_story: 'set_deck_story',
+  set_story: 'set_deck_story',
+  update_story: 'set_deck_story',
+  add_slide: 'create_slide',
+  new_slide: 'create_slide',
+  insert_slide: 'create_slide',
+  update_slide_source: 'set_slide_source',
+  set_slide_html: 'set_slide_source',
+  set_slide_code: 'set_slide_source',
+  set_slide_design: 'set_slide_source',
+  author_slide_source: 'set_slide_source',
+  update_slide_html: 'set_slide_source',
+  update_slide_background: 'set_slide_background',
+  set_background: 'set_slide_background',
+  update_slide_transition: 'set_slide_transition',
+  set_transition: 'set_slide_transition',
+  update_slide_notes: 'set_slide_notes',
+  set_notes: 'set_slide_notes',
+  set_slide_title: 'rename_slide',
+  set_slide_name: 'rename_slide',
+  update_slide_name: 'rename_slide',
+  create_element: 'add_element',
+  insert_element: 'add_element',
+  delete_element: 'remove_element',
+  delete_elements: 'remove_element',
+  remove_elements: 'remove_element',
+  update_custom_code: 'set_custom_code',
+  update_animation: 'set_animation',
+  add_animation: 'set_animation',
+};
+
+const UPDATE_THEME_ALIAS_OPS = new Set([
+  'set_theme_tokens',
+  'set_design_system',
+  'configure_theme',
+  'apply_custom_theme',
+  'customize_theme',
+]);
+
+const THEME_AMBIGUOUS_ALIASES = new Set(['set_theme', 'change_theme', 'select_theme']);
+
+const FLAT_STORY_KEYS = [
+  'topic',
+  'audience',
+  'goal',
+  'purpose',
+  'tone',
+  'narrativeArc',
+  'narrative',
+  'visualLanguage',
+  'designLanguage',
+] as const;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function toSnakeCaseOp(rawOp: string): string {
+  return rawOp
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .toLowerCase();
+}
+
+function normalizeNullableCode(code: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...code };
+  if (out.css === null) out.css = '';
+  if (out.js === null) out.js = '';
+  return out;
+}
+
+function normalizeStoryObject(rawStory: Record<string, unknown>): Record<string, unknown> {
+  const story: Record<string, unknown> = { ...rawStory };
+  if (story.goal === undefined && story.purpose !== undefined) {
+    story.goal = story.purpose;
+    delete story.purpose;
+  }
+  if (story.narrativeArc === undefined && story.narrative !== undefined) {
+    story.narrativeArc = story.narrative;
+    delete story.narrative;
+  }
+  if (story.visualLanguage === undefined && story.designLanguage !== undefined) {
+    story.visualLanguage = story.designLanguage;
+    delete story.designLanguage;
+  }
+  for (const k of Object.keys(story)) {
+    if (story[k] === null) delete story[k];
+  }
+  if (typeof story.tone === 'string') {
+    story.tone = normalizeStoryTone(story.tone);
+  }
+  const caps: readonly [string, number][] = [
+    ['topic', 300],
+    ['audience', 300],
+    ['goal', 500],
+    ['narrativeArc', 500],
+    ['visualLanguage', 500],
+  ];
+  for (const [key, max] of caps) {
+    const val = story[key];
+    if (typeof val === 'string' && val.length > max) {
+      story[key] = trimWordBounded(val, max);
+    }
+  }
+  return story;
+}
+
+function normalizeUpdateThemeObject(rawTheme: Record<string, unknown>): Record<string, unknown> {
+  const theme: Record<string, unknown> = { ...rawTheme };
+  for (const k of ['name', 'variant', 'tokens', 'fontPair'] as const) {
+    if (theme[k] === null) delete theme[k];
+  }
+  if (isPlainObject(theme.fontPair)) {
+    const fp: Record<string, unknown> = { ...theme.fontPair };
+    for (const fk of Object.keys(fp)) {
+      if (fp[fk] === null || (typeof fp[fk] === 'string' && fp[fk].trim() === '')) {
+        delete fp[fk];
+      }
+    }
+    theme.fontPair = fp;
+  }
+  if (isPlainObject(theme.tokens)) {
+    const toks: Record<string, unknown> = { ...theme.tokens };
+    for (const tk of Object.keys(toks)) {
+      if (toks[tk] === null || (typeof toks[tk] === 'string' && toks[tk].trim() === '')) {
+        delete toks[tk];
+      }
+    }
+    theme.tokens = toks;
+  }
+  return theme;
+}
+
+/**
+ * Safely normalize unambiguous casing, wrapper-key, legacy op aliases, and
+ * `story.tone` / nullable authored-code drift before strict schema validation.
+ * Unsupported / invented op names pass through untouched so Zod rejects them.
+ */
+export function normalizeAgentOp(raw: unknown): unknown {
+  if (!isPlainObject(raw)) return raw;
+  const copy: Record<string, unknown> = { ...raw };
+
+  if (copy.op === undefined) {
+    if (typeof copy.type === 'string') {
+      copy.op = copy.type;
+      delete copy.type;
+    } else if (typeof copy.action === 'string') {
+      copy.op = copy.action;
+      delete copy.action;
+    }
+  }
+
+  if (typeof copy.op !== 'string') return copy;
+
+  const normalizedName = toSnakeCaseOp(copy.op);
+  if (THEME_AMBIGUOUS_ALIASES.has(normalizedName)) {
+    if (isPlainObject(copy.theme)) {
+      copy.op = 'update_theme';
+    } else {
+      copy.op = 'apply_theme';
+      if (copy.theme === undefined && typeof copy.themeName === 'string') {
+        copy.theme = copy.themeName;
+        delete copy.themeName;
+      }
+    }
+  } else if (UPDATE_THEME_ALIAS_OPS.has(normalizedName)) {
+    copy.op = 'update_theme';
+    if (copy.theme === undefined) {
+      const lifted: Record<string, unknown> = {};
+      for (const tk of ['name', 'variant', 'tokens', 'fontPair'] as const) {
+        if (copy[tk] !== undefined) {
+          lifted[tk] = copy[tk];
+          delete copy[tk];
+        }
+      }
+      if (Object.keys(lifted).length > 0) copy.theme = lifted;
+    }
+  } else if (OP_NAME_ALIASES[normalizedName]) {
+    copy.op = OP_NAME_ALIASES[normalizedName];
+  } else if ((CANONICAL_OP_NAMES as readonly string[]).includes(normalizedName)) {
+    copy.op = normalizedName;
+  }
+
+  if (copy.op === 'remove_element' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
+    copy.elementIds = [copy.elementId];
+    delete copy.elementId;
+  }
+
+  if (copy.op === 'set_deck_story') {
+    if (copy.story === undefined) {
+      const lifted: Record<string, unknown> = {};
+      for (const key of FLAT_STORY_KEYS) {
+        if (copy[key] !== undefined) {
+          lifted[key] = copy[key];
+          delete copy[key];
+        }
+      }
+      if (Object.keys(lifted).length > 0) copy.story = lifted;
+    }
+    if (isPlainObject(copy.story)) {
+      copy.story = normalizeStoryObject(copy.story);
+    }
+  } else if (copy.op === 'set_slide_source') {
+    if (isPlainObject(copy.source)) {
+      copy.source = normalizeNullableCode(copy.source);
+    }
+    if (isPlainObject(copy.narrative)) {
+      const n: Record<string, unknown> = { ...copy.narrative };
+      for (const nk of Object.keys(n)) {
+        if (n[nk] === null) delete n[nk];
+      }
+      for (const [nk, max] of [['role', 120], ['purpose', 500], ['keyMessage', 500], ['visualFocus', 300], ['transitionIntent', 300]] as const) {
+        const v = n[nk];
+        if (typeof v === 'string' && v.length > max) n[nk] = trimWordBounded(v, max);
+      }
+      copy.narrative = n;
+    }
+  } else if (copy.op === 'set_custom_code') {
+    if (isPlainObject(copy.code)) {
+      copy.code = normalizeNullableCode(copy.code);
+    }
+  } else if (copy.op === 'add_element') {
+    if (isPlainObject(copy.props) && isPlainObject(copy.props.code)) {
+      copy.props = { ...copy.props, code: normalizeNullableCode(copy.props.code) };
+    }
+  } else if (copy.op === 'update_theme') {
+    if (isPlainObject(copy.theme)) {
+      copy.theme = normalizeUpdateThemeObject(copy.theme);
+    }
+  } else if (copy.op === 'set_slide_background') {
+    if (typeof copy.fill === 'string' && (copy.fill.length > 40 || /\([^)]*\)/.test(copy.fill))) {
+      const hexMatch = /#(?:[0-9a-f]{3,8})\b/i.exec(copy.fill);
+      if (hexMatch) copy.fill = hexMatch[0];
+    }
+  }
+
+  return copy;
+}
+
+function formatIssueSummary(first: z.ZodIssue | undefined, receivedOp?: unknown): string {
+  if (!first) return 'invalid op';
+  const base = first.message;
+  if (first.code === 'invalid_union_discriminator' && typeof receivedOp === 'string') {
+    return `Unsupported op "${receivedOp}" — ${base}`;
+  }
+  return base;
+}
+
+/** Validate and normalize a single operation through the canonical schema. */
+export function parseAgentOp(raw: unknown): AgentOp {
+  const normalized = normalizeAgentOp(raw);
+  const parsed = AgentOpSchema.safeParse(normalized);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    const pathStr = first ? first.path.join('.') : '';
+    const opName = isPlainObject(normalized) ? normalized.op : undefined;
+    throw new Error(
+      `Invalid operation${pathStr ? `: ${pathStr} — ` : ': '}${formatIssueSummary(first, opName)}`,
+    );
+  }
+  return parsed.data;
+}
+
 /** Model envelope: plan + operations + self-declared summary. */
 export const AgentResponseSchema = z.object({
   plan: z.array(z.string().trim().max(300)).max(20).default([]),
@@ -191,13 +492,41 @@ export type AgentResponse = z.infer<typeof AgentResponseSchema>;
 
 const MAX_OPS = 120;
 
+function normalizeAgentEnvelope(raw: unknown): unknown {
+  if (!isPlainObject(raw)) return raw;
+  const copy: Record<string, unknown> = { ...raw };
+  if (Array.isArray(copy.operations)) {
+    copy.operations = copy.operations.map(normalizeAgentOp);
+  }
+  if (typeof copy.plan === 'string') {
+    const p = copy.plan.trim();
+    copy.plan = p ? [p.slice(0, 300)] : [];
+  }
+  if (typeof copy.summary === 'string') {
+    const s = copy.summary.trim();
+    copy.summary = s ? [s.slice(0, 200)] : [];
+  }
+  return copy;
+}
+
 /** Parse + bound a raw model response. Throws with a clear message. */
 export function parseAgentResponse(raw: unknown): AgentResponse {
-  const parsed = AgentResponseSchema.safeParse(raw);
+  const normalized = normalizeAgentEnvelope(raw);
+  const parsed = AgentResponseSchema.safeParse(normalized);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
+    let badOpName: unknown;
+    if (
+      first?.code === 'invalid_union_discriminator' &&
+      isPlainObject(normalized) &&
+      Array.isArray(normalized.operations) &&
+      typeof first.path[1] === 'number'
+    ) {
+      const badOp = normalized.operations[first.path[1]];
+      if (isPlainObject(badOp)) badOpName = badOp.op;
+    }
     throw new Error(
-      `Invalid agent response${first ? `: ${first.path.join('.')} — ${first.message}` : ''}`,
+      `Invalid agent response${first ? `: ${first.path.join('.')} — ${formatIssueSummary(first, badOpName)}` : ''}`,
     );
   }
   if (parsed.data.operations.length > MAX_OPS) {

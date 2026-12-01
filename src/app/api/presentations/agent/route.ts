@@ -21,7 +21,7 @@ import {
 } from '@/lib/presentations/agent/execution-budget';
 import { runPipeline } from '@/lib/presentations/agent/pipeline';
 import type { PipelineSuccess } from '@/lib/presentations/agent/pipeline';
-import { AgentOpSchema, assertNoDangerousMarkup, collectReferencedAssetIds } from '@/lib/presentations/agent/ops-schema';
+import { assertNoDangerousMarkup, collectReferencedAssetIds, parseAgentOp } from '@/lib/presentations/agent/ops-schema';
 import type { AgentOp } from '@/lib/presentations/agent/ops-schema';
 import { formatCodeWithinLimits } from '@/lib/presentations/code-format';
 import { SLIDE_SOURCE_LIMITS } from '@/lib/presentations/custom-code';
@@ -553,9 +553,24 @@ function divergedSlides(a: Presentation, b: Presentation): Set<string> {
  */
 const DECK_OP_FIELDS: Partial<Record<AgentOp['op'], readonly string[]>> = {
   apply_theme: ['theme'],
+  update_theme: ['theme'],
   update_title: ['title'],
   set_deck_story: ['story'],
 };
+
+/** Extract a bounded, unannotated CSS color token from palette entries like "#0B1020 (bg)". */
+function extractSafeCssColor(raw?: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const hex = /#(?:[0-9a-f]{3,8})\b/i.exec(trimmed);
+  if (hex) return hex[0];
+  const fn = /^(?:rgb|rgba|hsl|hsla)\([^)]{1,32}\)$/i.exec(trimmed);
+  if (fn && fn[0].length <= 40) return fn[0];
+  const named = /^([a-z]{3,24})\b/i.exec(trimmed);
+  if (named && trimmed.length <= 40 && !/[;{}]/.test(trimmed)) return named[1].toLowerCase();
+  return null;
+}
 
 /**
  * True when re-running this batch on `latest` could destroy someone else's
@@ -1185,17 +1200,22 @@ export async function POST(req: NextRequest) {
     const clean: Parameters<typeof runPipeline>[1] = [];
     const errors: { index: number; op: string; message: string }[] = [];
     operations.forEach((raw, i) => {
-      const p = AgentOpSchema.safeParse(raw);
-      if (!p.success) {
-        const first = p.error.issues[0];
-        errors.push({ index: i, op: (raw as { op?: string })?.op ?? '?', message: first ? `${first.path.join('.')} — ${first.message}` : 'invalid op' });
+      let validatedOp: AgentOp;
+      try {
+        validatedOp = parseAgentOp(raw);
+      } catch (e) {
+        errors.push({
+          index: i,
+          op: (raw as { op?: string })?.op ?? '?',
+          message: e instanceof Error ? e.message : 'invalid op',
+        });
         return;
       }
       try {
-        assertNoDangerousMarkup(raw, `operations[${i}]`);
-        clean.push(p.data);
+        assertNoDangerousMarkup(validatedOp, `operations[${i}]`);
+        clean.push(validatedOp);
       } catch (e) {
-        errors.push({ index: i, op: p.data.op, message: e instanceof Error ? e.message : 'rejected' });
+        errors.push({ index: i, op: validatedOp.op, message: e instanceof Error ? e.message : 'rejected' });
       }
     });
     if (errors.length > 0) {
@@ -1461,9 +1481,10 @@ async function generateDesign(args: {
     const activeSlideBg = doc.slides.find((s) => s.id === slideId)?.background;
     const activeSlideFill =
       typeof activeSlideBg === 'string' ? activeSlideBg : activeSlideBg?.fill;
+    const paletteBg = extractSafeCssColor(artifact.plan.palette[0]);
     const review = inspectDesignComposition(artifact.design, artifact.plan, {
       themeTokens,
-      slideBackgroundFill: artifact.plan.palette[0] ?? activeSlideFill,
+      slideBackgroundFill: paletteBg ?? activeSlideFill,
     });
     const criticalCritiques = review.critiques.filter((c) =>
       /placeholder text|reads as a document|poor contrast|low contrast/i.test(c),
@@ -1498,8 +1519,8 @@ async function generateDesign(args: {
               visualFocus: artifact.plan.dominantVisual,
             },
           },
-          ...(artifact.plan.palette[0]
-            ? [{ op: 'set_slide_background' as const, slideRef: 's1', fill: artifact.plan.palette[0] }]
+          ...(paletteBg
+            ? [{ op: 'set_slide_background' as const, slideRef: 's1', fill: paletteBg }]
             : []),
         ]
       : [
@@ -1517,8 +1538,8 @@ async function generateDesign(args: {
               visualFocus: artifact.plan.dominantVisual,
             },
           },
-          ...(artifact.plan.palette[0]
-            ? [{ op: 'set_slide_background' as const, slideId, fill: artifact.plan.palette[0] }]
+          ...(paletteBg
+            ? [{ op: 'set_slide_background' as const, slideId, fill: paletteBg }]
             : []),
         ];
     const result = runPipeline(doc, ops, slideId, true, { resolvedAssets });
@@ -1802,7 +1823,7 @@ async function finalizePlanGeneration(args: {
       notes: loop.notes,
     };
     if (loop.passes > 0 && refineOps.length > 0) {
-      const combined = [...modelOps, ...refineOps];
+      const combined = [...finalOps, ...refineOps];
       const replay = runPipeline(doc, combined, defaultSlideId, modelDestructive, { resolvedAssets });
       if (replay.ok) {
         finalOps = combined;

@@ -32,10 +32,10 @@ ART-DIRECTED COMPOSITION PRINCIPLES:
 - Stage Discipline: Root <section> fills 1280x720 (box-sizing: border-box; overflow: hidden); set min-height: 0 on grid/flex children; <=60 words/slide.`;
 
 const OP_REFERENCE = `OPERATION LANGUAGE (emit ONLY exact snake_case fields):
-Slides: create_slide{ref?,name?,afterSlideId?} duplicate_slide{slideId?|slideRef?} delete_slide{slideId?|slideRef?} reorder_slide{slideId?|slideRef?,toIndex} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_notes{slideId?|slideRef?,notes} toggle_slide_hidden{slideId?|slideRef?,hidden} set_slide_transition{slideId?|slideRef?,transition,duration?} (transition: none|fade|slide). Every slide op accepts slideRef, slideId, or defaults to current slide.
-Elements: add_element{slideId?|slideRef?,kind,ref?,x?,y?,w?,h?,props?} duplicate_element{elementIds[]} remove_element{elementIds[]} move_element{moves:{id:{x,y}}} resize_element{elementId,w,h,x?,y?} rotate_element{elementId,rotation} update_text{elementId,text} update_run{elementId,paragraph,run,patch} update_appearance{elementIds[],appearance} set_layer{elementId,layerOp} (forward|front|backward|back) set_lock{elementIds[],locked} set_hidden{elementIds[],hidden} update_slot{elementId,subject?,aspect?} set_crop{elementId,crop|null,fit?,focalX?,focalY?} (fit: fit|fill).
+Slides: create_slide{ref?,name?,afterSlideId?} duplicate_slide{slideId?|slideRef?} delete_slide{slideId?|slideRef?} reorder_slide{slideId?|slideRef?,toIndex} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_notes{slideId?|slideRef?,notes} toggle_slide_hidden{slideId?|slideRef?,hidden} set_slide_transition{slideId?|slideRef?,transition,duration?} (transition: none|fade|slide|reveal|morph|push|split). Every slide op accepts slideRef, slideId, or defaults to current slide.
+Elements: add_element{slideId?|slideRef?,kind,ref?,x?,y?,w?,h?,props?} duplicate_element{elementIds[]} remove_element{elementIds[]} move_element{moves:{id:{x,y}}} resize_element{elementId,w,h,x?,y?} rotate_element{elementId,rotation} update_text{elementId,text} update_run{elementId,paragraph,run,patch} update_appearance{elementIds[],appearance} set_layer{elementId,layerOp} (forward|front|backward|back) set_lock{elementIds[],locked} set_hidden{elementIds[],hidden} update_slot{elementId,subject?,aspect?} set_crop{elementId,crop|null,fit?,focalX?,focalY?} (fit: fit|fill) update_media{slideId?|slideRef?,elementId,imageUrl?,media?}.
 Composition: group{elementIds[]} ungroup{groupId} align{elementIds[],alignOp} (left|center-h|right|top|center-v|bottom, never "middle") distribute{elementIds[],orientation} stack{elementIds[],direction,gap?,align?} (orientation: horizontal|vertical; direction: row|column; stack align: start|center|end) update_data{elementId,field,value} (field: tableData|chartData|timelineData|diagramData).
-Presentation: apply_theme{theme} update_theme{theme:{name?,variant?,tokens?,fontPair?}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?,narrativeArc?,visualLanguage?}} (apply_theme = R1 base theme; update_theme = bespoke palette tokens + typography stacks).
+Presentation: apply_theme{theme} update_theme{theme:{name?,variant?:hero|editorial|minimal|two-column|data|quote|divider,tokens?,fontPair?:{display?,body?,mono?}}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?("concise 2-6 word label, <=120 chars"),narrativeArc?,visualLanguage?}} (apply_theme = R1 base theme; update_theme = bespoke palette tokens + typography stacks).
 Authored code: add_element{kind:"html",...,props:{code:{html,css,js?}}} creates a custom block; set_custom_code{elementId,code:{html,css,js?}} rewrites one. Offline sandbox (no network/storage/eval/frame access; r1cc.slideIndex/total/goTo/next/prev/ready).
 Slide source: set_slide_source{slideId?|slideRef?,source:{html,css,js?},expectedSourceVersion?,narrative?} rewrites the slide's canonical scene beneath native elements. Pass slideRef for batch slides, slideId for existing slides, echo expectedSourceVersion and keep semantic ids on targeted edits. CSS auto-scoped; narrative={purpose?,keyMessage?,role?,visualFocus?,transitionIntent?}.
 Motion: set_animation{elementId,animation|null} (entrance: fade|slide-up|slide-left|zoom|wipe; emphasis: pulse|highlight; exit: fade; easing: linear|ease|ease-in|ease-out|ease-in-out).
@@ -101,9 +101,9 @@ ART-DIRECTED KIT (.r1-stage + --r1-bg/--r1-surface/--r1-text/--r1-muted/--r1-acc
 ${AGENT_ICON_CATALOG_PROMPT}
 
 SHARD OPS (exact snake_case):
-- Deck (Shard 0 only): apply_theme{theme} update_theme{theme:{name?,variant?,tokens?,fontPair?}} update_title{title} set_deck_story{...}
-- Slide: create_slide{ref,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide"|"reveal"|"morph"|"push"|"split",duration?}
-- Scene: set_slide_source{slideId?|slideRef?,source:{html,css,js?},narrative:{purpose?,keyMessage?,visualFocus?}}
+- Deck (Shard 0 only): apply_theme{theme} update_theme{theme:{name?,variant?:hero|editorial|minimal|two-column|data|quote|divider,tokens?,fontPair?:{display?,body?,mono?}}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?("2-6 words, <=120 chars"),narrativeArc?,visualLanguage?}}
+- Slide: create_slide{ref,name} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide"|"reveal"|"morph"|"push"|"split",duration?}
+- Scene: set_slide_source{slideId?|slideRef?,source:{html,css,js?},narrative:{purpose?,keyMessage?,role?,visualFocus?,transitionIntent?}}
 - Elements: add_element{slideId?|slideRef?,kind:"bar-chart"|"line-chart"|"donut-chart"|"stat-card"|"table"|"timeline"|"flowchart"|"image",props} (uploaded images ONLY via props:{assetId:"..."}).
 
 ${CANONICAL_ENUM_GUIDE}
@@ -178,6 +178,7 @@ Fix them with the smallest set of operations that removes them: resize or move w
 
 Rules for this pass:
 - Fix ONLY the defects listed (and fill any missing/empty slides). Do not re-theme or break healthy slides.
+- Use ONLY exact canonical snake_case op names (e.g., set_slide_source, update_theme, set_deck_story, rename_slide, resize_element); never invent ops like fix_slide or repair_slide.
 - Keep content accurate to source materials; never invent fake statistics.
 - When repairing a slide's scene, balance all HTML tags and CSS braces, and keep text concise enough to fit cleanly in 1280x720.
 - Reply with the same JSON envelope as usual.`;

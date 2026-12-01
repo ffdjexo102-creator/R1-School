@@ -14,7 +14,7 @@ import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { hasUsableProviderConnection } from '@/lib/ai/store';
 import { isProviderError } from '@/lib/ai/providers/errors';
 import type { AgentResponse } from './ops-schema';
-import { parseAgentResponse } from './ops-schema';
+import { CANONICAL_OP_NAMES, parseAgentResponse } from './ops-schema';
 import { DEFAULT_AGENT_MODEL } from './model-choice';
 
 export type ModelTransport = <T>(options: {
@@ -85,16 +85,7 @@ export class AgentError extends Error {
 export const AGENT_TIMEOUT_MESSAGE =
   'The AI request timed out before producing a usable result. Nothing was saved. Try a smaller request or try again.';
 
-const VALID_OPS = [
-  'create_slide', 'duplicate_slide', 'delete_slide', 'reorder_slide', 'rename_slide',
-  'set_slide_background', 'set_slide_notes', 'toggle_slide_hidden', 'set_slide_transition',
-  'add_element', 'duplicate_element', 'remove_element', 'move_element', 'resize_element',
-  'rotate_element', 'update_text', 'update_run', 'update_appearance', 'set_layer',
-  'set_lock', 'set_hidden', 'update_slot', 'set_crop', 'group', 'ungroup', 'align',
-  'distribute', 'stack', 'update_data', 'apply_theme', 'update_theme', 'update_title',
-  'set_animation', 'set_custom_code', 'set_slide_source',
-  'set_deck_story',
-].join(', ');
+const VALID_OPS = CANONICAL_OP_NAMES.join(', ');
 
 /** Transport failures that mean "the model answered, we could not read it". */
 const ANSWER_ERROR_RE = /json|unbalanced|unexpected token|not valid/i;
@@ -126,7 +117,7 @@ function describeRejection(raw: unknown, detail: string): string {
   const expectation = rawExpectation.replace(/'/g, '');
   const sent = valueAtPath(raw, path);
   if (sent === undefined) return `${path} — ${expectation}`;
-  return `${path} — ${expectation} (you sent: ${JSON.stringify(sent).slice(0, 200)})`;
+  return `${path} (you sent: ${JSON.stringify(sent).slice(0, 120)}) — ${expectation}`;
 }
 
 export interface AgentTurnOptions<T> {
@@ -315,9 +306,13 @@ export async function runAgentTurn<T = AgentResponse>(
       return { response: parse(corrected), model: options.model ?? DEFAULT_AGENT_MODEL };
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`, {
-        retryable: true,
-      });
+      throw new AgentError(
+        'bad_response',
+        `The AI reply was not valid JSON: ${describeRejection(corrected, detail).slice(0, 360)}`,
+        {
+          retryable: true,
+        },
+      );
     }
   };
 
@@ -339,9 +334,13 @@ export async function runAgentTurn<T = AgentResponse>(
   } catch (firstErr) {
     const detail = firstErr instanceof Error ? firstErr.message : String(firstErr);
     if (options.noRetry) {
-      throw new AgentError('bad_response', `The AI reply was not valid JSON: ${detail.slice(0, 200)}`, {
-        retryable: true,
-      });
+      throw new AgentError(
+        'bad_response',
+        `The AI reply was not valid JSON: ${describeRejection(raw, detail).slice(0, 360)}`,
+        {
+          retryable: true,
+        },
+      );
     }
     return recover(describeRejection(raw, detail));
   }

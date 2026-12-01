@@ -128,6 +128,49 @@ const TRANSITION_ALIASES: Record<string, (typeof SLIDE_TRANSITIONS)[number]> = {
 };
 export const SlideTransitionSchema = enumWithAliases(SLIDE_TRANSITIONS, TRANSITION_ALIASES, 'slide transition');
 
+export const THEME_VARIANTS = [
+  'hero',
+  'editorial',
+  'minimal',
+  'two-column',
+  'data',
+  'quote',
+  'divider',
+] as const;
+const THEME_VARIANT_ALIASES: Record<string, (typeof THEME_VARIANTS)[number]> = {
+  dark: 'hero',
+  cinematic: 'hero',
+  bold: 'hero',
+  cover: 'hero',
+  academic: 'editorial',
+  classic: 'editorial',
+  magazine: 'editorial',
+  narrative: 'editorial',
+  clean: 'minimal',
+  simple: 'minimal',
+  modern: 'minimal',
+  light: 'minimal',
+  split: 'two-column',
+  'two-col': 'two-column',
+  'two_column': 'two-column',
+  analytics: 'data',
+  dashboard: 'data',
+  technical: 'data',
+  corporate: 'data',
+  scientific: 'data',
+  statement: 'quote',
+  manifesto: 'quote',
+  'pull-quote': 'quote',
+  section: 'divider',
+  chapter: 'divider',
+  break: 'divider',
+};
+export const ThemeVariantSchema = enumWithAliases(
+  THEME_VARIANTS,
+  THEME_VARIANT_ALIASES,
+  'theme variant',
+);
+
 export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 export const EasingSchema = enumWithAliases(EASINGS, {}, 'easing');
 
@@ -176,5 +219,6 @@ export const CANONICAL_ENUM_GUIDE = `CANONICAL ENUM VALUES (these exact words â€
 - align.alignOp = left | center-h | right | top | center-v | bottom   (NEVER write "middle" or bare "center"; use center-h or center-v)
 - set_layer.layerOp = forward | front | backward | back
 - set_slide_transition.transition = none | fade | slide | reveal | morph | push | split
+- update_theme.theme.variant = hero | editorial | minimal | two-column | data | quote | divider
 - set_animation entrance type = fade | slide-up | slide-left | zoom | wipe; emphasis = pulse | highlight; exit = fade
 - easing = linear | ease | ease-in | ease-out | ease-in-out`;

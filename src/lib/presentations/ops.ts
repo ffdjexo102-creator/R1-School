@@ -452,7 +452,18 @@ export function applyCommand(doc: Presentation, cmd: Command): Presentation {
       return next;
     }
     case 'update_theme': {
-      next.theme = { ...(next.theme ?? {}), ...(clone(p.theme ?? {})) };
+      const patch = clone((p.theme ?? {}) as Record<string, unknown>);
+      const prev = next.theme ?? {};
+      next.theme = {
+        ...prev,
+        ...patch,
+        ...(patch.tokens && typeof patch.tokens === 'object'
+          ? { tokens: { ...(prev.tokens ?? {}), ...(patch.tokens as Record<string, string>) } }
+          : {}),
+        ...(patch.fontPair && typeof patch.fontPair === 'object'
+          ? { fontPair: { ...(prev.fontPair ?? {}), ...(patch.fontPair as Record<string, string>) } }
+          : {}),
+      };
       return next;
     }
     case 'apply_theme': {

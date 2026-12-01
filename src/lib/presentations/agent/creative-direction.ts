@@ -37,9 +37,10 @@
 
 import { z } from 'zod';
 import type { Presentation } from '../schema';
-import { COMPOSITION_MENU, COMPOSITIONS } from './composition';
+import { COMPOSITION_MENU, COMPOSITIONS, normalizeCompositionId } from './composition';
 import { VISUAL_DIRECTIONS } from './design';
 import { synthesizeDesignSystem } from './design-system';
+import { normalizeStoryTone, STORY_TONE_MAX } from './ops-schema';
 
 // ─── Schema ──────────────────────────────────────────────────────────────────
 
@@ -65,13 +66,13 @@ export const CreativeDirectionSchema = z.object({
   language: z.string().trim().max(80).default(''),
   /** The narrative arc: what the deck argues, in what order. */
   narrative: z.string().trim().min(1).max(700),
-  tone: z.string().trim().min(1).max(240),
+  tone: z.string().trim().min(1).max(STORY_TONE_MAX),
   /** The visual concept / design language shared by the whole deck. */
   designLanguage: z.string().trim().min(1).max(700),
   /** Optional named Art Direction system & token map. */
   artDirectionName: z.string().trim().max(120).optional(),
   visualMetaphor: z.string().trim().max(240).optional(),
-  designTokens: z.record(z.string().trim().max(80)).optional(),
+  designTokens: z.record(z.string().trim().max(160)).optional(),
   /** 2–6 colours with a job each (background, ink, accent, support). */
   palette: z.array(z.string().trim().min(1).max(40)).min(2).max(6),
   typePairing: z.object({
@@ -267,7 +268,7 @@ COMPOSITIONS:
 ${COMPOSITION_MENU}
 
 Reply with ONLY this JSON object, no prose, no fences:
-{"audience":"...","purpose":"...","language":"...","narrative":"2-4 sentence arc","tone":"...","designLanguage":"shared concept","palette":["#hex (role)","..."],"typePairing":{"display":"font stack","body":"font stack"},"shapeVocabulary":["..."],"imageStrategy":"...","motionStrategy":"what moves, when, settles — or 'static, no animation'","transitionStrategy":"...","layoutVariety":"...","slides":[{"title":"...","visualConcept":"visual device seen","composition":"<composition id>","layoutClass":"<layout family>"}],"enrichment":["structural insight, not a new fact"]}`;
+{"audience":"...","purpose":"...","language":"...","narrative":"2-4 sentence arc","tone":"concise 2-6 word tonal label (max 120 chars)","designLanguage":"shared concept","palette":["#hex (role)","..."],"typePairing":{"display":"font stack","body":"font stack"},"shapeVocabulary":["..."],"imageStrategy":"...","motionStrategy":"what moves, when, settles — or 'static, no animation'","transitionStrategy":"...","layoutVariety":"...","slides":[{"title":"...","visualConcept":"visual device seen","composition":"<composition id>","layoutClass":"<layout family>"}],"enrichment":["structural insight, not a new fact"]}`;
 }
 
 export interface CreativeDirectionUserPromptArgs {
@@ -394,11 +395,17 @@ export function buildCreativeDirectionFallback(
   const text = String(intent ?? '').slice(0, 10000);
   const requested = Math.min(12, Math.max(1, options.slidePlan?.length ?? 0));
   const baseComposition = pickComposition(text) || 'asymmetric-hero';
+  const hasAuthoredDoc = Boolean(
+    options.doc &&
+      (options.doc.slides.length > 1 ||
+        (options.doc.slides[0]?.elements.length ?? 0) > 0 ||
+        Boolean(options.doc.slides[0]?.source?.html?.trim())),
+  );
   const ds = synthesizeDesignSystem({
     intent: text,
-    requestedThemeName: options.doc?.theme?.name,
+    requestedThemeName: hasAuthoredDoc ? options.doc?.theme?.name : undefined,
   });
-  const docTokens = options.doc?.theme?.tokens ?? {};
+  const docTokens = hasAuthoredDoc ? (options.doc?.theme?.tokens ?? {}) : {};
   const palette = [
     String(docTokens.bg ?? ds.tokens.bg),
     String(docTokens.surface ?? ds.tokens.surface),
@@ -448,15 +455,15 @@ export function buildCreativeDirectionFallback(
     purpose: derivedPurpose(text),
     language: derivedLanguage(text),
     narrative: 'Open with the core thesis in bold editorial proportion. Develop the mechanism, evidence, and spatial/chronological context in varied visual forms. Close with synthesized structural takeaways.',
-    tone: appreciates ? 'clear, warm and direct — no jargon the audience has not met' : 'clear, confident and specific — authentic domain authority without generic filler',
+    tone: normalizeStoryTone(appreciates ? 'clear, warm and direct — no jargon the audience has not met' : 'clear, confident and specific — authentic domain authority without generic filler'),
     designLanguage: `${ds.artDirectionName}: ${ds.rationale} Visual focus alternates intentionally across slides (${[...new Set(slides.map((s) => s.composition))].slice(0, 4).join(', ')}).`,
     artDirectionName: ds.artDirectionName,
     visualMetaphor: ds.visualMotif,
     designTokens: { ...ds.tokens },
     palette,
     typePairing: {
-      display: String(options.doc?.theme?.fontPair?.display ?? ds.fontPair.display),
-      body: String(options.doc?.theme?.fontPair?.body ?? ds.fontPair.body),
+      display: String((hasAuthoredDoc ? options.doc?.theme?.fontPair?.display : undefined) ?? ds.fontPair.display),
+      body: String((hasAuthoredDoc ? options.doc?.theme?.fontPair?.body : undefined) ?? ds.fontPair.body),
     },
     shapeVocabulary: ds.shapeVocabulary,
     imageStrategy: 'Draw domain visuals with bespoke inline SVG vector diagrams, spatial maps, conceptual metaphors, verified uploaded image assets, and calibrated quantitative SVG charts. Zero external URLs.',
@@ -502,7 +509,16 @@ export async function planCreativeDirection(
       requirements: options.requirements,
     }),
   });
-  const candidate = (raw as { direction?: unknown })?.direction ?? raw;
+  const rawCandidate = (raw as { direction?: unknown })?.direction ?? raw;
+  const candidate =
+    rawCandidate && typeof rawCandidate === 'object' && !Array.isArray(rawCandidate)
+      ? {
+          ...(rawCandidate as Record<string, unknown>),
+          ...(typeof (rawCandidate as Record<string, unknown>).tone === 'string'
+            ? { tone: normalizeStoryTone((rawCandidate as Record<string, unknown>).tone as string) }
+            : {}),
+        }
+      : rawCandidate;
   const parsed = CreativeDirectionSchema.safeParse(candidate);
   if (!parsed.success) throw new Error('creative direction planning did not return a usable direction');
   return normaliseDirection(parsed.data, options);
@@ -550,8 +566,11 @@ function normaliseDirection(
   // Compositions must be real catalogue ids; anything invented is mapped to the
   // layout family's canonical composition instead of being rejected outright.
   const slides = direction.slides.map((s) => {
-    const known = COMPOSITIONS.some((c) => c.id === s.composition);
-    const composition = known ? s.composition : (COMPOSITION_FOR_LAYOUT[normaliseLayout(s.layoutClass)] ?? 'asymmetric-hero');
+    const candidateComp = normalizeCompositionId(s.composition);
+    const known = typeof candidateComp === 'string' && COMPOSITIONS.some((c) => c.id === candidateComp);
+    const composition = known
+      ? (candidateComp as string)
+      : (COMPOSITION_FOR_LAYOUT[normaliseLayout(s.layoutClass)] ?? 'asymmetric-hero');
     return { ...s, composition };
   });
   // Guarantee neighbour variety in the plan itself: if the model repeated a

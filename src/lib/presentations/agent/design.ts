@@ -29,7 +29,7 @@ import { UNBOUNDED_ANIMATION_RE, hiddenRootDeclaration, sanitizeCustomCode } fro
 import type { CustomCode } from '../custom-code';
 import { wouldReformat } from '../code-format';
 import { assertNoDangerousMarkup } from './ops-schema';
-import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS } from './composition';
+import { COMPOSITION_MENU, CONTENT_SHAPE_MENU, CONTENT_SHAPES, COMPOSITIONS, normalizeCompositionId } from './composition';
 import { packIntent, parseSlideCount, renderRequirementList } from './intent-spec';
 import { AGENT_ICON_CATALOG_PROMPT } from '../icons';
 
@@ -76,7 +76,10 @@ export const DesignPlanSchema = z.object({
   /** What the content is: process, comparison, quantity, quote… */
   contentShape: z.enum(CONTENT_SHAPES.map((s) => s.id) as [string, ...string[]]),
   /** The visual composition chosen to express that shape. */
-  composition: z.enum(COMPOSITIONS.map((c) => c.id) as [string, ...string[]]),
+  composition: z.preprocess(
+    normalizeCompositionId,
+    z.enum(COMPOSITIONS.map((c) => c.id) as [string, ...string[]]),
+  ),
   /** What is actually drawn — the visual device, in one sentence. */
   visualEvidence: z.string().trim().min(1).max(400),
   visualDirection: z.enum(VISUAL_DIRECTIONS.map((d) => d.id) as [string, ...string[]]),
@@ -113,8 +116,8 @@ export const DesignArtifactSchema = z.object({
   plan: DesignPlanSchema,
   design: z.object({
     html: z.string().min(1),
-    css: z.string().optional().default(''),
-    js: z.string().optional().default(''),
+    css: z.preprocess((v) => (v === null ? '' : v), z.string().optional().default('')),
+    js: z.preprocess((v) => (v === null ? '' : v), z.string().optional().default('')),
   }).strict(),
   summary: z.array(z.string().trim().max(200)).max(10).default([]),
 }).strict();

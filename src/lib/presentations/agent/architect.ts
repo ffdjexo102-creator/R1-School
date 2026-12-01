@@ -37,6 +37,7 @@ import {
 } from './design-system';
 import { clampIntent } from './intent-spec';
 import { describeSlideChoreography } from './motion-choreographer';
+import { normalizeStoryTone, STORY_TONE_MAX } from './ops-schema';
 import {
   sequenceDeckCompositions,
   type CompositionBlueprintId,
@@ -82,7 +83,7 @@ export const IntentProfileSchema = z.object({
   topic: z.string().trim().min(1).max(240),
   audience: z.string().trim().min(1).max(200),
   purpose: z.string().trim().min(1).max(240),
-  tone: z.string().trim().min(1).max(160),
+  tone: z.string().trim().min(1).max(STORY_TONE_MAX),
   language: z.string().trim().max(80).default(''),
   desiredSlideCount: z.number().int().min(1).max(20),
   isDeckCreation: z.boolean(),
@@ -141,7 +142,7 @@ export const PresentationBlueprintSchema = z.object({
     motionPolicy: z.string().trim().min(1).max(240),
     artDirectionName: z.string().trim().max(120).optional(),
     paletteColors: z.array(z.string().trim().max(40)).max(6).optional(),
-    tokens: z.record(z.string().trim().max(140)).optional(),
+    tokens: z.record(z.string().trim().max(160)).optional(),
     fontPair: z.object({
       display: z.string().trim().max(140).optional(),
       body: z.string().trim().max(140).optional(),
@@ -789,7 +790,7 @@ export function buildDeterministicBlueprint(args: {
       topic: subject,
       audience,
       purpose,
-      tone: ds.rationale,
+      tone: normalizeStoryTone(ds.tone),
       language,
       desiredSlideCount: count,
       isDeckCreation: !EXPLICIT_SINGLE_SLIDE_RE.test(safeIntent),
@@ -832,9 +833,79 @@ RULES:
 8. DENSITY: Keep each slide concise (2-4 contentPoints, <=12 words each) so everything fits comfortably in 1280x720.
 
 Available R1 base themes (fallback anchors): R1 Editorial, R1 Ink, R1 Minimal, R1 Data, R1 Midnight Executive, R1 Swiss Neon, R1 Obsidian Keynote, R1 Parchment.
+Allowed slide roles: cover | section-divider | editorial | split-screen | image-focus | comparison | timeline | process | data-chart | infographic | kpi-metrics | quote-statement | conclusion.
+Allowed layoutFamily values: hero | editorial | split | image-focus | metric | data-chart | process | comparison | timeline | diagram | infographic | grid | divider | quote | close.
+Allowed dataVisual.kind values: bar | line | donut | kpi | table.
+Keep intentProfile.tone as a concise 2-6 word tonal descriptor (<=120 chars).
 
 JSON shape:
-{"intentProfile":{"topic":"...","audience":"...","purpose":"...","tone":"...","language":"","desiredSlideCount":6,"isDeckCreation":true,"visualDirection":"editorial","designDirectives":["..."],"contentConstraints":["..."],"groundedInFiles":false},"deckTitle":"...","themeName":"R1 Midnight Executive","narrativeArc":"...","designSystem":{"artDirectionName":"...","paletteHint":"...","paletteColors":["#090E1A","#11192C","#38BDF8","#A78BFA","#F4F7FB"],"fontPair":{"display":"font stack","body":"font stack"},"typographyHierarchy":"...","spacingDiscipline":"...","visualMotif":"...","motionPolicy":"Purposeful finite stagger settling 1x both"},"slides":[{"slideNumber":1,"title":"...","role":"cover","layoutFamily":"hero","composition":"asymmetric-hero","compositionBlueprint":"cinematic-asymmetric-hero","transformationKind":"hero-thesis","motionProfile":"cinematic-statement","transitionKind":"fade","keyMessage":"...","contentPoints":["..."],"visualEvidence":"...","imageAssetId":"optional verified id","sourceCitations":["optional file p.N"],"density":"low"}]}`;
+{"intentProfile":{"topic":"...","audience":"...","purpose":"...","tone":"concise 2-6 words (<=120 chars)","language":"","desiredSlideCount":6,"isDeckCreation":true,"visualDirection":"editorial","designDirectives":["..."],"contentConstraints":["..."],"groundedInFiles":false},"deckTitle":"...","themeName":"R1 Midnight Executive","narrativeArc":"...","designSystem":{"artDirectionName":"...","paletteHint":"...","paletteColors":["#090E1A","#11192C","#38BDF8","#A78BFA","#F4F7FB"],"fontPair":{"display":"font stack","body":"font stack"},"typographyHierarchy":"...","spacingDiscipline":"...","visualMotif":"...","motionPolicy":"Purposeful finite stagger settling 1x both"},"slides":[{"slideNumber":1,"title":"...","role":"cover","layoutFamily":"hero","composition":"asymmetric-hero","compositionBlueprint":"cinematic-asymmetric-hero","transformationKind":"hero-thesis","motionProfile":"cinematic-statement","transitionKind":"fade","keyMessage":"...","contentPoints":["..."],"visualEvidence":"...","imageAssetId":"optional verified id","sourceCitations":["optional file p.N"],"density":"low"}]}`;
+
+const ROLE_ALIASES: Record<string, SlideRole> = {
+  title: 'cover',
+  hero: 'cover',
+  closing: 'conclusion',
+  close: 'conclusion',
+  summary: 'conclusion',
+  takeaways: 'conclusion',
+  divider: 'section-divider',
+  section: 'section-divider',
+  chart: 'data-chart',
+  data: 'data-chart',
+  metrics: 'kpi-metrics',
+  kpi: 'kpi-metrics',
+  split: 'split-screen',
+  quote: 'quote-statement',
+  diagram: 'infographic',
+  architecture: 'infographic',
+};
+
+const LAYOUT_FAMILY_ALIASES: Record<string, ArchetypeFamily> = {
+  cover: 'hero',
+  title: 'hero',
+  conclusion: 'close',
+  closing: 'close',
+  architecture: 'diagram',
+  network: 'diagram',
+  chart: 'data-chart',
+  data: 'data-chart',
+  kpi: 'metric',
+  metrics: 'metric',
+  'split-screen': 'split',
+  'section-divider': 'divider',
+  section: 'divider',
+  'quote-statement': 'quote',
+};
+
+function normalizeRawArchitectBlueprint(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const copy = { ...(raw as Record<string, unknown>) };
+  if (copy.intentProfile && typeof copy.intentProfile === 'object' && !Array.isArray(copy.intentProfile)) {
+    const ip = { ...(copy.intentProfile as Record<string, unknown>) };
+    if (typeof ip.tone === 'string') {
+      ip.tone = normalizeStoryTone(ip.tone);
+    }
+    copy.intentProfile = ip;
+  }
+  if (Array.isArray(copy.slides)) {
+    copy.slides = copy.slides.map((s) => {
+      if (!s || typeof s !== 'object' || Array.isArray(s)) return s;
+      const sc = { ...(s as Record<string, unknown>) };
+      if (typeof sc.role === 'string') {
+        const key = sc.role.trim().toLowerCase().replace(/[\s_]+/g, '-');
+        sc.role = (SLIDE_ROLES as readonly string[]).includes(key) ? key : (ROLE_ALIASES[key] ?? sc.role);
+      }
+      if (typeof sc.layoutFamily === 'string') {
+        const key = sc.layoutFamily.trim().toLowerCase().replace(/[\s_]+/g, '-');
+        sc.layoutFamily = (LAYOUT_FAMILIES as readonly string[]).includes(key)
+          ? key
+          : (LAYOUT_FAMILY_ALIASES[key] ?? sc.layoutFamily);
+      }
+      return sc;
+    });
+  }
+  return copy;
+}
 
 /**
  * Plan a Presentation Blueprint using the LLM Architect when creating a deck
@@ -888,7 +959,7 @@ export async function planPresentationBlueprint(args: {
       ...(args.model ? { model: args.model } : {}),
     });
 
-    const parsed = PresentationBlueprintSchema.safeParse(raw);
+    const parsed = PresentationBlueprintSchema.safeParse(normalizeRawArchitectBlueprint(raw));
     if (!parsed.success) {
       return { blueprint: fallbackBlueprint, source: 'deterministic' };
     }
@@ -1039,7 +1110,7 @@ export function blueprintToCreativeDirection(blueprint: PresentationBlueprint): 
     purpose: blueprint.intentProfile.purpose,
     language: blueprint.intentProfile.language,
     narrative: blueprint.narrativeArc,
-    tone: blueprint.intentProfile.tone,
+    tone: normalizeStoryTone(blueprint.intentProfile.tone),
     designLanguage: `${blueprint.designSystem.artDirectionName ?? blueprint.designSystem.visualMotif}; ${blueprint.designSystem.spacingDiscipline}`,
     artDirectionName: blueprint.designSystem.artDirectionName,
     visualMetaphor: blueprint.designSystem.visualMotif,

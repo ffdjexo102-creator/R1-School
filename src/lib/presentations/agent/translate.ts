@@ -6,13 +6,14 @@
 import type { Command } from '../commands';
 import type { Capability } from '../registry';
 import { getComponentDef } from '../registry';
-import { R1_THEMES } from '../themes';
+import { findTheme } from '../themes';
 import type { Presentation } from '../schema';
 import { newId } from '../schema';
 import { boundAnimationLoops, CUSTOM_CODE_LIMITS, holdRevealEndState, SLIDE_SOURCE_LIMITS } from '../custom-code';
 import { formatCodeWithinLimits } from '../code-format';
 import type { AgentOp } from './ops-schema';
 import { assertCodePayloadIsBounded, assertNoDangerousMarkup } from './ops-schema';
+import { findArtDirectionByName } from './design-system';
 
 export interface ResolvedAssetEntry {
   signedUrl: string;
@@ -540,8 +541,13 @@ export function translateOp(
       };
     }
     case 'apply_theme': {
-      if (!R1_THEMES.some((t) => t.name === op.theme)) throw new Error(`Unknown theme ${op.theme}`);
-      return { type: 'apply_theme', label: `AI: theme ${op.theme}`, payload: { theme: op.theme } };
+      const trimmed = op.theme.trim();
+      const resolved =
+        findTheme(trimmed)?.name ??
+        findTheme(`R1 ${trimmed}`)?.name ??
+        findArtDirectionByName(trimmed)?.baseThemeName;
+      if (!resolved) throw new Error(`Unknown theme ${op.theme}`);
+      return { type: 'apply_theme', label: `AI: theme ${resolved}`, payload: { theme: resolved } };
     }
     case 'update_theme': {
       assertNoDangerousMarkup(op.theme, 'update_theme');

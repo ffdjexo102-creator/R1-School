@@ -569,11 +569,12 @@ export const ThemeSchema = z
     variant: z
       .enum(['hero', 'editorial', 'minimal', 'two-column', 'data', 'quote', 'divider'])
       .optional(),
-    tokens: z.record(z.string().trim().max(80)).optional(),
+    tokens: z.record(z.string().trim().max(160)).optional(),
     fontPair: z
       .object({
         display: z.string().trim().max(120).optional(),
         body: z.string().trim().max(120).optional(),
+        mono: z.string().trim().max(120).optional(),
       })
       .optional(),
   })

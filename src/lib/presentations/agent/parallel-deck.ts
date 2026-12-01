@@ -17,7 +17,7 @@ import { blueprintSlidesAsInputs, renderBlueprintForPrompt, type PresentationBlu
 import type { CreativeDirection } from './creative-direction';
 import { inspectDesign } from './design';
 import { packIntent } from './intent-spec';
-import type { AgentOp } from './ops-schema';
+import { CANONICAL_OP_NAMES, type AgentOp } from './ops-schema';
 import type { AgentContext } from './context';
 import type { AgentBudget } from './execution-budget';
 import { AGENT_FIELD_GUIDE, buildAgentUserPrompt } from './prompts';
@@ -212,7 +212,7 @@ export function buildShardUserPrompt(args: BuildShardUserPromptArgs): string {
   } else {
     assignmentLines.push(
       `1. Generate ONLY ${rangeLabel} (no slides outside ${shard.startSlide}–${shard.endSlide}).`,
-      `2. Do NOT emit apply_theme, update_title, set_deck_story, delete_slide, or target any existing slideId${defaultSlideId ? ` ("${defaultSlideId}")` : ''}.`,
+      `2. Do NOT emit apply_theme, update_theme, update_title, set_deck_story, delete_slide, or target any existing slideId${defaultSlideId ? ` ("${defaultSlideId}")` : ''}.`,
       `3. For each slide n from ${shard.startSlide} to ${shard.endSlide} in order: emit create_slide{ref:"s{n}", name:"..."} (no afterSlideId) then set_slide_source{slideRef:"s{n}", ...} and any native elements with slideRef:"s{n}".`,
       `4. Prefix element refs with "sh${shard.shardIndex}_" (e.g. "sh${shard.shardIndex}_el1").`,
     );
@@ -564,7 +564,7 @@ export async function runParallelDeckGeneration(
       for (let attempt = 0; attempt < maxTries; attempt += 1) {
         if (attempt > 0 && !budget.canStartLeg()) break;
         const promptForAttempt = retryNote
-          ? `${shardPrompt}\n\nPREVIOUS SHARD ATTEMPT WAS INCOMPLETE OR INVALID (${retryNote}). Emit complete, balanced HTML/CSS scenes covering ALL slides ${shard.startSlide}–${shard.endSlide}.`
+          ? `${shardPrompt}\n\nPREVIOUS SHARD ATTEMPT WAS INCOMPLETE OR INVALID (${retryNote}). Emit ONLY exact canonical snake_case ops (${CANONICAL_OP_NAMES.join(', ')}) with complete, balanced HTML/CSS scenes covering ALL slides ${shard.startSlide}–${shard.endSlide}.`
           : shardPrompt;
         try {
           const { response } = await runTurn(

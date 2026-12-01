@@ -63,6 +63,7 @@ function labelFor(op: AgentOp): string {
     case 'update_text': return 'Edit text';
     case 'update_appearance': return `Restyle ${op.elementIds.length} element(s)`;
     case 'apply_theme': return `Apply ${op.theme} theme`;
+    case 'update_theme': return op.theme.name ? `Apply custom design system "${op.theme.name}"` : 'Update design system';
     case 'group': return `Group ${op.elementIds.length} elements`;
     case 'align': return 'Align elements';
     case 'distribute': return 'Distribute elements';
@@ -161,7 +162,7 @@ export function runPipeline(
   const layoutOps = ops.filter((o) =>
     ['align', 'distribute', 'stack', 'group', 'ungroup', 'move_element', 'resize_element', 'rotate_element'].includes(o.op),
   ).length;
-  const themeChanged = ops.some((o) => o.op === 'apply_theme');
+  const themeChanged = ops.some((o) => o.op === 'apply_theme' || o.op === 'update_theme');
   // Authored code always previews — whether it arrived as a rewrite
   // (set_custom_code) or as a brand-new html block (add_element kind=html).
   const customCodeBlocks = ops.filter((o) =>
@@ -204,6 +205,14 @@ function buildSummaryLines(ops: AgentOp[], s: PipelineSummary): string[] {
   if (s.deletedSlides > 0) lines.push(`Delete ${s.deletedSlides} slide${s.deletedSlides === 1 ? '' : 's'}`);
   const themeOp = ops.find((o) => o.op === 'apply_theme');
   if (themeOp && themeOp.op === 'apply_theme') lines.push(`Apply ${themeOp.theme} theme`);
+  const updateThemeOp = ops.find((o) => o.op === 'update_theme');
+  if (updateThemeOp && updateThemeOp.op === 'update_theme') {
+    lines.push(
+      updateThemeOp.theme.name
+        ? `Update design system "${updateThemeOp.theme.name}"`
+        : 'Update custom design system',
+    );
+  }
   if (s.customCodeBlocks > 0) {
     lines.push(`Author HTML/CSS/JS in ${s.customCodeBlocks} block${s.customCodeBlocks === 1 ? '' : 's'}`);
   }

@@ -213,3 +213,34 @@ export function describeComposition(id: string): string {
   const c = COMPOSITIONS.find((x) => x.id === id);
   return c ? `${c.label} — ${c.structure}` : id;
 }
+
+const BLUEPRINT_TO_CANONICAL_COMPOSITION: Record<string, string> = {
+  'cinematic-asymmetric-hero': 'asymmetric-hero',
+  'editorial-poster-cover': 'section-break',
+  'split-60-40-diagram': 'diagram',
+  'split-42-58-showcase': 'asymmetric-hero',
+  'layered-architecture-stage': 'diagram',
+  'chronological-ribbon-stage': 'timeline',
+  'structured-comparison-lanes': 'comparison-grid',
+  'data-story-canvas': 'data-panel',
+  'process-flow-pipeline': 'flow',
+  'network-constellation-stage': 'diagram',
+  'spatial-atlas-composition': 'diagram',
+  'asymmetric-bento-mosaic': 'grouped-set',
+  'typographic-manifesto-band': 'editorial-quote',
+  'visual-metaphor-spotlight': 'focal-metaphor',
+  'chapter-monument-divider': 'section-break',
+  'synthesis-closing-matrix': 'grouped-set',
+};
+
+/**
+ * Normalize a composition identifier onto one of the canonical COMPOSITIONS ids
+ * when it matches case-insensitively or is one of the 16 slide-composer blueprint ids.
+ * Unknown strings are returned unchanged so strict schema validation rejects them.
+ */
+export function normalizeCompositionId(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const key = raw.trim().toLowerCase().replace(/[\s_]+/g, '-');
+  if (COMPOSITIONS.some((c) => c.id === key)) return key;
+  return BLUEPRINT_TO_CANONICAL_COMPOSITION[key] ?? raw;
+}

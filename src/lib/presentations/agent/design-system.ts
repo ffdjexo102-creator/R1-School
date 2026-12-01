@@ -68,6 +68,7 @@ export interface ArtDirectedDesignSystem {
   fontPair: FontPairSpec;
   typeScale: TypeScaleSpec;
   shapeVocabulary: string[];
+  tone: string;
   rationale: string;
 }
 
@@ -98,6 +99,7 @@ interface PresetArtDirection {
   fontPair: FontPairSpec;
   typeScale: TypeScaleSpec;
   shapeVocabulary: string[];
+  toneLabel: string;
   rationale: string;
 }
 
@@ -161,6 +163,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'chamfered glass telemetry panels',
       'luminance node markers',
     ],
+    toneLabel: 'analytical, precise, computational',
     rationale: 'Deep midnight observatory canvas evokes latent vector space, pairing razor-sharp geometric grotesk headings with electric cyan and spectral violet telemetry accents.',
   },
 
@@ -206,6 +209,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'terracotta tablet borders',
       'stratigraphic era bands',
     ],
+    toneLabel: 'scholarly, archival, narrative',
     rationale: 'Warm museum vellum and fired terracotta pigments paired with classical Palatino display typography evoke archival inscriptions, trade maps, and stratigraphic timelines.',
   },
 
@@ -251,6 +255,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'Feynman-inspired vector vertices',
       'synchrotron hairline orbits',
     ],
+    toneLabel: 'rigorous, luminous, scientific',
     rationale: 'Chamber-dark cosmos contrasts radiant synchrotron amber and Cherenkov cyan phase trajectories against crisp academic serif headings.',
   },
 
@@ -296,6 +301,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'asymmetric decision matrices',
       'kinetic flywheel rings',
     ],
+    toneLabel: 'crisp, executive, decisive',
     rationale: 'International Typographic Style clarity: cool gallery white and signal cobalt command boardroom attention while keeping quantitative comparison effortless.',
   },
 
@@ -341,6 +347,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'organic equilibrium rings',
       'carbon flux vector arrows',
     ],
+    toneLabel: 'urgent, grounded, ecological',
     rationale: 'Abyssal canopy green paired with bioluminescent chlorophyll mint and solar ochre visualizes planetary carbon sinks, ocean currents, and ecological tipping thresholds.',
   },
 
@@ -386,6 +393,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'drafting coordinate crosses',
       'cantilever callout bands',
     ],
+    toneLabel: 'structural, tectonic, disciplined',
     rationale: 'Architectural drafting board aesthetic using warm concrete paper, precision CAD ink rules, and cadmium vermilion focal accents.',
   },
 
@@ -431,6 +439,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'clinical cohort matrices',
       'clean sterile dividers',
     ],
+    toneLabel: 'clinical, objective, evidence-led',
     rationale: 'High-clarity clinical porcelain surface pairs diagnostic teal with crimson signal highlights for medical evidence, triage workflows, and biological pathways.',
   },
 
@@ -476,6 +485,7 @@ const ART_DIRECTIONS: Record<string, PresetArtDirection> = {
       'typographic pull-quote brackets',
       'balanced asymmetrical margins',
     ],
+    toneLabel: 'editorial, authoritative, reflective',
     rationale: 'Magazine-editorial oxblood dark stage creates literary gravitas with high-contrast serif display type and warm rose-gold focal punctuation.',
   },
 };
@@ -791,8 +801,34 @@ export function synthesizeDesignSystem(args: SynthesizeDesignSystemArgs): ArtDir
     fontPair,
     typeScale: { ...base.typeScale },
     shapeVocabulary: [...base.shapeVocabulary],
+    tone: base.toneLabel,
     rationale: base.rationale,
   };
+}
+
+/**
+ * Resolve a custom Art Direction display name or id back to its R1 base theme
+ * so `apply_theme` works gracefully even when an LLM passes the art direction name.
+ */
+export function findArtDirectionByName(
+  name?: string | null,
+): { artDirectionName: string; baseThemeName: ThemeDef['name'] } | null {
+  if (!name) return null;
+  const key = name.trim().toLowerCase();
+  if (!key) return null;
+  for (const preset of Object.values(ART_DIRECTIONS)) {
+    if (
+      preset.name.toLowerCase() === key ||
+      preset.id.toLowerCase() === key ||
+      key.includes(preset.name.toLowerCase())
+    ) {
+      return {
+        artDirectionName: preset.name,
+        baseThemeName: preset.baseThemeName,
+      };
+    }
+  }
+  return null;
 }
 
 /**

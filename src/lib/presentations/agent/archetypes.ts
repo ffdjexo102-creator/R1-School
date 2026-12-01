@@ -25,7 +25,7 @@ import {
   buildMotionCssForScene,
   describeSlideChoreography,
 } from './motion-choreographer';
-import type { AgentOp } from './ops-schema';
+import { normalizeStoryTone, type AgentOp } from './ops-schema';
 import {
   COMPOSITION_BLUEPRINTS,
   sequenceDeckCompositions,
@@ -1185,7 +1185,7 @@ export function buildFallbackShardOperations(args: FallbackShardArgs): AgentOp[]
           topic: subject,
           audience: direction?.audience,
           goal: direction?.purpose,
-          tone: direction?.tone,
+          tone: normalizeStoryTone(direction?.tone || ds.tone),
           narrativeArc: direction?.narrative,
           visualLanguage: ds.artDirectionName,
         },

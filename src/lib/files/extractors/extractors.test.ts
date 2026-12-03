@@ -80,11 +80,29 @@ describe('extractFile dispatcher', () => {
 
   it('reports image dimensions for PNG', async () => {
     const png = Buffer.alloc(33);
-    png.writeUInt32BE(0x89504e47, 0);
+    // Valid 8-byte PNG signature + 13-byte IHDR chunk (width 800, height 600).
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+    png.writeUInt32BE(13, 8);
+    png.write('IHDR', 12, 'ascii');
     png.writeUInt32BE(800, 16);
     png.writeUInt32BE(600, 20);
     const out = await extractFile(png, 'image/png');
     expect(out.ok).toBe(true);
-    if (out.ok) expect(out.extraction.metadata).toMatchObject({ width: 800, height: 600 });
+    if (out.ok) expect(out.extraction.metadata).toMatchObject({ width: 800, height: 600, mimeType: 'image/png' });
+  });
+
+  it('normalizes image/x-png alias and rejects corrupted image bytes', async () => {
+    const png = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+    png.writeUInt32BE(13, 8);
+    png.write('IHDR', 12, 'ascii');
+    png.writeUInt32BE(1280, 16);
+    png.writeUInt32BE(720, 20);
+    const okOut = await extractFile(png, 'image/x-png');
+    expect(okOut.ok).toBe(true);
+    if (okOut.ok) expect(okOut.extraction.metadata).toMatchObject({ width: 1280, height: 720 });
+
+    const corrupted = await extractFile(Buffer.from('not-actually-a-png'), 'image/png');
+    expect(corrupted.ok).toBe(false);
   });
 });

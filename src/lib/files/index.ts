@@ -7,3 +7,4 @@ export * from './validation';
 export * from './chunking';
 export * from './search';
 export * from './processors';
+export * from './image-magic';

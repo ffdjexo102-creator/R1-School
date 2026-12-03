@@ -228,7 +228,7 @@ export function useInsertImage(): { pickImage: () => void; imageInput: React.Rea
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
         className="hidden"
         aria-hidden="true"
         tabIndex={-1}

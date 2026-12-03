@@ -3,7 +3,8 @@ import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/s
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
-import { R1_FILE_BUCKET, objectKeyFor, validateUpload } from '@/lib/files';
+import { R1_FILE_BUCKET, canonicalizeUploadedFile, objectKeyFor, validateUpload } from '@/lib/files';
+import { isUploadBlobLike } from '@/lib/files/image-magic';
 
 export const runtime = 'nodejs';
 
@@ -94,29 +95,47 @@ export async function POST(req: NextRequest) {
 
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
-  if (!(file instanceof File)) return NextResponse.json({ error: 'No file provided.' }, { status: 400 });
+  if (!isUploadBlobLike(file)) return NextResponse.json({ error: 'No file provided.' }, { status: 400 });
+  if (file.size === 0) return NextResponse.json({ error: 'File is empty.' }, { status: 400 });
+
+  const rawName = typeof file.name === 'string' && file.name.trim() ? file.name : 'upload';
+  const rawMime = typeof file.type === 'string' ? file.type : '';
 
   const validation = validateUpload({
-    filename: file.name,
-    mimeType: file.type,
+    filename: rawName,
+    mimeType: rawMime,
     sizeBytes: file.size,
   });
   if (!validation.ok) {
-    const status = validation.errors.some((e) => e.includes('exceeds')) ? 413 : 415;
+    const status = validation.errors.some((e) => e.includes('exceeds'))
+      ? 413
+      : validation.errors.some((e) => e.includes('empty'))
+        ? 400
+        : 415;
     return NextResponse.json({ error: validation.errors[0] ?? 'Invalid file.' }, { status });
   }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const resolved = canonicalizeUploadedFile(validation, bytes, rawName, rawMime);
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: resolved.status });
+  }
+
+  const finalMime = resolved.mimeType;
+  const finalExtension = resolved.extension;
+  const finalSanitizedName = resolved.sanitizedName;
 
   const supabase = createServerSupabaseClient();
   const { data: created, error: insertError } = await supabase
     .from('r1_files')
     .insert({
       owner_id: auth.user.id,
-      original_name: file.name.slice(0, 300),
-      sanitized_name: validation.sanitizedName,
-      mime_type: validation.mimeType,
-      extension: validation.extension,
+      original_name: rawName.slice(0, 300),
+      sanitized_name: finalSanitizedName,
+      mime_type: finalMime,
+      extension: finalExtension,
       kind: validation.kind,
-      size_bytes: file.size,
+      size_bytes: bytes.byteLength,
       bucket: R1_FILE_BUCKET,
       object_key: 'pending',
       current_version: 1,
@@ -128,12 +147,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Could not create file record.' }, { status: 500 });
   }
 
-  const key = objectKeyFor(auth.user.id, created.id, 1, validation.sanitizedName);
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const key = objectKeyFor(auth.user.id, created.id, 1, finalSanitizedName);
   const service = createServiceSupabaseClient();
   const { error: upErr } = await service.storage
     .from(R1_FILE_BUCKET)
-    .upload(key, bytes, { contentType: validation.mimeType ?? file.type, upsert: false });
+    .upload(key, bytes, { contentType: finalMime, upsert: false });
   if (upErr) {
     await supabase.from('r1_files').delete().eq('id', created.id);
     return NextResponse.json({ error: 'Upload failed.' }, { status: 500 });
@@ -152,7 +170,7 @@ export async function POST(req: NextRequest) {
     file_id: created.id,
     version: 1,
     object_key: key,
-    size_bytes: file.size,
+    size_bytes: bytes.byteLength,
     created_by: auth.user.id,
   });
 

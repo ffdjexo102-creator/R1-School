@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { extensionOf, sanitizeFilename, validateUpload } from './validation';
+import {
+  canonicalizeUploadedFile,
+  extensionOf,
+  sameFileFormatFamily,
+  sanitizeFilename,
+  validateUpload,
+} from './validation';
 import { formatByExtension, formatByMime, SUPPORTED_FORMATS } from './types';
+
+function makeValidPngBytes(width = 320, height = 240): Uint8Array {
+  const png = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+  png.writeUInt32BE(13, 8);
+  png.write('IHDR', 12, 'ascii');
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  return new Uint8Array(png);
+}
 
 describe('sanitizeFilename', () => {
   it('strips path separators and control chars', () => {
@@ -94,5 +110,47 @@ describe('validateUpload', () => {
     const r = validateUpload({ filename: 'clip.mp4', mimeType: 'video/mp4', sizeBytes: 50 * 1024 * 1024 });
     expect(r.ok).toBe(true);
     expect(r.kind).toBe('video');
+  });
+
+  it('normalizes raster image MIME aliases, empty MIME, and extensionless blobs', () => {
+    for (const mimeType of ['', 'application/octet-stream', 'binary/octet-stream', 'image/x-png', 'application/png', 'image/png; charset=utf-8']) {
+      const png = validateUpload({ filename: 'diagram.PNG', mimeType, sizeBytes: 512 });
+      expect(png.ok, `failed for "${mimeType}"`).toBe(true);
+      expect(png.mimeType).toBe('image/png');
+    }
+
+    const xWebp = validateUpload({ filename: 'hero.webp', mimeType: 'image/x-webp', sizeBytes: 512 });
+    expect(xWebp.ok).toBe(true);
+    expect(xWebp.mimeType).toBe('image/webp');
+
+    const jpgAlias = validateUpload({ filename: 'photo.jpg', mimeType: 'image/jpg', sizeBytes: 512 });
+    expect(jpgAlias.ok).toBe(true);
+    expect(jpgAlias.mimeType).toBe('image/jpeg');
+
+    const extensionless = validateUpload({ filename: 'clipboard-image', mimeType: 'image/png', sizeBytes: 512 });
+    expect(extensionless.ok).toBe(true);
+    expect(extensionless.extension).toBe('png');
+    expect(extensionless.sanitizedName).toBe('clipboard-image.png');
+  });
+
+  it('allows raster cross-extension mismatch for server magic-byte canonicalization while rejecting cross-kind mismatch', () => {
+    const pngNamedJpg = validateUpload({ filename: 'screenshot.jpg', mimeType: 'image/png', sizeBytes: 1024 });
+    expect(pngNamedJpg.ok).toBe(true);
+    expect(pngNamedJpg.mimeType).toBe('image/png');
+
+    const canonical = canonicalizeUploadedFile(pngNamedJpg, makeValidPngBytes(), 'screenshot.jpg', 'image/png');
+    expect(canonical).toEqual({
+      ok: true,
+      mimeType: 'image/png',
+      extension: 'png',
+      sanitizedName: 'screenshot.png',
+    });
+
+    const spoofed = canonicalizeUploadedFile(pngNamedJpg, new TextEncoder().encode('not-a-png'), 'screenshot.png', 'image/png');
+    expect(spoofed).toMatchObject({ ok: false, status: 422 });
+
+    expect(sameFileFormatFamily('jpeg', 'jpg')).toBe(true);
+    expect(sameFileFormatFamily('png', 'jpg')).toBe(false);
+    expect(validateUpload({ filename: 'vector.svg', mimeType: 'image/png', sizeBytes: 100 }).ok).toBe(false);
   });
 });

@@ -4,7 +4,8 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { R1_FILE_BUCKET, objectKeyFor } from '@/lib/files/types';
-import { validateUpload } from '@/lib/files/validation';
+import { canonicalizeUploadedFile, sameFileFormatFamily, validateUpload } from '@/lib/files/validation';
+import { isUploadBlobLike } from '@/lib/files/image-magic';
 import { sha256 } from '@/lib/files/duplicates';
 
 export const runtime = 'nodejs';
@@ -42,27 +43,44 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const form = await req.formData().catch(() => null);
   const part = form?.get('file');
-  if (!(part instanceof File)) return NextResponse.json({ error: 'No file provided.' }, { status: 400 });
+  if (!isUploadBlobLike(part)) return NextResponse.json({ error: 'No file provided.' }, { status: 400 });
+  if (part.size === 0) return NextResponse.json({ error: 'File is empty.' }, { status: 400 });
 
-  const validation = validateUpload({ filename: part.name, mimeType: part.type, sizeBytes: part.size });
+  const rawName = typeof part.name === 'string' && part.name.trim() ? part.name : `version.${file.extension || 'bin'}`;
+  const rawMime = typeof part.type === 'string' ? part.type : '';
+
+  const validation = validateUpload({ filename: rawName, mimeType: rawMime, sizeBytes: part.size });
   if (!validation.ok) {
-    const status = validation.errors.some((e) => e.includes('exceeds')) ? 413 : 415;
+    const status = validation.errors.some((e) => e.includes('exceeds'))
+      ? 413
+      : validation.errors.some((e) => e.includes('empty'))
+        ? 400
+        : 415;
     return NextResponse.json({ error: validation.errors[0] ?? 'Invalid file.' }, { status });
   }
+
+  const bytes = new Uint8Array(await part.arrayBuffer());
+  const resolved = canonicalizeUploadedFile(validation, bytes, rawName, rawMime);
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: resolved.status });
+  }
+  const finalMime = resolved.mimeType;
+  const finalExtension = resolved.extension;
+  const finalSanitizedName = resolved.sanitizedName;
+
   // A new version must keep the file's format family.
-  if (validation.extension !== file.extension) {
+  if (!sameFileFormatFamily(String(file.extension ?? ''), finalExtension)) {
     return NextResponse.json({ error: `New version must keep the ".${file.extension}" format.` }, { status: 400 });
   }
 
   const newVersion = file.current_version + 1;
-  const key = objectKeyFor(auth.user.id, id, newVersion, validation.sanitizedName);
-  const bytes = new Uint8Array(await part.arrayBuffer());
+  const key = objectKeyFor(auth.user.id, id, newVersion, finalSanitizedName);
   const digest = await sha256(bytes);
 
   const service = createServiceSupabaseClient();
   const { error: upErr } = await service.storage
     .from(R1_FILE_BUCKET)
-    .upload(key, bytes, { contentType: part.type, upsert: false });
+    .upload(key, bytes, { contentType: finalMime, upsert: false });
   if (upErr) return NextResponse.json({ error: 'Upload failed.' }, { status: 500 });
 
   const { error: updErr } = await supabase
@@ -70,11 +88,13 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     .update({
       current_version: newVersion,
       object_key: key,
-      size_bytes: part.size,
+      size_bytes: bytes.byteLength,
       sha256: digest,
       processing_status: 'pending',
       processing_error: null,
-      sanitized_name: validation.sanitizedName,
+      sanitized_name: finalSanitizedName,
+      mime_type: finalMime,
+      extension: finalExtension,
     })
     .eq('id', id)
     .eq('owner_id', auth.user.id);
@@ -84,7 +104,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     file_id: id,
     version: newVersion,
     object_key: key,
-    size_bytes: part.size,
+    size_bytes: bytes.byteLength,
     sha256: digest,
     created_by: auth.user.id,
   });

@@ -16,6 +16,7 @@
 // client component or a browser bundle.
 
 import { createHash } from 'node:crypto';
+import { normalizeImageMime } from '@/lib/files/image-magic';
 
 /** Private bucket for presentation assets (provisioned by storage policy). */
 export const ASSET_BUCKET = 'assets';
@@ -92,10 +93,14 @@ export function normalizeContentHash(hash: string): string {
 }
 
 export function assertAllowedMime(mimeType: string): string {
-  if (typeof mimeType !== 'string' || !ASSET_ALLOWED_MIME.has(mimeType)) {
+  if (typeof mimeType !== 'string') {
+    throw new AssetTrustError('invalid_mime', 'Unsupported asset type: unknown.');
+  }
+  const canonical = normalizeImageMime(mimeType);
+  if (!ASSET_ALLOWED_MIME.has(canonical)) {
     throw new AssetTrustError('invalid_mime', `Unsupported asset type: ${mimeType || 'unknown'}.`);
   }
-  return mimeType;
+  return canonical;
 }
 
 function assertByteSize(byteSize: number, maxBytes: number): number {

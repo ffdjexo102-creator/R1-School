@@ -60,7 +60,7 @@ import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import { ShareDialog } from './ShareDialog';
 import type { SharedRole } from '@/lib/presentations/client';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
-import { prepareImageForUpload } from './image-upload';
+import { isCandidateImageFile, prepareImageForUpload } from './image-upload';
 import { useIsPhoneLayout } from '@/lib/hooks/useMediaQuery';
 import './studio-mobile.css';
 
@@ -405,7 +405,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
       if (!opts?.quiet) alert(message);
       return null;
     };
-    if (!f.type.startsWith('image/')) return fail(`“${f.name || 'That file'}” is not an image.`);
+    if (!isCandidateImageFile(f)) {
+      return fail(`“${f.name || 'That file'}” is not a supported image (use PNG, JPEG, WebP, or GIF).`);
+    }
+    if (f.size === 0) return fail('Image file is empty.');
     if (f.size > 6 * 1024 * 1024) return fail('Image is larger than 6 MB.');
     // Import perf: camera-roll photos arrive at 4–12 MB but a slide never
     // renders past 1280px. Downscale off the critical path before the upload so
@@ -413,7 +416,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     // original is returned untouched when no gain is possible.
     const payload = await prepareImageForUpload(f);
     const fd = new FormData();
-    fd.append('file', payload);
+    fd.append('file', payload, payload.name || f.name || 'image');
     // Link-shared editors upload through the token-validated endpoint.
     const uploadUrl = shared
       ? `/api/shared/${encodeURIComponent(shared.token)}/images`
@@ -424,7 +427,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     } catch {
       return fail('Upload failed. Check your connection and try again.');
     }
-    if (!res.ok) return fail('Upload failed. The image may be an unsupported type.');
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+      return fail(errBody?.error || `Upload failed (${res.status}).`);
+    }
     let url: string;
     try {
       ({ url } = await res.json());
@@ -453,7 +459,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     const onPaste = async (e: ClipboardEvent) => {
       const items = e.clipboardData?.files;
       if (!items || items.length === 0) return;
-      const file = Array.from(items).find((f) => f.type.startsWith('image/'));
+      const file = Array.from(items).find((f) => isCandidateImageFile(f));
       if (!file || !selection.slideId || readOnly) return;
       e.preventDefault();
       if (file.size > 6 * 1024 * 1024) { alert('Image is larger than 6 MB.'); return; }
@@ -534,7 +540,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
             className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUploadFile(f); e.target.value = ''; }}
           />

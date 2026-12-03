@@ -8,9 +8,19 @@ import {
   isSupportedMime,
   type FileKind,
 } from './types';
+import { normalizeImageMime, inspectRasterImage } from './image-magic';
 
 export const MAX_FILENAME_LENGTH = 180;
 export const MAX_TEXT_EXTRACTION_CHARS = 200_000;
+
+const RASTER_SOURCE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const GENERIC_BINARY_MIMES = new Set([
+  '',
+  'application/octet-stream',
+  'binary/octet-stream',
+  'application/unknown',
+  'unknown',
+]);
 
 export interface UploadCandidate {
   filename: string;
@@ -55,17 +65,18 @@ export function extensionOf(filename: string): string {
  */
 function normalizeBrowserMime(extension: string, expectedMime: string, rawMime: string): string {
   const mime = rawMime.split(';')[0].trim().toLowerCase();
-  if (!mime || mime === 'application/octet-stream') {
+  if (GENERIC_BINARY_MIMES.has(mime)) {
     return expectedMime;
+  }
+  const normalizedImage = normalizeImageMime(mime, extension ? `file.${extension}` : undefined);
+  if (RASTER_SOURCE_MIMES.has(normalizedImage) || normalizedImage === 'image/gif') {
+    return normalizedImage;
   }
   if (extension === 'csv' && (mime === 'text/plain' || mime === 'application/vnd.ms-excel' || mime === 'application/csv')) {
     return 'text/csv';
   }
   if (extension === 'md' && (mime === 'text/plain' || mime === 'text/x-markdown')) {
     return 'text/markdown';
-  }
-  if ((extension === 'jpg' || extension === 'jpeg') && mime === 'image/pjpeg') {
-    return 'image/jpeg';
   }
   if (extension === 'svg' && (mime === 'application/svg+xml' || mime === 'text/xml')) {
     return 'image/svg+xml';
@@ -85,20 +96,27 @@ function normalizeBrowserMime(extension: string, expectedMime: string, rawMime: 
  */
 export function validateUpload(input: UploadCandidate): UploadValidation {
   const errors: string[] = [];
-  const sanitizedName = sanitizeFilename(input.filename);
-  const extension = extensionOf(input.filename);
-  const rawMime = input.mimeType.trim().toLowerCase() || '';
+  let sanitizedName = sanitizeFilename(input.filename);
+  let extension = extensionOf(input.filename);
+  const rawMime = (input.mimeType ?? '').trim().toLowerCase();
+  const normalizedImage = normalizeImageMime(rawMime);
 
   if (!input.filename.trim()) errors.push('File name is required.');
   if (!extension) {
-    return {
-      ok: false,
-      errors: [...errors, 'File extension is required.'],
-      sanitizedName,
-      kind: null,
-      extension: null,
-      mimeType: null,
-    };
+    const inferred = RASTER_SOURCE_MIMES.has(normalizedImage) ? formatByMime(normalizedImage) : undefined;
+    if (inferred) {
+      extension = inferred.extension;
+      sanitizedName = `${sanitizedName.slice(0, MAX_FILENAME_LENGTH - (extension.length + 1))}.${extension}`;
+    } else {
+      return {
+        ok: false,
+        errors: [...errors, 'File extension is required.'],
+        sanitizedName,
+        kind: null,
+        extension: null,
+        mimeType: null,
+      };
+    }
   }
 
   const format = formatByExtension(extension);
@@ -118,10 +136,15 @@ export function validateUpload(input: UploadCandidate): UploadValidation {
 
   const normalizedMime = normalizeBrowserMime(format.extension, format.mime, rawMime);
 
-  if (normalizedMime !== format.mime && !isSupportedMime(normalizedMime)) {
+  const isRasterCrossExtension =
+    format.kind === 'image' &&
+    format.extension !== 'svg' &&
+    RASTER_SOURCE_MIMES.has(normalizedMime);
+
+  if (normalizedMime !== format.mime && !isRasterCrossExtension && !isSupportedMime(normalizedMime)) {
     errors.push(`MIME type "${input.mimeType}" does not match ".${extension}" (expected ${format.mime}).`);
-  } else if (normalizedMime !== format.mime) {
-    // MIME is supported but belongs to a different format — reject to avoid
+  } else if (normalizedMime !== format.mime && !isRasterCrossExtension) {
+    // MIME is supported but belongs to a different format family — reject to avoid
     // storing one format under another's identity.
     errors.push(`MIME type "${input.mimeType}" does not match ".${extension}" (expected ${format.mime}).`);
   }
@@ -138,7 +161,7 @@ export function validateUpload(input: UploadCandidate): UploadValidation {
     sanitizedName,
     kind: format.kind,
     extension: format.extension,
-    mimeType: normalizedMime || format.mime,
+    mimeType: (isRasterCrossExtension ? normalizedMime : normalizedMime || format.mime),
   };
 }
 
@@ -151,4 +174,64 @@ export function hasProcessor(mime: string): boolean {
 /** Bounded token estimate for extracted text (≈4 chars/token, min 1). */
 export function tokenEstimate(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
+}
+
+export function sameFileFormatFamily(existingExt: string, nextExt: string): boolean {
+  const a = existingExt.trim().toLowerCase();
+  const b = nextExt.trim().toLowerCase();
+  if (a === b) return true;
+  return (a === 'jpg' || a === 'jpeg') && (b === 'jpg' || b === 'jpeg');
+}
+
+/**
+ * Inspect binary bytes for validated raster images so actual PNG/JPEG/WebP
+ * payloads receive canonical MIME types and matching extensions even when
+ * browsers send `application/octet-stream`, `""`, or misnamed extensions.
+ */
+export function canonicalizeUploadedFile(
+  validation: UploadValidation,
+  bytes: Uint8Array,
+  filename: string,
+  mimeType: string,
+):
+  | { ok: true; mimeType: string; extension: string; sanitizedName: string }
+  | { ok: false; status: 400 | 415 | 422; error: string } {
+  if (bytes.byteLength === 0) {
+    return { ok: false, status: 400, error: 'File is empty.' };
+  }
+
+  let finalMime = validation.mimeType ?? 'application/octet-stream';
+  let finalExtension = validation.extension ?? '';
+  let finalSanitizedName = validation.sanitizedName;
+
+  if (validation.kind === 'image' && validation.extension !== 'svg') {
+    const inspected = inspectRasterImage(bytes, {
+      filename,
+      mimeType,
+      allowGif: false,
+    });
+    if (!inspected.ok) {
+      const status = inspected.reason === 'empty' ? 400 : inspected.reason === 'corrupted' ? 422 : 415;
+      return { ok: false, status, error: inspected.error };
+    }
+    finalMime = inspected.mimeType;
+    const currentExt = extensionOf(finalSanitizedName);
+    if (currentExt && sameFileFormatFamily(currentExt, inspected.extension)) {
+      finalExtension = currentExt;
+    } else {
+      const stem = (finalSanitizedName.replace(/\.[^.]+$/, '') || 'image').slice(
+        0,
+        Math.max(1, MAX_FILENAME_LENGTH - inspected.extension.length - 1),
+      );
+      finalSanitizedName = `${stem}.${inspected.extension}`;
+      finalExtension = inspected.extension;
+    }
+  }
+
+  return {
+    ok: true,
+    mimeType: finalMime,
+    extension: finalExtension,
+    sanitizedName: finalSanitizedName,
+  };
 }

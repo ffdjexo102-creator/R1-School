@@ -1007,7 +1007,7 @@ function InspectorPanels() {
             <input
               ref={replaceInput}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];

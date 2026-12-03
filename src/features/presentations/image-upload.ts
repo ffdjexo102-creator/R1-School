@@ -13,6 +13,13 @@
 // changes: the document stores a URL either way, and the stored asset is still
 // a normal PNG/JPEG/WebP/GIF that the renderer and exporter already handle.
 
+import {
+  isSupportedImageExtension,
+  normalizeImageMime,
+  RASTER_EXTENSION_BY_MIME,
+  type CanonicalRasterMime,
+} from '@/lib/files/image-magic';
+
 /** Largest edge any Studio element can display is 1280px (slide stage). */
 export const MAX_IMAGE_EDGE = 2560;
 /** Keep a 2× headroom above the 1280px stage for high-DPI export. */
@@ -25,6 +32,21 @@ const RESIZE_QUALITY = 0.92;
 
 /** Formats we may safely re-encode. GIF is excluded: it would lose animation. */
 const REENCODABLE = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const STUDIO_RASTER_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+/**
+ * Check whether a picked/pasted file is a supported raster image candidate,
+ * handling empty MIME strings and OS/browser aliases (`image/x-png`, `image/jpg`,
+ * `application/octet-stream`, etc.).
+ */
+export function isCandidateImageFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const normalized = normalizeImageMime(file.type ?? '', file.name);
+  if (STUDIO_RASTER_MIMES.has(normalized)) return true;
+  if (!file.type || file.type === 'application/octet-stream' || file.type === 'binary/octet-stream') {
+    return isSupportedImageExtension(file.name ?? '', true);
+  }
+  return false;
+}
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -63,8 +85,9 @@ async function fileToDataUrl(file: File): Promise<string> {
  * the user picked.
  */
 export async function prepareImageForUpload(file: File): Promise<File> {
+  const normalizedMime = normalizeImageMime(file.type, file.name);
   // Nothing to do for formats we must not touch, or files already small.
-  if (!REENCODABLE.has(file.type)) return file;
+  if (!REENCODABLE.has(normalizedMime)) return file;
   if (file.size <= 256 * 1024) return file;
 
   let dataUrl: string;
@@ -107,7 +130,7 @@ export async function prepareImageForUpload(file: File): Promise<File> {
     // Keep the original format where the browser supports encoding it, so a
     // PNG stays a PNG (and WebP stays WebP) unless it is the only way under
     // the byte limit.
-    const preferred = file.type === 'image/png' ? 'image/png' : file.type;
+    const preferred = normalizedMime === 'image/png' ? 'image/png' : normalizedMime;
     let blob = await canvasToBlob(canvas, preferred, RESIZE_QUALITY);
 
     // PNG of a photo can still exceed the limit; JPEG is the safe fallback.
@@ -117,8 +140,15 @@ export async function prepareImageForUpload(file: File): Promise<File> {
 
     if (!blob || blob.size >= file.size) return file; // No win — keep original.
 
-    const name = file.name.replace(/\.[^.]+$/, '') + (blob.type === 'image/jpeg' ? '.jpg' : '.png');
-    return new File([blob], name, { type: blob.type, lastModified: file.size });
+    const resolvedMime =
+      normalizeImageMime(blob.type || preferred, file.name) || preferred;
+    const ext = RASTER_EXTENSION_BY_MIME[resolvedMime as CanonicalRasterMime] ?? 'png';
+    const baseName = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
+    const name = `${baseName}.${ext}`;
+    return new File([blob], name, {
+      type: resolvedMime,
+      lastModified: file.lastModified || Date.now(),
+    });
   } catch {
     return file; // Canvas/encoding unsupported — upload the original.
   }

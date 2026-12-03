@@ -36,8 +36,10 @@ async function buildSamplePptx(): Promise<Buffer> {
 function buildSampleWebpVp8x(width: number, height: number): Buffer {
   const buf = Buffer.alloc(32);
   buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(24, 4);
   buf.write('WEBP', 8, 'ascii');
   buf.write('VP8X', 12, 'ascii');
+  buf.writeUInt32LE(10, 16);
   buf.writeUIntLE(width - 1, 24, 3);
   buf.writeUIntLE(height - 1, 27, 3);
   return buf;

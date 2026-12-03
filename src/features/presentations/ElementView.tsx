@@ -105,6 +105,7 @@ export function CroppedImage({ el, src, alt }: { el: PresentationElement; src: s
       <Image
         src={src} alt={alt} draggable={false}
         width={1600} height={900}
+        unoptimized
         style={{
           width: '100%', height: '100%',
           objectFit: fit === 'fit' ? 'contain' : 'cover',

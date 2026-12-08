@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getLaunchAccessState } from '@/lib/launch-access/service';
 import { unavailableLaunchState } from '@/lib/launch-access/status';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -23,8 +24,14 @@ export const revalidate = 0;
  * the checkout path re-derives the same conditions independently before it
  * writes an entitlement.
  */
-export async function GET() {
+export function GET(): Promise<NextResponse>;
+export function GET(req: NextRequest): Promise<NextResponse>;
+export async function GET(req?: NextRequest) {
   try {
+    if (req && isDesktopCloudProxyActive()) {
+      const proxied = await forwardToTrustedCloud(req, { fallbackOnUnreachable: true });
+      if (proxied) return proxied;
+    }
     const state = await getLaunchAccessState();
     return NextResponse.json(state, {
       headers: { 'Cache-Control': 'no-store' },

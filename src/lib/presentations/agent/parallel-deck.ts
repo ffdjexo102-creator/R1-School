@@ -47,6 +47,7 @@ export interface BuildShardUserPromptArgs {
   ctx: AgentContext;
   executionSpec: string;
   referenceSection?: string;
+  studio4ThemeSection?: string;
   blueprint?: PresentationBlueprint;
   shard: SlideShard;
   totalSlides: number;
@@ -60,6 +61,7 @@ export interface RunParallelDeckGenerationArgs {
   ctx: AgentContext;
   executionSpec: string;
   referenceSection?: string;
+  studio4ThemeSection?: string;
   blueprint?: PresentationBlueprint;
   allowedAssetIds?: ReadonlySet<string>;
   requestedSlides: number;
@@ -223,6 +225,7 @@ export function buildShardUserPrompt(args: BuildShardUserPromptArgs): string {
   const parts = [
     `USER INTENT (authoritative design & goal instructions):\n${packIntent(intent, 4000)}`,
     blueprintSlice ? blueprintSlice : trimmedSpec,
+    args.studio4ThemeSection ? args.studio4ThemeSection.trim() : '',
     referenceSection ? referenceSection.trim() : '',
     `DECK STATE: ${compactContextSummary(ctx, defaultSlideId)}`,
     assignmentLines.join('\n'),
@@ -498,6 +501,7 @@ export async function runParallelDeckGeneration(
     ctx,
     executionSpec,
     referenceSection,
+    studio4ThemeSection,
     blueprint,
     allowedAssetIds,
     requestedSlides,
@@ -519,7 +523,7 @@ export async function runParallelDeckGeneration(
     const bpText = blueprint ? `\n\n${renderBlueprintForPrompt(blueprint)}` : '';
     const { response } = await runTurn(
       systemPrompt,
-      buildAgentUserPrompt(intent, ctx, `${executionSpec}${bpText}`, referenceSection),
+      buildAgentUserPrompt(intent, ctx, `${executionSpec}${bpText}`, referenceSection, studio4ThemeSection),
       undefined,
       AGENT_FIELD_GUIDE,
       tokenBudget,
@@ -549,6 +553,7 @@ export async function runParallelDeckGeneration(
         ctx,
         executionSpec,
         referenceSection,
+        studio4ThemeSection,
         blueprint,
         shard,
         totalSlides: requestedSlides,

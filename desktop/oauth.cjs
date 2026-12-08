@@ -40,8 +40,8 @@ const { Module } = require('node:module');
 const SUPABASE_FALLBACK_HOST = 'pdioqpxvgiotuhkvbchj.supabase.co';
 const SUPABASE_FALLBACK_KEY = 'sb_publishable_Hx0b5j1N-F00qM9LdiLmIA_jWnSXuhj';
 
-/** The one redirect URL Supabase must allow for desktop OAuth. */
-const OAUTH_REDIRECT_URI = 'r1://auth/callback';
+/** The primary redirect URL allowlisted in Supabase Auth -> URL Configuration. */
+const OAUTH_REDIRECT_URI = 'r1university://auth-callback';
 /** Pending flow lifetime: covers slow consent screens, not abandoned tabs. */
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
@@ -82,6 +82,14 @@ function authErrorText(status, body) {
   }
   if (!msg) msg = `authentication request failed (${status})`;
   return msg;
+}
+
+function sanitizeNextPath(nextPath) {
+  if (typeof nextPath !== 'string') return '/community';
+  if (!nextPath.startsWith('/') || nextPath.startsWith('//') || nextPath.includes('\\') || nextPath.length > 200) {
+    return '/community';
+  }
+  return nextPath;
 }
 
 /**
@@ -177,16 +185,18 @@ class DesktopAuth {
     });
   }
 
-  // ── Google (system browser + r1:// callback) ─────────────────────────────
+  // ── Google (system browser + r1university://auth-callback) ────────────────
   /**
    * Mint a new pending Google flow. Resolves to the URL to open in the
    * system browser. Replaces any prior pending flow (state is one-shot).
+   * @param {string} [nextPath='/community']
    */
-  async beginGoogleSignIn() {
+  async beginGoogleSignIn(nextPath = '/community') {
     const { url: base, host } = supabaseConfig();
     const state = b64url(crypto.randomBytes(24));
     const verifier = b64url(crypto.randomBytes(48));
     const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+    const safeNext = sanitizeNextPath(nextPath);
 
     const authorize = new URL(`${base}/auth/v1/authorize`);
     authorize.searchParams.set('provider', 'google');
@@ -195,8 +205,10 @@ class DesktopAuth {
     authorize.searchParams.set('redirect_to', `${OAUTH_REDIRECT_URI}?state=${encodeURIComponent(state)}`);
     authorize.searchParams.set('code_challenge', challenge);
     authorize.searchParams.set('code_challenge_method', 'S256');
+    authorize.searchParams.set('access_type', 'offline');
+    authorize.searchParams.set('prompt', 'consent');
 
-    pending = { kind: 'google', state, verifier, host, expiresAt: Date.now() + PENDING_TTL_MS, timer: null };
+    pending = { kind: 'google', state, verifier, host, nextPath: safeNext, expiresAt: Date.now() + PENDING_TTL_MS, timer: null };
     this.log(`[r1-auth] google flow started (state=${state.slice(0, 6)}…, redirect=${OAUTH_REDIRECT_URI})`);
     return authorize.href;
   }
@@ -283,7 +295,7 @@ class DesktopAuth {
         return { ok: false, reason: 'bad-session', message: 'The sign-in response was invalid. Please try again.' };
       }
       const email = await this.#persistSession({ access_token: session.access_token, refresh_token: session.refresh_token });
-      return { ok: true, email };
+      return { ok: true, email, nextPath: flow.nextPath || '/community' };
     } catch (err2) {
       this.log(`[r1-auth] pkce exchange threw: ${err2?.message || err2}`);
       return { ok: false, reason: 'network', message: 'Could not reach the authentication service. Check your connection and try again.' };
@@ -374,7 +386,7 @@ class DesktopAuth {
         return { ok: false, message: 'The verification response was invalid. Please try again.' };
       }
       const email = await this.#persistSession({ access_token: session.access_token, refresh_token: session.refresh_token });
-      return { ok: true, email };
+      return { ok: true, email, nextPath: flow.nextPath || '/community' };
     } catch (err) {
       this.log(`[r1-auth] otp verify threw: ${err?.message || err}`);
       return { ok: false, message: 'Could not verify the code. Check your connection and try again.' };

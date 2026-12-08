@@ -69,6 +69,11 @@ import {
 } from '@/lib/files/agent-bridge';
 import { enforceDocumentContrast } from '@/lib/presentations/contrast-guard';
 import { findTheme } from '@/lib/presentations/themes';
+import {
+  buildStudio4AgentPromptAugmentation,
+  enrichPipelineResultToStudio4,
+  summarizeStudio4ForRouteResponse,
+} from '@/lib/presentations/v4';
 
 import type { QualityReport } from '@/lib/presentations/quality-contract';
 
@@ -325,6 +330,8 @@ const RequestSchema = z.object({
   theme: z.string().trim().min(1).max(80).optional(),
   /** Opt-in NDJSON progressive streaming for multi-slide deck generation. */
   stream: z.boolean().optional(),
+  /** Include full Studio 4.0 PresentationIRv4 payload alongside compact Studio 4.0 summary. */
+  includeStudio4: z.boolean().optional(),
 });
 
 // Prevent concurrent conflicting AI transactions on the same presentation.
@@ -742,7 +749,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return errorResponse(400, 'Invalid request.', 'invalid_request', requestId);
   }
-  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext, theme: requestedThemeRaw } = parsed.data;
+  const { presentationId, action, intent, slideId, selection, operations, label, history, renderProblems, context: fileContext, theme: requestedThemeRaw, includeStudio4 } = parsed.data;
   // Model selection: an explicit model must be one this account can run (400
   // otherwise — never silently substituted); absent → the saved "presentation"
   // preference; no preference → the curated default agent model.
@@ -927,6 +934,12 @@ export async function POST(req: NextRequest) {
           : inferDesiredSlideCount(intent, referenceBundle, workingDoc.slides.length)
         : explicitRequested;
 
+      const preStudio4Augment = buildStudio4AgentPromptAugmentation({
+        requestedThemeName: requestedTheme?.name,
+        doc: workingDoc,
+        compact: true,
+      });
+
       let blueprint: PresentationBlueprint | undefined;
       let architectSource: 'llm' | 'deterministic' = 'deterministic';
       if (isDeckGeneration && requested >= 2) {
@@ -939,6 +952,7 @@ export async function POST(req: NextRequest) {
           model,
           signal: budget.signal,
           timeoutMs: budget.timeoutMsFor(16_000),
+          studio4ThemePrompt: preStudio4Augment.promptSection,
         });
         blueprint = planned.blueprint;
         architectSource = planned.source;
@@ -971,6 +985,12 @@ export async function POST(req: NextRequest) {
 
       const tokenBudget = requested > 2 ? Math.min(32000, 5000 + requested * 3200) : 8000;
       const isSharded = requested >= 5;
+      const studio4Augment = buildStudio4AgentPromptAugmentation({
+        requestedThemeName: requestedTheme?.name,
+        doc: workingDoc,
+        blueprint,
+        compact: isSharded,
+      });
       const systemPrompt = isSharded ? buildShardSystemPrompt() : buildAgentSystemPrompt();
       const canFastRouteGemini =
         !modelSelection.optionKey || modelSelection.optionKey.startsWith('gemini|');
@@ -1037,6 +1057,7 @@ export async function POST(req: NextRequest) {
                 ctx,
                 executionSpec: renderExecutionSpec(enhanced.spec, creativeDirection),
                 referenceSection,
+                studio4ThemeSection: `${studio4Augment.promptSection}\n\n${studio4Augment.motionSchemaHint}`,
                 blueprint,
                 allowedAssetIds,
                 requestedSlides: requested,
@@ -1090,6 +1111,8 @@ export async function POST(req: NextRequest) {
                 requested,
                 isDeckGeneration,
                 blueprint,
+                requestedThemeName: requestedTheme?.name,
+                includeStudio4,
                 resolvedAssets,
                 modelOps: generated.operations,
                 modelDestructive: generated.destructive,
@@ -1145,6 +1168,7 @@ export async function POST(req: NextRequest) {
             ? `${renderExecutionSpec(enhanced.spec, creativeDirection)}\n\n${renderBlueprintForPrompt(blueprint)}`
             : renderExecutionSpec(enhanced.spec, creativeDirection),
           referenceSection,
+          studio4ThemeSection: `${studio4Augment.promptSection}\n\n${studio4Augment.motionSchemaHint}`,
           blueprint,
           allowedAssetIds,
           requestedSlides: requested,
@@ -1183,6 +1207,8 @@ export async function POST(req: NextRequest) {
         requested,
         isDeckGeneration,
         blueprint,
+        requestedThemeName: requestedTheme?.name,
+        includeStudio4,
         resolvedAssets,
         modelOps,
         modelDestructive,
@@ -1690,6 +1716,8 @@ async function finalizePlanGeneration(args: {
   requested: number;
   isDeckGeneration?: boolean;
   blueprint?: PresentationBlueprint;
+  requestedThemeName?: string;
+  includeStudio4?: boolean;
   resolvedAssets?: ReadonlyMap<string, ResolvedUploadedAsset>;
   modelOps: AgentOp[];
   modelDestructive: boolean;
@@ -1713,6 +1741,8 @@ async function finalizePlanGeneration(args: {
     requested,
     isDeckGeneration = false,
     blueprint,
+    requestedThemeName,
+    includeStudio4 = false,
     resolvedAssets,
     modelOps,
     modelDestructive,
@@ -1952,16 +1982,51 @@ async function finalizePlanGeneration(args: {
     );
   }
 
+  let studio4Payload: ReturnType<typeof summarizeStudio4ForRouteResponse> | undefined;
+  try {
+    const studio4Enriched = enrichPipelineResultToStudio4({
+      v3Doc: safeFinalDoc,
+      intent,
+      requestedThemeName,
+      blueprint,
+    });
+    if (studio4Enriched.ok) {
+      studio4Payload = summarizeStudio4ForRouteResponse(studio4Enriched, includeStudio4);
+    }
+  } catch {
+    // Non-blocking additive enrichment: never break legacy v3 commit or preview.
+  }
+
   if (safeFinalResult.needsPreview) {
     return NextResponse.json(
-      { status: 'preview' as const, operations: finalOps, summary: safeFinalResult.summary, quality, enhanced },
+      {
+        status: 'preview' as const,
+        operations: finalOps,
+        summary: safeFinalResult.summary,
+        quality,
+        enhanced,
+        ...(studio4Payload ? { studio4: studio4Payload } : {}),
+      },
     );
   }
-  return await commitResult(supabase, presentationId, userId, safeFinalResult, label || intent.slice(0, 120), baseVersion, { quality, enhanced }, {
-    base: persistBaseDoc ?? doc,
-    ops: finalOps,
-    defaultSlideId,
-    destructive: modelDestructive,
-    resolvedAssets,
-  });
+  return await commitResult(
+    supabase,
+    presentationId,
+    userId,
+    safeFinalResult,
+    label || intent.slice(0, 120),
+    baseVersion,
+    {
+      quality,
+      enhanced,
+      ...(studio4Payload ? { studio4: studio4Payload } : {}),
+    },
+    {
+      base: persistBaseDoc ?? doc,
+      ops: finalOps,
+      defaultSlideId,
+      destructive: modelDestructive,
+      resolvedAssets,
+    },
+  );
 }

@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { PLAN_IDS } from '@/lib/plans/config';
 import { evaluatePromotion } from '@/lib/promotions/service';
 import { promotionErrorResponse } from '@/lib/promotions/http';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -50,6 +51,11 @@ export async function POST(req: NextRequest) {
     userId: guard.user?.id ?? null,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true });
+    if (proxied) return proxied;
+  }
 
   let body: unknown;
   try {

@@ -103,20 +103,35 @@ export async function POST(req: NextRequest) {
     if (['1','2','3','4','5','6','master','phd'].includes(yearRaw)) academic_year = yearRaw;
 
     // Welcome snapshot enrichment: education_* columns revoked from
-    // anon/authenticated (20260902000001/00000002), so RLS-subject read
-    // always 42501s. Service-role scoped to own row, same as entitlements.ts.
-    // Best-effort for lesson creation, but failures logged not swallowed.
+    // anon/authenticated (20260902000001/00000002). When SUPABASE_SERVICE_ROLE_KEY
+    // is present, read directly via service role; otherwise use the self-scoped
+    // SECURITY DEFINER RPC `get_my_welcome_profile` (20261110000001).
     if (!education_level || !specialization || !academic_year) {
       try {
-        const svc = createServiceSupabaseClient();
-        const { data: prof, error: profError } = await (svc as any)
-          .from('profiles')
-          .select('education_level, education_specialization, academic_year')
-          .eq('id', user.id)
-          .maybeSingle();
-        if (profError) {
-          console.warn('[lessons] Welcome profile enrichment failed', profError.code ?? profError.message);
-        } else if (prof) {
+        let prof: Record<string, unknown> | null = null;
+        if (!process.env.SUPABASE_SERVICE_ROLE_KEY && typeof (supabase as any).rpc === 'function') {
+          const { data: rpcRows, error: rpcError } = await (supabase as any).rpc('get_my_welcome_profile');
+          if (rpcError) {
+            console.warn('[lessons] Welcome profile RPC enrichment failed', rpcError.code ?? rpcError.message);
+          } else if (Array.isArray(rpcRows) && rpcRows[0]) {
+            prof = rpcRows[0];
+          } else if (rpcRows && !Array.isArray(rpcRows)) {
+            prof = rpcRows;
+          }
+        } else {
+          const svc = createServiceSupabaseClient();
+          const { data: svcProf, error: profError } = await (svc as any)
+            .from('profiles')
+            .select('education_level, education_specialization, academic_year')
+            .eq('id', user.id)
+            .maybeSingle();
+          if (profError) {
+            console.warn('[lessons] Welcome profile enrichment failed', profError.code ?? profError.message);
+          } else {
+            prof = svcProf;
+          }
+        }
+        if (prof) {
           if (!education_level && prof.education_level) education_level = prof.education_level as string;
           if (!specialization && (prof as any).education_specialization) specialization = (prof as any).education_specialization as string;
           if (!academic_year && (prof as any).academic_year) academic_year = (prof as any).academic_year as string;

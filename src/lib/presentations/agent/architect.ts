@@ -921,6 +921,7 @@ export async function planPresentationBlueprint(args: {
   model?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  studio4ThemePrompt?: string;
   runArchitect?: typeof generateJson;
 }): Promise<PlanBlueprintResult> {
   const fallbackBlueprint = buildDeterministicBlueprint(args);
@@ -945,6 +946,7 @@ export async function planPresentationBlueprint(args: {
     const promptParts = [
       `DESIGN & PRESENTATION REQUEST (target exactly ${count} slides):\n${clampIntent(args.intent).slice(0, 6000)}`,
       args.requestedThemeName ? `LOCKED R1 THEME: ${args.requestedThemeName}` : '',
+      args.studio4ThemePrompt ? args.studio4ThemePrompt.slice(0, 2400) : '',
       args.sourceBundle?.promptSection ? args.sourceBundle.promptSection.slice(0, 8000) : '',
     ].filter(Boolean);
 

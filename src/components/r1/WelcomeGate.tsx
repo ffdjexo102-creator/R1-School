@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { evaluateWelcomeGate, type WelcomeGateDecision } from '@/lib/r1/guard';
-import { isPublicSharePath } from '@/lib/presentations/public-route';
+import { isAnonymousPresentationPath } from '@/lib/presentations/public-route';
 import { fetchR1Me } from '@/lib/r1/me-client';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/provider';
@@ -43,7 +43,7 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
       // anonymous visitors by design, so the gate must never send them to the
       // sign-in page. (The application shell renders these routes standalone -
       // this is the second, independent layer: neither can drift.)
-      if (isPublicSharePath(pathname)) {
+      if (isAnonymousPresentationPath(pathname)) {
         if (!cancelled) setDecision('allowed');
         return;
       }

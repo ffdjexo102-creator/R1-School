@@ -23,6 +23,7 @@ const { Menu, app, shell } = require('electron');
  *   getCloseToTray: () => boolean,
  *   onToggleCloseToTray: (value: boolean) => void,
  *   goWorkspace: () => void,
+ *   onOpenR1pt?: () => void,
  *   onSignOut: () => void,
  * }} deps
  */
@@ -48,6 +49,11 @@ function buildMenu(deps) {
           label: 'Go to Workspace',
           accelerator: 'Ctrl+Shift+H',
           click: goWorkspace,
+        },
+        {
+          label: 'Open .r1pt Presentation…',
+          accelerator: 'CmdOrCtrl+O',
+          click: () => deps.onOpenR1pt?.(),
         },
         { type: 'separator' },
         { role: 'quit', label: 'Quit' },

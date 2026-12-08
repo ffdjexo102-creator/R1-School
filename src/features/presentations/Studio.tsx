@@ -55,9 +55,10 @@ import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { ArrowDownToLine, ChevronLeft, ChevronRight, Download, PanelRight, Save, Share2, Sparkles, Upload, X, LayoutPanelLeft } from 'lucide-react';
+import { ArrowDownToLine, ChevronLeft, ChevronRight, Download, Package, PanelRight, Save, Share2, Sparkles, Upload, X, LayoutPanelLeft } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import { ShareDialog } from './ShareDialog';
+import { R1ptPackageDialog, type ImportedR1ptMeta } from './R1ptPackageDialog';
 import type { SharedRole } from '@/lib/presentations/client';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { isCandidateImageFile, prepareImageForUpload } from './image-upload';
@@ -163,6 +164,8 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   // The Share dialog is the professional sharing surface: it owns the
   // visibility, the link, the role, the copy action and the revocation.
   const [shareOpen, setShareOpen] = useState(false);
+  const [r1ptOpen, setR1ptOpen] = useState(false);
+  const [importedR1ptMeta, setImportedR1ptMeta] = useState<ImportedR1ptMeta | null>(null);
   const setToolPanel = useCallback((next: ToolPanelId | null) => {
     setToolPanelState(next);
     if (next) {
@@ -569,6 +572,14 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           <ToolDivider />
         </>
       )}
+      <ToolButton
+        label="Studio 4.0 .r1pt Package"
+        iconOnly
+        tip="left"
+        onClick={() => setR1ptOpen(true)}
+        data-testid="studio-r1pt-open"
+        icon={<Package size={15} strokeWidth={1.75} />}
+      />
       {!shared && (
         <ToolButton
           label={t('studio.share.title')}
@@ -631,6 +642,27 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
           {shared && <SharedRoleBadge role={shared.role} />}
+          {importedR1ptMeta && (
+            <button
+              type="button"
+              onClick={() => setR1ptOpen(true)}
+              data-testid="studio-r1pt-header-badge"
+              title={importedR1ptMeta.detail}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                importedR1ptMeta.statusKey === 'verified-publisher'
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : importedR1ptMeta.statusKey === 'unsigned'
+                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                    : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+              }`}
+            >
+              {importedR1ptMeta.statusKey === 'verified-publisher'
+                ? 'Verified .r1pt'
+                : importedR1ptMeta.statusKey === 'unsigned'
+                  ? 'Unsigned .r1pt'
+                  : 'Untrusted .r1pt'}
+            </button>
+          )}
 
           <ToolDivider />
 
@@ -924,6 +956,19 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           presentationId={presentationId}
           title={doc.title}
           onClose={() => setShareOpen(false)}
+        />
+        <R1ptPackageDialog
+          open={r1ptOpen}
+          onClose={() => setR1ptOpen(false)}
+          doc={doc}
+          readOnly={readOnly}
+          importedMeta={importedR1ptMeta}
+          onImported={(nextDoc, meta) => {
+            commitExternal(nextDoc, 'Import .r1pt package');
+            select({ slideId: nextDoc.slides[0]?.id ?? null, elementIds: [] });
+            setImportedR1ptMeta(meta);
+            saveNow();
+          }}
         />
         <ConfirmDialog {...confirmProps} open={confirmOpen} onCancel={closeConfirm} />
       </div>

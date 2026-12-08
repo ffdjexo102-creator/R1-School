@@ -14,7 +14,7 @@ import { ChatProvider } from '@/context/ChatContext';
 import { WelcomeGate } from '@/components/r1/WelcomeGate';
 import { GlobalQuickAI } from '@/components/ai/GlobalQuickAI';
 import { GlobalQuickNote } from '@/components/quick-note/GlobalQuickNote';
-import { isPublicSharePath } from '@/lib/presentations/public-route';
+import { isAnonymousPresentationPath } from '@/lib/presentations/public-route';
 
 const SIDEBAR_STORAGE_KEY = 'r1-sidebar-collapsed';
 
@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // (sidebar, header, account menus, the floating AI/note triggers, the chat
   // provider) and must not be wrapped in the Welcome gate, which would send
   // every visitor without a session to the sign-in page.
-  const isStandalonePage = pathname === '/portfolio' || isPublicSharePath(pathname);
+  const isStandalonePage = pathname === '/portfolio' || isAnonymousPresentationPath(pathname);
   // The presentation editor and active PhET simulation workspace are
   // full-viewport tools that own their own AI Tutor / Notes panels. The global
   // floating AI/note triggers would overlap canvas/simulation controls (such as

@@ -1,22 +1,17 @@
 'use strict';
 
 /**
- * Desktop server host — spawns the existing R1 University Next.js server
- * (the repo's `server.mjs`) as a plain Node child process and waits until it
- * answers HTTP on the loopback interface.
+ * Desktop server host — spawns the local R1 University Next.js server as a
+ * loopback-only child process (`127.0.0.1`) on a dynamically available port.
  *
  * Modes:
- * - dev  : runs the repository's server.mjs with NODE_ENV cleared, exactly
- *   like `npm run dev` does (dist dir `.next-dev`).
- * - prod : runs the staged copy in `resources/r1-server/server.mjs` with
- *   NODE_ENV=production (staged by scripts/r1-desktop-package.mjs).
+ * - dev  : runs the repository's `server.mjs` with NODE_ENV cleared.
+ * - prod : runs Next.js production standalone (`standalone-entry.cjs` ->
+ *   `server.js` inside resources/r1-server), falling back to `server.mjs`
+ *   when running un-staged `R1_DESKTOP_FORCE_PROD=1` locally.
  *
- * In both modes the server is bound to 127.0.0.1 only (R1_BIND_HOST) so the
- * application is never reachable from the network — stricter than the web
- * deployment default (0.0.0.0).
- *
- * The child is Electron's own binary re-run as Node (ELECTRON_RUN_AS_NODE=1),
- * so no separate Node runtime needs to be shipped or located.
+ * The child is Electron's own binary re-run as Node (`ELECTRON_RUN_AS_NODE=1`),
+ * so zero external Node.js installation is required on user machines.
  */
 
 const { EventEmitter } = require('node:events');
@@ -26,10 +21,11 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 
+const BIND_HOST = '127.0.0.1';
 const PREFERRED_PORT = Number(process.env.R1_DESKTOP_PORT) || 47573;
 const PORT_SCAN_ATTEMPTS = 20;
 const LOG_RING_LIMIT = 200;
-const START_TIMEOUT_MS_DEV = 10 * 60 * 1000; // Next dev compiles `/` on first hit
+const START_TIMEOUT_MS_DEV = 10 * 60 * 1000;
 const START_TIMEOUT_MS_PROD = 2 * 60 * 1000;
 const STOP_GRACE_MS = 5000;
 
@@ -39,29 +35,48 @@ function isPortFree(port) {
     const srv = net.createServer();
     srv.once('error', () => resolve(false));
     srv.once('listening', () => srv.close(() => resolve(true)));
-    srv.listen(port, '127.0.0.1');
+    srv.listen(port, BIND_HOST);
   });
 }
 
-/** Pick the first free port from PREFERRED_PORT upward. */
+/** Allocate any free ephemeral TCP port from the OS on 127.0.0.1. */
+function pickEphemeralPort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.once('listening', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => {
+        if (port > 0) resolve(port);
+        else reject(new Error('Failed to allocate an ephemeral loopback port'));
+      });
+    });
+    srv.listen(0, BIND_HOST);
+  });
+}
+
+/** Pick the first free preferred port, falling back to an OS ephemeral port. */
 async function pickPort() {
   for (let i = 0; i < PORT_SCAN_ATTEMPTS; i += 1) {
     const candidate = PREFERRED_PORT + i;
     if (await isPortFree(candidate)) return candidate;
   }
-  throw new Error(`No free port found in range ${PREFERRED_PORT}-${PREFERRED_PORT + PORT_SCAN_ATTEMPTS - 1}`);
+  return pickEphemeralPort();
 }
 
-/**
- * Spawn the Next.js server and wait for it to answer.
- * Emits: 'log' (string line), 'ready' ({ port, url }), 'exit' ({ code, signal, expected }).
- */
+/** Choose standalone entry when present in prod mode, else server.mjs. */
+function resolveServerEntry(mode, serverRoot) {
+  if (mode === 'prod') {
+    const standaloneEntry = path.join(serverRoot, 'standalone-entry.cjs');
+    if (fs.existsSync(standaloneEntry)) return standaloneEntry;
+  }
+  return path.join(serverRoot, 'server.mjs');
+}
+
 class ServerHost extends EventEmitter {
   /**
    * @param {{ mode: 'dev'|'prod', serverRoot: string, userDataPath?: string }} options
-   *   mode 'dev'  — serverRoot is the repository root (server.mjs in dev mode)
-   *   mode 'prod' — serverRoot is the staged runtime dir containing server.mjs
-   *   userDataPath — enables stale-server reaping (crash orphan cleanup)
    */
   constructor(options) {
     super();
@@ -71,7 +86,7 @@ class ServerHost extends EventEmitter {
     this.mode = options.mode;
     this.serverRoot = options.serverRoot;
     this.userDataPath = options.userDataPath || null;
-    this.serverEntry = path.join(this.serverRoot, 'server.mjs');
+    this.serverEntry = resolveServerEntry(this.mode, this.serverRoot);
     this.child = null;
     this.port = null;
     this.url = null;
@@ -94,36 +109,36 @@ class ServerHost extends EventEmitter {
     }
     this.stopping = false;
     this.logRing = [];
+    this.serverEntry = resolveServerEntry(this.mode, this.serverRoot);
 
     const port = await pickPort();
     this.port = port;
-    this.url = `http://localhost:${port}`;
+    this.url = `http://${BIND_HOST}:${port}`;
 
     const env = { ...process.env };
-    // Never leak developer-shell knobs into the desktop runtime.
     delete env.NODE_OPTIONS;
     delete env.RENDER_EXTERNAL_URL;
     env.PORT = String(port);
-    env.R1_BIND_HOST = '127.0.0.1'; // loopback only — never expose on the LAN
+    env.HOSTNAME = BIND_HOST;
+    env.R1_BIND_HOST = BIND_HOST;
     env.NEXT_TELEMETRY_DISABLED = '1';
     env.R1_DESKTOP = '1';
     if (this.mode === 'prod') {
       env.NODE_ENV = 'production';
     } else {
-      // Dev mode: server.mjs treats anything !== 'production' as dev (dist `.next-dev`).
       delete env.NODE_ENV;
     }
-    // Re-run Electron's binary as a plain Node runtime for the server child.
     env.ELECTRON_RUN_AS_NODE = '1';
 
-    this.emit('log', `[host] spawning ${this.mode} server (port ${port})`);
+    this.emit('log', `[host] spawning ${this.mode} server (${path.basename(this.serverEntry)} on ${this.url})`);
     const child = spawn(process.execPath, [this.serverEntry], {
       cwd: this.serverRoot,
       env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       shell: false,
     });
+    child.stdin?.on('error', () => {});
     this.#writePidFile(child.pid, port);
 
     child.stdout.on('data', (buf) => this.#pump(buf));
@@ -145,11 +160,15 @@ class ServerHost extends EventEmitter {
     return { port, url: this.url };
   }
 
-  /** Terminate the server child. Safe to call when nothing is running. */
+  /** Terminate the server child cleanly. Safe to call when not running. */
   async stop() {
     this.stopping = true;
     const child = this.child;
     if (!child) return;
+    if (child.exitCode !== null) {
+      this.child = null;
+      return;
+    }
     await new Promise((resolve) => {
       const timer = setTimeout(() => {
         try { child.kill('SIGKILL'); } catch { /* already gone */ }
@@ -159,6 +178,7 @@ class ServerHost extends EventEmitter {
         clearTimeout(timer);
         resolve();
       });
+      try { child.stdin?.end(); } catch { /* ignore */ }
       try { child.kill(); } catch { /* already gone */ }
     });
     this.child = null;
@@ -174,13 +194,6 @@ class ServerHost extends EventEmitter {
       this.emit('log', trimmed);
     }
   }
-
-  // ── Stale-server reaping (crash orphan cleanup) ───────────────────────────
-  // If the Electron main process dies without running its quit handlers, the
-  // server child would keep running as an orphan (wasted memory, port held).
-  // The last child's pid is recorded in userData; on startup a stale pid is
-  // killed ONLY after verifying it is still our server entry (command-line
-  // check), so a recycled pid can never make us kill an unrelated process.
 
   #pidFilePath() {
     return this.userDataPath ? path.join(this.userDataPath, 'r1-desktop-server.pids') : null;
@@ -205,11 +218,6 @@ class ServerHost extends EventEmitter {
     } catch { /* best-effort */ }
   }
 
-  /**
-   * Kill a stale server child left over from a crashed previous session.
-   * Verifies the pid's command line still references our server entry before
-   * signaling. Never throws; a skipped reap only costs memory, never data.
-   */
   async reapStaleServer() {
     const file = this.#pidFilePath();
     if (!file) return;
@@ -232,20 +240,16 @@ class ServerHost extends EventEmitter {
       let out = '';
       probe.stdout.on('data', (b) => { out += b.toString(); });
       probe.on('error', () => resolve(false));
-      probe.on('exit', () => resolve(out.includes('server.mjs')));
+      probe.on('exit', () => resolve(out.includes('standalone-entry.cjs') || out.includes('server.mjs')));
     });
     if (!verified) return;
     try {
       this.emit('log', `[host] reaping stale server pid ${pid} from a previous session`);
       process.kill(pid);
-    } catch { /* it died in between — fine */ }
+    } catch { /* already exited */ }
     this.#clearPidFile(pid);
   }
 
-  /**
-   * Poll until ANY http response arrives (any status — the app's own error
-   * pages are rendered by Next itself), or the timeout elapses.
-   */
   #waitUntilHealthy(timeoutMs) {
     const started = Date.now();
     return new Promise((resolve, reject) => {
@@ -270,7 +274,7 @@ class ServerHost extends EventEmitter {
           return;
         }
         const req = http.get(
-          { host: '127.0.0.1', port: this.port, path: '/', timeout: 4000 },
+          { host: BIND_HOST, port: this.port, path: '/', timeout: 4000 },
           (res) => {
             res.resume();
             if (settled) return;
@@ -280,13 +284,13 @@ class ServerHost extends EventEmitter {
           }
         );
         req.on('timeout', () => req.destroy());
-        req.on('error', () => { /* ECONNREFUSED etc. — keep polling */ });
-        timer = setTimeout(probe, 300);
+        req.on('error', () => { /* keep polling */ });
+        timer = setTimeout(probe, 250);
       };
 
-      timer = setTimeout(probe, 300);
+      timer = setTimeout(probe, 250);
     });
   }
 }
 
-module.exports = { ServerHost, pickPort, PREFERRED_PORT };
+module.exports = { ServerHost, pickPort, pickEphemeralPort, resolveServerEntry, PREFERRED_PORT, BIND_HOST };

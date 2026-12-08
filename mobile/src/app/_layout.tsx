@@ -29,6 +29,7 @@ import { NetworkProvider } from '@/lib/net/network';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { useAuthDeepLink } from '@/lib/auth/use-auth-deep-link';
 import { useNotificationDeepLinks } from '@/lib/notifications/local';
+import { useR1ptIntentLink } from '@/features/presentations/use-r1pt-intent-link';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   /* already hidden (fast refresh) */
@@ -41,6 +42,8 @@ function RootNavigator() {
   // Consume password-recovery deep links at the root so they work whether the
   // app opens signed-out or signed-in.
   useAuthDeepLink();
+  // Route incoming `.r1pt` VIEW intents directly to `/offline-presentation`.
+  useR1ptIntentLink();
   // Route Android notification taps to the referenced chat room / post / inbox.
   useNotificationDeepLinks(isAuthenticated);
 
@@ -59,9 +62,10 @@ function RootNavigator() {
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="index" />
-        {/* Outside both guards on purpose: the OAuth popup and recovery links
-            land here in either auth state. */}
+        {/* Outside both guards on purpose: OAuth links and offline .r1pt
+            playback work in either auth state (ADR-005). */}
         <Stack.Screen name="auth-callback" />
+        <Stack.Screen name="offline-presentation" />
         <Stack.Protected guard={isAuthenticated}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

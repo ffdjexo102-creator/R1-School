@@ -1,13 +1,13 @@
 # electron-builder configuration for R1 University Desktop.
 #
-# The asar carries ONLY the desktop shell (main + preload + splash). The
-# Next.js runtime is staged by scripts/r1-desktop-package.mjs into
-# .desktop-build/server-runtime and shipped as resources/r1-server, outside
-# the asar: Next.js reads many files directly from disk (chunks, fonts,
-# manifests) and stays transparent to ASAR-patched fs edge cases this way.
+# The asar carries ONLY the desktop shell (main + preload + splash + chrome).
+# The Next.js standalone server runtime is staged by scripts/r1-desktop-package.mjs
+# into .desktop-build/server-runtime and copied to resources/r1-server via
+# scripts/r1-desktop-afterpack.cjs.
 #
 # Build:  npm run desktop:package
 # Output: .desktop-dist/R1-University-Setup-<version>.exe
+#         .desktop-dist/R1-University-Portable-<version>.exe
 
 appId: app.r1university.desktop
 productName: R1 University
@@ -17,17 +17,26 @@ directories:
 
 files:
   - desktop/**/*
+  - "!desktop/auth/**"
   - "!node_modules/**"
   - "!**/node_modules/**"
 
 asar: true
+compression: normal
 
-# The Next.js runtime is copied by scripts/r1-desktop-afterpack.cjs AFTER
-# electron-builder assembles the app directory. Why not extraResources?
-# electron-builder's file copier silently drops any `node_modules` folder
-# inside a copied directory (it manages node_modules itself), which stripped
-# the staged dependency tree and left the packaged server with nothing to
-# resolve `next` from. afterPack uses plain fs.cpSync — nothing is filtered.
+protocols:
+  - name: R1 University Protocol
+    schemes:
+      - r1university
+      - r1
+
+fileAssociations:
+  - ext: r1pt
+    name: R1 Presentation Package
+    description: R1 University Presentation Studio 4.0 Offline Package
+    mimeType: application/vnd.r1.presentation+zip
+    role: Editor
+
 afterPack: scripts/r1-desktop-afterpack.cjs
 
 win:
@@ -36,15 +45,20 @@ win:
     - target: nsis
       arch:
         - x64
+    - target: portable
+      arch:
+        - x64
 
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
+  createStartMenuShortcut: true
   shortcutName: R1 University
   artifactName: R1-University-Setup-${version}.${ext}
 
-# The server runtime is plain JavaScript (Next.js) — no native modules need
-# rebuilding against Electron, and sharp runs in the Node child process.
+portable:
+  artifactName: R1-University-Portable-${version}.${ext}
+
 npmRebuild: false

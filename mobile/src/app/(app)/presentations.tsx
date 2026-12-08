@@ -44,7 +44,7 @@ import {
   type DeckSummary,
 } from '@/features/presentations/deck-api';
 import { MobileDeckGeneratorCard } from '@/features/presentations/components/MobileDeckGeneratorCard';
-import { deckRoute } from '@/features/presentations/routes';
+import { deckRoute, offlinePresentationRoute } from '@/features/presentations/routes';
 
 type FormMode = 'idle' | 'creating' | 'creating-ai' | 'renaming';
 
@@ -203,6 +203,14 @@ export default function PresentationsScreen() {
             body={t(decks.error.messageKey)}
             onRetry={decks.reload}
           />
+          <Button
+            label="Open .r1pt Offline"
+            variant="secondary"
+            icon="folder-open-outline"
+            onPress={() => navigatePush(offlinePresentationRoute())}
+            style={styles.newButton}
+            testID="presentations-open-r1pt-offline"
+          />
         </Screen>
       </>
     );
@@ -242,6 +250,15 @@ export default function PresentationsScreen() {
               }}
               style={styles.topActionButton}
               testID="presentations-generate-ai"
+            />
+            <Button
+              label="Open .r1pt"
+              variant="ghost"
+              icon="folder-open-outline"
+              fullWidth={false}
+              onPress={() => navigatePush(offlinePresentationRoute())}
+              style={styles.topActionButton}
+              testID="presentations-open-r1pt"
             />
           </View>
         ) : mode === 'creating-ai' ? (

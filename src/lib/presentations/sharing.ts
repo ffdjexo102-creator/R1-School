@@ -71,7 +71,13 @@ export function publicSharePath(token: string): string {
  * configured canonical origin (`NEXT_PUBLIC_APP_URL`) is the fallback.
  */
 export function publicShareUrl(token: string, origin?: string): string {
-  const base = (origin ?? (typeof window !== 'undefined' ? window.location.origin : SITE_URL)).replace(/\/+$/, '');
+  const isDesktopWindow =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { r1Desktop?: { isDesktop?: boolean } }).r1Desktop?.isDesktop);
+  const base = (
+    origin ??
+    (typeof window !== 'undefined' && !isDesktopWindow ? window.location.origin : SITE_URL)
+  ).replace(/\/+$/, '');
   return `${base}${publicSharePath(token)}`;
 }
 

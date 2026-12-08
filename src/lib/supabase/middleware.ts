@@ -12,7 +12,9 @@ import { getSupabasePublicConfig, getSupabaseUrl } from '@/lib/supabase/public-c
 // middleware path get the same protection (httpOnly, sameSite=lax, secure).
 const HARDENED_COOKIE_OPTIONS: CookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  // Desktop runs a local loopback HTTP server on 127.0.0.1; Chromium rejects
+  // `Secure` cookies over non-HTTPS loopback IPv4, whereas web prod stays HTTPS.
+  secure: process.env.NODE_ENV === 'production' && process.env.R1_DESKTOP !== '1',
   sameSite: 'lax',
   path: '/',
 };

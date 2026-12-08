@@ -118,14 +118,21 @@ export const AGENT_FIELD_GUIDE = `FIELD GUIDE (where each visual property lives 
 - Text size/color/weight/italic/underline/fontFamily → update_text.text.paragraphs[].runs[] — NEVER inside appearance.
 - appearance = fill, stroke, strokeWidth, radius, opacity ONLY.`;
 
-export function buildAgentUserPrompt(intent: string, ctx: AgentContext, executionSpec?: string, referenceSection?: string): string {
+export function buildAgentUserPrompt(
+  intent: string,
+  ctx: AgentContext,
+  executionSpec?: string,
+  referenceSection?: string,
+  studio4ThemeSection?: string,
+): string {
   const sel = ctx.selection.elementIds.length > 0
     ? `Selection: ${ctx.selection.elementIds.length} element(s) [${ctx.selection.kinds.join(', ')}] with capabilities: ${ctx.selection.capabilities.join(', ')}. Prioritize the selection unless the request is explicitly broader.`
     : 'No element selection. Reason at the current-slide level (or presentation level for generation requests).';
+  const themeBlock = studio4ThemeSection?.trim() ? `${studio4ThemeSection.trim()}\n\n` : '';
   return `USER INTENT (authoritative — design & goal instructions live here; every requirement must survive):
 ${packIntent(intent, 12000)}
 
-${executionSpec ? `${executionSpec}\n\n` : ''}${referenceSection ? `${referenceSection}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
+${executionSpec ? `${executionSpec}\n\n` : ''}${themeBlock}${referenceSection ? `${referenceSection}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
 ${JSON.stringify(ctx).slice(0, 12000)}
 
 ${sel}

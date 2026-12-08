@@ -69,6 +69,32 @@ const phetSimContentSecurityPolicy = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+// Dedicated offline `.r1pt` player route: zero external CDN hosts, zero third-party
+// image/font/frame origins; production builds enforce `connect-src 'none'`.
+const offlinePlayerScriptSrc =
+  process.env.NODE_ENV === 'development'
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline'";
+const offlinePlayerConnectSrc =
+  process.env.NODE_ENV === 'development'
+    ? "connect-src 'self' ws:"
+    : "connect-src 'none'";
+const offlinePlayerContentSecurityPolicy = [
+  "default-src 'self'",
+  offlinePlayerScriptSrc,
+  "style-src 'self' 'unsafe-inline' data: blob:",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  offlinePlayerConnectSrc,
+  "frame-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   // HTTPS-only once served over TLS (ignored by browsers over plain http,
@@ -100,6 +126,9 @@ const distDir =
   process.env.R1_DIST_DIR || (process.env.NODE_ENV === 'development' ? '.next-dev' : '.next');
 
 const nextConfig = {
+  // Desktop standalone output (opted in only by desktop packaging builds so web
+  // and Cloudflare OpenNext builds remain byte-identical).
+  ...(process.env.R1_STANDALONE === '1' ? { output: 'standalone' } : {}),
   // Remove the framework identity leak (ME-19).
   distDir,
   serverExternalPackages: ['pdf-parse', 'pdfjs-dist', '@napi-rs/canvas'],
@@ -129,6 +158,20 @@ const nextConfig = {
       {
         source: '/api/shared/:path*',
         headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' }],
+      },
+      {
+        source: '/presentation/offline',
+        headers: [
+          { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+        ],
+      },
+      {
+        source: '/presentation/offline/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+        ],
       },
       {
         source: '/phet/sims/:path*',

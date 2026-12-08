@@ -58,6 +58,37 @@ contextBridge.exposeInMainWorld('r1Desktop', {
   getDiagnostics() {
     return ipcRenderer.invoke('r1:get-diagnostics');
   },
+
+  /** Open a local .r1pt presentation package through the native Electron Open Dialog. */
+  openR1ptFile() {
+    return ipcRenderer.invoke('r1:r1pt-open');
+  },
+
+  /** Export a validated binary .r1pt archive through the native Electron Save Dialog. */
+  saveR1ptFile(suggestedName, bytes) {
+    if (typeof suggestedName !== 'string') {
+      return Promise.resolve({ ok: false, code: 'invalid_argument', error: 'Invalid filename.' });
+    }
+    if (!(bytes instanceof Uint8Array || bytes instanceof ArrayBuffer)) {
+      return Promise.resolve({ ok: false, code: 'invalid_payload', error: 'Binary .r1pt payload required.' });
+    }
+    return ipcRenderer.invoke('r1:r1pt-save', suggestedName, bytes);
+  },
+
+  /** Consume a .r1pt file opened via Windows Explorer launch or File menu. */
+  consumePendingR1pt() {
+    return ipcRenderer.invoke('r1:r1pt-consume-pending');
+  },
+
+  /** Subscribe to incoming .r1pt Explorer / File menu open notifications. */
+  onR1ptOpened(callback) {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, info) => {
+      try { callback(info); } catch { /* listener errors never break the host */ }
+    };
+    ipcRenderer.on('r1:r1pt-opened', listener);
+    return () => ipcRenderer.removeListener('r1:r1pt-opened', listener);
+  },
 });
 
 // Theme relay (send-only, no renderer surface): the web app owns its theme

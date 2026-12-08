@@ -249,6 +249,20 @@ describe('behaviour policy', () => {
   it('does not flag ordinary prose in a comment or string', () => {
     expect(checkCustomJs('// the top row is the header\nvar t = "parent slide";').ok).toBe(true);
   });
+
+  it('tolerates strict-CSP EvalError on Function() while still blocking forbidden APIs', () => {
+    const origFunction = globalThis.Function;
+    function MockCspBlockedFunction() {
+      throw new EvalError("Evaluating a string as JavaScript violates Content Security Policy 'unsafe-eval'");
+    }
+    globalThis.Function = MockCspBlockedFunction as unknown as FunctionConstructor;
+    try {
+      expect(checkCustomJs('var ready = 1;').ok).toBe(true);
+      expect(checkCustomJs("fetch('https://evil.example')").ok).toBe(false);
+    } finally {
+      globalThis.Function = origFunction;
+    }
+  });
 });
 
 describe('sanitizeCustomCode', () => {

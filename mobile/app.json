@@ -2,7 +2,7 @@
   "expo": {
     "name": "R1 University",
     "slug": "r1-university-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/images/r1-logo.png",
     "scheme": "r1university",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.r1university.mobile",
-      "versionCode": 1,
+      "versionCode": 2,
       "googleServicesFile": "./android/app/google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
@@ -41,6 +41,33 @@
             },
             {
               "scheme": "r1university"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.r1.presentation+zip"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/vnd.r1.presentation+zip"
+            },
+            {
+              "scheme": "content",
+              "host": "*",
+              "pathPattern": ".*\\.r1pt"
+            },
+            {
+              "scheme": "file",
+              "host": "*",
+              "pathPattern": ".*\\.r1pt"
             }
           ],
           "category": [

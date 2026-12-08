@@ -20,7 +20,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PublicPresentationViewer } from '@/features/presentations/PublicPresentationViewer';
-import { findSharedPresentation, sharedRole } from '@/lib/presentations/share-server';
+import { findSharedPresentation, sharedRole, type SharedRow } from '@/lib/presentations/share-server';
+import { migratePresentation } from '@/lib/presentations/schema';
+import { getTrustedCloudOrigin, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 import { publicDocument } from '@/lib/presentations/sharing';
 import { ShareLinkError } from '@/features/presentations/ShareLinkError';
 
@@ -33,9 +35,45 @@ interface PageProps {
   params: Promise<{ token: string }>;
 }
 
+async function resolveSharedDeck(token: string): Promise<SharedRow | null> {
+  if (isDesktopCloudProxyActive()) {
+    const cloudOrigin = getTrustedCloudOrigin();
+    if (cloudOrigin) {
+      try {
+        const res = await fetch(`${cloudOrigin}/api/shared/${encodeURIComponent(token)}`, {
+          headers: { origin: cloudOrigin },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const p = data?.presentation;
+          if (p && typeof p.id === 'string' && p.document) {
+            const document = migratePresentation(p.document);
+            return {
+              id: p.id,
+              title: String(p.title ?? 'Shared presentation'),
+              document,
+              theme: document.theme,
+              version: Number(p.version ?? 1),
+              updated_at: String(p.updated_at ?? ''),
+              role: data?.role === 'comment' || data?.role === 'edit' ? data.role : 'view',
+            };
+          }
+        } else if (res.status === 404) {
+          return null;
+        }
+      } catch {
+        // Fall through cleanly if unreachable
+      }
+    }
+  }
+  return findSharedPresentation(token);
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { token } = await params;
-  const row = await findSharedPresentation(token);
+  const row = await resolveSharedDeck(token);
   if (!row) return { title: 'Presentation unavailable - R1 University' };
   return {
     title: `${row.title} - R1 University`,
@@ -46,7 +84,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicPresentationPage({ params }: PageProps) {
   const { token } = await params;
-  const row = await findSharedPresentation(token);
+  const row = await resolveSharedDeck(token);
   if (!row) {
     // Not found / revoked / never existed. The visitor gets a clear state,
     // never a login screen and never a stack trace.

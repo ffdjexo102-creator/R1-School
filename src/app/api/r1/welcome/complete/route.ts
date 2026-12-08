@@ -182,19 +182,62 @@ export async function POST(req: NextRequest) {
     // Persist to profiles — privileged server-side write scoped to the verified
     // user.id (never a client-supplied ID).
     //
-    // Why service-role only: 20260815000003 (ME-11) deliberately revoked UPDATE
-    // on r1_onboarded / r1_onboarded_at and the integrity columns from
-    // anon/authenticated so a learner cannot mark the mandatory Welcome gate as
-    // complete with a direct PostgREST UPDATE. A self-scoped write RPC for the
-    // client role would re-open exactly that bypass (one RPC call could set
-    // r1_onboarded = TRUE with a forged assessment), so completion stays on the
-    // server-only client. The read path uses a self-scoped RPC because reading
-    // your own row is not a privilege escalation.
-    //
-    // Fail closed: if the server-only key is absent, refuse the write instead of
-    // silently falling back to the authenticated role, which has no UPDATE
-    // privilege on these columns and would fail with 42501 mid-flow.
+    // Why service-role on Web: 20260815000003 (ME-11) revoked direct UPDATE on
+    // r1_onboarded / r1_onboarded_at and integrity columns from anon/authenticated.
+    // On Web (when SUPABASE_SERVICE_ROLE_KEY is absent outside desktop), fail
+    // closed so a misconfigured cloud deployment never writes as authenticated.
+    // On R1 University Desktop (`R1_DESKTOP === '1'`), invoke the hardened
+    // self-scoped SECURITY DEFINER RPC `submit_my_welcome_onboarding`, which
+    // validates non-empty assessment inputs and recomputes the score in SQL.
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (process.env.R1_DESKTOP === '1' && typeof (supabase as any).rpc === 'function') {
+        const rpcArgs = {
+          p_first_name: data.firstName,
+          p_last_name: data.lastName,
+          p_education_level: data.educationLevel,
+          p_specialization: data.specialization ?? null,
+          p_academic_year: data.academicYear ?? null,
+          p_questions: data.questions,
+          p_answers: data.answers,
+          p_source: source,
+          p_insufficient_evidence: insufficientEvidence,
+          p_reason: data.reason ?? null,
+          p_recommendation: recommendation,
+        };
+        const runRpc = async () => {
+          try {
+            const { error } = await (supabase as any).rpc('submit_my_welcome_onboarding', rpcArgs);
+            return error;
+          } catch (e) {
+            return e;
+          }
+        };
+        let rpcError: any = await runRpc();
+        if (rpcError && isRetryableSupabaseError(rpcError)) {
+          await sleep(SUPABASE_RETRY_DELAY_MS);
+          rpcError = await runRpc();
+        }
+        if (rpcError) {
+          console.error('[welcome/complete] desktop onboarding RPC failed:', rpcError);
+          const missingFn = ['PGRST202', '42883'].includes(String(rpcError?.code ?? ''));
+          return NextResponse.json(
+            {
+              error: missingFn
+                ? 'Onboarding service update is required on the database. Contact support or retry shortly.'
+                : 'Failed to save welcome completion',
+            },
+            { status: missingFn ? 503 : 500 },
+          );
+        }
+        return NextResponse.json({
+          ok: true,
+          score: { total, correct, pct: scorePct },
+          breakdown: subjectBreakdown,
+          strongSubjects,
+          weakSubjects,
+          recommendation,
+        });
+      }
       console.error(
         '[welcome/complete] SUPABASE_SERVICE_ROLE_KEY is not configured; refusing to write welcome completion with the authenticated role.',
       );

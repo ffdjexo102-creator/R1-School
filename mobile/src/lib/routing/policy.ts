@@ -36,6 +36,7 @@ const RULES: RouteRule[] = [
   { prefix: '/reset-password', requiresAuth: false },
   { prefix: '/sign-in', requiresAuth: false },
   { prefix: '/sign-up', requiresAuth: false },
+  { prefix: '/offline-presentation', requiresAuth: false },
   { prefix: '/admin', requiresAuth: true, roles: ['admin', 'super_admin'] },
   { prefix: '/teacher', requiresAuth: true, roles: ['teacher', 'admin', 'super_admin'] },
   { prefix: '/staff', requiresAuth: true, roles: ['teacher', 'admin', 'super_admin'] },

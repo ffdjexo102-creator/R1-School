@@ -20,6 +20,7 @@ import {
   hashPublicToken,
   newPublicToken,
 } from '@/lib/presentations/share-token-server';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -88,6 +89,10 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   if (csrf) return csrf;
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { fallbackOnUnreachable: true, requireAuthToken: true });
+    if (proxied) return proxied;
+  }
   const row = await ownedDocument(params.id, auth.user.id);
   if (!row) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
 
@@ -157,6 +162,10 @@ export async function PUT(req: NextRequest, props: { params: Promise<{ id: strin
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { fallbackOnUnreachable: true, requireAuthToken: true });
+    if (proxied) return proxied;
+  }
 
   let body: unknown;
   try {

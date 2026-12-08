@@ -6,6 +6,7 @@ import { canonicalizeDocumentCode } from '@/lib/presentations/custom-code';
 import { validatePresentation } from '@/lib/presentations/validator';
 import { canEdit, publicDocument } from '@/lib/presentations/sharing';
 import { findSharedPresentation, saveSharedDocument, sharedRole } from '@/lib/presentations/share-server';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -27,6 +28,10 @@ export async function GET(req: NextRequest, props: { params: Promise<{ token: st
   const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req);
+    if (proxied) return proxied;
+  }
   // Token resolution is the sensitive surface: an anonymous visitor can hit
   // it as often as they like, so it is rate limited per client.
   const limited = await rateLimit({ request: req, namespace: 'shared-read', limit: 120, windowMs: 60_000 });
@@ -52,6 +57,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ token: 
   const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req);
+    if (proxied) return proxied;
+  }
   const limited = await rateLimit({ request: req, namespace: 'shared-save', limit: 30, windowMs: 60_000 });
   if (limited.response) return limited.response;
 

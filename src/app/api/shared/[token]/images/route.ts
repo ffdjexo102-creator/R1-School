@@ -4,6 +4,7 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { canEdit } from '@/lib/presentations/sharing';
 import { findSharedPresentation, sharedRole } from '@/lib/presentations/share-server';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 import { inspectRasterImage, isUploadBlobLike } from '@/lib/files/image-magic';
 
 export const runtime = 'nodejs';
@@ -15,6 +16,10 @@ export async function POST(req: NextRequest, props: { params: Promise<{ token: s
   const params = await props.params;
   const csrf = originGuard(req);
   if (csrf) return csrf;
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req);
+    if (proxied) return proxied;
+  }
   const limited = await rateLimit({ request: req, namespace: 'shared-images', limit: 30, windowMs: 60_000 });
   if (limited.response) return limited.response;
 

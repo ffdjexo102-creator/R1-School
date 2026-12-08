@@ -8,6 +8,7 @@ import { PLAN_IDS, type PlanId, type BillingPeriod } from '@/lib/plans/config';
 import { getLaunchTrialInfo, isLaunchTrialActive } from '@/lib/plans/launch';
 import { claimLaunchAccess } from '@/lib/launch-access/service';
 import { LAUNCH_ACCESS_MESSAGE, FAILED_CLAIM, type LaunchClaimResult } from '@/lib/launch-access/types';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -97,6 +98,16 @@ export async function POST(req: NextRequest) {
     // works if its window is reopened.
     // -------------------------------------------------------------------------
     if (plan !== 'FREE') {
+      // On Desktop without service_role, delegate global Launch Access claim
+      // checks to the trusted cloud endpoint; if offline, fall through to 402.
+      if (isDesktopCloudProxyActive()) {
+        const proxied = await forwardToTrustedCloud(req, {
+          fallbackOnUnreachable: true,
+          requireAuthToken: true,
+        });
+        if (proxied) return proxied;
+      }
+
       // Server-authoritative launch claim. The body above already dropped any
       // client-supplied `requiresPayment`, `price`, `launchAccess`, expiry or
       // source field, so nothing here can be influenced by the caller.
@@ -153,6 +164,31 @@ export async function POST(req: NextRequest) {
         },
         { status: 402 }
       );
+    }
+
+    // Desktop self-service FREE plan downgrade RPC (without service_role).
+    if (
+      plan === 'FREE' &&
+      !process.env.SUPABASE_SERVICE_ROLE_KEY &&
+      process.env.R1_DESKTOP === '1' &&
+      typeof (supabase as any).rpc === 'function'
+    ) {
+      const { error: freeRpcError } = await (supabase as any).rpc('select_my_free_plan', {
+        p_billing_period: billingPeriod,
+      });
+      if (!freeRpcError) {
+        return NextResponse.json({
+          ok: true,
+          plan,
+          billingPeriod,
+          launchTrialActive: launchActive,
+          launch,
+          persisted: true,
+          via: 'rpc',
+          message: 'Plan selected.',
+        });
+      }
+      console.warn('[plans/select] select_my_free_plan RPC fallback triggered:', freeRpcError.code ?? freeRpcError.message);
     }
 
     // Try to persist via user_subscriptions (service_role). If table doesn't exist (PGRST205), fallback to success without persistence

@@ -766,6 +766,13 @@ export function locateClosingScriptTag(input: string): number {
   return m ? m.index : -1;
 }
 
+function isCspEvalBlockedError(e: unknown): boolean {
+  return (
+    e instanceof EvalError ||
+    (e instanceof Error && /Content Security Policy|unsafe-eval/i.test(e.message))
+  );
+}
+
 /**
  * Compile-only syntax check that reports the message. V8 does not put a line or
  * column on a `new Function` SyntaxError, so callers get no position and must
@@ -781,6 +788,7 @@ export function jsSyntaxErrorMessage(input: string): string | null {
     new Function(src);
     return null;
   } catch (e) {
+    if (isCspEvalBlockedError(e)) return null;
     return e instanceof Error ? e.message.slice(0, 160) : 'invalid';
   }
 }
@@ -810,11 +818,16 @@ export function checkCustomJs(input: string): JsCheck {
   if (src.trim().length > 0) {
     try {
       // Compiling never runs the body; a SyntaxError here is a real defect the
-      // agent can fix, so it is worth failing the write.
+      // agent can fix, so it is worth failing the write. Under strict-CSP
+      // production runtimes without `'unsafe-eval'`, browsers throw EvalError
+      // on `new Function` — skip the dynamic compile check without skipping
+      // static allowlist/banned-API checks above.
       // eslint-disable-next-line no-new-func
       new Function(src);
     } catch (e) {
-      errors.push(`js syntax error: ${e instanceof Error ? e.message.slice(0, 160) : 'invalid'}`);
+      if (!isCspEvalBlockedError(e)) {
+        errors.push(`js syntax error: ${e instanceof Error ? e.message.slice(0, 160) : 'invalid'}`);
+      }
     }
   }
   return { ok: errors.length === 0, errors };

@@ -11,6 +11,7 @@ import {
   prepareAsset,
   registerAndVerifyAsset,
 } from '@/lib/assets/trust';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -34,6 +35,11 @@ export async function POST(req: NextRequest) {
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true });
+    if (proxied) return proxied;
+  }
 
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');

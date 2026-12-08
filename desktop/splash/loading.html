@@ -102,19 +102,6 @@
     <p class="status" id="status">Starting R1 University…</p>
     <div class="track"></div>
   </main>
-  <script>
-    // Rotating, restrained status copy; the first server response replaces
-    // this page entirely, so no state management is needed here.
-    var messages = [
-      'Starting R1 University…',
-      'Preparing your workspace…',
-      'Almost ready…'
-    ];
-    var i = 0;
-    setInterval(function () {
-      i = (i + 1) % messages.length;
-      document.getElementById('status').textContent = messages[i];
-    }, 4000);
-  </script>
+  <script src="./loading.js"></script>
 </body>
 </html>

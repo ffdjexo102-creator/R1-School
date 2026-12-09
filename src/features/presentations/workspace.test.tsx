@@ -140,8 +140,8 @@ describe('contextual properties (docked panel)', () => {
   it('renders the same property groups in the properties surface', () => {
     renderWith(<PropertiesBar />);
     const bar = screen.getByTestId('properties-bar');
-    expect(within(bar).getByText('Slide')).toBeTruthy();
-    expect(within(bar).getByText('Theme')).toBeTruthy();
+    expect(within(bar).getByRole('heading', { name: 'Slide' })).toBeTruthy();
+    expect(within(bar).getByRole('heading', { name: 'Theme' })).toBeTruthy();
   });
 
   it('exposes element properties once an element is selected', () => {

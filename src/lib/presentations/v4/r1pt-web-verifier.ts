@@ -872,6 +872,29 @@ export async function verifyAndExtractR1ptInBrowser(
       ? UTF8_DECODER.decode(themeBriefBytes)
       : freshCompiledTheme.frameMarkdown;
     const art = parsedThemeArtifact.data;
+    const rawTokGroups = art.tokens as Record<string, unknown>;
+    const flattenedTokenVars: Record<string, string> = {};
+    for (const groupName of [
+      'colors',
+      'typography',
+      'sizes',
+      'spacing',
+      'layout',
+      'radii',
+      'shadows',
+      'motion',
+      'legacyAliases',
+      'semantic',
+    ]) {
+      const grp = rawTokGroups[groupName];
+      if (grp && typeof grp === 'object' && !Array.isArray(grp)) {
+        for (const [k, v] of Object.entries(grp as Record<string, unknown>)) {
+          if (k.startsWith('--') && typeof v === 'string') {
+            flattenedTokenVars[k] = v;
+          }
+        }
+      }
+    }
     compiledTheme = {
       spec: art.spec,
       metadata: {
@@ -883,9 +906,10 @@ export async function verifyAndExtractR1ptInBrowser(
       layout: art.layout as unknown as CompiledThemeSystem['layout'],
       motion: art.motion as unknown as CompiledThemeSystem['motion'],
       contrast: art.contrast as unknown as CompiledThemeSystem['contrast'],
-      cssCustomProperties:
-        (art.tokens as { semantic?: Record<string, string> }).semantic ??
-        freshCompiledTheme.cssCustomProperties,
+      cssCustomProperties: {
+        ...freshCompiledTheme.cssCustomProperties,
+        ...flattenedTokenVars,
+      },
       stylesheetText: cssText,
       fontFaceRuleCount: 0,
       frameMarkdown: briefText,

@@ -589,23 +589,29 @@ function InspectorPanels() {
                       onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Loop transition sound', payload: { slideId: slide.id, transition: kind, soundLoop: v } })}
                     />
                   </Row>
-                  <ToolButton
-                    label="Apply to all slides"
-                    size="xs"
-                    onClick={() => dispatch({ type: 'set_slide_transition', label: 'Apply transition to all', payload: { slideId: slide.id, transition: kind, option: slide.transitionOption, duration: slide.transitionDuration, sound: slide.transitionSound ?? 'none', soundLoop: !!slide.transitionSoundLoop, applyToAll: true } })}
-                  />
+                  <div className="pt-0.5">
+                    <ToolButton
+                      label="Apply to all slides"
+                      size="xs"
+                      variant="outline"
+                      className="w-full justify-center"
+                      onClick={() => dispatch({ type: 'set_slide_transition', label: 'Apply transition to all', payload: { slideId: slide.id, transition: kind, option: slide.transitionOption, duration: slide.transitionDuration, sound: slide.transitionSound ?? 'none', soundLoop: !!slide.transitionSoundLoop, applyToAll: true } })}
+                    />
+                  </div>
                 </>
               );
             })()}
-            <Segmented
-              ariaLabel="Build mode"
-              value={slide.buildMode ?? 'auto'}
-              options={[
-                { value: 'auto', label: 'Together', title: 'Reveal all animations at once' },
-                { value: 'manual', label: 'On click', title: 'Reveal one animation per click while presenting' },
-              ]}
-              onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
-            />
+            <Field label="Build">
+              <Segmented
+                ariaLabel="Build mode"
+                value={slide.buildMode ?? 'auto'}
+                options={[
+                  { value: 'auto', label: 'Together', title: 'Reveal all animations at once' },
+                  { value: 'manual', label: 'On click', title: 'Reveal one animation per click while presenting' },
+                ]}
+                onChange={(v) => dispatch({ type: 'set_slide_build_mode', label: 'Slide build', payload: { slideId: slide.id, mode: v } })}
+              />
+            </Field>
             <label className="flex flex-col gap-1">
               <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Speaker notes</span>
               <textarea
@@ -615,10 +621,11 @@ function InspectorPanels() {
                 className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
               />
             </label>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center justify-between gap-2 pt-0.5">
               <ToolButton
                 label={slide.hidden ? 'Show slide' : 'Hide slide'}
                 size="xs"
+                variant="outline"
                 active={slide.hidden}
                 onClick={() => dispatch({ type: 'toggle_slide_hidden', label: slide.hidden ? 'Show slide' : 'Hide slide', payload: { slideId: slide.id, hidden: !slide.hidden } })}
               />

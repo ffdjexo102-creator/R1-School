@@ -235,6 +235,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   intentInput: { minHeight: 96 },
   errorBox: { gap: spacing.xxs },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  actionBtn: { minWidth: 132 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
+  actionBtn: { minWidth: 112, flexShrink: 1 },
 });

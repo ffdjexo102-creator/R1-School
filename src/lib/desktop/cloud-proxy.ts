@@ -41,6 +41,68 @@ export function getTrustedCloudOrigin(): string | null {
   }
 }
 
+function decodeSupabaseCookiePayload(raw: string): string {
+  let trimmed = raw.trim();
+  if (trimmed.startsWith('base64-')) {
+    const b64url = trimmed.slice('base64-'.length);
+    const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    try {
+      return Buffer.from(pad, 'base64').toString('utf8');
+    } catch {
+      return trimmed;
+    }
+  }
+  if (trimmed.startsWith('%7B') || trimmed.startsWith('%7b') || trimmed.startsWith('%5B')) {
+    try {
+      trimmed = decodeURIComponent(trimmed);
+    } catch {
+      // ignore malformed URI sequence
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Fallback cookie-based Supabase access token extractor when `supabase.auth.getSession()`
+ * cannot resolve the token (supports single and chunked `.0`, `.1`, ... cookies
+ * in both raw JSON and `@supabase/ssr` `base64-` formats).
+ */
+export function extractAccessTokenFromRequestCookies(req: NextRequest): string | null {
+  try {
+    const allCookies = req.cookies?.getAll?.();
+    if (!Array.isArray(allCookies) || allCookies.length === 0) return null;
+
+    const groups = new Map<string, Array<{ idx: number; value: string }>>();
+    for (const c of allCookies) {
+      const m = /^(sb-[a-z0-9_-]+-auth-token)(?:\.(\d+))?$/i.exec(c.name);
+      if (!m) continue;
+      const base = m[1];
+      const idx = m[2] !== undefined ? Number.parseInt(m[2], 10) : -1;
+      const arr = groups.get(base) ?? [];
+      arr.push({ idx, value: c.value });
+      groups.set(base, arr);
+    }
+
+    for (const parts of groups.values()) {
+      const joined =
+        parts.length === 1 && parts[0].idx === -1
+          ? parts[0].value
+          : [...parts].sort((a, b) => a.idx - b.idx).map((p) => p.value).join('');
+      if (!joined) continue;
+      const decoded = decodeSupabaseCookiePayload(joined);
+      const parsed = JSON.parse(decoded) as { access_token?: unknown } | Array<{ access_token?: unknown }>;
+      const obj = Array.isArray(parsed) ? parsed[0] : parsed;
+      if (obj && typeof obj.access_token === 'string' && obj.access_token.trim().length > 0) {
+        return obj.access_token.trim();
+      }
+    }
+  } catch {
+    // ignore malformed cookie payloads
+  }
+  return null;
+}
+
 async function resolveCallerAccessToken(req: NextRequest): Promise<string | null> {
   const authHeader = req.headers.get('authorization');
   if (authHeader && /^Bearer\s+\S+$/i.test(authHeader.trim())) {
@@ -48,19 +110,41 @@ async function resolveCallerAccessToken(req: NextRequest): Promise<string | null
   }
   try {
     const supabase = createServerSupabaseClient();
-    const getSession = (supabase as unknown as { auth?: { getSession?: () => Promise<{ data?: { session?: { access_token?: string } | null } }> } }).auth?.getSession;
-    if (typeof getSession !== 'function') return null;
-    const { data } = await getSession();
-    return data?.session?.access_token ?? null;
+    const authClient = (supabase as unknown as {
+      auth?: { getSession?: () => Promise<{ data?: { session?: { access_token?: string } | null } }> };
+    }).auth;
+    if (authClient && typeof authClient.getSession === 'function') {
+      // Preserve `this` binding on GoTrueClient (`authClient.getSession()`, never detach).
+      const { data } = await authClient.getSession();
+      if (data?.session?.access_token) return data.session.access_token;
+    }
   } catch {
-    return null;
+    // fall through to direct cookie parsing
   }
+  return extractAccessTokenFromRequestCookies(req);
+}
+
+async function tryRefreshCallerAccessToken(): Promise<string | null> {
+  try {
+    const supabase = createServerSupabaseClient();
+    const authClient = (supabase as unknown as {
+      auth?: { refreshSession?: () => Promise<{ data?: { session?: { access_token?: string } | null } }> };
+    }).auth;
+    if (authClient && typeof authClient.refreshSession === 'function') {
+      const { data } = await authClient.refreshSession();
+      return data?.session?.access_token ?? null;
+    }
+  } catch {
+    // ignore refresh failure
+  }
+  return null;
 }
 
 export async function forwardToTrustedCloud(
   req: NextRequest,
   options?: {
     fallbackOnUnreachable?: boolean;
+    fallbackOnAuthRejected?: boolean;
     requireAuthToken?: boolean;
   }
 ): Promise<NextResponse | null> {
@@ -96,6 +180,7 @@ export async function forwardToTrustedCloud(
   if (token) {
     headers.set('authorization', `Bearer ${token}`);
   } else if (options?.requireAuthToken) {
+    if (options?.fallbackOnAuthRejected) return null;
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -111,13 +196,33 @@ export async function forwardToTrustedCloud(
   }
 
   try {
-    const upstream = await fetch(targetUrl, {
+    let upstream = await fetch(targetUrl, {
       method: req.method,
       headers,
       body: bodyBuffer,
       cache: 'no-store',
       signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
     });
+
+    // If cloud returned 401 with an expiring desktop token, refresh session once and retry.
+    if (upstream.status === 401 && !req.headers.get('authorization')) {
+      const refreshed = await tryRefreshCallerAccessToken();
+      if (refreshed && refreshed !== token) {
+        const retryHeaders = new Headers(headers);
+        retryHeaders.set('authorization', `Bearer ${refreshed}`);
+        upstream = await fetch(targetUrl, {
+          method: req.method,
+          headers: retryHeaders,
+          body: bodyBuffer,
+          cache: 'no-store',
+          signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+        });
+      }
+    }
+
+    if (options?.fallbackOnAuthRejected && upstream.status === 401) {
+      return null;
+    }
 
     if (options?.fallbackOnUnreachable && upstream.status >= 500) {
       return null;

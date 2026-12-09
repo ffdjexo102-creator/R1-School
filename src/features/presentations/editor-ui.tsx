@@ -329,7 +329,7 @@ export function NumberField({
             const v = Number(e.target.value);
             if (Number.isFinite(v)) onChange(v);
           }}
-          className={cn('r1-number pe-5', FIELD)}
+          className={cn('r1-number pe-6', FIELD)}
         />
         {suffix && (
           <span className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">

@@ -106,6 +106,15 @@ export function R1ptPackageDialog({
 }: R1ptPackageDialogProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastBuildRef = useRef<{
+    doc: Presentation;
+    stageChoice: StageChoice;
+    stripRemote: boolean;
+    readFontBytes: R1ptPackageDialogProps['readFontBytes'];
+    readLicenseText: R1ptPackageDialogProps['readLicenseText'];
+    fetchAssetUrl: R1ptPackageDialogProps['fetchAssetUrl'];
+    result: Extract<Awaited<ReturnType<typeof exportPresentationToR1ptBrowser>>, { ok: true }>;
+  } | null>(null);
 
   const [tab, setTab] = useState<PackageTab>('export');
   const [stageChoice, setStageChoice] = useState<StageChoice>('current');
@@ -146,7 +155,10 @@ export function R1ptPackageDialog({
   const readiness = useMemo(() => auditStudioDeckOfflineReadiness(doc), [doc]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastBuildRef.current = null;
+      return;
+    }
     const prev = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     return () => prev?.focus?.();
@@ -166,8 +178,20 @@ export function R1ptPackageDialog({
       ? undefined
       : createDefaultStageConfig(stageChoice);
 
-  const runBrowserExport = async () =>
-    exportPresentationToR1ptBrowser({
+  const runBrowserExport = async () => {
+    const cached = lastBuildRef.current;
+    if (
+      cached &&
+      cached.doc === doc &&
+      cached.stageChoice === stageChoice &&
+      cached.stripRemote === stripRemote &&
+      cached.readFontBytes === readFontBytes &&
+      cached.readLicenseText === readLicenseText &&
+      cached.fetchAssetUrl === fetchAssetUrl
+    ) {
+      return cached.result;
+    }
+    const built = await exportPresentationToR1ptBrowser({
       presentation: doc,
       stage: targetStage,
       rtl: readiness.isRtl || undefined,
@@ -176,6 +200,19 @@ export function R1ptPackageDialog({
       readFontBytes,
       readLicenseText,
     });
+    if (built.ok) {
+      lastBuildRef.current = {
+        doc,
+        stageChoice,
+        stripRemote,
+        readFontBytes,
+        readLicenseText,
+        fetchAssetUrl,
+        result: built,
+      };
+    }
+    return built;
+  };
 
   const handleExportR1pt = async () => {
     setBusyExport(true);
@@ -453,13 +490,14 @@ export function R1ptPackageDialog({
                   icon={<Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
                 />
                 <a
-                  href="/presentation/offline"
+                  href="/play"
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-testid="studio-r1pt-browser-player-link"
                   className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-slate-200 px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <ExternalLink size={12} aria-hidden="true" />
-                  Standalone Offline Player
+                  Browser .r1pt Player (/play)
                 </a>
               </div>
 

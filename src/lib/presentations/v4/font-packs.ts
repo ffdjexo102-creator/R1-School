@@ -264,7 +264,8 @@ export function detectSlideRtl(slide: PresentationIRv4['slides'][number] | null 
     detectArabicScript(slide.name) ||
     detectArabicScript(slide.notes) ||
     detectArabicScript(slide.narrative?.keyMessage) ||
-    detectArabicScript(slide.narrative?.purpose)
+    detectArabicScript(slide.narrative?.purpose) ||
+    detectArabicScript(slide.scene?.source?.html)
   ) {
     return true;
   }
@@ -294,6 +295,7 @@ export function detectSlideRtl(slide: PresentationIRv4['slides'][number] | null 
         if (detectArabicScript(s.name)) return true;
       }
     }
+    if (detectArabicScript(el.code?.html)) return true;
   }
   return false;
 }

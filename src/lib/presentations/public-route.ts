@@ -17,8 +17,13 @@
 /** Path prefixes that serve a shared presentation to an anonymous visitor. */
 export const PUBLIC_SHARE_PATH_PREFIXES = ['/presentation/share', '/s'] as const;
 
-/** Local offline `.r1pt` player route — works offline without authentication (ADR-005). */
+/** Local offline / universal browser `.r1pt` player routes — work offline without authentication (ADR-005). */
 export const OFFLINE_PLAYER_PATH_PREFIX = '/presentation/offline' as const;
+export const UNIVERSAL_PLAYER_PATH_PREFIX = '/play' as const;
+export const OFFLINE_PLAYER_PATH_PREFIXES = [
+  OFFLINE_PLAYER_PATH_PREFIX,
+  UNIVERSAL_PLAYER_PATH_PREFIX,
+] as const;
 
 /** Strip the query string and hash before matching. */
 function normalizePath(pathname: string): string {
@@ -45,7 +50,9 @@ export function isPublicSharePath(pathname: string | null | undefined): boolean 
 export function isOfflinePlayerPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   const p = normalizePath(pathname);
-  return p === OFFLINE_PLAYER_PATH_PREFIX || p.startsWith(`${OFFLINE_PLAYER_PATH_PREFIX}/`);
+  return OFFLINE_PLAYER_PATH_PREFIXES.some(
+    (prefix) => p === prefix || p.startsWith(`${prefix}/`),
+  );
 }
 
 export function isAnonymousPresentationPath(pathname: string | null | undefined): boolean {

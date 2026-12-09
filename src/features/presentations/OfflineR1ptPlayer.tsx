@@ -12,18 +12,21 @@
 //     `PackageAssetLoader` with zero external network dependencies
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createR1ptRuntimeAdapter } from '@/lib/desktop/electron-runtime-adapter';
 import {
-  consumeDesktopPendingR1pt,
   isDesktopR1ptAvailable,
   openDesktopR1ptFile,
   saveDesktopOrBrowserR1ptFile,
-  subscribeDesktopR1ptOpened,
 } from '@/lib/desktop/r1pt-bridge';
 import type { PresentationElement } from '@/lib/presentations/schema';
+import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
 import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
-import { detectPresentationRtl, detectSlideRtl } from '@/lib/presentations/v4/font-packs';
+import { themeCssVars } from '@/lib/presentations/themes';
+import { readFileAsBytesWithLimit } from '@/lib/presentations/v4/browser-runtime-adapter';
+import { detectSlideRtl } from '@/lib/presentations/v4/font-packs';
 import { evaluateFragmentStep } from '@/lib/presentations/v4/fragment-system';
 import type { ElementV4, SlideV4 } from '@/lib/presentations/v4/ir';
+import type { R1ptRecentDeckMeta } from '@/lib/presentations/v4/runtime-adapter';
 import { computeSubCompositionScale } from '@/lib/presentations/v4/theme-stage';
 import {
   PresentationPlaybackController,
@@ -54,6 +57,8 @@ export interface OfflineR1ptPlayerProps {
   defaultSignaturePolicy?: R1ptSignaturePolicy;
   initialReducedMotion?: boolean;
   clock?: PlaybackClock;
+  /** `'universal'` emphasizes standalone browser playback; `'offline'` emphasizes verified offline playback. */
+  mode?: 'offline' | 'universal';
 }
 
 const SPEED_PRESETS = [0.5, 1, 1.5, 2] as const;
@@ -85,9 +90,16 @@ function projectElementOffline(
     el.assetRef ??
     (el.imageSlot?.assetId ? { assetId: el.imageSlot.assetId, category: 'image' as const } : undefined);
 
-  if (assetRef && (assetRef.category === 'image' || assetRef.category === 'graphic')) {
+  if (
+    assetRef &&
+    (assetRef.category === 'image' ||
+      assetRef.category === 'graphic' ||
+      assetRef.category === 'video' ||
+      assetRef.category === 'audio')
+  ) {
+    const preferData = assetRef.category === 'image' || assetRef.category === 'graphic';
     const resolved = bundle.assetLoader.resolveAssetUrl(assetRef, {
-      preferDataUrl: true,
+      preferDataUrl: preferData,
       verifyHash: true,
     });
     if (resolved.ok) {
@@ -173,6 +185,7 @@ export function OfflineR1ptPlayer({
   defaultSignaturePolicy = 'inspect-only',
   initialReducedMotion = false,
   clock,
+  mode = 'offline',
 }: OfflineR1ptPlayerProps) {
   const [userSelectedPackage, setUserSelectedPackage] = useState<{
     bytes: Uint8Array;
@@ -220,48 +233,77 @@ export function OfflineR1ptPlayer({
   const [pinFormError, setPinFormError] = useState<string | null>(null);
 
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [recentDecks, setRecentDecks] = useState<readonly R1ptRecentDeckMeta[]>([]);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [showSlideDrawer, setShowSlideDrawer] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   const isDesktopEnv = useSyncExternalStore(
     () => () => undefined,
     () => isDesktopR1ptAvailable(),
     () => false,
   );
 
+  const runtimeAdapter = useMemo(() => createR1ptRuntimeAdapter(), []);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const playerShellRef = useRef<HTMLDivElement | null>(null);
   const viewportHostRef = useRef<HTMLDivElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewportAvailHeight, setViewportAvailHeight] = useState(0);
 
   const elementRefs = useRef<Map<string, HTMLElement>>(new Map());
   const stageSurfaceRef = useRef<HTMLDivElement | null>(null);
 
-  // Consume pending Windows Explorer file & subscribe to incoming Desktop open notifications
+  // Register offline Service Worker (browser only) & load recent offline presentations
   useEffect(() => {
-    if (!isDesktopEnv || initialBytes) return;
+    let alive = true;
+    void runtimeAdapter.registerOfflineRuntime?.();
+    if (!initialBytes && runtimeAdapter.listRecent) {
+      void runtimeAdapter.listRecent().then((items) => {
+        if (alive) setRecentDecks(items);
+      });
+    }
+    return () => {
+      alive = false;
+      runtimeAdapter.dispose?.();
+    };
+  }, [runtimeAdapter, initialBytes]);
+
+  // Consume pending file from Desktop Explorer OR Web PWA file_handlers (`launchQueue`) & subscribe
+  useEffect(() => {
+    if (initialBytes) return;
 
     let alive = true;
-    const loadPending = async () => {
-      const res = await consumeDesktopPendingR1pt();
-      if (!alive) return;
-      if (res.ok) {
-        setUserSelectedPackage({
-          bytes: res.bytes,
-          fileName: res.fileName,
-          forPropBytes: initialBytes,
-        });
-        setManualActionError(null);
-        setSaveMessage(null);
-      }
+    const applyLoaded = (fileName: string, bytes: Uint8Array) => {
+      setUserSelectedPackage({
+        bytes,
+        fileName,
+        forPropBytes: initialBytes,
+      });
+      setManualActionError(null);
+      setSaveMessage(null);
     };
-    void loadPending();
 
-    const unsub = subscribeDesktopR1ptOpened(() => {
-      void loadPending();
+    if (runtimeAdapter.consumePending) {
+      void runtimeAdapter.consumePending().then((res) => {
+        if (!alive || !res || !res.ok) return;
+        applyLoaded(res.fileName, res.bytes);
+      });
+    }
+
+    const unsub = runtimeAdapter.subscribeIncoming?.((incoming) => {
+      if (!alive) return;
+      applyLoaded(incoming.fileName, incoming.bytes);
     });
 
     return () => {
       alive = false;
-      unsub();
+      unsub?.();
     };
-  }, [isDesktopEnv, initialBytes]);
+  }, [runtimeAdapter, initialBytes]);
 
   // Build effective application TrustStore (provisioned R1 keys + caller overrides + user pins)
   const effectiveTrustStore = useMemo<R1ptTrustStore>(() => {
@@ -311,12 +353,39 @@ export function OfflineR1ptPlayer({
         bundle: res,
         error: null,
       });
+
+      // Persist verified user-opened .r1pt deck into bounded IndexedDB recent cache for instant offline replay
+      if (
+        rawPackage &&
+        userSelectedPackage &&
+        userSelectedPackage.bytes === targetBytes &&
+        runtimeAdapter.saveRecent
+      ) {
+        const meta: R1ptRecentDeckMeta = {
+          id: res.integrityReport.manifestSha256,
+          fileName: rawPackage.fileName,
+          title: res.presentation.title || rawPackage.fileName,
+          slideCount: res.presentation.slides.filter((s) => !s.hidden).length,
+          stageWidth: res.presentation.stage.width,
+          stageHeight: res.presentation.stage.height,
+          byteLength: targetBytes.byteLength,
+          savedAt: new Date().toISOString(),
+          sha256Prefix: res.integrityReport.manifestSha256.slice(0, 12),
+        };
+        void runtimeAdapter.saveRecent(meta, targetBytes).then((saved) => {
+          if (saved && !cancelled && runtimeAdapter.listRecent) {
+            void runtimeAdapter.listRecent().then((list) => {
+              if (!cancelled) setRecentDecks(list);
+            });
+          }
+        });
+      }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [rawPackage, effectiveTrustStore, effectivePolicy, trustKeySig]);
+  }, [rawPackage, effectiveTrustStore, effectivePolicy, trustKeySig, runtimeAdapter, userSelectedPackage]);
 
   const isCurrentVerifyResult = Boolean(
     rawPackage &&
@@ -336,20 +405,39 @@ export function OfflineR1ptPlayer({
     };
   }, [verifyState]);
 
-  // Measure responsive stage viewport container cleanly
+  // Measure responsive stage viewport container (both width and available height)
   useEffect(() => {
     const el = viewportHostRef.current;
     if (!el) return;
-    const updateWidth = () => {
+    const updateDims = () => {
       const w = el.clientWidth;
       if (w > 0) setViewportWidth(w);
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 0;
+      if (winH > 0) {
+        const reservedH = isFullscreen ? 110 : 250;
+        setViewportAvailHeight(Math.max(240, winH - reservedH));
+      }
     };
-    updateWidth();
+    updateDims();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateWidth);
+    const ro = new ResizeObserver(updateDims);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [bundle]);
+    window.addEventListener('resize', updateDims);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateDims);
+    };
+  }, [bundle, isFullscreen]);
+
+  // Sync fullscreen state with browser Fullscreen API
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   const trustBadge = useMemo(
     () => (bundle ? describeTrustBadge(bundle.authenticity) : null),
@@ -457,14 +545,26 @@ export function OfflineR1ptPlayer({
       .sort((a, b) => a.layerIndex - b.layerIndex);
   }, [currentSlide]);
 
-  const isDeckRtl = useMemo(
-    () => (bundle ? detectPresentationRtl(bundle.presentation) : false),
-    [bundle],
-  );
   const isSlideRtl = useMemo(
-    () => detectSlideRtl(currentSlide) || isDeckRtl,
-    [currentSlide, isDeckRtl],
+    () => detectSlideRtl(currentSlide),
+    [currentSlide],
   );
+
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.();
+      } else {
+        const host = playerShellRef.current;
+        if (host && typeof host.requestFullscreen === 'function') {
+          await host.requestFullscreen();
+        }
+      }
+    } catch {
+      // Some embedded / headless browsers disallow fullscreen outside user gesture
+    }
+  }, []);
 
   // Keyboard shortcuts while deck is active
   useEffect(() => {
@@ -482,22 +582,90 @@ export function OfflineR1ptPlayer({
         ev.preventDefault();
         if (controller.getSnapshot().status === 'playing') controller.pause();
         else controller.play();
+      } else if (ev.key === 'f' || ev.key === 'F') {
+        ev.preventDefault();
+        void toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [controller]);
+  }, [controller, toggleFullscreen]);
 
-  const handleOpenFileInput = async (file: File | undefined | null) => {
+  const handleOpenFileInput = useCallback(async (file: File | undefined | null) => {
     if (!file) return;
-    const buf = new Uint8Array(await file.arrayBuffer());
+    const read = await readFileAsBytesWithLimit(file);
+    if (!read.ok) {
+      setManualActionError({ code: read.code, error: read.error });
+      return;
+    }
     setUserSelectedPackage({
-      bytes: buf,
-      fileName: file.name || 'presentation.r1pt',
+      bytes: read.bytes,
+      fileName: read.fileName,
       forPropBytes: initialBytes,
     });
     setManualActionError(null);
     setSaveMessage(null);
+  }, [initialBytes]);
+
+  // Clipboard paste support (`Ctrl+V` with a copied `.r1pt` file)
+  useEffect(() => {
+    if (initialBytes) return;
+    const onPaste = (ev: ClipboardEvent) => {
+      const file = ev.clipboardData?.files?.[0];
+      if (file && file.name.toLowerCase().endsWith('.r1pt')) {
+        ev.preventDefault();
+        void handleOpenFileInput(file);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [initialBytes, handleOpenFileInput]);
+
+  const handleChooseFileClick = async () => {
+    // Prefer File System Access API when supported in standard browsers; fall back cleanly to <input type="file">
+    if (!isDesktopEnv && runtimeAdapter.capabilities.fileSystemAccessApi) {
+      const res = await runtimeAdapter.openPackage();
+      if (res.ok) {
+        setUserSelectedPackage({
+          bytes: res.bytes,
+          fileName: res.fileName,
+          forPropBytes: initialBytes,
+        });
+        setManualActionError(null);
+        setSaveMessage(null);
+        return;
+      }
+      if (res.canceled) return;
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleOpenRecent = async (id: string) => {
+    if (!runtimeAdapter.loadRecent) return;
+    const loaded = await runtimeAdapter.loadRecent(id);
+    if (!loaded) {
+      setManualActionError({ code: 'recent_missing', error: 'Cached presentation could not be loaded.' });
+      return;
+    }
+    setUserSelectedPackage({
+      bytes: loaded.bytes,
+      fileName: loaded.fileName,
+      forPropBytes: initialBytes,
+    });
+    setManualActionError(null);
+    setSaveMessage(null);
+  };
+
+  const handleDeleteRecent = async (id: string) => {
+    if (!runtimeAdapter.deleteRecent || !runtimeAdapter.listRecent) return;
+    await runtimeAdapter.deleteRecent(id);
+    setRecentDecks(await runtimeAdapter.listRecent());
+  };
+
+  const handleClearRecent = async () => {
+    if (!runtimeAdapter.clearRecent) return;
+    await runtimeAdapter.clearRecent();
+    setRecentDecks([]);
   };
 
   const handleDesktopOpenClick = async () => {
@@ -519,7 +687,9 @@ export function OfflineR1ptPlayer({
 
   const handleSaveCopyClick = async () => {
     if (!rawPackage) return;
-    const res = await saveDesktopOrBrowserR1ptFile(rawPackage.fileName, rawPackage.bytes);
+    const res = isDesktopEnv
+      ? await saveDesktopOrBrowserR1ptFile(rawPackage.fileName, rawPackage.bytes)
+      : await runtimeAdapter.savePackage(rawPackage.fileName, rawPackage.bytes);
     if (res.ok) {
       setSaveMessage(`Saved ${res.fileName} (${res.byteLength.toLocaleString()} bytes)`);
     } else if (!res.canceled) {
@@ -560,7 +730,29 @@ export function OfflineR1ptPlayer({
 
   const stageW = bundle?.presentation.stage.width ?? 1280;
   const stageH = bundle?.presentation.stage.height ?? 720;
-  const stageScale = viewportWidth > 0 ? Math.min(1, viewportWidth / stageW) : 1;
+  const stageScale =
+    viewportWidth > 0
+      ? Math.min(
+          1,
+          viewportWidth / stageW,
+          viewportAvailHeight > 0 ? viewportAvailHeight / stageH : 1,
+        )
+      : 1;
+
+  const mergedStageCssVars = useMemo<Record<string, string>>(() => {
+    if (!bundle) return {};
+    const c = bundle.compiledTheme.spec.colors;
+    return {
+      ...themeCssVars({
+        accent: c.accent,
+        muted: c.muted,
+        surface: c.surface,
+        text: c.text,
+        line: c.line,
+      }),
+      ...bundle.compiledTheme.cssCustomProperties,
+    };
+  }, [bundle]);
 
   const currentScene = currentSlide?.scene;
   const subScale =
@@ -570,22 +762,36 @@ export function OfflineR1ptPlayer({
 
   return (
     <div
+      ref={playerShellRef}
       data-testid="r1pt-offline-player"
+      data-player-mode={mode}
       style={{
         minHeight: '100vh',
-        background: '#0f1412',
+        background: isDragOver ? '#13241c' : '#0f1412',
         color: '#f5f2eb',
         fontFamily: isSlideRtl
           ? '"IBM Plex Sans Arabic", "Inter", system-ui, sans-serif'
           : '"Inter", "IBM Plex Sans Arabic", system-ui, sans-serif',
-        padding: '16px 20px 32px',
+        padding: isFullscreen ? '10px 14px 14px' : '14px 16px 24px',
         display: 'flex',
         flexDirection: 'column',
-        gap: 14,
+        gap: 12,
+        transition: 'background-color 150ms ease',
       }}
-      onDragOver={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDragOver) setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragOver(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        setIsDragOver(false);
         const f = e.dataTransfer?.files?.[0];
         if (f) void handleOpenFileInput(f);
       }}
@@ -606,7 +812,7 @@ export function OfflineR1ptPlayer({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <strong style={{ fontSize: 15, letterSpacing: '0.01em' }}>
-            R1 Offline Presentation Player
+            {mode === 'universal' ? 'R1 Browser Presentation Player' : 'R1 Offline Presentation Player'}
           </strong>
           {rawPackage ? (
             <span
@@ -631,7 +837,7 @@ export function OfflineR1ptPlayer({
               border: '1px solid rgba(134,239,172,0.28)',
             }}
           >
-            Offline Mode · Zero Auth
+            {mode === 'universal' ? 'Universal Web Runtime · Offline Ready' : 'Offline Mode · Zero Auth'}
           </span>
         </div>
 
@@ -650,7 +856,7 @@ export function OfflineR1ptPlayer({
           <button
             type="button"
             data-testid="r1pt-browse-btn"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => void handleChooseFileClick()}
             style={btnStyle('#1f2924', '#f5f2eb')}
           >
             Choose .r1pt File
@@ -799,27 +1005,114 @@ export function OfflineR1ptPlayer({
         </section>
       ) : null}
 
-      {/* Empty Dropzone */}
+      {/* Empty Dropzone + Universal Browser Guidance + Recent Offline Presentations */}
       {!rawPackage && !verifying && !loadError ? (
         <section
           data-testid="r1pt-empty-dropzone"
           style={{
-            padding: '48px 24px',
+            padding: '36px 20px',
             borderRadius: 14,
-            border: '2px dashed rgba(255,255,255,0.2)',
+            border: isDragOver ? '2px dashed #34d399' : '2px dashed rgba(255,255,255,0.2)',
             background: '#141917',
             textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 10,
+            gap: 12,
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 18 }}>Drop a `.r1pt` Presentation Here</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#9ca3af', maxWidth: 520 }}>
-            Packages are verified locally via ZIP structure inspection, SHA-256 content digests,
-            and Ed25519 publisher signatures before rendering — 100% offline without sign-in.
+          <h2 style={{ margin: 0, fontSize: 18 }}>Drop or Choose a `.r1pt` Presentation</h2>
+          <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', maxWidth: 560, lineHeight: 1.5 }}>
+            Open `.r1pt` presentations directly in any desktop or phone browser — no R1 Desktop EXE or Android APK required.
+            Packages are inspected for ZIP safety, SHA-256 integrity, and Ed25519 publisher signatures in memory before rendering.
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+            <button
+              type="button"
+              onClick={() => void handleChooseFileClick()}
+              style={btnStyle('#047857', '#ffffff')}
+            >
+              Browse Device for .r1pt
+            </button>
+          </div>
+          <p style={{ margin: 0, fontSize: 11, color: '#9ca3af', maxWidth: 560 }}>
+            Tip: Drag & drop anywhere on this window or paste a `.r1pt` file. Installing R1 Player as a Web App in Chrome/Edge lets you open local `.r1pt` files directly from your file manager.
+          </p>
+
+          {recentDecks.length > 0 ? (
+            <div
+              data-testid="r1pt-recent-list"
+              style={{
+                marginTop: 8,
+                width: '100%',
+                maxWidth: 640,
+                textAlign: 'start',
+                padding: 12,
+                borderRadius: 10,
+                background: '#0f1412',
+                border: '1px solid rgba(255,255,255,0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <strong style={{ fontSize: 12, color: '#a7f3d0' }}>Recent Offline Presentations (Browser Cache)</strong>
+                <button
+                  type="button"
+                  onClick={() => void handleClearRecent()}
+                  style={{ background: 'transparent', border: 0, color: '#9ca3af', fontSize: 11, cursor: 'pointer' }}
+                >
+                  Clear All
+                </button>
+              </div>
+              {recentDecks.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    background: '#171d1a',
+                    fontSize: 12,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenRecent(item.id)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      textAlign: 'start',
+                      background: 'transparent',
+                      border: 0,
+                      color: '#f5f2eb',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.title}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                      {item.fileName} · {item.slideCount} slides · {item.stageWidth}×{item.stageHeight} · {item.sha256Prefix}…
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.fileName} from recents`}
+                    onClick={() => void handleDeleteRecent(item.id)}
+                    style={btnStyle('#232b27', '#cbd5e1')}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -972,16 +1265,29 @@ export function OfflineR1ptPlayer({
               .join('\n\n')}
           </style>
 
-          {/* Responsive Stage Viewport */}
+          {/* Responsive Stage Viewport (supports mobile swipe navigation) */}
           <div
             ref={viewportHostRef}
             data-testid="r1pt-stage-viewport"
             data-stage-width={stageW}
             data-stage-height={stageH}
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startX = touchStartXRef.current;
+              touchStartXRef.current = null;
+              const endX = e.changedTouches?.[0]?.clientX;
+              if (startX === null || endX === undefined) return;
+              const dx = endX - startX;
+              if (Math.abs(dx) < 48) return;
+              if (dx < 0) controller.nextSlide();
+              else controller.prevSlide();
+            }}
             style={{
               position: 'relative',
               width: '100%',
-              maxWidth: stageW,
+              maxWidth: isFullscreen ? Math.round(stageW * stageScale) : stageW,
               margin: '0 auto',
               height: Math.round(stageH * stageScale),
               overflow: 'hidden',
@@ -1000,13 +1306,14 @@ export function OfflineR1ptPlayer({
               dir={isSlideRtl ? 'rtl' : 'ltr'}
               className={STAGE_BASELINE_CLASS}
               style={{
-                ...(bundle.compiledTheme.cssCustomProperties as React.CSSProperties),
+                ...(mergedStageCssVars as React.CSSProperties),
                 position: 'relative',
                 width: stageW,
                 height: stageH,
                 transformOrigin: 'top left',
                 transform: `scale(${stageScale})`,
                 background: buildSlideBackgroundOffline(currentSlide, bundle),
+                colorScheme: 'normal',
               }}
             >
               {/* Sandboxed Scene Layer (opaque iframe sandbox="allow-scripts") */}
@@ -1030,6 +1337,15 @@ export function OfflineR1ptPlayer({
                   reducedMotion={snapshot.reducedMotion}
                   fontFaceCss={loadedFonts?.fontFaceCss}
                   themeCss={bundle.themeCss}
+                  scopeClass={slideSourceScope(currentSlide.id)}
+                  includeStageBaseline={true}
+                  dir={isSlideRtl ? 'rtl' : 'ltr'}
+                  stageBackground={
+                    currentScene.engine === 'r1-html'
+                      ? buildSlideBackgroundOffline(currentSlide, bundle)
+                      : undefined
+                  }
+                  cssVars={mergedStageCssVars}
                   onHotspot={(targetSlideId) => {
                     if (!targetSlideId) return;
                     const idx = visibleSlides.findIndex((s) => s.id === targetSlideId);
@@ -1075,6 +1391,10 @@ export function OfflineR1ptPlayer({
                         reducedMotion={snapshot.reducedMotion}
                         fontFaceCss={loadedFonts?.fontFaceCss}
                         themeCss={bundle.themeCss}
+                        scopeClass={customCodeScope(el.id)}
+                        includeStageBaseline={true}
+                        dir={isSlideRtl ? 'rtl' : 'ltr'}
+                        cssVars={mergedStageCssVars}
                       />
                     ) : (
                       <ElementView el={projected} />
@@ -1232,8 +1552,82 @@ export function OfflineR1ptPlayer({
                   />
                   Reduced Motion
                 </label>
+
+                <button
+                  type="button"
+                  data-testid="r1pt-slides-drawer-btn"
+                  onClick={() => setShowSlideDrawer((v) => !v)}
+                  style={btnStyle('#232b27', '#f5f2eb')}
+                >
+                  Slides ({snapshot.slideCount})
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="r1pt-notes-btn"
+                  onClick={() => setShowNotes((v) => !v)}
+                  style={btnStyle(showNotes ? '#166549' : '#232b27', '#f5f2eb')}
+                >
+                  Notes
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="r1pt-fullscreen-btn"
+                  onClick={() => void toggleFullscreen()}
+                  style={btnStyle('#232b27', '#f5f2eb')}
+                >
+                  {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                </button>
               </div>
             </div>
+
+            {showSlideDrawer ? (
+              <div
+                data-testid="r1pt-slides-drawer"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  paddingTop: 8,
+                  borderTop: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
+                {visibleSlides.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => controller.goToSlide(idx, 0)}
+                    style={btnStyle(
+                      idx === snapshot.slideIndex ? '#047857' : '#232b27',
+                      '#f5f2eb',
+                    )}
+                  >
+                    {idx + 1}. {s.name || `Slide ${idx + 1}`}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {showNotes ? (
+              <div
+                data-testid="r1pt-notes-panel"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: '#0f1412',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  fontSize: 12,
+                  color: '#cbd5e1',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                <strong style={{ color: '#a7f3d0', display: 'block', marginBottom: 4 }}>
+                  Speaker Notes — Slide {snapshot.slideIndex + 1}
+                </strong>
+                {currentSlide.notes?.trim() || 'No speaker notes on this slide.'}
+              </div>
+            ) : null}
           </div>
         </section>
       ) : null}

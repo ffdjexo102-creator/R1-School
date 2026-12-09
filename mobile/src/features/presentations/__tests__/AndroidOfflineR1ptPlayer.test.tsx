@@ -247,4 +247,85 @@ describe('AndroidOfflineR1ptPlayer (Hardened WebView & Controls)', () => {
     expect(html).toContain('data:font/woff2;base64,AAA=');
     expect(html).toContain('reducedMotion: true');
   });
+
+  it('injects stage baseline CSS, scope classes (.r1s- / .r1cc-), #FAF7F1 theme background, and structured element renderers', () => {
+    const pkg: MobileExtractedR1ptPackage = {
+      ok: true,
+      trustState: 'unsigned-local',
+      authenticity: { status: 'unsigned', reason: 'Unsigned test fixture.' },
+      manifestSha256: 'b'.repeat(64),
+      filesVerified: 2,
+      manifest: {
+        formatVersion: '1.0.0',
+        presentation: { id: 'p2', title: 'NuTone Editorial', slideCount: 1, stage: { width: 1280, height: 720 } },
+        files: [],
+      },
+      presentation: {
+        id: 'p2',
+        title: 'NuTone Editorial',
+        stage: { width: 1280, height: 720 },
+        theme: {
+          inlineSpec: {
+            colors: { bg: '#FAF7F1', surface: '#FFFFFF', text: '#1C1917', muted: '#57534E', accent: '#047857', line: '#E7E0D3' },
+            typography: { fontPair: { display: 'Charter, Georgia, serif', body: 'Inter, sans-serif' } },
+          },
+        },
+        slides: [
+          {
+            id: 'slide-editorial-1',
+            background: { fill: '#FAF7F1' },
+            scene: {
+              engine: 'r1-html',
+              source: {
+                html: '<div class="r1-scene"><h1 class="nt-title">NuTone Mechanics</h1></div>',
+                css: '.r1s-slide-editorial-1 .nt-title { font-size: 56px; }',
+              },
+            },
+            elements: [
+              {
+                id: 'el-tbl',
+                kind: 'table',
+                x: 60,
+                y: 360,
+                w: 500,
+                h: 200,
+                tableData: { headers: ['Era', 'Model'], rows: [['1955', 'N-42']] },
+              },
+              {
+                id: 'el-chart',
+                kind: 'bar-chart',
+                x: 600,
+                y: 360,
+                w: 500,
+                h: 220,
+                chartData: { labels: ['Q1', 'Q2'], series: [{ name: 'Output', values: [30, 80] }] },
+              },
+              {
+                id: 'el-custom',
+                kind: 'html',
+                x: 60,
+                y: 600,
+                w: 300,
+                h: 60,
+                code: { html: '<div class="chip">Verified</div>', css: '.r1cc-el-custom .chip { color: #047857; }' },
+              },
+            ],
+          },
+        ],
+      },
+      themeCss: '',
+      fontDataUrls: [],
+      assetDataUrls: new Map(),
+      extractedFiles: new Map(),
+    };
+    const html = buildAndroidOfflineR1ptHtml(pkg);
+    expect(html).toContain('#FAF7F1');
+    expect(html).toContain('.r1-stage .r1-scene');
+    expect(html).toContain('r1s-slide-editorial-1');
+    expect(html).toContain('r1cc-el-custom');
+    expect(html).toContain('renderChartSvgMobile');
+    expect(html).toContain("el.kind === 'table'");
+    expect(html).toContain("el.kind === 'timeline'");
+    expect(html).toContain("el.kind === 'flowchart'");
+  });
 });

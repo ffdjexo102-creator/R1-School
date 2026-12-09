@@ -159,6 +159,7 @@ function parseDataUrlImage(dataUrl: string): { mimeType: string; bytes: Uint8Arr
 function inferMimeFromBytesOrHeader(
   bytes: Uint8Array,
   headerMime?: string,
+  options: { allowMedia?: boolean } = {},
 ): { mimeType: string; ext: string } | null {
   const raster = inspectRasterImage(bytes, { mimeType: headerMime });
   if (raster.ok) {
@@ -166,6 +167,14 @@ function inferMimeFromBytesOrHeader(
   }
   const svgCheck = inspectAssetBinary(bytes, 'image/svg+xml', 'graphic.svg');
   if (svgCheck.ok) return { mimeType: 'image/svg+xml', ext: 'svg' };
+
+  if (options.allowMedia) {
+    const cleanHeader = headerMime ? headerMime.split(';')[0].trim().toLowerCase() : undefined;
+    const mediaCheck = inspectAssetBinary(bytes, cleanHeader, undefined);
+    if (mediaCheck.ok && (mediaCheck.category === 'audio' || mediaCheck.category === 'video')) {
+      return { mimeType: mediaCheck.mimeType, ext: mediaCheck.extension };
+    }
+  }
 
   if (headerMime && headerMime.startsWith('image/')) {
     const clean = headerMime.split(';')[0].trim().toLowerCase();
@@ -184,6 +193,38 @@ function inferMimeFromBytesOrHeader(
     }
   }
   return null;
+}
+
+async function inlineLocalHtmlImages(
+  html: string,
+  fetchLocal: (url: string) => Promise<{ bytes: Uint8Array; mimeType?: string } | null>,
+): Promise<string> {
+  if (!html || !html.includes('<img')) return html;
+  const imgSrcRe = /(<img\b[^>]*?\bsrc\s*=\s*["'])([^"']+)(["'][^>]*>)/gi;
+  const matches = [...html.matchAll(imgSrcRe)];
+  if (matches.length === 0) return html;
+  let out = '';
+  let lastIndex = 0;
+  for (const m of matches) {
+    const idx = m.index ?? 0;
+    const rawUrl = (m[2] ?? '').trim();
+    out += html.slice(lastIndex, idx);
+    lastIndex = idx + m[0].length;
+    if (rawUrl && !rawUrl.startsWith('data:') && isLocalizableUrl(rawUrl)) {
+      const fetched = await fetchLocal(rawUrl).catch(() => null);
+      if (fetched && fetched.bytes.byteLength > 0 && fetched.bytes.byteLength <= 2_000_000) {
+        const mime = inferMimeFromBytesOrHeader(fetched.bytes, fetched.mimeType);
+        if (mime && mime.mimeType !== 'image/svg+xml') {
+          const b64 = bytesToBase64String(fetched.bytes);
+          out += `${m[1]}data:${mime.mimeType};base64,${b64}${m[3]}`;
+          continue;
+        }
+      }
+    }
+    out += m[0];
+  }
+  out += html.slice(lastIndex);
+  return out;
 }
 
 // ─── Synchronous Studio Offline Readiness Audit ───────────────────────────────
@@ -464,10 +505,28 @@ export async function exportPresentationToR1ptBrowser(
   const assetRecords = new Map<string, AssetRecord>();
   const assetBinaries = new Map<string, Uint8Array>();
 
+  const fetchLocalAsset = async (
+    rawUrl: string,
+  ): Promise<{ bytes: Uint8Array; mimeType?: string } | null> => {
+    if (input.fetchUrl) {
+      return input.fetchUrl(rawUrl);
+    }
+    if (typeof globalThis.fetch === 'function') {
+      const res = await globalThis.fetch(rawUrl);
+      if (!res.ok) return null;
+      return {
+        bytes: new Uint8Array(await res.arrayBuffer()),
+        mimeType: res.headers.get('content-type') ?? undefined,
+      };
+    }
+    return null;
+  };
+
   const localizeImageUrl = async (
     rawUrl: string,
     locationLabel: string,
-  ): Promise<{ ok: true; ref: AssetRef } | { ok: false; code: string; error: string }> => {
+    options: { allowMedia?: boolean } = {},
+  ): Promise<{ ok: true; ref: AssetRef; mimeType: string } | { ok: false; code: string; error: string }> => {
     let rawBytes: Uint8Array | null = null;
     let hintMime: string | undefined;
 
@@ -521,16 +580,16 @@ export async function exportPresentationToR1ptBrowser(
       return {
         ok: false,
         code: 'invalid_asset',
-        error: `${locationLabel}: empty image payload.`,
+        error: `${locationLabel}: empty asset payload.`,
       };
     }
 
-    const detected = inferMimeFromBytesOrHeader(rawBytes, hintMime);
+    const detected = inferMimeFromBytesOrHeader(rawBytes, hintMime, { allowMedia: options.allowMedia });
     if (!detected) {
       return {
         ok: false,
         code: 'invalid_asset',
-        error: `${locationLabel}: unrecognized or corrupt binary image header.`,
+        error: `${locationLabel}: unrecognized or corrupt binary asset header.`,
       };
     }
 
@@ -545,13 +604,21 @@ export async function exportPresentationToR1ptBrowser(
     return {
       ok: true,
       ref: { assetId: rec.assetId, category: rec.category },
+      mimeType: detected.mimeType,
     };
   };
+
+  const defaultBgFill =
+    workingDoc.theme.inlineSpec?.colors.bg ??
+    workingDoc.theme.legacyTheme?.tokens?.bg ??
+    '#ffffff';
 
   const localizedSlides: PresentationIRv4['slides'] = [];
   for (let si = 0; si < workingDoc.slides.length; si += 1) {
     const slide = workingDoc.slides[si];
-    let background = slide.background ? { ...slide.background } : { fill: '#ffffff' };
+    const background = slide.background
+      ? { ...slide.background, fill: slide.background.fill || defaultBgFill }
+      : { fill: defaultBgFill };
     let backgroundAssetRef = slide.backgroundAssetRef;
 
     if (!backgroundAssetRef && background.imageUrl) {
@@ -568,19 +635,52 @@ export async function exportPresentationToR1ptBrowser(
       }
     }
 
+    let nextScene = slide.scene;
+    if (nextScene?.source?.html) {
+      const nextSceneHtml = await inlineLocalHtmlImages(nextScene.source.html, fetchLocalAsset);
+      if (nextSceneHtml !== nextScene.source.html) {
+        nextScene = {
+          ...nextScene,
+          source: {
+            ...nextScene.source,
+            html: nextSceneHtml,
+          },
+        };
+      }
+    }
+
     const nextElements: PresentationIRv4['slides'][number]['elements'] = [];
     for (let ei = 0; ei < slide.elements.length; ei += 1) {
       const el = { ...slide.elements[ei] };
+      if (el.kind === 'html' && el.code?.html) {
+        const nextCodeHtml = await inlineLocalHtmlImages(el.code.html, fetchLocalAsset);
+        if (nextCodeHtml !== el.code.html) {
+          el.code = { ...el.code, html: nextCodeHtml };
+        }
+      }
       if (!el.assetRef && el.imageUrl) {
         if (isExternalRemoteUrl(el.imageUrl) && input.stripUnresolvedRemoteImages) {
           warnings.push(`slides[${si}].elements[${ei}] (${el.id}): stripped remote imageUrl (${el.imageUrl}).`);
           delete el.imageUrl;
         } else {
-          const loc = await localizeImageUrl(el.imageUrl, `slides-${si}-${el.id}`);
+          const allowMedia = el.kind === 'media-frame';
+          const loc = await localizeImageUrl(el.imageUrl, `slides-${si}-${el.id}`, { allowMedia });
           if (!loc.ok) {
             return { ok: false, stage: 'asset-collection', code: loc.code, error: loc.error };
           }
           el.assetRef = loc.ref;
+          if (loc.ref.category === 'video' || loc.ref.category === 'audio') {
+            const existingMeta = (el.metadata && typeof el.metadata === 'object' ? el.metadata : {}) as Record<string, unknown>;
+            const existingMedia = (existingMeta.media && typeof existingMeta.media === 'object' ? existingMeta.media : {}) as Record<string, unknown>;
+            el.metadata = {
+              ...existingMeta,
+              media: {
+                ...existingMedia,
+                kind: loc.ref.category,
+                mimeType: loc.mimeType,
+              },
+            };
+          }
           delete el.imageUrl;
         }
       }
@@ -604,6 +704,7 @@ export async function exportPresentationToR1ptBrowser(
 
     localizedSlides.push({
       ...slide,
+      ...(nextScene ? { scene: nextScene } : {}),
       background,
       backgroundAssetRef,
       elements: nextElements,

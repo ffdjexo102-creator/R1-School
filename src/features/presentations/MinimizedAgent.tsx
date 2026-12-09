@@ -37,9 +37,12 @@ interface Viewport {
   h: number;
 }
 
-/** Default anchor: top-right viewport edge, inset by the margin. */
+/** Default anchor: bottom-right viewport edge, clear of the top AppShell bar and bottom zoom strip. */
 export function defaultPillPos(viewport: Viewport): PillPos {
-  return { x: Math.max(MARGIN, viewport.w - FALLBACK_W - MARGIN), y: MARGIN };
+  return {
+    x: Math.max(MARGIN, viewport.w - FALLBACK_W - 16),
+    y: Math.max(MARGIN, viewport.h - FALLBACK_H - 44),
+  };
 }
 
 /**

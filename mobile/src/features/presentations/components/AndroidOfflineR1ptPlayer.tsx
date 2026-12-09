@@ -9,8 +9,9 @@
  * `allowFileAccess={false}`, CSP `connect-src 'none'`).
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { AppText, Button, Card, StateView } from '@/design/components';
 import { useTheme } from '@/design/theme';
 import { spacing } from '@/design/tokens';
@@ -58,6 +59,7 @@ export function AndroidOfflineR1ptPlayer({
   initialReducedMotion = false,
 }: AndroidOfflineR1ptPlayerProps) {
   const { theme } = useTheme();
+  const safeInsets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const webViewRef = useRef<WebViewInjectHandle | null>(null);
   const WebViewComp = useMemo(() => loadWebViewComponent(), []);
 
@@ -75,6 +77,7 @@ export function AndroidOfflineR1ptPlayer({
   const [playing, setPlaying] = useState(false);
   const [rateIndex, setRateIndex] = useState(1); // 1x default
   const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
+  const [metaExpanded, setMetaExpanded] = useState(false);
 
   const slideCount = pkg?.presentation.slides.filter((s) => !s.hidden).length ?? 0;
 
@@ -206,7 +209,15 @@ export function AndroidOfflineR1ptPlayer({
           : '';
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]} testID="r1pt-android-player">
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.background,
+          paddingBottom: Math.max(spacing.md, safeInsets.bottom + spacing.xs),
+        },
+      ]}
+      testID="r1pt-android-player">
       {/* Action Header */}
       <View style={styles.toolbar}>
         <Button
@@ -260,13 +271,28 @@ export function AndroidOfflineR1ptPlayer({
 
       {pkg ? (
         <Card style={styles.metaCard}>
-          <AppText variant="small" testID="r1pt-android-trust-badge">
-            {trustLabel}
-          </AppText>
-          <AppText variant="caption" tone="muted" testID="r1pt-android-integrity-badge">
-            SHA-256 Verified · {pkg.filesVerified} files · {pkg.presentation.stage.width}×
-            {pkg.presentation.stage.height} · {pkg.fontDataUrls.length} fonts
-          </AppText>
+          <View style={styles.metaHeader}>
+            <View style={styles.metaTextWrap}>
+              <AppText variant="small" numberOfLines={metaExpanded ? 2 : 1} testID="r1pt-android-trust-badge">
+                {trustLabel}
+              </AppText>
+              <AppText variant="caption" tone="muted" numberOfLines={metaExpanded ? 3 : 1} testID="r1pt-android-integrity-badge">
+                SHA-256 Verified · {pkg.filesVerified} files · {pkg.presentation.stage.width}×
+                {pkg.presentation.stage.height} · {pkg.fontDataUrls.length} fonts
+              </AppText>
+            </View>
+            <Button
+              label={metaExpanded ? 'Less' : 'Details'}
+              variant="ghost"
+              fullWidth={false}
+              onPress={() => setMetaExpanded((v) => !v)}
+            />
+          </View>
+          {metaExpanded ? (
+            <AppText variant="caption" tone="faint" numberOfLines={2}>
+              Digest: {pkg.manifestSha256.slice(0, 24)}… · Offline sandbox CSP active
+            </AppText>
+          ) : null}
         </Card>
       ) : null}
 
@@ -320,64 +346,70 @@ export function AndroidOfflineR1ptPlayer({
           </View>
 
           {/* Native Playback Controls */}
-          <View style={styles.controls} testID="r1pt-android-controls">
-            <Button
-              label="Prev"
-              variant="ghost"
-              fullWidth={false}
-              onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.prevSlide();')}
-              testID="r1pt-android-prev-slide"
-            />
-            <Button
-              label="Step -"
-              variant="ghost"
-              fullWidth={false}
-              onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.prevFragment();')}
-              testID="r1pt-android-prev-frag"
-            />
-            <Button
-              label={playing ? 'Pause' : 'Play'}
-              fullWidth={false}
-              onPress={() =>
-                sendPlayerCmd(
-                  playing
-                    ? 'window.__r1Player && window.__r1Player.pause();'
-                    : 'window.__r1Player && window.__r1Player.play();',
-                )
-              }
-              testID="r1pt-android-play-pause"
-            />
-            <Button
-              label="Step +"
-              variant="ghost"
-              fullWidth={false}
-              onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.nextFragment();')}
-              testID="r1pt-android-next-frag"
-            />
-            <Button
-              label="Next"
-              variant="ghost"
-              fullWidth={false}
-              onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.nextSlide();')}
-              testID="r1pt-android-next-slide"
-            />
-            <Button
-              label={`${SPEED_PRESETS[rateIndex]}x`}
-              variant="secondary"
-              fullWidth={false}
-              onPress={cycleRate}
-              testID="r1pt-android-rate-btn"
-            />
-            <Button
-              label={reducedMotion ? 'Motion: Off' : 'Motion: On'}
-              variant="secondary"
-              fullWidth={false}
-              onPress={toggleReducedMotion}
-              testID="r1pt-android-reduced-motion-btn"
-            />
-            <AppText variant="caption" tone="muted" testID="r1pt-android-counter">
-              {slideIndex + 1}/{Math.max(1, slideCount)} · Frag {fragmentStep}
-            </AppText>
+          <View style={styles.controlsWrap} testID="r1pt-android-controls">
+            <View style={styles.transportRow}>
+              <Button
+                label="Prev"
+                variant="ghost"
+                fullWidth={false}
+                onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.prevSlide();')}
+                testID="r1pt-android-prev-slide"
+              />
+              <Button
+                label="Step -"
+                variant="ghost"
+                fullWidth={false}
+                onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.prevFragment();')}
+                testID="r1pt-android-prev-frag"
+              />
+              <Button
+                label={playing ? 'Pause' : 'Play'}
+                fullWidth={false}
+                onPress={() =>
+                  sendPlayerCmd(
+                    playing
+                      ? 'window.__r1Player && window.__r1Player.pause();'
+                      : 'window.__r1Player && window.__r1Player.play();',
+                  )
+                }
+                testID="r1pt-android-play-pause"
+              />
+              <Button
+                label="Step +"
+                variant="ghost"
+                fullWidth={false}
+                onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.nextFragment();')}
+                testID="r1pt-android-next-frag"
+              />
+              <Button
+                label="Next"
+                variant="ghost"
+                fullWidth={false}
+                onPress={() => sendPlayerCmd('window.__r1Player && window.__r1Player.nextSlide();')}
+                testID="r1pt-android-next-slide"
+              />
+            </View>
+            <View style={styles.utilityRow}>
+              <AppText variant="caption" tone="muted" testID="r1pt-android-counter">
+                {slideIndex + 1}/{Math.max(1, slideCount)} · Frag {fragmentStep}
+              </AppText>
+              <View style={styles.utilityChips}>
+                <Button
+                  label={`${SPEED_PRESETS[rateIndex]}x`}
+                  variant="secondary"
+                  fullWidth={false}
+                  onPress={cycleRate}
+                  testID="r1pt-android-rate-btn"
+                />
+                <Button
+                  label={reducedMotion ? 'Motion: Off' : 'Motion: On'}
+                  variant="secondary"
+                  fullWidth={false}
+                  onPress={toggleReducedMotion}
+                  testID="r1pt-android-reduced-motion-btn"
+                />
+              </View>
+            </View>
           </View>
         </>
       ) : null}
@@ -386,10 +418,12 @@ export function AndroidOfflineR1ptPlayer({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: spacing.md, gap: spacing.sm },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  fileBadge: { flexShrink: 1 },
-  metaCard: { padding: spacing.sm, gap: 2 },
+  container: { flex: 1, paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.xs },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  fileBadge: { flexShrink: 1, minWidth: 80 },
+  metaCard: { padding: spacing.xs, paddingHorizontal: spacing.sm, gap: 4 },
+  metaHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  metaTextWrap: { flex: 1, minWidth: 0, gap: 2 },
   errorCard: { padding: spacing.md, gap: spacing.xs },
   warningCard: { padding: spacing.md, gap: spacing.sm },
   emptyCard: { padding: spacing.md },
@@ -402,12 +436,27 @@ const styles = StyleSheet.create({
   },
   webview: { flex: 1, opacity: 0.99 },
   webFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: 4 },
-  controls: {
+  controlsWrap: {
+    gap: spacing.xs,
+    paddingTop: spacing.xxs,
+  },
+  transportRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xxs,
+  },
+  utilityRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.xs,
-    paddingTop: spacing.xs,
+  },
+  utilityChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
 });

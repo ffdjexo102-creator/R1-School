@@ -16,14 +16,47 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { clampPillPos, defaultPillPos, MinimizedAgent } from './MinimizedAgent';
+
+function installMemoryStorageIfMissing() {
+  if (typeof window.localStorage?.getItem === 'function' && typeof window.localStorage?.clear === 'function') {
+    return;
+  }
+  const store = new Map<string, string>();
+  const mockStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? store.get(key)! : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+  Object.defineProperty(window, 'localStorage', { value: mockStorage, configurable: true });
+  Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, configurable: true });
+}
+
+beforeEach(() => {
+  installMemoryStorageIfMissing();
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  window.localStorage.clear();
+  window.localStorage?.clear?.();
 });
 
 describe('minimized pill anchoring', () => {
@@ -71,9 +104,10 @@ describe('minimized pill anchoring', () => {
 
   it('keeps the documented desktop anchor reference', () => {
     const pos = defaultPillPos({ w: 1280, h: 800 });
-    // x = 100% minus its own width minus margin; y = 0 plus margin.
-    expect(pos.x).toBe(1280 - 220 - 12);
-    expect(pos.y).toBe(12);
+    // Anchored bottom-right, clear of AppShell top header and bottom zoom strip.
+    expect(pos.x).toBe(1280 - 220 - 16);
+    expect(pos.y).toBe(800 - 44 - 44);
+    expect(pos.y).toBeGreaterThanOrEqual(64);
     // Inside the viewport on both axes.
     expect(pos.x).toBeGreaterThan(0);
     expect(pos.x + 220).toBeLessThanOrEqual(1280);

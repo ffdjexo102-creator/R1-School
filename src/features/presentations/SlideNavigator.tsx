@@ -7,6 +7,7 @@
 'use client';
 
 import React, { memo, useMemo } from 'react';
+import { Copy, Eye, EyeOff } from 'lucide-react';
 import { usePresentationStore } from './store';
 import type { Slide } from '@/lib/presentations/schema';
 import { ElementView, SlideSourceView } from './ElementView';
@@ -122,16 +123,34 @@ const SlideRow = memo(function SlideRow({
             is no hover on a phone, so below `md` they are always visible —
             reorder, duplicate, hide and delete must stay reachable there. */}
         <span
-          className="mt-0.5 flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
+          className="mt-1 flex items-center justify-between gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
           onClick={(ev) => ev.stopPropagation()}
         >
-          <ToolButton label={t('studio.filmstrip.moveUp')} size="xs" iconOnly disabled={index === 0} onClick={() => onReorder(Math.max(0, index - 1))} icon={<ArrowGlyph dir="up" />} />
-          <ToolButton label={t('studio.filmstrip.moveDown')} size="xs" iconOnly disabled={index === total - 1} onClick={() => onReorder(index + 1)} icon={<ArrowGlyph dir="down" />} />
-          <ToolButton label={t('studio.filmstrip.duplicate')} size="xs" onClick={onDuplicate}>{t('studio.filmstrip.duplicateShort')}</ToolButton>
-          <ToolButton label={t(slide.hidden ? 'studio.filmstrip.show' : 'studio.filmstrip.hide')} size="xs" onClick={onToggleHidden}>
-            {t(slide.hidden ? 'studio.filmstrip.showShort' : 'studio.filmstrip.hideShort')}
-          </ToolButton>
-          <ToolButton label={t('studio.filmstrip.delete')} size="xs" iconOnly variant="danger" onClick={onDelete} icon={<TrashGlyph />} />
+          <span className="flex items-center gap-0.5">
+            <ToolButton label={t('studio.filmstrip.moveUp')} size="xs" iconOnly disabled={index === 0} onClick={() => onReorder(Math.max(0, index - 1))} icon={<ArrowGlyph dir="up" />} />
+            <ToolButton label={t('studio.filmstrip.moveDown')} size="xs" iconOnly disabled={index === total - 1} onClick={() => onReorder(index + 1)} icon={<ArrowGlyph dir="down" />} />
+          </span>
+          <span className="flex items-center gap-0.5">
+            <ToolButton
+              label={t('studio.filmstrip.duplicate')}
+              size="xs"
+              iconOnly
+              onClick={onDuplicate}
+              icon={<Copy size={12} strokeWidth={1.9} aria-hidden="true" />}
+            />
+            <ToolButton
+              label={t(slide.hidden ? 'studio.filmstrip.show' : 'studio.filmstrip.hide')}
+              size="xs"
+              iconOnly
+              onClick={onToggleHidden}
+              icon={
+                slide.hidden
+                  ? <Eye size={12} strokeWidth={1.9} aria-hidden="true" />
+                  : <EyeOff size={12} strokeWidth={1.9} aria-hidden="true" />
+              }
+            />
+            <ToolButton label={t('studio.filmstrip.delete')} size="xs" iconOnly variant="danger" onClick={onDelete} icon={<TrashGlyph />} />
+          </span>
         </span>
       </div>
     </li>
@@ -152,7 +171,8 @@ export function SlideNavigator({ onNavigate }: { onNavigate?: () => void }) {
           {t('studio.filmstrip.title')} · {doc.slides.length}
         </span>
         <ToolButton
-          label={t('studio.filmstrip.add')}
+          label={t('studio.filmstrip.add').replace(/^\+\s*/, '')}
+          ariaLabel={t('studio.filmstrip.add')}
           size="xs"
           variant="subtle"
           onClick={() => dispatch({ type: 'create_slide', label: 'Add slide', payload: { afterSlideId: selection.slideId } })}

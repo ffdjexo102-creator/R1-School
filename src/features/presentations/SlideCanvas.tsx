@@ -1075,9 +1075,18 @@ export function SlideCanvas() {
           Fit
         </ToolButton>
         <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
-        <ToolButton label="Snap guides" size="xs" tip="top" active={guidesVisible} onClick={() => setGuidesVisible(!guidesVisible)}>
-          Guides
-        </ToolButton>
+        <ToolButton
+          label="Snap guides"
+          size="xs"
+          tip="top"
+          active={guidesVisible}
+          className={
+            guidesVisible
+              ? '!border !border-emerald-300 !bg-emerald-50 !text-emerald-800 hover:!bg-emerald-100 dark:!border-emerald-800/80 dark:!bg-emerald-950/60 dark:!text-emerald-300 dark:hover:!bg-emerald-900/60'
+              : undefined
+          }
+          onClick={() => setGuidesVisible(!guidesVisible)}
+        />
         <span className="ms-auto flex shrink-0 items-center gap-2 ps-2 text-[10px] text-slate-400">
           <span className="hidden tabular-nums lg:inline">
             {selected.length === 0 ? 'Nothing selected' : `${selected.length} selected`}

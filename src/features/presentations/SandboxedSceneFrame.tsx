@@ -7,6 +7,7 @@
 // postMessage synchronization.
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
 import {
   BRIDGE_PROTOCOL_VERSION,
   SCENE_SANDBOX_FLAGS,
@@ -32,6 +33,16 @@ export interface SandboxedSceneFrameProps {
   reducedMotion: boolean;
   fontFaceCss?: string;
   themeCss?: string;
+  /** Scope class expected by sanitized slide.source / el.code CSS (e.g. `r1s-<id>` or `r1cc-<id>`). */
+  scopeClass?: string;
+  /** Inject shared `STAGE_BASELINE_CSS` + apply `.r1-stage` class on `#r1-scene-root` (default true). */
+  includeStageBaseline?: boolean;
+  /** Slide/element text direction (`ltr` | `rtl`). */
+  dir?: 'ltr' | 'rtl';
+  /** Optional slide background fill/image applied to `#r1-scene-root` for full-slide scenes. */
+  stageBackground?: string;
+  /** Theme & diagram CSS custom properties (`--r1-*`) applied to `:root, .r1-stage`. */
+  cssVars?: Record<string, string>;
   onHotspot?: (targetSlideId?: string) => void;
 }
 
@@ -56,6 +67,25 @@ function escapeHtmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+const CSS_VALUE_FORBIDDEN_RE = /[{}]|<\/style|(?:javascript|vbscript):|expression\s*\(|@import\b|\bhttps?:\/\/|\/\/[a-z0-9.-]/i;
+const SAFE_DATA_URI_SEMICOLON_RE = /data:(?:image\/(?:png|jpeg|jpg|gif|webp|avif)|font\/(?:woff2?|ttf|otf));base64,/gi;
+
+function isSafeCssDeclValue(value: string | undefined): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || CSS_VALUE_FORBIDDEN_RE.test(trimmed)) return false;
+  return !trimmed.replace(SAFE_DATA_URI_SEMICOLON_RE, '').includes(';');
+}
+
+function buildSafeCssVarsBlock(cssVars?: Record<string, string>): string {
+  if (!cssVars) return '';
+  const entries = Object.entries(cssVars)
+    .filter(([k, v]) => /^--[A-Za-z0-9_-]+$/.test(k) && isSafeCssDeclValue(v))
+    .map(([k, v]) => `  ${k}: ${v.trim()};`);
+  if (entries.length === 0) return '';
+  return `:root, #r1-scene-root, .r1-stage {\n${entries.join('\n')}\n}`;
+}
+
 export function SandboxedSceneFrame({
   compositionId,
   html,
@@ -73,6 +103,11 @@ export function SandboxedSceneFrame({
   reducedMotion,
   fontFaceCss = '',
   themeCss = '',
+  scopeClass,
+  includeStageBaseline = true,
+  dir = 'ltr',
+  stageBackground,
+  cssVars,
   onHotspot,
 }: SandboxedSceneFrameProps) {
   const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -86,17 +121,35 @@ export function SandboxedSceneFrame({
     [],
   );
 
+  const safeDir = dir === 'rtl' ? 'rtl' : 'ltr';
+  const cleanScopeClass = scopeClass ? scopeClass.trim().replace(/[^A-Za-z0-9_-]/g, '') : '';
+  const rootClasses = [includeStageBaseline ? STAGE_BASELINE_CLASS : '', cleanScopeClass]
+    .filter(Boolean)
+    .join(' ');
+
   const srcDoc = useMemo(() => {
     const safeNonceJson = JSON.stringify(nonce);
     const safeCompIdJson = JSON.stringify(compositionId);
     const safeDurationJson = JSON.stringify(durationMs);
-    const combinedCss = escapeCloseTag([fontFaceCss, themeCss, css].filter(Boolean).join('\n\n'), 'style');
+    const cssVarsBlock = buildSafeCssVarsBlock(cssVars);
+    const baselineBlock = includeStageBaseline ? STAGE_BASELINE_CSS : '';
+    const safeStageBg = isSafeCssDeclValue(stageBackground)
+      ? `#r1-scene-root { background: ${stageBackground.trim()}; }`
+      : '';
+    // Authored scene CSS comes last so explicit author selectors override theme defaults.
+    const combinedCss = escapeCloseTag(
+      [fontFaceCss, cssVarsBlock, baselineBlock, themeCss, safeStageBg, css]
+        .filter(Boolean)
+        .join('\n\n'),
+      'style',
+    );
     const safeUserJs = escapeCloseTag(js, 'script');
 
     return `<!doctype html>
-<html>
+<html dir="${safeDir}" style="color-scheme: normal;">
 <head>
 <meta charset="utf-8" />
+<meta name="color-scheme" content="normal" />
 <meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(cspHeader)}" />
 <style>
 html, body {
@@ -106,13 +159,20 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: transparent;
+  color-scheme: normal;
+}
+#r1-scene-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 *, *::before, *::after { box-sizing: border-box; }
 ${combinedCss}
 </style>
 </head>
 <body>
-<div id="r1-scene-root" data-composition-id="${escapeHtmlAttr(compositionId)}">${html}</div>
+<div id="r1-scene-root"${rootClasses ? ` class="${escapeHtmlAttr(rootClasses)}"` : ''} data-r1-slide-root="true" data-rtl="${safeDir === 'rtl' ? 'true' : 'false'}" data-composition-id="${escapeHtmlAttr(compositionId)}">${html}</div>
 <script>
 (function() {
   var BRIDGE_PROTOCOL = ${JSON.stringify(BRIDGE_PROTOCOL_VERSION)};
@@ -189,7 +249,7 @@ ${combinedCss}
 </script>
 </body>
 </html>`;
-  }, [compositionId, html, css, js, durationMs, fontFaceCss, themeCss, cspHeader, nonce]);
+  }, [compositionId, html, css, js, durationMs, fontFaceCss, themeCss, cspHeader, nonce, safeDir, rootClasses, cssVars, includeStageBaseline, stageBackground]);
 
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
@@ -262,6 +322,7 @@ ${combinedCss}
           border: 0,
           display: 'block',
           background: 'transparent',
+          colorScheme: 'normal',
         }}
       />
       {sceneError ? (

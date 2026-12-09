@@ -388,8 +388,8 @@ export default function PresentationsScreen() {
 
 const styles = StyleSheet.create({
   subtitle: { marginTop: spacing.sm },
-  topActions: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  topActionButton: { flex: 1, minWidth: 140 },
+  topActions: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  topActionButton: { flexGrow: 1, flexShrink: 1, minWidth: 112 },
   newButton: { marginTop: spacing.lg },
   formCard: { marginTop: spacing.lg, gap: spacing.md },
   formActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },

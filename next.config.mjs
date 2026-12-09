@@ -163,14 +163,35 @@ const nextConfig = {
         source: '/presentation/offline',
         headers: [
           { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
-          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+          { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
         ],
       },
       {
         source: '/presentation/offline/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
-          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+          { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
+        ],
+      },
+      {
+        source: '/play',
+        headers: [
+          { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
+        ],
+      },
+      {
+        source: '/play/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: offlinePlayerContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
+        ],
+      },
+      {
+        source: '/r1-player-sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
         ],
       },
       {

@@ -2,7 +2,7 @@
   "expo": {
     "name": "R1 University",
     "slug": "r1-university-mobile",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "default",
     "icon": "./assets/images/r1-logo.png",
     "scheme": "r1university",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.r1university.mobile",
-      "versionCode": 2,
+      "versionCode": 3,
       "googleServicesFile": "./android/app/google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [

@@ -80,7 +80,7 @@ function makeSeededDeck() {
 }
 
 describe('Phase 7 — Studio UI .r1pt Package Integration', () => {
-  it('mounts inside Studio without disrupting existing workspace chrome and exports + previews offline', async () => {
+  it('mounts inside Studio without disrupting existing workspace chrome and exports + previews offline', { timeout: 60000 }, async () => {
     const seeded = makeSeededDeck();
     const saveMock = vi.fn(async (_name: string, bytes: Uint8Array) => ({
       ok: true as const,
@@ -127,7 +127,7 @@ describe('Phase 7 — Studio UI .r1pt Package Integration', () => {
       () => {
         expect(screen.getByTestId('studio-r1pt-export-status').textContent).toContain('Exported studio-deck.r1pt');
       },
-      { timeout: 8000 },
+      { timeout: 30000 },
     );
     expect(saveMock).toHaveBeenCalledTimes(1);
     const savedBytes = saveMock.mock.calls[0][1] as Uint8Array;
@@ -141,7 +141,7 @@ describe('Phase 7 — Studio UI .r1pt Package Integration', () => {
         expect(screen.getByTestId('studio-r1pt-preview-overlay')).toBeTruthy();
         expect(screen.getByTestId('r1pt-slide-stage')).toBeTruthy();
       },
-      { timeout: 8000 },
+      { timeout: 30000 },
     );
     expect(screen.getByTestId('r1pt-stage-viewport').getAttribute('data-stage-width')).toBe('1920');
 

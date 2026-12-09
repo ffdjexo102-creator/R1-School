@@ -505,21 +505,30 @@ export interface MobileExtractedR1ptPackage {
         rotation?: number;
         hidden?: boolean;
         layerIndex?: number;
-        appearance?: { fill?: string; stroke?: string; strokeWidth?: number; radius?: number; opacity?: number };
+        fit?: 'fill' | 'fit';
+        focalX?: number;
+        focalY?: number;
+        appearance?: { fill?: string; stroke?: string; strokeWidth?: number; radius?: number; opacity?: number; sides?: number };
         assetRef?: { assetId: string; category: string };
         imageSlot?: { assetId?: string; imageUrl?: string };
         imageUrl?: string;
+        code?: { html?: string; css?: string; js?: string };
+        tableData?: { headers?: string[]; rows?: string[][]; style?: { background?: string; color?: string; headerBackground?: string; headerColor?: string; borderColor?: string; borderWidth?: number; fontSize?: number } };
+        chartData?: { labels?: string[]; series?: Array<{ name?: string; values: number[]; color?: string }> };
+        timelineData?: { title?: string; events?: Array<{ id?: string; label: string; date?: string; description?: string }> };
+        diagramData?: { title?: string; nodes?: Array<{ id: string; label: string }>; edges?: Array<{ id?: string; from: string; to: string; label?: string }> };
+        metadata?: Record<string, unknown>;
         text?: {
           alignment?: string;
           lineHeight?: number;
-          paragraphs?: Array<{ runs: Array<{ text: string; fontFamily?: string; fontSize?: number; weight?: string; italic?: boolean; color?: string }> }>;
+          paragraphs?: Array<{ runs: Array<{ text: string; fontFamily?: string; fontSize?: number; weight?: string; italic?: boolean; underline?: boolean; color?: string }> }>;
         };
       }>;
     }>;
     assets?: { assets?: Record<string, { assetId: string; category: string; mimeType: string; sha256: string; packagePath: string; originalFilename?: string; license?: { spdx: string; family?: string } }> };
     theme?: {
       inlineSpec?: {
-        colors?: { bg?: string; surface?: string; text?: string; accent?: string };
+        colors?: { bg?: string; surface?: string; text?: string; muted?: string; accent?: string; accentSecondary?: string; line?: string; chartPalette?: string[] };
         typography?: {
           fontPair?: { display?: string; body?: string };
           fontAssets?: Array<{ family: string; assetId?: string; weight: number | string; style: string }>;
@@ -1140,12 +1149,112 @@ function safeJsonForScript(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
 
+function sanitizeSceneHtmlMobile(rawHtml: string): string {
+  return rawHtml
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript:/gi, '')
+    .replace(/https?:\/\/[^\s"'<>)]+/gi, '');
+}
+
+function sanitizeSceneCssMobile(rawCss: string): string {
+  return rawCss.replace(/@import[^;]*;/gi, '').replace(/https?:\/\/[^\s"'<>)]+/gi, '');
+}
+
+const MOBILE_STAGE_BASELINE_CSS = `.r1-stage {
+  box-sizing: border-box;
+  color: var(--r1-stage-ink, var(--r1-color-text, #111));
+  font-family: var(--r1-font-body, Inter, system-ui, sans-serif);
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
+}
+.r1-stage *, .r1-stage *::before, .r1-stage *::after { box-sizing: border-box; }
+.r1-stage h1, .r1-stage h2, .r1-stage h3, .r1-stage h4 {
+  font-family: var(--r1-font-display, Charter, Georgia, serif);
+  margin: 0 0 0.4em;
+}
+.r1-stage p, .r1-stage ul, .r1-stage ol, .r1-stage blockquote { margin: 0 0 0.5em; }
+.r1-stage figure { margin: 0; }
+.r1-stage img { max-width: 100%; height: auto; display: block; }
+.r1-stage table { border-collapse: collapse; width: 100%; }
+.r1-stage .r1-scene {
+  position: absolute;
+  inset: 0;
+  padding: 64px 80px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  overflow: hidden;
+  min-height: 0;
+}
+.r1-stage .r1-scene > * { min-height: 0; min-width: 0; }
+.r1-stage .r1-header-block { display: flex; flex-direction: column; gap: 10px; }
+.r1-stage .r1-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--r1-font-body, Inter, system-ui, sans-serif);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--r1-accent, #047857); margin: 0;
+}
+.r1-stage .r1-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--r1-bg, #fff); color: var(--r1-accent, #047857);
+  border: 1px solid var(--r1-accent, #047857); width: fit-content;
+}
+.r1-stage .r1-split-stage {
+  display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 44px;
+  align-items: center; flex: 1; min-height: 0;
+}
+.r1-stage .r1-bento-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; flex: 1;
+}
+.r1-stage .r1-bento-grid-2, .r1-stage .r1-split-50, .r1-stage .r1-compare-2, .r1-stage .r1-infographic-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; flex: 1; min-height: 0;
+}
+.r1-stage .r1-card, .r1-stage .r1-bento-card, .r1-stage .r1-kpi-card, .r1-stage .r1-compare-col, .r1-stage .r1-process-node, .r1-stage .r1-chart-panel {
+  position: relative;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 16px;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.r1-stage .r1-kpi-grid, .r1-stage .r1-compare-grid, .r1-stage .r1-takeaway-strip {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;
+}
+.r1-stage .r1-process-flow, .r1-stage .r1-timeline-rail {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; flex: 1;
+}
+.r1-stage .r1-callout-box {
+  border-left: 4px solid var(--r1-accent, #047857);
+  background: var(--r1-surface, #f8fafc);
+  border-radius: 0 12px 12px 0;
+  padding: 16px 20px;
+}`;
+
 export function buildAndroidOfflineR1ptHtml(
   pkg: MobileExtractedR1ptPackage,
   options: { initialReducedMotion?: boolean } = {},
 ): string {
   const stageW = pkg.presentation.stage?.width || pkg.manifest.presentation.stage?.width || 1280;
   const stageH = pkg.presentation.stage?.height || pkg.manifest.presentation.stage?.height || 720;
+
+  const themeColors = pkg.presentation.theme?.inlineSpec?.colors;
+  const themeFonts = pkg.presentation.theme?.inlineSpec?.typography?.fontPair;
+  const themeBg = themeColors?.bg || '#111614';
+  const themeSurface = themeColors?.surface || '#FFFFFF';
+  const themeText = themeColors?.text || '#1C1917';
+  const themeMuted = themeColors?.muted || '#57534E';
+  const themeAccent = themeColors?.accent || '#047857';
+  const themeLine = themeColors?.line || '#E7E0D3';
+  const chartPalette = themeColors?.chartPalette?.length
+    ? themeColors.chartPalette
+    : [themeAccent, '#0EA5E9', '#D97706', '#8B5CF6', '#EC4899'];
 
   const fontFaceCss = pkg.fontDataUrls
     .map(
@@ -1165,30 +1274,27 @@ export function buildAndroidOfflineR1ptHtml(
       const bgRef = s.backgroundAssetRef?.assetId ? pkg.assetDataUrls.get(s.backgroundAssetRef.assetId) : undefined;
       const slideJsonStr = JSON.stringify(s);
       const slideHasArabic = ARABIC_CHAR_RE.test(slideJsonStr);
-      const rawSceneHtml = s.scene?.source?.html || '';
-      const rawSceneCss = s.scene?.source?.css || '';
-      const safeSceneHtml = rawSceneHtml
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-        .replace(/javascript:/gi, '')
-        .replace(/https?:\/\/[^\s"'<>)]+/gi, '');
-      const safeSceneCss = rawSceneCss.replace(/@import[^;]*;/gi, '').replace(/https?:\/\/[^\s"'<>)]+/gi, '');
+      const safeSceneHtml = sanitizeSceneHtmlMobile(s.scene?.source?.html || '');
+      const safeSceneCss = sanitizeSceneCssMobile(s.scene?.source?.css || '');
       return {
         id: s.id,
+        scopeClass: `r1s-${String(s.id).replace(/[^A-Za-z0-9_-]/g, '')}`,
         transition: s.transition || 'fade',
         rtl: slideHasArabic,
-        bgFill: s.background?.fill || pkg.presentation.theme?.inlineSpec?.colors?.bg || '#111614',
+        bgFill: s.background?.fill || themeColors?.bg || '#111614',
         bgDataUrl: bgRef || null,
         sceneHtml: safeSceneHtml || null,
         sceneCss: safeSceneCss || null,
         fragments: s.animation?.fragments ?? [],
-        elements: (s.elements || [])
+        elements: [...(s.elements || [])]
           .filter((e) => !e.hidden)
+          .sort((a, b) => (a.layerIndex ?? 0) - (b.layerIndex ?? 0))
           .map((el) => {
             const refId = el.assetRef?.assetId || el.imageSlot?.assetId;
-            const imgDataUrl = refId ? pkg.assetDataUrls.get(refId) ?? null : null;
+            const mediaDataUrl = refId ? pkg.assetDataUrls.get(refId) ?? null : null;
             return {
               id: el.id,
+              scopeClass: `r1cc-${String(el.id).replace(/[^A-Za-z0-9_-]/g, '')}`,
               kind: el.kind,
               x: el.x,
               y: el.y,
@@ -1199,9 +1305,18 @@ export function buildAndroidOfflineR1ptHtml(
               stroke: el.appearance?.stroke ?? null,
               strokeWidth: el.appearance?.strokeWidth ?? 0,
               radius: el.appearance?.radius ?? 0,
+              sides: el.appearance?.sides ?? 6,
               opacity: el.appearance?.opacity ?? 1,
-              imgDataUrl,
+              fit: el.fit ?? 'fill',
+              imgDataUrl: mediaDataUrl,
+              mediaMeta: (el.metadata?.media as Record<string, unknown> | undefined) ?? null,
               text: el.text ?? null,
+              codeHtml: el.code?.html ? sanitizeSceneHtmlMobile(el.code.html) : null,
+              codeCss: el.code?.css ? sanitizeSceneCssMobile(el.code.css) : null,
+              tableData: el.tableData ?? null,
+              chartData: el.chartData ?? null,
+              timelineData: el.timelineData ?? null,
+              diagramData: el.diagramData ?? null,
             };
           }),
       };
@@ -1211,15 +1326,40 @@ export function buildAndroidOfflineR1ptHtml(
   const csp =
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
+  const displayFont = themeFonts?.display || '"Charter", Georgia, serif';
+  const bodyFont =
+    themeFonts?.body ||
+    (deckHasArabic
+      ? '"IBM Plex Sans Arabic", "Inter", system-ui, sans-serif'
+      : '"Inter", "IBM Plex Sans Arabic", system-ui, sans-serif');
+
   return `<!doctype html>
-<html dir="${deckHasArabic ? 'rtl' : 'ltr'}" lang="${deckHasArabic ? 'ar' : 'en'}">
+<html dir="${deckHasArabic ? 'rtl' : 'ltr'}" lang="${deckHasArabic ? 'ar' : 'en'}" style="color-scheme: normal;">
 <head>
 <meta charset="utf-8" />
+<meta name="color-scheme" content="normal" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <meta http-equiv="Content-Security-Policy" content="${csp}" />
 <title>${escapeHtmlText(pkg.presentation.title || 'R1 Presentation')}</title>
 <style>
 ${fontFaceCss}
+:root, .r1-stage {
+  --r1-bg: ${themeBg};
+  --r1-surface: ${themeSurface};
+  --r1-text: ${themeText};
+  --r1-muted: ${themeMuted};
+  --r1-accent: ${themeAccent};
+  --r1-line: ${themeLine};
+  --r1-stage-ink: ${themeText};
+  --r1-font-display: ${displayFont};
+  --r1-font-body: ${bodyFont};
+  --r1-diagram-accent: ${themeAccent};
+  --r1-diagram-muted: ${themeMuted};
+  --r1-diagram-surface: ${themeSurface};
+  --r1-diagram-text: ${themeText};
+  --r1-diagram-line: ${themeLine};
+}
+${MOBILE_STAGE_BASELINE_CSS}
 ${pkg.themeCss}
 html, body {
   margin: 0;
@@ -1228,8 +1368,8 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #0d1210;
-  color: #f5f2eb;
-  font-family: ${deckHasArabic ? '"IBM Plex Sans Arabic", "Inter", system-ui, sans-serif' : '"Inter", "IBM Plex Sans Arabic", system-ui, sans-serif'};
+  color: ${themeText};
+  font-family: ${bodyFont};
 }
 #r1-stage-viewport {
   position: relative;
@@ -1261,11 +1401,11 @@ html, body {
 </head>
 <body>
 <div id="r1-stage-viewport" data-stage-width="${stageW}" data-stage-height="${stageH}">
-  <div id="r1-slide-stage" data-rtl="${deckHasArabic ? 'true' : 'false'}"></div>
+  <div id="r1-slide-stage" class="r1-stage" data-rtl="${deckHasArabic ? 'true' : 'false'}"></div>
 </div>
 <script>
 (function() {
-  var DECK = ${safeJsonForScript({ stageW, stageH, slides: slidesPayload })};
+  var DECK = ${safeJsonForScript({ stageW, stageH, palette: chartPalette, slides: slidesPayload })};
   var state = {
     slideIndex: 0,
     fragmentStep: 0,
@@ -1314,6 +1454,133 @@ html, body {
     return hidden;
   }
 
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (Object.prototype.hasOwnProperty.call(attrs, k) && attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    return node;
+  }
+
+  function appendRichText(parent, el) {
+    var t = el.text;
+    if (!t || !Array.isArray(t.paragraphs)) return;
+    var isList = el.kind === 'list' || el.kind === 'numbered-list';
+    var wrap = document.createElement(isList ? (el.kind === 'numbered-list' ? 'ol' : 'ul') : 'div');
+    wrap.setAttribute('dir', 'auto');
+    wrap.style.width = '100%';
+    wrap.style.height = '100%';
+    wrap.style.textAlign = t.alignment || 'start';
+    wrap.style.lineHeight = String(t.lineHeight || 1.35);
+    if (isList) { wrap.style.margin = '0'; wrap.style.paddingInlineStart = '24px'; }
+    for (var p = 0; p < t.paragraphs.length; p += 1) {
+      var pEl = document.createElement(isList ? 'li' : 'div');
+      var runs = (t.paragraphs[p] && t.paragraphs[p].runs) || [];
+      for (var r = 0; r < runs.length; r += 1) {
+        var run = runs[r];
+        var span = document.createElement('span');
+        span.textContent = run.text || '';
+        if (run.fontFamily) span.style.fontFamily = run.fontFamily;
+        if (run.fontSize) span.style.fontSize = run.fontSize + 'px';
+        if (run.weight === 'bold') span.style.fontWeight = '700';
+        if (run.italic) span.style.fontStyle = 'italic';
+        if (run.underline) span.style.textDecoration = 'underline';
+        if (run.color) span.style.color = run.color;
+        pEl.appendChild(span);
+      }
+      wrap.appendChild(pEl);
+    }
+    parent.appendChild(wrap);
+  }
+
+  function renderChartSvgMobile(el) {
+    var cd = el.chartData || { labels: [], series: [] };
+    var labels = cd.labels || [];
+    var series = cd.series || [];
+    var palette = DECK.palette || ['#047857', '#0EA5E9', '#D97706', '#8B5CF6'];
+    var w = Math.max(120, el.w || 400);
+    var h = Math.max(80, el.h || 260);
+    var svg = svgEl('svg', { width: '100%', height: '100%', viewBox: '0 0 ' + w + ' ' + h });
+    var vals = [];
+    for (var si = 0; si < series.length; si += 1) {
+      var arr = (series[si] && series[si].values) || [];
+      for (var vi = 0; vi < arr.length; vi += 1) vals.push(Number(arr[vi]) || 0);
+    }
+    var maxVal = vals.length ? Math.max.apply(null, vals.concat([1])) : 1;
+    if (el.kind === 'pie-chart' || el.kind === 'donut-chart') {
+      var firstVals = (series[0] && series[0].values) || [];
+      var sum = 0;
+      for (var i = 0; i < firstVals.length; i += 1) sum += Math.max(0, Number(firstVals[i]) || 0);
+      sum = sum || 1;
+      var cx = w * 0.36, cy = h * 0.5, rad = Math.min(w * 0.28, h * 0.38);
+      var angle = -Math.PI / 2;
+      for (var k = 0; k < firstVals.length; k += 1) {
+        var frac = Math.max(0, Number(firstVals[k]) || 0) / sum;
+        var nextA = angle + frac * Math.PI * 2;
+        var x1 = cx + rad * Math.cos(angle), y1 = cy + rad * Math.sin(angle);
+        var x2 = cx + rad * Math.cos(nextA), y2 = cy + rad * Math.sin(nextA);
+        var large = frac > 0.5 ? 1 : 0;
+        var d = 'M ' + cx + ' ' + cy + ' L ' + x1 + ' ' + y1 + ' A ' + rad + ' ' + rad + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2 + ' Z';
+        svg.appendChild(svgEl('path', { d: d, fill: palette[k % palette.length] }));
+        angle = nextA;
+      }
+      if (el.kind === 'donut-chart') {
+        svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: rad * 0.52, fill: 'var(--r1-surface, #ffffff)' }));
+      }
+      return svg;
+    }
+    var padL = 44, padB = 34, padT = 18, padR = 16;
+    var plotW = Math.max(40, w - padL - padR), plotH = Math.max(30, h - padT - padB);
+    svg.appendChild(svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: 'var(--r1-diagram-line, #cbd5e1)', 'stroke-width': 1.5 }));
+    var count = Math.max(1, labels.length, series[0] && series[0].values ? series[0].values.length : 1);
+    if (el.kind === 'bar-chart') {
+      var groupW = plotW / count;
+      var sCount = Math.max(1, series.length);
+      var barW = Math.max(6, (groupW * 0.7) / sCount);
+      for (var sIdx = 0; sIdx < series.length; sIdx += 1) {
+        var col = series[sIdx].color || palette[sIdx % palette.length];
+        var sVals = series[sIdx].values || [];
+        for (var j = 0; j < sVals.length; j += 1) {
+          var v = Math.max(0, Number(sVals[j]) || 0);
+          var bh = (v / maxVal) * plotH;
+          var bx = padL + j * groupW + (groupW * 0.15) + sIdx * barW;
+          var by = padT + plotH - bh;
+          svg.appendChild(svgEl('rect', { x: bx, y: by, width: Math.max(4, barW - 2), height: Math.max(2, bh), rx: 4, fill: col }));
+        }
+      }
+    } else {
+      for (var sIdx2 = 0; sIdx2 < series.length; sIdx2 += 1) {
+        var col2 = series[sIdx2].color || palette[sIdx2 % palette.length];
+        var sVals2 = series[sIdx2].values || [];
+        var pts = [];
+        for (var pIdx = 0; pIdx < sVals2.length; pIdx += 1) {
+          var v2 = Math.max(0, Number(sVals2[pIdx]) || 0);
+          var px = count > 1 ? padL + (pIdx / (count - 1)) * plotW : padL + plotW / 2;
+          var py = padT + plotH - (v2 / maxVal) * plotH;
+          pts.push(px.toFixed(1) + ',' + py.toFixed(1));
+        }
+        if (el.kind === 'area-chart' && pts.length > 1) {
+          var areaPts = pts.concat([(padL + plotW).toFixed(1) + ',' + (padT + plotH).toFixed(1), padL.toFixed(1) + ',' + (padT + plotH).toFixed(1)]);
+          svg.appendChild(svgEl('polygon', { points: areaPts.join(' '), fill: col2, 'fill-opacity': '0.18' }));
+        }
+        if (pts.length > 0) {
+          svg.appendChild(svgEl('polyline', { points: pts.join(' '), fill: 'none', stroke: col2, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        }
+      }
+    }
+    for (var li = 0; li < labels.length; li += 1) {
+      var lx = padL + ((li + 0.5) / count) * plotW;
+      var txt = svgEl('text', { x: lx, y: h - 10, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--r1-diagram-muted, #64748b)' });
+      txt.textContent = String(labels[li] || '').slice(0, 14);
+      svg.appendChild(txt);
+    }
+    return svg;
+  }
+
   function renderCurrentSlide(animateTransition) {
     var slide = DECK.slides[state.slideIndex] || DECK.slides[0];
     if (!slide) return;
@@ -1333,8 +1600,11 @@ html, body {
     if (slide.sceneHtml) {
       var sceneWrap = document.createElement('div');
       sceneWrap.setAttribute('data-r1-mobile-scene', 'true');
+      sceneWrap.className = 'r1-stage ' + (slide.scopeClass || '');
       sceneWrap.style.position = 'absolute';
       sceneWrap.style.inset = '0';
+      sceneWrap.style.width = '100%';
+      sceneWrap.style.height = '100%';
       sceneWrap.style.pointerEvents = 'none';
       sceneWrap.innerHTML = slide.sceneHtml;
       stageEl.appendChild(sceneWrap);
@@ -1351,40 +1621,175 @@ html, body {
       node.style.height = el.h + 'px';
       node.style.opacity = String(el.opacity);
       if (el.rotation) node.style.transform = 'rotate(' + el.rotation + 'deg)';
-      if (el.fill) node.style.background = el.fill;
-      if (el.stroke && el.strokeWidth > 0) node.style.border = el.strokeWidth + 'px solid ' + el.stroke;
+      if (el.fill && el.kind !== 'polygon') node.style.background = el.fill;
+      if (el.stroke && el.strokeWidth > 0 && el.kind !== 'polygon' && el.kind !== 'line' && el.kind !== 'arrow' && el.kind !== 'divider' && el.kind !== 'diagram-connector') {
+        node.style.border = el.strokeWidth + 'px solid ' + el.stroke;
+      }
       if (el.radius) node.style.borderRadius = el.radius + 'px';
 
-      if (el.imgDataUrl) {
+      if (el.kind === 'html' && el.codeHtml) {
+        if (el.codeCss) {
+          var codeStyle = document.createElement('style');
+          codeStyle.textContent = el.codeCss;
+          node.appendChild(codeStyle);
+        }
+        var codeInner = document.createElement('div');
+        codeInner.className = 'r1-stage ' + (el.scopeClass || '');
+        codeInner.style.width = '100%';
+        codeInner.style.height = '100%';
+        codeInner.innerHTML = el.codeHtml;
+        node.appendChild(codeInner);
+      } else if (el.kind === 'media-frame' && el.imgDataUrl && (/^data:(video|audio)\//i.test(el.imgDataUrl) || (el.mediaMeta && (el.mediaMeta.kind === 'video' || el.mediaMeta.kind === 'audio')))) {
+        var isVid = /^data:video\//i.test(el.imgDataUrl) || (el.mediaMeta && el.mediaMeta.kind === 'video');
+        var mediaNode = document.createElement(isVid ? 'video' : 'audio');
+        mediaNode.src = el.imgDataUrl;
+        mediaNode.controls = true;
+        mediaNode.style.width = '100%';
+        mediaNode.style.height = '100%';
+        node.appendChild(mediaNode);
+      } else if (el.imgDataUrl) {
         var img = document.createElement('img');
         img.src = el.imgDataUrl;
         img.alt = '';
         img.style.width = '100%';
         img.style.height = '100%';
-        img.style.objectFit = 'cover';
+        img.style.objectFit = el.fit === 'fit' ? 'contain' : 'cover';
+        if (el.radius) img.style.borderRadius = el.radius + 'px';
         node.appendChild(img);
-      } else if (el.text && Array.isArray(el.text.paragraphs)) {
-        var textWrap = document.createElement('div');
-        textWrap.setAttribute('dir', 'auto');
-        textWrap.style.textAlign = el.text.alignment || 'start';
-        textWrap.style.lineHeight = String(el.text.lineHeight || 1.35);
-        for (var p = 0; p < el.text.paragraphs.length; p += 1) {
-          var pEl = document.createElement('div');
-          var runs = (el.text.paragraphs[p] && el.text.paragraphs[p].runs) || [];
-          for (var r = 0; r < runs.length; r += 1) {
-            var run = runs[r];
-            var span = document.createElement('span');
-            span.textContent = run.text || '';
-            if (run.fontFamily) span.style.fontFamily = run.fontFamily;
-            if (run.fontSize) span.style.fontSize = run.fontSize + 'px';
-            if (run.weight === 'bold') span.style.fontWeight = '700';
-            if (run.italic) span.style.fontStyle = 'italic';
-            if (run.color) span.style.color = run.color;
-            pEl.appendChild(span);
-          }
-          textWrap.appendChild(pEl);
+      } else if (el.kind === 'table' && el.tableData) {
+        var td = el.tableData;
+        var tbl = document.createElement('table');
+        tbl.style.width = '100%';
+        tbl.style.borderCollapse = 'collapse';
+        var thead = document.createElement('thead');
+        var htr = document.createElement('tr');
+        var headers = td.headers || [];
+        for (var hi = 0; hi < headers.length; hi += 1) {
+          var th = document.createElement('th');
+          th.textContent = headers[hi];
+          th.style.padding = '10px 14px';
+          th.style.textAlign = 'start';
+          th.style.fontSize = '13px';
+          th.style.fontWeight = '700';
+          th.style.background = (td.style && td.style.headerBackground) || 'var(--r1-diagram-surface, #f8fafc)';
+          th.style.color = (td.style && td.style.headerColor) || 'var(--r1-diagram-text, #0f172a)';
+          th.style.borderBottom = '2px solid var(--r1-diagram-accent, #047857)';
+          htr.appendChild(th);
         }
-        node.appendChild(textWrap);
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+        var tbody = document.createElement('tbody');
+        var rows = td.rows || [];
+        for (var ri = 0; ri < rows.length; ri += 1) {
+          var tr = document.createElement('tr');
+          var row = rows[ri] || [];
+          for (var ci = 0; ci < row.length; ci += 1) {
+            var cell = document.createElement('td');
+            cell.textContent = row[ci];
+            cell.style.padding = '10px 14px';
+            cell.style.textAlign = 'start';
+            cell.style.fontSize = String((td.style && td.style.fontSize) || 15) + 'px';
+            cell.style.color = (td.style && td.style.color) || 'var(--r1-diagram-text, #0f172a)';
+            cell.style.borderBottom = '1px solid var(--r1-diagram-line, #e2e8f0)';
+            tr.appendChild(cell);
+          }
+          tbody.appendChild(tr);
+        }
+        tbl.appendChild(tbody);
+        node.appendChild(tbl);
+      } else if (el.kind === 'bar-chart' || el.kind === 'line-chart' || el.kind === 'pie-chart' || el.kind === 'donut-chart' || el.kind === 'area-chart') {
+        node.appendChild(renderChartSvgMobile(el));
+      } else if (el.kind === 'timeline' && el.timelineData) {
+        var tl = el.timelineData;
+        var tlWrap = document.createElement('div');
+        tlWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:100%;height:100%;color:var(--r1-diagram-text,#111827);';
+        if (tl.title) {
+          var tlTitle = document.createElement('div');
+          tlTitle.style.cssText = 'font-weight:700;font-size:18px;';
+          tlTitle.textContent = tl.title;
+          tlWrap.appendChild(tlTitle);
+        }
+        var tlGrid = document.createElement('div');
+        tlGrid.style.cssText = 'display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;align-items:stretch;flex:1;';
+        var evs = tl.events || [];
+        for (var ei = 0; ei < evs.length; ei += 1) {
+          var ev = evs[ei];
+          var card = document.createElement('div');
+          card.style.cssText = 'background:var(--r1-diagram-surface,#fff);border:1px solid var(--r1-diagram-line,#e2e8f0);border-top:3px solid var(--r1-diagram-accent,#047857);border-radius:10px;padding:10px 12px;';
+          if (ev.date) {
+            var dEl = document.createElement('div');
+            dEl.style.cssText = 'font-size:11px;font-weight:700;color:var(--r1-diagram-accent,#047857);margin-bottom:3px;';
+            dEl.textContent = ev.date;
+            card.appendChild(dEl);
+          }
+          var lEl = document.createElement('div');
+          lEl.style.cssText = 'font-weight:700;font-size:14px;color:var(--r1-diagram-text,#111827);';
+          lEl.textContent = ev.label || '';
+          card.appendChild(lEl);
+          if (ev.description) {
+            var descEl = document.createElement('div');
+            descEl.style.cssText = 'font-size:12px;color:var(--r1-diagram-muted,#57534e);margin-top:4px;';
+            descEl.textContent = ev.description;
+            card.appendChild(descEl);
+          }
+          tlGrid.appendChild(card);
+        }
+        tlWrap.appendChild(tlGrid);
+        node.appendChild(tlWrap);
+      } else if (el.kind === 'flowchart' && el.diagramData) {
+        var dg = el.diagramData;
+        var dgWrap = document.createElement('div');
+        dgWrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:100%;';
+        var nodes = dg.nodes || [];
+        for (var ni = 0; ni < nodes.length; ni += 1) {
+          var ndBox = document.createElement('div');
+          ndBox.style.cssText = 'flex:1;background:var(--r1-diagram-surface,#fff);border:2px solid var(--r1-diagram-accent,#047857);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;text-align:center;color:var(--r1-diagram-text,#111827);';
+          ndBox.textContent = (ni + 1) + '. ' + (nodes[ni].label || '');
+          dgWrap.appendChild(ndBox);
+          if (ni < nodes.length - 1) {
+            var sep = document.createElement('span');
+            sep.style.cssText = 'font-weight:700;color:var(--r1-diagram-accent,#047857);font-size:18px;';
+            sep.textContent = slide.rtl ? '←' : '→';
+            dgWrap.appendChild(sep);
+          }
+        }
+        node.appendChild(dgWrap);
+      } else if (el.kind === 'polygon') {
+        var sides = Math.max(3, Math.min(12, Math.floor(el.sides || 6)));
+        var ptsPoly = [];
+        for (var siP = 0; siP < sides; siP += 1) {
+          var aP = (siP / sides) * Math.PI * 2 - Math.PI / 2;
+          ptsPoly.push((50 + 48 * Math.cos(aP)).toFixed(2) + ',' + (50 + 48 * Math.sin(aP)).toFixed(2));
+        }
+        var pSvg = svgEl('svg', { width: '100%', height: '100%', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+        pSvg.appendChild(svgEl('polygon', { points: ptsPoly.join(' '), fill: el.fill || '#3b82f6', stroke: el.strokeWidth > 0 && el.stroke ? el.stroke : 'none', 'stroke-width': el.strokeWidth || 0 }));
+        node.appendChild(pSvg);
+      } else if (el.kind === 'circle' || el.kind === 'ellipse') {
+        node.style.borderRadius = '50%';
+        appendRichText(node, el);
+      } else if (el.kind === 'line' || el.kind === 'arrow' || el.kind === 'divider' || el.kind === 'diagram-connector') {
+        var lSvg = svgEl('svg', { width: '100%', height: '100%' });
+        lSvg.appendChild(svgEl('line', { x1: 0, y1: '50%', x2: '100%', y2: '50%', stroke: el.stroke || 'var(--r1-diagram-line, #374151)', 'stroke-width': el.strokeWidth || 2 }));
+        node.appendChild(lSvg);
+      } else if (el.kind === 'stat-card' || el.kind === 'callout' || el.kind === 'quote') {
+        if (el.kind === 'stat-card') {
+          node.style.background = el.fill || 'var(--r1-diagram-surface, #ffffff)';
+          node.style.border = (el.strokeWidth > 0 && el.stroke) ? (el.strokeWidth + 'px solid ' + el.stroke) : '1px solid var(--r1-diagram-line, #e2e8f0)';
+          node.style.borderRadius = String(el.radius || 16) + 'px';
+          node.style.padding = '22px 24px';
+          node.style.borderTop = '4px solid var(--r1-diagram-accent, #047857)';
+        } else {
+          node.style.borderInlineStart = '4px solid var(--r1-diagram-accent, #047857)';
+          node.style.paddingInlineStart = '20px';
+          if (el.kind === 'callout') {
+            node.style.background = el.fill || 'var(--r1-diagram-surface, #f8fafc)';
+            node.style.padding = '16px 20px';
+            node.style.borderRadius = String(el.radius || 12) + 'px';
+          }
+        }
+        appendRichText(node, el);
+      } else {
+        appendRichText(node, el);
       }
       stageEl.appendChild(node);
     }

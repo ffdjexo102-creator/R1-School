@@ -154,13 +154,26 @@ describe('Electron ServerHost and DesktopAuth modules', () => {
   it('picks a dynamic loopback port on 127.0.0.1 even when preferred port is occupied', async () => {
     const serverHost = nodeRequire(path.join(ROOT, 'desktop', 'server-host.cjs'));
     const blocker = net.createServer();
-    await new Promise<void>((resolve) => blocker.listen(47573, '127.0.0.1', resolve));
+    let occupiedAlready = false;
+    await new Promise<void>((resolve, reject) => {
+      blocker.once('error', (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EADDRINUSE') {
+          occupiedAlready = true;
+          resolve();
+        } else {
+          reject(err);
+        }
+      });
+      blocker.listen(47573, '127.0.0.1', resolve);
+    });
     try {
       const port = await serverHost.pickPort();
       expect(port).toBeGreaterThan(47573);
       expect(Number.isInteger(port)).toBe(true);
     } finally {
-      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+      if (!occupiedAlready) {
+        await new Promise<void>((resolve) => blocker.close(() => resolve()));
+      }
     }
   });
 
@@ -269,5 +282,58 @@ describe('Desktop onboarding route behavior', () => {
     expect((await res.json()).ok).toBe(true);
     expect(rpcMock).toHaveBeenCalledTimes(1);
     expect(rpcMock.mock.calls[0][0]).toBe('submit_my_welcome_onboarding');
+  });
+
+  it('preserves this binding on supabase.auth.getSession, reads chunked sb cookies, and falls back when fallbackOnAuthRejected is enabled', async () => {
+    process.env.R1_DESKTOP = '1';
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.R1_TRUSTED_CLOUD_ORIGIN = 'https://cloud.r1.example';
+
+    class BoundAuthClient {
+      private token = 'bound-session-jwt';
+      async getSession() {
+        // Detaching this method loses `this` and would throw or return undefined.
+        return { data: { session: { access_token: this.token } } };
+      }
+    }
+
+    vi.doMock('@/lib/supabase/server', () => ({
+      createServerSupabaseClient: () => ({ auth: new BoundAuthClient() }),
+    }));
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ sharing: { visibility: 'private' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const mod = await import('@/lib/desktop/cloud-proxy');
+    const req1 = new NextRequest('http://127.0.0.1:47573/api/presentations/123/share');
+    const okRes = await mod.forwardToTrustedCloud(req1, { requireAuthToken: true });
+    expect(okRes?.status).toBe(200);
+    expect((fetchMock.mock.calls[0][1].headers as Headers).get('authorization')).toBe('Bearer bound-session-jwt');
+
+    // Fallback when cloud returns 401 and route already passed local requireAuth()
+    const fallbackOn401 = await mod.forwardToTrustedCloud(req1, {
+      requireAuthToken: true,
+      fallbackOnAuthRejected: true,
+    });
+    expect(fallbackOn401).toBeNull();
+
+    // Chunked base64- Supabase auth cookie extraction
+    const b64Payload =
+      'base64-' +
+      Buffer.from(JSON.stringify({ access_token: 'chunked-jwt-token', refresh_token: 'rt' }), 'utf8')
+        .toString('base64')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    const half = Math.ceil(b64Payload.length / 2);
+    const reqCookie = new NextRequest('http://127.0.0.1:47573/api/presentations/123/share', {
+      headers: {
+        cookie: `sb-proj-auth-token.0=${b64Payload.slice(0, half)}; sb-proj-auth-token.1=${b64Payload.slice(half)}`,
+      },
+    });
+    expect(mod.extractAccessTokenFromRequestCookies(reqCookie)).toBe('chunked-jwt-token');
   });
 });

@@ -32,3 +32,5 @@ export * from './r1pt-web-verifier';
 export * from './r1pt-browser-export';
 export * from './r1pt-export-pipeline';
 export * from './r1pt-package-io';
+export * from './runtime-adapter';
+export * from './browser-runtime-adapter';

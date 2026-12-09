@@ -90,7 +90,11 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   if (isDesktopCloudProxyActive()) {
-    const proxied = await forwardToTrustedCloud(req, { fallbackOnUnreachable: true, requireAuthToken: true });
+    const proxied = await forwardToTrustedCloud(req, {
+      fallbackOnUnreachable: true,
+      fallbackOnAuthRejected: true,
+      requireAuthToken: true,
+    });
     if (proxied) return proxied;
   }
   const row = await ownedDocument(params.id, auth.user.id);
@@ -163,7 +167,11 @@ export async function PUT(req: NextRequest, props: { params: Promise<{ id: strin
   });
   if (limited.response) return limited.response;
   if (isDesktopCloudProxyActive()) {
-    const proxied = await forwardToTrustedCloud(req, { fallbackOnUnreachable: true, requireAuthToken: true });
+    const proxied = await forwardToTrustedCloud(req, {
+      fallbackOnUnreachable: true,
+      fallbackOnAuthRejected: true,
+      requireAuthToken: true,
+    });
     if (proxied) return proxied;
   }
 

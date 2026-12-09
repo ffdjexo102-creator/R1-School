@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Presentation, PresentationElement, Slide } from '@/lib/presentations/schema';
 import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
+import { themeCssVars } from '@/lib/presentations/themes';
 import { evaluateFragmentStep } from '@/lib/presentations/v4/fragment-system';
 import { isSafeHyperFramesSceneSource } from '@/lib/presentations/v4/hyperframes-adapter';
 import type { ElementV4, PresentationIRv4, SceneDefinition, SlideV4 } from '@/lib/presentations/v4/ir';
@@ -251,6 +252,13 @@ export function AnimatedSlideStage({
             data-testid="r1-animated-slide-stage"
             className={STAGE_BASELINE_CLASS}
             style={{
+              ...themeCssVars({
+                accent: theme.spec.colors.accent,
+                muted: theme.spec.colors.muted,
+                surface: theme.spec.colors.surface,
+                text: theme.spec.colors.text,
+                line: theme.spec.colors.line,
+              }),
               ...(theme.cssCustomProperties as React.CSSProperties),
               position: 'relative',
               width: stageW,

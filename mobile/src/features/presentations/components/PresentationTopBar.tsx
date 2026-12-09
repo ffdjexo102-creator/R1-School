@@ -12,6 +12,7 @@ import {
   Pressable,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -63,6 +64,8 @@ export function PresentationTopBar({
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
+  const hideSyncText = compactLandscape || winWidth < 400;
   const [renaming, setRenaming] = useState(false);
   const [draftTitle, setDraftTitle] = useState(title);
 
@@ -148,7 +151,7 @@ export function PresentationTopBar({
             },
           ]}>
           {syncIcon}
-          {!compactLandscape ? (
+          {!hideSyncText ? (
             <AppText
               variant="caption"
               style={{

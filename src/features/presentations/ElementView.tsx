@@ -434,20 +434,35 @@ function ElementViewInner({ el }: { el: PresentationElement }) {
         </div>
       );
     case 'rect': case 'rounded-rect': case 'media-frame': {
-      // Video/audio media (Phase 7): a signed-URL `imageUrl` with video/audio
-      // mime rides on media-frame; playback config lives in metadata.media.
-      if (el.kind === 'media-frame' && el.imageUrl && /\.(mp4|webm|mp3|wav)([?#]|$)/i.test(el.imageUrl)) {
+      // Video/audio media (Phase 7 + Studio 4.0 offline packages): signed-URL,
+      // blob:, or data: media rides on `media-frame`; config lives in metadata.media.
+      if (el.kind === 'media-frame' && el.imageUrl) {
         const pb = (((el.metadata as Record<string, unknown> | undefined)?.media ?? {}) as Record<string, unknown>);
         const src = el.imageUrl;
-        const common = {
-          src,
-          autoPlay: Boolean(pb.autoplay),
-          loop: Boolean(pb.loop),
-          muted: Boolean(pb.muted),
-          controls: true,
-          style: { width: '100%', height: '100%', objectFit: 'contain' as const },
-        };
-        return /\.(mp4|webm)([?#]|$)/i.test(src) ? <video {...common} /> : <audio {...common} />;
+        const metaKind = typeof pb.kind === 'string' ? pb.kind.toLowerCase() : '';
+        const metaMime = typeof pb.mimeType === 'string' ? pb.mimeType.toLowerCase() : '';
+        const isVideo =
+          /\.(mp4|webm)([?#]|$)/i.test(src) ||
+          /^data:video\//i.test(src) ||
+          metaKind === 'video' ||
+          metaMime.startsWith('video/');
+        const isAudio =
+          !isVideo &&
+          (/\.(mp3|wav|ogg|m4a)([?#]|$)/i.test(src) ||
+            /^data:audio\//i.test(src) ||
+            metaKind === 'audio' ||
+            metaMime.startsWith('audio/'));
+        if (isVideo || isAudio) {
+          const common = {
+            src,
+            autoPlay: Boolean(pb.autoplay),
+            loop: Boolean(pb.loop),
+            muted: Boolean(pb.muted),
+            controls: true,
+            style: { width: '100%', height: '100%', objectFit: 'contain' as const },
+          };
+          return isVideo ? <video {...common} /> : <audio {...common} />;
+        }
       }
       return <div style={{ ...cssAppearance(el), width: '100%', height: '100%' }} />;
     }

@@ -664,10 +664,11 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             </button>
           )}
 
-          <ToolDivider />
+          <span className="hidden min-w-0 flex-1 md:block" aria-hidden="true" />
+          <ToolDivider className="hidden md:inline-block" />
 
           {isPhone ? (
-            <div className="flex items-center gap-2 max-md:order-5 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto">
+            <div className="r1-scroll-none flex items-center gap-1.5 max-md:order-5 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:py-0.5">
               {secondaryTools}
             </div>
           ) : (
@@ -678,7 +679,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             label="Present"
             keys="F5"
             variant="primary"
-            className="max-md:order-4"
+            className="ms-auto max-md:order-4 md:hidden"
             onClick={() => {
               // Fullscreen is requested HERE, inside the click gesture, because
               // the browser rejects it from an effect once this mode mounts.
@@ -698,10 +699,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
         {/* ── tools ──────────────────────────────────────────────────────── */}
         <div className="shrink-0 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
           <Toolbar
-            onPresent={() => {
-          requestFullscreenBestEffort();
-          setPresenting(true);
-        }}
+            onPresent={isPhone ? undefined : () => {
+              requestFullscreenBestEffort();
+              setPresenting(true);
+            }}
             onOpenHistory={shared ? undefined : () => setHistoryOpen(true)}
             onToggleProperties={() => {
               if (dockOpen && dockTab === 'properties') setDockOpen(false);

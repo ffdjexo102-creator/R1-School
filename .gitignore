@@ -46,3 +46,7 @@ public/modelToUsed.glb
 *firebase-adminsdk*.json
 *service-account*.json
 **/google-services.json
+
+# Remotion film assets (generated from raw recording)
+remotion-assets/
+out/

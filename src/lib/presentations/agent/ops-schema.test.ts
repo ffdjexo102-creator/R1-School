@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentOpSchema, AgentResponseSchema, assertNoDangerousMarkup, parseAgentResponse } from './ops-schema';
+import { AgentOpSchema, AgentResponseSchema, assertNoDangerousMarkup, collectReferencedAssetIds, parseAgentResponse } from './ops-schema';
 
 describe('agent operation schema', () => {
   it('accepts valid ops', () => {
@@ -65,5 +65,91 @@ describe('agent operation schema', () => {
     expect(() => parseAgentResponse({ plan: [], operations: ops, summary: [] })).toThrow(/at most 120|max|too many/i);
     const ok = parseAgentResponse({ plan: ['p'], operations: [{ op: 'update_title', title: 'T' }], summary: ['Rename'], destructive: false });
     expect(ok.operations).toHaveLength(1);
+  });
+
+  it('recovers common AI discriminator aliases, wrappers, flat source payloads, and new transition kinds', () => {
+    const parsed = parseAgentResponse({
+      plan: ['Coerce aliases cleanly'],
+      summary: ['Recovered batch'],
+      destructive: false,
+      ops: [
+        { type: 'update_slide', params: { slideRef: 's1', name: 'Agenda' } },
+        { action: 'update_slide', payload: { slideId: 's1', background: '#0F172A' } },
+        { operation: 'update_element', elementId: 'el-1', content: 'Updated lead copy' },
+        {
+          tool: 'set_slide_source',
+          slideId: 's1',
+          html: '<section class="r1-stage"><img src="r1-asset://img-1" /></section>',
+          css: '.r1-stage{padding:48px}',
+          js: null,
+        },
+        { cmd: 'add_image', slideId: 's1', ref: 'pic1' },
+        { name: 'add_text', slideId: 's1' },
+        { op: 'add_heading', slideId: 's1' },
+        { op: 'add_chart', slideId: 's1' },
+        { op: 'add_diagram', slideId: 's1' },
+        { op: 'set_motion', elementId: 'el-1', animation: { entrance: { type: 'fade', duration: 0.45 } } },
+        { op: 'set_slide_transition', slideId: 's1', transition: 'zoom' },
+        { op: 'set_slide_transition', slideId: 's1', transition: 'wipe' },
+        { op: 'set_slide_transition', slideId: 's1', transition: 'dissolve' },
+        { op: 'add_fragment', targetId: 'el-1' },
+        { op: 'noop' },
+      ],
+    });
+
+    const ops = parsed.operations;
+    expect(ops).toHaveLength(13);
+    expect(ops[0]).toMatchObject({ op: 'rename_slide', slideRef: 's1', name: 'Agenda' });
+    expect(ops[1]).toMatchObject({ op: 'set_slide_background', slideId: 's1', fill: '#0F172A' });
+    expect(ops[2]).toMatchObject({ op: 'update_text', elementId: 'el-1' });
+    expect(ops[3]).toMatchObject({
+      op: 'set_slide_source',
+      slideId: 's1',
+      source: {
+        html: '<section class="r1-stage"><img src="r1-asset://img-1" /></section>',
+        css: '.r1-stage{padding:48px}',
+        js: '',
+      },
+    });
+    expect(ops[4]).toMatchObject({ op: 'add_element', kind: 'image', ref: 'pic1' });
+    expect(ops[5]).toMatchObject({ op: 'add_element', kind: 'paragraph' });
+    expect(ops[6]).toMatchObject({ op: 'add_element', kind: 'heading' });
+    expect(ops[7]).toMatchObject({ op: 'add_element', kind: 'bar-chart' });
+    expect(ops[8]).toMatchObject({ op: 'add_element', kind: 'flowchart' });
+    expect(ops[9]).toMatchObject({ op: 'set_animation', elementId: 'el-1' });
+    expect(ops[10]).toMatchObject({ op: 'set_slide_transition', transition: 'zoom' });
+    expect(ops[11]).toMatchObject({ op: 'set_slide_transition', transition: 'wipe' });
+    expect(ops[12]).toMatchObject({ op: 'set_slide_transition', transition: 'fade' });
+  });
+
+  it('collects referenced asset IDs across r1-asset://, data-r1-asset, and /api/files/<id>/raw', () => {
+    const ops = [
+      AgentOpSchema.parse({
+        op: 'set_slide_source',
+        slideId: 's1',
+        source: {
+          html: '<img src="r1-asset://asset-a" /><img src="/api/files/asset-b/raw" data-r1-asset="asset-c" />',
+          css: '',
+          js: '',
+        },
+      }),
+      AgentOpSchema.parse({
+        op: 'set_custom_code',
+        elementId: 'e1',
+        code: { html: '<img src="/api/files/asset-d/raw" />', css: '', js: '' },
+      }),
+      AgentOpSchema.parse({
+        op: 'add_element',
+        kind: 'image-slot',
+        props: { imageSlot: { subject: 'Lab', assetId: 'asset-e' } },
+      }),
+    ];
+    expect(collectReferencedAssetIds(ops).sort()).toEqual([
+      'asset-a',
+      'asset-b',
+      'asset-c',
+      'asset-d',
+      'asset-e',
+    ]);
   });
 });

@@ -582,7 +582,7 @@ export async function runParallelDeckGeneration(
               model,
               timeoutMs: budget.timeoutMsFor(shardTimeoutMs),
               signal: budget.signal,
-              noRetry: true,
+              noRetry: !retryOnDefect || attempt > 0 || budget.remainingMs() <= 25_000,
               maxAttempts: 1,
               maxRetries: 0,
             },

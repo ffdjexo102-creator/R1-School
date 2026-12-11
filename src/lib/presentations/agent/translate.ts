@@ -21,6 +21,62 @@ export interface ResolvedAssetEntry {
   aspect?: string;
 }
 
+const R1_ASSET_SCHEME_RE = /\br1-asset:\/\/([A-Za-z0-9_-]{1,80})\b/g;
+
+/**
+ * Resolve verified `r1-asset://<id>` placeholders inside authored HTML scenes
+ * (`set_slide_source` / `set_custom_code` / `html` elements) against the caller's
+ * server-verified `resolvedAssets` map, rewriting them strictly to same-origin
+ * authenticated `/api/files/<id>/raw` URLs with `data-r1-asset="<id>"`.
+ * Fails closed if an unknown or unauthorized asset ID is referenced.
+ */
+function resolveVerifiedSceneAssets(
+  code: unknown,
+  resolvedAssets?: ReadonlyMap<string, ResolvedAssetEntry>,
+): unknown {
+  if (!code || typeof code !== 'object' || Array.isArray(code)) return code;
+  const obj = code as { html?: unknown; css?: unknown; js?: unknown };
+  if (typeof obj.html !== 'string' || !obj.html) return code;
+
+  const html = obj.html;
+  const hasScheme = R1_ASSET_SCHEME_RE.test(html);
+  R1_ASSET_SCHEME_RE.lastIndex = 0;
+  const hasRawApi = /\/api\/files\/[A-Za-z0-9_-]{1,80}\/raw\b/.test(html);
+  if (!hasScheme && !hasRawApi) return code;
+
+  let nextHtml = html.replace(R1_ASSET_SCHEME_RE, (_full, rawId: string) => {
+    const asset = resolvedAssets?.get(rawId);
+    if (!asset || !asset.signedUrl) {
+      throw new Error(`Unknown or unauthorized uploaded visual asset "${rawId}"`);
+    }
+    return `/api/files/${encodeURIComponent(rawId)}/raw`;
+  });
+
+  // Also ensure any pre-rewritten /api/files/<id>/raw reference is ownership-verified during this transaction
+  if (hasRawApi) {
+    const apiRe = /\/api\/files\/([A-Za-z0-9_-]{1,80})\/raw\b/g;
+    for (const m of nextHtml.matchAll(apiRe)) {
+      const rawId = decodeURIComponent(m[1]);
+      if (resolvedAssets && !resolvedAssets.has(rawId)) {
+        throw new Error(`Unknown or unauthorized uploaded visual asset "${rawId}"`);
+      }
+    }
+  }
+
+  // Stamp data-r1-asset="<id>" onto <img> tags referencing /api/files/<id>/raw when not already set
+  nextHtml = nextHtml.replace(
+    /<img\b([^>]*?)\bsrc=(["'])\/api\/files\/([A-Za-z0-9_-]{1,80})\/raw\2([^>]*)>/gi,
+    (full, pre: string, q: string, idPart: string, post: string) => {
+      if (/\bdata-r1-asset\s*=/i.test(pre) || /\bdata-r1-asset\s*=/i.test(post)) {
+        return full;
+      }
+      return `<img${pre} src=${q}/api/files/${idPart}/raw${q} data-r1-asset="${idPart}"${post}>`;
+    },
+  );
+
+  return nextHtml === html ? code : { ...obj, html: nextHtml };
+}
+
 export interface RefScope {
   slides: Map<string, string>;
   elements: Map<string, string>;
@@ -298,19 +354,12 @@ export function translateOp(
       // slide created earlier in the same batch.
       const slideId = resolveSlide(scope, op.slideRef ?? op.slideId ?? defaultSlideId);
       if (!doc.slides.some((s) => s.id === slideId)) throw new Error(`Unknown slide ${op.slideId}`);
-      assertCodePayloadIsBounded(op.source);
-      // No design-specific bar here: this command is the canonical write path
-      // for BOTH a generated design and a human's Coding Mode edit, and a
-      // legitimate hand-written scene can be a small fragment. Design quality is
-      // enforced by the design pipeline, which inspects and refines its own
-      // artifact before emitting this op. The security boundary is unchanged:
-      // `set_slide_source` sanitizes and canonicalizes every payload.
-      // The source is formatted for the agent path (readable, replay-stable);
-      // a Coding-Mode edit of the same slide is stored exactly as written.
+      const resolvedSource = resolveVerifiedSceneAssets(op.source, resolvedAssets);
+      assertCodePayloadIsBounded(resolvedSource);
       return {
         type: 'set_slide_source', label: 'AI: author slide source',
         payload: {
-          slideId, source: formatCodePayload(op.source, SLIDE_SOURCE_LIMITS),
+          slideId, source: formatCodePayload(resolvedSource, SLIDE_SOURCE_LIMITS),
           ...(op.expectedSourceVersion !== undefined ? { expectedSourceVersion: op.expectedSourceVersion } : {}),
           ...(op.narrative ? { narrative: op.narrative } : {}),
         },
@@ -382,7 +431,8 @@ export function translateOp(
         if (!baseProps.code || typeof baseProps.code !== 'object' || Array.isArray(baseProps.code)) {
           throw new Error('add_element.html: props.code must be an authored {html, css, js} payload');
         }
-        baseProps.code = formatCodePayload(baseProps.code, CUSTOM_CODE_LIMITS);
+        const resolvedBlockCode = resolveVerifiedSceneAssets(baseProps.code, resolvedAssets);
+        baseProps.code = formatCodePayload(resolvedBlockCode, CUSTOM_CODE_LIMITS);
       }
       return {
         type: 'add_element', label: `AI: add ${op.kind}`,
@@ -534,10 +584,11 @@ export function translateOp(
       const { slideId, id } = locateOne(doc, scope, op.elementId, op, defaultSlideId);
       const el = findElement(doc, slideId, id);
       requireCaps(el.kind, id, ['custom-code'], 'set_custom_code');
-      assertCodePayloadIsBounded(op.code);
+      const resolvedCode = resolveVerifiedSceneAssets(op.code, resolvedAssets);
+      assertCodePayloadIsBounded(resolvedCode);
       return {
         type: 'set_custom_code', label: 'AI: author code',
-        payload: { slideId, elementId: id, code: formatCodePayload(op.code, CUSTOM_CODE_LIMITS) },
+        payload: { slideId, elementId: id, code: formatCodePayload(resolvedCode, CUSTOM_CODE_LIMITS) },
       };
     }
     case 'apply_theme': {

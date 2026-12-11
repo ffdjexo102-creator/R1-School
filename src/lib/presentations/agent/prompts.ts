@@ -16,13 +16,14 @@ function getThemeNames(): string[] {
 
 const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT & ART DIRECTION SYSTEM (.r1-stage + vars --r1-bg, --r1-surface, --r1-surface-alt, --r1-text, --r1-muted, --r1-accent, --r1-accent-2, --r1-line, --r1-font-display, --r1-font-body):
 - Avoid uniform "header + 3 cards" repetition: match composition (\`data-layout="..."\` on root <section>) to content shape:
-  1. Hero covers: \`cinematic-asymmetric-hero\` (60/40 thesis + bespoke artwork) or \`editorial-poster-cover\` (full-width masthead + bottom strip)
+  1. Hero covers: \`cinematic-asymmetric-hero\` (.r1-circle-photo, .r1-dot-grid, diagonal wedge, accent slashes) or \`editorial-poster-cover\` (full-width masthead + bottom strip)
   2. Systems/mechanisms: \`layered-architecture-stage\` (full-width stacked tiers SVG) or \`network-constellation-stage\` (38/62 hub-and-spoke SVG)
-  3. Flows & time: \`process-flow-pipeline\` (curved SVG connectors) or \`chronological-ribbon-stage\` (.r1-timeline-axis-line)
-  4. Comparisons & data: \`structured-comparison-lanes\` (table/lanes) or \`data-story-canvas\` (headline metric + calibrated SVG bar/line/donut chart — verified numbers ONLY)
-  5. Geography, metaphors & breaks: \`spatial-atlas-composition\` (graticule SVG map), \`visual-metaphor-spotlight\`, \`split-42-58-showcase\` (verified assetId/visual), \`asymmetric-bento-mosaic\`, \`typographic-manifesto-band\`, \`chapter-monument-divider\`, \`synthesis-closing-matrix\`
+  3. Flows & time: \`process-flow-pipeline\` (.r1-chevron-flow > .r1-chevron-col > .r1-chevron-head + .r1-chevron-body) or \`chronological-ribbon-stage\` (.r1-timeline-axis-line)
+  4. Comparisons & data: \`structured-comparison-lanes\` (table/lanes) or \`data-story-canvas\` (headline metric, .r1-ring-row, calibrated SVG chart — verified numbers ONLY)
+  5. Showcases, cards & breaks: \`split-42-58-showcase\` (.r1-diag-mask for photos), \`asymmetric-bento-mosaic\` (.r1-num-pill-stack > .r1-num-pill), .r1-band-header + .r1-service-grid, .r1-kpi-bridge, \`spatial-atlas-composition\`, \`visual-metaphor-spotlight\`, \`typographic-manifesto-band\`, \`chapter-monument-divider\`, \`synthesis-closing-matrix\`
+- Embedding User Images inside HTML Scenes: use \`<img src="r1-asset://<assetId>" alt="..." class="r1-photo-cover" />\` inside .r1-circle-photo / .r1-diag-mask frames (or add_element kind:"image" with props:{assetId}). NEVER invent external http/https URLs.
 - Legacy UI Kit classes (also supported): .r1-scene, .r1-header-block, .r1-editorial-grid, .r1-split-stage, .r1-bento-grid, .r1-kpi-grid > .r1-kpi-card (.r1-kpi-value >=56px), .r1-compare-grid, .r1-process-flow, .r1-timeline-rail, .r1-diagram-stage, .r1-divider-stage, .r1-close-stage, .r1-eyebrow, .r1-callout-box, .r1-source-note
-- Motion Choreography classes (pre-loaded, finite 1x both <=1.2s): .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..4, .r1-anim-rule, .r1-anim-svg-draw
+- HyperFrames & Motion Choreography (finite 1x both <=1.4s): .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..6, .r1-hf-clip-circle, .r1-hf-clip-diag, .r1-hf-chevron, .r1-hf-float-card, .r1-hf-bar-rise, .r1-hf-ring-draw, .r1-anim-rule, .r1-anim-svg-draw; add data-fragment="1|2|3" for progressive reveals.
 
 ${AGENT_ICON_CATALOG_PROMPT}
 
@@ -32,7 +33,7 @@ ART-DIRECTED COMPOSITION PRINCIPLES:
 - Stage Discipline: Root <section> fills 1280x720 (box-sizing: border-box; overflow: hidden); set min-height: 0 on grid/flex children; <=60 words/slide.`;
 
 const OP_REFERENCE = `OPERATION LANGUAGE (emit ONLY exact snake_case fields):
-Slides: create_slide{ref?,name?,afterSlideId?} duplicate_slide{slideId?|slideRef?} delete_slide{slideId?|slideRef?} reorder_slide{slideId?|slideRef?,toIndex} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_notes{slideId?|slideRef?,notes} toggle_slide_hidden{slideId?|slideRef?,hidden} set_slide_transition{slideId?|slideRef?,transition,duration?} (transition: none|fade|slide|reveal|morph|push|split). Every slide op accepts slideRef, slideId, or defaults to current slide.
+Slides: create_slide{ref?,name?,afterSlideId?} duplicate_slide{slideId?|slideRef?} delete_slide{slideId?|slideRef?} reorder_slide{slideId?|slideRef?,toIndex} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_notes{slideId?|slideRef?,notes} toggle_slide_hidden{slideId?|slideRef?,hidden} set_slide_transition{slideId?|slideRef?,transition,duration?} (transition: none|fade|slide|reveal|morph|push|split|wipe|zoom). Every slide op accepts slideRef, slideId, or defaults to current slide.
 Elements: add_element{slideId?|slideRef?,kind,ref?,x?,y?,w?,h?,props?} duplicate_element{elementIds[]} remove_element{elementIds[]} move_element{moves:{id:{x,y}}} resize_element{elementId,w,h,x?,y?} rotate_element{elementId,rotation} update_text{elementId,text} update_run{elementId,paragraph,run,patch} update_appearance{elementIds[],appearance} set_layer{elementId,layerOp} (forward|front|backward|back) set_lock{elementIds[],locked} set_hidden{elementIds[],hidden} update_slot{elementId,subject?,aspect?} set_crop{elementId,crop|null,fit?,focalX?,focalY?} (fit: fit|fill) update_media{slideId?|slideRef?,elementId,imageUrl?,media?}.
 Composition: group{elementIds[]} ungroup{groupId} align{elementIds[],alignOp} (left|center-h|right|top|center-v|bottom, never "middle") distribute{elementIds[],orientation} stack{elementIds[],direction,gap?,align?} (orientation: horizontal|vertical; direction: row|column; stack align: start|center|end) update_data{elementId,field,value} (field: tableData|chartData|timelineData|diagramData).
 Presentation: apply_theme{theme} update_theme{theme:{name?,variant?:hero|editorial|minimal|two-column|data|quote|divider,tokens?,fontPair?:{display?,body?,mono?}}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?("concise 2-6 word label, <=120 chars"),narrativeArc?,visualLanguage?}} (apply_theme = R1 base theme; update_theme = bespoke palette tokens + typography stacks).
@@ -61,7 +62,7 @@ const RULES = `HARD RULES:
 9. Give every slide a distinct layout suited to its content; hold one coherent palette and type scale across the deck.
 10. Separate source material from design instructions. Preserve factual accuracy from attached files — never invent numbers, quotes, dates, or claims. Cite source files concisely via .r1-source-note.
 11. Motion is a design requirement when requested: author finite settling CSS keyframes (forwards/both, never infinite), set_animation, or set_slide_transition.
-12. No generic AI slop ("Unlock", "Elevate", "Empower", "Dive into", "Game-changer", "Welcome to", "Lorem ipsum"). Never use emoji as icons or bullets.
+12. No generic AI slop or sparse filler ("Unlock", "Elevate", "Empower", "Dive into", "Game-changer", "Welcome to", "Lorem ipsum", "Core transformation pathway", "Feedback stabilization & control", "Interfacing distinct modules"). Never use emoji as icons or bullets. Never ship near-empty slides.
 13. Look/behaviour changes on an existing authored scene rewrite the existing CSS rules (and js) via set_slide_source rather than appending override rules.
 14. Building an N-slide deck: every slide must be completely populated with real content, balanced tags, and valid styles. Never leave an empty slide or cram multiple slides onto one.
 
@@ -95,14 +96,14 @@ Reply ONLY with ONE JSON envelope: {"plan":["..."],"operations":[...],"summary":
 Available R1 base themes: ${getThemeNames().join(', ')}.
 
 ART-DIRECTED KIT (.r1-stage + --r1-bg/--r1-surface/--r1-text/--r1-muted/--r1-accent/--r1-accent-2/--r1-line):
-- Compose bespoke layouts (data-layout on root <section>): asymmetric hero, 60/40 diagram split, layered architecture SVG, bezier process flow, network topology, spatial map, timeline ribbon, comparison matrix, quantitative chart, or bento mosaic. Never repeat header+3-cards across consecutive slides.
-- Supported UI Kit: .r1-scene, .r1-kpi-grid, .r1-compare-2, .r1-process-flow, .r1-timeline-rail, .r1-callout-box, .r1-source-note. Motion classes: .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..4, .r1-anim-svg-draw (all 1x both <=1.2s).
+- Compose full, balanced layouts (never sparse bare-line columns or generic boilerplate): asymmetric geometric photo cover (.r1-circle-photo, .r1-dot-grid), diagonal showcase (.r1-diag-mask), directional chevrons (.r1-chevron-flow), numbered pills (.r1-num-pill-stack), header bands (.r1-band-header), .r1-kpi-grid, .r1-compare-grid, .r1-timeline-rail, SVG charts/diagrams.
+- User Images: inside HTML scenes use \`<img src="r1-asset://<assetId>" alt="..." class="r1-photo-cover" />\`. Motion classes: .r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..6, .r1-hf-clip-circle, .r1-hf-clip-diag, .r1-hf-chevron, .r1-anim-svg-draw (all 1x both <=1.4s).
 
 ${AGENT_ICON_CATALOG_PROMPT}
 
 SHARD OPS (exact snake_case):
 - Deck (Shard 0 only): apply_theme{theme} update_theme{theme:{name?,variant?:hero|editorial|minimal|two-column|data|quote|divider,tokens?,fontPair?:{display?,body?,mono?}}} update_title{title} set_deck_story{story:{topic?,audience?,goal?,tone?("2-6 words, <=120 chars"),narrativeArc?,visualLanguage?}}
-- Slide: create_slide{ref,name} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide"|"reveal"|"morph"|"push"|"split",duration?}
+- Slide: create_slide{ref,name} rename_slide{slideId?|slideRef?,name} set_slide_background{slideId?|slideRef?,fill} set_slide_transition{slideId?|slideRef?,transition:"none"|"fade"|"slide"|"reveal"|"morph"|"push"|"split"|"wipe"|"zoom",duration?}
 - Scene: set_slide_source{slideId?|slideRef?,source:{html,css,js?},narrative:{purpose?,keyMessage?,role?,visualFocus?,transitionIntent?}}
 - Elements: add_element{slideId?|slideRef?,kind:"bar-chart"|"line-chart"|"donut-chart"|"stat-card"|"table"|"timeline"|"flowchart"|"image",props} (uploaded images ONLY via props:{assetId:"..."}).
 

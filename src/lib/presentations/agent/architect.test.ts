@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReferenceContextBundle } from '@/lib/files/agent-bridge';
 import { createPresentation } from '../schema';
+import { runPipeline } from './pipeline';
 import {
   blueprintToCreativeDirection,
   buildDeterministicBlueprint,
@@ -10,6 +11,7 @@ import {
   renderBlueprintForPrompt,
   type PresentationBlueprint,
 } from './architect';
+import { buildFallbackShardOperations } from './archetypes';
 
 function sampleBundle(): ReferenceContextBundle {
   return {
@@ -199,5 +201,70 @@ describe('buildDeterministicBlueprint & LLM planPresentationBlueprint', () => {
     });
     expect(fallbackOut.source).toBe('deterministic');
     expect(fallbackOut.blueprint.slides).toHaveLength(4);
+  });
+
+  it('distributes multiple uploaded images across cover, body, and close without boilerplate filler', () => {
+    const bundle = sampleBundle();
+    bundle.visualAssets = [
+      {
+        assetId: 'img-campus-1',
+        fileName: 'campus-hero.png',
+        mimeType: 'image/png',
+        width: 1600,
+        height: 900,
+        aspect: '16:9',
+        signedUrl: 'https://signed.example.com/campus-hero.png',
+      },
+      {
+        assetId: 'img-lab-2',
+        fileName: 'robot-arm.png',
+        mimeType: 'image/png',
+        width: 1200,
+        height: 900,
+        aspect: '4:3',
+        signedUrl: 'https://signed.example.com/robot-arm.png',
+      },
+    ];
+    bundle.fileIds = ['doc-1', 'img-campus-1', 'img-lab-2'];
+
+    const bp = buildDeterministicBlueprint({
+      intent: 'Create a 5-slide presentation on Robotics Laboratory Innovation',
+      doc: createPresentation('Robotics'),
+      sourceBundle: bundle,
+    });
+    const assigned = bp.slides.map((s) => s.imageAssetId).filter(Boolean);
+    expect(assigned).toContain('img-campus-1');
+    expect(assigned).toContain('img-lab-2');
+
+    const ops = buildFallbackShardOperations({
+      shard: { shardIndex: 0, startSlide: 1, endSlide: 5 },
+      totalSlides: 5,
+      intent: 'Create a 5-slide presentation on Robotics Laboratory Innovation',
+      blueprintSlides: bp.slides,
+      allowedAssetIds: new Set(['img-campus-1', 'img-lab-2']),
+      hasExistingSlide: false,
+      defaultSlideId: '',
+    });
+
+    const res = runPipeline(createPresentation('Robotics'), ops, '');
+    expect(res.ok, res.ok ? '' : JSON.stringify(res.errors)).toBe(true);
+    if (!res.ok) return;
+
+    const allHtml = res.document.slides.map((s) => s.source?.html ?? '').join('\n');
+    expect(allHtml).toContain('/api/files/img-campus-1/raw');
+    expect(allHtml).toContain('/api/files/img-lab-2/raw');
+
+    const lowerHtml = allHtml.toLowerCase();
+    for (const banned of [
+      'core transformation pathway',
+      'feedback stabilization & control',
+      'observable system-level output',
+      'coupled boundaries',
+      'interfacing distinct modules',
+      'seamless component integration',
+      '....',
+    ]) {
+      expect(lowerHtml).not.toContain(banned);
+    }
   });
 });

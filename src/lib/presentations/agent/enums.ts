@@ -118,13 +118,22 @@ export const LayerOpSchema = enumWithAliases(LAYER_OPS, LAYER_ALIASES, 'layer op
 
 // ─── transitions & motion ────────────────────────────────────────────────────
 
-export const SLIDE_TRANSITIONS = ['none', 'fade', 'slide', 'reveal', 'morph', 'push', 'split'] as const;
+export const SLIDE_TRANSITIONS = ['none', 'fade', 'slide', 'reveal', 'morph', 'push', 'split', 'wipe', 'zoom'] as const;
 const TRANSITION_ALIASES: Record<string, (typeof SLIDE_TRANSITIONS)[number]> = {
   cut: 'none',
   dissolve: 'fade',
   crossfade: 'fade',
-  wipe: 'slide',
+  'cross-fade': 'fade',
+  'wipe-left': 'wipe',
+  'wipe-right': 'wipe',
   'slide-in': 'slide',
+  'slide-left': 'slide',
+  'slide-right': 'slide',
+  'push-left': 'push',
+  'push-right': 'push',
+  scale: 'zoom',
+  'zoom-in': 'zoom',
+  'zoom-out': 'zoom',
 };
 export const SlideTransitionSchema = enumWithAliases(SLIDE_TRANSITIONS, TRANSITION_ALIASES, 'slide transition');
 
@@ -218,7 +227,7 @@ export const CANONICAL_ENUM_GUIDE = `CANONICAL ENUM VALUES (these exact words �
 - distribute.orientation = horizontal | vertical   (NEVER write "row"/"column" here.)
 - align.alignOp = left | center-h | right | top | center-v | bottom   (NEVER write "middle" or bare "center"; use center-h or center-v)
 - set_layer.layerOp = forward | front | backward | back
-- set_slide_transition.transition = none | fade | slide | reveal | morph | push | split
+- set_slide_transition.transition = none | fade | slide | reveal | morph | push | split | wipe | zoom
 - update_theme.theme.variant = hero | editorial | minimal | two-column | data | quote | divider
 - set_animation entrance type = fade | slide-up | slide-left | zoom | wipe; emphasis = pulse | highlight; exit = fade
 - easing = linear | ease | ease-in | ease-out | ease-in-out`;

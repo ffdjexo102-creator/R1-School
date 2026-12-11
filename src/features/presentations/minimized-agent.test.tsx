@@ -209,16 +209,17 @@ describe('Studio keeps the agent session alive', () => {
     expect(src.match(/<AgentPanel \/>/g)?.length ?? 0).toBe(1);
   });
 
-  it('hides the panel instead of unmounting it', () => {
+  it('hides the docked agent panel instead of unmounting it', () => {
     expect(src).toContain('agent-keepalive');
-    expect(src).toContain('agent-overlay');
-    // The overlay panel wrapper toggles `hidden`, never a conditional unmount.
-    expect(src).toMatch(/agentOverlayOpen && !presenting \? '[^']*' : 'hidden'/);
+    expect(src).toContain('agent-sidebar');
+    // The docked panel wrapper toggles `hidden`, never a conditional unmount.
+    expect(src).toMatch(/agentOpen && !presenting \? 'flex' : 'hidden'/);
+    expect(src).toMatch(/agentOverlayVisibleClass\(agentOpen, presenting\)/);
   });
 
-  it('minimizes to the viewport-anchored pill, preserving the session', () => {
-    expect(src).toContain('<MinimizedAgent onRestore=');
-    expect(src).toContain('agentOverlayOpen');
+  it('collapses to a docked right-edge opener rail, preserving the session', () => {
+    expect(src).toContain('data-testid="agent-rail-open"');
+    expect(src).toContain('agentOpen');
   });
 
   it('hiding the panel (minimize) preserves the conversation', async () => {

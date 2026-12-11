@@ -152,7 +152,9 @@ const ALLOWED_ATTRS = new Set([
   'headers', 'scope', 'datetime', 'start', 'reversed', 'open', 'media',
   'colspan', 'cellpadding', 'cellspacing', 'border', 'summary', 'aria-label',
   'aria-hidden', 'aria-describedby', 'aria-labelledby', 'data-value', 'data-label',
-  'data-key', 'data-state', 'data-layout', 'data-motion', 'align', 'valign', 'role', 'tabindex',
+  'data-key', 'data-state', 'data-layout', 'data-motion', 'data-r1-asset', 'data-fragment',
+  'data-hf-cue', 'data-hf-delay', 'data-hf-effect', 'loading', 'decoding',
+  'align', 'valign', 'role', 'tabindex',
 ]);
 
 /** Attributes whose value is a URL and must therefore be validated. */
@@ -171,6 +173,7 @@ function isSafeUrl(value: string): boolean {
   const v = value.trim();
   if (v.length === 0) return false;
   if (/[\u0000-\u001F\u007F]/.test(v)) return false; // control characters are used to smuggle schemes
+  if (v.startsWith('//')) return false; // block protocol-relative remote fetches
   if (v.startsWith('#')) return true;
   if (SAFE_DATA_URL.test(v)) return true;
   if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return false; // any explicit scheme (http, javascript, data:text/html…)

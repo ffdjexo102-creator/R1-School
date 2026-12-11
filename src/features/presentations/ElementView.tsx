@@ -8,6 +8,7 @@ import { tableCellKey, tableCellStyle, textToPlain } from '@/lib/presentations/s
 import { clampPolygonSides, polygonPoints } from '@/lib/presentations/geometry';
 import { renderChartSvg } from '@/lib/presentations/html-mapping';
 import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
+import { htmlFragmentSteps } from '@/lib/presentations/build';
 import { layoutFlowchart, layoutTimeline } from '@/lib/presentations/compose';
 import { inferIconForText, renderR1IconSvg, renderSubjectIllustrationSvg } from '@/lib/presentations/icons';
 
@@ -297,13 +298,37 @@ function CustomCodeView({ el }: { el: PresentationElement }) {
  * inspectable; the slide's script is NEVER executed here — only in the
  * sandboxed Run preview, present-mode sandbox, or the exported file.
  */
-export function SlideSourceView({ slide }: { slide: Slide }) {
+export function SlideSourceView({
+  slide,
+  revealedFragmentStep,
+  reduced,
+}: {
+  slide: Slide;
+  revealedFragmentStep?: number;
+  reduced?: boolean;
+}) {
   const src = slide.source;
   if (!src) return null;
   const scope = slideSourceScope(slide.id);
+  let fragmentCss = '';
+  if (revealedFragmentStep !== undefined && !reduced && slide.buildMode === 'manual') {
+    const steps = htmlFragmentSteps(slide);
+    if (steps.length > 0) {
+      const threshold =
+        revealedFragmentStep <= 0 ? 0 : (steps[revealedFragmentStep - 1] ?? steps[steps.length - 1] ?? 0);
+      const hidden = steps.filter((n) => n > threshold);
+      const baseTransition = `.${scope} [data-fragment] { transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }`;
+      if (hidden.length > 0) {
+        const selectors = hidden.map((n) => `.${scope} [data-fragment="${n}"]`).join(', ');
+        fragmentCss = `${baseTransition}\n${selectors} { opacity: 0; transform: translateY(14px); pointer-events: none; }`;
+      } else {
+        fragmentCss = baseTransition;
+      }
+    }
+  }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} data-r1-slide-source={slide.id}>
-      <style>{src.css}</style>
+      <style>{fragmentCss ? `${src.css}\n${fragmentCss}` : src.css}</style>
       <div
         className={scope}
         data-r1-slide-root

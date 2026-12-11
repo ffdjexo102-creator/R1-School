@@ -87,7 +87,14 @@ export interface DeckIntegrityReport {
 }
 
 const BANNED_PLACEHOLDER_RE =
-  /\b(lorem ipsum|title goes here|headline goes here|subtitle text|your (?:text|title|headline) here|primary baseline|target threshold|legacy baseline|point solutions)\b/i;
+  /\b(lorem ipsum|title goes here|headline goes here|subtitle text|your (?:text|title|headline) here|primary baseline|target threshold|legacy baseline|point solutions|core transformation pathway|feedback stabilization & control|observable system-level output|interfacing distinct modules|distinct mechanisms interact across coupled boundaries|signal propagation links core components)\b/i;
+
+function hasVisualStructure(html: string): boolean {
+  const lower = String(html ?? '').toLowerCase();
+  if (/<(svg|img|table|blockquote)\b/.test(lower)) return true;
+  const containerMatches = lower.match(/\bclass\s*=\s*["'][^"']*(?:card|panel|pill|node|chevron|row|col|stat|badge|circle-photo|diag-mask|band-header|kpi-banner|mosaic-tile|timeline-step|process-node)[^"']*["']/g);
+  return (containerMatches?.length ?? 0) >= 2;
+}
 
 function visibleSceneText(html: string): string {
   return String(html ?? '')
@@ -222,7 +229,22 @@ export function inspectSlideIntegrity(
     }
 
     const srcChars = visibleSceneText(slide.source.html ?? '').length;
-    if (srcChars > 1400) {
+    const isSparseLayout =
+      !hasVisualStructure(slide.source.html ?? '') &&
+      srcChars < 95 &&
+      !/data-layout=["'](?:hero|divider|quote|cinematic-asymmetric-hero|editorial-poster-cover|chapter-monument-divider|typographic-manifesto-band)["']/i.test(
+        slide.source.html ?? '',
+      );
+    if (options.requireFilled && isSparseLayout) {
+      issues.push({
+        code: 'thin-scene',
+        severity: 'warning',
+        slideId: slide.id,
+        slideIndex,
+        message: `Slide ${slideIndex + 1} is visually sparse (${srcChars} chars and no visual components or cards)`,
+        repairHint: `Enrich Slide ${slideIndex + 1} using a full R1 UI Kit structure (cards, chevrons, chart, diagram SVG, or uploaded image)`,
+      });
+    } else if (srcChars > 1400) {
       issues.push({
         code: 'source-text-overflow',
         severity: 'blocking',
@@ -245,11 +267,11 @@ export function inspectSlideIntegrity(
     if (BANNED_PLACEHOLDER_RE.test(visibleSceneText(slide.source.html ?? ''))) {
       issues.push({
         code: 'placeholder-copy',
-        severity: 'warning',
+        severity: options.requireFilled ? 'blocking' : 'warning',
         slideId: slide.id,
         slideIndex,
-        message: `Slide ${slideIndex + 1} contains template/placeholder wording`,
-        repairHint: 'Replace generic template phrases with real topic and source facts',
+        message: `Slide ${slideIndex + 1} contains generic boilerplate or template wording`,
+        repairHint: 'Replace generic template phrases with real subject-specific facts',
       });
     }
 
@@ -426,10 +448,24 @@ export function buildDeterministicRepairOps(args: {
   const isCustomArtDirection = Boolean(blueprint?.designSystem?.artDirectionName);
   const themeName = isCustomArtDirection ? undefined : (blueprint?.themeName || doc.theme?.name);
 
-  // 1. Fill any existing slides that are empty or render blank
-  const repairTargets = new Set<string>(integrity.emptySlideIds);
+  // 1. Fill any existing slides that are empty or render blank (but never mask intentionally oversized/off-canvas slides)
+  const blockedGeometrySlides = new Set<string>(
+    integrity.blockingIssues
+      .filter((i) => (i.code === 'source-oversized' || i.code === 'source-off-canvas') && Boolean(i.slideId))
+      .map((i) => i.slideId!),
+  );
+  const repairTargets = new Set<string>(
+    integrity.emptySlideIds.filter((id) => !blockedGeometrySlides.has(id)),
+  );
   for (const issue of integrity.blockingIssues) {
-    if ((issue.code === 'empty-slide' || issue.code === 'blank-root' || issue.code === 'broken-source') && issue.slideId) {
+    if (
+      (issue.code === 'empty-slide' ||
+        issue.code === 'blank-root' ||
+        issue.code === 'broken-source' ||
+        issue.code === 'placeholder-copy') &&
+      issue.slideId &&
+      !blockedGeometrySlides.has(issue.slideId)
+    ) {
       repairTargets.add(issue.slideId);
     }
   }

@@ -129,4 +129,57 @@ describe('integrity inspection & completion verification', () => {
     expect(after.missingSlideNumbers).toEqual([]);
     expect(after.actualSlides).toBe(4);
   });
+
+  it('flags thin sparse slides as warnings and banned placeholder copy as blocking issues, repairing boilerplate safely', () => {
+    const base = createPresentation('Thermal Systems');
+    const blueprint = buildDeterministicBlueprint({
+      intent: 'Create a 3-slide presentation about Thermal Systems',
+      doc: base,
+    });
+    const s1 = makeSlide('s1', 'Cover', validSceneSource('Thermal Systems'), true);
+    const s2Thin = makeSlide(
+      's2',
+      'Sparse Slide',
+      {
+        html: '<section class="r1-stage"><h2>Brief</h2><p>Almost empty.</p></section>',
+        css: '.r1-stage{padding:40px}',
+        js: '',
+        sourceVersion: 1,
+      },
+      true,
+    );
+    const s3Placeholder = makeSlide(
+      's3',
+      'Placeholder Slide',
+      validSceneSource('Core transformation pathway', 'Feedback stabilization & control for the module....'),
+      true,
+    );
+    const partial = { ...base, slides: [s1, s2Thin, s3Placeholder] };
+
+    const report = inspectDeckIntegrity(partial, { expectedSlides: 3, isDeckGeneration: true });
+    expect(report.complete).toBe(false);
+    const blockingCodes = new Set(report.blockingIssues.map((i) => i.code));
+    const warningCodes = new Set(report.warnings.map((i) => i.code));
+    expect(warningCodes.has('thin-scene')).toBe(true);
+    expect(blockingCodes.has('placeholder-copy')).toBe(true);
+
+    const { ops, repairedSlideIds } = buildDeterministicRepairOps({
+      doc: partial,
+      integrity: report,
+      blueprint,
+      intent: 'Create a 3-slide presentation about Thermal Systems',
+    });
+    expect(repairedSlideIds).toContain('s3');
+
+    const applied = runPipeline(partial, ops, '');
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    const after = verifyCompletion(applied.document, {
+      expectedSlides: 3,
+      isDeckGeneration: true,
+      repairedSlides: repairedSlideIds,
+    });
+    expect(after.complete).toBe(true);
+  });
 });

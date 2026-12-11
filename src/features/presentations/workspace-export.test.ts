@@ -80,12 +80,11 @@ describe('editor workspace architecture', () => {
     expect(SRC).toMatch(/label="Present"/);
   });
 
-  it('hides the floating editor affordances while presenting', () => {
-    // The presenter overlay is full-screen and owns the viewport. A fixed pill
-    // has nowhere useful to sit: on a phone it landed on the presenter's own
-    // "Snap guides" control. Both floating affordances must be gated on
-    // `presenting` so the presenter sees only presenter controls.
-    expect(SRC).toMatch(/!presenting && !agentOverlayOpen && !shared && \(\s*<MinimizedAgent/);
+  it('hides the docked agent opener rail and dock trigger while presenting', () => {
+    // The presenter overlay is full-screen and owns the viewport. Fixed edge
+    // affordances must be gated on `!presenting` so the presenter sees only
+    // presenter controls.
+    expect(SRC).toMatch(/!presenting && !agentOpen && !shared && \(\s*<button[\s\S]{0,120}data-testid="agent-rail-open"/);
     expect(SRC).toMatch(/!presenting && !dockOpen && \(/);
   });
 

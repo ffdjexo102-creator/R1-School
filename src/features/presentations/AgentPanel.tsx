@@ -44,8 +44,18 @@ import {
   type RepairAttemptResponse,
   type RepairDefect,
 } from './vision-repair-recovery';
-import { Check, CircleAlert, Crosshair, Loader2, Sparkles, Undo2 } from 'lucide-react';
+import { Check, CircleAlert, Crosshair, ImagePlus, Loader2, MessageSquare, PanelLeft, PanelRightClose, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { SourceFilesTray } from './SourceFilesTray';
+import { AgentMediaTray } from './AgentMediaTray';
+import {
+  createChatSession,
+  deleteChatSession,
+  deriveSessionTitle,
+  filterPersistableTurns,
+  loadChatSessions,
+  saveChatSessions,
+  type AgentChatSession,
+} from './agent-chat-sessions';
 import type { AttachedSourceFile } from './source-files';
 
 type RunPhase = 'thinking' | 'planning' | 'editing' | 'validating';
@@ -210,8 +220,15 @@ interface DeckVerificationState {
 
 export function AgentPanel() {
   const { doc, selection, select, commitExternal, undo, canUndo, flashSlide } = usePresentationStore();
-  const { presentationId } = useStudio();
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const { presentationId, collapseAgent } = useStudio();
+  const initialSessionState = useMemo(() => loadChatSessions(presentationId), [presentationId]);
+  const [sessions, setSessions] = useState<AgentChatSession[]>(initialSessionState.sessions);
+  const [activeSessionId, setActiveSessionId] = useState<string>(initialSessionState.activeId);
+  const [turns, setTurns] = useState<Turn[]>(
+    () => (initialSessionState.sessions.find((s) => s.id === initialSessionState.activeId)?.turns as Turn[]) ?? [],
+  );
+  const [chatsOpen, setChatsOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [sourceFiles, setSourceFiles] = useState<AttachedSourceFile[]>([]);
@@ -259,6 +276,102 @@ export function AgentPanel() {
   const model = presentationModels.state?.selection?.modelId;
 
   const started = turns.length > 0;
+  const lastPresIdRef = useRef(presentationId);
+  useEffect(() => {
+    if (lastPresIdRef.current === presentationId) return;
+    lastPresIdRef.current = presentationId;
+    const loaded = loadChatSessions(presentationId);
+    setSessions(loaded.sessions);
+    setActiveSessionId(loaded.activeId);
+    setTurns((loaded.sessions.find((s) => s.id === loaded.activeId)?.turns as Turn[]) ?? []);
+    proposalRef.current = null;
+    setProposal(null);
+    setLivePreview(null);
+    setChatsOpen(false);
+  }, [presentationId]);
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
+    [sessions, activeSessionId],
+  );
+  const imageCount = useMemo(
+    () => sourceFiles.filter((f) => f.kind === 'image').length,
+    [sourceFiles],
+  );
+
+  // Sync persisted turns for the active chat thread to localStorage
+  useEffect(() => {
+    const persistable = filterPersistableTurns(turns);
+    const firstUser = persistable.find((t): t is Extract<typeof t, { kind: 'user' }> => t.kind === 'user');
+    setSessions((prev) => {
+      let changed = false;
+      const next = prev.map((s) => {
+        if (s.id !== activeSessionId) return s;
+        const nextTitle = s.title === 'New chat' && firstUser ? deriveSessionTitle(firstUser.text) : s.title;
+        if (
+          s.title === nextTitle &&
+          JSON.stringify(s.turns) === JSON.stringify(persistable)
+        ) {
+          return s;
+        }
+        changed = true;
+        return { ...s, title: nextTitle, updatedAt: Date.now(), turns: persistable };
+      });
+      if (!changed) return prev;
+      if (persistable.length > 0 || prev.length > 1) {
+        saveChatSessions(presentationId, next, activeSessionId);
+      }
+      return next;
+    });
+  }, [turns, activeSessionId, presentationId]);
+
+  const selectChatSession = useCallback(
+    (targetId: string) => {
+      if (busy || targetId === activeSessionId) {
+        setChatsOpen(false);
+        return;
+      }
+      const target = sessions.find((s) => s.id === targetId);
+      if (!target) return;
+      setActiveSessionId(targetId);
+      setTurns((target.turns as Turn[]) ?? []);
+      proposalRef.current = null;
+      setProposal(null);
+      setLivePreview(null);
+      setChatsOpen(false);
+      saveChatSessions(presentationId, sessions, targetId);
+    },
+    [busy, activeSessionId, sessions, presentationId],
+  );
+
+  const startNewChat = useCallback(() => {
+    if (busy) return;
+    const fresh = createChatSession('New chat');
+    const next = [fresh, ...sessions];
+    setSessions(next);
+    setActiveSessionId(fresh.id);
+    setTurns([]);
+    proposalRef.current = null;
+    setProposal(null);
+    setLivePreview(null);
+    setChatsOpen(false);
+    saveChatSessions(presentationId, next, fresh.id);
+  }, [busy, sessions, presentationId]);
+
+  const removeChatSession = useCallback(
+    (idToDelete: string) => {
+      if (busy) return;
+      const result = deleteChatSession(sessions, idToDelete, activeSessionId);
+      setSessions(result.sessions);
+      setActiveSessionId(result.activeId);
+      const nextActive = result.sessions.find((s) => s.id === result.activeId);
+      setTurns((nextActive?.turns as Turn[]) ?? []);
+      proposalRef.current = null;
+      setProposal(null);
+      saveChatSessions(presentationId, result.sessions, result.activeId);
+    },
+    [busy, sessions, activeSessionId, presentationId],
+  );
 
   const push = useCallback((turn: NewTurn): string => {
     const id = nextId();
@@ -887,7 +1000,7 @@ export function AgentPanel() {
       </span>
       {/* Model picker: one control, always visible, so it is clear which model
           the agent will use before anything is sent. */}
-      <div className="ms-auto w-[220px] shrink-0">
+      <div className="ms-auto min-w-[140px] max-w-[196px] shrink">
         <ModelSelector
           state={presentationModels.state}
           loading={presentationModels.loading}
@@ -899,35 +1012,192 @@ export function AgentPanel() {
     </div>
   );
 
+  const agentHeader = (
+    <div
+      className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-slate-200 bg-slate-50/90 px-2.5 dark:border-slate-800 dark:bg-slate-900/80"
+      data-testid="agent-header"
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          data-testid="agent-chats-toggle"
+          aria-expanded={chatsOpen}
+          aria-controls="r1-agent-chats-slider"
+          onClick={() => setChatsOpen((v) => !v)}
+          className={`inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-[7px] border px-2 text-[11.5px] font-medium transition-colors ${
+            chatsOpen
+              ? 'border-emerald-500/60 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+          }`}
+          title="Open chat history slider"
+        >
+          <PanelLeft size={13} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">{activeSession?.title ?? 'New chat'}</span>
+          {sessions.length > 1 && (
+            <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {sessions.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          data-testid="agent-new-chat-quick"
+          disabled={busy}
+          onClick={startNewChat}
+          title="Start a new chat"
+          aria-label="New chat"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <Plus size={13} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          data-testid="agent-media-toggle"
+          aria-expanded={mediaOpen}
+          onClick={() => setMediaOpen((v) => !v)}
+          className={`inline-flex h-7 items-center gap-1 rounded-[7px] border px-2 text-[11px] font-medium transition-colors ${
+            mediaOpen
+              ? 'border-emerald-500/60 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+          }`}
+          title="Upload your own images for the AI Presentation Agent"
+        >
+          <ImagePlus size={13} strokeWidth={1.85} aria-hidden="true" />
+          <span>Images</span>
+          {imageCount > 0 && (
+            <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white">
+              {imageCount}
+            </span>
+          )}
+        </button>
+
+        {collapseAgent && (
+          <ToolButton
+            label="Collapse AI Agent"
+            iconOnly
+            size="sm"
+            tip="left"
+            onClick={collapseAgent}
+            icon={<PanelRightClose size={14} strokeWidth={1.75} />}
+          />
+        )}
+      </div>
+    </div>
+  );
+
+  const chatsSlider = (
+    <aside
+      id="r1-agent-chats-slider"
+      data-testid="agent-chats-slider"
+      aria-label="Agent chats history"
+      aria-hidden={!chatsOpen}
+      className={`absolute inset-y-0 start-0 z-20 flex w-[238px] flex-col border-e border-slate-200 bg-white/98 shadow-xl backdrop-blur-sm motion-safe:transition-transform motion-safe:duration-200 dark:border-slate-800 dark:bg-slate-950/98 ${
+        chatsOpen
+          ? 'translate-x-0 pointer-events-auto'
+          : '-translate-x-full rtl:translate-x-full pointer-events-none'
+      }`}
+    >
+      <div className="flex items-center justify-between border-b border-slate-200 px-2.5 py-2 dark:border-slate-800">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+          <MessageSquare size={12} aria-hidden="true" />
+          Chats ({sessions.length})
+        </span>
+        <button
+          type="button"
+          data-testid="agent-new-chat"
+          disabled={busy}
+          onClick={startNewChat}
+          className="inline-flex h-6 items-center gap-1 rounded-[6px] bg-slate-900 px-2 text-[10.5px] font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
+        >
+          <Plus size={11} strokeWidth={2.3} aria-hidden="true" />
+          New Chat
+        </button>
+      </div>
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2" data-testid="agent-chats-list">
+        {sessions.map((s) => {
+          const isCurrent = s.id === activeSessionId;
+          return (
+            <li
+              key={s.id}
+              data-testid={`agent-chat-item-${s.id}`}
+              data-active={isCurrent ? 'true' : 'false'}
+              className={`group flex items-center gap-1 rounded-[7px] border px-2 py-1.5 transition-colors ${
+                isCurrent
+                  ? 'border-emerald-500/40 bg-emerald-50/70 dark:border-emerald-700/60 dark:bg-emerald-950/40'
+                  : 'border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-900'
+              }`}
+            >
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => selectChatSession(s.id)}
+                className="min-w-0 flex-1 text-start"
+              >
+                <p className="truncate text-[12px] font-medium text-slate-800 dark:text-slate-100">
+                  {s.title}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {s.turns.length === 0 ? 'Empty' : `${s.turns.length} messages`}
+                </p>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => removeChatSession(s.id)}
+                aria-label={`Delete chat ${s.title}`}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 opacity-70 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 disabled:opacity-30 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              >
+                <Trash2 size={11} aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+
   // ── empty state: centred composer, no stack of cards ────────────────────
 
   if (!started) {
     return (
       <div className="flex h-full min-h-0 flex-col" data-testid="agent-panel">
-        {contextBar}
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 px-5 py-6">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-slate-50">
-              What should we change?
-            </h2>
-            <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
-              The agent reads this deck before it answers. Agree the plan, then say
-              <span className="mx-1 font-medium text-slate-700 dark:text-slate-200">do it</span>
-              to apply it.
-            </p>
-          </div>
-          {composer}
-          <div className="flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => submit(s)}
-                className="rounded-[6px] border border-slate-200 px-2 py-1 text-start text-[11px] leading-tight text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-100"
-              >
-                {s}
-              </button>
-            ))}
+        {agentHeader}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {chatsSlider}
+          {contextBar}
+          {mediaOpen && (
+            <div className="shrink-0 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+              <AgentMediaTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} />
+            </div>
+          )}
+          <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-5 py-6">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-slate-50">
+                What should we change?
+              </h2>
+              <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+                The agent reads this deck before it answers. Agree the plan, then say
+                <span className="mx-1 font-medium text-slate-700 dark:text-slate-200">do it</span>
+                to apply it.
+              </p>
+            </div>
+            {composer}
+            <div className="flex flex-wrap gap-1.5">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => submit(s)}
+                  className="rounded-[6px] border border-slate-200 px-2 py-1 text-start text-[11px] leading-tight text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-100"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -938,12 +1208,20 @@ export function AgentPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="agent-panel">
-      {contextBar}
-      <div
-        ref={transcriptRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
-        data-testid="agent-transcript"
-      >
+      {agentHeader}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {chatsSlider}
+        {contextBar}
+        {mediaOpen && (
+          <div className="shrink-0 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+            <AgentMediaTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} />
+          </div>
+        )}
+        <div
+          ref={transcriptRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
+          data-testid="agent-transcript"
+        >
         <ol className="space-y-2.5">
           {turns.map((t) => (
             <li key={t.id}>
@@ -1195,6 +1473,7 @@ export function AgentPanel() {
         )}
       </div>
       {composer}
+      </div>
     </div>
   );
 }

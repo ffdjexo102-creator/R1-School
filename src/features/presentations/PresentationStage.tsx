@@ -45,6 +45,8 @@ export function SlideStage({ slideId, reduced, step, leaving, muted }: SlideStag
     <ScaledSlide
       background={slide.background?.fill ?? '#fff'}
       cssVars={stageCssVars(doc.theme)}
+      reducedMotion={reduced}
+      presentMode={step !== undefined}
       className="max-h-full w-full max-w-[1600px]"
       style={{
         ...(transition ? { animation: transition } : {}),
@@ -52,7 +54,12 @@ export function SlideStage({ slideId, reduced, step, leaving, muted }: SlideStag
       }}
     >
       <style>{MOTION_KEYFRAMES_CSS}</style>
-      <SlideSourceView slide={slide} />
+      <SlideSourceView
+        key={slide.id}
+        slide={slide}
+        revealedFragmentStep={step}
+        reduced={reduced}
+      />
       {[...slide.elements]
         .sort((a, b) => a.layerIndex - b.layerIndex)
         .filter((e) => !e.hidden && (revealed === null || revealed.has(e.id)))

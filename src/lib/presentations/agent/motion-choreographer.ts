@@ -17,7 +17,15 @@ export type MotionProfileId =
   | 'spatial-sweep'
   | 'cinematic-statement';
 
-export type DeckTransitionKind = 'fade' | 'reveal' | 'morph' | 'push' | 'split';
+export type DeckTransitionKind =
+  | 'fade'
+  | 'reveal'
+  | 'morph'
+  | 'push'
+  | 'split'
+  | 'wipe'
+  | 'zoom'
+  | 'slide';
 
 export interface SlideChoreographySpec {
   profile: MotionProfileId;
@@ -79,6 +87,12 @@ export function selectSlideTransition(
   if (slideNumber === totalSlides || role === 'conclusion' || transformationKind === 'chapter-divider') {
     return { transition: 'reveal', duration: 0.6 };
   }
+  if (transformationKind === 'conceptual-metaphor' || transformationKind === 'typographic-statement') {
+    return { transition: 'zoom', duration: 0.58 };
+  }
+  if (transformationKind === 'quantitative-chart') {
+    return { transition: 'wipe', duration: 0.52 };
+  }
   if (transformationKind === 'chronological-timeline' || transformationKind === 'process-pipeline') {
     return { transition: 'push', duration: 0.55 };
   }
@@ -87,6 +101,9 @@ export function selectSlideTransition(
   }
   if (transformationKind === 'system-architecture' || transformationKind === 'network-topology') {
     return { transition: 'morph', duration: 0.55 };
+  }
+  if (transformationKind === 'editorial-showcase' || transformationKind === 'spatial-map') {
+    return { transition: 'slide', duration: 0.52 };
   }
   return { transition: 'fade', duration: 0.5 };
 }
@@ -114,10 +131,28 @@ export function describeSlideChoreography(
  */
 export function buildMotionCssForScene(profile: MotionProfileId): string {
   if (profile === 'timeline-progression') {
-    return `.r1-timeline-axis-line { transform-origin: left center; animation: r1ScaleX 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both; }`;
+    return [
+      `.r1-timeline-axis-line { transform-origin: left center; animation: r1ScaleX 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both; }`,
+      `.r1-chevron-col { animation: r1ChevronIn 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }`,
+    ].join('\n');
   }
   if (profile === 'data-instrument') {
-    return `.r1-metric-hero { animation: r1MaskReveal 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both; }`;
+    return [
+      `.r1-metric-hero { animation: r1MaskReveal 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both; }`,
+      `.r1-kpi-circle { animation: r1WaveRise 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.22s 1 both; }`,
+    ].join('\n');
   }
-  return '';
+  if (profile === 'cinematic-statement') {
+    return [
+      `.r1-circle-photo { animation: r1ClipCircle 0.74s cubic-bezier(0.22, 1, 0.36, 1) 0.12s 1 both; }`,
+      `.r1-diag-mask { animation: r1ClipDiag 0.74s cubic-bezier(0.22, 1, 0.36, 1) 0.14s 1 both; }`,
+    ].join('\n');
+  }
+  if (profile === 'diagram-construction') {
+    return [
+      `.r1-num-pill { animation: r1WaveRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both; }`,
+      `.r1-service-card { animation: r1WaveRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }`,
+    ].join('\n');
+  }
+  return `.r1-card { animation: r1WaveRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both; }`;
 }

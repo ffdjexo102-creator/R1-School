@@ -86,11 +86,39 @@ export function groupDelayOffsets(slide: Slide): Map<string, number> {
   return offsets;
 }
 
+const HTML_FRAGMENT_RE = /\bdata-fragment\s*=\s*(?:"(\d+)"|'(\d+)'|(\d+))/gi;
+
+/**
+ * Parse unique positive fragment step indices (`1..24`) declared via `data-fragment="N"`
+ * in `slide.source?.html`, sorted ascending.
+ */
+export function htmlFragmentSteps(slide: Slide): number[] {
+  const html = slide.source?.html;
+  if (!html) return [];
+  const steps = new Set<number>();
+  HTML_FRAGMENT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = HTML_FRAGMENT_RE.exec(html)) !== null) {
+    const raw = match[1] ?? match[2] ?? match[3] ?? '';
+    const num = Number.parseInt(raw, 10);
+    if (Number.isFinite(num) && num >= 1 && num <= 24) {
+      steps.add(num);
+    }
+  }
+  return Array.from(steps).sort((a, b) => a - b);
+}
+
+/** Count distinct manual fragment reveal stops declared in `slide.source?.html`. */
+export function countHtmlFragments(slide: Slide): number {
+  return htmlFragmentSteps(slide).length;
+}
+
 export function buildPlan(slide: Slide): BuildPlan {
   const order = buildOrder(slide);
   const mode = buildMode(slide);
   const groups = mode === 'manual' ? buildGroups(slide) : [];
-  return { mode, order, total: groups.length, groups };
+  const htmlFragments = mode === 'manual' ? countHtmlFragments(slide) : 0;
+  return { mode, order, total: Math.max(groups.length, htmlFragments), groups };
 }
 
 export function clampStep(plan: BuildPlan, step: number): number {

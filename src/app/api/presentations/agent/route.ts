@@ -951,7 +951,7 @@ export async function POST(req: NextRequest) {
           desiredSlideCount: requested,
           model,
           signal: budget.signal,
-          timeoutMs: budget.timeoutMsFor(16_000),
+          timeoutMs: budget.timeoutMsFor(budget.remainingMs() > 45_000 ? 24_000 : 16_000),
           studio4ThemePrompt: preStudio4Augment.promptSection,
         });
         blueprint = planned.blueprint;
@@ -1028,6 +1028,7 @@ export async function POST(req: NextRequest) {
             };
 
             try {
+              const heroAsset = referenceBundle.visualAssets[0];
               const instantCoverOps = buildInstantCoverOperations({
                 intent: enhanced.spec.intent,
                 title: blueprint?.deckTitle || workingDoc.title,
@@ -1036,6 +1037,7 @@ export async function POST(req: NextRequest) {
                 defaultSlideId,
                 totalSlides: requested,
                 direction: directionResult.direction,
+                ...(heroAsset ? { heroAssetId: heroAsset.assetId, heroAssetLabel: heroAsset.fileName } : {}),
               });
               const draftPipe = runPipeline(workingDoc, instantCoverOps, defaultSlideId, false, { resolvedAssets });
               if (draftPipe.ok) {
@@ -1795,6 +1797,7 @@ async function finalizePlanGeneration(args: {
 
   const hasActionableDefect =
     !initialIntegrity.complete ||
+    initialIntegrity.warnings.some((w) => w.code === 'thin-scene') ||
     initialScene.authored.length > 0 ||
     (requested >= 5
       ? inspection.weaknesses.some((w) => w.severity >= 75) ||
@@ -1905,7 +1908,12 @@ async function finalizePlanGeneration(args: {
     if (
       midIntegrity.emptySlideIds.length > 0 ||
       midIntegrity.missingSlideNumbers.length > 0 ||
-      midIntegrity.blockingIssues.some((i) => i.code === 'blank-root' || i.code === 'broken-source')
+      midIntegrity.blockingIssues.some(
+        (i) =>
+          i.code === 'blank-root' ||
+          i.code === 'broken-source' ||
+          i.code === 'placeholder-copy',
+      )
     ) {
       const repair = buildDeterministicRepairOps({
         doc: finalResult.document,

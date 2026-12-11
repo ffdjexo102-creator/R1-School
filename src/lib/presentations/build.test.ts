@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLabel, buildOrder, buildPlan, clampStep, exitMap, hasBuildElements, revealCss, revealsNextStep, visibleElementIds } from './build';
+import { buildLabel, buildOrder, buildPlan, clampStep, countHtmlFragments, exitMap, hasBuildElements, htmlFragmentSteps, revealCss, revealsNextStep, visibleElementIds } from './build';
 import { applyCommand } from './ops';
 import { createPresentation } from './schema';
 import type { Slide } from './schema';
@@ -112,5 +112,33 @@ describe('build steps', () => {
     expect(plan.total).toBe(0);
     expect(buildLabel(plan, 0)).toBe('');
     expect([...visibleElementIds(slide, 0)]).toEqual(['p1']);
+  });
+
+  it('parses unique 1..24 HTML data-fragment attributes and integrates manual build stepping', () => {
+    const slide = slideWith([{ id: 'bg', layerIndex: 0 }]);
+    slide.source = {
+      html: `<section class="r1-stage">
+        <div data-fragment="3">Step 3</div>
+        <div data-fragment="1">Step 1</div>
+        <div data-fragment="3">Duplicate step 3</div>
+        <div data-fragment="0">Out of range low</div>
+        <div data-fragment="99">Out of range high</div>
+        <div data-fragment="6">Step 6</div>
+      </section>`,
+      css: '.r1-stage {}',
+      js: '',
+      sourceVersion: 1,
+    };
+
+    expect(htmlFragmentSteps(slide)).toEqual([1, 3, 6]);
+    expect(countHtmlFragments(slide)).toBe(3);
+
+    slide.buildMode = 'auto';
+    expect(buildPlan(slide).total).toBe(0);
+
+    slide.buildMode = 'manual';
+    const manualPlan = buildPlan(slide);
+    expect(manualPlan.total).toBe(3);
+    expect(buildLabel(manualPlan, 2)).toBe('Step 2 of 3');
   });
 });

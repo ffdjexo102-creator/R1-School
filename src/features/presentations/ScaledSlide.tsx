@@ -37,6 +37,10 @@ export interface ScaledSlideProps extends React.HTMLAttributes<HTMLDivElement> {
    * timeline/flowchart renderers, which have no per-element colour.
    */
   cssVars?: Record<string, string>;
+  /** When true, marks the stage container so reduced-motion HyperFrames rules apply. */
+  reducedMotion?: boolean;
+  /** Marks active playback mode on `[data-slide-stage]` for deterministic choreography state. */
+  presentMode?: boolean;
   /** Anything authored in slide pixels: source layer, native elements. */
   children?: React.ReactNode;
 }
@@ -46,7 +50,16 @@ export interface ScaledSlideProps extends React.HTMLAttributes<HTMLDivElement> {
  * fit, so a slide looks the same in the filmstrip, the preview panel, Present
  * Mode and the export at every viewport width.
  */
-export function ScaledSlide({ background, cssVars, className, style, children, ...rest }: ScaledSlideProps) {
+export function ScaledSlide({
+  background,
+  cssVars,
+  reducedMotion,
+  presentMode,
+  className,
+  style,
+  children,
+  ...rest
+}: ScaledSlideProps) {
   return (
     <div
       {...rest}
@@ -64,6 +77,8 @@ export function ScaledSlide({ background, cssVars, className, style, children, .
       >
         <div
           data-slide-stage
+          data-r1-reduced={reducedMotion ? 'true' : undefined}
+          data-hf-present={presentMode ? 'true' : undefined}
           className={STAGE_BASELINE_CLASS}
           style={{
             ...(cssVars as React.CSSProperties | undefined),

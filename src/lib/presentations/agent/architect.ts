@@ -446,67 +446,67 @@ function deriveDomainBeats(
   const angleTemplates: Array<{
     suffix: string;
     family: ArchetypeFamily;
-    buildPoints: (topicSlice: string) => string[];
+    buildPoints: (topicSlice: string, allClauses: string[]) => string[];
   }> = [
     {
-      suffix: 'Structural Architecture',
+      suffix: 'Core Framework',
       family: 'diagram',
-      buildPoints: (c) => [
-        `Core System: ${c}`,
-        `Hierarchical Layers: Distinct mechanisms interact across coupled boundaries`,
-        `Interface Flow: Signal propagation links core components seamlessly`,
+      buildPoints: (c, all) => [
+        `Foundation: ${c}`,
+        all[1] ? `Supporting Layer: ${all[1]}` : `Context: Essential pillars shaping ${subject}`,
+        all[2] ? `Applied Focus: ${all[2]}` : `Practice: Connecting design principles with outcomes`,
       ],
     },
     {
-      suffix: hasExplicitStats ? 'Measured Quantitative Profile' : 'Evolution & Chronological Trajectory',
+      suffix: hasExplicitStats ? 'Measured Outcomes' : 'Evolution & Milestones',
       family: hasExplicitStats ? 'data-chart' : 'timeline',
-      buildPoints: (c) =>
+      buildPoints: (c, all) =>
         hasExplicitStats
           ? [
-              `Measured Indicator: ${c}`,
-              ...clauses.filter((x) => /\d/.test(x)).slice(0, 3),
+              `Headline Metric: ${c}`,
+              ...all.filter((x) => /\d/.test(x)).slice(0, 3),
             ].slice(0, 4)
           : [
-              `Foundational Stage: Origins of ${c}`,
-              `Structural Expansion: Key transitions shaping ${subject}`,
-              `Inflection Point: Shifts defining modern understanding`,
+              `Origins: How ${c} established the baseline`,
+              all[1] ? `Shift: ${all[1]}` : `Turning Point: Major developments in ${subject}`,
+              all[2] ? `Modern Era: ${all[2]}` : `Today: Current state and trajectories`,
             ],
     },
     {
-      suffix: 'Operational Flow & Mechanism',
+      suffix: 'How It Works',
       family: 'process',
-      buildPoints: (c) => [
-        `Stage 01: Primary inputs governing ${c}`,
-        `Stage 02: Core transformation pathway`,
-        `Stage 03: Feedback stabilization & control`,
-        `Stage 04: Observable system-level output`,
+      buildPoints: (c, all) => [
+        `Discover: Clarify the core challenge around ${c}`,
+        all[1] ? `Design: ${all[1]}` : `Build: Structure the core approach for ${subject}`,
+        all[2] ? `Validate: ${all[2]}` : `Deliver: Measure outcomes cleanly with ${audience}`,
+        all[3] ? `Scale: ${all[3]}` : `Refine: Sustain quality across real-world scenarios`,
       ],
     },
     {
-      suffix: 'Comparative Tension & Trade-Offs',
+      suffix: 'Key Trade-Offs & Comparison',
       family: 'comparison',
-      buildPoints: (c) => [
-        `Baseline vs Target: ${c}`,
-        `Structural Scope: Narrow constraint vs adaptive integration`,
-        `Resilience Factor: Single-point fragility vs distributed redundancy`,
+      buildPoints: (c, all) => [
+        `Scope: Comparing baseline vs. target around ${c}`,
+        all[1] ? `Impact: ${all[1]}` : `Reliability: Structured workflows over ad-hoc steps`,
+        all[2] ? `Clarity: ${all[2]}` : `Speed: Rapid clarity tailored for ${audience}`,
       ],
     },
     {
-      suffix: 'Spatial & Relational Topology',
+      suffix: 'Strategic Pillars',
       family: 'infographic',
-      buildPoints: (c) => [
-        `Primary Locus: Spatial concentration around ${c}`,
-        `Exchange Vectors: Directional transfer paths across boundaries`,
-        `Peripheral Dynamics: Boundary conditions influencing stability`,
+      buildPoints: (c, all) => [
+        `Pillar One: Primary focus on ${c}`,
+        all[1] ? `Pillar Two: ${all[1]}` : `Pillar Two: Alignment around ${subject}`,
+        all[2] ? `Pillar Three: ${all[2]}` : `Pillar Three: Measurable real-world impact`,
       ],
     },
     {
-      suffix: 'Governing Principles & Insights',
+      suffix: 'Practical Highlights',
       family: 'split',
-      buildPoints: (c) => [
-        `First Principle: ${c}`,
-        `Analytical Lens: Clarifying structure for ${audience}`,
-        `Diagnostic Signal: Identifying pivotal leverage points`,
+      buildPoints: (c, all) => [
+        `Insight: ${c}`,
+        all[1] ? `Evidence: ${all[1]}` : `Audience Fit: Tailored clearly for ${audience}`,
+        all[2] ? `Action: ${all[2]}` : `Takeaway: Immediate next moves around ${subject}`,
       ],
     },
   ];
@@ -529,14 +529,16 @@ function deriveDomainBeats(
     const titleBase = usableClauseTitle
       ? seg
       : `${ds.domain === 'environmental-science' && idx === 4 ? 'Global Circulation & Biomes' : `${subject}: ${tpl.suffix}`}`;
-    const cleanTitle = scrubCopy(titleBase, 62);
+    const cleanTitle = scrubCopy(titleBase, 64);
     return {
       title: cleanTitle,
       keyMessage: scrubCopy(
-        `Focused view of ${scrubCopy(titleBase, 52)} across ${scrubCopy(subject, 48)}.`,
-        140,
+        clause !== subject
+          ? `${cleanTitle} — grounded in ${clause}.`
+          : `Overview of ${cleanTitle} for ${audience}.`,
+        150,
       ),
-      points: tpl.buildPoints(clause),
+      points: tpl.buildPoints(clause, clauses),
       preferredFamily: tpl.family,
     };
   });
@@ -625,6 +627,27 @@ export function buildDeterministicBlueprint(args: {
   const wantsStatic = /\b(static only|no motion|no animation|disable motion)\b/i.test(safeIntent);
 
   const slides: SlideBlueprint[] = [];
+  // Build distribution slots for ALL user-uploaded images across cover, showcase slides, and close
+  const imageSlotMap = new Map<number, ResolvedUploadedAsset>();
+  if (visualAssets.length > 0) {
+    const middleStart = Math.min(count - 1, 2 + (tables.length > 0 ? 1 : 0));
+    const slotOrder: number[] = [];
+    if (count > 2) slotOrder.push(middleStart);
+    if (visualAssets.length > 1) slotOrder.push(1); // Hero cover photo when >=2 photos
+    for (let sNum = 2; sNum < count; sNum += 1) {
+      if (!slotOrder.includes(sNum) && tables.findIndex((_, tIdx) => tIdx + 2 === sNum) < 0) {
+        slotOrder.push(sNum);
+      }
+    }
+    if (count > 1 && !slotOrder.includes(count)) slotOrder.push(count);
+    visualAssets.forEach((asset, idx) => {
+      const targetSlide = slotOrder[idx];
+      if (targetSlide !== undefined) {
+        imageSlotMap.set(targetSlide, asset);
+      }
+    });
+  }
+
   for (let i = 0; i < count; i += 1) {
     const num = i + 1;
     let family: ArchetypeFamily;
@@ -636,16 +659,20 @@ export function buildDeterministicBlueprint(args: {
     let imageAssetId: string | undefined;
     let imageAssetLabel: string | undefined;
 
+    const mappedAsset = imageSlotMap.get(num);
+    if (mappedAsset) {
+      imageAssetId = mappedAsset.assetId;
+      imageAssetLabel = mappedAsset.fileName;
+      if (num > 1 && num < count) {
+        family = 'image-focus';
+      }
+    }
+
     if (num > 1 && num < count) {
       const tableIdx = tables.findIndex((_, tIdx) => tIdx + 2 === num);
       if (tableIdx >= 0) {
         family = 'data-chart';
         dataVisual = tableToDataVisual(tables[tableIdx]);
-      } else if (visualAssets.length > 0 && num === Math.min(count - 1, 2 + (tables.length > 0 ? 1 : 0))) {
-        const asset = visualAssets[0];
-        family = 'image-focus';
-        imageAssetId = asset.assetId;
-        imageAssetLabel = asset.fileName;
       }
     }
 
@@ -665,9 +692,10 @@ export function buildDeterministicBlueprint(args: {
               ? `${tables[0].sheetName}: Quantitative Analysis`
               : beat?.title || `${subject}: Analytical Dimension ${num}`);
 
+    const cleanSubject = subject.replace(/[,;:\s]+$/, '').trim() || subject;
     const keyMessage =
       num === 1
-        ? `An art-directed visual exploration of ${subject}${sources.length ? ` grounded in ${sources.length} source file(s)` : /[….!?]$/.test(subject) ? '' : '.'}`
+        ? `An art-directed visual exploration of ${cleanSubject}${sources.length ? ` grounded in ${sources.length} source file(s)` : /[….!?]$/.test(cleanSubject) ? '' : '.'}`
         : digest?.keyMessage || beat?.keyMessage || `Focused analysis of ${title}.`;
 
     const contentPoints =
@@ -828,7 +856,7 @@ RULES:
 3. VISUAL TRANSFORMATION: Transform prose concepts into concrete visual structures (processes -> process/flow, comparisons -> comparison matrix, chronology -> timeline, statistics -> data-chart, relationships -> diagram/network, spatial/geographic -> spatial map, key claim -> quote statement).
 4. SOURCE INTEGRITY: Never invent statistics, dates, citations, names, or quantitative claims not supported by the prompt or attached files.
 5. VARIETY: No two consecutive slides may share the same \`layoutFamily\`. Mix asymmetric splits, full-span SVG visualizations, timelines, comparison lanes, and editorial compositions.
-6. UPLOADED VISUAL ASSETS: Only reference an \`imageAssetId\` listed under VERIFIED UPLOADED VISUAL ASSETS.
+6. UPLOADED VISUAL ASSETS: Actively assign EVERY verified \`imageAssetId\` listed under VERIFIED USER UPLOADED IMAGES across Cover, Showcase, and Closing slides — never ignore uploaded user images or invent external URLs.
 7. MOTION: Plan purposeful, finite-settling entrance choreography (\`designSystem.motionPolicy\`, e.g. staggered headline reveal + SVG path drawing + staggered nodes, settling 1x both).
 8. DENSITY: Keep each slide concise (2-4 contentPoints, <=12 words each) so everything fits comfortably in 1280x720.
 

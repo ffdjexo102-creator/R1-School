@@ -267,14 +267,28 @@ export function auditStudioDeckOfflineReadiness(doc: Presentation): StudioDeckOf
     }
   };
 
+  const scanHtmlImages = (html?: string) => {
+    if (!html) return;
+    const re = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      const url = m[1] ?? m[2];
+      if (url) classifyUrl(url);
+    }
+  };
+
   for (const slide of doc.slides) {
     if (!isRtl && (detectArabicScript(slide.name) || detectArabicScript(slide.notes))) {
       isRtl = true;
     }
     classifyUrl(slide.background?.imageUrl);
+    scanHtmlImages(slide.source?.html);
     for (const el of slide.elements) {
       classifyUrl(el.imageUrl);
       classifyUrl(el.imageSlot?.imageUrl);
+      if (el.kind === 'html') {
+        scanHtmlImages(el.code?.html);
+      }
       if (el.text) {
         for (const p of el.text.paragraphs) {
           for (const r of p.runs) {

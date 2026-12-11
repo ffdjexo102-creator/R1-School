@@ -24,6 +24,7 @@ import {
 import {
   buildMotionCssForScene,
   describeSlideChoreography,
+  type DeckTransitionKind,
 } from './motion-choreographer';
 import { normalizeStoryTone, type AgentOp } from './ops-schema';
 import {
@@ -36,7 +37,6 @@ import {
   renderHeroMotifSvg,
   renderLayeredArchitectureSvg,
   renderNetworkTopologySvg,
-  renderProcessPipelineSvg,
   renderQuantitativeChartSvg,
   renderSpatialMapSvg,
 } from './visual-graphics';
@@ -313,8 +313,9 @@ export interface ArtDirectedRenderResult {
   js: string;
   compositionId: CompositionBlueprintId;
   transformationKind: VisualTransformationKind;
-  transition: { kind: 'fade' | 'reveal' | 'morph' | 'push' | 'split'; duration: number };
+  transition: { kind: DeckTransitionKind; duration: number };
   narrative: { purpose: string; keyMessage: string; visualFocus: string };
+  embeddedAssetInScene?: boolean;
 }
 
 /**
@@ -413,14 +414,20 @@ export function renderArtDirectedSlideScene(args: {
 
   let innerHtml = '';
   let extraCss: string[] = [];
+  let embeddedAssetInScene = false;
+  const assetId = blueprint?.imageAssetId ? blueprint.imageAssetId.trim() : '';
+  const assetSrc = assetId ? `/api/files/${encodeURIComponent(assetId)}/raw` : '';
+  const assetAlt = escHtml(scrubCopy(blueprint?.imageAssetLabel ?? model.headline, 64));
 
   switch (compositionId) {
     case 'cinematic-asymmetric-hero': {
       const iconSvg = renderR1IconSvg(icon, { size: 16, color: 'currentColor' });
       const artSvg = renderHeroMotifSvg(ds.visualMotif, ds, slideNumber, model.headline);
       const tags = model.nodes.slice(0, 3);
+      const dots = Array.from({ length: 18 }, () => '<span></span>').join('');
+      if (assetSrc) embeddedAssetInScene = true;
       innerHtml = [
-        `  <div class="hero-split">`,
+        `  <div class="hero-geo-split">`,
         `    <div class="hero-left">`,
         `      <span class="art-eyebrow r1-choreo-kicker">${iconSvg} ${escHtml(ds.artDirectionName)}</span>`,
         `      <h1 class="art-title hero-h1 r1-choreo-title">${safeTitle}</h1>`,
@@ -429,19 +436,34 @@ export function renderArtDirectedSlideScene(args: {
         tags.length > 0
           ? `      <div class="hero-tags">${tags.map((n, i) => `<span class="hero-pill r1-choreo-stagger-${i + 1}">${escHtml(n.label)}</span>`).join('')}</div>`
           : '',
+        `      <div class="r1-dot-grid hero-dots" aria-hidden="true">${dots}</div>`,
         `    </div>`,
-        `    <figure class="hero-visual r1-choreo-panel" aria-label="${escHtml(ds.artDirectionName)} artwork">${artSvg}</figure>`,
+        `    <div class="hero-right-stage">`,
+        `      <div class="hero-wedge" aria-hidden="true"></div>`,
+        `      <div class="hero-pill-slash hero-slash-a" aria-hidden="true"></div>`,
+        `      <div class="hero-pill-slash hero-slash-b" aria-hidden="true"></div>`,
+        assetSrc
+          ? `      <figure class="r1-circle-photo hero-photo-ring r1-hf-clip-circle" aria-label="${assetAlt}"><img src="${assetSrc}" data-r1-asset="${escHtml(assetId)}" alt="${assetAlt}" class="r1-photo-cover" /></figure>`
+          : `      <figure class="hero-visual r1-choreo-panel" aria-label="${escHtml(ds.artDirectionName)} artwork">${artSvg}</figure>`,
+        `    </div>`,
         `  </div>`,
       ].filter(Boolean).join('\n');
       extraCss = [
-        `.hero-split { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 40px; align-items: center; flex: 1; min-height: 0; }`,
-        `.hero-left { display: flex; flex-direction: column; justify-content: center; gap: 20px; min-width: 0; }`,
+        `.hero-geo-split { position: relative; display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 36px; align-items: center; flex: 1; min-height: 0; }`,
+        `.hero-left { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 18px; min-width: 0; }`,
         `.hero-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.06; }`,
-        `.hero-rule { width: 88px; height: 4px; border-radius: 999px; background: var(--slide-accent); }`,
-        `.hero-thesis { font-size: 21px; line-height: 1.42; color: var(--slide-muted); margin: 0; max-width: 48ch; }`,
-        `.hero-tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }`,
+        `.hero-rule { width: 92px; height: 5px; border-radius: 999px; background: var(--slide-accent); }`,
+        `.hero-thesis { font-size: 20.5px; line-height: 1.44; color: var(--slide-muted); margin: 0; max-width: 46ch; }`,
+        `.hero-tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }`,
         `.hero-pill { padding: 7px 14px; border-radius: 999px; background: var(--slide-surface); border: 1px solid var(--slide-line); font-size: 13px; font-weight: 600; color: var(--slide-text); }`,
-        `.hero-visual { width: 100%; height: 100%; max-height: 560px; display: flex; align-items: center; justify-content: center; margin: 0; }`,
+        `.hero-dots { margin-top: 6px; }`,
+        `.hero-right-stage { position: relative; height: 100%; min-height: 440px; display: flex; align-items: center; justify-content: center; }`,
+        `.hero-wedge { position: absolute; right: -68px; top: -48px; bottom: -48px; width: 420px; background: var(--slide-surface-alt); clip-path: polygon(54% 0, 100% 0, 100% 100%, 0 100%); border-left: 4px solid var(--slide-accent); opacity: 0.9; }`,
+        `.hero-pill-slash { position: absolute; width: 120px; height: 22px; border-radius: 999px; transform: rotate(-42deg); z-index: 1; }`,
+        `.hero-slash-a { top: 44px; right: 24px; background: var(--slide-accent); opacity: 0.82; }`,
+        `.hero-slash-b { bottom: 52px; left: 16px; background: var(--slide-accent-2, var(--slide-accent)); opacity: 0.35; }`,
+        `.hero-photo-ring { position: relative; z-index: 2; }`,
+        `.hero-visual { position: relative; z-index: 2; width: 100%; height: 100%; max-height: 540px; display: flex; align-items: center; justify-content: center; margin: 0; }`,
       ];
       break;
     }
@@ -519,24 +541,33 @@ export function renderArtDirectedSlideScene(args: {
     }
 
     case 'process-flow-pipeline': {
-      const svg = renderProcessPipelineSvg(model, ds, slideNumber);
-      const tailNodes = model.nodes.slice(0, 2);
+      const stages = model.nodes.slice(0, 4);
+      const stepIcons = ['compass', 'layers', 'check', 'trending-up'] as const;
       innerHtml = [
         hdrWithNum(`      <p class="art-lead r1-choreo-sub">${safeSub}</p>`),
-        `  <figure class="proc-svg r1-choreo-panel">${svg}</figure>`,
-        `  <div class="proc-outcomes">`,
-        ...tailNodes.map(
-          (n, i) =>
-            `    <article class="proc-pill r1-choreo-stagger-${i + 1}"><span class="proc-tag">${escHtml(n.badge)}</span><span class="proc-copy"><strong>${escHtml(n.label)}:</strong> ${escHtml(n.detail)}</span></article>`,
-        ),
+        `  <div class="r1-chevron-flow" style="grid-template-columns: repeat(${Math.max(2, stages.length)}, minmax(0, 1fr));">`,
+        ...stages.map((n, i) => {
+          const ic = renderR1IconSvg(stepIcons[i % stepIcons.length], { size: 22, color: '#ffffff' });
+          return [
+            `    <article class="r1-chevron-col r1-choreo-stagger-${i + 1}" data-fragment="${i + 1}">`,
+            `      <div class="r1-chevron-head r1-hf-chevron">`,
+            `        <span class="chev-ico">${ic}</span>`,
+            `        <span class="chev-badge">${escHtml(n.badge)}</span>`,
+            `      </div>`,
+            `      <div class="r1-chevron-body">`,
+            `        <h2 class="chev-h2">${escHtml(n.label)}</h2>`,
+            `        <p class="chev-p">${escHtml(n.detail)}</p>`,
+            `      </div>`,
+            `    </article>`,
+          ].join('\n');
+        }),
         `  </div>`,
       ].join('\n');
       extraCss = [
-        `.proc-svg { width: 100%; height: 300px; margin: 0; display: flex; align-items: center; }`,
-        `.proc-outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }`,
-        `.proc-pill { display: flex; align-items: center; gap: 12px; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 12px; padding: 12px 16px; }`,
-        `.proc-tag { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
-        `.proc-copy { font-size: 14px; line-height: 1.35; color: var(--slide-muted); }`,
+        `.chev-ico { display: inline-flex; align-items: center; justify-content: center; }`,
+        `.chev-badge { font-family: var(--r1-font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.92; }`,
+        `.chev-h2 { font-size: 19px; line-height: 1.25; color: var(--slide-text); margin: 0; }`,
+        `.chev-p { font-size: 14.5px; line-height: 1.44; color: var(--slide-muted); margin: 0; }`,
       ];
       break;
     }
@@ -752,9 +783,9 @@ export function renderArtDirectedSlideScene(args: {
     }
 
     case 'split-42-58-showcase': {
-      const assetLabel = escHtml(scrubCopy(blueprint?.imageAssetLabel ?? title, 64));
       const metaphorSvg = renderConceptualMetaphorSvg(model, ds, slideNumber);
       const pts = model.nodes.slice(0, 3);
+      if (assetSrc) embeddedAssetInScene = true;
       innerHtml = [
         `  <div class="show-grid">`,
         `    <aside class="show-left">`,
@@ -763,27 +794,33 @@ export function renderArtDirectedSlideScene(args: {
         `      <h1 class="art-title show-h1 r1-choreo-title">${safeTitle}</h1>`,
         `      <p class="show-lead r1-choreo-sub">${safeSub}</p>`,
         `      <ul class="show-list">`,
-        ...pts.map((n, i) => `        <li class="r1-choreo-stagger-${i + 1}"><strong>${escHtml(n.label)}:</strong> ${escHtml(n.detail)}</li>`),
+        ...pts.map((n, i) => {
+          const itemIcon = renderR1IconSvg(['sparkles', 'layers', 'target'][i % 3] as 'sparkles', { size: 15, color: 'currentColor' });
+          return `        <li class="show-li r1-choreo-stagger-${i + 1}"><span class="show-ico">${itemIcon}</span><span><strong>${escHtml(n.label)}:</strong> ${escHtml(n.detail)}</span></li>`;
+        }),
         `      </ul>`,
         `    </aside>`,
-        `    <figure class="r1-media-frame show-frame r1-choreo-panel" aria-label="${assetLabel}">`,
-        ...(blueprint?.imageAssetId
-          ? [`      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`]
-          : [
-              `      <div class="show-svg-box">${metaphorSvg}</div>`,
-              `      <figcaption class="r1-media-caption">${assetLabel}</figcaption>`,
-            ]),
-        `    </figure>`,
+        `    <div class="show-right">`,
+        `      <div class="show-accent-ribbon" aria-hidden="true"></div>`,
+        assetSrc
+          ? `      <figure class="r1-diag-mask show-photo-diag r1-hf-clip-diag" aria-label="${assetAlt}"><img src="${assetSrc}" data-r1-asset="${escHtml(assetId)}" alt="${assetAlt}" class="r1-photo-cover" /></figure>`
+          : `      <figure class="r1-media-frame show-frame r1-choreo-panel" aria-label="${assetAlt}"><div class="show-svg-box">${metaphorSvg}</div><figcaption class="r1-media-caption">${assetAlt}</figcaption></figure>`,
+        `    </div>`,
         `  </div>`,
       ].join('\n');
       extraCss = [
-        `.show-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 36px; align-items: stretch; flex: 1; min-height: 0; }`,
+        `.show-grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 34px; align-items: stretch; flex: 1; min-height: 0; }`,
         `.show-left { background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 18px; padding: 28px 30px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }`,
         `.show-h1 { font-size: ${Math.min(44, headlineSizePx(model.headline, false))}px; }`,
         `.show-lead { font-size: 16.5px; line-height: 1.44; color: var(--slide-muted); margin: 0; }`,
-        `.show-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; color: var(--slide-muted); }`,
-        `.show-list strong { color: var(--slide-text); }`,
-        `.show-frame { max-height: 540px; height: 100%; justify-content: space-between; }`,
+        `.show-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; color: var(--slide-muted); }`,
+        `.show-li { display: flex; align-items: flex-start; gap: 10px; }`,
+        `.show-li strong { color: var(--slide-text); }`,
+        `.show-ico { width: 28px; height: 28px; border-radius: 9999px; border: 1.5px solid var(--slide-accent); color: var(--slide-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }`,
+        `.show-right { position: relative; min-height: 0; display: flex; align-items: center; }`,
+        `.show-accent-ribbon { position: absolute; left: 26px; top: 18px; bottom: 18px; width: 32px; background: var(--slide-accent); transform: skewX(-16deg); border-radius: 6px; opacity: 0.88; }`,
+        `.show-photo-diag { max-height: 540px; min-height: 430px; border: 2px solid var(--slide-line); box-shadow: 0 22px 48px -18px rgba(15, 23, 42, 0.25); }`,
+        `.show-frame { width: 100%; max-height: 540px; height: 100%; justify-content: space-between; }`,
         `.show-svg-box { flex: 1; min-height: 0; display: flex; align-items: center; }`,
       ];
       break;
@@ -792,30 +829,32 @@ export function renderArtDirectedSlideScene(args: {
     case 'asymmetric-bento-mosaic': {
       const metaphorSvg = renderConceptualMetaphorSvg(model, ds, slideNumber);
       const pts = model.nodes.slice(0, 3);
+      if (assetSrc) embeddedAssetInScene = true;
       innerHtml = [
-        hdrWithNum(),
-        `  <div class="mosaic-grid">`,
-        `    <figure class="mosaic-hero r1-choreo-panel">${metaphorSvg}</figure>`,
-        `    <div class="mosaic-right">`,
+        hdrWithNum(`      <p class="art-lead r1-choreo-sub">${safeSub}</p>`),
+        `  <div class="pill-spotlight-grid">`,
+        `    <div class="r1-num-pill-stack">`,
         ...pts.map(
           (n, i) => [
-            `      <article class="mosaic-tile r1-choreo-stagger-${i + 1}">`,
-            `        <span class="mosaic-idx">${escHtml(n.badge)}</span>`,
-            `        <div><h2 class="mosaic-h2">${escHtml(n.label)}</h2><p class="mosaic-p">${escHtml(n.detail)}</p></div>`,
+            `      <article class="r1-num-pill r1-choreo-stagger-${i + 1}" data-fragment="${i + 1}">`,
+            `        <span class="r1-num-pill-badge">${escHtml(n.badge)}</span>`,
+            `        <div class="pill-copy"><h2 class="mosaic-h2">${escHtml(n.label)}</h2><p class="mosaic-p">${escHtml(n.detail)}</p></div>`,
             `      </article>`,
           ].join('\n'),
         ),
         `    </div>`,
+        assetSrc
+          ? `    <div class="pill-right-stage"><figure class="r1-circle-photo r1-hf-clip-circle" aria-label="${assetAlt}"><img src="${assetSrc}" data-r1-asset="${escHtml(assetId)}" alt="${assetAlt}" class="r1-photo-cover" /></figure></div>`
+          : `    <figure class="mosaic-hero r1-choreo-panel">${metaphorSvg}</figure>`,
         `  </div>`,
       ].join('\n');
       extraCss = [
-        `.mosaic-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 26px; align-items: stretch; flex: 1; min-height: 0; }`,
-        `.mosaic-hero { width: 100%; height: 100%; max-height: 450px; margin: 0; display: flex; align-items: center; }`,
-        `.mosaic-right { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }`,
-        `.mosaic-tile { display: flex; align-items: flex-start; gap: 16px; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 14px; padding: 18px 20px; flex: 1; }`,
-        `.mosaic-idx { font-family: var(--r1-font-display); font-size: 32px; font-weight: 700; line-height: 1; color: var(--slide-accent); }`,
-        `.mosaic-h2 { font-size: 18px; color: var(--slide-text); margin: 0 0 4px; }`,
-        `.mosaic-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+        `.pill-spotlight-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 32px; align-items: center; flex: 1; min-height: 0; }`,
+        `.pill-copy { min-width: 0; }`,
+        `.pill-right-stage { display: flex; align-items: center; justify-content: center; }`,
+        `.mosaic-hero { width: 100%; height: 100%; max-height: 440px; margin: 0; display: flex; align-items: center; }`,
+        `.mosaic-h2 { font-size: 18px; color: var(--slide-text); margin: 0 0 3px; }`,
+        `.mosaic-p { font-size: 14px; line-height: 1.38; color: var(--slide-muted); margin: 0; }`,
       ];
       break;
     }
@@ -874,37 +913,74 @@ export function renderArtDirectedSlideScene(args: {
     case 'synthesis-closing-matrix': {
       const checkSvg = renderR1IconSvg('check', { size: 16, color: 'currentColor' });
       const pts = model.nodes.slice(0, 3);
-      innerHtml = [
-        `  <header class="art-hdr">`,
-        `    <span class="art-eyebrow r1-choreo-kicker">${checkSvg} ${safeEyebrow}</span>`,
-        `    <h1 class="art-title close-h1 r1-choreo-title">${safeTitle}</h1>`,
-        `  </header>`,
-        `  <blockquote class="close-quote r1-choreo-panel">`,
-        `    <p class="close-lead">${safeSub}</p>`,
-        `  </blockquote>`,
-        `  <div class="close-strip">`,
-        ...pts.map(
-          (n, i) => [
-            `    <article class="close-card r1-choreo-stagger-${i + 1}">`,
-            `      <span class="close-idx">${escHtml(n.badge)}</span>`,
-            `      <h2 class="close-h2">${escHtml(n.label)}</h2>`,
-            `      <p class="close-p">${escHtml(n.detail)}</p>`,
-            `    </article>`,
-          ].join('\n'),
-        ),
-        `  </div>`,
-      ].join('\n');
-      extraCss = [
-        `.art-scene { justify-content: center; gap: 26px; }`,
-        `.close-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.08; max-width: 980px; }`,
-        `.close-quote { border-left: 5px solid var(--slide-accent); padding: 14px 28px; margin: 0; }`,
-        `.close-lead { font-size: 21px; line-height: 1.42; color: var(--slide-text); margin: 0; }`,
-        `.close-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }`,
-        `.close-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-top: 3px solid var(--slide-accent); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }`,
-        `.close-idx { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
-        `.close-h2 { font-size: 18px; color: var(--slide-text); margin: 0; }`,
-        `.close-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
-      ];
+      if (assetSrc) embeddedAssetInScene = true;
+      innerHtml = assetSrc
+        ? [
+            `  <div class="close-photo-wrap">`,
+            `    <figure class="close-photo-bg r1-choreo-panel" aria-label="${assetAlt}"><img src="${assetSrc}" data-r1-asset="${escHtml(assetId)}" alt="${assetAlt}" class="r1-photo-cover" /></figure>`,
+            `    <div class="close-card-hero r1-hf-float-card">`,
+            `      <span class="art-eyebrow r1-choreo-kicker">${checkSvg} ${safeEyebrow}</span>`,
+            `      <h1 class="art-title close-h1-sm r1-choreo-title">${safeTitle}</h1>`,
+            `      <p class="close-lead r1-choreo-sub">${safeSub}</p>`,
+            `      <div class="close-strip">`,
+            ...pts.map(
+              (n, i) => [
+                `        <article class="close-card r1-choreo-stagger-${i + 1}">`,
+                `          <span class="close-idx">${escHtml(n.badge)}</span>`,
+                `          <h2 class="close-h2">${escHtml(n.label)}</h2>`,
+                `          <p class="close-p">${escHtml(n.detail)}</p>`,
+                `        </article>`,
+              ].join('\n'),
+            ),
+            `      </div>`,
+            `    </div>`,
+            `  </div>`,
+          ].join('\n')
+        : [
+            `  <header class="art-hdr">`,
+            `    <span class="art-eyebrow r1-choreo-kicker">${checkSvg} ${safeEyebrow}</span>`,
+            `    <h1 class="art-title close-h1 r1-choreo-title">${safeTitle}</h1>`,
+            `  </header>`,
+            `  <blockquote class="close-quote r1-choreo-panel">`,
+            `    <p class="close-lead">${safeSub}</p>`,
+            `  </blockquote>`,
+            `  <div class="close-strip">`,
+            ...pts.map(
+              (n, i) => [
+                `    <article class="close-card r1-choreo-stagger-${i + 1}">`,
+                `      <span class="close-idx">${escHtml(n.badge)}</span>`,
+                `      <h2 class="close-h2">${escHtml(n.label)}</h2>`,
+                `      <p class="close-p">${escHtml(n.detail)}</p>`,
+                `    </article>`,
+              ].join('\n'),
+            ),
+            `  </div>`,
+          ].join('\n');
+      extraCss = assetSrc
+        ? [
+            `.art-scene { padding: 0; position: relative; }`,
+            `.close-photo-wrap { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 48px 68px; }`,
+            `.close-photo-bg { position: absolute; inset: 0; margin: 0; overflow: hidden; opacity: 0.34; }`,
+            `.close-card-hero { position: relative; z-index: 2; width: 100%; background: var(--slide-surface); border: 1px solid var(--slide-line); border-top: 5px solid var(--slide-accent); border-radius: 20px; padding: 34px 38px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 28px 64px -22px rgba(15, 23, 42, 0.35); }`,
+            `.close-h1-sm { font-size: ${Math.max(46, Math.min(58, headlineSizePx(model.headline, true)))}px; line-height: 1.08; margin: 0; }`,
+            `.close-lead { font-size: 19px; line-height: 1.42; color: var(--slide-muted); margin: 0; }`,
+            `.close-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }`,
+            `.close-card { background: var(--slide-bg); border: 1px solid var(--slide-line); border-top: 3px solid var(--slide-accent); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }`,
+            `.close-idx { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+            `.close-h2 { font-size: 17px; color: var(--slide-text); margin: 0; }`,
+            `.close-p { font-size: 14px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+          ]
+        : [
+            `.art-scene { justify-content: center; gap: 26px; }`,
+            `.close-h1 { font-size: ${Math.max(56, headlineSizePx(model.headline, true))}px; line-height: 1.08; max-width: 980px; }`,
+            `.close-quote { border-left: 5px solid var(--slide-accent); padding: 14px 28px; margin: 0; }`,
+            `.close-lead { font-size: 21px; line-height: 1.42; color: var(--slide-text); margin: 0; }`,
+            `.close-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }`,
+            `.close-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-top: 3px solid var(--slide-accent); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }`,
+            `.close-idx { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; color: var(--slide-accent); }`,
+            `.close-h2 { font-size: 18px; color: var(--slide-text); margin: 0; }`,
+            `.close-p { font-size: 14.5px; line-height: 1.4; color: var(--slide-muted); margin: 0; }`,
+          ];
       break;
     }
 
@@ -967,6 +1043,7 @@ export function renderArtDirectedSlideScene(args: {
       keyMessage: model.headline,
       visualFocus: `${ds.artDirectionName} · ${choreo.profile}`,
     },
+    ...(embeddedAssetInScene ? { embeddedAssetInScene: true } : {}),
   };
 }
 
@@ -978,6 +1055,8 @@ export interface InstantCoverArgs {
   defaultSlideId: string;
   totalSlides: number;
   direction?: CreativeDirection;
+  heroAssetId?: string;
+  heroAssetLabel?: string;
 }
 
 /**
@@ -988,6 +1067,18 @@ export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
   const ds = resolveSlideDesignSystem(args.intent, args.themeName, args.direction);
   const subject = deriveSubjectPhrase(args.intent, args.title);
   const meta = slideTopicFromPlan(1, Math.max(1, args.totalSlides), subject, undefined, args.direction);
+  const heroBp: BlueprintSlideInput | undefined = args.heroAssetId
+    ? {
+        slideNumber: 1,
+        title: meta.title,
+        role: 'cover',
+        layoutFamily: 'hero',
+        keyMessage: meta.subtitle,
+        contentPoints: meta.points,
+        imageAssetId: args.heroAssetId,
+        imageAssetLabel: args.heroAssetLabel,
+      }
+    : undefined;
   const scene = renderArtDirectedSlideScene({
     family: 'hero',
     slideNumber: 1,
@@ -996,6 +1087,7 @@ export function buildInstantCoverOperations(args: InstantCoverArgs): AgentOp[] {
     subtitle: meta.subtitle,
     subject,
     designSystem: ds,
+    ...(heroBp ? { blueprint: heroBp } : {}),
   });
 
   const ops: AgentOp[] = [
@@ -1090,7 +1182,7 @@ export function buildBlueprintSlideOperations(args: {
         narrative: scene.narrative,
       },
     );
-    if (verifiedAssetId) {
+    if (verifiedAssetId && !scene.embeddedAssetInScene) {
       ops.push({
         op: 'add_element',
         slideId: target.slideId,
@@ -1114,7 +1206,7 @@ export function buildBlueprintSlideOperations(args: {
         narrative: scene.narrative,
       },
     );
-    if (verifiedAssetId) {
+    if (verifiedAssetId && !scene.embeddedAssetInScene) {
       ops.push({
         op: 'add_element',
         slideRef: target.slideRef,

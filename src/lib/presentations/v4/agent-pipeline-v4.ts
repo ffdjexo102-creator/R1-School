@@ -64,10 +64,12 @@ export function buildStudio4AgentPromptAugmentation(
   });
   const motionSchemaHint = [
     `STUDIO 4.0 STRUCTURED MOTION VOCABULARY:`,
-    `- transitions: ${PROFESSIONAL_TRANSITION_IDS.join(' | ')} (fallback: ${context.compiledTheme.motion.transitions.fallbackTransitionKind})`,
-    `- entrances: ${AI_ENTRANCE_PRESETS.join(' | ')}; emphasis: ${AI_EMPHASIS_PRESETS.join(' | ')}; exits: ${AI_EXIT_PRESETS.join(' | ')}`,
-    `- timing modes: sequential | parallel | staggered (profile=${context.motionConstraints.profile}, defaultStagger=${context.motionConstraints.staggerMs}ms, reducedMotion=${context.motionConstraints.reducedMotion})`,
-    `- fragments: onClick | withPrevious | afterPrevious | auto (monotonically indexed per slide)`,
+    `- Allowed transitions on set_slide_transition.transition: fade | dissolve | slide | reveal | wipe | zoom | morph | push | split | none (fallback: ${context.compiledTheme.motion.transitions.fallbackTransitionKind})`,
+    `- Canonical JSON op names ONLY (NEVER invent op names like add_fragment, set_motion, or update_slide): create_slide, rename_slide, set_slide_background, set_slide_transition, set_slide_source, add_element, set_animation, apply_theme, update_theme, update_title, set_deck_story.`,
+    `- Entrances for set_animation or CSS keyframes: ${AI_ENTRANCE_PRESETS.join(' | ')}; emphasis: ${AI_EMPHASIS_PRESETS.join(' | ')}; exits: ${AI_EXIT_PRESETS.join(' | ')}`,
+    `- HyperFrames scene choreography INSIDE set_slide_source HTML/CSS (profile=${context.motionConstraints.profile}, defaultStagger=${context.motionConstraints.staggerMs}ms, reducedMotion=${context.motionConstraints.reducedMotion}):`,
+    `  * Use finite CSS animations (.r1-choreo-kicker, .r1-choreo-title, .r1-choreo-sub, .r1-choreo-panel, .r1-choreo-stagger-1..6, .r1-hf-clip-circle, .r1-hf-clip-diag, .r1-hf-chevron, .r1-hf-bar-rise, .r1-hf-ring-draw, .r1-anim-svg-group, .r1-anim-rule).`,
+    `  * Author progressive reveals cleanly with data-fragment="1" / data-fragment="2" / data-fragment="3" HTML attributes on cards, steps, or bullets (do NOT invent add_fragment ops).`,
   ].join('\n');
 
   return {

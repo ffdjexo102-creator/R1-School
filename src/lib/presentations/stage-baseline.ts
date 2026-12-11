@@ -461,7 +461,199 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   margin: 0;
 }
 
-/* ─── Motion Choreography System (finite-settling <= 1.5s, accessibility-safe) ─ */
+/* ─── R1 Agency Pro Geometric, Photo-Frame & Infographic Kit ───────────────── */
+.r1-stage .r1-photo-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.r1-stage .r1-circle-photo {
+  position: relative;
+  width: 396px;
+  height: 396px;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 8px solid var(--r1-bg, #ffffff);
+  background: var(--r1-surface, #f8fafc);
+  box-shadow: 0 26px 56px -18px rgba(15, 23, 42, 0.34);
+  flex-shrink: 0;
+}
+.r1-stage .r1-diag-mask {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%);
+  overflow: hidden;
+  background: var(--r1-surface, #f8fafc);
+}
+.r1-stage .r1-dot-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 7px);
+  gap: 10px;
+}
+.r1-stage .r1-dot-grid > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--r1-accent, #047857);
+  opacity: 0.45;
+}
+.r1-stage .r1-band-header {
+  margin: -48px -68px 0;
+  padding: 36px 68px 28px;
+  background: var(--r1-accent, #047857);
+  color: #ffffff;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.r1-stage .r1-service-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 26px;
+  flex: 1;
+  min-height: 0;
+}
+.r1-stage .r1-service-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+.r1-stage .r1-icon-ring {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  border: 2px solid var(--r1-accent, #047857);
+  color: var(--r1-accent, #047857);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.r1-stage .r1-kpi-bridge {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 28px;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+}
+.r1-stage .r1-kpi-banner {
+  background: var(--r1-accent, #047857);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  box-shadow: 0 20px 42px -16px rgba(15, 23, 42, 0.28);
+}
+.r1-stage .r1-kpi-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: var(--r1-accent, #047857);
+  font-family: var(--r1-font-display, Charter, Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.25);
+}
+.r1-stage .r1-chevron-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+}
+.r1-stage .r1-chevron-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.r1-stage .r1-chevron-head {
+  height: 112px;
+  background: var(--r1-accent, #047857);
+  color: #ffffff;
+  clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%, 14% 50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 26px;
+}
+.r1-stage .r1-chevron-col:first-child .r1-chevron-head {
+  clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%);
+  border-radius: 10px 0 0 10px;
+  padding-left: 16px;
+}
+.r1-stage .r1-chevron-body {
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 14px;
+  padding: 18px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r1-stage .r1-num-pill-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.r1-stage .r1-num-pill {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: var(--r1-surface, #ffffff);
+  border: 1px solid var(--r1-line, #e2e8f0);
+  border-radius: 999px;
+  padding: 12px 24px 12px 12px;
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.16);
+}
+.r1-stage .r1-num-pill-badge {
+  width: 58px;
+  height: 58px;
+  border-radius: 9999px;
+  background: var(--r1-accent, #047857);
+  color: #ffffff;
+  font-family: var(--r1-font-display, Charter, Georgia, serif);
+  font-size: 22px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.r1-stage .r1-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.r1-stage .r1-ring-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ─── Motion Choreography & HyperFrames System (finite <= 1.4s, safe) ──────── */
 @keyframes r1FadeRise {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
@@ -490,6 +682,22 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes r1ClipCircle {
+  from { opacity: 0; clip-path: circle(8% at 50% 50%); transform: scale(0.96); }
+  to { opacity: 1; clip-path: circle(75% at 50% 50%); transform: scale(1); }
+}
+@keyframes r1ClipDiag {
+  from { opacity: 0; clip-path: polygon(50% 0, 50% 0, 50% 100%, 50% 100%); }
+  to { opacity: 1; clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%); }
+}
+@keyframes r1ChevronIn {
+  from { opacity: 0; transform: translateX(-22px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes r1WaveRise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .r1-stage .r1-choreo-kicker {
   animation: r1FadeRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.04s 1 both;
@@ -504,16 +712,45 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   animation: r1PanelSlide 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.24s 1 both;
 }
 .r1-stage .r1-choreo-stagger-1 {
-  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.24s 1 both;
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.22s 1 both;
 }
 .r1-stage .r1-choreo-stagger-2 {
-  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.32s 1 both;
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.30s 1 both;
 }
 .r1-stage .r1-choreo-stagger-3 {
-  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.4s 1 both;
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.38s 1 both;
 }
 .r1-stage .r1-choreo-stagger-4 {
-  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.48s 1 both;
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.46s 1 both;
+}
+.r1-stage .r1-choreo-stagger-5 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.54s 1 both;
+}
+.r1-stage .r1-choreo-stagger-6 {
+  animation: r1NodePop 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.62s 1 both;
+}
+.r1-stage .r1-hf-clip-circle {
+  animation: r1ClipCircle 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.18s 1 both;
+}
+.r1-stage .r1-hf-clip-diag {
+  animation: r1ClipDiag 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.18s 1 both;
+}
+.r1-stage .r1-hf-chevron {
+  animation: r1ChevronIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 both;
+}
+.r1-stage .r1-hf-float-card {
+  animation: r1WaveRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.28s 1 both;
+}
+.r1-stage .r1-hf-bar-rise {
+  transform-origin: center bottom;
+  animation: r1ScaleY 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.28s 1 both;
+}
+.r1-stage .r1-hf-ring-draw {
+  stroke-dasharray: 280;
+  animation: r1DrawStroke 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s 1 both;
+}
+.r1-stage .r1-hf-wave-in {
+  animation: r1WaveRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.22s 1 both;
 }
 .r1-stage .r1-anim-rule {
   transform-origin: left center;
@@ -532,11 +769,27 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   animation: r1DrawStroke 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.26s 1 both;
 }
 
+.r1-stage[data-r1-reduced="true"] [class*="r1-choreo-"],
+.r1-stage[data-r1-reduced="true"] [class*="r1-anim-"],
+.r1-stage[data-r1-reduced="true"] [class*="r1-hf-"],
+.r1-stage[data-r1-reduced="true"] .r1-anim-svg-group *,
+.r1-stage[data-r1-reduced="true"] [data-fragment] {
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
 @media (prefers-reduced-motion: reduce), print {
   .r1-stage [class*="r1-choreo-"],
   .r1-stage [class*="r1-anim-"],
-  .r1-stage .r1-anim-svg-group * {
+  .r1-stage [class*="r1-hf-"],
+  .r1-stage .r1-anim-svg-group *,
+  .r1-stage [data-fragment] {
     animation: none !important;
+    transition: none !important;
     opacity: 1 !important;
     transform: none !important;
     clip-path: none !important;

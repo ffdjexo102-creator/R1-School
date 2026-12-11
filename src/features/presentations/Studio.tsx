@@ -43,7 +43,6 @@ import { AnimationsPanel } from './AnimationsPanel';
 import { VisualEditingSurface } from '@/features/editing/VisualEditingSurface';
 import { VisualDock } from '@/features/editing/VisualDock';
 import { AgentPanel } from './AgentPanel';
-import { MinimizedAgent } from './MinimizedAgent';
 import { PresentationMode, requestFullscreenBestEffort } from './PresentationMode';
 import { VersionHistory } from './VersionHistory';
 import { Toolbar } from './Toolbar';
@@ -55,7 +54,7 @@ import { useAutosave } from './useAutosave';
 import { snapshotVersion } from '@/lib/presentations/client';
 import { StatusDot, ToolButton, ToolDivider } from './editor-ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { ArrowDownToLine, ChevronLeft, ChevronRight, Download, Package, PanelRight, Save, Share2, Sparkles, Upload, X, LayoutPanelLeft } from 'lucide-react';
+import { ChevronLeft, Download, Package, PanelRight, Save, Share2, Sparkles, Upload, X, LayoutPanelLeft } from 'lucide-react';
 import { CommentsPanel, SharedRoleBadge } from './SharePanels';
 import { ShareDialog } from './ShareDialog';
 import { R1ptPackageDialog, type ImportedR1ptMeta } from './R1ptPackageDialog';
@@ -72,6 +71,8 @@ export interface StudioContextValue {
   /** Element currently in crop mode (viewport-local, not history). */
   cropId: string | null;
   setCropId: (id: string | null) => void;
+  /** Collapse the docked AI Agent sidebar cleanly without prop-drilling into tests. */
+  collapseAgent?: () => void;
   /**
    * Upload a file and attach it: new image, or replace/fill target element.
    * Resolves to the stored URL, or null when the upload was rejected/failed.
@@ -98,6 +99,9 @@ export function useStudio(): StudioContextValue {
 
 const DOCK_MIN = 248;
 const DOCK_MAX = 460;
+const AGENT_MIN = 300;
+const AGENT_MAX = 560;
+const AGENT_WIDTH_STORAGE_KEY = 'r1-studio-agent-w-v1';
 
 export interface SharedStudioAccess {
   token: string;
@@ -114,8 +118,18 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   const [presenting, setPresenting] = useState(false);
   const [dockTab, setDockTab] = useState<'properties' | 'context' | 'comments' | 'animations' | 'visual'>('properties');
   const [dockOpen, setDockOpen] = useState(true);
-  const [agentOverlayOpen, setAgentOverlayOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(!shared);
   const [dockWidth, setDockWidth] = useState(320);
+  const [agentWidth, setAgentWidth] = useState(() => {
+    if (typeof window === 'undefined') return 368;
+    try {
+      const saved = Number(window.localStorage?.getItem(AGENT_WIDTH_STORAGE_KEY));
+      if (Number.isFinite(saved) && saved >= AGENT_MIN && saved <= AGENT_MAX) return saved;
+    } catch {
+      /* noop */
+    }
+    return 368;
+  });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cropId, setCropId] = useState<string | null>(null);
   /* Phone-only: the filmstrip is a slide-over drawer rather than a column, so
@@ -124,16 +138,15 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
      classes are all `md:`-prefixed. */
   const isPhone = useIsPhoneLayout();
   const [filmstripOpen, setFilmstripOpen] = useState(false);
-  /* A phone starts with the dock and the drawer shut: both are overlays on a
-     375px screen, and leaving the 320px dock open would cover the canvas the
-     moment the page loads. This runs ONCE, on the first transition into the
-     phone layout — resizing back and forth across the breakpoint never
-     overrides a panel the user opened deliberately. */
+  /* A phone starts with the dock, agent drawer and filmstrip shut: overlays on a
+     375px screen would cover the canvas on load. This runs ONCE on entering the
+     phone layout. */
   const phoneLayoutHandled = useRef(false);
   useEffect(() => {
     if (phoneLayoutHandled.current || !isPhone) return;
     phoneLayoutHandled.current = true;
     setDockOpen(false);
+    setAgentOpen(false);
     setFilmstripOpen(false);
   }, [isPhone]);
 
@@ -191,20 +204,21 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const agentDockRef = useRef<HTMLDivElement>(null);
 
   // ── Coding Mode asks for the agent over a DOM event ────────────────────
   // The agent is docked HERE, on the right, in both modes. Coding Mode has no
   // bottom panel for it, so a click on its activity-bar entry (or its palette
   // command) requests this dock instead of owning a second copy of the panel.
   const openAgentDock = useCallback(() => {
-    setAgentOverlayOpen(true);
-  }, []);
+    if (!shared) setAgentOpen(true);
+  }, [shared]);
   useEffect(() => {
     window.addEventListener('r1-ide:open-agent', openAgentDock);
     return () => window.removeEventListener('r1-ide:open-agent', openAgentDock);
   }, [openAgentDock]);
 
-  // ── dock resizing: a real editor panel, not a fixed column ──────────────
+  // ── dock resizing: real editor sliders, not fixed columns ───────────────
   const onDockResize = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -217,6 +231,32 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
       window.removeEventListener('pointerup', up);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }, []);
+
+  const onAgentResize = useCallback((e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = agentDockRef.current?.offsetWidth ?? 368;
+    let latestW = startW;
+    const move = (ev: PointerEvent) => {
+      latestW = Math.max(AGENT_MIN, Math.min(AGENT_MAX, startW - (ev.clientX - startX)));
+      setAgentWidth(latestW);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      try {
+        window.localStorage?.setItem(AGENT_WIDTH_STORAGE_KEY, String(Math.round(latestW)));
+      } catch {
+        /* noop */
+      }
     };
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
@@ -499,13 +539,16 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     await uploadFor({ kind: 'new' }, f);
   };
 
+  const collapseAgent = useCallback(() => setAgentOpen(false), []);
+
   const studioCtx = useMemo<StudioContextValue>(() => ({
     presentationId,
     formatVersion: doc.schemaVersion ?? null,
     cropId,
     setCropId,
+    collapseAgent,
     uploadFor: (target, file, opts) => uploadFor(target, file, opts),
-  }), [presentationId, doc.schemaVersion, cropId, uploadFor]);
+  }), [presentationId, doc.schemaVersion, cropId, collapseAgent, uploadFor]);
 
   const doSnapshot = useCallback(async () => {
     try {
@@ -709,8 +752,8 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               else { setDockTab('properties'); setDockOpen(true); }
             }}
             propertiesOpen={dockOpen && dockTab === 'properties'}
-            onToggleAgent={shared ? undefined : () => setAgentOverlayOpen((o) => !o)}
-            agentOpen={agentOverlayOpen}
+            onToggleAgent={shared ? undefined : () => setAgentOpen((o) => !o)}
+            agentOpen={agentOpen}
             mode={mode}
             /* Phone: the Coding Mode switch is not offered (see the snap-back
                effect at the mode state). `undefined` makes the Toolbar drop
@@ -724,10 +767,11 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           />
         </div>
 
-        {/* ── workspace: three columns, one row, no vertical reflow ─────── */}
+        {/* ── workspace: filmstrip/canvas │ properties dock │ docked AI Agent */}
         <div
           className="r1-studio-workspace grid min-h-0 min-w-0"
           data-dock={dockOpen ? 'open' : 'closed'}
+          data-agent={!shared && agentOpen && !presenting ? 'open' : 'closed'}
         >
           {/* Coding Mode takes the whole workspace cell: its own activity bar
               and explorer replace the filmstrip, so the editor gets the space
@@ -868,53 +912,66 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                   </div>
                 </aside>
           </div>
+
+          {/* Antigravity-style docked resizable AI Agent panel on the right
+              workspace column on desktop; clean bottom sheet drawer on mobile. */}
+          {!shared && (
+            <div
+              ref={agentDockRef}
+              className={cn(
+                'r1-studio-agent relative flex min-h-0 min-w-0 overflow-hidden',
+                'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[76dvh] max-md:rounded-t-2xl max-md:border-t max-md:border-slate-200 max-md:shadow-2xl dark:max-md:border-slate-800',
+                !agentOpen && 'max-md:hidden',
+              )}
+              style={{ ['--r1-agent-w' as string]: agentOpen && !presenting ? `${agentWidth}px` : '0px' }}
+            >
+              {agentOpen && !presenting && (
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize AI Agent panel"
+                  data-testid="agent-resize-handle"
+                  onPointerDown={onAgentResize}
+                  className="group absolute -start-1 top-0 z-10 hidden h-full w-2 cursor-col-resize md:block"
+                >
+                  <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors group-hover:w-0.5 group-hover:bg-emerald-500 dark:bg-slate-800 dark:group-hover:bg-emerald-400" />
+                </div>
+              )}
+              <aside
+                data-testid="agent-sidebar"
+                aria-label={t('studio.dock.agent')}
+                className={cn(
+                  'min-h-0 w-full flex-col border-s border-slate-200 bg-white max-md:border-s-0 dark:border-slate-800 dark:bg-slate-950',
+                  agentOpen && !presenting ? 'flex' : 'hidden',
+                )}
+              >
+                <div
+                  data-testid="agent-keepalive"
+                  className={agentOverlayVisibleClass(agentOpen, presenting)}
+                >
+                  <AgentPanel />
+                </div>
+              </aside>
+            </div>
+          )}
         </div>
 
-        {/* Non-blocking floating AI Agent overlay layer ABOVE Studio: the canvas,
-            filmstrip, toolbar, and Properties dock remain visible and interactive
-            underneath while the conversation stays alive across open/minimize. */}
-        {!shared && (
-          <div
-            data-testid="agent-overlay"
-            role="dialog"
-            aria-modal={false}
-            aria-label={t('studio.dock.agent')}
+        {/* Docked right-edge opener rail when the AI Agent panel is collapsed:
+            replaces the old floating modal/pill without floating over the slide. */}
+        {!presenting && !agentOpen && !shared && (
+          <button
+            type="button"
+            data-testid="agent-rail-open"
+            onClick={() => setAgentOpen(true)}
+            aria-label="Open AI Agent panel"
             className={cn(
-              'fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-2xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-950/95',
-              'bottom-4 end-4 h-[min(600px,calc(100dvh-6rem))] w-[min(420px,calc(100vw-1.5rem))]',
-              'max-md:inset-x-2 max-md:bottom-2 max-md:end-2 max-md:h-[72dvh] max-md:w-auto',
-              agentOverlayOpen && !presenting ? 'flex' : 'hidden',
+              'fixed end-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-s-xl border border-e-0 border-slate-200 bg-white/95 px-1.5 py-3 text-[11px] font-semibold text-slate-700 shadow-lg transition-colors hover:bg-slate-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-300',
+              'max-md:top-auto max-md:bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] max-md:translate-y-0',
             )}
           >
-            <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/90 px-3 dark:border-slate-800 dark:bg-slate-900/90">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
-                </span>
-                <span>{t('studio.dock.agent')}</span>
-              </div>
-              <ToolButton
-                label="Minimize AI Agent"
-                iconOnly
-                size="sm"
-                tip="left"
-                onClick={() => setAgentOverlayOpen(false)}
-                icon={<ArrowDownToLine size={14} strokeWidth={1.75} />}
-              />
-            </div>
-            <div
-              data-testid="agent-keepalive"
-              className={agentOverlayOpen && !presenting ? 'min-h-0 flex-1 overflow-hidden' : 'hidden'}
-            >
-              <AgentPanel />
-            </div>
-          </div>
-        )}
-
-        {/* Minimized agent pill: viewport-anchored launcher that restores the
-            floating overlay instantly without shifting any Studio grid column. */}
-        {!presenting && !agentOverlayOpen && !shared && (
-          <MinimizedAgent onRestore={() => setAgentOverlayOpen(true)} />
+            <Sparkles size={14} strokeWidth={2} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span className="max-md:hidden" style={{ writingMode: 'vertical-rl' }}>AI Agent</span>
+          </button>
         )}
         {!presenting && !dockOpen && (
           <div
@@ -995,6 +1052,10 @@ function HistoryGlyph() {
       <path d="M12 7.5V12l3 2" />
     </svg>
   );
+}
+
+function agentOverlayVisibleClass(open: boolean, presenting: boolean): string {
+  return open && !presenting ? 'min-h-0 flex-1 overflow-hidden' : 'hidden';
 }
 
 export function Studio({ presentationId, initial, shared }: { presentationId: string; initial: Presentation; shared?: SharedStudioAccess }) {

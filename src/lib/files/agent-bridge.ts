@@ -272,10 +272,14 @@ export async function buildReferenceContextBundle(
     }
     if (visualAssets.length > 0) {
       lines.push('');
-      lines.push('=== VERIFIED UPLOADED VISUAL ASSETS (USE VIA add_element kind:"image" OR "image-slot" WITH props.assetId:"<id>" — NEVER WRITE URLs) ===');
+      lines.push('=== VERIFIED USER UPLOADED IMAGES (ACTIVELY INCORPORATE INTO GENERATED SLIDES — NEVER INVENT EXTERNAL URLs) ===');
+      lines.push('HOW TO PLACE USER IMAGES:');
+      lines.push('1. Inside `set_slide_source` HTML scenes (PREFERRED for modern agency masks): embed `<img src="r1-asset://<assetId>" alt="<descriptive alt>" class="r1-photo-cover" />` inside `.r1-circle-photo`, `.r1-diag-mask`, `.r1-kpi-photo`, or `.r1-full-photo-hero` frames.');
+      lines.push('2. Or via `add_element` kind:"image" / "image-slot" with props:{ assetId: "<assetId>" }.');
+      lines.push('RULE: Every uploaded image listed below is meant to appear in this deck. Distribute them purposefully across Hero Cover, Split Showcase, Overview/KPI, and Closing slides — do NOT leave empty image placeholders.');
       for (const asset of visualAssets) {
         const dims = asset.width && asset.height ? `${asset.width}×${asset.height}` : 'image';
-        lines.push(`- assetId="${asset.assetId}" | file="${asset.fileName}" | ${dims} (${asset.aspect})`);
+        lines.push(`- assetId="${asset.assetId}" | sceneSrc="r1-asset://${asset.assetId}" | file="${asset.fileName}" | ${dims} (${asset.aspect})`);
       }
     }
     if (pkg.emptyFiles.length && visualAssets.length === 0) {

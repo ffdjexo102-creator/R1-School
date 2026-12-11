@@ -24,7 +24,8 @@
     "test:adversarial": "node tests/security/run-adversarial.js",
     "test:red-team": "node tests/security/run-red-team.js",
     "remotion:studio": "remotion studio src/remotion/index.ts",
-    "remotion:render": "remotion render src/remotion/index.ts R1ApplePromo out/r1-apple-promo.mp4"
+    "remotion:clips": "node scripts/prep-r1-film-clips.mjs",
+    "remotion:render": "remotion render src/remotion/index.ts R1AppleFilm out/r1-apple-film.mp4"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

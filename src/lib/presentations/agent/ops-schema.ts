@@ -223,29 +223,112 @@ const OP_NAME_ALIASES: Record<string, AgentOp['op']> = {
   new_slide: 'create_slide',
   insert_slide: 'create_slide',
   update_slide_source: 'set_slide_source',
+  set_source: 'set_slide_source',
+  update_source: 'set_slide_source',
+  replace_slide_source: 'set_slide_source',
+  write_slide_source: 'set_slide_source',
   set_slide_html: 'set_slide_source',
   set_slide_code: 'set_slide_source',
   set_slide_design: 'set_slide_source',
   author_slide_source: 'set_slide_source',
   update_slide_html: 'set_slide_source',
+  render_slide: 'set_slide_source',
+  design_slide: 'set_slide_source',
   update_slide_background: 'set_slide_background',
   set_background: 'set_slide_background',
+  update_background: 'set_slide_background',
   update_slide_transition: 'set_slide_transition',
   set_transition: 'set_slide_transition',
+  set_slide_animation: 'set_slide_transition',
+  slide_transition: 'set_slide_transition',
   update_slide_notes: 'set_slide_notes',
   set_notes: 'set_slide_notes',
   set_slide_title: 'rename_slide',
   set_slide_name: 'rename_slide',
   update_slide_name: 'rename_slide',
+  remove_slide: 'delete_slide',
+  clone_slide: 'duplicate_slide',
+  copy_slide: 'duplicate_slide',
+  move_slide: 'reorder_slide',
+  hide_slide: 'toggle_slide_hidden',
   create_element: 'add_element',
   insert_element: 'add_element',
   delete_element: 'remove_element',
   delete_elements: 'remove_element',
   remove_elements: 'remove_element',
+  clone_element: 'duplicate_element',
+  copy_element: 'duplicate_element',
+  set_text: 'update_text',
+  edit_text: 'update_text',
+  replace_text: 'update_text',
+  set_style: 'update_appearance',
+  style_element: 'update_appearance',
+  update_style: 'update_appearance',
+  set_appearance: 'update_appearance',
   update_custom_code: 'set_custom_code',
+  set_code: 'set_custom_code',
   update_animation: 'set_animation',
   add_animation: 'set_animation',
+  animate_element: 'set_animation',
+  set_motion: 'set_animation',
+  set_element_animation: 'set_animation',
 };
+
+const ELEMENT_SHORTHAND_KINDS: Record<string, (typeof COMPONENT_KINDS)[number]> = {
+  add_image: 'image',
+  insert_image: 'image',
+  place_image: 'image',
+  add_image_slot: 'image-slot',
+  insert_image_slot: 'image-slot',
+  add_text: 'paragraph',
+  insert_text: 'paragraph',
+  add_paragraph: 'paragraph',
+  add_heading: 'heading',
+  add_title: 'heading',
+  add_subheading: 'subheading',
+  add_caption: 'caption',
+  add_list: 'list',
+  add_numbered_list: 'numbered-list',
+  add_quote: 'quote',
+  add_chart: 'bar-chart',
+  add_table: 'table',
+  add_timeline: 'timeline',
+  add_diagram: 'flowchart',
+  add_shape: 'rect',
+  add_rect: 'rect',
+  add_circle: 'circle',
+  add_html: 'html',
+  add_custom_code: 'html',
+};
+
+const SLIDE_PATCH_ALIAS_OPS = new Set([
+  'update_slide',
+  'edit_slide',
+  'modify_slide',
+  'patch_slide',
+  'set_slide',
+]);
+
+const ELEMENT_PATCH_ALIAS_OPS = new Set([
+  'update_element',
+  'edit_element',
+  'modify_element',
+  'patch_element',
+  'set_element',
+]);
+
+const DROPPABLE_NOOP_OPS = new Set([
+  'noop',
+  'no_op',
+  'comment',
+  'note',
+  'plan',
+  'add_fragment',
+  'set_fragment',
+  'set_fragments',
+  'update_fragment',
+  'configure_fragments',
+]);
 
 const UPDATE_THEME_ALIAS_OPS = new Set([
   'set_theme_tokens',
@@ -360,19 +443,112 @@ export function normalizeAgentOp(raw: unknown): unknown {
   const copy: Record<string, unknown> = { ...raw };
 
   if (copy.op === undefined) {
-    if (typeof copy.type === 'string') {
-      copy.op = copy.type;
-      delete copy.type;
-    } else if (typeof copy.action === 'string') {
-      copy.op = copy.action;
-      delete copy.action;
+    for (const key of ['type', 'action', 'operation', 'name', 'cmd', 'command', 'tool'] as const) {
+      if (typeof copy[key] === 'string' && copy[key].trim().length > 0) {
+        copy.op = copy[key];
+        delete copy[key];
+        break;
+      }
+    }
+  }
+
+  // Handle nested wrapper `{ op: { ... } }` or `{ params: { ... } }` when `copy.op` is not yet canonical
+  if (isPlainObject(copy.op) && typeof copy.op.op === 'string') {
+    const inner = copy.op;
+    delete copy.op;
+    Object.assign(copy, inner);
+  }
+  if (isPlainObject(copy.params) && typeof copy.op === 'string') {
+    const p = copy.params;
+    delete copy.params;
+    for (const [pk, pv] of Object.entries(p)) {
+      if (copy[pk] === undefined) copy[pk] = pv;
+    }
+  }
+  if (isPlainObject(copy.payload) && typeof copy.op === 'string') {
+    const p = copy.payload;
+    delete copy.payload;
+    for (const [pk, pv] of Object.entries(p)) {
+      if (copy[pk] === undefined) copy[pk] = pv;
     }
   }
 
   if (typeof copy.op !== 'string') return copy;
 
   const normalizedName = toSnakeCaseOp(copy.op);
-  if (THEME_AMBIGUOUS_ALIASES.has(normalizedName)) {
+  if (SLIDE_PATCH_ALIAS_OPS.has(normalizedName)) {
+    if (
+      isPlainObject(copy.source) ||
+      typeof copy.html === 'string' ||
+      typeof copy.css === 'string'
+    ) {
+      copy.op = 'set_slide_source';
+    } else if (typeof copy.fill === 'string' || typeof copy.background === 'string') {
+      copy.op = 'set_slide_background';
+      if (copy.fill === undefined && typeof copy.background === 'string') {
+        copy.fill = copy.background;
+        delete copy.background;
+      }
+    } else if (typeof copy.transition === 'string') {
+      copy.op = 'set_slide_transition';
+    } else if (typeof copy.notes === 'string') {
+      copy.op = 'set_slide_notes';
+    } else if (typeof copy.name === 'string' || typeof copy.title === 'string') {
+      copy.op = 'rename_slide';
+      if (copy.name === undefined && typeof copy.title === 'string') {
+        copy.name = copy.title;
+        delete copy.title;
+      }
+    } else if (typeof copy.hidden === 'boolean') {
+      copy.op = 'toggle_slide_hidden';
+    }
+  } else if (ELEMENT_PATCH_ALIAS_OPS.has(normalizedName)) {
+    if (copy.text !== undefined || typeof copy.content === 'string') {
+      copy.op = 'update_text';
+      if (copy.text === undefined && typeof copy.content === 'string') {
+        copy.text = { paragraphs: [{ runs: [{ text: copy.content }] }] };
+        delete copy.content;
+      }
+    } else if (isPlainObject(copy.code)) {
+      copy.op = 'set_custom_code';
+    } else if (copy.animation !== undefined || copy.motion !== undefined) {
+      copy.op = 'set_animation';
+      if (copy.animation === undefined && copy.motion !== undefined) {
+        copy.animation = copy.motion;
+        delete copy.motion;
+      }
+    } else if (isPlainObject(copy.appearance) || isPlainObject(copy.style) || copy.fill !== undefined || copy.stroke !== undefined) {
+      copy.op = 'update_appearance';
+      if (copy.appearance === undefined) {
+        if (isPlainObject(copy.style)) {
+          copy.appearance = copy.style;
+          delete copy.style;
+        } else {
+          const liftedApp: Record<string, unknown> = {};
+          for (const ak of ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'] as const) {
+            if (copy[ak] !== undefined) {
+              liftedApp[ak] = copy[ak];
+              delete copy[ak];
+            }
+          }
+          copy.appearance = liftedApp;
+        }
+      }
+    } else if (typeof copy.w === 'number' && typeof copy.h === 'number') {
+      copy.op = 'resize_element';
+    } else if (typeof copy.x === 'number' && typeof copy.y === 'number' && typeof copy.elementId === 'string') {
+      copy.op = 'move_element';
+      copy.moves = { [copy.elementId]: { x: copy.x, y: copy.y } };
+      delete copy.elementId;
+      delete copy.x;
+      delete copy.y;
+    }
+  } else if (ELEMENT_SHORTHAND_KINDS[normalizedName]) {
+    copy.op = 'add_element';
+    if (copy.kind === undefined) {
+      copy.kind = ELEMENT_SHORTHAND_KINDS[normalizedName];
+    }
+  } else if (THEME_AMBIGUOUS_ALIASES.has(normalizedName)) {
     if (isPlainObject(copy.theme)) {
       copy.op = 'update_theme';
     } else {
@@ -400,6 +576,27 @@ export function normalizeAgentOp(raw: unknown): unknown {
     copy.op = normalizedName;
   }
 
+  // Lift flat properties on coerced ops
+  if (copy.op === 'update_text' && typeof copy.text === 'string') {
+    copy.text = { paragraphs: [{ runs: [{ text: copy.text }] }] };
+  }
+  if (copy.op === 'update_appearance' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
+    copy.elementIds = [copy.elementId];
+    delete copy.elementId;
+  }
+  if (copy.op === 'duplicate_element' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
+    copy.elementIds = [copy.elementId];
+    delete copy.elementId;
+  }
+  if (copy.op === 'set_lock' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
+    copy.elementIds = [copy.elementId];
+    delete copy.elementId;
+  }
+  if (copy.op === 'set_hidden' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
+    copy.elementIds = [copy.elementId];
+    delete copy.elementId;
+  }
+
   if (copy.op === 'remove_element' && copy.elementIds === undefined && typeof copy.elementId === 'string') {
     copy.elementIds = [copy.elementId];
     delete copy.elementId;
@@ -420,6 +617,16 @@ export function normalizeAgentOp(raw: unknown): unknown {
       copy.story = normalizeStoryObject(copy.story);
     }
   } else if (copy.op === 'set_slide_source') {
+    if (copy.source === undefined && (typeof copy.html === 'string' || typeof copy.css === 'string' || typeof copy.js === 'string')) {
+      copy.source = {
+        html: typeof copy.html === 'string' ? copy.html : '',
+        css: typeof copy.css === 'string' ? copy.css : '',
+        js: typeof copy.js === 'string' ? copy.js : '',
+      };
+      delete copy.html;
+      delete copy.css;
+      delete copy.js;
+    }
     if (isPlainObject(copy.source)) {
       copy.source = normalizeNullableCode(copy.source);
     }
@@ -439,14 +646,45 @@ export function normalizeAgentOp(raw: unknown): unknown {
       copy.code = normalizeNullableCode(copy.code);
     }
   } else if (copy.op === 'add_element') {
-    if (isPlainObject(copy.props) && isPlainObject(copy.props.code)) {
-      copy.props = { ...copy.props, code: normalizeNullableCode(copy.props.code) };
+    const nextProps: Record<string, unknown> = isPlainObject(copy.props) ? { ...copy.props } : {};
+    let propsTouched = false;
+    if (typeof copy.assetId === 'string' && nextProps.assetId === undefined) {
+      nextProps.assetId = copy.assetId;
+      delete copy.assetId;
+      propsTouched = true;
+    }
+    if (typeof copy.text === 'string' && nextProps.text === undefined) {
+      nextProps.text = { paragraphs: [{ runs: [{ text: copy.text }] }] };
+      delete copy.text;
+      propsTouched = true;
+    } else if (isPlainObject(copy.text) && nextProps.text === undefined) {
+      nextProps.text = copy.text;
+      delete copy.text;
+      propsTouched = true;
+    }
+    for (const pk of ['code', 'chartData', 'tableData', 'timelineData', 'diagramData', 'appearance', 'imageSlot'] as const) {
+      if (isPlainObject(copy[pk]) && nextProps[pk] === undefined) {
+        nextProps[pk] = copy[pk];
+        delete copy[pk];
+        propsTouched = true;
+      }
+    }
+    if (isPlainObject(nextProps.code)) {
+      nextProps.code = normalizeNullableCode(nextProps.code);
+      propsTouched = true;
+    }
+    if (propsTouched || isPlainObject(copy.props)) {
+      copy.props = nextProps;
     }
   } else if (copy.op === 'update_theme') {
     if (isPlainObject(copy.theme)) {
       copy.theme = normalizeUpdateThemeObject(copy.theme);
     }
   } else if (copy.op === 'set_slide_background') {
+    if (copy.fill === undefined && typeof copy.background === 'string') {
+      copy.fill = copy.background;
+      delete copy.background;
+    }
     if (typeof copy.fill === 'string' && (copy.fill.length > 40 || /\([^)]*\)/.test(copy.fill))) {
       const hexMatch = /#(?:[0-9a-f]{3,8})\b/i.exec(copy.fill);
       if (hexMatch) copy.fill = hexMatch[0];
@@ -495,8 +733,23 @@ const MAX_OPS = 120;
 function normalizeAgentEnvelope(raw: unknown): unknown {
   if (!isPlainObject(raw)) return raw;
   const copy: Record<string, unknown> = { ...raw };
+  if (copy.operations === undefined) {
+    for (const key of ['ops', 'actions', 'commands'] as const) {
+      if (Array.isArray(copy[key])) {
+        copy.operations = copy[key];
+        delete copy[key];
+        break;
+      }
+    }
+  }
   if (Array.isArray(copy.operations)) {
-    copy.operations = copy.operations.map(normalizeAgentOp);
+    const normalizedOps = copy.operations.map(normalizeAgentOp);
+    const filtered = normalizedOps.filter((item) => {
+      if (!isPlainObject(item) || typeof item.op !== 'string') return true;
+      return !DROPPABLE_NOOP_OPS.has(toSnakeCaseOp(item.op));
+    });
+    // Preserve non-empty array when filtering removes harmless metadata ops (e.g. noop / add_fragment)
+    copy.operations = filtered.length > 0 ? filtered : normalizedOps;
   }
   if (typeof copy.plan === 'string') {
     const p = copy.plan.trim();
@@ -579,6 +832,19 @@ export function assertNoDangerousMarkup(value: unknown, path = '$'): void {
 /** Collect all server-verified `assetId` handles referenced inside an ops batch. */
 export function collectReferencedAssetIds(ops: AgentOp[]): string[] {
   const out = new Set<string>();
+  const scanHtmlForAssets = (html: unknown) => {
+    if (typeof html !== 'string' || !html) return;
+    for (const m of html.matchAll(/\br1-asset:\/\/([A-Za-z0-9_-]{1,80})\b/g)) {
+      out.add(m[1]);
+    }
+    for (const m of html.matchAll(/\bdata-r1-asset=["']([A-Za-z0-9_-]{1,80})["']/gi)) {
+      out.add(m[1]);
+    }
+    for (const m of html.matchAll(/\/api\/files\/([A-Za-z0-9_-]{1,80})\/raw\b/g)) {
+      out.add(decodeURIComponent(m[1]));
+    }
+  };
+
   for (const op of ops) {
     if (op.op === 'add_element' && op.props) {
       if (typeof op.props.assetId === 'string' && op.props.assetId.trim()) {
@@ -587,6 +853,11 @@ export function collectReferencedAssetIds(ops: AgentOp[]): string[] {
       if (typeof op.props.imageSlot?.assetId === 'string' && op.props.imageSlot.assetId.trim()) {
         out.add(op.props.imageSlot.assetId.trim());
       }
+      if (op.props.code?.html) scanHtmlForAssets(op.props.code.html);
+    } else if (op.op === 'set_slide_source') {
+      scanHtmlForAssets(op.source?.html);
+    } else if (op.op === 'set_custom_code') {
+      scanHtmlForAssets(op.code?.html);
     }
   }
   return [...out];

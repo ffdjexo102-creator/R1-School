@@ -131,7 +131,8 @@ function clampChars(text: string, max: number): string {
   const sliced = clean.slice(0, max - 1);
   const lastSpace = sliced.lastIndexOf(' ');
   const cut = lastSpace > max * 0.55 ? sliced.slice(0, lastSpace) : sliced;
-  return `${cut.replace(/[,:;.\-]+$/, '')}…`;
+  const trimmed = cut.replace(/[,:;.\-\s]+$/, '');
+  return trimmed ? `${trimmed}…` : clean.slice(0, max);
 }
 
 function splitLabelAndDetail(raw: string, fallbackIndex: number): { label: string; detail: string } {
@@ -406,22 +407,22 @@ function extractComparison(args: TransformSlideContentArgs): VisualComparisonMod
     const { label, detail } = splitLabelAndDetail(pt, idx + 1);
     return {
       dimension: clampChars(label, 22),
-      left: idx % 2 === 0 ? clampChars(detail, 56) : 'Constrained legacy baseline',
-      right: idx % 2 === 1 ? clampChars(detail, 56) : 'Target structural shift',
+      left: idx % 2 === 0 ? clampChars(detail, 72) : `Conventional ${clampChars(args.subject, 24)} approach`,
+      right: idx % 2 === 1 ? clampChars(detail, 72) : `Integrated ${clampChars(args.subject, 24)} model`,
     };
   });
 
   if (rows.length < 2) {
     rows.push(
       {
-        dimension: 'Core Mechanism',
-        left: clampChars(args.subtitle || 'Baseline structure', 56),
-        right: clampChars(args.visualEvidence || 'Refined synthesis model', 56),
+        dimension: 'Primary Focus',
+        left: clampChars(args.subtitle || `Standard ${args.subject} baseline`, 72),
+        right: clampChars(args.visualEvidence || `Refined ${args.subject} framework`, 72),
       },
       {
-        dimension: 'Operational Effect',
-        left: clampChars(args.contentPoints?.[0] || 'Direct single-pass scope', 56),
-        right: clampChars(args.contentPoints?.[1] || 'Compounding multi-layer reach', 56),
+        dimension: 'Key Impact',
+        left: clampChars(args.contentPoints?.[0] || `Focused single-stage scope`, 72),
+        right: clampChars(args.contentPoints?.[1] || `Cross-functional outcomes across ${args.subject}`, 72),
       },
     );
   }
@@ -508,12 +509,12 @@ function selectTransformationKind(args: TransformSlideContentArgs, chart?: Visua
  * with disciplined copy density and zero fabricated facts.
  */
 export function transformSlideContent(args: TransformSlideContentArgs): SlideVisualModel {
-  const headline = clampChars(args.title || `${args.subject} · Slide ${args.slideNumber}`, 68);
-  const thesis = clampChars(args.subtitle || `Analytical view on ${args.subject}.`, 145);
+  const headline = clampChars(args.title || `${args.subject} · Slide ${args.slideNumber}`, 72);
+  const thesis = clampChars(args.subtitle || `Strategic view on ${args.subject}.`, 175);
   const rawPoints = (args.contentPoints ?? []).filter((p) => p.trim().length > 0);
   const points = rawPoints.length > 0
     ? rawPoints.slice(0, 4)
-    : [thesis, clampChars(args.visualEvidence || `Core pillar for ${headline}`, 88)];
+    : [thesis, clampChars(args.visualEvidence || `Core pillar for ${headline}`, 108)];
 
   const nodes: VisualNodeItem[] = points.map((pt, idx) => {
     const kv = splitLabelAndDetail(pt, idx + 1);

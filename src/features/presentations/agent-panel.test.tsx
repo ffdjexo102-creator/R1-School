@@ -107,6 +107,9 @@ beforeEach(() => {
   doc = seeded();
   calls.length = 0;
   savedOptionKey = null;
+  if (typeof window !== 'undefined') {
+    window.localStorage?.clear?.();
+  }
 });
 
 afterEach(() => {

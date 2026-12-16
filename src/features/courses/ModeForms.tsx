@@ -16,6 +16,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { Select as CustomSelect } from '@/components/ui/select';
 import {
   BookOpen,
   MessagesSquare,
@@ -211,11 +212,16 @@ export function DialogueForm() {
         levelTestId="dialogue-level"
       />
       <Field label={t('courses.dialogue.purpose')}>
-        <select className={FIELD_INPUT} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-            {PURPOSE_KEYS.map((p) => (
-              <option key={p} value={p}>{t(`courses.dialogue.purpose.${p}` as const)}</option>
-            ))}
-        </select>
+        <CustomSelect
+          className="w-full"
+          value={purpose}
+          aria-label={t('courses.dialogue.purpose')}
+          onChange={(e) => setPurpose(e.target.value)}
+        >
+          {PURPOSE_KEYS.map((p) => (
+            <option key={p} value={p}>{t(`courses.dialogue.purpose.${p}` as const)}</option>
+          ))}
+        </CustomSelect>
       </Field>
       <div>
         <div className="mb-1 flex items-center justify-between gap-2">
@@ -487,11 +493,16 @@ export function CourseForm() {
           <input className={FIELD_INPUT} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
         <Field label={t('courses.course.stage')}>
-          <select className={FIELD_INPUT} value={stage} onChange={(e) => setStage(e.target.value)}>
+          <CustomSelect
+            className="w-full"
+            value={stage}
+            aria-label={t('courses.course.stage')}
+            onChange={(e) => setStage(e.target.value)}
+          >
             {GENERATOR_STAGES.map((s) => (
               <option key={s.value} value={s.value}>{t(s.labelKey)}</option>
             ))}
-          </select>
+          </CustomSelect>
         </Field>
         <Field label={t('common.level')}>
           <input

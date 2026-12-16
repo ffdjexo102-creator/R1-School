@@ -23,6 +23,8 @@ export interface AgentContext {
     id: string; name: string; kinds: Record<string, number>; elements: number; hidden: boolean; hasSource: boolean;
     /** Bounded plain-text preview of a slide that is NOT the current one. */
     preview?: string;
+    /** Compact scene excerpt included only for explicit multi-slide edit inspections. */
+    sourceSummary?: { version: number; html: string; css: string; truncated: boolean };
   }[];
   story?: { topic?: string; audience?: string; goal?: string };
   currentSlide: null | {
@@ -159,6 +161,7 @@ function digestSlideSource(slide: Slide) {
 export function buildAgentContext(
   doc: Presentation,
   selection: AgentSelection,
+  options?: { includeSlideSources?: boolean },
 ): AgentContext {
   const current =
     doc.slides.find((s) => s.id === selection.slideId) ?? doc.slides[0] ?? null;
@@ -224,18 +227,35 @@ export function buildAgentContext(
       }),
     },
     slides: (() => {
-      // Previews for NON-current slides only, under a global budget, so the
-      // model knows what every slide already contains without a full dump.
-      let budget = PREVIEW_BUDGET_CHARS;
+      // Previews for NON-current slides under a budget; expand budget and include
+      // compact source summaries when editing multiple slides simultaneously.
+      const includeSources = Boolean(options?.includeSlideSources);
+      let budget = includeSources ? 7200 : PREVIEW_BUDGET_CHARS;
+      const perSlideCap = includeSources ? 600 : SLIDE_PREVIEW_CHARS;
       return doc.slides.map((s) => {
         let preview: string | undefined;
         if (current && s.id !== current.id) {
-          const body = slidePreview(s);
+          const fromElements = (s.elements ?? [])
+            .filter((e) => !e.hidden && e.text)
+            .map((e) => textToPlain(e.text!))
+            .filter(Boolean)
+            .join(' · ');
+          const rawBody = (fromElements || stripTags(s.source?.html ?? '').replace(/\s+/g, ' ').trim())
+            .replace(/\s+/g, ' ')
+            .trim();
+          const body = rawBody.length > perSlideCap ? `${rawBody.slice(0, perSlideCap - 1)}…` : rawBody;
           if (body && body.length <= budget) {
             preview = body;
             budget -= body.length;
           }
+        } else if (!includeSources) {
+          const body = slidePreview(s);
+          if (body && body.length <= budget && current && s.id !== current.id) {
+            preview = body;
+            budget -= body.length;
+          }
         }
+        const src = includeSources && s.source ? s.source : null;
         return {
           id: s.id,
           name: s.name || '(untitled)',
@@ -244,6 +264,16 @@ export function buildAgentContext(
           hidden: !!s.hidden,
           hasSource: s.source !== undefined,
           ...(preview ? { preview } : {}),
+          ...(src
+            ? {
+                sourceSummary: {
+                  version: src.sourceVersion ?? 1,
+                  html: src.html.slice(0, 900),
+                  css: src.css.slice(0, 700),
+                  truncated: src.html.length > 900 || src.css.length > 700,
+                },
+              }
+            : {}),
         };
       });
     })(),

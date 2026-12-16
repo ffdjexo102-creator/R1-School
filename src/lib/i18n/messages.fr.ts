@@ -611,7 +611,7 @@ export const fr: Messages = {
   'settings.modelIds': 'Identifiants de modèle',
   'settings.modelIdsHint': 'Saisissez n’importe quel identifiant de modèle servi par ce fournisseur. Les emplacements vides sont ignorés.',
   'settings.modelSlot': 'Modèle {n}',
-  'settings.modelSlotPlaceholder': 'ex. gemini-3.7-flash',
+  'settings.modelSlotPlaceholder': 'ex. gemini-3.8-flash',
   'settings.modelSlotDuplicate': 'Chaque identifiant de modèle doit être différent.',
   'settings.addWithoutModels': 'Vous pouvez ajouter le fournisseur maintenant et remplir les identifiants de modèle plus tard.',
   'settings.saveModelIds': 'Enregistrer les identifiants',

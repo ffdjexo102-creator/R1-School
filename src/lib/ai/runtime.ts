@@ -18,6 +18,7 @@ import { executeCombo, planCandidates, type ComboAttempt, type ComboCandidate } 
 import {
   FALLBACK_GEMINI_MODELS,
   GEMINI_INFERENCE_DEFAULTS,
+  GEMINI_MODELS,
   getGeminiFallbackModel,
   getGeminiModel,
 } from '@/lib/ai/gemini';
@@ -241,14 +242,48 @@ export async function buildCandidates(options: {
   // onboarding store, not in a connection row).
   const legacyKey = options.legacyKey !== undefined ? options.legacyKey : await resolveAiKey();
 
+  // Admin provider registry override (resolved upfront so an explicit Gemini
+  // override sits at index 0 with any configured base URL).
+  let adminBase: string | null = null;
+  let adminModel: string | null = null;
+  if (legacyKey) {
+    try {
+      const admin =
+        options.adminProvider !== undefined
+          ? options.adminProvider
+          : await getActiveProviderConfig().catch(() => null);
+      if (admin && admin.provider === 'gemini') {
+        if (admin.base_url) adminBase = admin.base_url.replace(/\/+$/, '');
+        if (admin.model_id) adminModel = admin.model_id;
+      }
+    } catch {
+      /* admin registry unavailable — use defaults */
+    }
+  }
+
   // Models that must run on the legacy Gemini path (Gemini catalog / onboarding
-  // models have no connection row). An explicit override is resolved against
-  // the user's own configuration first so it actually reaches its provider.
+  // models have no connection row). Known built-in Gemini selections lead at
+  // index 0 ahead of saved defaults/combos; unknown legacy catalog strings stay
+  // on `legacyModels` behind custom provider connections.
   const legacyModels: string[] = [];
+  const seenLegacy = new Set<string>();
   if (options.modelOverride) {
     const resolved = resolveOverride(options.modelOverride, config, keys);
-    if (resolved.kind === 'candidate') candidates.push(resolved.candidate);
-    else if (resolved.kind === 'legacy') legacyModels.push(options.modelOverride);
+    if (resolved.kind === 'candidate') {
+      candidates.push(resolved.candidate);
+    } else if (resolved.kind === 'legacy') {
+      const isKnownGeminiCatalogModel = GEMINI_MODELS.some((m) => m.id === options.modelOverride);
+      const explicitCandidate =
+        isKnownGeminiCatalogModel && legacyKey
+          ? legacyGeminiCandidate(options.modelOverride, legacyKey, adminBase ?? undefined)
+          : null;
+      if (explicitCandidate) {
+        candidates.push(explicitCandidate);
+        seenLegacy.add(options.modelOverride);
+      } else {
+        legacyModels.push(options.modelOverride);
+      }
+    }
     // 'unusable' → matched the config but has no key path; routes reject such
     // models up-front, so direct callers simply keep the normal chain below.
   }
@@ -338,31 +373,14 @@ export async function buildCandidates(options: {
     }
   }
 
-  // 4. Legacy Gemini chain as the last-resort safety net (parity with today)
+  // 4. Legacy Gemini chain as the fallback safety net (parity with today)
   if (legacyKey) {
-    // Admin provider registry override (same precedence the legacy paths use)
-    let adminBase: string | null = null;
-    let adminModel: string | null = null;
-    try {
-      const admin =
-        options.adminProvider !== undefined
-          ? options.adminProvider
-          : await getActiveProviderConfig().catch(() => null);
-      if (admin && admin.provider === 'gemini') {
-        if (admin.base_url) adminBase = admin.base_url.replace(/\/+$/, '');
-        if (admin.model_id) adminModel = admin.model_id;
-      }
-    } catch {
-      /* admin registry unavailable — use defaults */
-    }
-
     const chain = [...legacyModels];
     if (adminModel) chain.push(adminModel);
     chain.push(getGeminiModel(), ...FALLBACK_GEMINI_MODELS);
     const fallbackModel = getGeminiFallbackModel();
     if (fallbackModel) chain.push(fallbackModel);
 
-    const seenLegacy = new Set<string>();
     for (const modelId of chain) {
       if (!modelId || seenLegacy.has(modelId)) continue;
       seenLegacy.add(modelId);

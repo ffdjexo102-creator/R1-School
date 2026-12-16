@@ -124,6 +124,22 @@ export function QuickNoteProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(t);
   }, [strokes, hydrated]);
 
+  useEffect(() => {
+    if (open) {
+      window.dispatchEvent(new CustomEvent('r1-panel:opened', { detail: 'quick-note' }));
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const onOtherOpened = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === 'quick-ai') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('r1-panel:opened', onOtherOpened);
+    return () => window.removeEventListener('r1-panel:opened', onOtherOpened);
+  }, []);
+
   const toggle = useCallback(() => setOpen((v) => !v), []);
 
   const setWidth = useCallback((w: number, persist = false) => {

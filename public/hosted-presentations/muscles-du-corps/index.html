@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="anatomie">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Les muscles du corps humain — exploration 3D</title>
+<meta name="description" content="Exploration 3D continue du système musculaire : du corps entier au sarcomère, sur un atlas anatomique réel.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0d10'/%3E%3Cpath d='M8 22c4-12 12-12 16 0' stroke='%23d2493a' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="deck.css">
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<div id="scene-fallback" class="scene-fallback" hidden>
+  <div class="scene-fallback__inner">
+    <p class="scene-fallback__kicker">Mode plan</p>
+    <p class="scene-fallback__text">La 3D n'est pas disponible sur cet appareil. Les chapitres et la navigation restent utilisables.</p>
+  </div>
+</div>
+
+<div id="scrim" aria-hidden="true"></div>
+
+<main id="chapters" role="region" aria-roledescription="présentation 3D" aria-label="Les muscles du corps humain"></main>
+
+<nav id="dock" aria-label="Commandes de présentation">
+  <div class="dock-progress" role="progressbar" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-label="Progression de la présentation">
+    <span id="progress-fill"></span>
+  </div>
+  <div class="dock-row">
+    <button id="prev" class="dock-btn" type="button" aria-label="Chapitre précédent">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <p id="counter" class="counter"><span id="current">1</span><span class="counter-sep">/</span><span id="total">1</span></p>
+    <button id="next" class="dock-btn" type="button" aria-label="Chapitre suivant">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button id="fs" class="dock-btn" type="button" aria-label="Passer en plein écran" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"/></svg>
+    </button>
+    <button id="help-btn" class="dock-btn dock-btn--ghost" type="button" aria-label="Raccourcis clavier" aria-expanded="false" aria-controls="help">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 116 0c0 2-3 2-3 4M12 17h.01"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div id="help" class="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="help-panel">
+    <h2 id="help-title">Commandes</h2>
+    <dl>
+      <div><dt>Droite / Espace</dt><dd>Chapitre suivant</dd></div>
+      <div><dt>Gauche</dt><dd>Chapitre précédent</dd></div>
+      <div><dt>Origine / Fin</dt><dd>Premier / dernier chapitre</dd></div>
+      <div><dt>F</dt><dd>Plein écran</dd></div>
+      <div><dt>?</dt><dd>Afficher ce panneau</dd></div>
+      <div><dt>Échap</dt><dd>Fermer le panneau</dd></div>
+    </dl>
+    <p class="help-hint">Cliquez n'importe où pour avancer. Balayez à gauche ou à droite sur écran tactile.</p>
+  </div>
+</div>
+
+<p id="live" class="sr-only" aria-live="polite"></p>
+
+<!--
+  Chapitres. Une seule scene 3D persistante : la camera se deplace dans le
+  meme corps, le modele tourne, les muscles s'allument.
+  `camera.anchor` : ancre runtime (biceps, sarcomere, section...) + direction/portee.
+  `highlight`      : groupes ou cles de muscles a mettre en evidence.
+  `labels`         : muscles annotes en francais.
+  `note`           : etiquette de verite (etabli / reference / schema).
+-->
+<script id="deck-data" type="application/json">
+{
+  "title": "Les muscles du corps humain",
+  "model": "assets/models/full-body-male-mobile.glb",
+  "chapters": [
+    {
+      "id": "corps",
+      "eyebrow": "Anatomie · Système musculaire",
+      "heading": "Le système musculaire",
+      "text": "Plus de 600 muscles transforment vos intentions en mouvements. Voici le corps entier, écorché.",
+      "camera": { "pos": [0.24, 0.90, 3.70], "target": [0, 0.86, 0], "fov": 31, "frame": 0.24 },
+      "modelY": 0,
+      "highlight": {},
+      "labels": ["pectoralis_major_clavicular", "deltoid_lateral", "biceps_brachii_long", "rectus_abdominis", "rectus_femoris", "gastrocnemius_medial"],
+      "note": "établi",
+      "dur": 1.4
+    },
+    {
+      "id": "haut",
+      "eyebrow": "01 · Le haut du corps",
+      "heading": "Les muscles du haut du corps",
+      "text": "Épaules, dos, poitrine et bras : le haut du corps porte, pousse et stabilise tout le reste.",
+      "camera": { "pos": [0.58, 1.30, 2.35], "target": [0, 1.18, 0], "fov": 34, "frame": 0.30 },
+      "modelY": -0.22,
+      "highlight": {},
+      "labels": ["deltoid_anterior", "deltoid_lateral", "pectoralis_major_clavicular", "serratus_anterior"],
+      "note": "établi",
+      "dur": 1.3
+    },
+    {
+      "id": "poussee",
+      "eyebrow": "02 · Pousser",
+      "heading": "Les muscles de la poussée",
+      "text": "Pectoraux, deltoïdes, triceps : cet ensemble ouvre la poitrine et tend le bras.",
+      "camera": { "pos": [0.95, 1.46, 1.52], "target": [0.20, 1.30, 0.02], "fov": 34, "frame": 0.26 },
+      "modelY": -0.62,
+      "highlight": { "groups": ["Chest", "Deltoids", "Triceps", "Serratus"] },
+      "labels": ["pectoralis_major_clavicular", "pectoralis_major_abdominal", "deltoid_anterior", "deltoid_lateral", "triceps_lateral", "serratus_anterior"],
+      "note": "établi",
+      "dur": 1.3
+    },
+    {
+      "id": "traction",
+      "eyebrow": "03 · Tirer",
+      "heading": "Les muscles de la traction",
+      "text": "Le dos large, les trapèzes, les biceps : le dos ramène le bras vers le corps.",
+      "camera": { "pos": [0.40, 1.36, 1.85], "target": [0, 1.24, 0], "fov": 36, "frame": 0.30 },
+      "modelY": 3.14159,
+      "highlight": { "groups": ["Lats", "Trapezius", "Biceps", "Upper back"] },
+      "labels": ["trapezius_upper", "trapezius_lower", "rhomboid_major", "levator_scapulae", "latissimus_dorsi", "teres_major"],
+      "note": "établi",
+      "dur": 1.5
+    },
+    {
+      "id": "explore",
+      "eyebrow": "04 · Anatomie",
+      "heading": "Muscle par muscle",
+      "text": "Chaque relief du corps est un muscle nommé. La caméra s'y arrête : pectoral, deltoïde, biceps, triceps.",
+      "camera": { "pos": [1.15, 1.30, 1.85], "target": [0.02, 1.22, 0], "fov": 33, "frame": 0.24 },
+      "modelY": -0.52,
+      "highlight": { "focus": true },
+      "labels": ["pectoralis_major_clavicular", "deltoid_lateral", "biceps_brachii_long", "triceps_long"],
+      "note": "établi",
+      "dur": 1.4
+    },
+    {
+      "id": "bas",
+      "eyebrow": "05 · Le bas du corps",
+      "heading": "Les muscles du bas du corps",
+      "text": "Marcher, se porter, bondir : les jambes portent le poids du corps à chaque pas.",
+      "camera": { "pos": [0.46, 0.66, 2.05], "target": [0, 0.52, 0], "fov": 34, "frame": 0.30 },
+      "modelY": -0.18,
+      "highlight": { "groups": ["Quadriceps", "Hamstrings", "Glutes", "Calves", "Sartorius"] },
+      "labels": ["rectus_femoris", "vastus_lateralis", "vastus_medialis", "tibialis_anterior", "gastrocnemius_medial", "soleus"],
+      "note": "établi",
+      "dur": 1.4
+    },
+    {
+      "id": "interieur",
+      "eyebrow": "06 · À l'intérieur",
+      "heading": "À l'intérieur d'un muscle",
+      "text": "Le biceps n'est pas une masse : c'est un faisceau de fibres, chaque fibre un chapelet de myofibrilles.",
+      "camera": { "anchor": "biceps", "dir": [0.82, 0.24, 0.52], "dist": 0.30, "fov": 40, "frame": 0.14 },
+      "level": 0,
+      "sarcoVis": 0,
+      "sectionVis": 0,
+      "modelY": -0.42,
+      "highlight": { "keys": ["biceps_brachii_long", "biceps_brachii_short"] },
+      "labels": [{ "at": "fascicleWall", "text": "Faisceau de fibres" }],
+      "bodyOpacity": 0.09,
+      "micro": 1,
+      "note": "schéma",
+      "dur": 1.5
+    },
+    {
+      "id": "fibre",
+      "eyebrow": "07 · L'échelle",
+      "heading": "Faisceau, fibre, myofibrille",
+      "text": "Le muscle se décompose en poupées gigognes : le sarcomère est l'unité qui se contracte.",
+      "camera": { "anchor": "fibreView", "dir": [0.66, 0.44, 0.61], "dist": 0.16, "fov": 42, "frame": 0.14 },
+      "level": 1,
+      "sarcoVis": 0,
+      "sectionVis": 0,
+      "modelY": -0.42,
+      "highlight": {},
+      "bodyOpacity": 0.0,
+      "micro": 1,
+      "labels": [{ "at": "myofibril", "text": "Myofibrille" }, { "at": "fibreWall", "text": "Fibre musculaire" }],
+      "note": "schéma",
+      "dur": 1.4
+    },
+    {
+      "id": "contraction",
+      "eyebrow": "08 · Contraction",
+      "heading": "Le glissement des filaments",
+      "text": "L'actine et la myosine ne raccourcissent pas : elles glissent l'une sur l'autre, et le sarcomère se raccourcit.",
+      "camera": { "anchor": "sarcomere", "dir": [0.92, 0.26, 0.16], "dist": 0.0055, "fov": 44, "frame": 0.08 },
+      "level": 2,
+      "sarcoVis": 1,
+      "sectionVis": 0,
+      "modelY": -0.42,
+      "highlight": {},
+      "bodyOpacity": 0.0,
+      "micro": 1,
+      "sarco": 1,
+      "labels": [{ "at": "sarcomere", "text": "Sarcomère" }, { "at": "zdisc", "text": "Disque Z" }, { "at": "actin", "text": "Actine — filament fin" }, { "at": "myosin", "text": "Myosine — filament épais" }],
+      "note": "schéma",
+      "dur": 1.4
+    },
+    {
+      "id": "volume",
+      "eyebrow": "09 · Volume",
+      "heading": "Hypertrophie et atrophie",
+      "text": "Le muscle ne crée pas de fibres : il les grossit, ou il les laisse fondre s'il ne sert plus.",
+      "camera": { "anchor": "section", "dir": [0.18, 0.13, 1.0], "dist": 0.055, "fov": 42, "frame": 0.08 },
+      "level": 2,
+      "sarcoVis": 0,
+      "sectionVis": 1,
+      "modelY": -0.42,
+      "highlight": {},
+      "bodyOpacity": 0.0,
+      "micro": 1,
+      "grow": 1.15,
+      "labels": [{ "at": "sectionRim", "text": "Section de la fibre" }],
+      "note": "schéma",
+      "dur": 1.4
+    },
+    {
+      "id": "besoins",
+      "eyebrow": "10 · Besoins",
+      "heading": "De quoi un muscle a besoin",
+      "text": "Protéines pour réparer, glucides pour l'effort, lipides, eau et sels minéraux pour tenir. Puis le sommeil, où le muscle se reconstruit.",
+      "camera": { "pos": [0.24, 0.90, 3.70], "target": [0, 0.84, 0], "fov": 31, "frame": 0.24 },
+      "modelY": -0.18,
+      "highlight": {},
+      "labels": ["pectoralis_major_clavicular", "deltoid_lateral", "biceps_brachii_long", "rectus_femoris"],
+      "bodyOpacity": 1,
+      "micro": 0,
+      "note": "référence",
+      "dur": 1.6
+    }
+  ]
+}
+</script>
+
+<script type="module" src="deck.js"></script>
+</body>
+</html>

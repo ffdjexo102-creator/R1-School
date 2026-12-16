@@ -169,9 +169,34 @@ export function requestedSlideCount(intent: string): number {
  * Cues that the request is BUILDING A DECK — new slides to author — rather
  * than editing the slide the user happens to have selected.
  */
-const DECK_BUILD = /\b(slides?|decks?|presentations?|keynotes?|lectures?|briefings?|pitch(?:\s+decks?)?|chapters?|sections?|parts?)\b/i;
-const EXPLICIT_SINGLE_SLIDE = /\b(this slide|current slide|one slide|1 slide|single slide|a slide|title slide|cover slide|hero slide|closing slide|timeline slide|comparison slide|redesign this|restyle this|beautify this)\b/i;
+const DECK_BUILD = /\b(slides?|decks?|presentations?|keynotes?|lectures?|briefings?|pitch(?:\s+decks?)?|chapters?|sections?|parts?)\b|بريزنتيشن|عرض\s*تقديمي|شرائح|سلايدات/i;
+const EXPLICIT_SINGLE_SLIDE = /\b(this slide|current slide|one slide|1 slide|single slide|only one slide|just a slide|redesign this|restyle this|beautify this)\b|هذه الشريحة|شريحة واحدة فقط/i;
+const EXPLICIT_SINGLE_SLIDE_ARCHETYPE = /\b(?:a|one|only a|just a|this|current)\s+(title slide|cover slide|hero slide|closing slide|timeline slide|comparison slide|slide)\b/i;
 const STRUCTURAL_ADD_SLIDES_RE = /^\s*(?:please\s+)?add\s+(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:blank\s+)?slides?(?:\s+named\b|$)/i;
+
+const MULTI_SLIDE_PHRASE_RE =
+  /\b(all slides|every slide|each slide|across (?:all )?slides|across the (?:whole |entire )?deck|entire deck|whole presentation|throughout the presentation|remaining slides|other slides|all of the slides|slides\s+\d+\s*(?:,|and|&|to|-|through)\s*\d+|redesign\s+(?:the\s+)?(?:whole\s+|entire\s+)?(?:deck|presentation))\b|(?:كل\s*الشرائح|جميع\s*الشرائح|كل\s*السلايدات|جميع\s*السلايدات|باقي\s*الشرائح|الشرائح\s*الأخرى|كامل\s*العرض)/i;
+const SLIDE_NUMBER_MENTION_RE =
+  /(?:\b(?:slides?|pages?)\s*(?:number|num|no\.?|#)?\s*(\d+)\b|\b(?:and|&|,)\s*(?:number|no\.?|#)?\s*(\d+)\b|(?:شريحة|الشريحة|سلايد)\s*(?:رقم\s*)?(\d+))/gi;
+
+/**
+ * True when the user is targeting multiple existing slides or the whole deck
+ * for fixes/refactors ("slide number 2 is empty and number 3 has errors",
+ * "fix all slides", "شريحة 2 و 3"), which must run through the structured
+ * multi-slide pipeline rather than 1-slide scene replacement.
+ */
+export function isMultiSlideEditRequest(intent: string): boolean {
+  const text = intent.trim();
+  if (!text) return false;
+  if (MULTI_SLIDE_PHRASE_RE.test(text)) return true;
+
+  const numbers = new Set<string>();
+  for (const m of text.matchAll(SLIDE_NUMBER_MENTION_RE)) {
+    const num = m[1] ?? m[2] ?? m[3];
+    if (num) numbers.add(num);
+  }
+  return numbers.size >= 2;
+}
 
 /**
  * A request that asks for a multi-slide deck cannot be answered by designing
@@ -186,14 +211,26 @@ export function isMultiSlideDeckCreation(
 ): boolean {
   const text = intent.trim();
   if (!text) return false;
+  if (isMultiSlideEditRequest(text)) return false;
+
   const count = requestedSlideCount(text);
   if (count >= 2 && DECK_BUILD.test(text)) return true;
   if (count === 1 || EXPLICIT_SINGLE_SLIDE.test(text)) return false;
 
+  const hasDeckCreateVerb = /\b(create|build|generate|make|produce|compose|prepare|draft|turn\s+.{1,60}\s+into)\b|أنشئ|انشئ|اعمل|اصنع|صمم|جهز|سوي/i.test(text);
+  const asksForWholeDeck = /\b(presentation|deck|pitch\s+deck|keynote|slideshow|slide\s*deck|briefing\s+deck)\b|بريزنتيشن|عرض\s*تقديمي/i.test(text);
+  const asksForMultipleSlides = /\b(create|build|generate|make|produce|compose|prepare|draft)\b[^.!?]{0,40}\bslides\b/i.test(text);
+
+  // "with a cover slide and timeline slide" names multiple slide roles inside
+  // a whole-deck request — do not misclassify as a 1-slide edit. Only block
+  // when there is NO whole-deck ask and it explicitly names a single slide type.
+  if (!asksForWholeDeck && EXPLICIT_SINGLE_SLIDE_ARCHETYPE.test(text)) {
+    return false;
+  }
+
+  if (asksForMultipleSlides) return true;
   if (!options) return false;
 
-  const hasDeckCreateVerb = /\b(create|build|generate|make|produce|compose|prepare|draft|turn\s+.{1,60}\s+into)\b/i.test(text);
-  const asksForWholeDeck = /\b(presentation|deck|pitch\s+deck|keynote|slideshow|slide\s*deck|briefing\s+deck)\b/i.test(text);
   if (hasDeckCreateVerb && asksForWholeDeck) return true;
 
   if (options.hasReferenceFiles && asksForWholeDeck && !STRUCTURED_EDIT.test(text)) {
@@ -235,8 +272,11 @@ export function detectDesignIntent(
   if (hasSelection && PRECISE_TARGET.test(text) && STRUCTURED_EDIT.test(text)) {
     return { route: 'structured', reason: 'precise edit of a selected element' };
   }
-  // Building a multi-slide deck (explicit count OR whole-deck creation ask)
-  // goes through the Architect + Deck Generation pipeline, never 1-slide overwrite.
+  // Building a multi-slide deck OR editing multiple existing slides must always
+  // go through the structured pipeline — never single-slide `design` overwrite.
+  if (isMultiSlideEditRequest(text)) {
+    return { route: 'structured', reason: 'multi-slide edit request — use structured multi-slide edit path' };
+  }
   if (isMultiSlideDeckCreation(text, options)) {
     return { route: 'structured', reason: 'multi-slide deck creation — the structured path creates each slide' };
   }

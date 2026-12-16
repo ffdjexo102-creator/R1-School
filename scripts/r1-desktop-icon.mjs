@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generate desktop/build/icon.ico from public/logo.png using sharp.
+ * Generate desktop/build/icon.ico (from public/logo.png) and
+ * desktop/build/r1pt.ico (from public/r1pt-file-icon.png) using sharp.
  *
  * The ICO container embeds PNG-compressed images at standard Windows sizes
  * (16/24/32/48/64/128/256) — a few dozen lines instead of a new dependency.
@@ -14,23 +15,23 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const source = path.join(repoRoot, 'public', 'logo.png');
 const outDir = path.join(repoRoot, 'desktop', 'build');
-const outFile = path.join(outDir, 'icon.ico');
 
 const SIZES = [16, 24, 32, 48, 64, 128, 256];
 
-async function main() {
-  if (!fs.existsSync(source)) {
-    console.error(`[r1-icon] source not found: ${source}`);
-    process.exit(1);
+async function writeMultiSizeIco(sourcePath, outFilePath, fitMode = 'contain') {
+  if (!fs.existsSync(sourcePath)) {
+    throw new Error(`[r1-icon] source not found: ${sourcePath}`);
   }
-  fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(path.dirname(outFilePath), { recursive: true });
 
   const pngs = [];
   for (const size of SIZES) {
-    const png = await sharp(source)
-      .resize(size, size, { fit: 'cover' })
+    const png = await sharp(sourcePath)
+      .resize(size, size, {
+        fit: fitMode,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
       .png()
       .toBuffer();
     pngs.push({ size, png });
@@ -59,8 +60,21 @@ async function main() {
   }
 
   const ico = Buffer.concat([header, ...entries, ...pngs.map((p) => p.png)]);
-  fs.writeFileSync(outFile, ico);
-  console.log(`[r1-icon] wrote ${outFile} (${ico.length} bytes, ${SIZES.length} sizes)`);
+  fs.writeFileSync(outFilePath, ico);
+  console.log(`[r1-icon] wrote ${outFilePath} (${ico.length} bytes, ${SIZES.length} sizes)`);
+}
+
+async function main() {
+  await writeMultiSizeIco(
+    path.join(repoRoot, 'public', 'logo.png'),
+    path.join(outDir, 'icon.ico'),
+    'cover',
+  );
+  await writeMultiSizeIco(
+    path.join(repoRoot, 'public', 'r1pt-file-icon.png'),
+    path.join(outDir, 'r1pt.ico'),
+    'contain',
+  );
 }
 
 main().catch((err) => {

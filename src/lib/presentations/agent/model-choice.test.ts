@@ -29,7 +29,7 @@ describe('the offered models are real', () => {
   it('offers exactly the three Presentation Agent models', () => {
     expect(AGENT_MODEL_OPTIONS).toHaveLength(3);
     expect([...AGENT_MODEL_IDS].sort()).toEqual(
-      ['gemini-3.1-pro', 'gemini-3.5-flash-lite', 'gemini-3.7-flash'].sort(),
+      ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'].sort(),
     );
   });
 
@@ -38,7 +38,7 @@ describe('the offered models are real', () => {
       expect(o.label.trim().length).toBeGreaterThan(0);
       expect(o.hint.trim().length).toBeGreaterThan(0);
     }
-    expect(agentModelLabel('gemini-3.1-pro')).toBe('Gemini 3.1 Pro Preview');
+    expect(agentModelLabel('gemini-4-hydrogen')).toBe('Gemini 4 Hydrogen');
   });
 });
 
@@ -48,7 +48,7 @@ describe('only an offered model can be selected', () => {
   });
 
   it('falls back to the default for unknown, empty, or hostile values', () => {
-    for (const bad of ['', 'gemini-1.5-flash', 'gpt-4o', '  ', 'gemini-3.7-flash ', null, undefined, 42, {}]) {
+    for (const bad of ['', 'gemini-1.5-flash', 'gpt-4o', '  ', 'gemini-3.8-flash ', null, undefined, 42, {}]) {
       expect(normalizeAgentModel(bad)).toBe(DEFAULT_AGENT_MODEL);
     }
   });
@@ -76,8 +76,8 @@ describe('the selection is the model that actually runs', () => {
       seen.push(opts.model);
       return JSON.parse(envelope);
     }) as unknown as ModelTransport;
-    await runAgentTurn('sys', 'user', t, undefined, 1000, { parse: asIs, model: 'gemini-3.7-flash' });
-    expect(seen).toEqual(['gemini-3.7-flash']);
+    await runAgentTurn('sys', 'user', t, undefined, 1000, { parse: asIs, model: 'gemini-3.8-flash' });
+    expect(seen).toEqual(['gemini-3.8-flash']);
   });
 
   it('sends no model override when the user has not chosen one', async () => {
@@ -99,10 +99,10 @@ describe('the selection is the model that actually runs', () => {
       // First reply is malformed, so the agent must correct on the same model.
       return call === 1 ? 'not json at all' : JSON.parse(envelope);
     }) as unknown as ModelTransport;
-    const result = await runAgentTurn('sys', 'user', t, undefined, 1000, { parse: asIs, model: 'gemini-3.1-pro' });
+    const result = await runAgentTurn('sys', 'user', t, undefined, 1000, { parse: asIs, model: 'gemini-4-hydrogen' });
     expect(seen).toHaveLength(2);
-    expect(seen.every((m) => m === 'gemini-3.1-pro')).toBe(true);
-    expect(result.model).toBe('gemini-3.1-pro');
+    expect(seen.every((m) => m === 'gemini-4-hydrogen')).toBe(true);
+    expect(result.model).toBe('gemini-4-hydrogen');
   });
 
   it('reports the model that served the turn', async () => {

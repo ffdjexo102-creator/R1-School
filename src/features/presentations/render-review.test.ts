@@ -157,4 +157,26 @@ describe('measuring the rendered slide', () => {
     expect(Array.isArray(out)).toBe(true);
     expect(out.length).toBeLessThanOrEqual(8);
   });
+
+  it('catches horizontal scrollWidth overflow inside a text box', () => {
+    const root = stage('<h2 class="wide" style="font-size:52px;overflow:hidden">Constantinople-Archipelago-Title</h2>');
+    const wide = root.querySelector('.wide') as HTMLElement;
+    place(wide, rect(80, 80, 200, 70));
+    Object.defineProperty(wide, 'clientWidth', { value: 200 });
+    Object.defineProperty(wide, 'scrollWidth', { value: 360 });
+    expect(measureRenderedSlide(root).join(' ')).toMatch(/cut off inside its own box/);
+  });
+
+  it('catches a timeline rail bar slicing across wrapped text labels', () => {
+    const root = stage(
+      '<div class="tl-stage">'
+      + '<span class="tl-era" style="font-size:48px">1453 Founding</span>'
+      + '<div class="tl-bar" style="background-color:#047857"></div>'
+      + '</div>',
+    );
+    place(document.querySelector('.tl-stage')!, rect(0, 0, 1280, 720));
+    place(document.querySelector('.tl-era')!, rect(80, 120, 220, 40));
+    place(document.querySelector('.tl-bar')!, rect(60, 138, 900, 3));
+    expect(measureRenderedSlide(root).join(' ')).toMatch(/text overlaps other content/);
+  });
 });

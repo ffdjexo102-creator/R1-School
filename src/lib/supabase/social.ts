@@ -86,6 +86,18 @@ export async function getAllProfiles(): Promise<SocialProfile[]> {
   return (data || []) as SocialProfile[];
 }
 
+/** Fetch specific user profiles by ID so lookups never miss users beyond unpaginated directory caps. */
+export async function getProfilesByIds(ids: string[]): Promise<SocialProfile[]> {
+  const uniqueIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+  const { data, error } = await getSupabase()
+    .from('profiles')
+    .select('id, display_name, username, bio, avatar_url, current_level, xp_total')
+    .in('id', uniqueIds);
+  if (error) throw error;
+  return (data || []) as SocialProfile[];
+}
+
 // ─── Dashboards: Projects, XP activity, leaderboard, lessons ───────────────
 
 export type ProjectStatus =
@@ -943,11 +955,27 @@ export async function respondToFriendRequest(
   requestId: string,
   status: 'accepted' | 'rejected',
 ): Promise<void> {
-  const { error } = await getSupabase().rpc('respond_to_friend_request', {
+  const { data, error } = await getSupabase().rpc('respond_to_friend_request', {
     p_request_id: requestId,
     p_status: status,
   });
   if (error) throw error;
+  if (data === false) {
+    throw new Error('Invitation could not be updated.');
+  }
+}
+
+/** Cancel a pending friend request sent by the current user via RLS-permitted DELETE. */
+export async function cancelFriendRequest(requestId: string): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from('friend_requests')
+    .delete()
+    .eq('id', requestId)
+    .select('id');
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error('Could not cancel invitation.');
+  }
 }
 
 export async function getMyFriends(userId: string): Promise<SocialFriend[]> {

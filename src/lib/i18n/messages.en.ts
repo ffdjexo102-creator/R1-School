@@ -627,7 +627,7 @@ export const en = {
   'settings.modelIds': 'Model IDs',
   'settings.modelIdsHint': 'Type any model ID this provider serves. Empty slots are simply skipped.',
   'settings.modelSlot': 'Model {n}',
-  'settings.modelSlotPlaceholder': 'e.g. gemini-3.7-flash',
+  'settings.modelSlotPlaceholder': 'e.g. gemini-3.8-flash',
   'settings.modelSlotDuplicate': 'Each model ID must be different.',
   'settings.addWithoutModels': 'You can add the provider now and fill in model IDs later.',
   'settings.saveModelIds': 'Save model IDs',

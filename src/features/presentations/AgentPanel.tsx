@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePresentationStore } from './store';
 import { useStudio } from './Studio';
 import { isExecutionCommand } from '@/lib/presentations/agent/execution';
+import { isMultiSlideDeckCreation } from '@/lib/presentations/agent/design';
 import { readAgentResponse } from '@/lib/presentations/agent/stream-protocol';
 import type { Presentation } from '@/lib/presentations/schema';
 import { ToolButton } from './editor-ui';
@@ -64,6 +65,14 @@ interface Proposal {
   intent: string;
   steps: string[];
   destructive: boolean;
+  scope?: 'single' | 'multi' | 'deck';
+}
+
+function isBlankStarterDeck(d: Presentation): boolean {
+  if (d.slides.length === 0) return true;
+  if (d.slides.length > 1) return false;
+  const s = d.slides[0];
+  return s.elements.length === 0 && !s.source;
 }
 
 interface Counts { created: number; modified: number; deleted: number }
@@ -158,10 +167,29 @@ function countLine(c: Counts): string {
     .join('  ');
 }
 
+/**
+ * Only treat a theme as intentionally locked when the user customized tokens/fonts,
+ * picked a non-default theme name, or is editing an already multi-slide deck.
+ * Untouched starter decks stay unlocked so Agent R uses bespoke Art Direction per topic.
+ */
+function hasAuthoredTheme(doc: Presentation): boolean {
+  const name = doc.theme?.name?.trim();
+  if (!name) return false;
+  const hasTokens = Object.keys(doc.theme?.tokens ?? {}).length > 0;
+  const hasFonts = Object.values(doc.theme?.fontPair ?? {}).some(
+    (v) => typeof v === 'string' && v.trim().length > 0,
+  );
+  if (name !== 'R1 Editorial' || hasTokens || hasFonts) return true;
+  return doc.slides.length > 1;
+}
+
 function errorList(data: unknown, status: number, fallback: string): string[] {
-  const d = data as { errors?: { message?: string }[] } | null;
+  const d = data as { errors?: { message?: string }[]; error?: unknown } | null;
   if (d && Array.isArray(d.errors) && d.errors.length > 0) {
     return d.errors.slice(0, 3).map((e) => e?.message || fallback);
+  }
+  if (d && typeof d.error === 'string' && d.error.trim()) {
+    return [d.error.trim()];
   }
   return [`${fallback} (${status}).`];
 }
@@ -403,8 +431,17 @@ export function AgentPanel() {
   }, [turns]);
 
   const history = useMemo(
-    () => turns.filter((t): t is Extract<Turn, { kind: 'user' }> => t.kind === 'user')
-      .map((t) => ({ role: 'user' as const, text: t.text })),
+    () =>
+      turns
+        .filter(
+          (t): t is Extract<Turn, { kind: 'user' | 'agent' }> =>
+            t.kind === 'user' || t.kind === 'agent',
+        )
+        .slice(-12)
+        .map((t) => ({
+          role: t.kind === 'user' ? ('user' as const) : ('agent' as const),
+          text: t.text.slice(0, 600),
+        })),
     [turns],
   );
 
@@ -462,7 +499,7 @@ export function AgentPanel() {
           selection: { elementIds: scope.elementIds },
           label,
           model,
-          ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
+          ...(hasAuthoredTheme(docRef.current) ? { theme: docRef.current.theme.name } : {}),
           ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
           stream: true,
         }),
@@ -720,7 +757,7 @@ export function AgentPanel() {
                 body: JSON.stringify({
                   presentationId, action: 'design', intent, slideId: attempt.slideId,
                   renderProblems: attempt.defects.map((d) => d.detail), label, model,
-                  ...(doc.theme?.name ? { theme: doc.theme.name } : {}),
+                  ...(hasAuthoredTheme(docRef.current) ? { theme: docRef.current.theme.name } : {}),
                   ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
                 }),
               });
@@ -903,6 +940,22 @@ export function AgentPanel() {
         void execute(agreed.intent, text);
         return;
       }
+      // On an untouched blank starter deck, a clear deck-creation topic goes
+      // directly into full presentation generation instead of a slow discuss turn.
+      const directCreation =
+        !agreed &&
+        !/[?؟]\s*$/.test(text) &&
+        isBlankStarterDeck(docRef.current) &&
+        isMultiSlideDeckCreation(text, {
+          existingSlideCount: docRef.current.slides.length,
+          hasReferenceFiles: readyFileIds.length > 0,
+        });
+      if (directCreation) {
+        push({ kind: 'user', text, mode: 'execute' });
+        setDraft('');
+        void execute(text, text);
+        return;
+      }
       push({ kind: 'user', text, mode: 'ask' });
       setDraft('');
       setBusy(true);
@@ -927,7 +980,7 @@ export function AgentPanel() {
         .catch((e: unknown) => failWith(runId, [e instanceof Error ? e.message : 'Network error.'], text, 'ask'))
         .finally(() => setBusy(false));
     },
-    [busy, push, drop, ask, failWith, execute],
+    [busy, push, drop, ask, failWith, execute, readyFileIds],
   );
 
   // ── composer ────────────────────────────────────────────────────────────
@@ -935,7 +988,7 @@ export function AgentPanel() {
   const composer = (
     <div className={started ? 'shrink-0 border-t border-slate-200 px-3 py-2.5 dark:border-slate-800' : 'px-5'}>
       <div className="mb-2">
-        <SourceFilesTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} compact />
+        <SourceFilesTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} compact excludeImages />
       </div>
       <div
         className={

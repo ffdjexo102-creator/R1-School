@@ -195,7 +195,7 @@ function cleanAndVerifyRuntime() {
         continue;
       }
       if (!scanSecrets) continue;
-      if (/\.(?:png|jpe?g|webp|gif|ico|woff2?|ttf|wasm|node|mp4|webm|zip)$/i.test(entry.name)) continue;
+      if (/\.(?:png|jpe?g|webp|gif|ico|woff2?|ttf|wasm|node|mp4|webm|zip|glb|r1pt)$/i.test(entry.name)) continue;
       try {
         const content = fs.readFileSync(fullPath);
         const utf8 = content.toString('utf8');

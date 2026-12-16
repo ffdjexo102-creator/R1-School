@@ -480,7 +480,6 @@ function isFatalDeckError(error: unknown, budget: AgentBudget): boolean {
     error instanceof AgentError &&
     (error.code === 'no_key' ||
       error.code === 'auth_error' ||
-      error.code === 'invalid_model' ||
       error.code === 'invalid_request' ||
       error.code === 'safety')
   );
@@ -583,8 +582,8 @@ export async function runParallelDeckGeneration(
               timeoutMs: budget.timeoutMsFor(shardTimeoutMs),
               signal: budget.signal,
               noRetry: !retryOnDefect || attempt > 0 || budget.remainingMs() <= 25_000,
-              maxAttempts: 1,
-              maxRetries: 0,
+              maxAttempts: 2,
+              maxRetries: retryOnDefect && attempt === 0 && budget.remainingMs() > 25_000 ? 1 : 0,
             },
           );
           if (!response?.operations || response.operations.length === 0) {

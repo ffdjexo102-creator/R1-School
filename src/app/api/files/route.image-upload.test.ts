@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   storageUploads: [] as Array<{ bucket: string; key: string; bytes: Uint8Array; options: Record<string, unknown> }>,
   fileRecord: null as null | Record<string, unknown>,
   chunkInserts: [] as Array<Record<string, unknown>>,
+  storageUploadError: null as null | { message: string; statusCode?: string },
+  cloudProxyActive: false,
+  cloudProxyCalls: 0,
 }));
 
 vi.mock('@/lib/auth/rbac', () => ({
@@ -14,6 +17,16 @@ vi.mock('@/lib/auth/rbac', () => ({
 }));
 vi.mock('@/lib/auth/origin', () => ({ originGuard: vi.fn(() => null) }));
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ response: null, retryAfter: 0 })) }));
+vi.mock('@/lib/desktop/cloud-proxy', () => ({
+  isDesktopCloudProxyActive: vi.fn(() => mocks.cloudProxyActive),
+  forwardToTrustedCloud: vi.fn(async () => {
+    mocks.cloudProxyCalls += 1;
+    return new Response(JSON.stringify({ file: { id: 'cloud-file-1', kind: 'image', mimeType: 'image/png' } }), {
+      status: 201,
+      headers: { 'content-type': 'application/json' },
+    });
+  }),
+}));
 
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: vi.fn(() => ({
@@ -59,6 +72,9 @@ vi.mock('@/lib/supabase/server', () => ({
     storage: {
       from: (bucket: string) => ({
         upload: vi.fn(async (key: string, bytes: Uint8Array, options: Record<string, unknown>) => {
+          if (mocks.storageUploadError) {
+            return { data: null, error: mocks.storageUploadError };
+          }
           mocks.storageUploads.push({ bucket, key, bytes, options });
           return { data: { path: key }, error: null };
         }),
@@ -130,6 +146,9 @@ beforeEach(() => {
   mocks.storageUploads = [];
   mocks.fileRecord = null;
   mocks.chunkInserts = [];
+  mocks.storageUploadError = null;
+  mocks.cloudProxyActive = false;
+  mocks.cloudProxyCalls = 0;
 });
 
 describe('Presentation Generator source image uploads (/api/files + /extract)', () => {
@@ -187,5 +206,38 @@ describe('Presentation Generator source image uploads (/api/files + /extract)', 
 
     expect(mocks.insertedRows).toHaveLength(0);
     expect(mocks.storageUploads).toHaveLength(0);
+  });
+
+  it('sanitizes brackets, #, and spaces into S3-safe ASCII storage keys while keeping originalName', async () => {
+    const upRes = await uploadFilePost(
+      mockUploadRequest(makePng(800, 600), '[CITYPNG.COM]HD (1)#2.png', 'image/png'),
+    );
+    expect(upRes.status).toBe(201);
+    const upBody = await upRes.json();
+    expect(upBody.file.originalName).toBe('[CITYPNG.COM]HD (1)#2.png');
+    expect(mocks.storageUploads).toHaveLength(1);
+    expect(mocks.storageUploads[0].key).toMatch(/^[A-Za-z0-9/_.-]+$/);
+    expect(mocks.storageUploads[0].key).not.toMatch(/[\[\]#%\s]/);
+    expect(mocks.storageUploads[0].key.endsWith('.png')).toBe(true);
+  });
+
+  it('returns actionable storage error messages instead of opaque Upload failed.', async () => {
+    mocks.storageUploadError = {
+      message: 'new row violates row-level security policy',
+      statusCode: '403',
+    };
+    const res = await uploadFilePost(mockUploadRequest(makePng(320, 240), 'pngegg.png', 'image/png'));
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toContain('permission denied');
+  });
+
+  it('forwards /api/files POST to trusted cloud when desktop cloud proxy is active', async () => {
+    mocks.cloudProxyActive = true;
+    const res = await uploadFilePost(mockUploadRequest(makePng(320, 240), 'pngegg.png', 'image/png'));
+    expect(mocks.cloudProxyCalls).toBe(1);
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.file.id).toBe('cloud-file-1');
   });
 });

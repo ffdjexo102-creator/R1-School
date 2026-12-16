@@ -39,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isEditorWorkspace =
     !!pathname &&
     (pathname.startsWith('/presentations/') || pathname.startsWith('/lab/sim/'));
+  const showQuickAi = !isEditorWorkspace && !pathname?.startsWith('/ai-tutor');
 
   // Desktop sidebar collapsed state — persisted so it survives navigation/refresh.
   // Initialized after mount to avoid SSR hydration mismatches.
@@ -76,8 +77,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* Route-group layouts (app)/(workspace) supply the main element */}
               {children}
             </div>
+            {showQuickAi && <GlobalQuickAI />}
             <MobileBottomNav />
-            {!isEditorWorkspace && <GlobalQuickAI />}
             {!isEditorWorkspace && <GlobalQuickNote />}
           </div>
         </MobileNavVisibilityProvider>

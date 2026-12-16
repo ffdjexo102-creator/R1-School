@@ -19,6 +19,7 @@ import {
   type GeneratorLevel,
 } from '@/lib/courses/options';
 import { cn } from '@/lib/utils';
+import { Select } from '@/components/ui/select';
 
 export const FIELD_LABEL =
   'mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400';
@@ -55,10 +56,11 @@ export function LanguageSelect({
   const { t } = useI18n();
   return (
     <Field label={t('common.language')}>
-      <select
-        className={FIELD_INPUT}
+      <Select
+        className="w-full"
         value={value}
         data-testid={testId}
+        aria-label={t('common.language')}
         onChange={(e) => onChange(e.target.value)}
       >
         {GENERATOR_LANGUAGES.map((l: GeneratorLanguage) => (
@@ -66,7 +68,7 @@ export function LanguageSelect({
             {l.label}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }
@@ -83,10 +85,11 @@ export function LevelSelect({
   const { t } = useI18n();
   return (
     <Field label={t('common.level')}>
-      <select
-        className={FIELD_INPUT}
+      <Select
+        className="w-full"
         value={value}
         data-testid={testId}
+        aria-label={t('common.level')}
         onChange={(e) => onChange(e.target.value)}
       >
         {GENERATOR_LEVELS.map((l: GeneratorLevel) => (
@@ -94,7 +97,7 @@ export function LevelSelect({
             {t(l.labelKey)}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

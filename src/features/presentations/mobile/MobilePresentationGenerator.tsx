@@ -119,8 +119,8 @@ type Step = 'brief' | 'design' | 'build' | 'preview';
 
 const STEP_ORDER: Step[] = ['brief', 'design', 'build', 'preview'];
 
-/** The theme the Studio itself falls back to (`getTheme`'s default). */
-const DEFAULT_THEME = R1_THEMES[0].name;
+/** Default mode lets Agent R synthesize bespoke art direction per topic. */
+const AUTO_THEME = 'auto';
 
 export interface MobilePresentationGeneratorProps {
   /** Called when the reader abandons the flow; returns to the deck shelf. */
@@ -138,7 +138,7 @@ export function MobilePresentationGenerator({ onClose, initialTitle }: MobilePre
     ...emptyBrief(LOCALE_META[locale].label),
     ...(initialTitle ? { title: initialTitle } : {}),
   }));
-  const [themeName, setThemeName] = useState<string>(DEFAULT_THEME);
+  const [themeName, setThemeName] = useState<string>(AUTO_THEME);
   const [deckId, setDeckId] = useState<string | null>(null);
   const [document_, setDocument] = useState<Presentation | null>(null);
   const [run, setRun] = useState<RunState>(IDLE);
@@ -305,7 +305,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
   const finish = useCallback(
     async (id: string, base: Presentation, summary: Record<string, unknown> | null, quality: QualityReport | null, needsThemePatch: boolean) => {
       let doc = base;
-      if (needsThemePatch) {
+      if (needsThemePatch && themeName !== AUTO_THEME) {
         const themed = applyTheme(base, getTheme(themeName));
         await savePresentationRemote(id, themed);
         doc = themed;
@@ -359,19 +359,19 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
           intent,
           label,
           model,
-          theme: themeName,
+          ...(themeName !== AUTO_THEME ? { theme: themeName } : {}),
           ...(readyFileIds.length > 0 ? { context: { fileIds: readyFileIds, taskQuery: intent } } : {}),
           stream: true,
         }),
         signal: planController.signal,
       });
-      const selectedThemeDef = getTheme(themeName);
+      const selectedThemeDef = themeName !== AUTO_THEME ? getTheme(themeName) : null;
       let hadLivePreview = false;
       const { status: planStatus, data: planData, interrupted } = await readAgentResponse(planRes, {
         onDraft: (ev) => {
           hadLivePreview = true;
           setStreamPreview({
-            doc: applyTheme(ev.document, selectedThemeDef),
+            doc: selectedThemeDef ? applyTheme(ev.document, selectedThemeDef) : ev.document,
             completedSlides: ev.completedSlides,
             totalSlides: ev.totalSlides,
             isDraft: true,
@@ -380,7 +380,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
         onProgress: (ev) => {
           hadLivePreview = true;
           setStreamPreview({
-            doc: applyTheme(ev.document, selectedThemeDef),
+            doc: selectedThemeDef ? applyTheme(ev.document, selectedThemeDef) : ev.document,
             completedSlides: ev.completedSlides,
             totalSlides: ev.totalSlides,
             isDraft: false,
@@ -390,16 +390,29 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
       abortRef.current = null;
 
       if (planData?.status === 'applied' && planData.document) {
-        // A small batch commits on its own; the theme still has to be saved.
-        await finish(id, planData.document as Presentation, (planData.summary ?? null) as Record<string, unknown> | null, readQuality(planData.quality), true);
+        // When a concrete theme swatch was selected on the client, persist it;
+        // in Auto mode, preserve the AI-authored palette directly.
+        await finish(
+          id,
+          planData.document as Presentation,
+          (planData.summary ?? null) as Record<string, unknown> | null,
+          readQuality(planData.quality),
+          themeName !== AUTO_THEME,
+        );
         return;
       }
       if (planData?.status === 'preview' && Array.isArray(planData.operations) && planData.operations.length > 0) {
         // The route asked for approval — surface its real summary and its own
-        // operations, with the theme appended so applying also themes the deck.
+        // operations, with the theme appended only when a concrete swatch was picked.
         patchRun({
           leg: null,
-          pending: { operations: [...planData.operations, themeOp(themeName)], label },
+          pending: {
+            operations:
+              themeName !== AUTO_THEME
+                ? [...planData.operations, themeOp(themeName)]
+                : [...planData.operations],
+            label,
+          },
           summary: (planData.summary ?? null) as Record<string, unknown> | null,
           quality: readQuality(planData.quality),
           error: null,
@@ -701,6 +714,12 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
       <section aria-label={t('presentations.m.themeLabel')}>
         <div className="r1-pgen-label">{t('presentations.m.themeLabel')}</div>
         <ul className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 r1-scroll-none">
+          <li key={AUTO_THEME} className="shrink-0">
+            <AutoThemeSwatch
+              selected={themeName === AUTO_THEME}
+              onSelect={() => setThemeName(AUTO_THEME)}
+            />
+          </li>
           {R1_THEMES.map((theme) => (
             <li key={theme.name} className="shrink-0">
               <ThemeSwatch
@@ -1184,6 +1203,44 @@ function ThemeSwatch({
       <span className="mt-1.5 flex items-center gap-1.5 px-0.5">
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
           {theme.name}
+        </span>
+        {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+      </span>
+    </button>
+  );
+}
+
+/** Auto bespoke art direction swatch — avoids locking every deck to one starter palette. */
+function AutoThemeSwatch({
+  selected,
+  onSelect,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      aria-label="Auto — Bespoke Art Direction"
+      data-testid="pgen-theme-auto"
+      className={cn(
+        'w-[132px] rounded-md border p-1.5 text-start transition-colors',
+        selected
+          ? 'border-emerald-600 ring-1 ring-emerald-600/40'
+          : 'border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500',
+      )}
+    >
+      <span
+        className="relative flex h-14 w-full items-center justify-center overflow-hidden rounded-[3px] bg-gradient-to-br from-slate-900 via-emerald-900 to-amber-700"
+        aria-hidden="true"
+      >
+        <Sparkles size={18} className="text-amber-200" />
+      </span>
+      <span className="mt-1.5 flex items-center gap-1.5 px-0.5">
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+          Auto · Bespoke
         </span>
         {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
       </span>

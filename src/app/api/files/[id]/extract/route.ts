@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { R1_FILE_BUCKET } from '@/lib/files/types';
 import { extractFile } from '@/lib/files/extractors';
 import { chunkBlocks, withCitations } from '@/lib/files/chunking';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -29,6 +30,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true, fallbackOnUnreachable: true });
+    if (proxied) return proxied;
+  }
 
   const supabase = createServerSupabaseClient();
   const { data: file } = await supabase
@@ -55,6 +61,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const service = createServiceSupabaseClient();
   const { data: blob, error: dlErr } = await service.storage.from(R1_FILE_BUCKET).download(file.object_key);
   if (dlErr || !blob) {
+    console.error('[api/files/extract] storage download failed:', dlErr);
     await supabase.from('r1_files').update({ processing_status: 'failed', processing_error: 'download failed' }).eq('id', id);
     return NextResponse.json({ error: 'Could not read stored file.' }, { status: 500 });
   }

@@ -166,7 +166,8 @@ export function resolveAndCompileAgentTheme(
   let resolutionSource: ThemeResolutionSource = 'fallback-default';
   let spec;
 
-  const requestedTrimmed = input.requestedThemeName?.trim() ?? '';
+  const rawRequested = input.requestedThemeName?.trim() ?? '';
+  const requestedTrimmed = rawRequested.toLowerCase() === 'auto' ? '' : rawRequested;
 
   if (requestedTrimmed) {
     const adapt = adaptLegacyThemeV3({ name: requestedTrimmed }, { fallbackThemeName: fallbackName });

@@ -96,13 +96,13 @@ const EXACT_ALLOWED_PATHS = new Set<string>([
 const PREFIX_ALLOWED_RES: RegExp[] = [
   /^scenes\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(html|css|js)$/,
   /^player\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(html|js|css)$/,
-  /^assets\/(images|graphics|fonts|audio|video)\/[a-z0-9][a-z0-9._-]{0,160}\.[a-z0-9]{2,8}$/,
+  /^assets\/(images|graphics|fonts|audio|video|models)\/[a-z0-9][a-z0-9._-]{0,160}\.[a-z0-9]{2,8}$/,
   /^thumbnails\/slides\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(webp|png|jpg)$/,
   /^META-INF\/licenses\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(txt|md|json)$/,
 ];
 
 const SAFE_DIR_PREFIX_RE =
-  /^(META-INF|META-INF\/licenses|theme|scenes|timeline|integrity|player|assets|assets\/images|assets\/graphics|assets\/fonts|assets\/audio|assets\/video|thumbnails|thumbnails\/slides)\/?$/;
+  /^(META-INF|META-INF\/licenses|theme|scenes|timeline|integrity|player|assets|assets\/images|assets\/graphics|assets\/fonts|assets\/audio|assets\/video|assets\/models|thumbnails|thumbnails\/slides)\/?$/;
 
 export function checkPathSafetyCore(entryPath: string): { ok: true } | { ok: false; error: string } {
   if (typeof entryPath !== 'string' || entryPath.length === 0 || entryPath.length > 240) {

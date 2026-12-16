@@ -8,6 +8,7 @@ import {
   detectDesignIntent,
   inspectDesign,
   isMultiSlideDeckCreation,
+  isMultiSlideEditRequest,
   parseDesignArtifact,
   planDesign,
   prepareDesign,
@@ -204,6 +205,36 @@ describe('intent routing', () => {
 
   it('defers to the model when there is no signal', () => {
     expect(detectDesignIntent('hello').route).toBe('auto');
+  });
+
+  it('routes multi-slide fix/edit prompts to structured rather than single-slide design', () => {
+    const cases = [
+      'slide number 2 is empty and number 3 has so many design errors, fix them',
+      'Fix all slides contrast and layout spacing across the deck',
+      'Redesign slides 2 and 3 to match the cover',
+      'حسن تصميم كل الشرائح واصلح شريحة 2 و 3',
+    ];
+    for (const msg of cases) {
+      expect(isMultiSlideEditRequest(msg), msg).toBe(true);
+      expect(detectDesignIntent(msg, false, { existingSlideCount: 5 }).route, msg).toBe('structured');
+    }
+  });
+
+  it('routes whole-deck creation with named slide archetypes and plural slides to structured multi-slide build', () => {
+    expect(
+      isMultiSlideDeckCreation(
+        'Create a presentation about the Ottoman Empire with a cover slide and timeline slide',
+        { existingSlideCount: 1 },
+      ),
+    ).toBe(true);
+    expect(isMultiSlideDeckCreation('Make slides about quantum computing')).toBe(true);
+    expect(
+      detectDesignIntent(
+        'Create a presentation about renewable energy with a cover slide and comparison slide',
+        false,
+        { existingSlideCount: 1 },
+      ).route,
+    ).toBe('structured');
   });
 });
 

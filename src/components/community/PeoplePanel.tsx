@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Check,
@@ -47,14 +47,29 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
   const [requests, setRequests] = useState<SocialFriendRequest[]>([]);
-  const [notice, setNotice] = useState('');
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const flash = (msg: string) => {
-    setNotice(msg);
-    window.setTimeout(() => setNotice(''), 4000);
-  };
+  const flash = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
+    setNotice({ text, tone });
+    if (noticeTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    if (typeof window !== 'undefined') {
+      noticeTimerRef.current = window.setTimeout(() => setNotice(null), 4000);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -64,20 +79,58 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
         social.getFriendRequestsForUser(viewerId),
         social.getMyFriends(viewerId),
       ]);
-      setProfiles(ps);
-      setRequests(reqs);
+      const knownIds = new Set(ps.map((p) => p.id));
       const ids = new Set<string>();
+      const missingIds: string[] = [];
+      for (const req of reqs) {
+        if (req.sender_id && req.sender_id !== viewerId && !knownIds.has(req.sender_id)) {
+          missingIds.push(req.sender_id);
+        }
+        if (req.receiver_id && req.receiver_id !== viewerId && !knownIds.has(req.receiver_id)) {
+          missingIds.push(req.receiver_id);
+        }
+      }
       myFriends.forEach((f) => {
         const other = f.user_id === viewerId ? f.friend_id : f.user_id;
-        if (other && other !== viewerId) ids.add(other);
+        if (other && other !== viewerId) {
+          ids.add(other);
+          if (!knownIds.has(other)) missingIds.push(other);
+        }
       });
+
+      let mergedProfiles = ps;
+      if (missingIds.length > 0 && typeof social.getProfilesByIds === 'function') {
+        try {
+          const extraProfiles = await social.getProfilesByIds(missingIds);
+          if (extraProfiles.length > 0) {
+            const byId = new Map(ps.map((p) => [p.id, p]));
+            for (const ep of extraProfiles) byId.set(ep.id, ep);
+            mergedProfiles = Array.from(byId.values());
+          }
+        } catch {
+          /* non-fatal: fall back to loaded directory slice */
+        }
+      }
+
+      setProfiles(mergedProfiles);
+      setRequests(reqs);
       setFriendIds(ids);
       setFriends(
         Array.from(ids)
           .map((id) => {
-            const p = ps.find((pp) => pp.id === id);
+            const p = mergedProfiles.find((pp) => pp.id === id);
             return p
-              ? { id: p.id, name: p.display_name || p.username || 'Student', username: p.username, avatarUrl: p.avatar_url || undefined }
+              ? {
+                  id: p.id,
+                  name:
+                    p.display_name && !/^student$/i.test(p.display_name.trim())
+                      ? p.display_name
+                      : p.username
+                        ? `@${p.username.replace(/^@+/, '')}`
+                        : p.display_name || 'Student',
+                  username: p.username,
+                  avatarUrl: p.avatar_url || undefined,
+                }
               : null;
           })
           .filter(Boolean) as FriendItem[],
@@ -97,7 +150,13 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
     };
   }, [load, viewerId]);
 
-  const nameOf = (p?: SocialProfile | null) => p?.display_name || p?.username || t('community.student');
+  const nameOf = (p?: SocialProfile | null) => {
+    const display = p?.display_name?.trim() || '';
+    const uname = p?.username?.trim() || '';
+    if (display && !/^student$/i.test(display)) return display;
+    if (uname) return `@${uname.replace(/^@+/, '')}`;
+    return display || t('community.student');
+  };
 
   const relationStatus = (id: string): 'me' | 'friend' | 'sent' | 'received' | 'none' => {
     if (id === viewerId) return 'me';
@@ -110,19 +169,37 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
   const sendInvite = async (target: SocialProfile) => {
     try {
       await social.sendFriendRequest(viewerId, target.id);
-      flash(t('community.inviteSent', { name: nameOf(target) }));
+      flash(t('community.inviteSent', { name: nameOf(target) }), 'success');
       load();
     } catch {
-      flash(t('community.inviteFailed'));
+      flash(t('community.inviteFailed'), 'error');
     }
   };
 
   const respond = async (requestId: string, status: 'accepted' | 'rejected') => {
+    setBusyRequestId(requestId);
     try {
       await social.respondToFriendRequest(requestId, status);
-      load();
+      await load();
     } catch {
-      flash(t('community.inviteUpdateFailed'));
+      flash(t('community.inviteUpdateFailed'), 'error');
+    } finally {
+      setBusyRequestId((curr) => (curr === requestId ? null : curr));
+    }
+  };
+
+  const cancelInvite = async (requestId: string) => {
+    const previous = requests;
+    setBusyRequestId(requestId);
+    setRequests((curr) => curr.filter((r) => r.id !== requestId));
+    try {
+      await social.cancelFriendRequest(requestId);
+      await load();
+    } catch {
+      setRequests(previous);
+      flash(t('community.inviteUpdateFailed'), 'error');
+    } finally {
+      setBusyRequestId((curr) => (curr === requestId ? null : curr));
     }
   };
 
@@ -131,7 +208,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
       await social.removeFriend(viewerId, friendId);
       load();
     } catch {
-      flash(t('community.removeFriendFailed'));
+      flash(t('community.removeFriendFailed'), 'error');
     }
   };
 
@@ -140,7 +217,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
       const roomId = await openConversationWithUser(id, name, '');
       router.push(`/chat?room=${roomId}`);
     } catch (e) {
-      flash((e as Error)?.message || t('community.openChatFailed'));
+      flash((e as Error)?.message || t('community.openChatFailed'), 'error');
     }
   };
 
@@ -167,8 +244,16 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
   return (
     <div className="space-y-5">
       {notice && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-900 px-4 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          {notice}
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={cn(
+            'rounded-xl border px-4 py-3 text-xs font-semibold',
+            notice.tone === 'error'
+              ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
+          )}
+        >
+          {notice.text}
         </div>
       )}
       {error && (
@@ -304,10 +389,21 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Button size="sm" className="h-8 text-xs font-semibold" onClick={() => respond(req.id, 'accepted')}>
+                          <Button
+                            size="sm"
+                            disabled={busyRequestId === req.id}
+                            className="h-8 text-xs font-semibold"
+                            onClick={() => respond(req.id, 'accepted')}
+                          >
                             <Check className="h-3.5 w-3.5 me-1" /> {t('community.accept')}
                           </Button>
-                          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => respond(req.id, 'rejected')}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busyRequestId === req.id}
+                            className="h-8 text-xs"
+                            onClick={() => respond(req.id, 'rejected')}
+                          >
                             <X className="h-3.5 w-3.5 me-1" /> {t('community.decline')}
                           </Button>
                         </div>
@@ -338,10 +434,19 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                           <UserAvatar src={receiver?.avatar_url || undefined} name={nameOf(receiver)} size="sm" fallbackClassName="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400" className="rounded-full border border-amber-200 dark:border-amber-900" />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{nameOf(receiver)}</p>
-                            <p className="text-xs text-slate-400 truncate">{t('community.waitingForResponse')}</p>
+                            <p className="text-xs text-slate-400 truncate">
+                              {receiver?.username ? `@${receiver.username} · ` : ''}
+                              {t('community.waitingForResponse')}
+                            </p>
                           </div>
                         </div>
-                        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => respond(req.id, 'rejected')}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyRequestId === req.id}
+                          className="h-8 text-xs gap-1"
+                          onClick={() => cancelInvite(req.id)}
+                        >
                           <Trash2 className="h-3.5 w-3.5" /> {t('community.cancel')}
                         </Button>
                       </Card>

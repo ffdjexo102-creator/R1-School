@@ -26,6 +26,7 @@ export interface SourceFilesTrayProps {
   onChange: React.Dispatch<React.SetStateAction<AttachedSourceFile[]>>;
   disabled?: boolean;
   compact?: boolean;
+  excludeImages?: boolean;
   attachLabel?: string;
   hint?: string;
 }
@@ -39,9 +40,11 @@ export function SourceFilesTray({
   onChange,
   disabled = false,
   compact = false,
+  excludeImages = false,
   attachLabel = 'Attach source files (PDF, PPTX, DOCX, XLSX, CSV, TXT, MD, Images)',
   hint = 'Facts & images stay grounded in your files; prompts still control design & layout.',
 }: SourceFilesTrayProps) {
+  const visibleFiles = excludeImages ? files.filter((f) => f.kind !== 'image') : files;
   const inputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -197,9 +200,9 @@ export function SourceFilesTray({
         >
           <Paperclip size={13} aria-hidden="true" />
           <span>{compact ? 'Attach files' : attachLabel}</span>
-          {files.length > 0 && (
+          {visibleFiles.length > 0 && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {files.length}/{MAX_SOURCE_FILES}
+              {visibleFiles.length}/{MAX_SOURCE_FILES}
             </span>
           )}
         </button>
@@ -220,9 +223,9 @@ export function SourceFilesTray({
         </p>
       )}
 
-      {files.length > 0 && (
+      {visibleFiles.length > 0 && (
         <ul className="space-y-1.5" data-testid="source-files-list">
-          {files.map((entry) => (
+          {visibleFiles.map((entry) => (
             <li
               key={entry.localId}
               data-testid={`source-file-item-${entry.status}`}

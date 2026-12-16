@@ -529,8 +529,10 @@ describe('instant cover, fast model tiering, and ultra-lean shard prompt', () =>
     expect(inspectDesignComposition(pipe.document.slides[0].source, null).critiques).toEqual([]);
   });
 
-  it('routes heavy Pro models to fast Flash for multi-slide shards without altering Flash or custom models', () => {
+  it('routes heavy Pro/Hydrogen models to fast Flash for multi-slide shards without altering Flash or custom models', () => {
+    expect(resolveFastDeckModel('gemini-4-hydrogen')).toBe(FAST_DECK_MODEL);
     expect(resolveFastDeckModel('gemini-3.1-pro')).toBe(FAST_DECK_MODEL);
+    expect(resolveFastDeckModel('gemini-3.8-flash')).toBe('gemini-3.8-flash');
     expect(resolveFastDeckModel('gemini-3.5-flash-lite')).toBe('gemini-3.5-flash-lite');
     expect(resolveFastDeckModel('gpt-x')).toBe('gpt-x');
     expect(resolveFastDeckModel(undefined)).toBeUndefined();

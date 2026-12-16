@@ -77,8 +77,8 @@ export interface GeminiModelInfo {
 }
 
 /**
- * Centralized Gemini model configuration — CURRENT official 3.x models ONLY.
- * No obsolete 1.5 / 2.0 / 2.5 IDs. Env overrides: GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
+ * Centralized Gemini model configuration — current core models.
+ * Env overrides: GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
  */
 export function getGeminiModel(): string {
   if (typeof process !== 'undefined' && process.env.GEMINI_MODEL?.trim()) {
@@ -91,50 +91,41 @@ export function getGeminiFallbackModel(): string {
   if (typeof process !== 'undefined' && process.env.GEMINI_FALLBACK_MODEL?.trim()) {
     return process.env.GEMINI_FALLBACK_MODEL.trim();
   }
-  return 'gemini-3.1-flash-lite';
+  return 'gemini-3.8-flash';
 }
 
 export const GEMINI_MODELS: GeminiModelInfo[] = [
   {
-    id: 'gemini-3.5-flash-lite',
-    name: 'R1 Gemini Flash Lite',
-    provider: 'Google Gemini',
-    contextWindow: 1048576,
-    description: 'Primary low-cost model for normal chat, tutoring, summaries, document parsing, and PDF summarization.',
-    recommendedFor: 'Normal chat, tutoring, document processing, PDF summarization, high-volume requests',
-  },
-  {
-    id: 'gemini-3.1-flash-lite',
-    name: 'R1 Gemini 3.1 Flash Lite',
-    provider: 'Google Gemini',
-    contextWindow: 1048576,
-    description: 'Fallback low-cost model when primary is unavailable.',
-    recommendedFor: 'Fallback for transient failures',
-  },
-  {
-    id: 'gemini-3.1-pro',
-    name: 'R1 Gemini 3.1 Pro',
+    id: 'gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
     provider: 'Google Gemini',
     contextWindow: 2097152,
-    description: 'Stronger reasoning/coding fallback for complex agentic execution and multi-step coding.',
-    recommendedFor: 'Complex coding, difficult reasoning, agentic tasks',
+    description: 'Best overall intelligence, coding, and multi-step agentic reasoning (~5 RPM / 20 RPD).',
+    recommendedFor: 'Flagship intelligence, complex coding, multi-step agentic design',
   },
   {
-    id: 'gemini-3.7-flash',
-    name: 'R1 Gemini 3.7 Flash',
+    id: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
     provider: 'Google Gemini',
     contextWindow: 1048576,
-    description: 'Heavy / maximum-quality fallback for genuinely difficult tasks.',
-    recommendedFor: 'Highest-quality reasoning, maximum quality when lower models fail',
+    description: 'Fast general chat and balanced reasoning (~5 RPM / 20 RPD).',
+    recommendedFor: 'Balanced presentation design, fast general chat and reasoning',
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash-Lite',
+    provider: 'Google Gemini',
+    contextWindow: 1048576,
+    description: 'High-volume model with larger daily quota (~500 RPD) for routine chat, tutoring, and document parsing.',
+    recommendedFor: 'High-volume chat, tutoring, summaries, document processing',
   },
 ];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const FALLBACK_GEMINI_MODELS = [
+  'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.1-pro',
-  'gemini-3.7-flash',
+  'gemini-4-hydrogen',
 ];
 
 // ── Chat types ──────────────────────────────────────────────────────────────
@@ -458,7 +449,7 @@ function buildGeminiPayload(options: GeminiCallOptions): Record<string, unknown>
 
   const thinkingConfig = resolveGeminiThinkingConfig(resolvedModel, thinkingBudget);
   const generationConfig: Record<string, unknown> = {
-    // Verified current for gemini-3.5-flash-lite / 3.1-flash-lite / 3.1-pro / 3.7-flash.
+    // Current core models: Gemini 4 Hydrogen / Gemini 3.8 Flash / Gemini 3.5 Flash-Lite.
     // These parameters remain supported via generationConfig on current 3.x models.
     temperature: temperature ?? GEMINI_INFERENCE_DEFAULTS.temperature,
     topP: top_p ?? GEMINI_INFERENCE_DEFAULTS.top_p,

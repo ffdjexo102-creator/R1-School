@@ -154,25 +154,23 @@ export function TimelineView({ el }: { el: PresentationElement }) {
   const TEXT = 'var(--r1-diagram-text, #111827)';
   const SURFACE = 'var(--r1-diagram-surface, #FFFFFF)';
   const LINE = 'var(--r1-diagram-line, #E2E8F0)';
-  return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', opacity: el.appearance?.opacity, color: TEXT }}>
-      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(16, el.w * 0.024), marginBottom: 8, color: TEXT }}>{t.title}</div> : null}
-      {/* axis */}
-      <div style={{
-        position: 'absolute',
-        left: horizontal ? sx(Math.min(laid.axis.x1, laid.axis.x2)) : 44,
-        top: sy(Math.min(laid.axis.y1, laid.axis.y2)),
-        ...(horizontal
-          ? { width: `${(Math.abs(laid.axis.x2 - laid.axis.x1) / Math.max(1, el.w)) * 100}%`, height: 3, transform: 'translateY(-50%)' }
-          : { height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`, width: 3, transform: 'translateX(-50%)' }),
-        background: MUTED, opacity: 0.45, borderRadius: 2,
-      }} />
-      {laid.nodes.map((n, i) => {
-        const above = i % 2 === 0;
-        const cardW = Math.max(160, Math.min(240, Math.round((el.w / Math.max(1, laid.nodes.length)) * 0.92)));
-        const cardShift = i === 0 ? '-18%' : i === laid.nodes.length - 1 ? '-82%' : '-50%';
-        if (!horizontal) {
-          return (
+  if (!horizontal) {
+    return (
+      <div style={{ position: 'relative', width: '100%', height: '100%', opacity: el.appearance?.opacity, color: TEXT, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
+        {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(16, el.w * 0.024), marginBottom: 4, color: TEXT }}>{t.title}</div> : null}
+        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+          <div style={{
+            position: 'absolute',
+            left: 44,
+            top: sy(Math.min(laid.axis.y1, laid.axis.y2)),
+            height: `${(Math.abs(laid.axis.y2 - laid.axis.y1) / Math.max(1, el.h)) * 100}%`,
+            width: 3,
+            transform: 'translateX(-50%)',
+            background: MUTED,
+            opacity: 0.45,
+            borderRadius: 2,
+          }} />
+          {laid.nodes.map((n) => (
             <div key={n.id} style={{ position: 'absolute', left: 44, top: sy(n.y), transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 16 }}>
               <div style={{ width: 16, height: 16, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, transform: 'translateX(-50%)', flexShrink: 0 }} />
               <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: '10px 14px', minWidth: 140 }}>
@@ -181,32 +179,88 @@ export function TimelineView({ el }: { el: PresentationElement }) {
                 {n.description ? <div style={{ fontSize: 13, lineHeight: 1.35, color: MUTED, marginTop: 4 }}>{n.description}</div> : null}
               </div>
             </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const cols = Math.max(1, laid.nodes.length);
+  return (
+    <div style={{ width: '100%', height: '100%', opacity: el.appearance?.opacity, color: TEXT, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
+      {t.title ? <div style={{ fontWeight: 700, fontSize: Math.max(16, el.w * 0.024), color: TEXT, flexShrink: 0 }}>{t.title}</div> : null}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gridTemplateRows: 'minmax(0, 1fr) 24px minmax(0, 1fr)',
+          columnGap: 12,
+          rowGap: 6,
+          alignItems: 'center',
+          position: 'relative',
+        }}
+      >
+        {/* Horizontal axis rail strictly confined to middle row */}
+        <div
+          aria-hidden="true"
+          style={{
+            gridColumn: '1 / -1',
+            gridRow: 2,
+            height: 3,
+            width: '100%',
+            background: MUTED,
+            opacity: 0.45,
+            borderRadius: 2,
+            alignSelf: 'center',
+            zIndex: 0,
+          }}
+        />
+        {laid.nodes.map((n, i) => {
+          const above = i % 2 === 0;
+          return (
+            <React.Fragment key={n.id}>
+              <div
+                style={{
+                  gridColumn: i + 1,
+                  gridRow: above ? 1 : 3,
+                  alignSelf: above ? 'end' : 'start',
+                  minWidth: 0,
+                  maxHeight: '100%',
+                  overflow: 'hidden',
+                  background: SURFACE,
+                  border: `1px solid ${LINE}`,
+                  borderRadius: 12,
+                  padding: el.h >= 300 ? '10px 12px' : '7px 10px',
+                  boxShadow: '0 8px 20px -8px rgba(15,23,42,0.14)',
+                  textAlign: 'start',
+                  overflowWrap: 'break-word',
+                }}
+              >
+                {n.date ? <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT, marginBottom: 3 }}>{n.date}</div> : null}
+                <div style={{ fontWeight: 700, fontSize: el.h >= 300 ? 15 : 13.5, lineHeight: 1.25, color: TEXT }}>{n.label}</div>
+                {n.description ? <div style={{ fontSize: 12.5, lineHeight: 1.35, color: MUTED, marginTop: 4 }}>{n.description}</div> : null}
+              </div>
+              <div
+                aria-hidden="true"
+                style={{
+                  gridColumn: i + 1,
+                  gridRow: 2,
+                  justifySelf: 'center',
+                  alignSelf: 'center',
+                  width: 16,
+                  height: 16,
+                  borderRadius: '50%',
+                  background: ACCENT,
+                  border: `3px solid ${SURFACE}`,
+                  boxShadow: `0 0 0 2px ${ACCENT}`,
+                  zIndex: 1,
+                }}
+              />
+            </React.Fragment>
           );
-        }
-        return (
-          <div key={n.id} style={{ position: 'absolute', left: sx(n.x), top: sy(n.y) }}>
-            <div style={{ position: 'absolute', left: 0, top: 0, width: 16, height: 16, borderRadius: '50%', background: ACCENT, border: `3px solid ${SURFACE}`, boxShadow: `0 0 0 2px ${ACCENT}`, transform: 'translate(-50%,-50%)', zIndex: 2 }} />
-            <div style={{ position: 'absolute', left: 0, ...(above ? { bottom: 9 } : { top: 9 }), width: 2, height: 20, background: ACCENT, opacity: 0.45, transform: 'translateX(-50%)' }} />
-            <div style={{
-              position: 'absolute',
-              left: 0,
-              ...(above ? { bottom: 28 } : { top: 28 }),
-              transform: `translateX(${cardShift})`,
-              width: cardW,
-              background: SURFACE,
-              border: `1px solid ${LINE}`,
-              borderRadius: 12,
-              padding: el.h >= 300 ? '12px 14px' : '8px 12px',
-              boxShadow: '0 8px 20px -8px rgba(15,23,42,0.14)',
-              textAlign: 'start',
-            }}>
-              {n.date ? <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT, marginBottom: 3 }}>{n.date}</div> : null}
-              <div style={{ fontWeight: 700, fontSize: el.h >= 300 ? 16 : 14, lineHeight: 1.25, color: TEXT }}>{n.label}</div>
-              {n.description ? <div style={{ fontSize: 13, lineHeight: 1.35, color: MUTED, marginTop: 4 }}>{n.description}</div> : null}
-            </div>
-          </div>
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }

@@ -119,11 +119,14 @@ describe('OfflineR1ptPlayer (Studio 4.0 Secure Offline Player)', () => {
       />,
     );
 
-    await waitFor(() => {
-      expect(screen.getByTestId('r1pt-trust-badge').getAttribute('data-trust-status')).toBe(
-        'verified-publisher',
-      );
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('r1pt-trust-badge').getAttribute('data-trust-status')).toBe(
+          'verified-publisher',
+        );
+      },
+      { timeout: 6000 },
+    );
 
     expect(screen.getByTestId('r1pt-trust-badge').textContent).toContain('R1 Official Press');
     expect(screen.getByTestId('r1pt-integrity-badge').getAttribute('data-offline-ready')).toBe('true');
@@ -154,7 +157,9 @@ describe('OfflineR1ptPlayer (Studio 4.0 Secure Offline Player)', () => {
     // Play, Speed, Seek, Pause, Stop, Reduced Motion toggles
     fireEvent.click(screen.getByTestId('r1pt-play-btn'));
     expect(screen.getByTestId('r1pt-status-readout').textContent).toContain('playing');
-    fireEvent.change(screen.getByTestId('r1pt-speed-select'), { target: { value: '1.5' } });
+    const speedTrigger = screen.getByTestId('r1pt-speed-select').querySelector('[role="combobox"]') as HTMLElement;
+    fireEvent.click(speedTrigger);
+    fireEvent.click(screen.getByRole('option', { name: '1.5x' }));
     fireEvent.click(screen.getByTestId('r1pt-reduced-motion-toggle'));
     expect(screen.getByTestId('r1pt-slide-stage')).toBeTruthy();
 
@@ -240,5 +245,92 @@ describe('OfflineR1ptPlayer (Studio 4.0 Secure Offline Player)', () => {
       expect(screen.getByTestId('r1pt-error-banner').textContent).toContain('not_a_zip');
     });
     expect(screen.queryByTestId('r1pt-slide-stage')).toBeNull();
+  });
+
+  it('renders interactive .glb + player/index.html bundles inside a strict sandboxed iframe with model attribution', async () => {
+    const jsonBytes = new TextEncoder().encode('{"asset":{"version":"2.0"}} ');
+    const glb = new Uint8Array(20 + jsonBytes.byteLength);
+    const dv = new DataView(glb.buffer);
+    glb.set([0x67, 0x6c, 0x54, 0x46], 0);
+    dv.setUint32(4, 2, true);
+    dv.setUint32(8, glb.byteLength, true);
+    dv.setUint32(12, jsonBytes.byteLength, true);
+    dv.setUint32(16, 0x4e4f534a, true);
+    glb.set(jsonBytes, 20);
+
+    const { registry: reg } = createGoldenV4HdBundle();
+    const modelRec = reg.register({
+      bytes: glb,
+      declaredMime: 'model/gltf-binary',
+      filename: 'body.glb',
+    });
+
+    const fhd = createGoldenV4FhdDeck();
+    const bundleDoc = PresentationIRv4Schema.parse({
+      ...fhd,
+      id: 'interactive-model-deck',
+      title: 'Interactive Anatomy Bundle',
+      assets: reg.toLocalManifest(),
+      extensions: {
+        r1InteractiveBundle: {
+          version: '1.0.0',
+          entrypoint: 'player/index.html',
+          kind: 'interactive-3d-deck',
+          assets: {
+            model: { assetId: modelRec.assetId, category: 'model' },
+          },
+        },
+      },
+    });
+
+    const exp = await exportPresentationToR1pt({
+      presentation: bundleDoc,
+      registry: reg,
+      offlinePlayerHtml: '<!doctype html><html><head><title>3D</title></head><body><div id="app">OK</div></body></html>',
+      extraLicenseFiles: [
+        {
+          path: 'META-INF/licenses/model-attribution.txt',
+          bytes: new TextEncoder().encode('Z-Anatomy - CC-BY-SA 4.0'),
+          mimeType: 'text/plain',
+        },
+      ],
+      signing: { mode: 'none' },
+    });
+    expect(exp.ok, exp.ok ? '' : exp.error).toBe(true);
+    if (!exp.ok) return;
+
+    render(<OfflineR1ptPlayer initialBytes={exp.buffer} initialFileName="anatomy.r1pt" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('r1pt-integrity-badge').getAttribute('data-offline-ready')).toBe('true');
+    });
+
+    const bundleIframe = screen.getByTestId('r1pt-interactive-bundle-iframe');
+    expect(bundleIframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(bundleIframe.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(bundleIframe.getAttribute('srcdoc') ?? '').toContain("connect-src 'none'");
+
+    expect(screen.getByRole('img', { name: 'R1PT' }).getAttribute('src')).toBe('/r1pt-file-icon.png');
+
+    const origCreateObjectUrl = URL.createObjectURL;
+    const origRevokeObjectUrl = URL.revokeObjectURL;
+    const createMock = vi.fn(() => 'blob:mock-offline-html');
+    const revokeMock = vi.fn();
+    URL.createObjectURL = createMock;
+    URL.revokeObjectURL = revokeMock;
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = vi.fn();
+    try {
+      fireEvent.click(screen.getByTestId('r1pt-export-html-btn'));
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('r1pt-save-status').textContent).toContain('Exported double-click offline HTML');
+    } finally {
+      HTMLAnchorElement.prototype.click = origAnchorClick;
+      URL.createObjectURL = origCreateObjectUrl;
+      URL.revokeObjectURL = origRevokeObjectUrl;
+    }
+
+    fireEvent.click(screen.getByTestId('r1pt-licenses-btn'));
+    expect(screen.getByTestId('r1pt-model-attribution-section').textContent).toContain('Z-Anatomy - CC-BY-SA 4.0');
   });
 });

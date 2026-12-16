@@ -27,6 +27,7 @@ export const AgentDiscussionSchema = z.object({
       intent: z.string().trim().min(1).max(INTENT_MAX),
       steps: z.array(z.string().trim().min(1).max(200)).max(12).default([]),
       destructive: z.boolean().default(false),
+      scope: z.enum(['single', 'multi', 'deck']).optional(),
     })
     .strict()
     .nullable()
@@ -65,7 +66,8 @@ Reply with ONLY this JSON envelope, no prose, no fences:
 {"reply":"2-4 sentences of plain text addressed to the user","proposal":null,"needsInput":null}
 
 Or, when the user has agreed on a concrete task and you are ready to execute it:
-{"reply":"one short sentence confirming what you will do","proposal":{"intent":"a self-contained instruction naming the exact slides/elements/properties to change, with no reference to this conversation","steps":["short human-readable step","..."],"destructive":false},"needsInput":null}
+{"reply":"one short sentence confirming what you will do","proposal":{"intent":"a self-contained instruction naming the exact slides/elements/properties to change, with no reference to this conversation","steps":["short human-readable step","..."],"destructive":false,"scope":"single"},"needsInput":null}
+(Set "scope" to "single" for one slide, "multi" for fixing/updating multiple specific slides, or "deck" for creating or overhauling the entire presentation.)
 
 Or, when you genuinely cannot proceed without an answer:
 {"reply":"what you need to know","proposal":null,"needsInput":"the single question to ask"}

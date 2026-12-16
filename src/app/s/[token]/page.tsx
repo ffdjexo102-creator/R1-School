@@ -9,6 +9,7 @@
 // the one that gets shared, indexed-by-link and remembered by the browser.
 
 import { redirect } from 'next/navigation';
+import { findHostedPresentationByToken } from '@/lib/presentations/hosted-decks';
 import { findSharedPresentation } from '@/lib/presentations/share-server';
 import { publicSharePath } from '@/lib/presentations/sharing';
 import { ShareLinkError } from '@/features/presentations/ShareLinkError';
@@ -18,6 +19,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function LegacySharePage(props: { params: Promise<{ token: string }> }) {
   const { token } = await props.params;
+  if (findHostedPresentationByToken(token)) redirect(publicSharePath(token));
   const row = await findSharedPresentation(token);
   if (!row) return <ShareLinkError />;
   redirect(publicSharePath(token));

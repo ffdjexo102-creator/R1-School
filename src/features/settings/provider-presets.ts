@@ -18,9 +18,9 @@ export const GEMINI_PRESET_ID = 'gemini';
 
 /** The Gemini defaults that ship with the product — still user-editable. */
 export const GEMINI_DEFAULT_MODEL_IDS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
-  'gemini-3.1-pro',
-  'gemini-3.7-flash',
 ] as const;
 
 export interface ProviderPreset {

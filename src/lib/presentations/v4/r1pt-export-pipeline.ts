@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { stableId } from '../schema';
 import type { Studio4EnrichmentResult } from './agent-pipeline-v4';
 import {
+  AssetRefSchema,
   AssetRegistry,
   LocalAssetManifestSchema,
   auditPresentationAssets,
@@ -142,6 +143,7 @@ export interface ExportR1ptInput {
   strictRequiredFonts?: boolean;
   includeChoreographyEntrypoint?: boolean;
   offlinePlayerHtml?: string;
+  extraLicenseFiles?: readonly { path: string; bytes: Uint8Array; mimeType: string }[];
 }
 
 export type ExportR1ptStage =
@@ -439,6 +441,20 @@ export async function exportPresentationToR1pt(
     }
   }
 
+  // Collect assets declared under extensions.r1InteractiveBundle.assets (e.g. .glb models)
+  const interactiveBundle = workingDoc.extensions?.r1InteractiveBundle;
+  if (interactiveBundle && typeof interactiveBundle === 'object' && !Array.isArray(interactiveBundle)) {
+    const bundleAssets = (interactiveBundle as Record<string, unknown>).assets;
+    if (bundleAssets && typeof bundleAssets === 'object' && !Array.isArray(bundleAssets)) {
+      for (const [assetKey, rawRef] of Object.entries(bundleAssets)) {
+        const parsedRef = AssetRefSchema.safeParse(rawRef);
+        if (!parsedRef.success) continue;
+        const r = collectRef(parsedRef.data, `extensions.r1InteractiveBundle.assets.${assetKey}`);
+        if (!r.ok) return { ok: false, stage: 'asset-collection', code: r.code, error: r.error };
+      }
+    }
+  }
+
   // Also ensure any asset already declared directly inside `doc.assets.assets` exists cleanly with valid bytes
   for (const [assetId, declRec] of Object.entries(workingDoc.assets.assets)) {
     if (collectedRecords.has(assetId)) continue;
@@ -624,6 +640,28 @@ export async function exportPresentationToR1pt(
     },
     ...fontCollection.licenseFiles,
   ];
+
+  if (input.extraLicenseFiles && input.extraLicenseFiles.length > 0) {
+    const seenLic = new Set(fontCollection.licenseFiles.map((f) => f.path));
+    const EXTRA_LICENSE_PATH_RE = /^META-INF\/licenses\/[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(txt|md)$/;
+    for (const lf of input.extraLicenseFiles) {
+      if (!EXTRA_LICENSE_PATH_RE.test(lf.path) || seenLic.has(lf.path)) {
+        return {
+          ok: false,
+          stage: 'integrity',
+          code: 'unsafe_payload',
+          error: `Invalid or duplicate extra license path "${lf.path}".`,
+        };
+      }
+      seenLic.add(lf.path);
+      payloadFiles.push({
+        path: lf.path,
+        bytes: lf.bytes,
+        mimeType: lf.mimeType || 'text/plain',
+        role: 'license',
+      });
+    }
+  }
 
   const includeChoreography = input.includeChoreographyEntrypoint ?? true;
   if (includeChoreography) {

@@ -14,7 +14,7 @@ function getThemeNames(): string[] {
   return R1_THEMES.map((t) => t.name);
 }
 
-const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT & ART DIRECTION SYSTEM (.r1-stage + vars --r1-bg, --r1-surface, --r1-surface-alt, --r1-text, --r1-muted, --r1-accent, --r1-accent-2, --r1-line, --r1-font-display, --r1-font-body):
+const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT & ART DIRECTION SYSTEM (.r1-stage + unified tokens --r1-bg/--r1-color-bg, --r1-surface/--r1-color-surface, --r1-surface-alt/--r1-color-surface-alt, --r1-text/--r1-color-text, --r1-muted/--r1-color-muted, --r1-accent/--r1-color-accent, --r1-accent-2/--r1-color-accent-2, --r1-line/--r1-color-line, --r1-font-display, --r1-font-body):
 - Avoid uniform "header + 3 cards" repetition: match composition (\`data-layout="..."\` on root <section>) to content shape:
   1. Hero covers: \`cinematic-asymmetric-hero\` (.r1-circle-photo, .r1-dot-grid, diagonal wedge, accent slashes) or \`editorial-poster-cover\` (full-width masthead + bottom strip)
   2. Systems/mechanisms: \`layered-architecture-stage\` (full-width stacked tiers SVG) or \`network-constellation-stage\` (38/62 hub-and-spoke SVG)
@@ -27,8 +27,9 @@ const AGENCY_UI_KIT_GUIDE = `R1 AGENCY SLIDE UI KIT & ART DIRECTION SYSTEM (.r1-
 
 ${AGENT_ICON_CATALOG_PROMPT}
 
-ART-DIRECTED COMPOSITION PRINCIPLES:
-- Bespoke Visual Identity: NEVER default unrelated subjects to generic navy/ivory. Use CREATIVE DIRECTION tokens (--slide-bg, --slide-surface, --slide-accent, --slide-accent-2, gradient backdrops paired with opaque background-color) via update_theme + scoped CSS custom properties.
+ART-DIRECTED DENSITY & DIVERSITY:
+- Never reuse the exact same card template, eyebrow wording, or section structure across two decks or two consecutive slides.
+- Bespoke Visual Identity: NEVER force unrelated subjects into generic beige/ivory + forest-green. Let each deck express its own palette via update_theme + scoped CSS custom properties (--slide-bg, --r1-color-bg, --r1-color-accent) with opaque solid background-color backing gradients.
 - SVG Safety Rules: Always self-close void SVG tags (<path ... />, <rect ... />, <circle ... />, <line ... />, <polygon ... />, <stop ... />). Reference linearGradient/marker IDs ONLY in SVG attributes (fill="url(#id)" / marker-end="url(#id)") — NEVER write url(#id) inside CSS!
 - Stage Discipline: Root <section> fills 1280x720 (box-sizing: border-box; overflow: hidden); set min-height: 0 on grid/flex children; <=60 words/slide.`;
 
@@ -110,7 +111,7 @@ SHARD OPS (exact snake_case):
 ${CANONICAL_ENUM_GUIDE}
 
 RULES:
-1. Build overflowing-free 1280x720 scenes (width:1280px;height:720px;box-sizing:border-box;overflow:hidden;min-height:0 children; dominant >=56px typography; <=60 words/slide). Vary data-layout across neighbours.
+1. Build overflowing-free 1280x720 scenes (width:1280px;height:720px;box-sizing:border-box;overflow:hidden;min-height:0 children; dominant >=56px typography; <=60 words/slide). Vary data-layout across neighbours and never clone boilerplate headings across slides.
 2. Offline & SVG hygiene: self-close void SVG tags (<path .../>,<rect .../>,<circle .../>,<line .../>); reference url(#id) ONLY in SVG attributes (never CSS url()); zero <script>, @import, external URLs, or infinite loops.
 3. Ground all facts & figures strictly in prompt/files (never invent stats/dates). Zero clichés or emojis. WCAG AA contrast.`;
 }
@@ -130,11 +131,14 @@ export function buildAgentUserPrompt(
     ? `Selection: ${ctx.selection.elementIds.length} element(s) [${ctx.selection.kinds.join(', ')}] with capabilities: ${ctx.selection.capabilities.join(', ')}. Prioritize the selection unless the request is explicitly broader.`
     : 'No element selection. Reason at the current-slide level (or presentation level for generation requests).';
   const themeBlock = studio4ThemeSection?.trim() ? `${studio4ThemeSection.trim()}\n\n` : '';
+  const ctxJson = JSON.stringify(ctx);
+  const ctxLimit =
+    Array.isArray(ctx?.slides) && ctx.slides.some((s) => Boolean(s?.sourceSummary)) ? 22000 : 12000;
   return `USER INTENT (authoritative — design & goal instructions live here; every requirement must survive):
 ${packIntent(intent, 12000)}
 
 ${executionSpec ? `${executionSpec}\n\n` : ''}${themeBlock}${referenceSection ? `${referenceSection}\n\n` : ''}PRESENTATION CONTEXT (scoped, authoritative ids):
-${JSON.stringify(ctx).slice(0, 12000)}
+${ctxJson.slice(0, ctxLimit)}
 
 ${sel}
 

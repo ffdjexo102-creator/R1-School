@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { ArrowRight, Ban, FileVideo, Loader2, Upload, X, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
@@ -264,12 +265,12 @@ export default function StudioUploadPage() {
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>
+          <div>
             <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.subject')}</span>
-            <select
+            <Select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              aria-label={t('studio.field.subject')}
             >
               <option value="">—</option>
               {SUBJECTS.map((s) => (
@@ -277,14 +278,14 @@ export default function StudioUploadPage() {
                   {s}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </div>
+          <div>
             <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.level')}</span>
-            <select
+            <Select
               value={level}
               onChange={(e) => setLevel(e.target.value)}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              aria-label={t('studio.field.level')}
             >
               <option value="">—</option>
               {EDUCATION_LEVELS.map((l) => (
@@ -292,19 +293,19 @@ export default function StudioUploadPage() {
                   {l.shortLabel}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </div>
+          <div>
             <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.access')}</span>
-            <select
+            <Select
               value={accessMode}
               onChange={(e) => setAccessMode(e.target.value as 'free' | 'paid')}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              aria-label={t('studio.field.access')}
             >
               <option value="free">{t('studio.access.free')}</option>
               <option value="paid">{t('studio.access.paid')}</option>
-            </select>
-          </label>
+            </Select>
+          </div>
           {accessMode === 'paid' && (
             <label>
               <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.price')}</span>

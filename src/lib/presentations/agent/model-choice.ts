@@ -26,39 +26,39 @@ export interface AgentModelOption {
  */
 export const AGENT_MODEL_OPTIONS: readonly AgentModelOption[] = [
   {
+    id: 'gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash',
+    hint: 'Balanced quality and speed. Recommended default for polished deck design.',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    hint: 'Best overall intelligence, coding, and multi-step agentic reasoning.',
+  },
+  {
     id: 'gemini-3.5-flash-lite',
-    label: 'Gemini Flash Lite',
-    hint: 'Fastest and cheapest. Best for routine edits and quick answers.',
-  },
-  {
-    id: 'gemini-3.1-pro',
-    label: 'Gemini 3.1 Pro Preview',
-    hint: 'Deepest reasoning. Best for complex layouts and tricky source edits.',
-  },
-  {
-    id: 'gemini-3.7-flash',
-    label: 'Gemini 3.7 Flash',
-    hint: 'Highest-quality flash model. Best balance for polished design work.',
+    label: 'Gemini 3.5 Flash-Lite',
+    hint: 'Highest daily quota (~500 RPD) for routine edits and quick answers.',
   },
 ] as const;
 
-/** The model used when nothing is stored or the stored value is unrecognized. */
-export const DEFAULT_AGENT_MODEL = AGENT_MODEL_OPTIONS.find(
-  (o) => o.id === DEFAULT_GEMINI_MODEL,
-)?.id ?? AGENT_MODEL_OPTIONS[0].id;
+/** Balanced quality default for Presentation Agent when nothing is stored or recognized. */
+export const DEFAULT_AGENT_MODEL =
+  AGENT_MODEL_OPTIONS.find((o) => o.id === 'gemini-3.8-flash')?.id ??
+  AGENT_MODEL_OPTIONS.find((o) => o.id === DEFAULT_GEMINI_MODEL)?.id ??
+  AGENT_MODEL_OPTIONS[0].id;
 
-/** High-speed Flash model used for parallel structural deck shards when a heavy Pro model is selected. */
-export const FAST_DECK_MODEL = 'gemini-3.7-flash';
+/** High-speed Flash model used for parallel structural deck shards when a flagship model is selected. */
+export const FAST_DECK_MODEL = 'gemini-3.8-flash';
 
 /**
  * Route parallel multi-slide deck shards to a fast low-latency Gemini tier when
- * the user selected a heavy Pro reasoning model, reserving Pro for refinement
- * and complex single-slide work. Leaves Flash models and non-Gemini custom
- * models untouched.
+ * the user selected a heavy flagship/Pro tier, reserving top intelligence for
+ * planning, refinement, and single-slide design.
  */
 export function resolveFastDeckModel(selectedModel?: string): string | undefined {
   if (!selectedModel) return undefined;
-  if (/^gemini-.*-pro\b/i.test(selectedModel)) return FAST_DECK_MODEL;
+  if (/^gemini-(?:.*-pro|4-hydrogen)\b/i.test(selectedModel)) return FAST_DECK_MODEL;
   return selectedModel;
 }
 

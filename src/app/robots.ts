@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/auth/', '/s/', '/presentation/share/'],
+        disallow: ['/api/', '/auth/', '/s/', '/presentation/share/', '/hosted-presentations/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

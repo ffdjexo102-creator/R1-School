@@ -152,9 +152,9 @@ beforeEach(() => {
             feature: decodeURIComponent(selection[1] ?? 'presentation'),
             configured: true,
             options: [
+              { key: 'gemini||gemini-4-hydrogen', modelId: 'gemini-4-hydrogen', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
+              { key: 'gemini||gemini-3.8-flash', modelId: 'gemini-3.8-flash', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
               { key: 'gemini||gemini-3.5-flash-lite', modelId: 'gemini-3.5-flash-lite', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
-              { key: 'gemini||gemini-3.1-pro', modelId: 'gemini-3.1-pro', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
-              { key: 'gemini||gemini-3.7-flash', modelId: 'gemini-3.7-flash', providerId: 'gemini', providerLabel: 'Gemini', connectionId: null, source: 'gemini' },
             ],
             selection: {
               modelId: 'gemini-3.5-flash-lite',

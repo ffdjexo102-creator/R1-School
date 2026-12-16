@@ -30,7 +30,7 @@ import { changedSourceSlideIds, inspectPresentation, runRefineLoop } from '@/lib
 import { pruneEmptyCreatedTrailingSlides } from '@/lib/presentations/agent/slide-hygiene';
 import { DEFAULT_AGENT_MODEL, resolveFastDeckModel } from '@/lib/presentations/agent/model-choice';
 import { resolveRequestModel } from '@/lib/ai/model-selection.server';
-import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
+import { buildDesignSystemPrompt, buildDesignUserPrompt, detectDesignIntent, inspectDesign, isMultiSlideEditRequest, isRestyleIntent, parseDesignArtifact, planDesign, prepareDesign, renderDesignBrief, requestedSlideCount, stripBannedCssImports, VISUAL_DIRECTIONS } from '@/lib/presentations/agent/design';
 import { mergeShardOperations, runParallelDeckGeneration } from '@/lib/presentations/agent/parallel-deck';
 import { buildInstantCoverOperations, pickAgencyThemeName } from '@/lib/presentations/agent/archetypes';
 import { buildSceneStabilizationOps } from '@/lib/presentations/agent/scene-stabilizer';
@@ -466,7 +466,7 @@ async function resolveDeckDirection(args: {
                 timeoutMs: args.budget.timeoutMsFor(16_000),
                 signal: args.budget.signal,
                 noRetry: true,
-                maxAttempts: 1,
+                maxAttempts: 2,
                 maxRetries: 0,
               },
             );
@@ -498,9 +498,10 @@ function buildContext(
   slideId: string,
   elementIds: string[],
   requestId: string,
+  options?: { includeSlideSources?: boolean },
 ): { ctx: ReturnType<typeof buildAgentContext> } | { response: NextResponse } {
   try {
-    return { ctx: buildAgentContext(doc, { slideId: slideId || null, elementIds }) };
+    return { ctx: buildAgentContext(doc, { slideId: slideId || null, elementIds }, options) };
   } catch (error) {
     console.error(
       `[presentations/agent] requestId=${requestId} context build failed presentation=${doc.id}:`,
@@ -900,10 +901,13 @@ export async function POST(req: NextRequest) {
             },
           }
         : doc;
-      const built = buildContext(workingDoc, defaultSlideId, elementIds, requestId);
+      const multiSlideEdit = isMultiSlideEditRequest(intent);
+      const built = buildContext(workingDoc, defaultSlideId, elementIds, requestId, {
+        includeSlideSources: multiSlideEdit,
+      });
       if ('response' in built) return built.response;
       const ctx0 = built.ctx;
-      const routing = action === 'design'
+      const routing = action === 'design' && !multiSlideEdit
         ? { route: 'design' as const, reason: 'design mode requested explicitly' }
         : detectDesignIntent(intent, elementIds.length > 0, {
             existingSlideCount: workingDoc.slides.length,
@@ -951,7 +955,7 @@ export async function POST(req: NextRequest) {
           desiredSlideCount: requested,
           model,
           signal: budget.signal,
-          timeoutMs: budget.timeoutMsFor(budget.remainingMs() > 45_000 ? 24_000 : 16_000),
+          timeoutMs: budget.timeoutMsFor(budget.remainingMs() > 50_000 ? 35_000 : 24_000),
           studio4ThemePrompt: preStudio4Augment.promptSection,
         });
         blueprint = planned.blueprint;
@@ -983,7 +987,12 @@ export async function POST(req: NextRequest) {
           });
       const creativeDirection = renderCreativeDirection(directionResult.direction);
 
-      const tokenBudget = requested > 2 ? Math.min(32000, 5000 + requested * 3200) : 8000;
+      const tokenBudget =
+        requested > 2
+          ? Math.min(32000, 5000 + requested * 3200)
+          : multiSlideEdit
+            ? 24000
+            : 8000;
       const isSharded = requested >= 5;
       const studio4Augment = buildStudio4AgentPromptAugmentation({
         requestedThemeName: requestedTheme?.name,
@@ -1375,7 +1384,7 @@ async function generateDesign(args: {
               timeoutMs: budget.timeoutMsFor(16_000),
               signal: budget.signal,
               noRetry: true,
-              maxAttempts: 1,
+              maxAttempts: 2,
               maxRetries: 0,
             },
           );
@@ -1515,7 +1524,7 @@ async function generateDesign(args: {
       slideBackgroundFill: paletteBg ?? activeSlideFill,
     });
     const criticalCritiques = review.critiques.filter((c) =>
-      /placeholder text|reads as a document|poor contrast|low contrast/i.test(c),
+      /placeholder text|reads as a document|poor contrast|low contrast|overflow|clip|overlap|dense|no dominant|hierarchy/i.test(c),
     );
     if (criticalCritiques.length > 0 && attempt < MAX_DESIGN_ATTEMPTS - 1) {
       problems = criticalCritiques;

@@ -184,7 +184,7 @@ function AITutorPageInner() {
     model: GEMINI_MODELS[0].id,
   });
 
-  // The account's "tutor" model selection â€” shared with Quick AI, validated
+  // The account's "tutor" model selection — shared with Quick AI, validated
   // server-side, persisted per feature. Gemini fallback only until it loads.
   const tutorModels = useModelSelection('tutor');
   const selectedModel = tutorModels.state?.selection?.modelId ?? GEMINI_MODELS[0].id;
@@ -202,7 +202,7 @@ function AITutorPageInner() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Mobile Back for this full-screen surface: history pop when there is
-  // history (e.g. Community/Assistant â†’ here), Dashboard otherwise.
+  // history (e.g. Community/Assistant → here), Dashboard otherwise.
   const goBack = useSmartBack('/community');
 
   // Soft-keyboard overlap (iOS): lifts the composer above the keyboard.
@@ -222,7 +222,7 @@ function AITutorPageInner() {
 
   const [messages, setMessages] = useState<Message[]>([makeWelcomeMessage()]);
 
-  // â”€â”€ Work Mode â€” private Beta, admin-only â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Work Mode — private Beta, admin-only ─────────────────────────────────
   // For students/teachers Work Mode effectively does not exist: no entry
   // points are rendered and any direct ?mode=work / stored preference is
   // coerced back to chat (server APIs additionally enforce 403).
@@ -289,7 +289,7 @@ function AITutorPageInner() {
   const [stickToBottom, setStickToBottom] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // â”€â”€ Attachments (â‰¤ 4 images, â‰¤ 3 documents, each under 20 MB) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Attachments (≤ 4 images, ≤ 3 documents, each under 20 MB) ─────────────
   const [attachments, setAttachments] = useState<TutorAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState('');
 
@@ -321,7 +321,7 @@ function AITutorPageInner() {
   };
 
   /**
-   * Stage the picked files. A rejected file never blocks the others â€” the
+   * Stage the picked files. A rejected file never blocks the others — the
    * reason is shown in the composer and the rest of the batch is kept.
    */
   const handleFiles = async (files: FileList | null) => {
@@ -360,7 +360,7 @@ function AITutorPageInner() {
     setAttachments((prev) => prev.filter((a) => a.id !== id));
   };
 
-  // Check connection on mount and when settings close (server-side truth â€”
+  // Check connection on mount and when settings close (server-side truth —
   // the key itself never reaches the client).
   const checkKey = async () => {
     try {
@@ -380,7 +380,7 @@ function AITutorPageInner() {
     checkKey();
   }, [isSettingsOpen]);
 
-  // â”€â”€ Persistent conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Persistent conversations ────────────────────────────────────────────
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversationList, setConversationList] = useState<TutorConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
@@ -412,7 +412,7 @@ function AITutorPageInner() {
   }, [refreshConversationList]);
 
   // A deep-linked conversation may exist but not be in the loaded page of the
-  // list â€” refresh once so it appears (guarded against repeat attempts).
+  // list — refresh once so it appears (guarded against repeat attempts).
   useEffect(() => {
     if (!activeConversationId || conversationsLoading) return;
     if (conversationList.some((c) => c.id === activeConversationId)) return;
@@ -497,7 +497,7 @@ function AITutorPageInner() {
 
   // Only follow the stream while the user is at (or near) the bottom. If they
   // scroll up to read an earlier part of the answer, stop auto-scrolling so
-  // the model keeps typing without yanking the view â€” and show a "jump to
+  // the model keeps typing without yanking the view — and show a "jump to
   // bottom" button instead.
   const handleMessagesScroll = () => {
     const el = scrollContainerRef.current;
@@ -666,12 +666,12 @@ function AITutorPageInner() {
         persona: selectedPersona,
         messages: trimmedPayloadMessages,
       },
-      // onChunk â€” append each token to the streaming message
+      // onChunk — append each token to the streaming message
       (text: string) => {
         streamedText += text;
         coalescer.push(text);
       },
-      // onDone â€” finalize the message, then persist it
+      // onDone — finalize the message, then persist it
       (model: string, meta?: StreamDoneMeta) => {
         flushPending();
         setMessages((prev) =>
@@ -703,7 +703,7 @@ function AITutorPageInner() {
       (error: string) => {
         flushPending();
         setApiError(error);
-        const errorContent = `âŒ Gemini API Request Failed:\n${error}`;
+        const errorContent = `❌ Gemini API Request Failed:\n${error}`;
         const hasPartial = streamedText.trim().length > 0;
         const persistedContent = hasPartial ? streamedText.trim() : errorContent;
         setMessages((prev) =>
@@ -899,7 +899,7 @@ function AITutorPageInner() {
   const currentModelName = GEMINI_MODELS.find((m) => m.id === selectedModel)?.name
     ?? (tutorModels.state?.selection?.providerLabel &&
         !selectedModel.toLowerCase().includes(tutorModels.state.selection.providerLabel.toLowerCase())
-      ? `${tutorModels.state.selection.providerLabel} Â· ${selectedModel}`
+      ? `${tutorModels.state.selection.providerLabel} · ${selectedModel}`
       : selectedModel);
 
   // Attachment counters for the composer hint.
@@ -926,7 +926,7 @@ function AITutorPageInner() {
   className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
   style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
 >
-      {/* â•â•â•â•â•â•â•â•â•â• CONVERSATION PANEL â€” history (desktop panel + mobile drawer) â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
         <TutorConversationPanel
         conversations={conversationList}
         activeId={activeConversationId}
@@ -940,7 +940,7 @@ function AITutorPageInner() {
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         headerSlot={
-          // Cross-navigation to the Lessons Generator â€” the AI Assist Chat's
+          // Cross-navigation to the Lessons Generator — the AI Assist Chat's
           // desktop entry point back into the lesson pipeline. Desktop header
           // only; the mobile drawer layout is untouched.
           <Link
@@ -954,7 +954,7 @@ function AITutorPageInner() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar â€” Back to the parent surface + history access
+        {/* Mobile top bar — Back to the parent surface + history access
             (desktop uses the side panel and browser chrome). */}
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200/80 px-3 md:hidden dark:border-slate-800">
           <button
@@ -984,7 +984,7 @@ function AITutorPageInner() {
               size="sm"
               onClick={() => setMode(true)}
               className="h-8 shrink-0 gap-1.5 text-xs"
-              title="Work Mode Â· Beta â€” build web projects with the agent"
+              title="Work Mode · Beta — build web projects with the agent"
             >
               <Hammer className="h-3.5 w-3.5" aria-hidden="true" /> Work
               <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
@@ -994,7 +994,44 @@ function AITutorPageInner() {
           )}
         </div>
 
-      {/* â•â•â•â•â•â•â•â•â•â• CONVERSATION â€” edge-to-edge workspace â•â•â•â•â•â•â•â•â•â• */}
+        {/* Desktop top mode bar — houses Work Mode switch outside the composer */}
+        {canUseWorkMode && (
+          <div className="hidden h-11 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 md:flex dark:border-slate-800">
+            <span className="min-w-0 truncate text-[13px] font-medium text-slate-600 dark:text-slate-300">
+              {activeConversation ? activeConversation.title : 'Study Assistant'}
+            </span>
+            <div
+              role="group"
+              aria-label="Workspace mode"
+              className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                onClick={() => setMode(false)}
+                aria-pressed={true}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-white px-2.5 text-xs font-medium text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100"
+              >
+                <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Tutor
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode(true)}
+                aria-pressed={false}
+                title="Work Mode · Beta — build web projects with the agent"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              >
+                <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
+                Work
+                <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
+                  Beta
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* ══════════ CONVERSATION — edge-to-edge workspace ══════════ */}
       <div
         ref={scrollContainerRef}
         onScroll={handleMessagesScroll}
@@ -1019,7 +1056,7 @@ function AITutorPageInner() {
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               <span className="min-w-0 truncate">Answering with lesson in context: {lessonContext}</span>
-              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">â€¢ {lessonPart}</span>}
+              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">• {lessonPart}</span>}
             </div>
           )}
 
@@ -1062,7 +1099,7 @@ function AITutorPageInner() {
                 </div>
               )}
 
-              {/* Message content â€” flat typography for assistant, hairline chip for user */}
+              {/* Message content — flat typography for assistant, hairline chip for user */}
               <div
                 dir={detectContentDir(msg.content)}
                 className={cn(
@@ -1180,7 +1217,7 @@ function AITutorPageInner() {
         </div>
       </div>
 
-      {/* â•â•â•â•â•â•â•â•â•â• COMPOSER â€” anchored at the bottom â•â•â•â•â•â•â•â•â•â• */}
+      {/* ══════════ COMPOSER — anchored at the bottom ══════════ */}
       <div className="shrink-0">
         <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2.5 sm:px-6 md:pb-6 md:pt-4">
           {/* Missing API key notice */}
@@ -1226,7 +1263,7 @@ function AITutorPageInner() {
                     ) : (
                       <div
                         className="flex h-14 w-40 max-w-[45vw] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-slate-700 dark:bg-slate-900"
-                        title={a.kind === 'pdf' ? `${a.name} â€” read natively by the model` : `${a.name} â€” text extracted`}
+                        title={a.kind === 'pdf' ? `${a.name} — read natively by the model` : `${a.name} — text extracted`}
                       >
                         <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
@@ -1246,7 +1283,7 @@ function AITutorPageInner() {
                   </div>
                 ))}
                 <span className="text-[10px] font-medium text-slate-400">
-                  {stagedImageCount}/{MAX_IMAGES_PER_MESSAGE} images Â· {stagedDocumentCount}/{MAX_DOCUMENTS_PER_MESSAGE} documents â€¢ each under 20 MB
+                  {stagedImageCount}/{MAX_IMAGES_PER_MESSAGE} images · {stagedDocumentCount}/{MAX_DOCUMENTS_PER_MESSAGE} documents • each under 20 MB
                 </span>
               </div>
             )}
@@ -1256,10 +1293,10 @@ function AITutorPageInner() {
               </div>
             )}
 
-            {/* Mobile secondary tools â€” model, persona, power and the API key.
+            {/* Mobile secondary tools — model, persona, power and the API key.
                 Hidden by default behind the dedicated toggle in the controls
                 row below, so the focused composer is just the field and Send.
-                Three controls to a row keeps every tap target â‰¥44px on a
+                Three controls to a row keeps every tap target ≥44px on a
                 320px screen. */}
             {toolsOpen && (
               <div id="r1-mobile-tools" className="space-y-2 px-3 pt-3 md:hidden">
@@ -1288,7 +1325,7 @@ function AITutorPageInner() {
                     value={selectedPower}
                     onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
                     aria-label="Power mode"
-                    title={`${currentPower.label}: ${currentPower.hint} â€” presentation style only, AI inference is identical across all modes`}
+                    title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
                   >
                     {POWER_PRESETS.map((p) => (
                       <option key={p.id} value={p.id}>{p.label}</option>
@@ -1308,7 +1345,7 @@ function AITutorPageInner() {
               </div>
             )}
 
-            {/* Message input â€” grows vertically with content */}
+            {/* Message input — grows vertically with content */}
             <textarea
               ref={textareaRef}
               rows={1}
@@ -1325,7 +1362,7 @@ function AITutorPageInner() {
               disabled={isLoading || historyLoading}
             />
 
-            {/* Composer controls â€” compact and integrated. Wraps on mobile too:
+            {/* Composer controls — compact and integrated. Wraps on mobile too:
                 an admin's extra "Work" button would otherwise push Send out of
                 the card on a 320px screen. */}
             <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5 pt-2 md:gap-1.5">
@@ -1346,7 +1383,7 @@ function AITutorPageInner() {
                   value={selectedPower}
                   onChange={(e) => handlePowerChange(e.target.value as PowerMode)}
                   aria-label="Power mode"
-                  title={`${currentPower.label}: ${currentPower.hint} â€” presentation style only, AI inference is identical across all modes`}
+                  title={`${currentPower.label}: ${currentPower.hint} — presentation style only, AI inference is identical across all modes`}
                 >
                   {POWER_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
@@ -1354,10 +1391,10 @@ function AITutorPageInner() {
                 </Select>
               </div>
 
-              {/* Desktop spacer â€” pushes the right-hand controls to the far side */}
+              {/* Desktop spacer — pushes the right-hand controls to the far side */}
               <div className="hidden min-w-0 flex-1 md:block" />
 
-              {/* Secondary-tools toggle (mobile only) â€” deliberately placed at
+              {/* Secondary-tools toggle (mobile only) — deliberately placed at
                   the inline-start while Send stays pinned to the end, so the
                   two can never be confused for one another. */}
               <Button
@@ -1373,25 +1410,7 @@ function AITutorPageInner() {
                 <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               </Button>
 
-              {/* Work Mode â€” private Beta, admin-only; the mobile top bar
-                  already carries this control, so the composer shows it on
-                  desktop only. */}
-              {canUseWorkMode && (
-                <Button
-                  size="sm"
-                  onClick={() => setMode(true)}
-                  className="hidden h-8 shrink-0 gap-1.5 text-xs md:inline-flex"
-                  title="Work Mode Â· Beta â€” build web projects with the agent"
-                >
-                  <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
-                  Work
-                  <span className="text-[9px] font-semibold uppercase tracking-wider opacity-60">
-                    Beta
-                  </span>
-                </Button>
-              )}
-
-              {/* API Key control â€” desktop only; the mobile copy lives inside
+              {/* API Key control — desktop only; the mobile copy lives inside
                   the tools panel behind the toggle. */}
               <Button
                 size="sm"
@@ -1480,7 +1499,7 @@ function AITutorPageInner() {
 
           {/* Composer footer hint */}
           <p className="px-1 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-            Study Assistance Â· R1 University Â· {currentModelName} Â· {currentPower.label} presentation
+            Study Assistance · R1 University · {currentModelName} · {currentPower.label} presentation
           </p>
         </div>
       </div>

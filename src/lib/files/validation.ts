@@ -235,3 +235,50 @@ export function canonicalizeUploadedFile(
     sanitizedName: finalSanitizedName,
   };
 }
+
+/**
+ * Translate Supabase storage upload errors into explicit HTTP statuses and
+ * actionable messages instead of swallowing them as opaque 500s.
+ */
+export function classifyStorageUploadError(error: unknown): {
+  status: 400 | 403 | 404 | 500;
+  error: string;
+} {
+  const rawMsg =
+    error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+      ? error.message.trim()
+      : '';
+  const rawCode =
+    error && typeof error === 'object' && 'statusCode' in error
+      ? String((error as { statusCode?: unknown }).statusCode ?? '')
+      : '';
+  const msgLower = rawMsg.toLowerCase();
+
+  if (
+    rawCode === '403' ||
+    msgLower.includes('row-level security') ||
+    msgLower.includes('permission denied') ||
+    msgLower.includes('unauthorized')
+  ) {
+    return {
+      status: 403,
+      error: 'Storage upload permission denied. Verify sign-in or cloud storage policy.',
+    };
+  }
+  if (rawCode === '404' || msgLower.includes('bucket') || msgLower.includes('not found') || msgLower.includes('does not exist')) {
+    return {
+      status: 404,
+      error: 'Storage bucket is not provisioned or target path was not found.',
+    };
+  }
+  if (rawCode === '400' || msgLower.includes('invalidkey') || msgLower.includes('invalid key') || msgLower.includes('mime')) {
+    return {
+      status: 400,
+      error: rawMsg ? `Invalid upload parameters: ${rawMsg.slice(0, 120)}` : 'Invalid storage object key or content type.',
+    };
+  }
+  return {
+    status: 500,
+    error: rawMsg ? `Upload failed: ${rawMsg.slice(0, 140)}` : 'Upload failed.',
+  };
+}

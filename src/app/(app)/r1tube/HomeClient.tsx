@@ -12,6 +12,7 @@ import { VideoGrid } from '@/components/r1tube/VideoGrid';
 import { useVideoList } from '@/components/r1tube/useVideoList';
 import { useI18n } from '@/lib/i18n/provider';
 import { EDUCATION_LEVELS } from '@/lib/r1/education';
+import { Select } from '@/components/ui/select';
 
 const SUBJECTS = [
   'Mathematics',
@@ -81,13 +82,14 @@ const chipClass = (active: boolean) =>
         ))}
       </div>
 
-{/* Level + sort */}
+      {/* Level + sort */}
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <Select
+          size="sm"
           value={level}
           onChange={(e) => setLevel(e.target.value)}
           aria-label={t('r1tube.filter.allLevels')}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 sm:flex-none dark:border-slate-700 dark:text-slate-300"
+          className="h-9 min-w-[140px] flex-1 sm:w-auto sm:flex-none"
         >
           <option value="">{t('r1tube.filter.allLevels')}</option>
           {EDUCATION_LEVELS.map((l) => (
@@ -95,19 +97,20 @@ const chipClass = (active: boolean) =>
               {l.shortLabel}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          size="sm"
           value={sort}
           onChange={(e) => setSort(e.target.value as Sort)}
           aria-label={t('r1tube.sort.newest')}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2 text-xs text-slate-700 sm:flex-none dark:border-slate-700 dark:text-slate-300"
+          className="h-9 min-w-[140px] flex-1 sm:w-auto sm:flex-none"
         >
           <option value="newest">{t('r1tube.sort.newest')}</option>
           <option value="popular">{t('r1tube.sort.popular')}</option>
           <option value="price_asc">{t('r1tube.sort.priceAsc')}</option>
           <option value="price_desc">{t('r1tube.sort.priceDesc')}</option>
-        </select>
+        </Select>
       </div>
 
       <VideoGrid videos={items} loading={loading} error={error} onRetry={reload} />

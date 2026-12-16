@@ -17,10 +17,9 @@ export const BUILTIN_PROVIDER_IDS = [
 export type BuiltinProviderId = (typeof BUILTIN_PROVIDER_IDS)[number];
 
 const GEMINI_BUILTIN_MODELS: ModelDefinition[] = [
-  { id: 'gemini-3.5-flash-lite', providerId: 'gemini', displayName: 'R1 Gemini Flash Lite', source: 'builtin' },
-  { id: 'gemini-3.1-flash-lite', providerId: 'gemini', displayName: 'R1 Gemini 3.1 Flash Lite', source: 'builtin' },
-  { id: 'gemini-3.1-pro', providerId: 'gemini', displayName: 'R1 Gemini 3.1 Pro', source: 'builtin' },
-  { id: 'gemini-3.7-flash', providerId: 'gemini', displayName: 'R1 Gemini 3.7 Flash', source: 'builtin' },
+  { id: 'gemini-4-hydrogen', providerId: 'gemini', displayName: 'Gemini 4 Hydrogen', source: 'builtin' },
+  { id: 'gemini-3.8-flash', providerId: 'gemini', displayName: 'Gemini 3.8 Flash', source: 'builtin' },
+  { id: 'gemini-3.5-flash-lite', providerId: 'gemini', displayName: 'Gemini 3.5 Flash-Lite', source: 'builtin' },
 ];
 
 export const BUILTIN_PROVIDER_DEFINITIONS: ProviderDefinition[] = [

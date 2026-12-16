@@ -2,10 +2,14 @@
  * @type {import('next').NextConfig}
  ********************************************************************/
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const hostedDecks = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'src/lib/presentations/hosted-decks.json'), 'utf8'),
+);
 
 // Baseline Content-Security-Policy. Next.js hydration needs inline scripts
 // and CSS-in-JS needs inline styles, so 'unsafe-inline' is required here
@@ -91,6 +95,24 @@ const offlinePlayerContentSecurityPolicy = [
   "frame-src 'self' data: blob:",
   "object-src 'none'",
   "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+// Hosted interactive 3D presentation decks: strictly scoped to the shared
+// deck URL and local self-hosted /hosted-presentations/* assets so verbatim
+// Three.js, GSAP, and fonts run 100% offline with zero external CDN fetches.
+const hostedPresentationContentSecurityPolicy = [
+  "default-src 'self' data: blob:",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+  "style-src 'self' 'unsafe-inline' data: blob:",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
   "form-action 'none'",
   "frame-ancestors 'self'",
 ].join('; ');
@@ -201,7 +223,31 @@ const nextConfig = {
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],
       },
+      ...hostedDecks.map((deck) => ({
+        source: `/presentation/share/${deck.token}`,
+        headers: [
+          { key: 'Content-Security-Policy', value: hostedPresentationContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      })),
+      {
+        source: '/hosted-presentations/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: hostedPresentationContentSecurityPolicy },
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ];
+  },
+  async rewrites() {
+    return {
+      beforeFiles: hostedDecks.map((deck) => ({
+        source: `/presentation/share/${deck.token}`,
+        destination: deck.shareHtmlPath,
+      })),
+    };
   },
   images: {
     remotePatterns: [

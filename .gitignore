@@ -50,3 +50,6 @@ public/modelToUsed.glb
 # Remotion film assets (generated from raw recording)
 remotion-assets/
 out/
+
+# Local Playwright MCP scratch screenshots/logs
+.playwright-mcp/

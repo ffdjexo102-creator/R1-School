@@ -240,4 +240,28 @@ describe('buildCandidates with a model override', () => {
     });
     expect(result.candidates[0].connection.apiKey).toBe('');
   });
+
+  it('places a built-in Gemini catalog model override first ahead of a saved Gemini default', async () => {
+    mockedResolveKey.mockResolvedValue('legacy-key-1234567890');
+    const cfg = config({
+      preferences: {
+        active_combo_id: null,
+        default_connection_id: null,
+        default_model_id: 'gemini-3.5-flash-lite',
+      },
+    });
+
+    const result = await buildCandidates({
+      modelOverride: 'gemini-4-hydrogen',
+      config: cfg,
+      keys: new Map(),
+    });
+
+    expect(result.candidates[0]).toMatchObject({
+      providerId: 'gemini',
+      modelId: 'gemini-4-hydrogen',
+      connectionId: 'legacy-gemini',
+    });
+    expect(result.candidates.some((c) => c.modelId === 'gemini-3.5-flash-lite')).toBe(true);
+  });
 });

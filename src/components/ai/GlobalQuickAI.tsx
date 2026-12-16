@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Send, X, Sparkles, ExternalLink, Bot, Loader2 } from 'lucide-react';
+import { Send, X, Sparkles, ExternalLink, Bot, Loader2, GripVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { R1Error } from '@/components/r1/R1';
 import { R1Textarea } from '@/components/r1/R1Forms';
@@ -20,6 +20,38 @@ import { useI18n } from '@/lib/i18n/provider';
 
 const CONTINUE_GENERATING_PROMPT =
   'Continue directly from where you stopped without repeating previous text.';
+const QUICK_AI_WIDTH_KEY = 'r1-quick-ai-width';
+const QUICK_AI_DEFAULT_WIDTH = 360;
+const QUICK_AI_MIN_WIDTH = 300;
+const QUICK_AI_MAX_WIDTH = 520;
+
+function clampQuickAiWidth(value: number): number {
+  if (!Number.isFinite(value)) return QUICK_AI_DEFAULT_WIDTH;
+  return Math.min(QUICK_AI_MAX_WIDTH, Math.max(QUICK_AI_MIN_WIDTH, Math.round(value)));
+}
+
+function loadQuickAiWidth(): number {
+  if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') {
+    return QUICK_AI_DEFAULT_WIDTH;
+  }
+  try {
+    const raw = window.localStorage.getItem(QUICK_AI_WIDTH_KEY);
+    return raw ? clampQuickAiWidth(Number(raw)) : QUICK_AI_DEFAULT_WIDTH;
+  } catch {
+    return QUICK_AI_DEFAULT_WIDTH;
+  }
+}
+
+function saveQuickAiWidth(width: number): void {
+  if (typeof window === 'undefined' || typeof window.localStorage?.setItem !== 'function') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(QUICK_AI_WIDTH_KEY, String(clampQuickAiWidth(width)));
+  } catch {
+    /* ignore storage quota failures */
+  }
+}
 
 type ChatMsg = {
   id: string;
@@ -30,16 +62,24 @@ type ChatMsg = {
 };
 
 export function GlobalQuickAI() {
-  const { t } = useI18n();
+  const { t, isRtl } = useI18n();
   const tutorModels = useModelSelection('tutor');
   const [open, setOpen] = useState(false);
+  const [width, setWidth] = useState(QUICK_AI_DEFAULT_WIDTH);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const resizeRef = useRef<{ startX: number; startW: number } | null>(null);
+  const widthRef = useRef(QUICK_AI_DEFAULT_WIDTH);
+  widthRef.current = width;
+
+  useEffect(() => {
+    setWidth(loadQuickAiWidth());
+  }, []);
 
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -47,10 +87,21 @@ export function GlobalQuickAI() {
 
   useEffect(() => {
     if (open) {
+      window.dispatchEvent(new CustomEvent('r1-panel:opened', { detail: 'quick-ai' }));
       scrollToBottom();
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [open, messages, scrollToBottom]);
+
+  useEffect(() => {
+    const onOtherPanelOpened = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === 'quick-note') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('r1-panel:opened', onOtherPanelOpened);
+    return () => window.removeEventListener('r1-panel:opened', onOtherPanelOpened);
+  }, []);
 
   // Close on Escape
   useEffect(() => {
@@ -62,20 +113,30 @@ export function GlobalQuickAI() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Close on click outside
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (panelRef.current && !panelRef.current.contains(target)) {
-        const fab = document.getElementById('r1-quick-ai-fab');
-        if (fab && fab.contains(target)) return;
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [open]);
+  const startResize = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      resizeRef.current = { startX: e.clientX, startW: widthRef.current };
+      const onMove = (ev: PointerEvent) => {
+        if (!resizeRef.current) return;
+        const dx = isRtl
+          ? ev.clientX - resizeRef.current.startX
+          : resizeRef.current.startX - ev.clientX;
+        const next = clampQuickAiWidth(resizeRef.current.startW + dx);
+        widthRef.current = next;
+        setWidth(next);
+      };
+      const onUp = () => {
+        resizeRef.current = null;
+        saveQuickAiWidth(widthRef.current);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [isRtl],
+  );
 
   const streamForMessage = useCallback(
     (
@@ -212,31 +273,63 @@ export function GlobalQuickAI() {
 
   return (
     <>
-      {/* FAB — desktop only, small elegant, unobtrusive */}
-      <div className="hidden md:block fixed bottom-5 right-5 z-40">
-        <button
-          id="r1-quick-ai-fab"
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? t('quickAi.close') : t('quickAi.open')}
-          aria-expanded={open}
-          aria-controls="r1-quick-ai-panel"
-          className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 shadow-sm transition-all hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800"
-        >
-          {open ? <X className="h-[18px] w-[18px]" /> : <Sparkles className="h-[18px] w-[18px]" />}
-        </button>
-      </div>
+      {/* Edge rail tab — desktop only, aligned below QuickNote edge tab */}
+      {!open && (
+        <div className="hidden md:block fixed end-0 top-[5.75rem] z-40">
+          <button
+            data-testid="quick-ai-rail-open"
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={t('quickAi.open')}
+            aria-expanded={false}
+            aria-controls="r1-quick-ai-panel"
+            title={t('quickAi.open')}
+            className="flex h-7 w-6 items-center justify-center rounded-s-md border border-e-0 border-slate-200 bg-white text-slate-500 shadow-subtle transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rtl:rounded-e-md rtl:rounded-s-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
-      {/* Panel — desktop only, compact academic */}
+      {/* Docked side panel — desktop only, full workspace height, resizable inline-start edge */}
       {open && (
-        <div
+        <aside
           id="r1-quick-ai-panel"
           ref={panelRef}
           role="dialog"
-          aria-modal="true"
+          aria-modal="false"
           aria-label={t('quickAi.title')}
-          className="hidden md:flex fixed bottom-[76px] right-5 z-40 max-h-[480px] w-[340px] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+          data-testid="quick-ai-sidebar"
+          style={{ width }}
+          className="hidden md:flex relative h-full shrink-0 flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
         >
+          {/* Resize grip on inner edge */}
+          <div
+            data-testid="quick-ai-resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize AI assistant panel"
+            aria-valuenow={width}
+            aria-valuemin={QUICK_AI_MIN_WIDTH}
+            aria-valuemax={QUICK_AI_MAX_WIDTH}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                const step = e.key === 'ArrowLeft' ? (isRtl ? -16 : 16) : (isRtl ? 16 : -16);
+                const next = clampQuickAiWidth(widthRef.current + step);
+                setWidth(next);
+                saveQuickAiWidth(next);
+              }
+            }}
+            className="group absolute inset-y-0 start-0 z-20 flex w-2 -translate-x-1/2 cursor-col-resize items-center justify-center focus-visible:outline-none rtl:translate-x-1/2"
+          >
+            <span className="flex h-8 w-3 items-center justify-center rounded-sm bg-slate-100 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-slate-800 dark:text-slate-500">
+              <GripVertical className="h-3 w-3" aria-hidden="true" />
+            </span>
+          </div>
+
           {/* Header — minimal, academic */}
           <div className="flex h-[44px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3.5 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-2.5">
@@ -380,7 +473,7 @@ export function GlobalQuickAI() {
             </div>
             <p className="mt-1.5 text-center text-[11px] text-slate-400">R1 University · Study Assistance</p>
           </div>
-        </div>
+        </aside>
       )}
     </>
   );

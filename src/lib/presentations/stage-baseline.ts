@@ -240,33 +240,37 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
 .r1-stage .r1-timeline-rail {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 18px;
-  padding-top: 32px;
+  padding-top: 0;
   flex: 1;
+  min-width: 0;
 }
 .r1-stage .r1-timeline-rail::before {
   content: '';
   position: absolute;
-  top: 45px;
+  top: 22px;
   left: 8px;
-  right: 24px;
+  right: 16px;
   height: 2px;
   background: var(--r1-accent, #047857);
   opacity: 0.35;
+  z-index: 0;
 }
 .r1-stage .r1-timeline-step {
   position: relative;
-  padding-top: 34px;
+  padding-top: 44px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .r1-stage .r1-timeline-step::before {
   content: '';
   box-sizing: border-box;
   position: absolute;
-  top: 6px;
+  top: 14px;
   left: 0;
   width: 16px;
   height: 16px;
@@ -274,6 +278,7 @@ export const STAGE_BASELINE_CSS = `.r1-stage {
   background: var(--r1-accent, #047857);
   border: 3px solid var(--r1-bg, #ffffff);
   box-shadow: 0 0 0 2px var(--r1-accent, #047857);
+  z-index: 1;
 }
 .r1-stage .r1-callout-box {
   border-left: 4px solid var(--r1-accent, #047857);
@@ -816,17 +821,35 @@ export function stageCssVars(theme?: StageTheme | null): Record<string, string> 
   };
   const body = theme?.fontPair?.body || named?.fontPair?.body || 'Inter, system-ui, sans-serif';
   const display = theme?.fontPair?.display || named?.fontPair?.display || 'Charter, Georgia, serif';
+  const bg = t.bg ?? '#ffffff';
+  const surface = t.surface ?? '#f8fafc';
+  const surfaceAlt = t.surfaceAlt ?? t['surface-alt'] ?? t.surface2 ?? t.line ?? surface;
+  const text = t.text ?? '#0f172a';
+  const muted = t.muted ?? '#64748b';
+  const accent = t.accent ?? '#047857';
+  const accent2 = t.accent2 ?? t['accent-2'] ?? t.secondary ?? accent;
+  const line = t.line ?? '#e2e8f0';
   const ink = t.text ?? '#111';
   return {
     ...themeCssVars(t),
     '--r1-font-body': body,
     '--r1-font-display': display,
     '--r1-stage-ink': ink,
-    '--r1-bg': t.bg ?? '#ffffff',
-    '--r1-surface': t.surface ?? '#f8fafc',
-    '--r1-text': t.text ?? '#0f172a',
-    '--r1-muted': t.muted ?? '#64748b',
-    '--r1-accent': t.accent ?? '#047857',
-    '--r1-line': t.line ?? '#e2e8f0',
+    '--r1-bg': bg,
+    '--r1-surface': surface,
+    '--r1-surface-alt': surfaceAlt,
+    '--r1-text': text,
+    '--r1-muted': muted,
+    '--r1-accent': accent,
+    '--r1-accent-2': accent2,
+    '--r1-line': line,
+    '--r1-color-bg': bg,
+    '--r1-color-surface': surface,
+    '--r1-color-surface-alt': surfaceAlt,
+    '--r1-color-text': text,
+    '--r1-color-muted': muted,
+    '--r1-color-accent': accent,
+    '--r1-color-accent-2': accent2,
+    '--r1-color-line': line,
   };
 }

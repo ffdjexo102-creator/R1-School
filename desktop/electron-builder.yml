@@ -35,6 +35,7 @@ fileAssociations:
     name: R1 Presentation Package
     description: R1 University Presentation Studio 4.0 Offline Package
     mimeType: application/vnd.r1.presentation+zip
+    icon: r1pt.ico
     role: Editor
 
 afterPack: scripts/r1-desktop-afterpack.cjs

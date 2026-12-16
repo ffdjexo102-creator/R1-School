@@ -21,6 +21,7 @@ import {
 } from '@/lib/presentations/v4/theme-stage';
 import { ElementView, SlideSourceView } from './ElementView';
 import { useMotionPlayback } from './useMotionPlayback';
+import { Select } from '@/components/ui/select';
 
 export interface AnimatedSlideStageProps {
   presentation: PresentationIRv4 | Presentation;
@@ -427,21 +428,23 @@ export function AnimatedSlideStage({
               Slide {snapshot.slideIndex + 1}/{snapshot.slideCount} · Step {snapshot.fragmentStep}/
               {snapshot.totalFragments} · {snapshot.status}
             </span>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              Speed
-              <select
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span>Speed</span>
+              <Select
+                size="xs"
                 data-testid="r1-ctrl-rate"
                 aria-label="Playback speed"
                 value={String(snapshot.playbackRate)}
                 onChange={(e) => controller.setPlaybackRate(Number(e.target.value))}
+                className="w-[74px]"
               >
                 {SPEED_PRESETS.map((r) => (
                   <option key={r} value={String(r)}>
                     {r}x
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </div>
           </div>
         </div>
       ) : null}

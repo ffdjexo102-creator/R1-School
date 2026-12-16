@@ -453,6 +453,9 @@ export interface MobileManifestFileDecl {
 export interface MobileR1ptManifest {
   formatVersion: string;
   minReaderFormatVersion?: string;
+  entrypoints?: {
+    offlinePlayer?: string;
+  };
   presentation: {
     id: string;
     title: string;
@@ -486,6 +489,7 @@ export interface MobileExtractedR1ptPackage {
     id: string;
     title: string;
     stage: { width: number; height: number };
+    extensions?: Record<string, unknown>;
     slides: Array<{
       id: string;
       name?: string;
@@ -1237,10 +1241,173 @@ const MOBILE_STAGE_BASELINE_CSS = `.r1-stage {
   padding: 16px 20px;
 }`;
 
+const MOBILE_INTERACTIVE_PLAYER_PATH = 'player/index.html';
+const MOBILE_INTERACTIVE_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+function injectInteractiveHeadAndBridgeMobile(
+  playerHtml: string,
+  inlineAssetsB64: Record<string, string>,
+  fontFaceCss: string,
+  initialReducedMotion: boolean,
+): string {
+  const withoutCsp = playerHtml.replace(
+    /<meta\b[^>]*http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>\s*/gi,
+    '',
+  );
+  const headAdditions = [
+    `<meta http-equiv="Content-Security-Policy" content="${MOBILE_INTERACTIVE_CSP}" />`,
+    fontFaceCss ? `<style data-r1-mobile-fonts>${fontFaceCss.replace(/<\/style/gi, '<\\/style')}</style>` : '',
+    `<script>window.__R1_INLINE_ASSETS_B64__=${safeJsonForScript(inlineAssetsB64)};</script>`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const withHead = /<head\b[^>]*>/i.test(withoutCsp)
+    ? withoutCsp.replace(/<head\b[^>]*>/i, (m) => `${m}\n${headAdditions}`)
+    : `<head>\n${headAdditions}\n</head>\n${withoutCsp}`;
+
+  const bridgeScript = `<script>
+(function(){
+  var mState = { playing: false, rate: 1, reducedMotion: ${initialReducedMotion ? 'true' : 'false'}, timerId: null };
+  function emitMobileState(){
+    var d = window.deck;
+    if (!d) return;
+    if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function'){
+      try {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'player:state',
+          slideIndex: Number(d.index) || 0,
+          slideCount: Number(d.total) || 1,
+          fragmentStep: 0,
+          playing: mState.playing,
+          rate: mState.rate,
+          reducedMotion: mState.reducedMotion
+        }));
+      } catch (e) {}
+    }
+  }
+  function attachHook(){
+    var d = window.deck;
+    if (!d || d.__r1MobileBridgeAttached) return;
+    d.__r1MobileBridgeAttached = true;
+    if (typeof d.syncChrome === 'function'){
+      var origSync = d.syncChrome.bind(d);
+      d.syncChrome = function(){
+        origSync();
+        emitMobileState();
+      };
+    }
+    emitMobileState();
+  }
+  function stopPlay(){
+    mState.playing = false;
+    if (mState.timerId){ clearInterval(mState.timerId); mState.timerId = null; }
+    emitMobileState();
+  }
+  window.__r1Player = {
+    goToSlide: function(idx){ attachHook(); if (window.deck && typeof window.deck.goTo === 'function') window.deck.goTo(idx); },
+    nextSlide: function(){ attachHook(); if (window.deck && typeof window.deck.goTo === 'function') window.deck.goTo(window.deck.index + 1); },
+    prevSlide: function(){ attachHook(); if (window.deck && typeof window.deck.goTo === 'function') window.deck.goTo(window.deck.index - 1); },
+    nextFragment: function(){ this.nextSlide(); },
+    prevFragment: function(){ this.prevSlide(); },
+    seek: function(slideIdx){ this.goToSlide(slideIdx); },
+    play: function(){
+      attachHook();
+      if (mState.playing) return;
+      mState.playing = true;
+      mState.timerId = setInterval(function(){
+        if (!window.deck || window.deck.index >= window.deck.total - 1){ stopPlay(); return; }
+        window.deck.goTo(window.deck.index + 1);
+      }, Math.round(3200 / Math.max(0.25, mState.rate)));
+      emitMobileState();
+    },
+    pause: stopPlay,
+    setRate: function(rate){
+      var n = Number(rate);
+      if (isFinite(n) && n >= 0.25 && n <= 4){
+        mState.rate = n;
+        if (mState.playing){ stopPlay(); this.play(); } else { emitMobileState(); }
+      }
+    },
+    setReducedMotion: function(rm){ mState.reducedMotion = !!rm; emitMobileState(); },
+    getState: function(){
+      var d = window.deck;
+      return { slideIndex: d ? d.index : 0, slideCount: d ? d.total : 1, fragmentStep: 0, playing: mState.playing, rate: mState.rate, reducedMotion: mState.reducedMotion };
+    }
+  };
+  if (document.readyState === 'complete' || document.readyState === 'interactive'){
+    setTimeout(attachHook, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', attachHook);
+  }
+})();
+</script>`;
+
+  if (/<\/body\s*>/i.test(withHead)) {
+    return withHead.replace(/<\/body\s*>/i, `${bridgeScript}\n</body>`);
+  }
+  return `${withHead}\n${bridgeScript}`;
+}
+
 export function buildAndroidOfflineR1ptHtml(
   pkg: MobileExtractedR1ptPackage,
   options: { initialReducedMotion?: boolean } = {},
 ): string {
+  const fontFaceCss = pkg.fontDataUrls
+    .map(
+      (f) => `@font-face {
+  font-family: "${f.family.replace(/"/g, '')}";
+  src: url("${f.dataUrl}") format("woff2");
+  font-weight: ${f.weight};
+  font-style: ${f.style};${f.unicodeRange ? `\n  unicode-range: ${f.unicodeRange};` : ''}
+  font-display: swap;
+}`,
+    )
+    .join('\n');
+
+  const interactiveExt = pkg.presentation.extensions?.r1InteractiveBundle;
+  if (interactiveExt && typeof interactiveExt === 'object' && !Array.isArray(interactiveExt)) {
+    const extRec = interactiveExt as Record<string, unknown>;
+    const playerBytes = pkg.extractedFiles.get(MOBILE_INTERACTIVE_PLAYER_PATH);
+    if (extRec.entrypoint === MOBILE_INTERACTIVE_PLAYER_PATH && playerBytes) {
+      const playerHtml = UTF8_DECODER.decode(playerBytes);
+      const safeForOffline = !/(?:@import\b|\bhttps?:\/\/|\/\/[a-z0-9.-]+\.[a-z]{2,}|\bfetch\s*\(|\bXMLHttpRequest\b)/i.test(
+        playerHtml,
+      );
+      if (safeForOffline) {
+        const inlineAssetsB64: Record<string, string> = {};
+        const assetsRaw = extRec.assets;
+        if (assetsRaw && typeof assetsRaw === 'object' && !Array.isArray(assetsRaw)) {
+          for (const [assetKey, rawRef] of Object.entries(assetsRaw)) {
+            if (!rawRef || typeof rawRef !== 'object') continue;
+            const refId = (rawRef as { assetId?: unknown }).assetId;
+            if (typeof refId !== 'string') continue;
+            const dataUrl = pkg.assetDataUrls.get(refId);
+            if (dataUrl) {
+              const markerIdx = dataUrl.indexOf(';base64,');
+              if (markerIdx >= 0) {
+                inlineAssetsB64[assetKey] = dataUrl.slice(markerIdx + ';base64,'.length);
+                continue;
+              }
+            }
+            const rec = pkg.presentation.assets?.assets?.[refId];
+            const raw = rec ? pkg.extractedFiles.get(rec.packagePath) : undefined;
+            if (raw) {
+              inlineAssetsB64[assetKey] = bytesToBase64(raw);
+            }
+          }
+        }
+        return injectInteractiveHeadAndBridgeMobile(
+          playerHtml,
+          inlineAssetsB64,
+          fontFaceCss,
+          Boolean(options.initialReducedMotion),
+        );
+      }
+    }
+  }
+
   const stageW = pkg.presentation.stage?.width || pkg.manifest.presentation.stage?.width || 1280;
   const stageH = pkg.presentation.stage?.height || pkg.manifest.presentation.stage?.height || 720;
 
@@ -1255,18 +1422,6 @@ export function buildAndroidOfflineR1ptHtml(
   const chartPalette = themeColors?.chartPalette?.length
     ? themeColors.chartPalette
     : [themeAccent, '#0EA5E9', '#D97706', '#8B5CF6', '#EC4899'];
-
-  const fontFaceCss = pkg.fontDataUrls
-    .map(
-      (f) => `@font-face {
-  font-family: "${f.family.replace(/"/g, '')}";
-  src: url("${f.dataUrl}") format("woff2");
-  font-weight: ${f.weight};
-  font-style: ${f.style};${f.unicodeRange ? `\n  unicode-range: ${f.unicodeRange};` : ''}
-  font-display: swap;
-}`,
-    )
-    .join('\n');
 
   const slidesPayload = pkg.presentation.slides
     .filter((s) => !s.hidden)

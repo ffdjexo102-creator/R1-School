@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation';
 import { Loader2, MessageSquare, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
@@ -131,18 +132,19 @@ export default function StudioCommentsPage() {
             className="h-9 ps-9"
           />
         </div>
-        <select
+        <Select
+          size="sm"
           value={sort}
           onChange={(e) => {
             setSort(e.target.value as 'newest' | 'oldest');
             setPage(1);
           }}
           aria-label={t('r1studio.content.sort')}
-          className="h-9 rounded-md border border-slate-200 bg-transparent px-2 text-[12px] dark:border-slate-700"
+          className="h-9 min-w-[140px] w-auto"
         >
           <option value="newest">{t('r1studio.comments.sortNewest')}</option>
           <option value="oldest">{t('r1studio.comments.sortOldest')}</option>
-        </select>
+        </Select>
         {videoId && (
           <button
             onClick={() => {

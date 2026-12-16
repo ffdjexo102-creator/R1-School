@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useQuickNote } from '@/context/QuickNoteContext';
 import { getSymbolGroups, type SymbolTab } from '@/components/quick-note/symbols';
 import { cn } from '@/lib/utils';
+import { Select } from '@/components/ui/select';
 
 export function QuickNoteSymbolKeyboards() {
   const { insertSymbol } = useQuickNote();
@@ -54,18 +55,20 @@ export function QuickNoteSymbolKeyboards() {
         <label className="sr-only" htmlFor="qn-symbol-group">
           Symbol group
         </label>
-        <select
+        <Select
           id="qn-symbol-group"
+          size="xs"
+          aria-label="Symbol group"
           value={active.id}
           onChange={(e) => setGroupId(e.target.value)}
-          className="ml-auto h-7 max-w-[140px] rounded-[6px] border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="ms-auto w-auto max-w-[148px]"
         >
           {groups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="mt-2 grid grid-cols-7 gap-1" role="group" aria-label={active.label}>

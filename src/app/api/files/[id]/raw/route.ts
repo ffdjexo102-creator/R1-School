@@ -5,6 +5,7 @@ import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { R1_FILE_BUCKET } from '@/lib/files';
 import { inspectRasterImage } from '@/lib/files/image-magic';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -29,6 +30,11 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true, fallbackOnUnreachable: true });
+    if (proxied) return proxied;
+  }
 
   const supabase = createServerSupabaseClient();
   const { data: file } = await supabase

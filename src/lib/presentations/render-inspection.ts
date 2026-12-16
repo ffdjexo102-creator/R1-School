@@ -54,6 +54,7 @@ export type RenderDefectKind =
   | 'blank'
   | 'content-outside-viewport'
   | 'clipped'
+  | 'overlap'
   | 'asset-missing'
   | 'animation-incomplete'
   /**
@@ -448,8 +449,19 @@ function hasScaledDescendant(el: HTMLElement): boolean {
   for (const node of nodes) {
     const transform = computed(node)?.transform;
     if (!transform || transform === 'none') continue;
-    const m = transform.match(/^(?:matrix|matrix3d)\(\s*([-\d.]+)[,\s]+[-\d.]+[,\s]+[-\d.]+[,\s]+([-\d.]+)/);
-    if (m && (Number(m[1]) < 0.999 || Number(m[2]) < 0.999)) return true;
+    const m2 = transform.match(/^matrix\(\s*([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)/);
+    if (m2) {
+      const sx = Math.hypot(Number(m2[1]), Number(m2[2]));
+      const sy = Math.hypot(Number(m2[3]), Number(m2[4]));
+      if (sx < 0.98 || sy < 0.98) return true;
+      continue;
+    }
+    const m3 = transform.match(/^matrix3d\(\s*([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)[,\s]+[-\d.]+[,\s]+([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)/);
+    if (m3) {
+      const sx = Math.hypot(Number(m3[1]), Number(m3[2]), Number(m3[3]));
+      const sy = Math.hypot(Number(m3[4]), Number(m3[5]), Number(m3[6]));
+      if (sx < 0.98 || sy < 0.98) return true;
+    }
   }
   return false;
 }
@@ -485,9 +497,55 @@ function hasVisibleText(el: HTMLElement): boolean {
  * "clipped text" would blame the frame for the author's layout.
  */
 function isSceneContainer(el: HTMLElement): boolean {
-  if (el.hasAttribute('data-r1-slide-source') || el.hasAttribute('data-r1-slide-root')) return true;
+  if (el.hasAttribute('data-r1-slide-source')) return true;
   if (el.hasAttribute('data-r1cc') || el.hasAttribute('data-r1cc-editor')) return true;
   return false;
+}
+
+/**
+ * Measure rendered ink bounds for elements with text children so overflow
+ * past 1280x720 caused by unbreakable glyphs or large spans is caught.
+ */
+function textOrBoxRect(el: HTMLElement, fallback: DOMRect, doc: Document | null): DOMRect {
+  if (!doc || typeof doc.createRange !== 'function') return fallback;
+  try {
+    let minL = Number.POSITIVE_INFINITY;
+    let minT = Number.POSITIVE_INFINITY;
+    let maxR = Number.NEGATIVE_INFINITY;
+    let maxB = Number.NEGATIVE_INFINITY;
+    let hasInk = false;
+    for (const child of el.childNodes) {
+      if (child.nodeType !== 3 || !(child.nodeValue ?? '').trim()) continue;
+      const range = doc.createRange();
+      range.selectNodeContents(child);
+      const rr = range.getBoundingClientRect();
+      if (rr && rr.width > 1 && rr.height > 1) {
+        hasInk = true;
+        minL = Math.min(minL, rr.left);
+        minT = Math.min(minT, rr.top);
+        maxR = Math.max(maxR, rr.right);
+        maxB = Math.max(maxB, rr.bottom);
+      }
+    }
+    if (!hasInk) return fallback;
+    const left = Math.min(fallback.left, minL);
+    const top = Math.min(fallback.top, minT);
+    const right = Math.max(fallback.right, maxR);
+    const bottom = Math.max(fallback.bottom, maxB);
+    return {
+      x: left,
+      y: top,
+      left,
+      top,
+      right,
+      bottom,
+      width: Math.max(0, right - left),
+      height: Math.max(0, bottom - top),
+      toJSON: () => ({}),
+    } as DOMRect;
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -589,6 +647,8 @@ export function inspectRenderedSlide(
   let lowContrastCount = 0;
   const lowContrastLabels: string[] = [];
   let fullBleedNonWhite = false;
+  const overlapTextBoxes: Array<{ el: HTMLElement; rect: DOMRect; text: string }> = [];
+  const overlapGraphicBoxes: Array<{ el: HTMLElement; rect: DOMRect }> = [];
 
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('*')).slice(0, MAX_ELEMENTS);
   // The stage itself participates only when it IS the slide surface (canvas).
@@ -646,20 +706,39 @@ export function inspectRenderedSlide(
       }
     }
 
+    // Track graphic primitives (SVGs, rules, timeline bars/dots) for overlap checks.
+    const own = ownText(el);
+    if (!own && el !== root && el.clientWidth !== undefined) {
+      const cls = typeof el.className === 'string' ? el.className : '';
+      const isGraphicTag = tag === 'svg' || tag === 'hr';
+      const isTimelineGraphic = /\b(?:tl-bar|tl-dot|r1-timeline-axis-line|r1-anim-rule|r1-anim-bar-grow)\b/.test(cls);
+      const isThinPaintedRule =
+        paintsBackground(cs) &&
+        area / Math.max(stageArea, 1) < 0.8 &&
+        (r.height <= 14 || r.width <= 14);
+      if ((isGraphicTag || isTimelineGraphic || isThinPaintedRule) && overlapGraphicBoxes.length < 60) {
+        overlapGraphicBoxes.push({ el, rect: r });
+      }
+    }
+
     // Text + overflow + clipping.
-    const text = ownText(el);
+    const text = own;
     if (text.length > 0) {
       content.textBlocks += 1;
       content.characters += text.length;
+      if (overlapTextBoxes.length < 80) {
+        overlapTextBoxes.push({ el, rect: r, text });
+      }
 
+      const inkRect = textOrBoxRect(el, r, root.ownerDocument);
       const out = Math.max(
-        stageRect.left - r.left,
-        r.right - stageRect.right,
-        stageRect.top - r.top,
-        r.bottom - stageRect.bottom,
+        stageRect.left - inkRect.left,
+        inkRect.right - stageRect.right,
+        stageRect.top - inkRect.top,
+        inkRect.bottom - stageRect.bottom,
         0,
       );
-      if (out > 4) {
+      if (out / Math.max(scale, 0.0001) > 4) {
         escapedCount += 1;
         worstEscape = Math.max(worstEscape, out);
         if (escapedLabels.length < 3) {
@@ -708,6 +787,38 @@ export function inspectRenderedSlide(
     }
   }
 
+  const overlapLabels: string[] = [];
+  for (let i = 0; i < overlapTextBoxes.length && overlapLabels.length < 3; i += 1) {
+    for (let j = i + 1; j < overlapTextBoxes.length && overlapLabels.length < 3; j += 1) {
+      const a = overlapTextBoxes[i];
+      const b = overlapTextBoxes[j];
+      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const w = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+      const h = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+      if (w <= 2 || h <= 2) continue;
+      const smaller = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
+      if (smaller > 0 && (w * h) / smaller > 0.12) {
+        overlapLabels.push(`"${a.text.slice(0, 24)}" ↔ "${b.text.slice(0, 24)}"`);
+      }
+    }
+  }
+  for (let i = 0; i < overlapTextBoxes.length && overlapLabels.length < 3; i += 1) {
+    const a = overlapTextBoxes[i];
+    const textArea = a.rect.width * a.rect.height;
+    if (textArea <= 0) continue;
+    for (let j = 0; j < overlapGraphicBoxes.length && overlapLabels.length < 3; j += 1) {
+      const g = overlapGraphicBoxes[j];
+      if (a.el.contains(g.el) || g.el.contains(a.el)) continue;
+      const w = Math.min(a.rect.right, g.rect.right) - Math.max(a.rect.left, g.rect.left);
+      const h = Math.min(a.rect.bottom, g.rect.bottom) - Math.max(a.rect.top, g.rect.top);
+      if (w <= 2 || h <= 1) continue;
+      const slicesAcross = w >= Math.min(a.rect.width * 0.45, 24);
+      if ((w * h) / textArea > 0.12 || (h >= 2 && slicesAcross)) {
+        overlapLabels.push(`"${a.text.slice(0, 24)}" ↔ <${tagOf(g.el)}>`);
+      }
+    }
+  }
+
   const stageCs = computed(root);
   const stagePaint = stageCs ? (paintsBackground(stageCs) ? (hasNonWhitePaint(stageCs) ? 'non-white' : 'white') : 'none') : 'none';
   const hasVisibleBackground = fullBleedNonWhite || stagePaint === 'non-white';
@@ -721,6 +832,12 @@ export function inspectRenderedSlide(
       detail: 'nothing visible was painted: no text, media, shapes or background',
     });
   }
+  if (content.offscreenElements > 0 && hasMeaningfulContent) {
+    defects.push({
+      kind: 'content-outside-viewport',
+      detail: `${content.offscreenElements} element${content.offscreenElements === 1 ? ' is' : 's are'} positioned completely outside the 1280×720 stage`,
+    });
+  }
   if (escapedCount > 0) {
     defects.push({
       kind: 'content-outside-viewport',
@@ -731,6 +848,12 @@ export function inspectRenderedSlide(
     defects.push({
       kind: 'clipped',
       detail: `text is cut off inside its own box: ${clippedLabels.join(', ')}`,
+    });
+  }
+  if (overlapLabels.length > 0) {
+    defects.push({
+      kind: 'overlap',
+      detail: `text overlaps other content: ${overlapLabels.join('; ')}`,
     });
   }
   if (lowContrastCount > 0) {

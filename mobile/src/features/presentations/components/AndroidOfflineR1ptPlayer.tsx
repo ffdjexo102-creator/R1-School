@@ -10,8 +10,9 @@
  */
 
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import r1ptFileIcon from '../../../../assets/images/r1pt-file-icon.png';
 import { AppText, Button, Card, StateView } from '@/design/components';
 import { useTheme } from '@/design/theme';
 import { spacing } from '@/design/tokens';
@@ -220,6 +221,7 @@ export function AndroidOfflineR1ptPlayer({
       testID="r1pt-android-player">
       {/* Action Header */}
       <View style={styles.toolbar}>
+        <Image source={r1ptFileIcon} style={styles.headerIcon} accessibilityLabel="R1PT file icon" />
         <Button
           label="Open .r1pt"
           icon="folder-open-outline"
@@ -261,6 +263,9 @@ export function AndroidOfflineR1ptPlayer({
 
       {!pkg && !errorInfo ? (
         <Card style={styles.emptyCard} testID="r1pt-android-empty">
+          <View style={styles.emptyIconWrap}>
+            <Image source={r1ptFileIcon} style={styles.emptyIcon} accessibilityLabel="R1PT presentation emblem" />
+          </View>
           <StateView
             kind="empty"
             title="Offline .r1pt Presentation Player"
@@ -420,6 +425,9 @@ export function AndroidOfflineR1ptPlayer({
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.xs },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  headerIcon: { width: 28, height: 28, resizeMode: 'contain' },
+  emptyIconWrap: { alignItems: 'center', paddingTop: spacing.xs },
+  emptyIcon: { width: 56, height: 56, resizeMode: 'contain' },
   fileBadge: { flexShrink: 1, minWidth: 80 },
   metaCard: { padding: spacing.xs, paddingHorizontal: spacing.sm, gap: 4 },
   metaHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },

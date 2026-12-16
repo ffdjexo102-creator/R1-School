@@ -145,7 +145,22 @@ export interface FileChunk {
 /** Bucket where all R1 application files live. Always private. */
 export const R1_FILE_BUCKET = 'r1-files';
 
-/** Object key layout: `{ownerId}/{fileId}/v{version}/{sanitizedName}` */
+/**
+ * Object key layout: `{ownerId}/{fileId}/v{version}/{asciiSafeFilename}`.
+ * Supabase/S3 object keys reject brackets, `#`, `%`, spaces, and certain
+ * non-ASCII characters; `original_name` remains untouched in Postgres.
+ */
 export function objectKeyFor(ownerId: string, fileId: string, version: number, sanitizedName: string): string {
-  return `${ownerId}/${fileId}/v${version}/${sanitizedName}`;
+  const raw = (sanitizedName || '').split(/[\\/]/).pop() ?? '';
+  const dot = raw.lastIndexOf('.');
+  const rawStem = dot > 0 ? raw.slice(0, dot) : raw;
+  const rawExt = dot > 0 && dot < raw.length - 1 ? raw.slice(dot + 1) : '';
+  const safeStem =
+    rawStem
+      .replace(/[^A-Za-z0-9_-]+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '')
+      .slice(0, 48) || 'file';
+  const safeExt = rawExt.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+  const safeName = safeExt ? `${safeStem}.${safeExt}` : safeStem;
+  return `${ownerId}/${fileId}/v${version}/${safeName}`;
 }

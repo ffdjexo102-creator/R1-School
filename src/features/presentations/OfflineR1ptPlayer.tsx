@@ -12,7 +12,30 @@
 //     `PackageAssetLoader` with zero external network dependencies
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileCode2,
+  FileText,
+  FolderOpen,
+  Key,
+  Layers,
+  Maximize2,
+  Minimize2,
+  MonitorDown,
+  Pause,
+  Play,
+  ShieldAlert,
+  ShieldCheck,
+  SkipBack,
+  SkipForward,
+  Square,
+  Upload,
+} from 'lucide-react';
 import { createR1ptRuntimeAdapter } from '@/lib/desktop/electron-runtime-adapter';
+import { exportBundleToStandaloneOfflineHtml } from '@/lib/presentations/v4/standalone-html-exporter';
+import './offline-r1pt-player.css';
 import {
   isDesktopR1ptAvailable,
   openDesktopR1ptFile,
@@ -22,12 +45,15 @@ import type { PresentationElement } from '@/lib/presentations/schema';
 import { customCodeScope, slideSourceScope } from '@/lib/presentations/custom-code';
 import { STAGE_BASELINE_CLASS, STAGE_BASELINE_CSS } from '@/lib/presentations/stage-baseline';
 import { themeCssVars } from '@/lib/presentations/themes';
+import { AssetRefSchema, type AssetCategory } from '@/lib/presentations/v4/asset-registry';
+import { R1PT_OFFLINE_PLAYER_PATH } from '@/lib/presentations/v4/package-contract';
 import { readFileAsBytesWithLimit } from '@/lib/presentations/v4/browser-runtime-adapter';
 import { detectSlideRtl } from '@/lib/presentations/v4/font-packs';
 import { evaluateFragmentStep } from '@/lib/presentations/v4/fragment-system';
 import type { ElementV4, SlideV4 } from '@/lib/presentations/v4/ir';
 import type { R1ptRecentDeckMeta } from '@/lib/presentations/v4/runtime-adapter';
 import { computeSubCompositionScale } from '@/lib/presentations/v4/theme-stage';
+import { Select } from '@/components/ui/select';
 import {
   PresentationPlaybackController,
   type PlaybackClock,
@@ -48,6 +74,7 @@ import {
   type VerifiedOfflineR1ptBundle,
 } from '@/lib/presentations/v4/r1pt-web-verifier';
 import { ElementView } from './ElementView';
+import { SandboxedInteractiveBundleFrame } from './SandboxedInteractiveBundleFrame';
 import { SandboxedSceneFrame } from './SandboxedSceneFrame';
 
 export interface OfflineR1ptPlayerProps {
@@ -144,18 +171,12 @@ function describeTrustBadge(auth: R1ptAuthenticityReport): {
   statusKey: 'verified-publisher' | 'unsigned' | 'untrusted';
   label: string;
   detail: string;
-  bg: string;
-  fg: string;
-  border: string;
 } {
   if (auth.status === 'verified-publisher') {
     return {
       statusKey: 'verified-publisher',
       label: `Verified Publisher: ${auth.publisherLabel}`,
       detail: `Ed25519 signed (${auth.keyId} · ${auth.trustLevel})`,
-      bg: '#ecfdf5',
-      fg: '#065f46',
-      border: '#6ee7b7',
     };
   }
   if (auth.status === 'unsigned') {
@@ -163,19 +184,18 @@ function describeTrustBadge(auth: R1ptAuthenticityReport): {
       statusKey: 'unsigned',
       label: 'Unsigned Local Package',
       detail: 'SHA-256 integrity verified locally (no publisher digital signature).',
-      bg: '#fffbeb',
-      fg: '#92400e',
-      border: '#fcd34d',
     };
   }
   return {
     statusKey: 'untrusted',
     label: `Untrusted / Invalid Signature (${auth.status})`,
     detail: auth.reason,
-    bg: '#fef2f2',
-    fg: '#991b1b',
-    border: '#fca5a5',
   };
+}
+
+interface BeforeInstallPromptEventLike extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
 export function OfflineR1ptPlayer({
@@ -238,6 +258,8 @@ export function OfflineR1ptPlayer({
   const [showSlideDrawer, setShowSlideDrawer] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEventLike | null>(null);
+  const [isStandalonePwa, setIsStandalonePwa] = useState(false);
 
   const isDesktopEnv = useSyncExternalStore(
     () => () => undefined,
@@ -257,7 +279,7 @@ export function OfflineR1ptPlayer({
   const elementRefs = useRef<Map<string, HTMLElement>>(new Map());
   const stageSurfaceRef = useRef<HTMLDivElement | null>(null);
 
-  // Register offline Service Worker (browser only) & load recent offline presentations
+  // Register offline Service Worker (browser only), PWA install prompt & load recent decks
   useEffect(() => {
     let alive = true;
     void runtimeAdapter.registerOfflineRuntime?.();
@@ -265,6 +287,39 @@ export function OfflineR1ptPlayer({
       void runtimeAdapter.listRecent().then((items) => {
         if (alive) setRecentDecks(items);
       });
+    }
+    if (typeof window !== 'undefined') {
+      const checkStandalone = () => {
+        try {
+          const standalone =
+            (typeof window.matchMedia === 'function' &&
+              window.matchMedia('(display-mode: standalone)').matches) ||
+            (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+          if (alive) setIsStandalonePwa(Boolean(standalone));
+        } catch {
+          // ignore
+        }
+      };
+      checkStandalone();
+
+      const onBeforeInstall = (ev: Event) => {
+        ev.preventDefault();
+        if (alive) setDeferredInstallPrompt(ev as BeforeInstallPromptEventLike);
+      };
+      const onInstalled = () => {
+        if (alive) {
+          setDeferredInstallPrompt(null);
+          setIsStandalonePwa(true);
+        }
+      };
+      window.addEventListener('beforeinstallprompt', onBeforeInstall);
+      window.addEventListener('appinstalled', onInstalled);
+      return () => {
+        alive = false;
+        window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+        window.removeEventListener('appinstalled', onInstalled);
+        runtimeAdapter.dispose?.();
+      };
     }
     return () => {
       alive = false;
@@ -414,8 +469,8 @@ export function OfflineR1ptPlayer({
       if (w > 0) setViewportWidth(w);
       const winH = typeof window !== 'undefined' ? window.innerHeight : 0;
       if (winH > 0) {
-        const reservedH = isFullscreen ? 110 : 250;
-        setViewportAvailHeight(Math.max(240, winH - reservedH));
+        const reservedH = isFullscreen ? 112 : 258;
+        setViewportAvailHeight(Math.max(320, winH - reservedH));
       }
     };
     updateDims();
@@ -504,8 +559,43 @@ export function OfflineR1ptPlayer({
       ? bundle.timeline.slides[snapshot.slideIndex] ?? bundle.timeline.slides[0] ?? null
       : null;
 
+  const interactiveBundleConfig = useMemo(() => {
+    if (!bundle) return null;
+    const ext = bundle.presentation.extensions?.r1InteractiveBundle;
+    if (!ext || typeof ext !== 'object' || Array.isArray(ext)) return null;
+    const rec = ext as Record<string, unknown>;
+    if (
+      rec.entrypoint !== R1PT_OFFLINE_PLAYER_PATH ||
+      bundle.manifest.entrypoints.offlinePlayer !== R1PT_OFFLINE_PLAYER_PATH
+    ) {
+      return null;
+    }
+    const htmlBytes = bundle.extractedFiles.get(R1PT_OFFLINE_PLAYER_PATH);
+    if (!htmlBytes) return null;
+    const assetsRaw = rec.assets;
+    const parsedAssets: Record<string, { assetId: string; category: AssetCategory }> = {};
+    if (assetsRaw && typeof assetsRaw === 'object' && !Array.isArray(assetsRaw)) {
+      for (const [k, v] of Object.entries(assetsRaw)) {
+        const check = AssetRefSchema.safeParse(v);
+        if (check.success) {
+          parsedAssets[k] = { assetId: check.data.assetId, category: check.data.category };
+        }
+      }
+    }
+    return {
+      playerHtml: new TextDecoder('utf-8', { fatal: false }).decode(htmlBytes),
+      assets: parsedAssets,
+    };
+  }, [bundle]);
+
+  const modelAttributionText = useMemo(() => {
+    const raw = bundle?.extractedFiles.get('META-INF/licenses/model-attribution.txt');
+    return raw ? new TextDecoder('utf-8', { fatal: false }).decode(raw) : null;
+  }, [bundle]);
+
   useEffect(() => {
     if (!controller || !currentSlide) return;
+    if (interactiveBundleConfig) return;
     controller.bindSlideTargets({
       resolveElement: (id) => elementRefs.current.get(id) ?? null,
       incomingStageEl: stageSurfaceRef.current,
@@ -514,7 +604,7 @@ export function OfflineR1ptPlayer({
     return () => {
       controller.unbindSlideTargets();
     };
-  }, [controller, currentSlide, snapshot?.slideIndex]);
+  }, [controller, currentSlide, snapshot?.slideIndex, interactiveBundleConfig]);
 
   const registerElementNode = useCallback(
     (elementId: string) => (node: HTMLDivElement | null) => {
@@ -572,6 +662,19 @@ export function OfflineR1ptPlayer({
     const onKeyDown = (ev: KeyboardEvent) => {
       const tag = (ev.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (interactiveBundleConfig) {
+        if (ev.key === 'ArrowRight' || ev.key === ' ') {
+          ev.preventDefault();
+          controller.nextSlide();
+        } else if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          controller.prevSlide();
+        } else if (ev.key === 'f' || ev.key === 'F') {
+          ev.preventDefault();
+          void toggleFullscreen();
+        }
+        return;
+      }
       if (ev.key === 'ArrowRight') {
         ev.preventDefault();
         controller.nextFragment();
@@ -589,7 +692,7 @@ export function OfflineR1ptPlayer({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [controller, toggleFullscreen]);
+  }, [controller, toggleFullscreen, interactiveBundleConfig]);
 
   const handleOpenFileInput = useCallback(async (file: File | undefined | null) => {
     if (!file) return;
@@ -697,6 +800,50 @@ export function OfflineR1ptPlayer({
     }
   };
 
+  const handleExportStandaloneHtml = () => {
+    if (!bundle) return;
+    try {
+      const exported = exportBundleToStandaloneOfflineHtml(bundle);
+      const blob = new Blob([exported.html], { type: 'text/html;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = exported.fileName;
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(blobUrl);
+        } catch {
+          /* ignore */
+        }
+      }, 1000);
+      setSaveMessage(
+        `Exported double-click offline HTML: ${exported.fileName} (${exported.byteLength.toLocaleString()} bytes)`,
+      );
+    } catch (err) {
+      setSaveMessage(
+        `Offline HTML export error: ${err instanceof Error ? err.message : 'Unable to export offline HTML.'}`,
+      );
+    }
+  };
+
+  const handleInstallPwaClick = async () => {
+    if (!deferredInstallPrompt) return;
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setDeferredInstallPrompt(null);
+        setSaveMessage('R1 Player installed — you can now double-click .r1pt files offline.');
+      }
+    } catch {
+      // ignore dismissed or blocked install prompt
+    }
+  };
+
   const handlePinKeySubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
     setPinFormError(null);
@@ -760,23 +907,22 @@ export function OfflineR1ptPlayer({
       ? computeSubCompositionScale(bundle.presentation.stage, currentScene.stageWidth, currentScene.stageHeight)
       : null;
 
+  const scrubberMax = Math.max(100, Math.round(snapshot?.totalDurationMs ?? 100));
+  const scrubberVal = Math.min(scrubberMax, Math.round(snapshot?.globalTimeMs ?? 0));
+  const scrubberPct = scrubberMax > 0 ? Math.min(100, Math.max(0, (scrubberVal / scrubberMax) * 100)) : 0;
+
   return (
     <div
       ref={playerShellRef}
       data-testid="r1pt-offline-player"
       data-player-mode={mode}
+      data-drag-over={String(isDragOver)}
+      data-fullscreen={String(isFullscreen)}
+      className="r1p-shell"
       style={{
-        minHeight: '100vh',
-        background: isDragOver ? '#13241c' : '#0f1412',
-        color: '#f5f2eb',
         fontFamily: isSlideRtl
           ? '"IBM Plex Sans Arabic", "Inter", system-ui, sans-serif'
           : '"Inter", "IBM Plex Sans Arabic", system-ui, sans-serif',
-        padding: isFullscreen ? '10px 14px 14px' : '14px 16px 24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        transition: 'background-color 150ms ease',
       }}
       onDragEnter={(e) => {
         e.preventDefault();
@@ -796,59 +942,39 @@ export function OfflineR1ptPlayer({
         if (f) void handleOpenFileInput(f);
       }}
     >
-      {/* Top Bar */}
-      <header
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          padding: '10px 14px',
-          borderRadius: 12,
-          border: '1px solid rgba(255,255,255,0.12)',
-          background: '#171d1a',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <strong style={{ fontSize: 15, letterSpacing: '0.01em' }}>
+      {/* Compact Studio Header */}
+      <header className="r1p-header">
+        <div className="r1p-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/r1pt-file-icon.png"
+            alt="R1PT"
+            width={28}
+            height={28}
+            className="r1p-brand-icon"
+          />
+          <h1 className="r1p-title">
             {mode === 'universal' ? 'R1 Browser Presentation Player' : 'R1 Offline Presentation Player'}
-          </strong>
+          </h1>
           {rawPackage ? (
-            <span
-              data-testid="r1pt-filename"
-              style={{
-                fontSize: 12,
-                padding: '2px 8px',
-                borderRadius: 999,
-                background: 'rgba(255,255,255,0.08)',
-              }}
-            >
+            <span data-testid="r1pt-filename" className="r1p-file-pill" title={rawPackage.fileName}>
               {rawPackage.fileName}
             </span>
           ) : null}
-          <span
-            style={{
-              fontSize: 11,
-              padding: '2px 8px',
-              borderRadius: 999,
-              background: '#12261e',
-              color: '#86efac',
-              border: '1px solid rgba(134,239,172,0.28)',
-            }}
-          >
+          <span className="r1p-mode-pill">
             {mode === 'universal' ? 'Universal Web Runtime · Offline Ready' : 'Offline Mode · Zero Auth'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="r1p-actions">
           {isDesktopEnv ? (
             <button
               type="button"
               data-testid="r1pt-desktop-open-btn"
               onClick={() => void handleDesktopOpenClick()}
-              style={btnStyle('#166549', '#ffffff')}
+              className="r1p-btn r1p-btn--primary"
             >
+              <FolderOpen size={14} aria-hidden="true" />
               Open .r1pt (Desktop)
             </button>
           ) : null}
@@ -857,8 +983,9 @@ export function OfflineR1ptPlayer({
             type="button"
             data-testid="r1pt-browse-btn"
             onClick={() => void handleChooseFileClick()}
-            style={btnStyle('#1f2924', '#f5f2eb')}
+            className="r1p-btn"
           >
+            <Upload size={14} aria-hidden="true" />
             Choose .r1pt File
           </button>
           <input
@@ -878,13 +1005,39 @@ export function OfflineR1ptPlayer({
               type="button"
               data-testid="r1pt-save-btn"
               onClick={() => void handleSaveCopyClick()}
-              style={btnStyle('#1f2924', '#f5f2eb')}
+              className="r1p-btn"
             >
+              <Download size={14} aria-hidden="true" />
               Save .r1pt Copy
             </button>
           ) : null}
 
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer' }}>
+          {bundle && !isUntrustedHold ? (
+            <button
+              type="button"
+              data-testid="r1pt-export-html-btn"
+              onClick={handleExportStandaloneHtml}
+              className="r1p-btn"
+              title="Export a single self-contained .html file that opens offline on double-click in Brave, Chrome, Firefox, Edge, or Safari"
+            >
+              <FileCode2 size={14} aria-hidden="true" />
+              Offline HTML
+            </button>
+          ) : null}
+
+          {deferredInstallPrompt && !isStandalonePwa ? (
+            <button
+              type="button"
+              data-testid="r1pt-install-pwa-btn"
+              onClick={() => void handleInstallPwaClick()}
+              className="r1p-btn r1p-btn--primary"
+            >
+              <MonitorDown size={14} aria-hidden="true" />
+              Install App
+            </button>
+          ) : null}
+
+          <label className="r1p-check-label">
             <input
               type="checkbox"
               data-testid="r1pt-strict-signed-toggle"
@@ -898,24 +1051,16 @@ export function OfflineR1ptPlayer({
             type="button"
             data-testid="r1pt-pin-key-toggle"
             onClick={() => setShowPinForm((v) => !v)}
-            style={btnStyle('#1f2924', '#d1d5db')}
+            className={showPinForm ? 'r1p-btn r1p-btn--active' : 'r1p-btn'}
           >
-            Trust Keys ({effectiveTrustStore.listKeys().length})
+            <Key size={14} aria-hidden="true" />
+            <span className="r1p-num">Trust Keys ({effectiveTrustStore.listKeys().length})</span>
           </button>
         </div>
       </header>
 
       {saveMessage ? (
-        <div
-          data-testid="r1pt-save-status"
-          style={{
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: '#172821',
-            border: '1px solid #34d399',
-            fontSize: 12,
-          }}
-        >
+        <div data-testid="r1pt-save-status" className="r1p-banner-ok" role="status">
           {saveMessage}
         </div>
       ) : null}
@@ -925,15 +1070,7 @@ export function OfflineR1ptPlayer({
         <form
           onSubmit={handlePinKeySubmit}
           data-testid="r1pt-pin-key-form"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            padding: 12,
-            borderRadius: 10,
-            border: '1px solid rgba(255,255,255,0.14)',
-            background: '#141a17',
-          }}
+          className="r1p-drawer"
         >
           <div style={{ fontSize: 13, fontWeight: 600 }}>
             Pin Trusted Ed25519 Publisher Public Key (PEM SPKI)
@@ -944,13 +1081,15 @@ export function OfflineR1ptPlayer({
               value={pinKeyId}
               onChange={(e) => setPinKeyId(e.target.value)}
               required
-              style={inputStyle}
+              className="r1p-input"
+              style={{ flex: '1 1 200px' }}
             />
             <input
               placeholder="Publisher label"
               value={pinLabel}
               onChange={(e) => setPinLabel(e.target.value)}
-              style={inputStyle}
+              className="r1p-input"
+              style={{ flex: '1 1 200px' }}
             />
           </div>
           <textarea
@@ -959,16 +1098,17 @@ export function OfflineR1ptPlayer({
             onChange={(e) => setPinPem(e.target.value)}
             rows={3}
             required
-            style={{ ...inputStyle, width: '100%', fontFamily: 'monospace' }}
+            className="r1p-input"
+            style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }}
           />
           {pinFormError ? (
             <div style={{ color: '#fca5a5', fontSize: 12 }}>{pinFormError}</div>
           ) : null}
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" style={btnStyle('#166549', '#ffffff')}>
+            <button type="submit" className="r1p-btn r1p-btn--primary">
               Add Trusted Key
             </button>
-            <button type="button" onClick={() => setShowPinForm(false)} style={btnStyle('#262f2b', '#e5e7eb')}>
+            <button type="button" onClick={() => setShowPinForm(false)} className="r1p-btn">
               Close
             </button>
           </div>
@@ -980,18 +1120,10 @@ export function OfflineR1ptPlayer({
         <section
           data-testid="r1pt-error-banner"
           role="alert"
-          style={{
-            padding: 16,
-            borderRadius: 12,
-            border: '1px solid #f87171',
-            background: '#2b1215',
-            color: '#fecaca',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
+          className="r1p-error-banner"
         >
-          <strong style={{ fontSize: 14 }}>
+          <strong style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <ShieldAlert size={16} aria-hidden="true" />
             Package Verification Refused ({loadError.code})
           </strong>
           <p style={{ margin: 0, fontSize: 13 }}>{loadError.error}</p>
@@ -1007,79 +1139,66 @@ export function OfflineR1ptPlayer({
 
       {/* Empty Dropzone + Universal Browser Guidance + Recent Offline Presentations */}
       {!rawPackage && !verifying && !loadError ? (
-        <section
-          data-testid="r1pt-empty-dropzone"
-          style={{
-            padding: '36px 20px',
-            borderRadius: 14,
-            border: isDragOver ? '2px dashed #34d399' : '2px dashed rgba(255,255,255,0.2)',
-            background: '#141917',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: 18 }}>Drop or Choose a `.r1pt` Presentation</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', maxWidth: 560, lineHeight: 1.5 }}>
-            Open `.r1pt` presentations directly in any desktop or phone browser — no R1 Desktop EXE or Android APK required.
-            Packages are inspected for ZIP safety, SHA-256 integrity, and Ed25519 publisher signatures in memory before rendering.
+        <section data-testid="r1pt-empty-dropzone" className="r1p-dropzone">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/r1pt-file-icon.png"
+            alt="R1PT presentation file"
+            width={68}
+            height={68}
+            className="r1p-dropzone-emblem"
+          />
+          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.015em' }}>
+            Drop or Choose a .r1pt Presentation
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: '#a6b1ac', maxWidth: 560, lineHeight: 1.55 }}>
+            Open self-contained .r1pt packages directly in Brave, Chrome, Edge, Firefox, or mobile browsers —
+            verified for ZIP safety, SHA-256 digests, and Ed25519 signatures completely offline before rendering.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             <button
               type="button"
               onClick={() => void handleChooseFileClick()}
-              style={btnStyle('#047857', '#ffffff')}
+              className="r1p-btn r1p-btn--primary"
+              style={{ minHeight: 38, padding: '8px 16px', fontSize: 13 }}
             >
+              <Upload size={15} aria-hidden="true" />
               Browse Device for .r1pt
             </button>
+            {deferredInstallPrompt && !isStandalonePwa ? (
+              <button
+                type="button"
+                onClick={() => void handleInstallPwaClick()}
+                className="r1p-btn"
+                style={{ minHeight: 38, padding: '8px 16px', fontSize: 13 }}
+              >
+                <MonitorDown size={15} aria-hidden="true" />
+                Install for Double-Click .r1pt
+              </button>
+            ) : null}
           </div>
-          <p style={{ margin: 0, fontSize: 11, color: '#9ca3af', maxWidth: 560 }}>
-            Tip: Drag & drop anywhere on this window or paste a `.r1pt` file. Installing R1 Player as a Web App in Chrome/Edge lets you open local `.r1pt` files directly from your file manager.
+          <p style={{ margin: 0, fontSize: 11.5, color: '#727d78', maxWidth: 580, lineHeight: 1.5 }}>
+            Drag &amp; drop, paste (Ctrl+V), install in Brave/Chrome/Edge for direct double-click .r1pt launch offline,
+            or click <strong>Offline HTML</strong> once opened to save a double-clickable single-file .html for every browser.
           </p>
 
           {recentDecks.length > 0 ? (
-            <div
-              data-testid="r1pt-recent-list"
-              style={{
-                marginTop: 8,
-                width: '100%',
-                maxWidth: 640,
-                textAlign: 'start',
-                padding: 12,
-                borderRadius: 10,
-                background: '#0f1412',
-                border: '1px solid rgba(255,255,255,0.12)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
+            <div data-testid="r1pt-recent-list" className="r1p-recent-card">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <strong style={{ fontSize: 12, color: '#a7f3d0' }}>Recent Offline Presentations (Browser Cache)</strong>
+                <strong style={{ fontSize: 12, color: '#6ee7b7' }}>
+                  Recent Offline Presentations (Local Browser Cache)
+                </strong>
                 <button
                   type="button"
                   onClick={() => void handleClearRecent()}
-                  style={{ background: 'transparent', border: 0, color: '#9ca3af', fontSize: 11, cursor: 'pointer' }}
+                  className="r1p-btn r1p-btn--ghost"
+                  style={{ minHeight: 24, padding: '2px 8px', fontSize: 11 }}
                 >
                   Clear All
                 </button>
               </div>
               {recentDecks.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    padding: '6px 8px',
-                    borderRadius: 8,
-                    background: '#171d1a',
-                    fontSize: 12,
-                  }}
-                >
+                <div key={item.id} className="r1p-recent-row">
                   <button
                     type="button"
                     onClick={() => void handleOpenRecent(item.id)}
@@ -1089,23 +1208,31 @@ export function OfflineR1ptPlayer({
                       textAlign: 'start',
                       background: 'transparent',
                       border: 0,
-                      color: '#f5f2eb',
+                      color: 'inherit',
                       cursor: 'pointer',
                       padding: 0,
                     }}
                   >
-                    <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {item.title}
                     </div>
-                    <div style={{ fontSize: 11, color: '#9ca3af' }}>
-                      {item.fileName} · {item.slideCount} slides · {item.stageWidth}×{item.stageHeight} · {item.sha256Prefix}…
+                    <div className="r1p-num" style={{ fontSize: 11, color: '#9aa5a0', marginTop: 2 }}>
+                      {item.fileName} · {item.slideCount} slides · {item.stageWidth}×{item.stageHeight} ·{' '}
+                      {item.sha256Prefix}…
                     </div>
                   </button>
                   <button
                     type="button"
                     aria-label={`Remove ${item.fileName} from recents`}
                     onClick={() => void handleDeleteRecent(item.id)}
-                    style={btnStyle('#232b27', '#cbd5e1')}
+                    className="r1p-btn"
                   >
                     Remove
                   </button>
@@ -1117,102 +1244,105 @@ export function OfflineR1ptPlayer({
       ) : null}
 
       {verifying ? (
-        <div data-testid="r1pt-verifying" style={{ padding: 16, fontSize: 13, color: '#9ca3af' }}>
+        <div
+          data-testid="r1pt-verifying"
+          className="r1p-drawer"
+          style={{ flexDirection: 'row', alignItems: 'center', color: '#a6b1ac' }}
+        >
           Verifying ZIP security, SHA-256 digests, Ed25519 signature, and IR v4 payload…
         </div>
       ) : null}
 
-      {/* Trust & Integrity Status Bar */}
+      {/* Compact Trust & Integrity Strip */}
       {bundle && trustBadge ? (
-        <section
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 10,
-            alignItems: 'stretch',
-            justifyContent: 'space-between',
-          }}
-        >
+        <section className="r1p-trust-strip">
           <div
             data-testid="r1pt-trust-badge"
             data-trust-status={trustBadge.statusKey}
-            style={{
-              flex: '1 1 320px',
-              padding: '10px 14px',
-              borderRadius: 10,
-              background: trustBadge.bg,
-              color: trustBadge.fg,
-              border: `1px solid ${trustBadge.border}`,
-              fontSize: 12,
-            }}
+            className={`r1p-trust-pill r1p-trust-pill--${trustBadge.statusKey}`}
           >
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{trustBadge.label}</div>
-            <div>{trustBadge.detail}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              {trustBadge.statusKey === 'verified-publisher' ? (
+                <ShieldCheck size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+              ) : (
+                <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+              )}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 12.5 }}>{trustBadge.label}</div>
+                <div style={{ opacity: 0.88, fontSize: 11.5 }}>{trustBadge.detail}</div>
+              </div>
+            </div>
           </div>
 
           <div
             data-testid="r1pt-integrity-badge"
             data-offline-ready={String(bundle.offlineAudit.offlineReady)}
-            style={{
-              flex: '1 1 320px',
-              padding: '10px 14px',
-              borderRadius: 10,
-              background: '#161f1b',
-              border: '1px solid rgba(255,255,255,0.14)',
-              fontSize: 12,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
+            className="r1p-integrity-pill"
           >
             <div>
-              <div style={{ fontWeight: 700, color: '#a7f3d0' }}>
+              <div className="r1p-num" style={{ fontWeight: 600, color: '#6ee7b7' }}>
                 SHA-256 Integrity Verified · {bundle.manifest.presentation.stage.width}×
                 {bundle.manifest.presentation.stage.height}
               </div>
-              <div style={{ color: '#cbd5e1' }}>
+              <div className="r1p-num" style={{ color: '#a6b1ac', fontSize: 11.5 }}>
                 {bundle.integrityReport.filesVerified} files ·{' '}
                 {bundle.integrityReport.assetHashesVerified} assets ·{' '}
                 {loadedFonts?.loaded.length ?? 0} embedded fonts · digest{' '}
                 <code>{bundle.integrityReport.manifestSha256.slice(0, 12)}…</code>
               </div>
             </div>
-            {bundle.fontLicenses && bundle.fontLicenses.fonts.length > 0 ? (
+            {(bundle.fontLicenses && bundle.fontLicenses.fonts.length > 0) || modelAttributionText ? (
               <button
                 type="button"
                 data-testid="r1pt-licenses-btn"
                 onClick={() => setShowLicenses((v) => !v)}
-                style={btnStyle('#24302a', '#e5e7eb')}
+                className={showLicenses ? 'r1p-btn r1p-btn--active' : 'r1p-btn'}
               >
-                Font Licenses ({bundle.fontLicenses.fonts.length})
+                {modelAttributionText
+                  ? `Licenses & Attributions (${(bundle.fontLicenses?.fonts.length ?? 0) + 1})`
+                  : `Font Licenses (${bundle.fontLicenses?.fonts.length ?? 0})`}
               </button>
             ) : null}
           </div>
         </section>
       ) : null}
 
-      {showLicenses && bundle?.fontLicenses ? (
-        <section
-          data-testid="r1pt-font-licenses-panel"
-          style={{
-            padding: 12,
-            borderRadius: 10,
-            background: '#141917',
-            border: '1px solid rgba(255,255,255,0.14)',
-            fontSize: 12,
-          }}
-        >
-          <strong>Embedded Font Attestations (ADR-007)</strong>
-          <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
-            {bundle.fontLicenses.fonts.map((f) => (
-              <li key={f.assetId}>
-                {f.family} ({String(f.weight)} {f.style}, {f.script}) — <code>{f.spdx}</code> ·{' '}
-                {f.byteLength.toLocaleString()} bytes
-              </li>
-            ))}
-          </ul>
+      {showLicenses && (bundle?.fontLicenses || modelAttributionText) ? (
+        <section data-testid="r1pt-font-licenses-panel" className="r1p-drawer">
+          {bundle?.fontLicenses && bundle.fontLicenses.fonts.length > 0 ? (
+            <div>
+              <strong>Embedded Font Attestations (ADR-007)</strong>
+              <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
+                {bundle.fontLicenses.fonts.map((f) => (
+                  <li key={f.assetId}>
+                    {f.family} ({String(f.weight)} {f.style}, {f.script}) — <code>{f.spdx}</code> ·{' '}
+                    <span className="r1p-num">{f.byteLength.toLocaleString()} bytes</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {modelAttributionText ? (
+            <div data-testid="r1pt-model-attribution-section">
+              <strong>Embedded 3D Model Attribution (CC BY-SA 4.0)</strong>
+              <pre
+                style={{
+                  margin: '6px 0 0',
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: '#0a0d0c',
+                  border: '1px solid rgba(244, 240, 232, 0.08)',
+                  color: '#cbd5e1',
+                  whiteSpace: 'pre-wrap',
+                  fontSize: 11,
+                  maxHeight: 220,
+                  overflow: 'auto',
+                }}
+              >
+                {modelAttributionText}
+              </pre>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -1221,18 +1351,10 @@ export function OfflineR1ptPlayer({
         <section
           data-testid="r1pt-untrusted-gate"
           role="alert"
-          style={{
-            padding: 20,
-            borderRadius: 12,
-            background: '#2b1215',
-            border: '1px solid #f87171',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            alignItems: 'flex-start',
-          }}
+          className="r1p-error-banner"
+          style={{ padding: 20, alignItems: 'flex-start', gap: 10 }}
         >
-          <strong style={{ fontSize: 15, color: '#fecaca' }}>
+          <strong style={{ fontSize: 15 }}>
             Security Notice: Package Signature Could Not Be Verified
           </strong>
           <p style={{ margin: 0, fontSize: 13, color: '#fee2e2' }}>
@@ -1244,7 +1366,7 @@ export function OfflineR1ptPlayer({
             type="button"
             data-testid="r1pt-acknowledge-untrusted"
             onClick={() => rawPackage && setAcknowledgedForBytes(rawPackage.bytes)}
-            style={btnStyle('#b91c1c', '#ffffff')}
+            className="r1p-btn r1p-btn--danger"
           >
             Acknowledge Risk & View Sandboxed
           </button>
@@ -1253,7 +1375,7 @@ export function OfflineR1ptPlayer({
 
       {/* Presentation Stage & Playback */}
       {bundle && !isUntrustedHold && currentSlide && snapshot && controller ? (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <section className="r1p-stage-section">
           <style data-testid="r1pt-font-styles">{loadedFonts?.fontFaceCss ?? ''}</style>
           <style data-testid="r1pt-theme-styles">
             {[
@@ -1271,10 +1393,13 @@ export function OfflineR1ptPlayer({
             data-testid="r1pt-stage-viewport"
             data-stage-width={stageW}
             data-stage-height={stageH}
+            className="r1p-stage-viewport"
             onTouchStart={(e) => {
+              if (interactiveBundleConfig) return;
               touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
             }}
             onTouchEnd={(e) => {
+              if (interactiveBundleConfig) return;
               const startX = touchStartXRef.current;
               touchStartXRef.current = null;
               const endX = e.changedTouches?.[0]?.clientX;
@@ -1285,180 +1410,179 @@ export function OfflineR1ptPlayer({
               else controller.prevSlide();
             }}
             style={{
-              position: 'relative',
-              width: '100%',
-              maxWidth: isFullscreen ? Math.round(stageW * stageScale) : stageW,
-              margin: '0 auto',
-              height: Math.round(stageH * stageScale),
-              overflow: 'hidden',
+              maxWidth: interactiveBundleConfig
+                ? undefined
+                : isFullscreen
+                  ? Math.round(stageW * stageScale)
+                  : stageW,
+              height: interactiveBundleConfig
+                ? isFullscreen
+                  ? Math.max(440, viewportAvailHeight)
+                  : Math.max(360, viewportAvailHeight || 560)
+                : Math.round(stageH * stageScale),
               borderRadius: bundle.compiledTheme.layout.cardRadiusPx || 12,
-              border: '1px solid rgba(255,255,255,0.12)',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
             }}
           >
-            <div
-              ref={stageSurfaceRef}
-              data-slide-stage
-              data-r1-motion-stage
-              data-slide-id={currentSlide.id}
-              data-testid="r1pt-slide-stage"
-              data-rtl={String(isSlideRtl)}
-              dir={isSlideRtl ? 'rtl' : 'ltr'}
-              className={STAGE_BASELINE_CLASS}
-              style={{
-                ...(mergedStageCssVars as React.CSSProperties),
-                position: 'relative',
-                width: stageW,
-                height: stageH,
-                transformOrigin: 'top left',
-                transform: `scale(${stageScale})`,
-                background: buildSlideBackgroundOffline(currentSlide, bundle),
-                colorScheme: 'normal',
-              }}
-            >
-              {/* Sandboxed Scene Layer (opaque iframe sandbox="allow-scripts") */}
-              {currentScene &&
-              (currentScene.engine === 'hyperframes' || currentScene.engine === 'r1-html') &&
-              currentScene.source ? (
-                <SandboxedSceneFrame
-                  compositionId={currentScene.compositionId ?? currentScene.sceneId}
-                  html={currentScene.source.html}
-                  css={currentScene.source.css}
-                  js={currentScene.source.js}
-                  durationMs={currentScene.durationMs}
-                  width={currentScene.stageWidth}
-                  height={currentScene.stageHeight}
-                  left={subScale?.offsetX ?? 0}
-                  top={subScale?.offsetY ?? 0}
-                  scale={subScale?.uniformScale ?? 1}
-                  slideTimeMs={snapshot.slideTimeMs}
-                  fragmentIndex={snapshot.fragmentStep}
-                  playing={snapshot.status === 'playing'}
-                  reducedMotion={snapshot.reducedMotion}
-                  fontFaceCss={loadedFonts?.fontFaceCss}
-                  themeCss={bundle.themeCss}
-                  scopeClass={slideSourceScope(currentSlide.id)}
-                  includeStageBaseline={true}
-                  dir={isSlideRtl ? 'rtl' : 'ltr'}
-                  stageBackground={
-                    currentScene.engine === 'r1-html'
-                      ? buildSlideBackgroundOffline(currentSlide, bundle)
-                      : undefined
-                  }
-                  cssVars={mergedStageCssVars}
-                  onHotspot={(targetSlideId) => {
-                    if (!targetSlideId) return;
-                    const idx = visibleSlides.findIndex((s) => s.id === targetSlideId);
-                    if (idx >= 0) controller.goToSlide(idx, 0);
-                  }}
-                />
-              ) : null}
-
-              {/* Authoring Elements Layer */}
-              {sortedElements.map((el) => {
-                const isFragVisible = fragmentEval ? fragmentEval.visibleElementIds.has(el.id) : true;
-                const projected = projectElementOffline(el, bundle);
-                const isHtmlEl = el.kind === 'html' && el.code;
-                return (
-                  <div
-                    key={el.id}
-                    ref={registerElementNode(el.id)}
-                    data-r1-el-id={el.id}
-                    data-r1-animated="true"
-                    data-r1-fragment-visible={isFragVisible ? 'true' : 'false'}
-                    dir={isSlideRtl ? 'rtl' : 'auto'}
-                    style={{
-                      position: 'absolute',
-                      left: el.x,
-                      top: el.y,
-                      width: el.w,
-                      height: el.h,
-                      transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+            {interactiveBundleConfig ? (
+              <SandboxedInteractiveBundleFrame
+                playerHtml={interactiveBundleConfig.playerHtml}
+                bundleAssets={interactiveBundleConfig.assets}
+                registry={bundle.registry}
+                fontFaceCss={loadedFonts?.fontFaceCss}
+                slideIndex={snapshot.slideIndex}
+                reducedMotion={snapshot.reducedMotion}
+                onChapterChange={(index) => controller.goToSlide(index, 0)}
+                onRequestFullscreen={() => void toggleFullscreen()}
+              />
+            ) : (
+              <div
+                ref={stageSurfaceRef}
+                data-slide-stage
+                data-r1-motion-stage
+                data-slide-id={currentSlide.id}
+                data-testid="r1pt-slide-stage"
+                data-rtl={String(isSlideRtl)}
+                dir={isSlideRtl ? 'rtl' : 'ltr'}
+                className={STAGE_BASELINE_CLASS}
+                style={{
+                  ...(mergedStageCssVars as React.CSSProperties),
+                  position: 'relative',
+                  width: stageW,
+                  height: stageH,
+                  transformOrigin: 'top left',
+                  transform: `scale(${stageScale})`,
+                  background: buildSlideBackgroundOffline(currentSlide, bundle),
+                  colorScheme: 'normal',
+                }}
+              >
+                {/* Sandboxed Scene Layer (opaque iframe sandbox="allow-scripts") */}
+                {currentScene &&
+                (currentScene.engine === 'hyperframes' || currentScene.engine === 'r1-html') &&
+                currentScene.source ? (
+                  <SandboxedSceneFrame
+                    compositionId={currentScene.compositionId ?? currentScene.sceneId}
+                    html={currentScene.source.html}
+                    css={currentScene.source.css}
+                    js={currentScene.source.js}
+                    durationMs={currentScene.durationMs}
+                    width={currentScene.stageWidth}
+                    height={currentScene.stageHeight}
+                    left={subScale?.offsetX ?? 0}
+                    top={subScale?.offsetY ?? 0}
+                    scale={subScale?.uniformScale ?? 1}
+                    slideTimeMs={snapshot.slideTimeMs}
+                    fragmentIndex={snapshot.fragmentStep}
+                    playing={snapshot.status === 'playing'}
+                    reducedMotion={snapshot.reducedMotion}
+                    fontFaceCss={loadedFonts?.fontFaceCss}
+                    themeCss={bundle.themeCss}
+                    scopeClass={slideSourceScope(currentSlide.id)}
+                    includeStageBaseline={true}
+                    dir={isSlideRtl ? 'rtl' : 'ltr'}
+                    stageBackground={
+                      currentScene.engine === 'r1-html'
+                        ? buildSlideBackgroundOffline(currentSlide, bundle)
+                        : undefined
+                    }
+                    cssVars={mergedStageCssVars}
+                    onHotspot={(targetSlideId) => {
+                      if (!targetSlideId) return;
+                      const idx = visibleSlides.findIndex((s) => s.id === targetSlideId);
+                      if (idx >= 0) controller.goToSlide(idx, 0);
                     }}
-                  >
-                    {isHtmlEl ? (
-                      <SandboxedSceneFrame
-                        compositionId={el.id}
-                        html={el.code!.html}
-                        css={el.code!.css}
-                        js={el.code!.js}
-                        durationMs={currentSlideTimeline?.durationMs ?? 5000}
-                        width={el.w}
-                        height={el.h}
-                        slideTimeMs={snapshot.slideTimeMs}
-                        fragmentIndex={snapshot.fragmentStep}
-                        playing={snapshot.status === 'playing'}
-                        reducedMotion={snapshot.reducedMotion}
-                        fontFaceCss={loadedFonts?.fontFaceCss}
-                        themeCss={bundle.themeCss}
-                        scopeClass={customCodeScope(el.id)}
-                        includeStageBaseline={true}
-                        dir={isSlideRtl ? 'rtl' : 'ltr'}
-                        cssVars={mergedStageCssVars}
-                      />
-                    ) : (
-                      <ElementView el={projected} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  />
+                ) : null}
+
+                {/* Authoring Elements Layer */}
+                {sortedElements.map((el) => {
+                  const isFragVisible = fragmentEval ? fragmentEval.visibleElementIds.has(el.id) : true;
+                  const projected = projectElementOffline(el, bundle);
+                  const isHtmlEl = el.kind === 'html' && el.code;
+                  return (
+                    <div
+                      key={el.id}
+                      ref={registerElementNode(el.id)}
+                      data-r1-el-id={el.id}
+                      data-r1-animated="true"
+                      data-r1-fragment-visible={isFragVisible ? 'true' : 'false'}
+                      dir={isSlideRtl ? 'rtl' : 'auto'}
+                      style={{
+                        position: 'absolute',
+                        left: el.x,
+                        top: el.y,
+                        width: el.w,
+                        height: el.h,
+                        transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                      }}
+                    >
+                      {isHtmlEl ? (
+                        <SandboxedSceneFrame
+                          compositionId={el.id}
+                          html={el.code!.html}
+                          css={el.code!.css}
+                          js={el.code!.js}
+                          durationMs={currentSlideTimeline?.durationMs ?? 5000}
+                          width={el.w}
+                          height={el.h}
+                          slideTimeMs={snapshot.slideTimeMs}
+                          fragmentIndex={snapshot.fragmentStep}
+                          playing={snapshot.status === 'playing'}
+                          reducedMotion={snapshot.reducedMotion}
+                          fontFaceCss={loadedFonts?.fontFaceCss}
+                          themeCss={bundle.themeCss}
+                          scopeClass={customCodeScope(el.id)}
+                          includeStageBaseline={true}
+                          dir={isSlideRtl ? 'rtl' : 'ltr'}
+                          cssVars={mergedStageCssVars}
+                        />
+                      ) : (
+                        <ElementView el={projected} />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Playback Controls Bar */}
+          {/* Precision Playback Controls Bar */}
           <div
             data-testid="r1pt-playback-toolbar"
             role="toolbar"
             aria-label="Offline presentation controls"
-            style={{
-              maxWidth: stageW,
-              width: '100%',
-              margin: '0 auto',
-              padding: '10px 14px',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: '#171d1a',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
+            className="r1p-toolbar"
+            style={{ maxWidth: interactiveBundleConfig ? undefined : stageW }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 12, minWidth: 44 }} data-testid="r1pt-time-elapsed">
+            <div className="r1p-scrubber-row">
+              <span className="r1p-timecode" data-testid="r1pt-time-elapsed">
                 {formatMs(snapshot.globalTimeMs)}
               </span>
               <input
                 type="range"
                 data-testid="r1pt-seek-slider"
                 aria-label="Seek presentation timeline"
+                className="r1p-scrubber"
                 min={0}
-                max={Math.max(100, Math.round(snapshot.totalDurationMs))}
-                value={Math.min(Math.round(snapshot.totalDurationMs), Math.round(snapshot.globalTimeMs))}
+                max={scrubberMax}
+                value={scrubberVal}
                 onChange={(e) => controller.seek(Number(e.target.value))}
-                style={{ flex: 1 }}
+                style={{ '--r1p-progress': `${scrubberPct.toFixed(2)}%` } as React.CSSProperties}
               />
-              <span style={{ fontSize: 12, minWidth: 44, textAlign: 'right' }} data-testid="r1pt-time-total">
+              <span className="r1p-timecode" style={{ textAlign: 'right' }} data-testid="r1pt-time-total">
                 {formatMs(snapshot.totalDurationMs)}
               </span>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <div className="r1p-controls-row">
+              <div className="r1p-transport-group">
                 <button
                   type="button"
                   data-testid="r1pt-prev-slide"
                   onClick={() => controller.prevSlide()}
                   disabled={snapshot.slideIndex <= 0}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
+                  <SkipBack size={13} aria-hidden="true" />
                   Prev Slide
                 </button>
                 <button
@@ -1466,8 +1590,9 @@ export function OfflineR1ptPlayer({
                   data-testid="r1pt-prev-fragment"
                   onClick={() => controller.prevFragment()}
                   disabled={snapshot.slideIndex <= 0 && snapshot.fragmentStep <= 0}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
+                  <ChevronLeft size={13} aria-hidden="true" />
                   Prev Step
                 </button>
                 {snapshot.status === 'playing' ? (
@@ -1475,8 +1600,9 @@ export function OfflineR1ptPlayer({
                     type="button"
                     data-testid="r1pt-pause-btn"
                     onClick={() => controller.pause()}
-                    style={btnStyle('#166549', '#ffffff')}
+                    className="r1p-btn r1p-btn--primary"
                   >
+                    <Pause size={13} aria-hidden="true" />
                     Pause
                   </button>
                 ) : (
@@ -1484,8 +1610,9 @@ export function OfflineR1ptPlayer({
                     type="button"
                     data-testid="r1pt-play-btn"
                     onClick={() => controller.play()}
-                    style={btnStyle('#166549', '#ffffff')}
+                    className="r1p-btn r1p-btn--primary"
                   >
+                    <Play size={13} aria-hidden="true" />
                     Play
                   </button>
                 )}
@@ -1493,8 +1620,9 @@ export function OfflineR1ptPlayer({
                   type="button"
                   data-testid="r1pt-stop-btn"
                   onClick={() => controller.stop()}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
+                  <Square size={12} aria-hidden="true" />
                   Stop
                 </button>
                 <button
@@ -1505,45 +1633,48 @@ export function OfflineR1ptPlayer({
                     snapshot.slideIndex >= snapshot.slideCount - 1 &&
                     snapshot.fragmentStep >= snapshot.totalFragments
                   }
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
                   Next Step
+                  <ChevronRight size={13} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   data-testid="r1pt-next-slide"
                   onClick={() => controller.nextSlide()}
                   disabled={snapshot.slideIndex >= snapshot.slideCount - 1}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
                   Next Slide
+                  <SkipForward size={13} aria-hidden="true" />
                 </button>
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', fontSize: 12 }}>
-                <span data-testid="r1pt-status-readout">
+              <div className="r1p-utility-group">
+                <span data-testid="r1pt-status-readout" className="r1p-num" style={{ color: '#a6b1ac' }}>
                   Slide {snapshot.slideIndex + 1}/{snapshot.slideCount} · Fragment{' '}
                   {snapshot.fragmentStep}/{snapshot.totalFragments} · {snapshot.status}
                 </span>
 
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  Speed
-                  <select
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ color: '#9aa5a0' }}>Speed</span>
+                  <Select
+                    size="xs"
                     data-testid="r1pt-speed-select"
                     aria-label="Playback speed"
                     value={String(snapshot.playbackRate)}
                     onChange={(e) => controller.setPlaybackRate(Number(e.target.value))}
-                    style={inputStyle}
+                    className="w-[74px] border-white/15 bg-[#0a0d0c] text-[#f3efe6]"
                   >
                     {SPEED_PRESETS.map((r) => (
                       <option key={r} value={String(r)}>
                         {r}x
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                </div>
 
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                <label className="r1p-check-label">
                   <input
                     type="checkbox"
                     data-testid="r1pt-reduced-motion-toggle"
@@ -1557,17 +1688,19 @@ export function OfflineR1ptPlayer({
                   type="button"
                   data-testid="r1pt-slides-drawer-btn"
                   onClick={() => setShowSlideDrawer((v) => !v)}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className={showSlideDrawer ? 'r1p-btn r1p-btn--active' : 'r1p-btn'}
                 >
-                  Slides ({snapshot.slideCount})
+                  <Layers size={13} aria-hidden="true" />
+                  <span className="r1p-num">Slides ({snapshot.slideCount})</span>
                 </button>
 
                 <button
                   type="button"
                   data-testid="r1pt-notes-btn"
                   onClick={() => setShowNotes((v) => !v)}
-                  style={btnStyle(showNotes ? '#166549' : '#232b27', '#f5f2eb')}
+                  className={showNotes ? 'r1p-btn r1p-btn--active' : 'r1p-btn'}
                 >
+                  <FileText size={13} aria-hidden="true" />
                   Notes
                 </button>
 
@@ -1575,9 +1708,19 @@ export function OfflineR1ptPlayer({
                   type="button"
                   data-testid="r1pt-fullscreen-btn"
                   onClick={() => void toggleFullscreen()}
-                  style={btnStyle('#232b27', '#f5f2eb')}
+                  className="r1p-btn"
                 >
-                  {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 size={13} aria-hidden="true" />
+                      Exit Fullscreen
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 size={13} aria-hidden="true" />
+                      Fullscreen
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -1590,7 +1733,7 @@ export function OfflineR1ptPlayer({
                   flexWrap: 'wrap',
                   gap: 6,
                   paddingTop: 8,
-                  borderTop: '1px solid rgba(255,255,255,0.1)',
+                  borderTop: '1px solid rgba(244, 240, 232, 0.08)',
                 }}
               >
                 {visibleSlides.map((s, idx) => (
@@ -1598,10 +1741,7 @@ export function OfflineR1ptPlayer({
                     key={s.id}
                     type="button"
                     onClick={() => controller.goToSlide(idx, 0)}
-                    style={btnStyle(
-                      idx === snapshot.slideIndex ? '#047857' : '#232b27',
-                      '#f5f2eb',
-                    )}
+                    className={idx === snapshot.slideIndex ? 'r1p-btn r1p-btn--primary' : 'r1p-btn'}
                   >
                     {idx + 1}. {s.name || `Slide ${idx + 1}`}
                   </button>
@@ -1613,16 +1753,16 @@ export function OfflineR1ptPlayer({
               <div
                 data-testid="r1pt-notes-panel"
                 style={{
-                  padding: '8px 10px',
+                  padding: '10px 12px',
                   borderRadius: 8,
-                  background: '#0f1412',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: '#0a0d0c',
+                  border: '1px solid rgba(244, 240, 232, 0.1)',
                   fontSize: 12,
                   color: '#cbd5e1',
                   whiteSpace: 'pre-wrap',
                 }}
               >
-                <strong style={{ color: '#a7f3d0', display: 'block', marginBottom: 4 }}>
+                <strong style={{ color: '#6ee7b7', display: 'block', marginBottom: 4 }}>
                   Speaker Notes — Slide {snapshot.slideIndex + 1}
                 </strong>
                 {currentSlide.notes?.trim() || 'No speaker notes on this slide.'}
@@ -1634,25 +1774,3 @@ export function OfflineR1ptPlayer({
     </div>
   );
 }
-
-function btnStyle(bg: string, color: string): React.CSSProperties {
-  return {
-    background: bg,
-    color,
-    border: '1px solid rgba(255,255,255,0.16)',
-    borderRadius: 8,
-    padding: '6px 12px',
-    fontSize: 12,
-    fontWeight: 600,
-    cursor: 'pointer',
-  };
-}
-
-const inputStyle: React.CSSProperties = {
-  background: '#0f1412',
-  color: '#f5f2eb',
-  border: '1px solid rgba(255,255,255,0.2)',
-  borderRadius: 6,
-  padding: '5px 8px',
-  fontSize: 12,
-};

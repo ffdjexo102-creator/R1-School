@@ -393,6 +393,6 @@ export const config = {
      * - public folder assets
      */
     '/api/:path*',
-    '/((?!_next/static|_next/image|phet/sims/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|phet/sims/|hosted-presentations/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

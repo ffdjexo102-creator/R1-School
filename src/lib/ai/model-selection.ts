@@ -131,16 +131,21 @@ export function buildSelectionState(input: {
       }
     : null;
 
+  const defaultOption =
+    (feature === 'presentation'
+      ? byModel.get('gemini-3.8-flash')
+      : byModel.get('gemini-3.5-flash-lite')) ?? options[0];
+
   const selection =
     pick(featureRef, 'feature') ??
     pick(input.comboLead, 'combo') ??
     pick(input.globalDefault, 'global') ??
-    (options[0]
+    (defaultOption
       ? {
-          modelId: options[0].modelId,
-          optionKey: options[0].key,
-          providerId: options[0].providerId,
-          providerLabel: options[0].providerLabel,
+          modelId: defaultOption.modelId,
+          optionKey: defaultOption.key,
+          providerId: defaultOption.providerId,
+          providerLabel: defaultOption.providerLabel,
           source: 'default' as const,
         }
       : null);

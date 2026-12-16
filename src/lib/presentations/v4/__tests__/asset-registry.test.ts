@@ -188,4 +188,39 @@ describe('Asset Registry & Integrity Validation (Phase 1)', () => {
       }),
     ).toThrow(/SHA-256 mismatch/);
   });
+
+  it('validates binary glTF (.glb) models and rejects corrupted or MIME-spoofed payloads', () => {
+    const jsonText = '{"asset":{"version":"2.0"}} '; // 28 bytes (4-byte aligned)
+    const jsonBytes = new TextEncoder().encode(jsonText);
+    const totalLen = 12 + 8 + jsonBytes.byteLength;
+    const glb = new Uint8Array(totalLen);
+    const view = new DataView(glb.buffer);
+    glb.set([0x67, 0x6c, 0x54, 0x46], 0); // 'glTF'
+    view.setUint32(4, 2, true);
+    view.setUint32(8, totalLen, true);
+    view.setUint32(12, jsonBytes.byteLength, true);
+    view.setUint32(16, 0x4e4f534a, true); // 'JSON'
+    glb.set(jsonBytes, 20);
+
+    const registry = new AssetRegistry();
+    const rec = registry.register({
+      bytes: glb,
+      declaredMime: 'model/gltf-binary',
+      filename: 'anatomy.glb',
+    });
+    expect(rec.category).toBe('model');
+    expect(rec.mimeType).toBe('model/gltf-binary');
+    expect(rec.packagePath).toMatch(/^assets\/models\/[0-9a-f]{16}\.glb$/);
+
+    // Truncated glTF binary fails
+    const truncated = glb.slice(0, 16);
+    const truncCheck = inspectAssetBinary(truncated, 'model/gltf-binary', 'bad.glb');
+    expect(truncCheck.ok).toBe(false);
+    if (!truncCheck.ok) expect(truncCheck.code).toBe('corrupted');
+
+    // PNG claiming model/gltf-binary fails MIME check
+    const spoofed = inspectAssetBinary(makeValidPngBytes(), 'model/gltf-binary', 'fake.glb');
+    expect(spoofed.ok).toBe(false);
+    if (!spoofed.ok) expect(spoofed.code).toBe('mime_mismatch');
+  });
 });

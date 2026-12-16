@@ -20,7 +20,7 @@ import {
 } from './source-files';
 import { useStudio } from './Studio';
 
-const IMAGE_MEDIA_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif';
+const IMAGE_MEDIA_ACCEPT = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';
 
 function nextMediaId(): string {
   return `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -288,7 +288,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
         >
           <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />
           <span className="text-[11.5px] font-medium">Drop photos here or click to browse</span>
-          <span className="text-[10px] text-slate-400">PNG · JPG · WebP · GIF (up to {MAX_SOURCE_FILES} assets)</span>
+          <span className="text-[10px] text-slate-400">PNG · JPG · WebP (up to {MAX_SOURCE_FILES} assets)</span>
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-2" data-testid="agent-media-grid">
@@ -321,7 +321,10 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                         AI Ready
                       </span>
                     ) : entry.status === 'error' ? (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-red-600/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm">
+                      <span
+                        title={entry.error || 'Upload failed.'}
+                        className="inline-flex items-center gap-0.5 rounded bg-red-600/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm"
+                      >
                         <CircleAlert size={9} aria-hidden="true" />
                         Error
                       </span>
@@ -350,6 +353,15 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                       {entry.name}
                     </p>
                     <p className="text-[9.5px] text-slate-400">{formatFileSize(entry.sizeBytes)}</p>
+                    {entry.status === 'error' && entry.error && (
+                      <p
+                        data-testid="agent-media-error-reason"
+                        className="mt-0.5 line-clamp-2 text-[9.5px] leading-tight text-red-600 dark:text-red-400"
+                        title={entry.error}
+                      >
+                        {entry.error}
+                      </p>
+                    )}
                   </div>
 
                   {entry.status === 'error' && entry.file ? (

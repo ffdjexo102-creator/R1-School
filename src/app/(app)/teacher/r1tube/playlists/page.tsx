@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, ListVideo, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
@@ -145,17 +146,17 @@ export default function StudioPlaylistsPage() {
               className="w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
             />
           </label>
-          <label className="block">
+          <div className="block">
             <span className="mb-1 block text-xs font-medium text-slate-500">{t('r1studio.form.visibility')}</span>
-            <select
+            <Select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              aria-label={t('r1studio.form.visibility')}
             >
               <option value="private">{t('r1studio.playlists.private')}</option>
               <option value="public">{t('r1studio.playlists.public')}</option>
-            </select>
-          </label>
+            </Select>
+          </div>
           {createError && (
             <p className="text-xs text-red-600 dark:text-red-400" role="alert">
               {createError}

@@ -49,6 +49,25 @@ function wrapTwoLines(text: string, maxPerLine = 22): [string, string] {
   return [clampLabel(l1, maxPerLine), rest ? clampLabel(rest, maxPerLine) : ''];
 }
 
+function deriveKickerLabel(
+  text: string,
+  fallback: { en: string; ar: string; fr: string },
+  max = 28,
+): string {
+  const clean = String(text ?? '')
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const isAr = /[\u0600-\u06FF]/.test(clean);
+  const words = clean.split(/\s+/).filter((w) => w.length >= 2);
+  if (words.length >= 2) {
+    return clampLabel(words.slice(0, 3).join(' '), max);
+  }
+  if (isAr) return clampLabel(fallback.ar, max);
+  if (/[àâçéèêëîïôùûüÿœæ]/i.test(clean)) return clampLabel(fallback.fr, max);
+  return clean ? clampLabel(clean, max) : clampLabel(fallback.en, max);
+}
+
 /** Format quantitative ticks compactly cleanly without overflow. */
 function formatTick(v: number): string {
   if (!Number.isFinite(v)) return '0';
@@ -114,11 +133,16 @@ export function renderHeroMotifSvg(
           }),
         )
         .join('');
+      const latticeBadge = deriveKickerLabel(title, {
+        en: 'SYSTEM ARCHITECTURE',
+        ar: 'البنية المفاهيمية',
+        fr: 'ARCHITECTURE SYSTÈME',
+      });
       inner =
         `<g class="r1-anim-svg-group">${edges.join('')}</g>` +
         nodes +
         `<rect x="70" y="44" width="380" height="44" rx="10" fill="${esc(t.bg)}" stroke="${esc(t.line)}" stroke-width="1.2" />` +
-        `<text x="260" y="71" font-size="13" font-weight="700" text-anchor="middle" fill="${esc(t.accent)}">MULTI-LAYER REASONING LATTICE</text>`;
+        `<text x="260" y="71" font-size="13" font-weight="700" text-anchor="middle" fill="${esc(t.accent)}">${esc(latticeBadge)}</text>`;
       break;
     }
 
@@ -135,7 +159,7 @@ export function renderHeroMotifSvg(
         `<circle cx="260" cy="272" r="16" fill="${esc(t.accent)}" />` +
         `<circle cx="388" cy="272" r="8" fill="${esc(t.accentSecondary)}" />` +
         `<circle cx="132" cy="272" r="8" fill="${esc(t.accentSecondary)}" />` +
-        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="2" fill="${esc(t.muted)}">STRATIGRAPHIC ARCHIVE</text>`;
+        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="1.5" fill="${esc(t.muted)}">${esc(deriveKickerLabel(title, { en: 'HISTORICAL ARCHIVE', ar: 'السجل التاريخي', fr: 'ARCHIVE HISTORIQUE' }))}</text>`;
       break;
     }
 
@@ -156,7 +180,7 @@ export function renderHeroMotifSvg(
         `<circle cx="260" cy="280" r="11" fill="${esc(t.accent)}" stroke="${esc(t.surface)}" stroke-width="3" />` +
         `<circle cx="195" cy="348" r="7" fill="${esc(t.accentSecondary)}" />` +
         `<circle cx="326" cy="208" r="7" fill="${esc(t.accentSecondary)}" />` +
-        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="2" fill="${esc(t.accent)}">HARMONIC FIELD TRAJECTORY</text>`;
+        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="1.5" fill="${esc(t.accent)}">${esc(deriveKickerLabel(title, { en: 'DYNAMIC SYSTEM MODEL', ar: 'النموذج الديناميكي', fr: 'MODÈLE DYNAMIQUE' }))}</text>`;
       break;
     }
 
@@ -170,7 +194,7 @@ export function renderHeroMotifSvg(
         `<path class="r1-anim-svg-draw" d="M108,334 C166,220 264,200 412,188" fill="none" stroke="${esc(t.accentSecondary)}" stroke-width="3" marker-end="url(#${uid}-arr)" />` +
         `<path class="r1-anim-svg-draw" d="M402,326 C318,384 202,366 116,258" fill="none" stroke="${esc(t.accent)}" stroke-width="2.6" marker-end="url(#${uid}-arr)" />` +
         `<circle cx="260" cy="264" r="10" fill="${esc(t.accent)}" />` +
-        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="2" fill="${esc(t.muted)}">PLANETARY SYSTEM EQUILIBRIUM</text>`;
+        `<text x="260" y="502" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="1.5" fill="${esc(t.muted)}">${esc(deriveKickerLabel(title, { en: 'ECOSYSTEM BALANCE', ar: 'توازن المنظومة', fr: 'ÉQUILIBRE SYSTÉMIQUE' }))}</text>`;
       break;
     }
 
@@ -295,10 +319,15 @@ export function renderProcessPipelineSvg(
   // Top feedback arc connecting last node back toward first
   const firstCx = startX + cardW / 2;
   const lastCx = startX + (n - 1) * (cardW + gap) + cardW / 2;
+  const processCaption = deriveKickerLabel(model.headline || steps[0]?.label || '', {
+    en: 'ITERATIVE WORKFLOW',
+    ar: 'دورة التحسين المستمر',
+    fr: 'CYCLE ITÉRATIF',
+  }, 26);
   parts.push(
     `<path class="r1-choreo-panel" d="M${lastCx},54 C${lastCx - 80},14 ${firstCx + 80},14 ${firstCx},54" fill="none" stroke="${esc(t.accentSecondary)}" stroke-width="1.6" stroke-dasharray="6 5" stroke-opacity="0.7" marker-end="url(#${uid}-arrow)" />`,
-    `<rect x="${W / 2 - 96}" y="8" width="192" height="22" rx="11" fill="${esc(t.surface)}" stroke="${esc(t.line)}" stroke-width="1" />`,
-    `<text x="${W / 2}" y="23" font-size="11" font-weight="700" text-anchor="middle" fill="${esc(t.accentSecondary)}">CONTINUOUS FEEDBACK LOOP</text>`,
+    `<rect x="${W / 2 - 110}" y="8" width="220" height="22" rx="11" fill="${esc(t.surface)}" stroke="${esc(t.line)}" stroke-width="1" />`,
+    `<text x="${W / 2}" y="23" font-size="11" font-weight="700" text-anchor="middle" fill="${esc(t.accentSecondary)}">${esc(processCaption)}</text>`,
   );
 
   steps.forEach((step, idx) => {
@@ -677,14 +706,22 @@ export function renderConceptualMetaphorSvg(
     }
 
     case 'strategic-flywheel': {
+      const [hubTop, hubSub] = wrapTwoLines(
+        deriveKickerLabel(model.nodes[0]?.label || model.headline || '', {
+          en: 'CORE THESIS',
+          ar: 'المحور الرئيسي',
+          fr: 'AXE CENTRAL',
+        }, 18),
+        10,
+      );
       drawing =
         `<circle cx="270" cy="215" r="136" fill="none" stroke="${esc(t.line)}" stroke-width="18" />` +
         `<path class="r1-anim-svg-draw" d="M270,79 A136,136 0 0,1 398,170" fill="none" stroke="${esc(t.accent)}" stroke-width="8" stroke-linecap="round" marker-end="url(#${uid}-ma)" />` +
         `<path class="r1-anim-svg-draw" d="M398,260 A136,136 0 0,1 142,260" fill="none" stroke="${esc(t.accentSecondary)}" stroke-width="8" stroke-linecap="round" />` +
         `<path class="r1-anim-svg-draw" d="M142,170 A136,136 0 0,1 262,79" fill="none" stroke="${esc(t.positive)}" stroke-width="8" stroke-linecap="round" />` +
         `<circle cx="270" cy="215" r="64" fill="${esc(t.bg)}" stroke="${esc(t.accent)}" stroke-width="2" />` +
-        `<text x="270" y="212" font-size="14" font-weight="700" text-anchor="middle" fill="${esc(t.text)}">CORE</text>` +
-        `<text x="270" y="230" font-size="12" font-weight="600" text-anchor="middle" fill="${esc(t.accent)}">MOAT</text>`;
+        `<text x="270" y="${hubSub ? '212' : '220'}" font-size="13" font-weight="700" text-anchor="middle" fill="${esc(t.text)}">${esc(hubTop)}</text>` +
+        (hubSub ? `<text x="270" y="230" font-size="11.5" font-weight="600" text-anchor="middle" fill="${esc(t.accent)}">${esc(hubSub)}</text>` : '');
       break;
     }
 

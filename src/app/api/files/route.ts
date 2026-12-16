@@ -3,8 +3,15 @@ import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/s
 import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
-import { R1_FILE_BUCKET, canonicalizeUploadedFile, objectKeyFor, validateUpload } from '@/lib/files';
+import {
+  R1_FILE_BUCKET,
+  canonicalizeUploadedFile,
+  classifyStorageUploadError,
+  objectKeyFor,
+  validateUpload,
+} from '@/lib/files';
 import { isUploadBlobLike } from '@/lib/files/image-magic';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -45,6 +52,11 @@ export async function GET(req: NextRequest) {
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true, fallbackOnUnreachable: true });
+    if (proxied) return proxied;
+  }
 
   const url = new URL(req.url);
   const kind = url.searchParams.get('kind')?.trim() || null;
@@ -92,6 +104,11 @@ export async function POST(req: NextRequest) {
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true, fallbackOnUnreachable: true });
+    if (proxied) return proxied;
+  }
 
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
@@ -153,8 +170,10 @@ export async function POST(req: NextRequest) {
     .from(R1_FILE_BUCKET)
     .upload(key, bytes, { contentType: finalMime, upsert: false });
   if (upErr) {
+    console.error('[api/files] storage upload failed:', upErr);
     await supabase.from('r1_files').delete().eq('id', created.id);
-    return NextResponse.json({ error: 'Upload failed.' }, { status: 500 });
+    const classified = classifyStorageUploadError(upErr);
+    return NextResponse.json({ error: classified.error }, { status: classified.status });
   }
 
   const { error: updErr } = await supabase

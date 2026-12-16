@@ -56,7 +56,7 @@ function authHost(): string {
   }
 }
 
-const AUTH_RETRY_DELAY_MS = 800;
+const AUTH_RETRY_DELAYS_MS = [400, 900] as const;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,29 +76,30 @@ export async function getVerifiedUser(supabase: ReturnType<typeof createServerSu
   user: User | null;
   unreachable: boolean;
 }> {
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const delayMs = AUTH_RETRY_DELAYS_MS[attempt - 1];
     try {
       const result = await supabase.auth.getUser();
       const err = (result as { error?: unknown }).error;
       if (err && isRetryableAuthNetworkError(err)) {
-        if (attempt === 1) {
-          await sleep(AUTH_RETRY_DELAY_MS);
+        if (delayMs !== undefined) {
+          await sleep(delayMs);
           continue;
         }
         console.warn(
-          `[rbac] Supabase Auth endpoint unreachable (host=${authHost()}, attempts=2) — returning 503`
+          `[rbac] Supabase Auth endpoint unreachable (host=${authHost()}, attempts=3) — returning 503`
         );
         return { user: null, unreachable: true };
       }
       return { user: result.data.user, unreachable: false };
     } catch (e) {
-      if (isRetryableAuthNetworkError(e) && attempt === 1) {
-        await sleep(AUTH_RETRY_DELAY_MS);
+      if (isRetryableAuthNetworkError(e) && delayMs !== undefined) {
+        await sleep(delayMs);
         continue;
       }
       if (isRetryableAuthNetworkError(e)) {
         console.warn(
-          `[rbac] Supabase Auth endpoint unreachable (host=${authHost()}, attempts=2) — returning 503`
+          `[rbac] Supabase Auth endpoint unreachable (host=${authHost()}, attempts=3) — returning 503`
         );
         return { user: null, unreachable: true };
       }

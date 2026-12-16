@@ -26,6 +26,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ApiKeyInput, GeminiExternalLink } from '@/components/ai/onboarding';
 import { ModelSelector } from '@/components/ai/ModelSelector';
@@ -465,8 +466,9 @@ export default function WelcomePage() {
 
               <div className="space-y-3">
                 <label htmlFor="welcome-provider" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">AI Provider</label>
-                <select
+                <Select
                   id="welcome-provider"
+                  aria-label="AI Provider"
                   value={providerId}
                   onChange={(e) => {
                     setProviderId(e.target.value as WelcomeProviderId);
@@ -474,12 +476,12 @@ export default function WelcomePage() {
                     setApiKeyValid(false);
                   }}
                   disabled={validating}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-11 rounded-xl"
                 >
                   {WELCOME_PROVIDERS.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
-                </select>
+                </Select>
                 <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                   <KeyRound className="h-3.5 w-3.5" /> {providerId === 'gemini' ? 'Gemini API Key' : `${WELCOME_PROVIDERS.find((p) => p.id === providerId)?.name ?? 'Provider'} API Key`}
                 </label>

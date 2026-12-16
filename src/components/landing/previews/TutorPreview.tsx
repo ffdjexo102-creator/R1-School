@@ -16,9 +16,9 @@ import Window from './Window';
  */
 
 const MODELS = [
-  'R1 Gemini Flash Lite',
-  'R1 Gemini 3.1 Pro',
-  'R1 Gemini 3.7 Flash',
+  'Gemini 4 Hydrogen',
+  'Gemini 3.8 Flash',
+  'Gemini 3.5 Flash-Lite',
 ];
 
 const PRESETS = ['Low', 'Unstable', 'Medium', 'Stable', 'High', 'Max'];

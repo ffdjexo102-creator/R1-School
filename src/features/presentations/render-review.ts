@@ -171,38 +171,87 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
     if (stage.hasAttribute('data-surface') || stage.tagName === 'SECTION') all.unshift(stage);
     const rendered = all.filter(isRendered).slice(0, 500);
     const texts = rendered.filter((el) => ownText(el).length > 0);
+    const normScale = Math.max(scale, 0.0001);
 
-    // 1. Out of bounds — content the slide boundary cuts off.
+    const effectiveTextRect = (el: HTMLElement): DOMRect => {
+      const box = el.getBoundingClientRect();
+      if (typeof stage.ownerDocument?.createRange !== 'function') return box;
+      try {
+        let minL = Number.POSITIVE_INFINITY;
+        let minT = Number.POSITIVE_INFINITY;
+        let maxR = Number.NEGATIVE_INFINITY;
+        let maxB = Number.NEGATIVE_INFINITY;
+        let hasInk = false;
+        for (const child of el.childNodes) {
+          if (child.nodeType !== 3 || !(child.nodeValue ?? '').trim()) continue;
+          const range = stage.ownerDocument.createRange();
+          range.selectNodeContents(child);
+          const rr = range.getBoundingClientRect();
+          if (rr && rr.width > 1 && rr.height > 1) {
+            hasInk = true;
+            minL = Math.min(minL, rr.left);
+            minT = Math.min(minT, rr.top);
+            maxR = Math.max(maxR, rr.right);
+            maxB = Math.max(maxB, rr.bottom);
+          }
+        }
+        if (!hasInk) return box;
+        const left = Math.min(box.left, minL);
+        const top = Math.min(box.top, minT);
+        const right = Math.max(box.right, maxR);
+        const bottom = Math.max(box.bottom, maxB);
+        return {
+          x: left,
+          y: top,
+          left,
+          top,
+          right,
+          bottom,
+          width: Math.max(0, right - left),
+          height: Math.max(0, bottom - top),
+          toJSON: () => ({}),
+        } as DOMRect;
+      } catch {
+        return box;
+      }
+    };
+
+    // 1. Out of bounds — content the slide boundary cuts off (including text ink).
     const escaped: string[] = [];
-    let worst = 0;
+    let worstDesignOut = 0;
     for (const el of texts) {
-      const r = el.getBoundingClientRect();
-      const out = Math.max(
+      const r = effectiveTextRect(el);
+      const outScreen = Math.max(
         stageRect.left - r.left,
         r.right - stageRect.right,
         stageRect.top - r.top,
         r.bottom - stageRect.bottom,
         0,
       );
-      if (out > 4) {
-        worst = Math.max(worst, out);
+      const outDesign = outScreen / normScale;
+      if (outDesign > 4) {
+        worstDesignOut = Math.max(worstDesignOut, outDesign);
         if (escaped.length < 3) escaped.push(label(el, ownText(el)));
       }
     }
     if (escaped.length > 0) {
       findings.push(
-        `${escaped.length === texts.length ? 'All text extends' : `${escaped.length} text elements extend`} past the slide edge (worst ${Math.round(worst / scale)}px in the 1280x720 design): ${escaped.join(', ')} — the boundary clips them`,
+        `${escaped.length === texts.length ? 'All text extends' : `${escaped.length} text elements extend`} past the slide edge (worst ${Math.round(worstDesignOut)}px in the 1280x720 design): ${escaped.join(', ')} — the boundary clips them`,
       );
     }
 
-    // 2. Clipped inside its own box.
+    // 2. Clipped inside its own box (vertical AND horizontal overflow).
     const clipped: string[] = [];
     for (const el of texts) {
       const cs = getComputedStyle(el);
-      const clips = cs.overflowY !== 'visible' || cs.overflowX !== 'visible';
+      const clipsY = cs.overflowY !== 'visible';
+      const clipsX = cs.overflowX !== 'visible';
       const px = parseFloat(cs.fontSize) || 16;
-      const slack = clips ? 2 : Math.max(6, Math.round(px * 0.28));
-      if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + slack) {
+      const slackY = clipsY ? 2 : Math.max(6, Math.round(px * 0.28));
+      const slackX = clipsX ? 2 : Math.max(6, Math.round(px * 0.25));
+      const overflowV = el.clientHeight > 0 && el.scrollHeight > el.clientHeight + slackY;
+      const overflowH = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + slackX;
+      if (overflowV || overflowH) {
         if (clipped.length < 3) clipped.push(label(el, ownText(el)));
       }
     }
@@ -210,7 +259,7 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
       findings.push(`text is cut off inside its own box: ${clipped.join(', ')} — give it room or shorten it`);
     }
 
-    // 3. Overlap — two things claiming the same pixels.
+    // 3. Overlap — text colliding with other text OR with bars, rails, dots, and SVGs.
     const overlaps: string[] = [];
     const pool = texts.slice(0, 80);
     for (let i = 0; i < pool.length && overlaps.length < 3; i += 1) {
@@ -224,8 +273,46 @@ export function measureRenderedSlide(root?: HTMLElement | null): string[] {
         const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
         if (w <= 2 || h <= 2) continue;
         const smaller = Math.min(ra.width * ra.height, rb.width * rb.height);
-        if (smaller > 0 && (w * h) / smaller > 0.35) {
+        if (smaller > 0 && (w * h) / smaller > 0.12) {
           overlaps.push(`${label(a, ownText(a))} and ${label(b, ownText(b))}`);
+        }
+      }
+    }
+
+    const graphics = rendered
+      .filter((el) => {
+        if (el === stage || ownText(el).length > 0) return false;
+        const tag = el.tagName.toLowerCase();
+        if (tag === 'svg' || tag === 'hr') return true;
+        const cls = typeof el.className === 'string' ? el.className : '';
+        if (/\b(?:tl-bar|tl-dot|r1-timeline-axis-line|r1-anim-rule|r1-anim-bar-grow)\b/.test(cls)) {
+          return true;
+        }
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        const bg = parseCssColor(cs.backgroundColor);
+        const paintedThinRule = Boolean(bg && bg[3] > 0.05) && (r.height <= 14 || r.width <= 14);
+        return paintedThinRule;
+      })
+      .slice(0, 60);
+
+    for (let i = 0; i < pool.length && overlaps.length < 3; i += 1) {
+      const a = pool[i];
+      const ra = a.getBoundingClientRect();
+      const textArea = ra.width * ra.height;
+      if (textArea <= 0) continue;
+      for (let j = 0; j < graphics.length && overlaps.length < 3; j += 1) {
+        const g = graphics[j];
+        if (a.contains(g) || g.contains(a)) continue;
+        const rg = g.getBoundingClientRect();
+        const w = Math.min(ra.right, rg.right) - Math.max(ra.left, rg.left);
+        const h = Math.min(ra.bottom, rg.bottom) - Math.max(ra.top, rg.top);
+        if (w <= 2 || h <= 1) continue;
+        const slicesAcross = w >= Math.min(ra.width * 0.45, 24);
+        if ((w * h) / textArea > 0.12 || (h >= 2 && slicesAcross)) {
+          const gCls = (g.getAttribute('class') ?? '').trim().split(/\s+/)[0];
+          const gDesc = gCls ? `<${g.tagName.toLowerCase()}.${gCls}>` : `<${g.tagName.toLowerCase()}>`;
+          overlaps.push(`${label(a, ownText(a))} and ${gDesc}`);
         }
       }
     }

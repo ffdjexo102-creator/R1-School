@@ -31,7 +31,7 @@ function parseOptions(children: React.ReactNode): OptionData[] {
 
 export interface SelectProps
   extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "children" | "onChange" | "size"> {
-  size?: "sm" | "default";
+  size?: "xs" | "sm" | "default";
   placeholder?: string;
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   children?: React.ReactNode;
@@ -47,22 +47,32 @@ interface MenuPosition {
 
 const Select = React.forwardRef<HTMLDivElement, SelectProps>(
   (
-      {
-        className,
-        size = "default",
-        value,
-        onChange,
-        children,
-        disabled,
-        placeholder,
-        id: idProp,
-        title,
-        "aria-label": ariaLabel,
-        "data-testid": dataTestId,
-      },
+    {
+      className,
+      size = "default",
+      name,
+      value,
+      defaultValue,
+      onChange,
+      children,
+      disabled,
+      placeholder,
+      id: idProp,
+      title,
+      "aria-label": ariaLabel,
+      "data-testid": dataTestId,
+    },
     ref
   ) => {
     const options = React.useMemo(() => parseOptions(children), [children]);
+
+    const isControlled = value !== undefined;
+    const [internalValue, setInternalValue] = React.useState<string>(() => {
+      if (defaultValue !== undefined && defaultValue !== null) return String(defaultValue);
+      if (placeholder === undefined && options[0]) return options[0].value;
+      return "";
+    });
+    const currentValue = isControlled ? String(value ?? "") : internalValue;
 
     const [open, setOpen] = React.useState(false);
     const [activeIndex, setActiveIndex] = React.useState(-1);
@@ -74,13 +84,22 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
     const listboxId = React.useId();
     const triggerId = React.useId();
 
-    const selectedIndex = options.findIndex((o) => o.value === String(value ?? ""));
+    const setMergedRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        wrapperRef.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      },
+      [ref],
+    );
+
+    const selectedIndex = options.findIndex((o) => o.value === currentValue);
     const muted = selectedIndex < 0 || options[selectedIndex].value === "";
     const displayLabel =
       selectedIndex >= 0
         ? options[selectedIndex].label
-        : value !== undefined && String(value) !== ""
-          ? String(value)
+        : currentValue !== ""
+          ? currentValue
           : placeholder;
 
     const close = () => {
@@ -103,10 +122,11 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
       const o = options[index];
       if (!o || o.disabled) return;
       close();
-      if (onChange && o.value !== String(value ?? "")) {
+      if (!isControlled) setInternalValue(o.value);
+      if (onChange && o.value !== currentValue) {
         const e = {
-          target: { value: o.value },
-          currentTarget: { value: o.value },
+          target: { value: o.value, name },
+          currentTarget: { value: o.value, name },
         } as unknown as React.ChangeEvent<HTMLSelectElement>;
         onChange(e);
       }
@@ -116,27 +136,37 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
       const trig = triggerRef.current;
       if (!trig || disabled) return;
       const rect = trig.getBoundingClientRect();
-      const current = Math.max(0, options.findIndex((o) => o.value === String(value ?? "")));
+      const current = Math.max(0, options.findIndex((o) => o.value === currentValue));
       setActiveIndex(current);
-      setPos(null);
+      const isRtlInit =
+        wrapperRef.current !== null &&
+        window.getComputedStyle(wrapperRef.current).direction === "rtl";
+      const approxLeft = isRtlInit ? rect.right - rect.width : rect.left;
+      setPos({
+        top: rect.bottom + 6,
+        left: Math.max(8, Math.min(approxLeft, window.innerWidth - rect.width - 8)),
+        width: rect.width,
+      });
       setOpen(true);
-      // Double rAF: let the first (invisible) frame paint, then measure and
-      // position — this also lets the entrance transition actually run.
+      // Refine flip-up / exact portal width right after paint.
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const menu = menuRef.current;
-          if (!menu) return;
-          const mw = menu.offsetWidth;
-          const mh = menu.offsetHeight;
-          const spaceBelow = window.innerHeight - rect.bottom;
-          const spaceAbove = rect.top;
-          const up = spaceBelow < mh + 8 && spaceAbove > spaceBelow;
-          const top = up
-            ? Math.max(8, rect.top - mh - 6)
-            : Math.min(rect.bottom + 6, window.innerHeight - mh - 8);
-          const left = Math.max(8, Math.min(rect.left, window.innerWidth - mw - 8));
-          setPos({ top, left, width: rect.width });
-        });
+        const menu = menuRef.current;
+        if (!menu) return;
+        const mw = menu.offsetWidth;
+        const mh = menu.offsetHeight;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        const up = spaceBelow < mh + 8 && spaceAbove > spaceBelow;
+        const top = up
+          ? Math.max(8, rect.top - mh - 6)
+          : Math.min(rect.bottom + 6, window.innerHeight - mh - 8);
+        const effectiveW = Math.max(mw, rect.width);
+        const isRtl =
+          wrapperRef.current !== null &&
+          window.getComputedStyle(wrapperRef.current).direction === "rtl";
+        const desiredLeft = isRtl ? rect.right - effectiveW : rect.left;
+        const left = Math.max(8, Math.min(desiredLeft, window.innerWidth - effectiveW - 8));
+        setPos({ top, left, width: rect.width });
       });
     };
 
@@ -226,16 +256,18 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
 
     return (
       <div
-        ref={ref ?? wrapperRef}
+        ref={setMergedRef}
         data-testid={dataTestId}
         className={cn(
           "relative flex h-10 w-full items-center rounded-lg border border-input bg-card text-sm text-foreground transition-colors",
-          "hover:bg-accent/40 focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/50",
-          size === "sm" && "h-8 text-xs",
+          "hover:border-slate-300 hover:bg-accent/40 focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/50 dark:hover:border-slate-700",
+          size === "sm" && "h-8 rounded-lg text-xs",
+          size === "xs" && "h-7 rounded-md text-[11.5px]",
           disabled && "pointer-events-none opacity-50",
           className
         )}
       >
+        {name ? <input type="hidden" name={name} value={currentValue} /> : null}
         <button
           ref={triggerRef}
           id={idProp ?? triggerId}
@@ -250,7 +282,10 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
           disabled={disabled}
           onClick={() => (open ? close() : openMenu())}
           onKeyDown={handleKeyDown}
-          className="flex h-full w-full min-w-0 items-center justify-between gap-2 rounded-lg px-3 text-left focus:outline-none"
+          className={cn(
+            "flex h-full w-full min-w-0 items-center justify-between gap-2 rounded-lg text-start focus:outline-none",
+            size === "xs" ? "px-2" : "px-3",
+          )}
         >
           <span className={cn("truncate", muted && "text-slate-400 dark:text-slate-500")}>
             {displayLabel}
@@ -275,20 +310,20 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
               aria-activedescendant={activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined}
               style={{
                 position: "fixed",
-                zIndex: 50,
+                zIndex: 70,
                 top: pos ? pos.top : 0,
                 left: pos ? pos.left : 0,
                 minWidth: pos ? pos.width : 0,
                 visibility: pos ? "visible" : "hidden",
               }}
               className={cn(
-                "r1-scroll-none max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-popover-foreground p-1 shadow-xl",
+                "r1-scroll-none z-[70] max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-border/80 bg-popover/95 p-1 text-popover-foreground shadow-2xl backdrop-blur-md",
                 "transition-[opacity,transform] duration-150 ease-out",
                 pos ? "translate-y-0 scale-100 opacity-100" : "translate-y-1 scale-[0.98] opacity-0"
               )}
             >
               {options.map((o, i) => {
-                const selected = o.value === String(value ?? "");
+                const selected = o.value === currentValue;
                 return (
                   <div
                     key={`${o.value}-${i}`}
@@ -300,7 +335,8 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                     onMouseMove={() => setActiveIndex(i)}
                     onClick={() => selectOption(i)}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors duration-100",
+                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-sm transition-colors duration-100",
+                      size === "xs" && "px-2 py-1.5 text-xs",
                       selected && "font-medium",
                       o.disabled && "pointer-events-none opacity-40",
                       activeIndex === i

@@ -34,3 +34,4 @@ export * from './r1pt-export-pipeline';
 export * from './r1pt-package-io';
 export * from './runtime-adapter';
 export * from './browser-runtime-adapter';
+export * from './standalone-html-exporter';

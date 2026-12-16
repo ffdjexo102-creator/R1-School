@@ -443,73 +443,215 @@ function deriveDomainBeats(
 
   const focalClause = (idx: number, fallback: string) => clauses[idx] || fallback;
 
+  const isHistorical = /ancient|history|heritage|was[hi]|editorial|art/i.test(ds.domain);
+  const isTechnical = /artificial|software|systems|quantum|physics|architect/i.test(ds.domain);
+  const isBusiness = /business|finance|executive/i.test(ds.domain);
+  const isNatural = /environment|earth|medical|clinical/i.test(ds.domain);
+
   const angleTemplates: Array<{
     suffix: string;
     family: ArchetypeFamily;
     buildPoints: (topicSlice: string, allClauses: string[]) => string[];
-  }> = [
-    {
-      suffix: 'Core Framework',
-      family: 'diagram',
-      buildPoints: (c, all) => [
-        `Foundation: ${c}`,
-        all[1] ? `Supporting Layer: ${all[1]}` : `Context: Essential pillars shaping ${subject}`,
-        all[2] ? `Applied Focus: ${all[2]}` : `Practice: Connecting design principles with outcomes`,
-      ],
-    },
-    {
-      suffix: hasExplicitStats ? 'Measured Outcomes' : 'Evolution & Milestones',
-      family: hasExplicitStats ? 'data-chart' : 'timeline',
-      buildPoints: (c, all) =>
-        hasExplicitStats
-          ? [
-              `Headline Metric: ${c}`,
-              ...all.filter((x) => /\d/.test(x)).slice(0, 3),
-            ].slice(0, 4)
-          : [
-              `Origins: How ${c} established the baseline`,
-              all[1] ? `Shift: ${all[1]}` : `Turning Point: Major developments in ${subject}`,
-              all[2] ? `Modern Era: ${all[2]}` : `Today: Current state and trajectories`,
+  }> = isHistorical
+    ? [
+        {
+          suffix: 'Origins & Rise',
+          family: 'timeline',
+          buildPoints: (c, all) => [
+            `Founding Era: ${c}`,
+            all[1] ? `Expansion: ${all[1]}` : `Turning Point: Formative institutions shaping ${subject}`,
+            all[2] ? `Consolidation: ${all[2]}` : `Continuity: Long-term cultural anchor`,
+          ],
+        },
+        {
+          suffix: 'Institutional Structure',
+          family: 'diagram',
+          buildPoints: (c, all) => [
+            `Governance Layer: ${c}`,
+            all[1] ? `Social Fabric: ${all[1]}` : `Key Mechanism: How order operated across ${subject}`,
+            all[2] ? `Administration: ${all[2]}` : `Legacy: Administrative practices transmitted forward`,
+          ],
+        },
+        {
+          suffix: 'Cultural & Material Bloom',
+          family: 'split',
+          buildPoints: (c, all) => [
+            `Hallmark Expression: ${c}`,
+            all[1] ? `Patronage: ${all[1]}` : `Craft & Knowledge: Defining achievements in ${subject}`,
+            all[2] ? `Exchange: ${all[2]}` : `Synthesis: Shared traditions for ${audience}`,
+          ],
+        },
+        {
+          suffix: 'Shifts & Pressures',
+          family: 'comparison',
+          buildPoints: (c, all) => [
+            `Early Paradigm vs Later Shift: ${c}`,
+            all[1] ? `Tension: ${all[1]}` : `External Forces: Trade, diplomacy, and transformation`,
+            all[2] ? `Adaptation: ${all[2]}` : `Resilience: Structural reform under change`,
+          ],
+        },
+        {
+          suffix: 'Enduring Legacy',
+          family: 'editorial',
+          buildPoints: (c, all) => [
+            `Modern Relevance: ${c}`,
+            all[1] ? `Memory: ${all[1]}` : `Influence: Echoes of ${subject} today`,
+            all[2] ? `Synthesis: ${all[2]}` : `Perspective: Primary takeaway for ${audience}`,
+          ],
+        },
+      ]
+    : isBusiness
+      ? [
+          {
+            suffix: hasExplicitStats ? 'Verified Performance' : 'Market Context',
+            family: hasExplicitStats ? 'data-chart' : 'metric',
+            buildPoints: (c, all) =>
+              hasExplicitStats
+                ? [`Key Metric: ${c}`, ...all.filter((x) => /\d/.test(x)).slice(0, 3)].slice(0, 4)
+                : [
+                    `Opportunity: ${c}`,
+                    all[1] ? `Demand Signal: ${all[1]}` : `Buyer Reality: Priorities for ${audience}`,
+                    all[2] ? `Timing: ${all[2]}` : `Strategic Angle: Why ${subject} matters now`,
+                  ],
+          },
+          {
+            suffix: 'Operating Model',
+            family: 'process',
+            buildPoints: (c, all) => [
+              `Acquisition: ${c}`,
+              all[1] ? `Activation: ${all[1]}` : `Delivery: Core workflow behind ${subject}`,
+              all[2] ? `Retention: ${all[2]}` : `Compounding Value: Sustaining measurable impact`,
             ],
-    },
-    {
-      suffix: 'How It Works',
-      family: 'process',
-      buildPoints: (c, all) => [
-        `Discover: Clarify the core challenge around ${c}`,
-        all[1] ? `Design: ${all[1]}` : `Build: Structure the core approach for ${subject}`,
-        all[2] ? `Validate: ${all[2]}` : `Deliver: Measure outcomes cleanly with ${audience}`,
-        all[3] ? `Scale: ${all[3]}` : `Refine: Sustain quality across real-world scenarios`,
-      ],
-    },
-    {
-      suffix: 'Key Trade-Offs & Comparison',
-      family: 'comparison',
-      buildPoints: (c, all) => [
-        `Scope: Comparing baseline vs. target around ${c}`,
-        all[1] ? `Impact: ${all[1]}` : `Reliability: Structured workflows over ad-hoc steps`,
-        all[2] ? `Clarity: ${all[2]}` : `Speed: Rapid clarity tailored for ${audience}`,
-      ],
-    },
-    {
-      suffix: 'Strategic Pillars',
-      family: 'infographic',
-      buildPoints: (c, all) => [
-        `Pillar One: Primary focus on ${c}`,
-        all[1] ? `Pillar Two: ${all[1]}` : `Pillar Two: Alignment around ${subject}`,
-        all[2] ? `Pillar Three: ${all[2]}` : `Pillar Three: Measurable real-world impact`,
-      ],
-    },
-    {
-      suffix: 'Practical Highlights',
-      family: 'split',
-      buildPoints: (c, all) => [
-        `Insight: ${c}`,
-        all[1] ? `Evidence: ${all[1]}` : `Audience Fit: Tailored clearly for ${audience}`,
-        all[2] ? `Action: ${all[2]}` : `Takeaway: Immediate next moves around ${subject}`,
-      ],
-    },
-  ];
+          },
+          {
+            suffix: 'Competitive Landscape',
+            family: 'comparison',
+            buildPoints: (c, all) => [
+              `Baseline vs Differentiated: ${c}`,
+              all[1] ? `Execution Speed: ${all[1]}` : `Efficiency: Clear advantage around ${subject}`,
+              all[2] ? `Risk Reduction: ${all[2]}` : `Confidence: Built for ${audience}`,
+            ],
+          },
+          {
+            suffix: 'Growth Pillars',
+            family: 'infographic',
+            buildPoints: (c, all) => [
+              `Primary Lever: ${c}`,
+              all[1] ? `Ecosystem Fit: ${all[1]}` : `Scale Path: Expanding ${subject}`,
+              all[2] ? `Accountability: ${all[2]}` : `Outcomes: Tangible milestones ahead`,
+            ],
+          },
+          {
+            suffix: 'Roadmap & Execution',
+            family: 'timeline',
+            buildPoints: (c, all) => [
+              `Immediate Step: ${c}`,
+              all[1] ? `Next Phase: ${all[1]}` : `Validation: Tracking adoption cleanly`,
+              all[2] ? `Maturity: ${all[2]}` : `Horizon: Sustained strategic posture`,
+            ],
+          },
+        ]
+      : isTechnical || isNatural
+        ? [
+            {
+              suffix: 'System Architecture',
+              family: 'diagram',
+              buildPoints: (c, all) => [
+                `Core Layer: ${c}`,
+                all[1] ? `Coupling: ${all[1]}` : `Structure: Essential components of ${subject}`,
+                all[2] ? `Output: ${all[2]}` : `Behavior: Observable behavior across the system`,
+              ],
+            },
+            {
+              suffix: hasExplicitStats ? 'Quantitative Profile' : 'Mechanism Flow',
+              family: hasExplicitStats ? 'data-chart' : 'process',
+              buildPoints: (c, all) =>
+                hasExplicitStats
+                  ? [`Signal: ${c}`, ...all.filter((x) => /\d/.test(x)).slice(0, 3)].slice(0, 4)
+                  : [
+                      `Input Stage: ${c}`,
+                      all[1] ? `Processing: ${all[1]}` : `Interaction: Primary transformation in ${subject}`,
+                      all[2] ? `Equilibrium: ${all[2]}` : `Regulation: Feedback & stability`,
+                    ],
+            },
+            {
+              suffix: 'Comparative Regimes',
+              family: 'comparison',
+              buildPoints: (c, all) => [
+                `Baseline vs Optimized: ${c}`,
+                all[1] ? `Trade-off: ${all[1]}` : `Constraint: Operating boundary for ${subject}`,
+                all[2] ? `Gain: ${all[2]}` : `Reliability: Verified characteristics`,
+              ],
+            },
+            {
+              suffix: 'Key Principles',
+              family: 'infographic',
+              buildPoints: (c, all) => [
+                `Principle 1: ${c}`,
+                all[1] ? `Principle 2: ${all[1]}` : `Principle 2: Coherence across scales`,
+                all[2] ? `Principle 3: ${all[2]}` : `Principle 3: Practical application for ${audience}`,
+              ],
+            },
+            {
+              suffix: 'Real-World Application',
+              family: 'split',
+              buildPoints: (c, all) => [
+                `Practice: ${c}`,
+                all[1] ? `Context: ${all[1]}` : `Evidence: Direct relevance of ${subject}`,
+                all[2] ? `Takeaway: ${all[2]}` : `Summary: Core insights to retain`,
+              ],
+            },
+          ]
+        : [
+            {
+              suffix: 'Core Framework',
+              family: 'diagram',
+              buildPoints: (c, all) => [
+                `Foundation: ${c}`,
+                all[1] ? `Supporting Layer: ${all[1]}` : `Context: Essential pillars shaping ${subject}`,
+                all[2] ? `Applied Focus: ${all[2]}` : `Practice: Connecting principles with outcomes`,
+              ],
+            },
+            {
+              suffix: hasExplicitStats ? 'Measured Outcomes' : 'Evolution & Milestones',
+              family: hasExplicitStats ? 'data-chart' : 'timeline',
+              buildPoints: (c, all) =>
+                hasExplicitStats
+                  ? [`Headline Metric: ${c}`, ...all.filter((x) => /\d/.test(x)).slice(0, 3)].slice(0, 4)
+                  : [
+                      `Origins: How ${c} established the baseline`,
+                      all[1] ? `Shift: ${all[1]}` : `Turning Point: Major developments in ${subject}`,
+                      all[2] ? `Today: ${all[2]}` : `Current Horizon: Contemporary state of ${subject}`,
+                    ],
+            },
+            {
+              suffix: 'Workflow & Mechanics',
+              family: 'process',
+              buildPoints: (c, all) => [
+                `Discover: Clarify the core challenge around ${c}`,
+                all[1] ? `Design: ${all[1]}` : `Build: Structure the core approach for ${subject}`,
+                all[2] ? `Deliver: ${all[2]}` : `Deliver: Measure outcomes cleanly with ${audience}`,
+              ],
+            },
+            {
+              suffix: 'Key Contrasts',
+              family: 'comparison',
+              buildPoints: (c, all) => [
+                `Scope: Comparing baseline vs. target around ${c}`,
+                all[1] ? `Impact: ${all[1]}` : `Reliability: Structured approach over ad-hoc steps`,
+                all[2] ? `Clarity: ${all[2]}` : `Clarity: Tailored directly for ${audience}`,
+              ],
+            },
+            {
+              suffix: 'Essential Dimensions',
+              family: 'infographic',
+              buildPoints: (c, all) => [
+                `Dimension One: ${c}`,
+                all[1] ? `Dimension Two: ${all[1]}` : `Dimension Two: Coherence across ${subject}`,
+                all[2] ? `Dimension Three: ${all[2]}` : `Dimension Three: Concrete practical outcomes`,
+              ],
+            },
+          ];
 
   // Put any clause containing explicit prompt numbers on an analytical chart/metric beat
   const numericClauses = clauses.filter((c) => STAT_TOKEN_RE.test(c));
@@ -616,6 +758,7 @@ export function buildDeterministicBlueprint(args: {
     intent: safeIntent,
     audience,
     tone: visualDirection,
+    deckSeed: args.doc?.id,
     requestedThemeName: args.requestedThemeName ?? preserveExistingDeckTheme,
   });
   const themeName = findTheme(args.requestedThemeName)?.name ?? ds.baseThemeName;
@@ -983,8 +1126,8 @@ export async function planPresentationBlueprint(args: {
       userPrompt: promptParts.join('\n\n'),
       apiKey,
       temperature: 0.35,
-      maxTokens: 3000,
-      timeoutMs: Math.min(18_000, args.timeoutMs ?? 15_000),
+      maxTokens: 5500,
+      timeoutMs: Math.min(35_000, args.timeoutMs ?? 35_000),
       ...(args.signal ? { signal: args.signal } : {}),
       ...(args.model ? { model: args.model } : {}),
     });
@@ -1020,6 +1163,7 @@ export async function planPresentationBlueprint(args: {
       intent: fallbackBlueprint.intentProfile.topic || args.intent,
       audience: parsed.data.intentProfile.audience,
       tone: parsed.data.intentProfile.tone,
+      deckSeed: args.doc?.id,
       requestedThemeName: args.requestedThemeName,
       llmPalette: parsed.data.designSystem.paletteColors,
       llmTypePairing: parsed.data.designSystem.fontPair,

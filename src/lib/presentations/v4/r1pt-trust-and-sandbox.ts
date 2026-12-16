@@ -307,6 +307,23 @@ export const RuntimeBridgeMessageSchema = z.discriminatedUnion('type', [
       protocol: z.literal(BRIDGE_PROTOCOL_VERSION),
       nonce: z.string().trim().min(16).max(128),
       source: z.literal('r1-scene'),
+      type: z.literal('scene:fullscreen'),
+    })
+    .strict(),
+  z
+    .object({
+      protocol: z.literal(BRIDGE_PROTOCOL_VERSION),
+      nonce: z.string().trim().min(16).max(128),
+      source: z.literal('r1-scene'),
+      type: z.literal('scene:chapter'),
+      index: z.number().int().min(0).max(500),
+    })
+    .strict(),
+  z
+    .object({
+      protocol: z.literal(BRIDGE_PROTOCOL_VERSION),
+      nonce: z.string().trim().min(16).max(128),
+      source: z.literal('r1-scene'),
       type: z.literal('scene:error'),
       code: z.string().trim().min(1).max(64),
       message: z.string().trim().min(1).max(300),
@@ -375,7 +392,7 @@ export const R1ptIntegrityAssetDigestSchema = z
     sha256: z.string().regex(SHA256_HEX_RE),
     byteLength: z.number().int().positive(),
     mimeType: z.string().trim().min(1).max(120),
-    category: z.enum(['image', 'graphic', 'font', 'audio', 'video']),
+    category: z.enum(['image', 'graphic', 'font', 'audio', 'video', 'model']),
   })
   .strict();
 

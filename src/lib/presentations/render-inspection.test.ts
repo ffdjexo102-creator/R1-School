@@ -206,6 +206,25 @@ describe('geometry', () => {
     Object.defineProperty(wrapper, 'scrollHeight', { value: 720 });
     expect(kinds(inspect(root))).not.toContain('clipped');
   });
+
+  it('still catches clipped text when a child uses pure CSS rotation (scale = 1)', () => {
+    const root = stage(
+      '<div class="card" style="overflow:hidden"><span style="transform:matrix(0.707, 0.707, -0.707, 0.707, 0, 0)">Rotated badge</span>Overflowing body copy</div>',
+    );
+    const card = root.querySelector('.card') as HTMLElement;
+    Object.defineProperty(card, 'clientWidth', { value: 200 });
+    Object.defineProperty(card, 'scrollWidth', { value: 320 });
+    expect(kinds(inspect(root))).toContain('clipped');
+  });
+
+  it('flags text-vs-timeline-bar overlap as an overlap defect', () => {
+    const root = stage(
+      '<h2 class="tl-era">Era Label</h2><div class="tl-bar" style="background-color:#047857"></div>',
+    );
+    (root.querySelector('.tl-era') as HTMLElement).getBoundingClientRect = () => rect(100, 120, 200, 32);
+    (root.querySelector('.tl-bar') as HTMLElement).getBoundingClientRect = () => rect(80, 134, 800, 3);
+    expect(kinds(inspect(root))).toContain('overlap');
+  });
 });
 
 describe('assets', () => {

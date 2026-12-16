@@ -652,6 +652,7 @@ export function renderArtDirectedSlideScene(args: {
       const events = model.timeline ??
         model.nodes.slice(0, 4).map((n, i) => ({ era: `Stage 0${i + 1}`, title: n.label, detail: n.detail }));
       const clkSvg = renderR1IconSvg('clock', { size: 16, color: 'currentColor' });
+      const tlCount = Math.max(2, Math.min(4, events.length));
       innerHtml = [
         `  <header class="art-hdr">`,
         `    <div class="art-hdr-main">`,
@@ -662,31 +663,26 @@ export function renderArtDirectedSlideScene(args: {
         `    <span class="art-hdr-num" aria-hidden="true">${slideNumStr}</span>`,
         `  </header>`,
         `  <div class="tl-stage">`,
-        `    <div class="r1-timeline-axis-line tl-bar"></div>`,
-        `    <ol class="tl-track" style="grid-template-columns: repeat(${Math.max(2, Math.min(4, events.length))}, minmax(0, 1fr));">`,
-        ...events.slice(0, 4).map(
-          (ev, idx) => [
-            `      <li class="tl-item r1-choreo-stagger-${idx + 1}">`,
-            `        <span class="tl-era">${escHtml(ev.era)}</span>`,
-            `        <span class="tl-dot"></span>`,
-            `        <article class="tl-card">`,
-            `          <h2 class="tl-h2">${escHtml(ev.title)}</h2>`,
-            `          <p class="tl-p">${escHtml(ev.detail)}</p>`,
-            `        </article>`,
-            `      </li>`,
-          ].join('\n'),
-        ),
-        `    </ol>`,
+        `    <div class="tl-track" style="--tl-count: ${tlCount}; grid-template-columns: repeat(${tlCount}, minmax(0, 1fr));">`,
+        `      <div class="r1-timeline-axis-line tl-bar" aria-hidden="true"></div>`,
+        ...events.slice(0, 4).flatMap((ev, idx) => [
+          `      <span class="tl-era r1-choreo-stagger-${idx + 1}" style="grid-column: ${idx + 1};">${escHtml(ev.era)}</span>`,
+          `      <span class="tl-dot r1-choreo-stagger-${idx + 1}" style="grid-column: ${idx + 1};" aria-hidden="true"></span>`,
+          `      <article class="tl-card r1-choreo-stagger-${idx + 1}" style="grid-column: ${idx + 1};">`,
+          `        <h2 class="tl-h2">${escHtml(ev.title)}</h2>`,
+          `        <p class="tl-p">${escHtml(ev.detail)}</p>`,
+          `      </article>`,
+        ]),
+        `    </div>`,
         `  </div>`,
       ].join('\n');
       extraCss = [
-        `.tl-stage { position: relative; display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }`,
-        `.tl-bar { position: relative; top: 44px; height: 3px; width: 100%; background: var(--slide-accent); opacity: 0.45; border-radius: 2px; }`,
-        `.tl-track { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; align-items: stretch; }`,
-        `.tl-item { display: flex; flex-direction: column; gap: 14px; }`,
-        `.tl-era { font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slide-accent); }`,
-        `.tl-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--slide-accent); border: 4px solid var(--slide-bg); box-shadow: 0 0 0 2px var(--slide-accent); }`,
-        `.tl-card { background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 14px; padding: 18px 20px; flex: 1; display: flex; flex-direction: column; gap: 8px; }`,
+        `.tl-stage { position: relative; display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; min-width: 0; }`,
+        `.tl-track { display: grid; grid-template-rows: minmax(28px, auto) 24px minmax(0, 1fr); column-gap: 20px; row-gap: 10px; align-items: stretch; min-width: 0; }`,
+        `.tl-bar { grid-column: 1 / -1; grid-row: 2; align-self: center; height: 3px; width: 100%; background: var(--slide-accent); opacity: 0.45; border-radius: 2px; z-index: 0; }`,
+        `.tl-era { grid-row: 1; align-self: end; min-width: 0; font-family: var(--r1-font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slide-accent); overflow-wrap: break-word; }`,
+        `.tl-dot { grid-row: 2; align-self: center; justify-self: start; width: 18px; height: 18px; border-radius: 50%; background: var(--slide-accent); border: 4px solid var(--slide-bg); box-shadow: 0 0 0 2px var(--slide-accent); z-index: 1; }`,
+        `.tl-card { grid-row: 3; min-width: 0; background: var(--slide-surface); border: 1px solid var(--slide-line); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: break-word; }`,
         `.tl-h2 { font-size: 19px; color: var(--slide-text); margin: 0; }`,
         `.tl-p { font-size: 14.5px; line-height: 1.42; color: var(--slide-muted); margin: 0; }`,
       ];

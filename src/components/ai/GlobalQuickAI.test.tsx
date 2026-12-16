@@ -11,9 +11,13 @@ describe('Global Quick AI Tutor — desktop-only, reuse', () => {
   const shellSrc = read('src/components/layout/AppShell.tsx');
   const chatRouteSrc = read('src/app/api/ai/chat/route.ts');
 
-  it('launcher is desktop-only (hidden md:block / hidden md:flex)', () => {
+  it('launcher is desktop-only edge rail and docked panel (no bottom-right FAB)', () => {
     expect(compSrc).toContain('hidden md:block');
     expect(compSrc).toContain('hidden md:flex');
+    expect(compSrc).toContain('quick-ai-rail-open');
+    expect(compSrc).toContain('quick-ai-sidebar');
+    expect(compSrc).toContain('quick-ai-resize-handle');
+    expect(compSrc).not.toContain('r1-quick-ai-fab');
     expect(compSrc).not.toContain('neon');
     expect(compSrc).not.toContain('glass');
   });
@@ -43,8 +47,9 @@ describe('Global Quick AI Tutor — desktop-only, reuse', () => {
     expect(compSrc).toContain('!text');
   });
 
-  it('AppShell injects GlobalQuickAI globally, not on auth/landing/welcome', () => {
+  it('AppShell injects GlobalQuickAI globally, suppresses it on /ai-tutor and editor workspaces', () => {
     expect(shellSrc).toContain('GlobalQuickAI');
+    expect(shellSrc).toContain('/ai-tutor');
     expect(shellSrc).toContain('isAuthPage');
     expect(shellSrc).toContain('isLandingPage');
     expect(shellSrc).toContain('isWelcomePage');

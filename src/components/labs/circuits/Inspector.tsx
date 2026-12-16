@@ -21,6 +21,7 @@ import { units } from "./Canvas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select } from "@/components/ui/select";
 
 function Numeric({
   name,
@@ -350,9 +351,10 @@ export default function Inspector(props: Props) {
                 {(component.type === "voltage" ||
                   component.type === "current") && (
                   <>
-                    <label className="field">
+                    <div className="field">
                       <span>Transient waveform</span>
-                      <select
+                      <Select
+                        size="sm"
                         name="waveform"
                         aria-label="Transient waveform"
                         defaultValue={component.waveform.type}
@@ -365,8 +367,8 @@ export default function Inspector(props: Props) {
                         <option value="dc">Constant DC</option>
                         <option value="sine">Sine</option>
                         <option value="pulse">Pulse</option>
-                      </select>
-                    </label>
+                      </Select>
+                    </div>
                     {effectiveWave !== "dc" && (
                       <>
                         <Numeric
@@ -523,9 +525,10 @@ export default function Inspector(props: Props) {
                 }}
               >
                 {["a", "b"].map((key) => (
-                  <label className="field" key={key}>
+                  <div className="field" key={key}>
                     <span>Endpoint {key.toUpperCase()}</span>
-                    <select
+                    <Select
+                      size="sm"
                       name={key}
                       aria-label={`Endpoint ${key.toUpperCase()}`}
                       defaultValue={endpointKey(wire[key as "a" | "b"])}
@@ -535,8 +538,8 @@ export default function Inspector(props: Props) {
                           {r.label}
                         </option>
                       ))}
-                    </select>
-                  </label>
+                    </Select>
+                  </div>
                 ))}
                 <Button size="sm" type="submit" className="w-full justify-between">
                   Reconnect wire <ChevronRight size={14} />
@@ -699,9 +702,10 @@ export default function Inspector(props: Props) {
               label="Nonlinear relative tolerance"
               value={doc.settings.tolerance}
             />
-            <label className="field">
+            <div className="field">
               <span>Initialization</span>
-              <select
+              <Select
+                size="sm"
                 name="initialization"
                 aria-label="Initialization"
                 defaultValue={doc.settings.initialization}
@@ -710,8 +714,8 @@ export default function Inspector(props: Props) {
                 <option value="explicit">
                   Explicit capacitor / inductor states
                 </option>
-              </select>
-            </label>
+              </Select>
+            </div>
             <p className="field-note">
               Explicit mode uses each capacitor&apos;s initial voltage and each
               inductor&apos;s initial current. Contradictory states are reported,

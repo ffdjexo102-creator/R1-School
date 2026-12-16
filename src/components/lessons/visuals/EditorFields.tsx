@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { Select as CustomSelect } from '@/components/ui/select';
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -89,17 +90,18 @@ export function Select({
   ariaLabel?: string;
 }) {
   return (
-    <select
+    <CustomSelect
+      size="sm"
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(inputCls, 'pe-7')}
+      className="w-full"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
-    </select>
+    </CustomSelect>
   );
 }

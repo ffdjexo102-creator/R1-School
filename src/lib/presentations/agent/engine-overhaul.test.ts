@@ -11,6 +11,7 @@ import { buildFallbackShardOperations, buildInstantCoverOperations } from './arc
 import { transformSlideContent } from './content-transformer';
 import { checkDeckVariety, sceneLayoutSignature } from './creative-direction';
 import { synthesizeDesignSystem } from './design-system';
+import { stageCssVars } from '../stage-baseline';
 import { inspectDesign } from './design';
 import { inspectDesignComposition } from './design-review';
 import { inspectDeckIntegrity } from './integrity';
@@ -362,5 +363,59 @@ describe('5-Subject Deck Generation, Sanitizer Idempotency & Composition Variety
     for (const ev of timeline.timeline ?? []) {
       expect(ev.title.replace(/[^A-Za-z0-9]/g, '').length).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it('produces genuinely distinct visual identities per topic, emits unified CSS vars, and removes hardcoded English SVG banners', () => {
+    const topics = [
+      'Create a presentation about the Ottoman Empire',
+      'Create a presentation about Quantum Optics and Laser Physics',
+      'Create a presentation about Enterprise SaaS Strategy and Market Growth',
+    ];
+    const seenThemes = new Set<string>();
+    const seenBg = new Set<string>();
+    for (let i = 0; i < topics.length; i += 1) {
+      const baseDoc = { ...createPresentation(`Deck ${i + 1}`), slides: [createSlide('Starter')] };
+      const bp = buildDeterministicBlueprint({ intent: topics[i], doc: baseDoc, desiredSlideCount: 6 });
+      const dir = blueprintToCreativeDirection(bp);
+      const bpSlides = blueprintSlidesAsInputs(bp);
+      const ops = [
+        ...buildFallbackShardOperations({
+          shard: { shardIndex: 0, startSlide: 1, endSlide: 3 },
+          totalSlides: 6,
+          intent: topics[i],
+          blueprintSlides: bpSlides,
+          direction: dir,
+          hasExistingSlide: true,
+          defaultSlideId: baseDoc.slides[0].id,
+        }),
+        ...buildFallbackShardOperations({
+          shard: { shardIndex: 1, startSlide: 4, endSlide: 6 },
+          totalSlides: 6,
+          intent: topics[i],
+          blueprintSlides: bpSlides,
+          direction: dir,
+          hasExistingSlide: true,
+          defaultSlideId: baseDoc.slides[0].id,
+        }),
+      ];
+      const pipe = runPipeline(baseDoc, ops, baseDoc.slides[0].id, false);
+      expect(pipe.ok).toBe(true);
+      if (!pipe.ok) return;
+
+      seenThemes.add(pipe.document.theme?.name ?? '');
+      seenBg.add(pipe.document.theme?.tokens?.bg ?? '');
+
+      const vars = stageCssVars(pipe.document.theme);
+      expect(vars['--r1-color-bg']).toBe(vars['--r1-bg']);
+      expect(vars['--r1-color-accent']).toBe(vars['--r1-accent']);
+      expect(vars['--r1-color-surface-alt']).toBe(vars['--r1-surface-alt']);
+
+      const allMarkup = pipe.document.slides.map((s) => s.source?.html ?? '').join('\n');
+      expect(allMarkup).not.toContain('MULTI-LAYER REASONING LATTICE');
+      expect(allMarkup).not.toContain('CONTINUOUS FEEDBACK LOOP');
+      expect(allMarkup).not.toContain('PLANETARY SYSTEM EQUILIBRIUM');
+    }
+    expect(seenThemes.size).toBe(3);
+    expect(seenBg.size).toBe(3);
   });
 });

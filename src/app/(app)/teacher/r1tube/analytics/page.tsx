@@ -18,6 +18,7 @@ import {
   percentChange,
 } from '@/components/r1tube/studio/format';
 import { R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
+import { Select } from '@/components/ui/select';
 import { useI18n } from '@/lib/i18n/provider';
 import type { AnalyticsBucket, StudioAnalytics } from '@/lib/r1tube/types';
 
@@ -199,12 +200,14 @@ export default function StudioAnalyticsPage() {
               <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
                 {t('r1studio.analytics.topVideos')}
               </h2>
-              <label className="flex items-center gap-2 text-[12px] text-slate-500">
-                {t('r1studio.analytics.videoFilter')}
-                <select
+              <div className="flex items-center gap-2 text-[12px] text-slate-500">
+                <span>{t('r1studio.analytics.videoFilter')}</span>
+                <Select
+                  size="sm"
                   value={videoId}
                   onChange={(e) => setVideoId(e.target.value)}
-                  className="h-8 max-w-[220px] rounded-md border border-slate-200 bg-transparent px-2 text-[12px] dark:border-slate-700"
+                  aria-label={t('r1studio.analytics.videoFilter')}
+                  className="max-w-[220px]"
                 >
                   <option value="">{t('r1studio.analytics.allVideos')}</option>
                   {[...titles.entries()].map(([vid, title]) => (
@@ -212,8 +215,8 @@ export default function StudioAnalyticsPage() {
                       {title}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </div>
             </div>
 
             {videosSorted.length === 0 ? (

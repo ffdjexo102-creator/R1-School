@@ -76,8 +76,10 @@ describe('AnimatedSlideStage (Studio 4.0 React Stage Integration)', () => {
     fireEvent.click(screen.getByTestId('r1-ctrl-pause'));
     expect(screen.getByTestId('r1-ctrl-status').textContent).toContain('paused');
 
-    // Change speed and clean unmount
-    fireEvent.change(screen.getByTestId('r1-ctrl-rate'), { target: { value: '1.5' } });
+    // Change speed via modern custom Select and clean unmount
+    const rateTrigger = screen.getByTestId('r1-ctrl-rate').querySelector('[role="combobox"]') as HTMLElement;
+    fireEvent.click(rateTrigger);
+    fireEvent.click(screen.getByRole('option', { name: '1.5x' }));
     expect(screen.getByTestId('r1-ctrl-status').textContent).toContain('Slide 2/2');
 
     fireEvent.click(screen.getByTestId('r1-ctrl-stop'));

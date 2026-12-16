@@ -11,7 +11,13 @@ import { validateVisuals } from './visual-objects/types';
 import { repairJsonText } from './json-repair';
 import { resolveAiKey } from '@/lib/ai/resolve-key';
 import { getActiveProviderConfig } from '@/lib/ai/provider-registry';
-import { GEMINI_INFERENCE_DEFAULTS, getGeminiModel, getGeminiFallbackModel, geminiErrorToR1Error } from '@/lib/ai/gemini';
+import {
+  FALLBACK_GEMINI_MODELS,
+  GEMINI_INFERENCE_DEFAULTS,
+  getGeminiModel,
+  getGeminiFallbackModel,
+  geminiErrorToR1Error,
+} from '@/lib/ai/gemini';
 import { isProviderError, parseRetryAfterHeader } from '@/lib/ai/providers/errors';
 import type { ContentPart } from '@/lib/ai/providers/types';
 
@@ -43,7 +49,8 @@ function getDefaultModel(): string {
 function getFallbackModels(): string[] {
   const primary = getGeminiModel();
   const fallback = getGeminiFallbackModel();
-  return primary === fallback ? [primary] : [primary, fallback];
+  const list = [primary, fallback, ...FALLBACK_GEMINI_MODELS];
+  return list.filter((m, idx) => Boolean(m) && list.indexOf(m) === idx);
 }
 
 /**
@@ -428,13 +435,12 @@ async function callLlmOnce(options: LlmCallOptions): Promise<string> {
       }
       if ([500, 502, 503, 429, 404].includes(response.status)) {
         if (
-          candidateModels.length === 1 &&
           transientRetries < 1 &&
           !options.noRetry &&
           [429, 500, 502, 503].includes(response.status)
         ) {
           transientRetries += 1;
-          const waitMs = Math.min(3_000, lastRetryAfterMs ?? 300);
+          const waitMs = Math.min(2_000, lastRetryAfterMs ?? 350);
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           idx -= 1;
           continue;
@@ -561,15 +567,19 @@ CRITICAL: your previous reply was not valid JSON, so it cannot be used. Reply ag
 export async function generateJson<T>(options: LlmCallOptions): Promise<T> {
   const maxLoops = options.noRetry ? 1 : 2;
   let lastErr: unknown;
+  let retryWithJsonHint = false;
   for (let attempt = 0; attempt < maxLoops; attempt += 1) {
+    let called = false;
     try {
       const attemptOptions =
-        attempt === 0
+        attempt === 0 || !retryWithJsonHint
           ? options
           : { ...options, userPrompt: `${options.userPrompt}${RETRY_JSON_INSTRUCTION}` };
       const raw = await callLlmOnce(attemptOptions);
+      called = true;
       return extractJson(raw) as T;
     } catch (err) {
+      retryWithJsonHint = called;
       lastErr = err;
       console.error(`[lessons:llm] attempt ${attempt + 1} failed`, err);
       if (options.signal?.aborted) break;

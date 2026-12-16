@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, Pencil, Plus, Search, Trash2, Upload, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StudioHeader } from '@/components/r1tube/studio/StudioShell';
@@ -351,49 +352,52 @@ export default function StudioContentPage() {
           />
         </div>
 
-        <select
+        <Select
+          size="sm"
           value={mediaKind}
           onChange={(e) => {
             setMediaKind(e.target.value as MediaFilter);
             setPage(1);
           }}
           aria-label={t('r1studio.content.media')}
-          className="h-9 rounded-md border border-slate-200 bg-transparent px-2 text-[12px] dark:border-slate-700"
+          className="h-9 min-w-[130px] w-auto"
         >
           <option value="all">{t('r1studio.content.mediaAll')}</option>
           <option value="hosted">{t('r1studio.content.mediaHosted')}</option>
           <option value="external">{t('r1studio.content.mediaExternal')}</option>
-        </select>
+        </Select>
 
-        <select
+        <Select
+          size="sm"
           value={accessMode}
           onChange={(e) => {
             setAccessMode(e.target.value as AccessFilter);
             setPage(1);
           }}
           aria-label={t('r1studio.content.access')}
-          className="h-9 rounded-md border border-slate-200 bg-transparent px-2 text-[12px] dark:border-slate-700"
+          className="h-9 min-w-[130px] w-auto"
         >
           <option value="all">{t('r1studio.content.access')}</option>
           <option value="free">{t('studio.access.free')}</option>
           <option value="paid">{t('studio.access.paid')}</option>
-        </select>
+        </Select>
 
-        <select
+        <Select
+          size="sm"
           value={sort}
           onChange={(e) => {
             setSort(e.target.value as SortMode);
             setPage(1);
           }}
           aria-label={t('r1studio.content.sort')}
-          className="h-9 rounded-md border border-slate-200 bg-transparent px-2 text-[12px] dark:border-slate-700"
+          className="h-9 min-w-[140px] w-auto"
         >
           <option value="recent">{t('r1studio.content.sortRecent')}</option>
           <option value="oldest">{t('r1studio.content.sortOldest')}</option>
           <option value="views">{t('r1studio.content.sortViews')}</option>
           <option value="title">{t('r1studio.content.sortTitle')}</option>
           <option value="published">{t('r1studio.content.sortPublished')}</option>
-        </select>
+        </Select>
 
         {hasFilters && (
           <Button size="sm" variant="ghost" onClick={clearFilters}>

@@ -4,9 +4,10 @@ import { requireAuth } from '@/lib/auth/rbac';
 import { originGuard } from '@/lib/auth/origin';
 import { rateLimit } from '@/lib/rate-limit';
 import { R1_FILE_BUCKET, objectKeyFor } from '@/lib/files/types';
-import { canonicalizeUploadedFile, sameFileFormatFamily, validateUpload } from '@/lib/files/validation';
+import { canonicalizeUploadedFile, classifyStorageUploadError, sameFileFormatFamily, validateUpload } from '@/lib/files/validation';
 import { isUploadBlobLike } from '@/lib/files/image-magic';
 import { sha256 } from '@/lib/files/duplicates';
+import { forwardToTrustedCloud, isDesktopCloudProxyActive } from '@/lib/desktop/cloud-proxy';
 
 export const runtime = 'nodejs';
 
@@ -30,6 +31,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     userId: auth.user.id,
   });
   if (limited.response) return limited.response;
+
+  if (isDesktopCloudProxyActive()) {
+    const proxied = await forwardToTrustedCloud(req, { requireAuthToken: true, fallbackOnUnreachable: true });
+    if (proxied) return proxied;
+  }
 
   const supabase = createServerSupabaseClient();
   const { data: file } = await supabase
@@ -81,7 +87,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const { error: upErr } = await service.storage
     .from(R1_FILE_BUCKET)
     .upload(key, bytes, { contentType: finalMime, upsert: false });
-  if (upErr) return NextResponse.json({ error: 'Upload failed.' }, { status: 500 });
+  if (upErr) {
+    console.error('[api/files/versions] storage upload failed:', upErr);
+    const classified = classifyStorageUploadError(upErr);
+    return NextResponse.json({ error: classified.error }, { status: classified.status });
+  }
 
   const { error: updErr } = await supabase
     .from('r1_files')

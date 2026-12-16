@@ -12,7 +12,7 @@ import type { PresentationIRv4 } from './ir';
 
 // ─── Constants & Caps ──────────────────────────────────────────────────────────
 
-export const ASSET_CATEGORIES = ['image', 'graphic', 'font', 'audio', 'video'] as const;
+export const ASSET_CATEGORIES = ['image', 'graphic', 'font', 'audio', 'video', 'model'] as const;
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
 export const AssetCategorySchema = z.enum(ASSET_CATEGORIES);
 
@@ -24,6 +24,7 @@ export const ASSET_CATEGORY_MAX_BYTES: Record<AssetCategory, number> = {
   font: 10 * 1024 * 1024, // 10 MiB (woff2/woff/ttf/otf)
   audio: 30 * 1024 * 1024, // 30 MiB
   video: 50 * 1024 * 1024, // 50 MiB
+  model: 50 * 1024 * 1024, // 50 MiB (.glb)
 };
 
 const CATEGORY_PACKAGE_DIR: Record<AssetCategory, string> = {
@@ -32,10 +33,11 @@ const CATEGORY_PACKAGE_DIR: Record<AssetCategory, string> = {
   font: 'assets/fonts',
   audio: 'assets/audio',
   video: 'assets/video',
+  model: 'assets/models',
 };
 
 const PACKAGE_PATH_RE =
-  /^assets\/(images|graphics|fonts|audio|video)\/[a-z0-9][a-z0-9._-]{0,120}\.[a-z0-9]{2,8}$/;
+  /^assets\/(images|graphics|fonts|audio|video|models)\/[a-z0-9][a-z0-9._-]{0,120}\.[a-z0-9]{2,8}$/;
 
 export const SUPPORTED_ASSET_MIME_MAP: Record<string, { category: AssetCategory; ext: string }> = {
   'image/png': { category: 'image', ext: 'png' },
@@ -53,6 +55,7 @@ export const SUPPORTED_ASSET_MIME_MAP: Record<string, { category: AssetCategory;
   'audio/mp4': { category: 'audio', ext: 'm4a' },
   'video/mp4': { category: 'video', ext: 'mp4' },
   'video/webm': { category: 'video', ext: 'webm' },
+  'model/gltf-binary': { category: 'model', ext: 'glb' },
 };
 
 const MIME_ALIASES: Record<string, string> = {
@@ -167,6 +170,16 @@ function u32BE(bytes: Uint8Array, offset: number): number {
       (bytes[offset + 1] << 16) |
       (bytes[offset + 2] << 8) |
       bytes[offset + 3]) >>>
+    0
+  );
+}
+
+function u32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    (bytes[offset] |
+      (bytes[offset + 1] << 8) |
+      (bytes[offset + 2] << 16) |
+      (bytes[offset + 3] << 24)) >>>
     0
   );
 }
@@ -340,6 +353,42 @@ function inspectAudioOrVideoBinary(
   return null;
 }
 
+function inspectGlbBinary(bytes: Uint8Array): AssetInspectionResult | null {
+  // glTF binary (.glb): magic 'glTF', uint32LE version===2, uint32LE length, initial JSON chunk
+  if (!hasMagicBytes(bytes, [0x67, 0x6c, 0x54, 0x46])) {
+    return null;
+  }
+  if (bytes.length < 20) {
+    return { ok: false, code: 'corrupted', error: 'Truncated glTF binary (.glb) header.' };
+  }
+  const version = u32LE(bytes, 4);
+  const totalLength = u32LE(bytes, 8);
+  if (version !== 2) {
+    return {
+      ok: false,
+      code: 'corrupted',
+      error: `Unsupported glTF binary version (${version}; expected 2).`,
+    };
+  }
+  if (totalLength !== bytes.byteLength) {
+    return {
+      ok: false,
+      code: 'corrupted',
+      error: `Corrupted glTF binary (.glb): declared length (${totalLength}) differs from byte length (${bytes.byteLength}).`,
+    };
+  }
+  const chunkLength = u32LE(bytes, 12);
+  const chunkType = u32LE(bytes, 16);
+  if (chunkType !== 0x4e4f534a || chunkLength === 0 || 20 + chunkLength > bytes.byteLength) {
+    return {
+      ok: false,
+      code: 'corrupted',
+      error: 'Corrupted glTF binary (.glb): invalid or out-of-bounds initial JSON chunk.',
+    };
+  }
+  return { ok: true, category: 'model', mimeType: 'model/gltf-binary', extension: 'glb' };
+}
+
 /**
  * Validate binary magic bytes and structure for images, graphics, fonts, audio,
  * and video without trusting client MIME labels or filename extensions alone.
@@ -392,6 +441,25 @@ export function inspectAssetBinary(
       };
     }
     return fontRes;
+  }
+
+  // glTF binary 3D models (.glb)
+  const glbRes = inspectGlbBinary(bytes);
+  if (glbRes) {
+    if (!glbRes.ok) return glbRes;
+    const rawExplicitMime = (declaredMime ?? '').split(';')[0].trim().toLowerCase();
+    const isGenericDeclared =
+      !rawExplicitMime ||
+      rawExplicitMime === 'application/octet-stream' ||
+      rawExplicitMime === 'binary/octet-stream';
+    if (!isGenericDeclared && declaredNorm && declaredNorm !== glbRes.mimeType) {
+      return {
+        ok: false,
+        code: 'mime_mismatch',
+        error: `Declared MIME "${declaredMime}" conflicts with detected ${glbRes.mimeType}.`,
+      };
+    }
+    return glbRes;
   }
 
   // Raster images (reusing verified R1 magic sniffer)
@@ -794,6 +862,20 @@ export function auditPresentationAssets(
       }
     });
   });
+
+  // Validate interactive bundle extension asset refs (e.g. bundled 3D models)
+  const interactiveBundle = doc.extensions?.r1InteractiveBundle;
+  if (interactiveBundle && typeof interactiveBundle === 'object' && !Array.isArray(interactiveBundle)) {
+    const bundleAssets = (interactiveBundle as Record<string, unknown>).assets;
+    if (bundleAssets && typeof bundleAssets === 'object' && !Array.isArray(bundleAssets)) {
+      for (const [assetKey, rawRef] of Object.entries(bundleAssets)) {
+        const parsedRef = AssetRefSchema.safeParse(rawRef);
+        if (parsedRef.success) {
+          checkRef(parsedRef.data, `extensions.r1InteractiveBundle.assets.${assetKey}`);
+        }
+      }
+    }
+  }
 
   // Check records declared directly in doc.assets.assets
   for (const [assetId, rec] of Object.entries(doc.assets.assets)) {

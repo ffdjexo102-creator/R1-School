@@ -328,4 +328,63 @@ describe('AndroidOfflineR1ptPlayer (Hardened WebView & Controls)', () => {
     expect(html).toContain("el.kind === 'timeline'");
     expect(html).toContain("el.kind === 'flowchart'");
   });
+
+  it('builds offline interactive 3D bundle HTML with inline base64 assets, WebView bridge, and connect-src none CSP', () => {
+    const assetBytes = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00]);
+    const pkg: MobileExtractedR1ptPackage = {
+      ok: true,
+      trustState: 'unsigned-local',
+      authenticity: { status: 'unsigned', reason: 'Unsigned local bundle.' },
+      manifestSha256: 'c'.repeat(64),
+      filesVerified: 3,
+      manifest: {
+        formatVersion: '1.0.0',
+        entrypoints: { offlinePlayer: 'player/index.html' },
+        presentation: { id: 'muscles-3d', title: 'Muscles 3D', slideCount: 1, stage: { width: 1920, height: 1080 } },
+        files: [],
+      },
+      presentation: {
+        id: 'muscles-3d',
+        title: 'Muscles 3D',
+        stage: { width: 1920, height: 1080 },
+        assets: {
+          assets: {
+            asset_model_1: {
+              assetId: 'asset_model_1',
+              category: 'model',
+              mimeType: 'model/gltf-binary',
+              sha256: 'd'.repeat(64),
+              packagePath: 'assets/models/test.glb',
+            },
+          },
+        },
+        extensions: {
+          r1InteractiveBundle: {
+            version: '1.0.0',
+            entrypoint: 'player/index.html',
+            kind: 'interactive-3d-deck',
+            assets: {
+              model: { assetId: 'asset_model_1', category: 'model' },
+            },
+          },
+        },
+        slides: [{ id: 'ch-0', elements: [] }],
+      },
+      themeCss: '',
+      fontDataUrls: [],
+      assetDataUrls: new Map([['asset_model_1', 'data:model/gltf-binary;base64,Z2xURgIAAAA=']]),
+      extractedFiles: new Map<string, Uint8Array>([
+        ['player/index.html', new TextEncoder().encode('<!DOCTYPE html><html><head><title>3D</title></head><body><canvas id="scene"></canvas></body></html>')],
+        ['assets/models/test.glb', assetBytes],
+      ]),
+    };
+
+    const html = buildAndroidOfflineR1ptHtml(pkg, { initialReducedMotion: false });
+    expect(html).toContain("connect-src 'none'");
+    expect(html).toContain('window.__R1_INLINE_ASSETS_B64__');
+    expect(html).toContain('Z2xURgIAAAA=');
+    expect(html).toContain('window.__r1Player');
+    expect(html).toContain('ReactNativeWebView');
+    expect(html).not.toMatch(/https?:\/\//i);
+  });
 });

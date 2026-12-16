@@ -618,7 +618,7 @@ export const ar: Messages = {
   'settings.modelIds': 'معرّفات النماذج',
   'settings.modelIdsHint': 'اكتب أي معرّف نموذج يقدمه هذا المزود. تُتجاهل الخانات الفارغة.',
   'settings.modelSlot': 'النموذج {n}',
-  'settings.modelSlotPlaceholder': 'مثال: gemini-3.7-flash',
+  'settings.modelSlotPlaceholder': 'مثال: gemini-3.8-flash',
   'settings.modelSlotDuplicate': 'يجب أن يكون كل معرّف نموذج مختلفًا.',
   'settings.addWithoutModels': 'يمكنك إضافة المزود الآن ثم ملء معرّفات النماذج لاحقًا.',
   'settings.saveModelIds': 'حفظ معرّفات النماذج',

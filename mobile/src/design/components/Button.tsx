@@ -62,7 +62,11 @@ export function Button({
     primary: { bg: theme.accent, fg: theme.onAccent, border: 'transparent' },
     secondary: { bg: theme.surface, fg: theme.text, border: theme.borderStrong },
     ghost: { bg: 'transparent', fg: theme.accentText, border: 'transparent' },
-    danger: { bg: theme.danger, fg: '#FFFFFF', border: 'transparent' },
+    danger: {
+      bg: theme.danger,
+      fg: theme.scheme === 'dark' ? '#111111' : '#FFFFFF',
+      border: 'transparent',
+    },
   }[variant];
 
   const height = size === 'lg' ? hitTarget.comfortable : hitTarget.min;
@@ -98,7 +102,7 @@ export function Button({
           height,
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          borderRadius: radius.md,
+          borderRadius: radius.sm,
           opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
         },
         fullWidth && styles.fullWidth,

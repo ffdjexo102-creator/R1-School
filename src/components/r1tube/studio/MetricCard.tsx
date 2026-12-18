@@ -29,23 +29,23 @@ export function MetricCard({ label, value, delta, unavailableHint, className }: 
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900',
+        'rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)]',
         className
       )}
     >
-      <p className="truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <p className="truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
         {label}
       </p>
-      <p className="mt-1.5 text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-slate-900 dark:text-white">
+      <p className="mt-1.5 text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--color-text-primary)]">
         {value}
       </p>
       {text !== null ? (
         <p
           className={cn(
             'mt-1 inline-flex items-center gap-1 text-[12px] font-medium tabular-nums',
-            direction === 'up' && 'text-emerald-600 dark:text-emerald-400',
-            direction === 'down' && 'text-red-600 dark:text-red-400',
-            direction === 'flat' && 'text-slate-500 dark:text-slate-400'
+            direction === 'up' && 'text-[var(--color-success)]',
+            direction === 'down' && 'text-[var(--color-error)]',
+            direction === 'flat' && 'text-[var(--color-text-secondary)]'
           )}
         >
           {direction === 'up' && <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />}
@@ -54,7 +54,7 @@ export function MetricCard({ label, value, delta, unavailableHint, className }: 
           {text}
         </p>
       ) : (
-        <p className="mt-1 text-[12px] text-slate-400 dark:text-slate-500" title={unavailableHint}>
+        <p className="mt-1 text-[12px] text-[var(--color-text-disabled)]" title={unavailableHint}>
           —{unavailableHint ? <span className="sr-only"> {unavailableHint}</span> : null}
         </p>
       )}

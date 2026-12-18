@@ -2,7 +2,6 @@
 
 import gsap from 'gsap';
 import { ArrowRight, Play } from 'lucide-react';
-import MaskText from './mask-text';
 import Section from './Section';
 import DashboardPreview from './previews/DashboardPreview';
 import { btnInkGhost, btnInkPrimary } from './ink';
@@ -32,37 +31,12 @@ export default function HeroSection() {
   const secondary = useMagnetic<HTMLSpanElement>(12);
 
   const reveal = (el: HTMLElement) => {
-    gsap.set('[data-hero="badge"]', { autoAlpha: 0, y: 16 });
-    gsap.set('[data-hero="divider"]', { scaleX: 0 });
-    gsap.set('[data-hero="copy"]', { autoAlpha: 0, y: 22 });
-    gsap.set('[data-hero="ctas"] > *', { autoAlpha: 0, y: 20, scale: 0.94 });
-    gsap.set('[data-hero="window"]', { autoAlpha: 0, y: 90 });
-    gsap.set('[data-hero="indicator"]', { autoAlpha: 0 });
-
+    void el;
+    // Keep hero typography immediately legible on first paint (never pre-hide above-the-fold copy).
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-    tl.to('[data-hero="badge"]', { autoAlpha: 1, y: 0, duration: 0.6 }, 0.1)
-      .to('[data-hero="divider"]', { scaleX: 1, duration: 0.9, ease: 'power2.inOut' }, 0.25)
-      .to(
-        el.querySelectorAll('.mask-word'),
-        {
-          y: 0,
-          yPercent: 0,
-          rotate: 0,
-          duration: 1.15,
-          ease: 'power4.inOut',
-          stagger: 0.08,
-        },
-        0.35
-      )
-      .to('[data-hero="copy"]', { autoAlpha: 1, y: 0, duration: 0.8 }, 1.1)
-      .to(
-        '[data-hero="ctas"] > *',
-        { autoAlpha: 1, y: 0, scale: 1, duration: 0.75, ease: 'back.out(1.6)', stagger: 0.1 },
-        1.3
-      )
-      .to('[data-hero="window"]', { autoAlpha: 1, y: 0, duration: 1.1, ease: 'power4.out' }, 1.15)
-      .to('[data-hero="indicator"]', { autoAlpha: 1, duration: 0.7 }, 2.1);
+    tl.from('[data-hero="divider"]', { scaleX: 0.4, transformOrigin: '0% 50%', duration: 0.55 }, 0)
+      .from('[data-hero="window"]', { y: 24, duration: 0.65, ease: 'power3.out' }, 0.05);
   };
 
   return (
@@ -82,29 +56,27 @@ export default function HeroSection() {
         <div className="max-w-3xl">
           <p
             data-hero="badge"
-            className="ink-kicker inline-flex w-fit items-center gap-2.5 border border-bone-4 px-3.5 py-1.5 text-bone-2"
+            className="ink-kicker inline-flex w-fit items-center gap-2.5 rounded-[var(--radius-badge,6px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-card)] px-3.5 py-1.5 text-[var(--color-text-secondary)]"
           >
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-ember" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
             Next-Generation Educational Platform
           </p>
 
           <div
             aria-hidden="true"
             data-hero="divider"
-            className="mt-5 h-px w-full origin-left bg-bone-4"
+            className="mt-5 h-px w-full origin-left bg-[var(--color-border)]"
           />
 
           <HeroHeading
             {...(isDesktopCopy ? { role: 'heading', 'aria-level': 1 } : {})}
-            className="ink-display mt-6 text-[clamp(2.5rem,6vw,5rem)] text-bone"
+            className="ink-display mt-6 text-[clamp(2.5rem,6vw,5rem)] text-[var(--color-text-primary)]"
           >
-            <MaskText>
-              Master any subject with{' '}
-              <em className="not-italic text-ember">AI-powered</em> learning.
-            </MaskText>
+            Master any subject with{' '}
+            <em className="not-italic text-[var(--color-text-accent)]">AI-powered</em> learning.
           </HeroHeading>
 
-          <p data-hero="copy" className="mt-6 max-w-xl text-[16px] leading-relaxed text-bone-2">
+          <p data-hero="copy" className="mt-6 max-w-xl text-[16px] leading-relaxed text-[var(--color-text-secondary)]">
             R1 University brings together structured academic curricula across Stage 1 to 4,
             gamified XP achievements, and a 24/7 AI tutor powered by Gemini.
           </p>
@@ -127,17 +99,17 @@ export default function HeroSection() {
       {/* The product, sliding over the fold. Full width on phones. */}
       <div
         data-hero="window"
-        className="relative z-10 mx-auto mt-6 w-full max-w-4xl px-6 md:absolute md:-bottom-44 md:right-16 md:mt-0 md:w-[min(700px,52vw)] md:max-w-none md:px-0"
+        className="relative z-10 mx-auto mt-6 w-full max-w-4xl px-6 md:absolute md:-bottom-44 md:end-16 md:mt-0 md:w-[min(700px,52vw)] md:max-w-none md:px-0"
       >
         <DashboardPreview />
       </div>
 
       <div
         data-hero="indicator"
-        className="pointer-events-none absolute bottom-8 left-6 z-10 hidden flex-col items-start gap-2 text-bone-3 md:flex md:left-16"
+        className="pointer-events-none absolute bottom-8 start-6 z-10 hidden flex-col items-start gap-2 text-[var(--color-text-secondary)] md:flex md:start-16"
       >
         <span className="ink-kicker">Scroll to explore</span>
-        <span className="h-12 w-px bg-gradient-to-b from-bone-3 to-transparent" />
+        <span className="h-12 w-px bg-[var(--color-border-emphasized)]" />
       </div>
     </Section>
   );

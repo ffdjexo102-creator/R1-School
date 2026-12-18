@@ -216,7 +216,7 @@ export default function StudioVideoEditPage() {
       />
 
       {/* Status strip */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[12px] text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5 text-[12px] text-[var(--color-text-secondary)] shadow-[var(--shadow-low)]">
         <span>
           {t('studio.stats.views')}: <span className="tabular-nums">{formatNumber(video.viewCount)}</span>
         </span>
@@ -229,10 +229,10 @@ export default function StudioVideoEditPage() {
           <span className="tabular-nums">{formatDuration(video.durationSeconds) ?? t('r1studio.content.noDuration')}</span>
         </span>
         {video.accessMode === 'paid' && (
-          <span className="font-medium text-slate-700 dark:text-slate-300">{formatMad(video.priceCents)}</span>
+          <span className="font-medium text-[var(--color-text-primary)]">{formatMad(video.priceCents)}</span>
         )}
         {video.status === 'rejected' && video.rejectionReason && (
-          <span className="text-red-600 dark:text-red-400">
+          <span className="text-[var(--color-error)]">
             {t('r1studio.content.rejection', { reason: video.rejectionReason })}
           </span>
         )}
@@ -244,17 +244,17 @@ export default function StudioVideoEditPage() {
       </div>
 
       {locked && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <p className="rounded-[var(--radius-element,8px)] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-4 py-3 text-[12px] leading-relaxed text-[var(--color-on-warning-muted)]">
           {t('studio.upload.locked')}
         </p>
       )}
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.form.details')}
         </h2>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.title')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.title')}</span>
           <Input
             value={form.title}
             maxLength={180}
@@ -263,7 +263,7 @@ export default function StudioVideoEditPage() {
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.description')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.description')}</span>
           <textarea
             value={form.description}
             maxLength={5000}
@@ -271,16 +271,16 @@ export default function StudioVideoEditPage() {
             onChange={(e) => setForm((f) => (f ? { ...f, description: e.target.value } : f))}
             // Cap the height so the soft keyboard cannot push the Save row
             // (the last control on this form) out of reach.
-            className="max-h-[35dvh] w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="max-h-[35dvh] w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.subject')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.subject')}</span>
             <select
               value={form.subject}
               onChange={(e) => setForm((f) => (f ? { ...f, subject: e.target.value } : f))}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              className="h-10 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             >
               <option value="">—</option>
               {SUBJECTS.map((s) => (
@@ -291,11 +291,11 @@ export default function StudioVideoEditPage() {
             </select>
           </label>
           <label>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.level')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.level')}</span>
             <select
               value={form.level}
               onChange={(e) => setForm((f) => (f ? { ...f, level: e.target.value } : f))}
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              className="h-10 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             >
               <option value="">—</option>
               {EDUCATION_LEVELS.map((l) => (
@@ -306,13 +306,13 @@ export default function StudioVideoEditPage() {
             </select>
           </label>
           <label>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.access')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.access')}</span>
             <select
               value={form.accessMode}
               onChange={(e) =>
                 setForm((f) => (f ? { ...f, accessMode: e.target.value as 'free' | 'paid' } : f))
               }
-              className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+              className="h-10 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             >
               <option value="free">{t('studio.access.free')}</option>
               <option value="paid">{t('studio.access.paid')}</option>
@@ -320,7 +320,7 @@ export default function StudioVideoEditPage() {
           </label>
           {form.accessMode === 'paid' && (
             <label>
-              <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.price')}</span>
+              <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.price')}</span>
               <Input
                 value={form.priceMad}
                 onChange={(e) => setForm((f) => (f ? { ...f, priceMad: e.target.value } : f))}
@@ -328,7 +328,7 @@ export default function StudioVideoEditPage() {
                 className="h-10"
               />
               {priceCents < MIN_PRICE_CENTS || priceCents > MAX_PRICE_CENTS ? (
-                <span className="mt-1 block text-[11px] text-red-600 dark:text-red-400" role="alert">
+                <span className="mt-1 block text-[11px] text-[var(--color-error)]" role="alert">
                   {t('r1studio.form.priceRange')}
                 </span>
               ) : null}
@@ -338,12 +338,12 @@ export default function StudioVideoEditPage() {
       </section>
 
       {saveError && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {saveError}
         </p>
       )}
       {savedNote && (
-        <p className="text-xs text-green-700 dark:text-green-400" role="status">
+        <p className="text-xs text-[var(--color-success)]" role="status">
           {t('studio.edit.saved')}
         </p>
       )}
@@ -351,7 +351,7 @@ export default function StudioVideoEditPage() {
 {/* Stacks on a phone so Save keeps a full-width target and the media-kind
           line can wrap rather than overflowing the row. */}
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="min-w-0 truncate text-[11px] text-slate-400">
+          <span className="min-w-0 truncate text-[11px] text-[var(--color-text-disabled)]">
             {video.mediaKind === 'external'
               ? `${t('r1studio.form.mediaExternal')} · ${video.externalProvider ?? ''}`
               : t('r1studio.form.mediaHosted')}

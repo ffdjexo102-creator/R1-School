@@ -240,9 +240,9 @@ export default function GamificationPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('progress.signInPrompt')}</p>
-        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">{t('progress.signInBody')}</p>
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-[var(--color-text-primary)]">{t('progress.signInPrompt')}</p>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[var(--color-text-secondary)]">{t('progress.signInBody')}</p>
         <Link href="/auth/login" className="mt-6 inline-flex">
           <Button>{t('dashboard.signIn')}</Button>
         </Link>
@@ -282,10 +282,10 @@ export default function GamificationPage() {
       {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
 
       {!realMode && (
-        <div className="border-t border-slate-200 py-4 dark:border-slate-800">
-          <p className="text-xs text-slate-500">
+        <div className="border-t border-[var(--color-border)] py-4">
+          <p className="text-xs text-[var(--color-text-secondary)]">
             {t('progress.localPreview')}{' '}
-            <Link href="/auth/login" className="font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">{t('progress.signInLink')}</Link>
+            <Link href="/auth/login" className="font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline">{t('progress.signInLink')}</Link>
           </p>
         </div>
       )}
@@ -302,14 +302,14 @@ export default function GamificationPage() {
         {loading ? (
           <R1Loading label={t('r1.loading')} rows={3} />
         ) : (
-          <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
             <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
-                <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
+                <p className="r1-display mt-1.5 text-[22px] leading-tight text-[var(--color-text-primary)]">
                   {t('progress.xpTotal', { xp: formatNumber(levelStats.xp) })}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                   {rankedEntry
                     ? t('progress.rankOf', { rank: formatNumber(rankedEntry.global_rank), total: formatNumber(totalLearners) })
                     : t('progress.notRanked')}
@@ -321,7 +321,7 @@ export default function GamificationPage() {
                     detail={`${formatNumber(levelStats.pct)}%`}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-[var(--color-text-secondary)]">
                   {t('progress.xpToNext', {
                     needed: formatNumber(levelStats.needed),
                     level: formatNumber(levelStats.level + 1),
@@ -330,16 +330,16 @@ export default function GamificationPage() {
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
                   {isTeacher ? t('progress.toGrade') : t('progress.projects')}
                 </p>
-                <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+                <p className="r1-display mt-1.5 text-[22px] leading-tight text-[var(--color-text-primary)]">
                   {formatNumber(isTeacher ? pendingProjects.length : projects.length)}{' '}
-                  <span className="text-sm font-normal text-slate-500">
+                  <span className="text-sm font-normal text-[var(--color-text-secondary)]">
                     {isTeacher ? t('progress.pending') : t('progress.total')}
                   </span>
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                   {isTeacher
                     ? t('progress.gradedInScope', {
                         graded: formatNumber(gradedProjects.length),
@@ -357,7 +357,7 @@ export default function GamificationPage() {
                     detail={projects.length > 0 ? `${formatNumber(publishedCount)}/${formatNumber(projects.length)}` : '—'}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-[var(--color-text-secondary)]">
                   {t('progress.xpLast7', {
                     xp: formatNumber(xpLast7),
                     count: formatNumber(xpActivity.length),
@@ -403,7 +403,7 @@ export default function GamificationPage() {
             </Button>
           }
         >
-          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="border-t border-[var(--color-border)] pt-4">
             <R1Note>{t('progress.leaderboardNote')}</R1Note>
             <div className="mt-3">
             {loading ? (
@@ -417,27 +417,27 @@ export default function GamificationPage() {
                   const rank = displayRank(player);
                   const isMe = user ? player.user_id === user.id : false;
                   return (
-                    <li key={player.user_id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                    <li key={player.user_id} className="border-t border-[var(--color-border)] last:border-b">
                       <div className="flex items-center gap-4 py-3.5">
                         <R1Index n={rank} />
                         <UserAvatar
                           src={player.avatar_url}
                           name={player.display_name}
                           size="sm"
-                          className="h-8 w-8 shrink-0 rounded-full border border-slate-200 dark:border-slate-700"
-                          fallbackClassName={isMe ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}
+                          className="h-8 w-8 shrink-0 rounded-full border border-[var(--color-border)]"
+                          fallbackClassName={isMe ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]'}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="block truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
                             {player.display_name}{isMe ? t('progress.youSuffix') : ''}
                           </span>
-                          <span className="mt-0.5 block truncate text-xs text-slate-500">
+                          <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
                             {t('progress.levelReached', { level: formatNumber(player.current_level) })} · @{player.username}
                           </span>
                         </span>
                         <span className="shrink-0 text-end">
-                          <span className="block text-[13px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatNumber(player.xp_total)} XP</span>
-                          <span className="mt-0.5 block text-[11px] tabular-nums text-slate-400">
+                          <span className="block text-[13px] font-semibold tabular-nums text-[var(--color-text-primary)]">{formatNumber(player.xp_total)} XP</span>
+                          <span className="mt-0.5 block text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                             {t('progress.levelReached', { level: formatNumber(player.current_level) })}
                           </span>
                         </span>
@@ -460,12 +460,12 @@ export default function GamificationPage() {
           hint={t('progress.inScope', { count: formatNumber(projects.length) })}
           className="lg:col-span-2"
         >
-          <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-            <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+          <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
+            <p className="text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
               {isTeacher ? t('progress.submissionsToReview') : t('progress.yourSubmissions')}
             </p>
             {gradeNotice && (
-              <p className="mt-3 border-t border-slate-200 pt-3 text-xs font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300" role="status">
+              <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-xs font-medium text-[var(--color-text-primary)]" role="status">
                 {gradeNotice}
               </p>
             )}
@@ -476,7 +476,7 @@ export default function GamificationPage() {
               <>
                 {isTeacher && (
                   <section aria-label={t('progress.toGrade')} className="mt-5">
-                    <h3 className="r1-section-label text-slate-400 dark:text-slate-500">
+                    <h3 className="r1-section-label text-[var(--color-text-secondary)]">
                       {t('progress.awaitingGrade', { count: formatNumber(pendingProjects.length) })}
                     </h3>
                     {pendingProjects.length === 0 ? (
@@ -484,18 +484,18 @@ export default function GamificationPage() {
                     ) : (
                       <ol className="mt-1">
                         {pendingProjects.map((p) => (
-                          <li key={p.id} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                          <li key={p.id} className="border-t border-[var(--color-border)] py-4 last:border-b">
                             <div className="flex items-baseline gap-3">
-                              <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                              <span className="shrink-0 text-[11px] capitalize text-slate-400">{t(STATUS_LABEL_KEY[p.status])}</span>
+                              <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{p.title}</p>
+                              <span className="shrink-0 text-[11px] capitalize text-[var(--color-text-secondary)]">{t(STATUS_LABEL_KEY[p.status])}</span>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                            <p className="mt-0.5 truncate text-xs text-[var(--color-text-secondary)]">
                               {p.student?.display_name || t('community.student')} ·{' '}
                               {t('progress.submittedOn', { date: formatRelative(p.submitted_at || p.created_at, t, intl) })}
                             </p>
-                            {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.description}</p>}
+                            {p.description && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--color-text-secondary)]">{p.description}</p>}
                             <div className="mt-3 flex flex-wrap items-center gap-2">
-                              <label htmlFor={`grade-${p.id}`} className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('progress.grade')}</label>
+                              <label htmlFor={`grade-${p.id}`} className="text-xs font-semibold text-[var(--color-text-primary)]">{t('progress.grade')}</label>
                               <R1NumberInput
                                 id={`grade-${p.id}`}
                                 min={0}
@@ -507,7 +507,7 @@ export default function GamificationPage() {
                                 className="h-8 w-24 text-xs"
                                 aria-label={t('progress.gradeFor', { title: p.title })}
                               />
-                              <span className="text-xs tabular-nums text-slate-500">{t('progress.perHundred')}</span>
+                              <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">{t('progress.perHundred')}</span>
                               <Button
                                 size="sm"
                                 className="ms-auto text-xs font-semibold"
@@ -530,7 +530,7 @@ export default function GamificationPage() {
                 )}
 
                 <section aria-label={isTeacher ? t('progress.graded') : t('progress.submissions')} className="mt-6">
-                  <h3 className="r1-section-label text-slate-400 dark:text-slate-500">
+                  <h3 className="r1-section-label text-[var(--color-text-secondary)]">
                     {isTeacher
                       ? t('progress.graded', { count: formatNumber(gradedProjects.length) })
                       : t('progress.submissions', { count: formatNumber(projects.length) })}
@@ -548,18 +548,18 @@ export default function GamificationPage() {
                   ) : isTeacher ? (
                     <ol className="mt-1">
                       {gradedProjects.slice(0, 6).map((p) => (
-                        <li key={p.id} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
+                        <li key={p.id} className="border-t border-[var(--color-border)] py-3 last:border-b">
                           <div className="flex items-baseline gap-3">
-                            <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">
+                            <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{p.title}</p>
+                            <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                               {p.evaluation_score ?? '—'}{t('progress.perHundred')} · +{formatNumber(p.xp_awarded)} XP
                             </span>
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                          <p className="mt-0.5 truncate text-xs text-[var(--color-text-secondary)]">
                             {p.student?.display_name || t('community.student')} ·{' '}
                             {t('progress.gradedOn', { date: formatRelative(p.evaluated_at || p.created_at, t, intl) })}
                           </p>
-                          {p.evaluation_feedback && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{p.evaluation_feedback}</p>}
+                          {p.evaluation_feedback && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--color-text-secondary)]">{p.evaluation_feedback}</p>}
                         </li>
                       ))}
                       {gradedProjects.length === 0 && <R1Empty title={t('progress.noGradedItems')} />}
@@ -567,13 +567,13 @@ export default function GamificationPage() {
                   ) : (
                     <ol className="mt-1">
                       {projects.slice(0, 6).map((p) => (
-                        <li key={p.id} className="border-t border-slate-200 py-3 last:border-b dark:border-slate-800">
+                        <li key={p.id} className="border-t border-[var(--color-border)] py-3 last:border-b">
                           <div className="flex items-baseline gap-3">
-                            <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{p.title}</p>
-                            <span className="shrink-0 text-[11px] capitalize text-slate-400">{t(STATUS_LABEL_KEY[p.status])}</span>
+                            <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{p.title}</p>
+                            <span className="shrink-0 text-[11px] capitalize text-[var(--color-text-secondary)]">{t(STATUS_LABEL_KEY[p.status])}</span>
                           </div>
-                          {p.description && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{p.description}</p>}
-                          <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+                          {p.description && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--color-text-secondary)]">{p.description}</p>}
+                          <p className="mt-1 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                             {p.evaluated_at ? (
                               <>
                                 {p.evaluation_score ?? '—'}{t('progress.perHundred')} · +{formatNumber(p.xp_awarded)} XP ·{' '}
@@ -604,11 +604,11 @@ export default function GamificationPage() {
         {loading ? (
           <R1Loading label={t('r1.loading')} rows={3} />
         ) : (
-          <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
             <div className="grid gap-10 lg:grid-cols-3 lg:gap-12">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
+                <p className="mt-1 text-[14px] font-semibold text-[var(--color-text-primary)]">{t('progress.levelReached', { level: formatNumber(levelStats.level) })}</p>
                 <div className="mt-3 max-w-xs">
                   <R1Meter
                     value={levelStats.pct}
@@ -616,7 +616,7 @@ export default function GamificationPage() {
                     detail={`${formatNumber(levelStats.pct)}%`}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-[var(--color-text-secondary)]">
                   {t('progress.intoLevel', {
                     pct: formatNumber(levelStats.pct),
                     needed: formatNumber(levelStats.needed),
@@ -624,8 +624,8 @@ export default function GamificationPage() {
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.publishedWork')}</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('progress.publishedWork')}</p>
+                <p className="mt-1 text-[14px] font-semibold text-[var(--color-text-primary)]">
                   {formatNumber(publishedCount)}{' '}
                   {t('progress.projects').toLowerCase()}
                 </p>
@@ -636,16 +636,16 @@ export default function GamificationPage() {
                     detail={publishedCount > 0 ? t('progress.publishedCount', { count: formatNumber(publishedCount) }) : '—'}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-[var(--color-text-secondary)]">
                   {publishedCount > 0 ? t('progress.publishedNote') : t('progress.publishFirst')}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{t('progress.consistency')}</p>
-                <p className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('progress.consistency')}</p>
+                <p className="mt-1 text-[14px] font-semibold text-[var(--color-text-primary)]">
                   {xpLast7 > 0 ? `${formatNumber(xpLast7)} XP` : t('progress.buildingHabit')}
                 </p>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-[var(--color-text-secondary)]">
                   {xpActivity.length > 0
                     ? t('progress.lastActivity', {
                         date: formatRelative(xpActivity[0].created_at, t, intl),
@@ -653,7 +653,7 @@ export default function GamificationPage() {
                       })
                     : t('progress.recentActivityNote')}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-[var(--color-text-secondary)]">
                   {totalLearners > 0
                     ? t('progress.learners', { count: formatNumber(totalLearners) })
                     : t('progress.leaderboardGrowing')}
@@ -664,15 +664,15 @@ export default function GamificationPage() {
         )}
         {!loading && xpActivity.length > 0 && (
           <div className="mt-8">
-            <h4 className="r1-section-label text-slate-400 dark:text-slate-500">{t('progress.recentActivity')}</h4>
+            <h4 className="r1-section-label text-[var(--color-text-secondary)]">{t('progress.recentActivity')}</h4>
             <ol className="mt-1" aria-label={t('progress.recentXp')}>
               {xpActivity.slice(0, 5).map((a, i) => (
-                <li key={a.id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                <li key={a.id} className="border-t border-[var(--color-border)] last:border-b">
                   <div className="flex items-baseline gap-4 py-3">
                     <R1Index n={i + 1} />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">{a.description || a.source_type.replace(/_/g, ' ')}</span>
-                    <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">+{formatNumber(a.amount)} XP</span>
-                    <span className="hidden w-20 shrink-0 text-end text-[11px] tabular-nums text-slate-400 sm:block">{formatRelative(a.created_at, t, intl)}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--color-text-primary)]">{a.description || a.source_type.replace(/_/g, ' ')}</span>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-[var(--color-text-primary)]">+{formatNumber(a.amount)} XP</span>
+                    <span className="hidden w-20 shrink-0 text-end text-[11px] tabular-nums text-[var(--color-text-secondary)] sm:block">{formatRelative(a.created_at, t, intl)}</span>
                   </div>
                 </li>
               ))}

@@ -39,15 +39,15 @@ import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { labelTapTarget, WRAP_ANYWHERE } from '@/lib/touch-targets';
 
-/** Emerald-600 — the one accent colour this record uses for progress. */
-const EMERALD = '#059669';
+/** Emerald accent token for progress meters. */
+const EMERALD = 'var(--color-success)';
 /** The phone ledger stays short: three events, not five. */
 const MOBILE_ACTIVITY_COUNT = 3;
 
 const CHIP =
   'inline-flex items-center rounded-full border px-2.5 py-[3px] text-[11px] font-semibold';
 const ROW =
-  'flex min-h-[52px] w-full items-center gap-3 border-t border-slate-200 py-3.5 text-start dark:border-slate-800';
+  'flex min-h-[52px] w-full items-center gap-3 border-t border-[var(--color-border)] py-3.5 text-start';
 
 export interface ProfileMobileProps {
   /** The signed-in member (the page owns the auth gate). */
@@ -124,40 +124,40 @@ export function ProfileMobile({
     <div className="space-y-7">
       {/* Document header — the R1 register: kicker, then the double rule. */}
       <header>
-        <p className="r1-kicker text-slate-400 dark:text-slate-500">{t('profile.kicker')}</p>
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('profile.kicker')}</p>
         <div className="mt-3 space-y-[3px]" aria-hidden="true">
           <div className="r1-rule" />
           <div className="r1-rule-sub" />
         </div>
       </header>
 
-      {/* Identity — the one ivory surface: avatar, name, handle, standing
+      {/* Identity — elevated surface card: avatar, name, handle, standing
           chips, biography, and the two primary profile actions. */}
       <section
         aria-label={t('profile.identity')}
-        className="rounded-2xl border border-paper-line bg-paper p-5 shadow-subtle dark:border-slate-800 dark:bg-slate-900"
+        className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]"
       >
         <div className="flex items-start gap-4">
-          <span className="shrink-0 rounded-2xl border border-emerald-800/15 bg-white p-1 dark:border-emerald-300/20 dark:bg-slate-950">
+          <span className="shrink-0 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-1">
             <UserAvatar
               src={user.avatarUrl}
               name={user.displayName}
               size="xl"
               className="h-[72px] w-[72px] rounded-xl"
-              fallbackClassName="bg-slate-900 text-white dark:bg-slate-800 dark:text-white"
+              fallbackClassName="bg-[var(--color-accent)] text-[var(--color-on-accent)]"
             />
           </span>
           <div className="min-w-0 flex-1 pt-0.5">
             <h1
               className={cn(
-                'r1-display text-[22px] leading-[1.2] text-slate-900 dark:text-white',
+                'r1-display text-[22px] leading-[1.2] text-[var(--color-text-primary)]',
                 WRAP_ANYWHERE,
               )}
             >
               {user.displayName}
             </h1>
             {user.username ? (
-              <p className="mt-1 truncate text-[13px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 truncate text-[13px] text-[var(--color-text-secondary)]">
                 <bdi dir="ltr">@{user.username}</bdi>
               </p>
             ) : null}
@@ -166,7 +166,7 @@ export function ProfileMobile({
                 <span
                   className={cn(
                     CHIP,
-                    'capitalize border-emerald-800/20 bg-emerald-50/80 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-950/40 dark:text-emerald-300',
+                    'capitalize border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]',
                   )}
                 >
                   {t('profile.accountType', { role: t(roleKey) })}
@@ -176,7 +176,7 @@ export function ProfileMobile({
                 <span
                   className={cn(
                     CHIP,
-                    'border-slate-200 bg-white/70 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300',
+                    'border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]',
                   )}
                 >
                   {t('lessons.levelOf', { level: formatNumber(level) })}
@@ -186,7 +186,7 @@ export function ProfileMobile({
                 <span
                   className={cn(
                     CHIP,
-                    'border-slate-200 bg-white/70 text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400',
+                    'border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]',
                   )}
                 >
                   {t('profile.joinedDate', { date: joinedLabel })}
@@ -198,11 +198,11 @@ export function ProfileMobile({
 
         <p
           className={cn(
-            'mt-4 border-t border-paper-line pt-4 text-[13.5px] leading-relaxed dark:border-slate-800',
+            'mt-4 border-t border-[var(--color-border)] pt-4 text-[13.5px] leading-relaxed',
             WRAP_ANYWHERE,
             user.bio
-              ? 'whitespace-pre-line text-slate-600 dark:text-slate-300'
-              : 'text-slate-500 dark:text-slate-400',
+              ? 'whitespace-pre-line text-[var(--color-text-primary)]'
+              : 'text-[var(--color-text-secondary)]',
           )}
         >
           {user.bio || t('profile.noBio')}
@@ -230,20 +230,20 @@ export function ProfileMobile({
         label={t('dashboard.standing')}
         hint={t('progress.levelReached', { level: formatNumber(level) })}
       >
-        <dl className="grid grid-cols-2 border-t border-slate-200 dark:border-slate-800">
+        <dl className="grid grid-cols-2 border-t border-[var(--color-border)]">
           {stats.map((s, i) => (
             <div
               key={s.l}
               className={cn(
                 'py-4',
-                i % 2 === 1 && 'border-s border-slate-200 ps-5 dark:border-slate-800',
-                i >= 2 && 'border-t border-slate-200 dark:border-slate-800',
+                i % 2 === 1 && 'border-s border-[var(--color-border)] ps-5',
+                i >= 2 && 'border-t border-[var(--color-border)]',
               )}
             >
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
                 {s.l}
               </dt>
-              <dd className="mt-1.5 r1-display text-[26px] leading-none tabular-nums text-slate-900 dark:text-white">
+              <dd className="mt-1.5 r1-display text-[26px] leading-none tabular-nums text-[var(--color-text-primary)]">
                 {s.v}
               </dd>
             </div>
@@ -256,7 +256,7 @@ export function ProfileMobile({
             detail={`${formatNumber(levelPct)}%`}
             accentColor={EMERALD}
           />
-          <p className="mt-1.5 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+          <p className="mt-1.5 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
             {t('progress.xpToNext', {
               needed: formatNumber(toNextXp),
               level: formatNumber(level + 1),
@@ -279,28 +279,28 @@ export function ProfileMobile({
           />
         ) : (
           <ol
-            className="border-t border-slate-200 dark:border-slate-800"
+            className="border-t border-[var(--color-border)]"
             aria-label={t('dashboard.recentActivity')}
           >
             {recent.map((a) => (
-              <li key={a.id} className="border-b border-slate-200 py-3 dark:border-slate-800">
+              <li key={a.id} className="border-b border-[var(--color-border)] py-3">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                  <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--color-text-primary)]">
                     {a.description || a.source_type.replace(/_/g, ' ')}
                   </p>
                   <span
                     className={cn(
                       'shrink-0 text-xs font-semibold tabular-nums',
                       a.amount > 0
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-slate-400',
+                        ? 'text-[var(--color-on-success-muted)]'
+                        : 'text-[var(--color-text-disabled)]',
                     )}
                   >
                     {a.amount > 0 ? '+' : ''}
                     {formatNumber(a.amount)} XP
                   </span>
                 </div>
-                <p className="mt-0.5 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                <p className="mt-0.5 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                   {formatDate(a.created_at)}
                 </p>
               </li>
@@ -317,38 +317,38 @@ export function ProfileMobile({
       {/* Account — who is signed in, where their controls live, and the way
           out. Every row is a ≥52px target; the chevron mirrors under RTL. */}
       <R1Section label={t('nav.section.account')}>
-        <div className="border-t border-slate-200 dark:border-slate-800">
+        <div className="border-t border-[var(--color-border)]">
           <div className="flex items-center gap-3 py-3.5">
-            <Mail className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            <Mail className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">
+              <p className="truncate text-[13px] font-medium text-[var(--color-text-primary)]">
                 <bdi dir="ltr">{user.email}</bdi>
               </p>
-              <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
+              <p className="truncate text-[11px] text-[var(--color-text-secondary)]">
                 {t('settings.provider', { provider: user.provider || 'email' })}
               </p>
             </div>
           </div>
 
           <Link href="/settings" className={ROW}>
-            <SettingsIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-            <span className="flex-1 text-[13.5px] font-medium text-slate-800 dark:text-slate-200">
+            <SettingsIcon className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+            <span className="flex-1 text-[13.5px] font-medium text-[var(--color-text-primary)]">
               {t('nav.settings')}
             </span>
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-slate-300 rtl:rotate-180 dark:text-slate-600"
+              className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] rtl:rotate-180"
               aria-hidden="true"
             />
           </Link>
 
           {user.role === 'admin' && (
             <Link href="/admin/users" className={ROW}>
-              <ShieldCheck className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              <span className="flex-1 text-[13.5px] font-medium text-slate-800 dark:text-slate-200">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+              <span className="flex-1 text-[13.5px] font-medium text-[var(--color-text-primary)]">
                 {t('profile.roleManagement')}
               </span>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-slate-300 rtl:rotate-180 dark:text-slate-600"
+                className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] rtl:rotate-180"
                 aria-hidden="true"
               />
             </Link>
@@ -361,10 +361,10 @@ export function ProfileMobile({
             aria-haspopup="dialog"
           >
             <LogOut
-              className="h-4 w-4 shrink-0 text-red-500/80 dark:text-red-400/80"
+              className="h-4 w-4 shrink-0 text-[var(--color-text-error)]"
               aria-hidden="true"
             />
-            <span className="flex-1 text-[13.5px] font-medium text-red-600 dark:text-red-400">
+            <span className="flex-1 text-[13.5px] font-medium text-[var(--color-text-error)]">
               {t('account.signOut')}
             </span>
           </button>

@@ -100,7 +100,7 @@ export default function CircuitLabView() {
       <Button size="sm" variant="secondary" onClick={() => setModal('examples')}>
         <FlaskConical size={15} /> Examples
       </Button>
-      <Button size="sm" onClick={exportJSON} title="Export editable project" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+      <Button size="sm" onClick={exportJSON} title="Export editable project">
         <ArrowDownToLine size={15} /> Export
       </Button>
     </div>
@@ -253,7 +253,7 @@ export default function CircuitLabView() {
             <option value="dc">DC operating point</option>
             <option value="transient">Transient</option>
           </Select>
-          <Button size="sm" variant={running ? 'destructive' : 'default'} onClick={() => (running ? stop() : run())} className={running ? undefined : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200'}>
+          <Button size="sm" variant={running ? 'destructive' : 'default'} onClick={() => (running ? stop() : run())}>
             {running ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
             <span>{running ? 'Stop' : 'Run'}</span>
           </Button>
@@ -365,7 +365,7 @@ export default function CircuitLabView() {
         <option value="dc">DC operating point</option>
         <option value="transient">Transient</option>
       </Select>
-      <Button size="sm" variant={running ? 'destructive' : 'default'} onClick={() => (running ? stop() : run())} className={running ? undefined : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200'}>
+      <Button size="sm" variant={running ? 'destructive' : 'default'} onClick={() => (running ? stop() : run())}>
         {running ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
         <span>{running ? 'Stop' : 'Run'}</span>
       </Button>
@@ -446,7 +446,7 @@ export default function CircuitLabView() {
           <Button size="sm" variant="secondary" onClick={() => setModal('examples')}>
             <FlaskConical size={15} /> Examples
           </Button>
-          <Button size="sm" onClick={exportJSON} title="Export editable project (Ctrl+S)" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+          <Button size="sm" onClick={exportJSON} title="Export editable project (Ctrl+S)">
             <ArrowDownToLine size={15} /> Export
           </Button>
         </div>

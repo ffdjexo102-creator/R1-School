@@ -207,7 +207,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
 
   return (
     <div
-      className="flex flex-col gap-2.5 rounded-[10px] border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/50"
+      className="flex flex-col gap-2.5 rounded-[var(--radius-container,10px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-2.5"
       data-testid="agent-media-tray"
       onDragOver={(e) => {
         e.preventDefault();
@@ -239,16 +239,16 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-800 dark:text-slate-100">
-            <Sparkles size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--color-text-primary)]">
+            <Sparkles size={12} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
             <span>Your Deck Images</span>
             {imageEntries.length > 0 && (
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+              <span className="rounded-full bg-[var(--color-accent-muted)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-accent)]">
                 {imageEntries.length}
               </span>
             )}
           </p>
-          <p className="text-[10.5px] leading-snug text-slate-500 dark:text-slate-400">
+          <p className="text-[10.5px] leading-snug text-[var(--color-text-secondary)]">
             Photos added here are automatically embedded by the AI across covers & showcase slides.
           </p>
         </div>
@@ -257,7 +257,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
           disabled={disabled || files.length >= MAX_SOURCE_FILES}
           onClick={() => inputRef.current?.click()}
           data-testid="agent-media-upload"
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[7px] border border-emerald-600/30 bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[7px] bg-[var(--color-accent)] px-2.5 text-[11px] font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ImagePlus size={13} aria-hidden="true" />
           <span>Add photos</span>
@@ -268,7 +268,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
         <p
           role="alert"
           data-testid="agent-media-error"
-          className="flex items-center gap-1.5 rounded-[6px] border border-red-200 bg-red-50 px-2 py-1 text-[11px] text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
+          className="flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2 py-1 text-[11px] text-[var(--color-on-error-muted)]"
         >
           <CircleAlert size={12} className="shrink-0" aria-hidden="true" />
           <span>{validationError}</span>
@@ -280,15 +280,15 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
           type="button"
           disabled={disabled}
           onClick={() => inputRef.current?.click()}
-          className={`flex flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed px-3 py-4 text-center transition-colors ${
+          className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-element,8px)] border border-dashed px-3 py-4 text-center transition-colors ${
             dragOver
-              ? 'border-emerald-500 bg-emerald-50/70 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-slate-300 bg-white/80 text-slate-500 hover:border-slate-400 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-slate-600'
+              ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
+              : 'border-[var(--color-border-control)] bg-[var(--color-background-card)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)]'
           }`}
         >
           <ImagePlus size={18} strokeWidth={1.6} aria-hidden="true" />
           <span className="text-[11.5px] font-medium">Drop photos here or click to browse</span>
-          <span className="text-[10px] text-slate-400">PNG · JPG · WebP (up to {MAX_SOURCE_FILES} assets)</span>
+          <span className="text-[10px] text-[var(--color-text-disabled)]">PNG · JPG · WebP (up to {MAX_SOURCE_FILES} assets)</span>
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-2" data-testid="agent-media-grid">
@@ -298,9 +298,9 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
               <div
                 key={entry.localId}
                 data-testid={`agent-media-card-${entry.status}`}
-                className="group relative flex flex-col overflow-hidden rounded-[8px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                className="group relative flex flex-col overflow-hidden rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)]"
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--color-background-surface)]">
                   {thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -309,27 +309,27 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400">
+                    <div className="flex h-full w-full items-center justify-center text-[var(--color-text-disabled)]">
                       <ImagePlus size={18} aria-hidden="true" />
                     </div>
                   )}
 
                   <div className="absolute inset-x-1 top-1 flex items-center justify-between gap-1">
                     {entry.status === 'ready' ? (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-emerald-600/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm">
+                      <span className="inline-flex items-center gap-0.5 rounded bg-[var(--color-success)] px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm">
                         <Check size={9} strokeWidth={2.5} aria-hidden="true" />
                         AI Ready
                       </span>
                     ) : entry.status === 'error' ? (
                       <span
                         title={entry.error || 'Upload failed.'}
-                        className="inline-flex items-center gap-0.5 rounded bg-red-600/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm"
+                        className="inline-flex items-center gap-0.5 rounded bg-[var(--color-error)] px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow-sm"
                       >
                         <CircleAlert size={9} aria-hidden="true" />
                         Error
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded bg-slate-900/80 px-1.5 py-0.5 text-[9.5px] font-medium text-white">
+                      <span className="inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[9.5px] font-medium text-white">
                         <Loader2 size={9} className="animate-spin" aria-hidden="true" />
                         Uploading
                       </span>
@@ -340,7 +340,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                       disabled={disabled}
                       onClick={() => removeEntry(entry.localId)}
                       aria-label={`Remove image ${entry.name}`}
-                      className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-950/70 text-white transition-colors hover:bg-red-600 disabled:opacity-50"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded bg-black/70 text-white transition-colors hover:bg-[var(--color-error)] disabled:opacity-50"
                     >
                       <Trash2 size={10} aria-hidden="true" />
                     </button>
@@ -349,14 +349,14 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
 
                 <div className="flex items-center justify-between gap-1 px-2 py-1.5">
                   <div className="min-w-0">
-                    <p className="truncate text-[10.5px] font-medium text-slate-800 dark:text-slate-100" title={entry.name}>
+                    <p className="truncate text-[10.5px] font-medium text-[var(--color-text-primary)]" title={entry.name}>
                       {entry.name}
                     </p>
-                    <p className="text-[9.5px] text-slate-400">{formatFileSize(entry.sizeBytes)}</p>
+                    <p className="text-[9.5px] text-[var(--color-text-disabled)]">{formatFileSize(entry.sizeBytes)}</p>
                     {entry.status === 'error' && entry.error && (
                       <p
                         data-testid="agent-media-error-reason"
-                        className="mt-0.5 line-clamp-2 text-[9.5px] leading-tight text-red-600 dark:text-red-400"
+                        className="mt-0.5 line-clamp-2 text-[9.5px] leading-tight text-[var(--color-error)]"
                         title={entry.error}
                       >
                         {entry.error}
@@ -369,7 +369,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                       type="button"
                       onClick={() => void processImage(entry)}
                       aria-label={`Retry image ${entry.name}`}
-                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--color-border-error)] text-[var(--color-error)] hover:bg-[var(--color-error-muted)]"
                     >
                       <RotateCcw size={11} aria-hidden="true" />
                     </button>
@@ -380,7 +380,7 @@ export function AgentMediaTray({ files, onChange, disabled = false }: AgentMedia
                       onClick={() => void placeOnSlide(entry)}
                       title="Place image directly on current slide"
                       aria-label={`Place ${entry.name} on slide`}
-                      className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded border border-slate-200 px-1.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded border border-[var(--color-border-control)] px-1.5 text-[10px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)] disabled:opacity-50"
                     >
                       <Plus size={10} aria-hidden="true" />
                       Slide

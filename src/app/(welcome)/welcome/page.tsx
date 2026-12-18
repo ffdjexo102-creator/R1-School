@@ -411,8 +411,8 @@ export default function WelcomePage() {
 
   if (step === 'booting') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--color-background-body)]">
+        <div className="flex items-center gap-3 text-[var(--color-text-secondary)]">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
           <span className="text-sm font-medium">Preparing your welcome experience…</span>
         </div>
@@ -421,39 +421,39 @@ export default function WelcomePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+    <div className="min-h-screen flex flex-col bg-[var(--color-background-body)]">
+      <header className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-background-card)]">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-black text-white dark:bg-white dark:text-slate-900">R1</div>
-            <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">R1 University</span>
+            <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] text-[11px] font-black text-[var(--color-on-accent)]">R1</div>
+            <span className="text-sm font-bold tracking-tight text-[var(--color-text-primary)]">R1 University</span>
           </div>
           <Badge variant="secondary" className="hidden sm:inline-flex text-[11px]">Welcome Experience</Badge>
         </div>
-        <div className="h-1 w-full bg-slate-100 dark:bg-slate-800">
-          <div className="h-1 bg-slate-900 dark:bg-white transition-all duration-500 ease-out" style={{ width: `${progressPct}%` }} aria-hidden />
+        <div className="h-1 w-full bg-[var(--color-background-surface)]">
+          <div className="h-1 bg-[var(--color-accent)] transition-all duration-500 ease-out" style={{ width: `${progressPct}%` }} aria-hidden />
         </div>
       </header>
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 pb-16 pt-6 sm:pt-8">
         {step === 'apiKey' && (
           <Card className="overflow-hidden">
-            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <div className="h-[3px] w-full bg-[var(--color-accent)]" />
             <CardContent className="p-6 sm:p-8 space-y-6">
               <div className="flex items-start gap-3">
-                <span className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40 shrink-0">
+                <span className="hidden sm:flex h-9 w-9 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)] border border-[var(--color-border-warning)] shrink-0">
                   <KeyRound className="h-5 w-5" />
                 </span>
                 <div className="space-y-2 min-w-0">
-                  <p className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-800">Step 1 — Connect your AI</p>
-                  <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">Connect your Gemini API key</h1>
-                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">Your welcome assessment is personalized by AI. Connect your Google Gemini key first — it’s validated before the welcome begins.</p>
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-warning-muted)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-on-warning-muted)] border border-[var(--color-border-warning)]">Step 1 — Connect your AI</p>
+                  <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-[var(--color-text-primary)] leading-tight">Connect your Gemini API key</h1>
+                  <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">Your welcome assessment is personalized by AI. Connect your Google Gemini key first — it’s validated before the welcome begins.</p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50 space-y-3">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> How it works</p>
-                <ol className="space-y-1.5 text-sm text-slate-600 dark:text-slate-400 list-decimal list-inside ps-1">
+              <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4 space-y-3">
+                <p className="text-sm font-semibold text-[var(--color-text-primary)] flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--color-text-accent)]" /> How it works</p>
+                <ol className="space-y-1.5 text-sm text-[var(--color-text-secondary)] list-decimal list-inside ps-1">
                   <li>Open Google AI Studio (new tab)</li>
                   <li>Create and copy your Gemini API key</li>
                   <li>Paste it below and test the connection</li>
@@ -461,11 +461,11 @@ export default function WelcomePage() {
                 <GeminiExternalLink className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                   <ExternalLink className="h-4 w-4" /> Open Google AI Studio
                 </GeminiExternalLink>
-                <p className="text-xs text-slate-500">Google AI Studio opens in a new tab. Return here after you copy the key.</p>
+                <p className="text-xs text-[var(--color-text-secondary)]">Google AI Studio opens in a new tab. Return here after you copy the key.</p>
               </div>
 
               <div className="space-y-3">
-                <label htmlFor="welcome-provider" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">AI Provider</label>
+                <label htmlFor="welcome-provider" className="block text-xs font-semibold text-[var(--color-text-primary)]">AI Provider</label>
                 <Select
                   id="welcome-provider"
                   aria-label="AI Provider"
@@ -476,13 +476,13 @@ export default function WelcomePage() {
                     setApiKeyValid(false);
                   }}
                   disabled={validating}
-                  className="h-11 rounded-xl"
+                  className="h-11 rounded-[var(--radius-element,8px)]"
                 >
                   {WELCOME_PROVIDERS.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </Select>
-                <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label htmlFor="welcome-api-key" className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-primary)]">
                   <KeyRound className="h-3.5 w-3.5" /> {providerId === 'gemini' ? 'Gemini API Key' : `${WELCOME_PROVIDERS.find((p) => p.id === providerId)?.name ?? 'Provider'} API Key`}
                 </label>
                 <ApiKeyInput
@@ -493,7 +493,7 @@ export default function WelcomePage() {
                 />
                 {providerId !== 'gemini' && (
                   <div className="space-y-1.5">
-                    <label htmlFor="welcome-model-id" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="welcome-model-id" className="block text-xs font-semibold text-[var(--color-text-primary)]">
                       Default Model ID (optional)
                     </label>
                     <Input
@@ -506,8 +506,8 @@ export default function WelcomePage() {
                     />
                   </div>
                 )}
-                {apiKeyError && <p className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert"><AlertCircle className="h-4 w-4 shrink-0" /> {apiKeyError}</p>}
-                {apiKeyValid && <p className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> API key valid — continuing…</p>}
+                {apiKeyError && <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-error)]" role="alert"><AlertCircle className="h-4 w-4 shrink-0" /> {apiKeyError}</p>}
+                {apiKeyValid && <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-on-success-muted)]"><CheckCircle2 className="h-4 w-4" /> API key valid — continuing…</p>}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -517,18 +517,18 @@ export default function WelcomePage() {
                 {apiKeyError && <Button variant="ghost" size="lg" onClick={() => { setApiKeyError(''); setApiKeyValid(false); }} className="sm:w-auto">Retry</Button>}
               </div>
               <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-200 dark:border-slate-800" /></div>
-                <div className="relative flex justify-center"><span className="bg-white px-3 text-xs text-slate-500 dark:bg-slate-900">or</span></div>
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[var(--color-border)]" /></div>
+                <div className="relative flex justify-center"><span className="bg-[var(--color-background-card)] px-3 text-xs text-[var(--color-text-secondary)]">or</span></div>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-2">
-                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Don’t have a key yet?</p>
-                <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">Continue with an offline general placement. It’s not an AI diagnostic — you’ll get a valid result, but flagged as low-confidence. You can connect your key later and regenerate for an accurate specialized placement.</p>
+              <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] p-3 space-y-2">
+                <p className="text-xs font-semibold text-[var(--color-on-warning-muted)]">Don’t have a key yet?</p>
+                <p className="text-xs leading-relaxed text-[var(--color-on-warning-muted)]">Continue with an offline general placement. It’s not an AI diagnostic — you’ll get a valid result, but flagged as low-confidence. You can connect your key later and regenerate for an accurate specialized placement.</p>
                 <Button variant="outline" size="sm" onClick={() => { setAiConnected(false); setStep('intro'); }} className="w-full sm:w-auto gap-1.5">
                   <ArrowRight className="h-3.5 w-3.5" /> Continue with offline placement
                 </Button>
               </div>
-              <p className="text-xs text-slate-500">Your key is stored securely on R1 servers and never in your browser. Validating may take a few seconds.</p>
-              {bootError && <p className="text-xs text-red-600 dark:text-red-400">{bootError}</p>}
+              <p className="text-xs text-[var(--color-text-secondary)]">Your key is stored securely on R1 servers and never in your browser. Validating may take a few seconds.</p>
+              {bootError && <p className="text-xs text-[var(--color-text-error)]">{bootError}</p>}
             </CardContent>
           </Card>
         )}
@@ -536,60 +536,60 @@ export default function WelcomePage() {
         {step === 'intro' && (
           <div className="space-y-6">
             <Card className="overflow-hidden">
-              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <div className="h-[3px] w-full bg-[var(--color-accent)]" />
               <CardContent className="p-6 sm:p-8 space-y-6">
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"><Sparkles className="h-3 w-3" /> Welcome to R1 University</div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]"><Sparkles className="h-3 w-3" /> Welcome to R1 University</div>
                 <div className="space-y-3 max-w-[60ch]">
-                  <h1 className="text-[30px] sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-[0.95]">Let’s personalize <span className="text-slate-500 dark:text-slate-400 font-bold">your learning</span></h1>
-                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">A short, focused assessment — tailored to your education level and interests — helps R1 place you at the right stage and build your path. One clear step at a time, calm and intentional.</p>
+                  <h1 className="text-[30px] sm:text-4xl font-extrabold tracking-tight text-[var(--color-text-primary)] leading-[0.95]">Let’s personalize <span className="text-[var(--color-text-secondary)] font-bold">your learning</span></h1>
+                  <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">A short, focused assessment — tailored to your education level and interests — helps R1 place you at the right stage and build your path. One clear step at a time, calm and intentional.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><BookOpen className="h-5 w-5" /></div>
-                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">About you</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Name, education level, and (if applicable) your field and year.</p>
+                  <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] border border-[var(--color-border)]"><BookOpen className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-[var(--color-text-primary)]">About you</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">Name, education level, and (if applicable) your field and year.</p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><Brain className="h-5 w-5" /></div>
-                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">AI-crafted questions</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">10 questions for your level — now up to 3 types: choose, order, and match — with 2 passages.</p>
+                  <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] border border-[var(--color-border)]"><Brain className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-[var(--color-text-primary)]">AI-crafted questions</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">10 questions for your level — now up to 3 types: choose, order, and match — with 2 passages.</p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-white dark:border-slate-700"><Target className="h-5 w-5" /></div>
-                    <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">Personal result</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Strengths, review areas, and a tailored starting point — based on your actual answers.</p>
+                  <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] border border-[var(--color-border)]"><Target className="h-5 w-5" /></div>
+                    <h3 className="mt-3 text-sm font-bold text-[var(--color-text-primary)]">Personal result</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">Strengths, review areas, and a tailored starting point — based on your actual answers.</p>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                   <Button size="lg" className="px-8 w-full sm:w-auto" onClick={() => setStep('profile')}>Start <ArrowRight className="h-4 w-4 ml-1" /></Button>
-                  <span className="text-xs text-slate-500 flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" /> Takes about 5–8 minutes • progress is saved</span>
+                  <span className="text-xs text-[var(--color-text-secondary)] flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" /> Takes about 5–8 minutes • progress is saved</span>
                 </div>
               </CardContent>
             </Card>
-            <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400"><Users className="h-3.5 w-3.5" /> Trusted by learners across disciplines — your data stays private.</div>
+            <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--color-text-disabled)]"><Users className="h-3.5 w-3.5" /> Trusted by learners across disciplines — your data stays private.</div>
           </div>
         )}
 
         {step === 'profile' && (
           <Card className="overflow-hidden">
-            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <div className="h-[3px] w-full bg-[var(--color-accent)]" />
             <CardContent className="p-6 sm:p-8 space-y-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 2 of 5 • About you</p>
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">How should we address you?</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Your name personalizes the assessment and appears on your R1 profile.</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Step 2 of 5 • About you</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">How should we address you?</h2>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Your name personalizes the assessment and appears on your R1 profile.</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label htmlFor="firstName" className="text-xs font-semibold text-slate-700 dark:text-slate-300">First name <span className="text-red-500">*</span></label>
+                  <label htmlFor="firstName" className="text-xs font-semibold text-[var(--color-text-primary)]">First name <span className="text-[var(--color-text-error)]">*</span></label>
                   <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="e.g. Alex" autoComplete="given-name" autoFocus className="h-11" />
                 </div>
                 <div className="space-y-2">
-                  <label htmlFor="lastName" className="text-xs font-semibold text-slate-700 dark:text-slate-300">Last name <span className="text-red-500">*</span></label>
+                  <label htmlFor="lastName" className="text-xs font-semibold text-[var(--color-text-primary)]">Last name <span className="text-[var(--color-text-error)]">*</span></label>
                   <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="e.g. Rivera" autoComplete="family-name" className="h-11" />
                 </div>
               </div>
-              {profileError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{profileError}</p>}
+              {profileError && <p className="text-xs text-[var(--color-text-error)]" role="alert">{profileError}</p>}
               <div className="flex items-center justify-between pt-2">
                 <Button variant="ghost" onClick={() => setStep('intro')}><ArrowLeft className="h-4 w-4" /> Back</Button>
                 <Button onClick={() => { if (!canContinueProfile) { setProfileError('Please enter your first and last name.'); return; } setProfileError(''); setStep('education'); }} disabled={!canContinueProfile} className="px-6">Continue <ArrowRight className="h-4 w-4 ml-1" /></Button>
@@ -600,32 +600,32 @@ export default function WelcomePage() {
 
         {step === 'education' && (
           <Card className="overflow-hidden">
-            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <div className="h-[3px] w-full bg-[var(--color-accent)]" />
             <CardContent className="p-6 sm:p-8 space-y-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 3 of 5 • Education</p>
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Your education level</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Pick the level that best describes you now. This shapes how R1 builds your questions — including ordering and matching exercises.</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Step 3 of 5 • Education</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">Your education level</h2>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Pick the level that best describes you now. This shapes how R1 builds your questions — including ordering and matching exercises.</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Education level">
                 {EDUCATION_LEVELS.map((lvl) => {
                   const active = educationLevel === lvl.id;
                   return (
-                    <button key={lvl.id} type="button" role="radio" aria-checked={active} onClick={() => { setEducationLevel(lvl.id); if (!lvl.isHigherEducation) { setSpecialization(null); setAcademicYear(null); } }} className={cn('text-left rounded-2xl border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/10', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700')}>
+                    <button key={lvl.id} type="button" role="radio" aria-checked={active} onClick={() => { setEducationLevel(lvl.id); if (!lvl.isHigherEducation) { setSpecialization(null); setAcademicYear(null); } }} className={cn('text-left rounded-[var(--radius-container,12px)] border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]', active ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)] bg-[var(--color-background-card)] hover:border-[var(--color-border-emphasized)]')}>
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className={cn('text-sm font-bold', active ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-slate-100')}>{lvl.label}</p>
-                          <p className={cn('mt-1 text-xs leading-relaxed', active ? 'text-white/70 dark:text-slate-600' : 'text-slate-600 dark:text-slate-400')}>{lvl.description}</p>
+                          <p className={cn('text-sm font-bold', active ? 'text-[var(--color-on-accent)]' : 'text-[var(--color-text-primary)]')}>{lvl.label}</p>
+                          <p className={cn('mt-1 text-xs leading-relaxed', active ? 'opacity-85 text-[var(--color-on-accent)]' : 'text-[var(--color-text-secondary)]')}>{lvl.description}</p>
                         </div>
-                        <div className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', active ? 'border-white bg-white text-slate-900 dark:border-slate-900 dark:bg-slate-900 dark:text-white' : 'border-slate-300 dark:border-slate-600')} aria-hidden>{active && <Check className="h-3 w-3" />}</div>
+                        <div className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', active ? 'border-[var(--color-on-accent)] bg-[var(--color-on-accent)] text-[var(--color-accent)]' : 'border-[var(--color-border-emphasized)]')} aria-hidden>{active && <Check className="h-3 w-3" />}</div>
                       </div>
                     </button>
                   );
                 })}
               </div>
               {/* Shared per-feature model selector (welcome assessment) */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">AI model for your assessment</span>
+              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3.5 py-2.5">
+                <span className="text-xs font-medium text-[var(--color-text-secondary)]">AI model for your assessment</span>
                 <ModelSelector
                   state={welcomeModels.state}
                   loading={welcomeModels.loading}
@@ -638,58 +638,58 @@ export default function WelcomePage() {
                 <Button variant="ghost" onClick={() => setStep('profile')}><ArrowLeft className="h-4 w-4" /> Back</Button>
                 <Button onClick={() => { if (!educationLevel) return; if (requiresUni) setStep('university'); else generate(); }} disabled={!educationLevel} className="px-6">{requiresUni ? <>Continue <ChevronRight className="h-4 w-4 ml-1" /></> : <>Generate my assessment</>}</Button>
               </div>
-              {genError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{genError}</p>}
+              {genError && <p className="text-xs text-[var(--color-text-error)]" role="alert">{genError}</p>}
             </CardContent>
           </Card>
         )}
 
         {step === 'university' && (
           <Card className="overflow-hidden">
-            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <div className="h-[3px] w-full bg-[var(--color-accent)]" />
             <CardContent className="p-6 sm:p-8 space-y-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Step 4 of 5 • Studies</p>
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Your studies</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Choose your specialization and year so the assessment reflects your field and stage.</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Step 4 of 5 • Studies</p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">Your studies</h2>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Choose your specialization and year so the assessment reflects your field and stage.</p>
               </div>
               <div className="space-y-3">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Specialization / Branch</p>
+                <p className="text-xs font-semibold text-[var(--color-text-primary)]">Specialization / Branch</p>
                 {!showAllSpecs ? (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Specialization">
                       {getFeaturedSpecializations().map((spec) => {
                         const active = specialization === spec.slug;
                         return (
-                          <button key={spec.slug} type="button" role="radio" aria-checked={active} onClick={() => setSpecialization(spec.slug)} className={cn('text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition-colors', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700')}>
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm" style={{ backgroundColor: active ? 'rgba(255,255,255,0.15)' : `${spec.color}18`, color: active ? 'white' : spec.color }} aria-hidden>{spec.icon}</span>
-                            <span className="min-w-0 flex-1"><span className={cn('block text-sm font-semibold leading-tight', active ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-slate-100')}>{spec.name}</span><span className={cn('block text-[11px] truncate', active ? 'text-white/70 dark:text-slate-600' : 'text-slate-500')}>{spec.category}</span></span>
+                          <button key={spec.slug} type="button" role="radio" aria-checked={active} onClick={() => setSpecialization(spec.slug)} className={cn('text-left rounded-[var(--radius-element,8px)] border px-3.5 py-3 flex items-center gap-3 transition-colors', active ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)] bg-[var(--color-background-card)] hover:border-[var(--color-border-emphasized)]')}>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm" style={{ backgroundColor: active ? 'rgba(255,255,255,0.18)' : `${spec.color}18`, color: active ? 'currentColor' : spec.color }} aria-hidden>{spec.icon}</span>
+                            <span className="min-w-0 flex-1"><span className={cn('block text-sm font-semibold leading-tight', active ? 'text-[var(--color-on-accent)]' : 'text-[var(--color-text-primary)]')}>{spec.name}</span><span className={cn('block text-[11px] truncate', active ? 'opacity-80 text-[var(--color-on-accent)]' : 'text-[var(--color-text-secondary)]')}>{spec.category}</span></span>
                             {active && <CheckCircle2 className="ml-auto h-4 w-4 shrink-0" />}
                           </button>
                         );
                       })}
                     </div>
-                    <button type="button" onClick={() => setShowAllSpecs(true)} className="text-xs font-medium text-slate-900 dark:text-white hover:underline underline-offset-4">Show all specializations ({SPECIALIZATIONS.length} total) — browse all</button>
+                    <button type="button" onClick={() => setShowAllSpecs(true)} className="text-xs font-medium text-[var(--color-text-accent)] hover:underline underline-offset-4">Show all specializations ({SPECIALIZATIONS.length} total) — browse all</button>
                   </>
                 ) : (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto overflow-x-hidden overscroll-contain pr-1 border rounded-xl p-2 bg-slate-50 dark:bg-slate-900/50 dark:border-slate-800">
+                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto overflow-x-hidden overscroll-contain pr-1 border border-[var(--color-border)] rounded-[var(--radius-element,8px)] p-2 bg-[var(--color-background-surface)]">
                       {SPECIALIZATIONS.map((s) => (
-                        <button key={s.slug} type="button" onClick={() => setSpecialization(s.slug)} className={cn('text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-white dark:hover:bg-slate-800 border', specialization === s.slug ? 'bg-white dark:bg-slate-800 border-slate-900 font-medium text-slate-900 dark:text-white' : 'bg-transparent border-transparent text-slate-700 dark:text-slate-300')}>
-                          <span className="flex h-6 w-6 items-center justify-center rounded text-xs" style={{ backgroundColor: `${s.color}14`, color: s.color }}>{s.icon}</span><span className="flex-1 truncate">{s.name}</span><span className="text-[10px] text-slate-500">{s.category}</span>
+                        <button key={s.slug} type="button" onClick={() => setSpecialization(s.slug)} className={cn('text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2 hover:bg-[var(--color-overlay-hover)] border', specialization === s.slug ? 'bg-[var(--color-background-card)] border-[var(--color-accent)] font-medium text-[var(--color-text-primary)]' : 'bg-transparent border-transparent text-[var(--color-text-secondary)]')}>
+                          <span className="flex h-6 w-6 items-center justify-center rounded text-xs" style={{ backgroundColor: `${s.color}14`, color: s.color }}>{s.icon}</span><span className="flex-1 truncate">{s.name}</span><span className="text-[10px] text-[var(--color-text-secondary)]">{s.category}</span>
                         </button>
                       ))}
                     </div>
-                    <button type="button" onClick={() => setShowAllSpecs(false)} className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:underline">Show less</button>
+                    <button type="button" onClick={() => setShowAllSpecs(false)} className="text-xs font-medium text-[var(--color-text-secondary)] hover:underline">Show less</button>
                   </div>
                 )}
               </div>
               <div className="space-y-3">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Academic year / Stage</p>
+                <p className="text-xs font-semibold text-[var(--color-text-primary)]">Academic year / Stage</p>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Academic year">
                   {UNIVERSITY_YEARS.map((y) => {
                     const active = academicYear === y.id;
                     return (
-                      <button key={y.id} type="button" role="radio" aria-checked={active} onClick={() => setAcademicYear(y.id)} className={cn('rounded-full px-4 py-2 text-sm font-medium border transition-colors', active ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300')}>{y.label}</button>
+                      <button key={y.id} type="button" role="radio" aria-checked={active} onClick={() => setAcademicYear(y.id)} className={cn('rounded-full px-4 py-2 text-sm font-medium border transition-colors', active ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)]')}>{y.label}</button>
                     );
                   })}
                 </div>
@@ -698,22 +698,22 @@ export default function WelcomePage() {
                 <Button variant="ghost" onClick={() => setStep('education')}><ArrowLeft className="h-4 w-4" /> Back</Button>
                 <Button onClick={generate} disabled={!canGenerate} className="px-6">Generate my assessment <Sparkles className="h-4 w-4 ml-1" /></Button>
               </div>
-              {genError && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{genError}</p>}
+              {genError && <p className="text-xs text-[var(--color-text-error)]" role="alert">{genError}</p>}
             </CardContent>
           </Card>
         )}
 
         {step === 'generating' && (
           <Card className="overflow-hidden text-center">
-            <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+            <div className="h-[3px] w-full bg-[var(--color-accent)]" />
             <CardContent className="p-8 sm:p-12 space-y-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900"><Loader2 className="h-7 w-7 animate-spin" aria-hidden /></div>
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-on-accent)]"><Loader2 className="h-7 w-7 animate-spin" aria-hidden /></div>
               <div className="space-y-2">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{GENERATING_MESSAGES[genStage]}</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">For {firstName} — {EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.label}{specialization ? ` • ${specialization}` : ''} — 10 questions, now with choose, order & match.</p>
+                <h2 className="text-lg font-bold text-[var(--color-text-primary)]">{GENERATING_MESSAGES[genStage]}</h2>
+                <p className="text-sm text-[var(--color-text-secondary)]">For {firstName} — {EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.label}{specialization ? ` • ${specialization}` : ''} — 10 questions, now with choose, order & match.</p>
               </div>
-              <div className="mx-auto h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full w-1/3 rounded-full bg-slate-900 dark:bg-white animate-preparing" aria-hidden /></div>
-              <p className="text-xs text-slate-500">Using your validated Gemini key. Your quiz is almost ready.</p>
+              <div className="mx-auto h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-[var(--color-background-surface)]"><div className="h-full w-1/3 rounded-full bg-[var(--color-accent)] animate-preparing" aria-hidden /></div>
+              <p className="text-xs text-[var(--color-text-secondary)]">Using your validated Gemini key. Your quiz is almost ready.</p>
             </CardContent>
           </Card>
         )}
@@ -721,14 +721,14 @@ export default function WelcomePage() {
         {step === 'quiz' && q && (
           <div className="space-y-4">
             {insufficientEvidence && assessmentWarning && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3 dark:border-amber-900/40 dark:bg-amber-950/30" role="alert">
-                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-4 py-3 flex items-start gap-3" role="alert">
+                <AlertCircle className="h-4 w-4 text-[var(--color-on-warning-muted)] mt-0.5 shrink-0" />
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Offline general placement — not a diagnostic</p>
-                  <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">{assessmentWarning}</p>
+                  <p className="text-xs font-bold text-[var(--color-on-warning-muted)]">Offline general placement — not a diagnostic</p>
+                  <p className="text-xs leading-relaxed text-[var(--color-on-warning-muted)]">{assessmentWarning}</p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={() => setStep(requiresUni ? 'university' : 'education')}><KeyRound className="h-3 w-3" /> Reconnect AI & regenerate</Button>
-                    <span className="text-[11px] text-amber-600 dark:text-amber-500 self-center">Your answers will still be saved, but not as high-confidence evidence.</span>
+                    <span className="text-[11px] text-[var(--color-on-warning-muted)] self-center">Your answers will still be saved, but not as high-confidence evidence.</span>
                   </div>
                 </div>
               </div>
@@ -736,25 +736,25 @@ export default function WelcomePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="secondary" className="text-[11px] font-medium"><span className="truncate">{q.subject} {q.topic ? `• ${q.topic}` : ''} • Question {qIndex + 1} of {questions.length} • {q.question_type === 'ordering' ? 'Order' : q.question_type === 'matching' ? 'Match' : 'Choose'}</span></Badge>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-500 dark:text-slate-400">{quizTime}s</span>
-                <div className="h-1.5 w-24 sm:w-32 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={Math.round(((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Quiz progress"><div className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-300" style={{ width: `${((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100}%` }} /></div>
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">{qIndex + 1} / {questions.length}</span>
+                <span className="text-xs text-[var(--color-text-secondary)]">{quizTime}s</span>
+                <div className="h-1.5 w-24 sm:w-32 rounded-full bg-[var(--color-background-surface)] overflow-hidden" role="progressbar" aria-valuenow={Math.round(((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Quiz progress"><div className="h-full bg-[var(--color-accent)] rounded-full transition-all duration-300" style={{ width: `${((qIndex + (selected !== null || feedback ? 1 : 0)) / questions.length) * 100}%` }} /></div>
+                <span className="text-xs font-medium text-[var(--color-text-secondary)]">{qIndex + 1} / {questions.length}</span>
               </div>
             </div>
 
             <Card className="overflow-hidden">
-              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <div className="h-[3px] w-full bg-[var(--color-accent)]" />
               <CardContent className="p-6 sm:p-7 space-y-5">
                 <div className="space-y-3">
                   <div dir={detectContentDir(q.prompt)} className="space-y-1">
-                    <h2 className="text-lg sm:text-xl font-bold leading-snug text-slate-900 dark:text-slate-100 break-words"><InlineExerciseText text={q.prompt} /></h2>
-                    <p className="text-xs text-slate-500">Difficulty {q.difficulty}/5 • {q.subject} {q.question_type !== 'multiple_choice' && q.question_type !== 'passage' ? `• ${q.question_type}` : ''}</p>
+                    <h2 className="text-lg sm:text-xl font-bold leading-snug text-[var(--color-text-primary)] break-words"><InlineExerciseText text={q.prompt} /></h2>
+                    <p className="text-xs text-[var(--color-text-secondary)]">Difficulty {q.difficulty}/5 • {q.subject} {q.question_type !== 'multiple_choice' && q.question_type !== 'passage' ? `• ${q.question_type}` : ''}</p>
                   </div>
 
                   {q.question_type === 'passage' && (q as any).passage && (
-                    <div dir={detectContentDir((q as any).passage)} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Read the passage</p>
-                      <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 break-words"><LessonMarkdown content={(q as any).passage} /></div>
+                    <div dir={detectContentDir((q as any).passage)} className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)] mb-2">Read the passage</p>
+                      <div className="text-sm leading-relaxed text-[var(--color-text-primary)] break-words"><LessonMarkdown content={(q as any).passage} /></div>
                     </div>
                   )}
 
@@ -765,8 +765,8 @@ export default function WelcomePage() {
                         const letter = String.fromCharCode(65 + i);
                         const optDir = detectContentDir(opt);
                         return (
-                          <button key={i} type="button" role="radio" aria-checked={picked} disabled={selected !== null || !!feedback} onClick={() => pickOption(i)} className={cn('text-left px-4 py-3.5 rounded-xl border-2 font-medium text-sm transition-all', picked ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700', selected !== null && !picked && 'opacity-60')}>
-                            <span className="flex items-center gap-3"><span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', picked ? 'bg-white text-slate-900 dark:bg-slate-900 dark:text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400')} aria-hidden>{picked ? <Check className="h-4 w-4" /> : letter}</span><span dir={optDir} className="flex-1 break-words"><InlineExerciseText text={opt} /></span></span>
+                          <button key={i} type="button" role="radio" aria-checked={picked} disabled={selected !== null || !!feedback} onClick={() => pickOption(i)} className={cn('text-left px-4 py-3.5 rounded-[var(--radius-element,8px)] border-2 font-medium text-sm transition-all', picked ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)]', selected !== null && !picked && 'opacity-60')}>
+                            <span className="flex items-center gap-3"><span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', picked ? 'bg-[var(--color-on-accent)] text-[var(--color-accent)]' : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]')} aria-hidden>{picked ? <Check className="h-4 w-4" /> : letter}</span><span dir={optDir} className="flex-1 break-words"><InlineExerciseText text={opt} /></span></span>
                           </button>
                         );
                       })}
@@ -779,7 +779,7 @@ export default function WelcomePage() {
                       {!feedback ? (
                         <Button onClick={handleOrderingSubmit} disabled={!orderingValue || orderingValue.length === 0} className="w-full sm:w-auto">Submit order <ArrowRight className="h-4 w-4 ml-1" /></Button>
                       ) : (
-                        <div className={cn('rounded-xl border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-300')}>
+                        <div className={cn('rounded-[var(--radius-element,8px)] border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]' : 'border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]')}>
                           {feedback.correct ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />}
                           <div><p className="font-semibold">{feedback.correct ? 'Correct!' : 'Not quite.'}</p><div className="mt-1 text-xs leading-relaxed break-words"><LessonMarkdown content={feedback.explanation} /></div></div>
                         </div>
@@ -793,7 +793,7 @@ export default function WelcomePage() {
                       {!feedback ? (
                         <Button onClick={handleMatchingSubmit} disabled={!matchingValue || matchingValue.length !== (q as any).left_items.length} className="w-full sm:w-auto">Submit pairs <ArrowRight className="h-4 w-4 ml-1" /></Button>
                       ) : (
-                        <div className={cn('rounded-xl border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-300')}>
+                        <div className={cn('rounded-[var(--radius-element,8px)] border p-3 text-sm flex items-start gap-2', feedback.correct ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]' : 'border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]')}>
                           {feedback.correct ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />}
                           <div><p className="font-semibold">{feedback.correct ? 'Correct!' : 'Not quite.'}</p><div className="mt-1 text-xs leading-relaxed break-words"><LessonMarkdown content={feedback.explanation} /></div></div>
                         </div>
@@ -803,7 +803,7 @@ export default function WelcomePage() {
 
                   {/* MC hint */}
                   {(q.question_type === 'multiple_choice' || q.question_type === 'passage') && (
-                    <p className="text-center text-xs text-slate-500">{selected !== null ? (isLast ? 'Answer locked — computing your result…' : 'Answer locked — next question…') : 'Choose an option — your first answer is final.'}</p>
+                    <p className="text-center text-xs text-[var(--color-text-secondary)]">{selected !== null ? (isLast ? 'Answer locked — computing your result…' : 'Answer locked — next question…') : 'Choose an option — your first answer is final.'}</p>
                   )}
                 </div>
               </CardContent>
@@ -814,59 +814,59 @@ export default function WelcomePage() {
         {step === 'result' && result && (
           <div className="space-y-6">
             {insufficientEvidence && assessmentWarning && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3 dark:border-amber-900/40 dark:bg-amber-950/30" role="alert">
-                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-4 py-3 flex items-start gap-3" role="alert">
+                <AlertCircle className="h-4 w-4 text-[var(--color-on-warning-muted)] mt-0.5 shrink-0" />
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Offline placement — not a diagnostic</p>
-                  <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">{assessmentWarning}</p>
-                  <p className="text-[11px] text-amber-600 dark:text-amber-500">Your result is saved but flagged as insufficient evidence. Adaptive paths will use a conservative start. Reconnect AI and regenerate to replace it.</p>
+                  <p className="text-xs font-bold text-[var(--color-on-warning-muted)]">Offline placement — not a diagnostic</p>
+                  <p className="text-xs leading-relaxed text-[var(--color-on-warning-muted)]">{assessmentWarning}</p>
+                  <p className="text-[11px] text-[var(--color-on-warning-muted)] opacity-90">Your result is saved but flagged as insufficient evidence. Adaptive paths will use a conservative start. Reconnect AI and regenerate to replace it.</p>
                 </div>
               </div>
             )}
             <Card className="overflow-hidden text-center">
-              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <div className="h-[3px] w-full bg-[var(--color-accent)]" />
               <CardContent className="p-6 sm:p-8 space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900"><CheckCircle2 className="h-7 w-7" /></div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Nice work, {firstName}!</h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400">You scored <span className="font-bold text-slate-900 dark:text-slate-100">{result.correct} / {result.total}</span> — {result.pct}%</p>
-                {insufficientEvidence && <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300">Offline • not diagnostic</Badge>}
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-on-accent)]"><CheckCircle2 className="h-7 w-7" /></div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--color-text-primary)]">Nice work, {firstName}!</h1>
+                <p className="text-sm text-[var(--color-text-secondary)]">You scored <span className="font-bold text-[var(--color-text-primary)]">{result.correct} / {result.total}</span> — {result.pct}%</p>
+                {insufficientEvidence && <Badge variant="secondary">Offline • not diagnostic</Badge>}
               </CardContent>
             </Card>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Score</p><p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{result.pct}%</p><p className="text-xs text-slate-500">{result.correct} of {result.total} correct</p></Card>
-              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strong areas</p><p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">{result.strongSubjects.slice(0, 2).join(', ') || '—'}</p><p className="text-xs text-slate-500">{result.strongSubjects.length ? 'Keep building here' : 'Emerging'}</p></Card>
-              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">To review</p><p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">{result.weakSubjects.slice(0, 2).join(', ') || 'All solid'}</p><p className="text-xs text-slate-500">{result.weakSubjects.length ? 'Focus for next steps' : 'Well rounded'}</p></Card>
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Score</p><p className="mt-1 text-2xl font-extrabold text-[var(--color-text-primary)]">{result.pct}%</p><p className="text-xs text-[var(--color-text-secondary)]">{result.correct} of {result.total} correct</p></Card>
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Strong areas</p><p className="mt-1 text-sm font-semibold text-[var(--color-text-primary)] break-words">{result.strongSubjects.slice(0, 2).join(', ') || '—'}</p><p className="text-xs text-[var(--color-text-secondary)]">{result.strongSubjects.length ? 'Keep building here' : 'Emerging'}</p></Card>
+              <Card className="p-4 text-center"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">To review</p><p className="mt-1 text-sm font-semibold text-[var(--color-text-primary)] break-words">{result.weakSubjects.slice(0, 2).join(', ') || 'All solid'}</p><p className="text-xs text-[var(--color-text-secondary)]">{result.weakSubjects.length ? 'Focus for next steps' : 'Well rounded'}</p></Card>
             </div>
 
             <Card className="overflow-hidden">
-              <div className="h-[3px] w-full bg-slate-900 dark:bg-white" />
+              <div className="h-[3px] w-full bg-[var(--color-accent)]" />
               <CardContent className="p-6 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"><GraduationCap className="h-4 w-4 text-slate-900 dark:text-white" /> Your starting point</h3>
-                <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 break-words"><LessonMarkdown content={result.recommendation} /></div>
+                <h3 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2"><GraduationCap className="h-4 w-4 text-[var(--color-text-accent)]" /> Your starting point</h3>
+                <div className="text-sm leading-relaxed text-[var(--color-text-primary)] break-words"><LessonMarkdown content={result.recommendation} /></div>
                 {result.breakdown.length > 0 && (
                   <div className="space-y-2.5 pt-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">By subject</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">By subject</p>
                     {result.breakdown.map((b) => (
                       <div key={b.subject} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs"><span className="font-medium text-slate-700 dark:text-slate-300 break-words">{b.subject}</span><span className="text-slate-500">{b.correct}/{b.total} • {b.pct}%</span></div>
-                        <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div className={cn('h-full rounded-full', b.pct >= 70 ? 'bg-emerald-500' : b.pct >= 50 ? 'bg-amber-500' : 'bg-slate-400')} style={{ width: `${b.pct}%` }} /></div>
+                        <div className="flex items-center justify-between text-xs"><span className="font-medium text-[var(--color-text-primary)] break-words">{b.subject}</span><span className="text-[var(--color-text-secondary)]">{b.correct}/{b.total} • {b.pct}%</span></div>
+                        <div className="h-1.5 rounded-full bg-[var(--color-background-surface)] overflow-hidden"><div className={cn('h-full rounded-full', b.pct >= 70 ? 'bg-[var(--color-success)]' : b.pct >= 50 ? 'bg-[var(--color-warning)]' : 'bg-[var(--color-text-disabled)]')} style={{ width: `${b.pct}%` }} /></div>
                       </div>
                     ))}
                   </div>
                 )}
                 {EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.isHigherEducation && specialization && (
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-sm">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">Specialized path: {specialization}</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{academicYear ? `Year: ${UNIVERSITY_YEARS.find((y) => y.id === academicYear)?.label ?? academicYear}. ` : ''}R1 will adapt lessons in {specialization} to your stage and fill foundational gaps first.</p>
+                  <div className="rounded-[var(--radius-element,8px)] bg-[var(--color-background-surface)] border border-[var(--color-border)] p-3 text-sm">
+                    <p className="font-semibold text-[var(--color-text-primary)]">Specialized path: {specialization}</p>
+                    <p className="text-xs text-[var(--color-text-secondary)] mt-1">{academicYear ? `Year: ${UNIVERSITY_YEARS.find((y) => y.id === academicYear)?.label ?? academicYear}. ` : ''}R1 will adapt lessons in {specialization} to your stage and fill foundational gaps first.</p>
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {saveError && <p className="text-center text-sm text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
+            {saveError && <p className="text-center text-sm text-[var(--color-text-error)]" role="alert">{saveError}</p>}
             <Button className="w-full py-6 text-base font-semibold" onClick={finish} disabled={saving}>{saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <>Continue to R1 University <Rocket className="h-4 w-4 ml-1.5" /></>}</Button>
-            <p className="text-center text-xs text-slate-500">Saving your profile and assessment so R1 can personalize your path.</p>
+            <p className="text-center text-xs text-[var(--color-text-secondary)]">Saving your profile and assessment so R1 can personalize your path.</p>
           </div>
         )}
       </main>

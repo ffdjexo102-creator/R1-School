@@ -41,17 +41,17 @@ export function PhoneDeckShelf({ rows, loading, onCreate, onBlank, onDelete }: P
   return (
     <div className="space-y-6" data-testid="phone-shelf">
       <div className="r1-pgen px-3 py-4">
-        <p className="r1-kicker text-slate-400 dark:text-slate-500">{t('presentations.m.generator')}</p>
-        <h2 className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+        <p className="r1-kicker text-[var(--color-text-disabled)]">{t('presentations.m.generator')}</p>
+        <h2 className="r1-display mt-1.5 text-[22px] leading-tight text-[var(--color-text-primary)]">
           {t('presentations.m.shelfTitle')}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
           {t('presentations.m.shelfLede')}
         </p>
         <button
           type="button"
           onClick={onCreate}
-          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-slate-900 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-element,6px)] bg-[var(--color-accent)] text-[13px] font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)]"
           data-testid="phone-create"
         >
           <Sparkles size={15} aria-hidden="true" />
@@ -61,7 +61,7 @@ export function PhoneDeckShelf({ rows, loading, onCreate, onBlank, onDelete }: P
           type="button"
           onClick={onBlank}
           className={cn(
-            iconTapTarget('mt-1.5 w-full justify-center gap-2 rounded-md border border-slate-300 text-[13px] font-medium text-slate-700 hover:border-slate-500 dark:border-slate-600 dark:text-slate-200 dark:hover:border-slate-400'),
+            iconTapTarget('mt-1.5 w-full justify-center gap-2 rounded-[var(--radius-element,6px)] border border-[var(--color-border-control)] text-[13px] font-medium text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)]'),
           )}
           data-testid="phone-blank"
         >
@@ -71,19 +71,19 @@ export function PhoneDeckShelf({ rows, loading, onCreate, onBlank, onDelete }: P
       </div>
 
       <section aria-label={t('presentations.m.myDecks')}>
-        <h2 className="r1-section-label text-slate-500 dark:text-slate-400">
+        <h2 className="r1-section-label text-[var(--color-text-secondary)]">
           {t('presentations.m.myDecks')}
-          {!loading && <span className="ms-2 font-medium normal-case tracking-normal text-slate-400">{rows.length}</span>}
+          {!loading && <span className="ms-2 font-medium normal-case tracking-normal text-[var(--color-text-disabled)]">{rows.length}</span>}
         </h2>
         <div className="mt-2">
           {loading ? (
             <ul className="space-y-2" aria-live="polite" aria-label={t('presentations.loading')}>
               {[0, 1, 2].map((i) => (
-                <li key={i} className="h-[62px] animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" aria-hidden="true" />
+                <li key={i} className="h-[62px] animate-pulse rounded-[var(--radius-element,6px)] bg-[var(--color-background-surface)]" aria-hidden="true" />
               ))}
             </ul>
           ) : rows.length === 0 ? (
-            <p className="border-t border-slate-200 py-5 text-[13px] text-slate-500 dark:border-slate-700">
+            <p className="border-t border-[var(--color-border)] py-5 text-[13px] text-[var(--color-text-secondary)]">
               {t('presentations.m.noDecks')}
             </p>
           ) : (
@@ -91,21 +91,21 @@ export function PhoneDeckShelf({ rows, loading, onCreate, onBlank, onDelete }: P
               {rows.map((row) => (
                 <li
                   key={row.id}
-                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-white ps-3 dark:border-slate-800 dark:bg-slate-900"
+                  className="flex items-center gap-1 rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-card)] ps-3"
                 >
                   <Link href={`/presentations/${row.id}`} className="min-w-0 flex-1 py-2.5" data-testid={`phone-deck-${row.id}`}>
-                    <span className="block truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">{row.title}</span>
-                    <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="block truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{row.title}</span>
+                    <span className="mt-0.5 block text-[11px] text-[var(--color-text-secondary)]">
                       {t('presentations.m.versionLabel', { v: row.version })} · {formatDate(row.updated_at)}
                     </span>
                   </Link>
-                  <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-slate-300 dark:text-slate-600" />
+                  <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-[var(--color-text-disabled)]" />
                   <button
                     type="button"
                     onClick={() => onDelete(row)}
                     aria-label={t('presentations.m.deleteDeck', { name: row.title })}
                     className={iconTapTarget(
-                      'shrink-0 rounded-md text-slate-300 hover:text-red-600 dark:text-slate-600 dark:hover:text-red-400',
+                      'shrink-0 rounded-[var(--radius-element,6px)] text-[var(--color-text-disabled)] hover:text-[var(--color-error)]',
                     )}
                   >
                     <Trash2 size={15} aria-hidden="true" />

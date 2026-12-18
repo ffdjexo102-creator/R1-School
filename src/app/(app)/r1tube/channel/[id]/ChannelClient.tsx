@@ -50,7 +50,7 @@ export default function R1TubeChannelPage() {
   );
 
   if (headerError === 'not_found') {
-    return <p className="text-sm text-slate-500">{t('r1tube.channel.notFound')}</p>;
+    return <p className="text-sm text-[var(--color-text-secondary)]">{t('r1tube.channel.notFound')}</p>;
   }
 
   if (headerError === 'network') {
@@ -60,13 +60,13 @@ export default function R1TubeChannelPage() {
   return (
     <div className="space-y-8">
       {/* Channel header */}
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center dark:border-slate-800">
+      <div className="flex flex-col gap-4 border-b border-[var(--color-border)] pb-6 sm:flex-row sm:items-center">
         <TeacherAvatar teacherId={teacherId} name={channel?.displayName ?? null} size={80} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="truncate text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
             {channel?.displayName ?? '…'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             {channel?.username ? `@${channel.username} · ` : ''}
             {channel
               ? t('r1tube.channel.stats', {

@@ -61,7 +61,7 @@ export function ModeBar() {
   // document revision (or the active mode's hint when nothing is open).
   return (
     <div
-      className="shrink-0 border-b border-slate-200 dark:border-slate-800"
+      className="shrink-0 border-b border-[var(--color-border)]"
       data-testid="course-mode-bar-wrap"
     >
       {/* On a phone the tabs get the whole row (four modes fit a 320px strip
@@ -93,17 +93,17 @@ export function ModeBar() {
                 title={hintFor(m)}
                 onClick={() => setMode(m)}
                 className={cn(
-                  'flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-t-[6px] border border-b-0 px-3 py-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 md:py-1.5 dark:focus-visible:ring-offset-slate-950',
+                  'flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-t-[var(--radius-element,8px)] border border-b-0 px-3 py-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1 md:py-1.5',
                   active
-                    ? 'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50'
-                    : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
+                    ? 'border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)]'
+                    : 'border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]',
                 )}
               >
                 {busy && (
                   <>
                     <span
                       aria-hidden
-                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none"
+                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--color-warning)] motion-reduce:animate-none"
                     />
                     <span className="sr-only">{t('courses.working')}</span>
                   </>
@@ -124,7 +124,7 @@ export function ModeBar() {
             select={courseModels.select}
             className="min-w-0 flex-1 md:flex-none md:w-[190px]"
           />
-          <span className="hidden truncate text-[11px] text-slate-400 md:block">
+          <span className="hidden truncate text-[11px] text-[var(--color-text-secondary)] md:block">
             {doc
               ? t('courses.documentRev', {
                   mode: labelFor(doc.mode),
@@ -134,7 +134,7 @@ export function ModeBar() {
           </span>
         </div>
       </div>
-      <p className="truncate border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-400 md:hidden dark:border-slate-800">
+      <p className="truncate border-t border-[var(--color-border)] px-3 py-1.5 text-[11px] text-[var(--color-text-secondary)] md:hidden">
         {doc
           ? t('courses.documentRev', {
               mode: labelFor(doc.mode),

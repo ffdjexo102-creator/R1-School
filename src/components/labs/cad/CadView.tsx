@@ -259,7 +259,7 @@ export default function CadView() {
         <Button variant="secondary" size="sm" onClick={() => setDialog('examples')}>
           <Layers2 size={15} /> Examples
         </Button>
-        <Button size="sm" onClick={exportDocument} title="Export editable sketch" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+        <Button size="sm" onClick={exportDocument} title="Export editable sketch">
           <ArrowDownToLine size={15} /> Export
         </Button>
         <span className="rlab-ws-sep" aria-hidden />
@@ -803,7 +803,7 @@ export default function CadView() {
           <Button size="sm" variant="secondary" onClick={() => setDialog('examples')}>
             <Layers2 size={15} /> Examples
           </Button>
-          <Button size="sm" onClick={exportDocument} title="Export editable sketch (Ctrl+S)" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+          <Button size="sm" onClick={exportDocument} title="Export editable sketch (Ctrl+S)">
             <ArrowDownToLine size={15} /> Export
           </Button>
         </div>
@@ -907,7 +907,7 @@ export default function CadView() {
             />
             <div className="rlab-dialog-foot">
               <span className="rlab-quiet">Everything runs locally in your browser.</span>
-              <Button size="sm" disabled={!json.trim()} onClick={() => importText(json)} className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+              <Button size="sm" disabled={!json.trim()} onClick={() => importText(json)}>
                 Validate &amp; open <ChevronRight size={15} />
               </Button>
             </div>
@@ -937,7 +937,7 @@ export default function CadView() {
             </LabNotice>
             <div className="rlab-dialog-foot">
               <span className="rlab-quiet">Local-first. No account. No remote computation. Adapted from the DATUM constraint sketcher.</span>
-              <Button size="sm" onClick={() => setDialog(null)} className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">Back to sketch</Button>
+              <Button size="sm" onClick={() => setDialog(null)}>Back to sketch</Button>
             </div>
           </div>
         </LabDialog>
@@ -981,7 +981,7 @@ export default function CadView() {
                   ? 'Must be strictly positive.'
                   : 'Zero is valid and acts as coincidence.'}
               </span>
-              <Button type="submit" size="sm" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
+              <Button type="submit" size="sm">
                 <Plus size={15} /> Add constraint
               </Button>
             </div>

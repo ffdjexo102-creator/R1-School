@@ -91,7 +91,7 @@ export function MobileSearchSheet({ open, onClose, triggerRef }: MobileSearchShe
       {/* Scrim: press outside the sheet closes it. Dimmed just enough to read
           as modal without hiding the page context. */}
       <div
-        className="r1-search-scrim fixed inset-0 z-[55] bg-slate-950/25 md:hidden"
+        className="r1-search-scrim fixed inset-0 z-[55] bg-[var(--color-overlay)] md:hidden"
         onClick={() => onClose(false)}
         aria-hidden="true"
       />
@@ -101,7 +101,7 @@ export function MobileSearchSheet({ open, onClose, triggerRef }: MobileSearchShe
         role="dialog"
         aria-modal="true"
         aria-label={t('nav.quickSwitcher.label')}
-        className="r1-search-sheet fixed inset-x-0 top-14 z-[60] border-b border-slate-200 bg-white shadow-elevated dark:border-slate-800 dark:bg-slate-950 md:hidden"
+        className="r1-search-sheet fixed inset-x-0 top-14 z-[60] border-b border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] shadow-[var(--shadow-high)] md:hidden"
       >
         <div className="px-3 pb-3 pt-3">
           <MobileQuickSwitcher
@@ -109,8 +109,8 @@ export function MobileSearchSheet({ open, onClose, triggerRef }: MobileSearchShe
             onEscape={() => onClose(true)}
             autoFocus
           />
-          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <div className="mt-2 flex items-center justify-between border-t border-[var(--color-border)] pt-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
               {t('settings.language')}
             </span>
             <LanguageMenu compact />

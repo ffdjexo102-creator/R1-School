@@ -67,7 +67,7 @@ export default function LearnPreview({ className = '' }: { className?: string })
       bodyStyle={{ height: 'clamp(330px, 48vh, 480px)' }}
     >
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-paper-line bg-[#F7F3EC] px-3 py-1.5">
+      <div className="flex items-center gap-1 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-1.5">
         {(['lesson', 'studio'] as const).map((t) => (
           <button
             key={t}
@@ -75,14 +75,14 @@ export default function LearnPreview({ className = '' }: { className?: string })
             onClick={() => setTab(t)}
             className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
               tab === t
-                ? 'bg-paper-ink text-paper'
-                : 'text-paper-dim hover:bg-black/[0.04] hover:text-paper-ink'
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]'
             }`}
           >
             {t === 'lesson' ? 'Lesson' : 'Presentation Studio'}
           </button>
         ))}
-        <span className="ink-mono ml-auto hidden text-[9.5px] uppercase tracking-[0.14em] text-paper-dim sm:inline">
+        <span className="ink-mono ml-auto hidden text-[9.5px] uppercase tracking-[0.14em] text-[var(--color-text-secondary)] sm:inline">
           {tab === 'lesson' ? `Part ${part} of ${total}` : 'Visual deck'}
         </span>
       </div>
@@ -92,7 +92,7 @@ export default function LearnPreview({ className = '' }: { className?: string })
           {/* Contents rail */}
           <nav
             aria-label="Lesson contents"
-            className="w-[136px] shrink-0 overflow-hidden border-r border-paper-line bg-[#F7F3EC] px-2.5 py-3"
+            className="w-[136px] shrink-0 overflow-hidden border-r border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 py-3"
           >
             <p className="paper-kicker px-1">Contents</p>
             <ol className="mt-2 space-y-0.5">
@@ -106,18 +106,18 @@ export default function LearnPreview({ className = '' }: { className?: string })
                       type="button"
                       onClick={() => setPart(n)}
                       className={`flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors ${
-                        isActive ? 'bg-paper-ink text-paper' : 'text-paper-ink/80 hover:bg-black/[0.04]'
+                        isActive ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]'
                       }`}
                     >
                       <span
                         className={`ink-mono flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[7px] ${
                           done
                             ? isActive
-                              ? 'bg-ember text-ink-0'
-                              : 'bg-paper-ink text-paper'
+                              ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)]'
+                              : 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                             : isActive
-                              ? 'bg-ember text-ink-0'
-                              : 'border border-paper-line2'
+                              ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)]'
+                              : 'border border-[var(--color-border-emphasized)]'
                         }`}
                       >
                         {done ? <Check className="h-2 w-2" aria-hidden="true" /> : n}
@@ -128,7 +128,7 @@ export default function LearnPreview({ className = '' }: { className?: string })
                 );
               })}
             </ol>
-            <p className="ink-mono mt-3 border-t border-paper-line px-1 pt-2 text-[9px] text-paper-dim">
+            <p className="ink-mono mt-3 border-t border-[var(--color-border)] px-1 pt-2 text-[9px] text-[var(--color-text-secondary)]">
               +6 more parts
             </p>
           </nav>
@@ -136,20 +136,20 @@ export default function LearnPreview({ className = '' }: { className?: string })
           {/* Reading pane */}
           <div className="flex min-w-0 flex-1 flex-col px-4 py-3.5 sm:px-5">
             <p className="paper-kicker">Biology · Stage 1 · Level 2</p>
-            <h3 className="r1-display mt-1 text-[19px] leading-tight text-paper-ink sm:text-[22px]">
+            <h3 className="r1-display mt-1 text-[19px] leading-tight text-[var(--color-text-primary)] sm:text-[22px]">
               Cellular Processes
             </h3>
-            <div className="mt-1.5 h-0.5 w-full bg-paper-ink" />
+            <div className="mt-1.5 h-0.5 w-full bg-[var(--color-text-primary)]" />
 
             <div className="mt-2.5 min-h-0 flex-1 overflow-hidden">
-              <p className="text-[11.5px] leading-relaxed text-paper-ink/85">
+              <p className="text-[11.5px] leading-relaxed text-[var(--color-text-primary)]">
                 Respiration releases the energy stored in glucose in a controlled sequence, not in
                 one burst. Each step is catalysed by a specific enzyme, and the useful energy is
                 captured in ATP as it is released.
               </p>
-              <div className="mt-2.5 border-l-2 border-ember bg-[#F7F3EC] px-3 py-2">
+              <div className="mt-2.5 border-l-2 border-[var(--color-accent)] bg-[var(--color-background-surface)] px-3 py-2">
                 <p className="paper-kicker">Key idea</p>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-paper-ink">
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--color-text-primary)]">
                   ATP is the cell&rsquo;s immediately usable energy currency — glucose is the
                   storage.
                 </p>
@@ -288,14 +288,14 @@ export default function LearnPreview({ className = '' }: { className?: string })
                   <p className="r1-display mt-1 text-[17px] leading-tight text-paper-ink sm:text-[20px]">
                     {SLIDE_TITLES[slide] ?? activeDeck?.title ?? 'Untitled'}
                   </p>
-                  <div className="mt-1.5 h-0.5 w-10 bg-ember" />
-                  <p className="mt-2 text-[10.5px] leading-relaxed text-paper-dim">
+                  <div className="mt-1.5 h-0.5 w-10 bg-[var(--color-accent)]" />
+                  <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--color-text-secondary)]">
                     {slide === 0
                       ? 'Canva-class visual decks with structured HTML output.'
                       : 'Edit visually — R1 owns the document state.'}
                   </p>
                 </div>
-                <div className="flex gap-1.5 border-t border-paper-line px-3 py-2">
+                <div className="flex gap-1.5 border-t border-[var(--color-border)] px-3 py-2">
                   {SLIDE_TITLES.map((t, i) => (
                     <button
                       key={t}
@@ -304,11 +304,11 @@ export default function LearnPreview({ className = '' }: { className?: string })
                       aria-label={`Slide ${i + 1}`}
                       className={`h-8 w-12 shrink-0 rounded-sm border text-[7.5px] leading-none transition-colors ${
                         slide === i
-                          ? 'border-paper-ink bg-[#F7F3EC]'
-                          : 'border-paper-line bg-white hover:border-paper-line2'
+                          ? 'border-[var(--color-accent)] bg-[var(--color-background-surface)]'
+                          : 'border-[var(--color-border)] bg-[var(--color-background-card)] hover:border-[var(--color-border-emphasized)]'
                       }`}
                     >
-                      <span className="block truncate px-1 pt-2 text-paper-dim">{i + 1}</span>
+                      <span className="block truncate px-1 pt-2 text-[var(--color-text-secondary)]">{i + 1}</span>
                     </button>
                   ))}
                 </div>

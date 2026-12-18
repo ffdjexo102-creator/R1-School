@@ -182,7 +182,7 @@ export function PreviewPane({ projectId, refreshSignal }: Props) {
             rel="noopener noreferrer"
             aria-label="Open preview in new tab"
             title="Open preview in new tab"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-md p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
@@ -190,23 +190,23 @@ export function PreviewPane({ projectId, refreshSignal }: Props) {
       </div>
 
       {warnings.length > 0 && (
-        <p className="mx-3 mb-1.5 shrink-0 rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+        <p className="mx-3 mb-1.5 shrink-0 rounded-md bg-[var(--color-warning-muted)] px-2 py-1 text-[11px] text-[var(--color-on-warning-muted)]">
           {warnings.join(' ')}
         </p>
       )}
       {error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-          <AlertCircle className="h-6 w-6 text-slate-300 dark:text-slate-600" />
-          <p className="text-xs text-slate-500 dark:text-slate-400">{error}</p>
+          <AlertCircle className="h-6 w-6 text-[var(--color-text-disabled)]" />
+          <p className="text-xs text-[var(--color-text-secondary)]">{error}</p>
           <Button size="sm" variant="secondary" onClick={() => void build()}>
             Retry
           </Button>
         </div>
       ) : (
-        <div className="relative min-h-0 flex-1 bg-white dark:bg-slate-950">
+        <div className="relative min-h-0 flex-1 bg-[var(--color-background-card)]">
           {loading && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 dark:bg-slate-950/70">
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--color-background-card)]/80">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-secondary)]" />
             </div>
           )}
           {url && (
@@ -223,15 +223,15 @@ export function PreviewPane({ projectId, refreshSignal }: Props) {
       )}
 
       {runtimeErrors.length > 0 && (
-        <div className="max-h-24 shrink-0 overflow-y-auto border-t border-red-200 bg-red-50 px-3 py-1.5 dark:border-red-900/40 dark:bg-red-950/20">
+        <div className="max-h-24 shrink-0 overflow-y-auto border-t border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3 py-1.5">
           {runtimeErrors.map((m, i) => (
-            <p key={i} className="truncate font-mono text-[11px] text-red-700 dark:text-red-300" title={m}>
+            <p key={i} className="truncate font-mono text-[11px] text-[var(--color-on-error-muted)]" title={m}>
               {m}
             </p>
           ))}
         </div>
       )}
-      <p className="shrink-0 px-3 py-1 text-[10px] text-slate-400 dark:text-slate-500">
+      <p className="shrink-0 px-3 py-1 text-[10px] text-[var(--color-text-disabled)]">
         Isolated preview — project code cannot access your R1 account or keys.
       </p>
     </div>

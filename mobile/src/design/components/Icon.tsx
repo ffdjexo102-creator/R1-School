@@ -10,6 +10,8 @@
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useTheme } from '@/design/theme';
+
 export type IconName = keyof typeof Ionicons.glyphMap;
 
 export interface IconProps {
@@ -21,7 +23,9 @@ export interface IconProps {
 }
 
 export function Icon({ name, size = 22, color, filled = false }: IconProps) {
-  return <Ionicons name={name} size={size} color={color} />;
+  const { theme } = useTheme();
+  const resolvedColor = color ?? theme.text;
+  return <Ionicons name={name} size={size} color={resolvedColor} />;
 }
 
 export { Ionicons };

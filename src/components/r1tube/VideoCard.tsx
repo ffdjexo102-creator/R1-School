@@ -19,10 +19,10 @@ export function formatMad(cents: number): string {
 
 /** Deterministic subtle avatar tint from the teacher id (no gradients). */
 const AVATAR_TONES = [
-  'bg-slate-700 text-white dark:bg-slate-500',
-  'bg-emerald-800 text-white dark:bg-emerald-700',
-  'bg-slate-600 text-white dark:bg-slate-400 dark:text-slate-900',
-  'bg-emerald-900 text-white dark:bg-emerald-800',
+  'bg-[var(--color-accent)] text-[var(--color-on-accent)]',
+  'bg-[var(--color-background-surface)] text-[var(--color-text-primary)] border border-[var(--color-border)]',
+  'bg-[var(--color-accent-muted)] text-[var(--color-accent)]',
+  'bg-[var(--color-text-primary)] text-[var(--color-background-body)]',
 ];
 
 export function TeacherAvatar({
@@ -63,7 +63,7 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
   const date = formatRelativeTime(video.publishedAt, Date.now(), locale);
 
   const thumbnail = (
-    <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-900">
+    <div className="relative aspect-video overflow-hidden rounded-[var(--radius-container,12px)] bg-[var(--color-background-surface)]">
       {video.thumbnailUrl ? (
         // Provider thumbnails (https only — enforced server-side at import).
         // eslint-disable-next-line @next/next/no-img-element
@@ -74,22 +74,22 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-slate-300 dark:text-slate-600">
+        <div className="flex h-full w-full items-center justify-center text-[var(--color-text-disabled)]">
           <Play className="h-8 w-8" aria-hidden="true" />
         </div>
       )}
       {duration && (
-        <span className="absolute bottom-1.5 end-1.5 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+        <span className="absolute bottom-1.5 end-1.5 rounded-[var(--radius-element,6px)] bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
           {duration}
         </span>
       )}
       {locked ? (
-        <span className="absolute start-1.5 top-1.5 flex items-center gap-1 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
+        <span className="absolute start-1.5 top-1.5 flex items-center gap-1 rounded-[var(--radius-element,6px)] bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
           <Lock className="h-3 w-3" aria-hidden="true" />
           {formatMad(video.priceCents)}
         </span>
       ) : video.accessMode === 'paid' ? (
-        <span className="absolute start-1.5 top-1.5 rounded-md bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white">
+        <span className="absolute start-1.5 top-1.5 rounded-[var(--radius-element,6px)] bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-on-accent)]">
           {formatMad(video.priceCents)}
         </span>
       ) : null}
@@ -101,16 +101,16 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
       <h3
         className={
           layout === 'grid'
-            ? 'line-clamp-2 text-[15px] font-medium leading-snug text-slate-900 dark:text-white'
-            : 'line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-white'
+            ? 'line-clamp-2 text-[15px] font-medium leading-snug text-[var(--color-text-primary)]'
+            : 'line-clamp-2 text-sm font-medium leading-snug text-[var(--color-text-primary)]'
         }
       >
         {video.title}
       </h3>
-      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
+      <p className="mt-1 truncate text-xs text-[var(--color-text-secondary)]">
         {video.teacherName ?? '—'}
       </p>
-      <p className="mt-0.5 truncate text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+      <p className="mt-0.5 truncate text-[11px] tabular-nums text-[var(--color-text-disabled)]">
         {views}
         {date ? ` · ${date}` : ''}
         {video.subject ? ` · ${video.subject}` : ''}
@@ -122,7 +122,7 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
     return (
       <Link
         href={`/r1tube/${video.id}`}
-        className="group flex gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+        className="group flex gap-3 rounded-[var(--radius-element,8px)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
       >
         {/* Compact thumbnail on a phone: a fixed 10rem box costs ~40% of a
             360px row and squeezes the title into a 3-word column. */}
@@ -135,7 +135,7 @@ export function VideoCard({ video, layout = 'grid' }: { video: PublicVideo; layo
   return (
     <Link
       href={`/r1tube/${video.id}`}
-      className="group flex flex-col gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+      className="group flex flex-col gap-3 rounded-[var(--radius-element,8px)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
     >
       {thumbnail}
       <div className="flex gap-3">

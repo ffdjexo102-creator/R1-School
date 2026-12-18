@@ -21,11 +21,11 @@ export default function LearnSection() {
               <SectionLabel index="03">Lessons & Studio</SectionLabel>
             </div>
             <div data-reveal="title" className="mt-5">
-              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-bone">
+              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-[var(--color-text-primary)]">
                 <MaskText>Read a part. Build a deck. Ship both.</MaskText>
               </h2>
             </div>
-            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-bone-2">
+            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--color-text-secondary)]">
               A lesson arrives in twelve parts with a contents rail and a completion meter.
               Presentation Studio turns the same material into a visual deck — Canva-class
               output that R1 owns end to end.

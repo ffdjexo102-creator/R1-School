@@ -138,8 +138,8 @@ export default function SettingsPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('settings.signInPrompt')}</p>
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-[var(--color-text-primary)]">{t('settings.signInPrompt')}</p>
         <Button onClick={() => router.push('/auth/login')} className="mt-6">{t('dashboard.signIn')}</Button>
       </div>
     );
@@ -173,7 +173,7 @@ export default function SettingsPage() {
           type="button"
           onClick={backToIndex}
           data-testid="settings-back"
-          className="-ms-2 inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-[13px] font-semibold text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:text-slate-100"
+          className="-ms-2 inline-flex items-center gap-1.5 rounded-[var(--radius-element,8px)] px-2 py-1.5 text-[13px] font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           {t('settings.backToSettings')}

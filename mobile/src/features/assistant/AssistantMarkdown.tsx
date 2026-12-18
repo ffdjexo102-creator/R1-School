@@ -345,8 +345,8 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
     };
   }, []);
 
-  const codeSurface = theme.scheme === 'dark' ? '#171513' : '#F2ECE1';
-  const codeHeader = theme.scheme === 'dark' ? '#201D1A' : '#E9E1D3';
+  const codeSurface = theme.surfaceSunken;
+  const codeHeader = theme.chrome;
 
   const onCopy = () => {
     void copyTextToClipboard(code).then((ok) => {

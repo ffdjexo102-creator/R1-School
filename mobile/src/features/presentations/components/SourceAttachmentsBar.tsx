@@ -10,6 +10,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Badge, Button } from '@/design/components';
+import { useTheme } from '@/design/theme';
 import { radius, spacing } from '@/design/tokens';
 import { AppError } from '@/lib/api/errors';
 import { useI18n } from '@/lib/i18n/provider';
@@ -226,6 +227,7 @@ export function SourceAttachmentsBar({
   onRemoveItem,
 }: SourceAttachmentsBarProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
 
   return (
     <View style={styles.root}>
@@ -287,7 +289,7 @@ export function SourceAttachmentsBar({
             if (typeof item.images === 'number' && item.images > 0) stats.push(`${item.images} images`);
 
             return (
-              <View key={item.localId} style={styles.itemCard} testID={`source-item-${item.localId}`}>
+              <View key={item.localId} style={[styles.itemCard, { borderColor: theme.border, backgroundColor: theme.surfaceSunken }]} testID={`source-item-${item.localId}`}>
                 <View style={styles.itemHeader}>
                   <AppText variant="small" style={styles.itemName} numberOfLines={1}>
                     {item.asset.name}
@@ -343,7 +345,6 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xs, marginTop: spacing.xxs },
   itemCard: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#D6D3D1',
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: spacing.xxs,

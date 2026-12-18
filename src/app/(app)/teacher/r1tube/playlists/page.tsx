@@ -129,13 +129,13 @@ export default function StudioPlaylistsPage() {
       />
 
       {showCreate && (
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.title')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.title')}</span>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="h-10" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-500">
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
               {t('studio.field.description')}
             </span>
             <textarea
@@ -143,11 +143,11 @@ export default function StudioPlaylistsPage() {
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
               maxLength={1000}
-              className="w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+              className="w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             />
           </label>
           <div className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('r1studio.form.visibility')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('r1studio.form.visibility')}</span>
             <Select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}
@@ -158,7 +158,7 @@ export default function StudioPlaylistsPage() {
             </Select>
           </div>
           {createError && (
-            <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+            <p className="text-xs text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}
@@ -175,7 +175,7 @@ export default function StudioPlaylistsPage() {
       )}
 
       {actionError && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {actionError}
         </p>
       )}
@@ -200,24 +200,24 @@ export default function StudioPlaylistsPage() {
           {playlists.map((p) => (
             <li
               key={p.id}
-              className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+              className="group rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)] transition-colors hover:border-[var(--color-border-emphasized)]"
             >
               <div className="flex items-start justify-between gap-3">
                 <Link href={`/teacher/r1tube/playlists/${p.id}`} className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <ListVideo className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                    <span className="truncate text-[14px] font-semibold text-slate-900 hover:text-primary dark:text-white">
+                    <ListVideo className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)]" aria-hidden />
+                    <span className="truncate text-[14px] font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-accent)]">
                       {p.title}
                     </span>
                   </span>
                   {p.description && (
-                    <span className="mt-1 block truncate text-[12px] text-slate-500">{p.description}</span>
+                    <span className="mt-1 block truncate text-[12px] text-[var(--color-text-secondary)]">{p.description}</span>
                   )}
                   <span className="mt-2 flex items-center gap-2">
                     <Badge variant={p.visibility === 'public' ? 'success' : 'secondary'}>
                       {p.visibility === 'public' ? t('r1studio.playlists.public') : t('r1studio.playlists.private')}
                     </Badge>
-                    <span className="text-[11px] tabular-nums text-slate-400">
+                    <span className="text-[11px] tabular-nums text-[var(--color-text-disabled)]">
                       {p.itemCount === 1
                         ? t('r1studio.playlists.itemOne')
                         : t('r1studio.playlists.items', { count: formatNumber(p.itemCount) })}
@@ -227,7 +227,7 @@ export default function StudioPlaylistsPage() {
                 <button
                   onClick={() => setDeleteTarget(p)}
                   aria-label={t('r1studio.playlists.delete')}
-                  className={iconTapTarget('shrink-0 rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
+                  className={iconTapTarget('shrink-0 rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>

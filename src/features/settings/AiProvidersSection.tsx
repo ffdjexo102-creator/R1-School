@@ -76,27 +76,27 @@ export function AiProvidersSection() {
   return (
     <div className="space-y-10">
       <R1Section label={t('settings.aiConnection')} hint={t('settings.aiConnectionNote')}>
-        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
           {checking ? (
             <R1Loading label={t('common.loading')} rows={2} />
           ) : (
             <div className="flex flex-wrap items-center gap-4">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] text-[var(--color-text-secondary)]"
               >
                 <Cpu className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                <span className="block text-[14px] font-semibold text-[var(--color-text-primary)]">
                   Gemini
                 </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
                   <span
                     aria-hidden="true"
                     className={cn(
                       'h-1.5 w-1.5 rounded-full',
-                      connected ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600',
+                      connected ? 'bg-[var(--color-success)]' : 'bg-[var(--color-border-emphasized)]',
                     )}
                   />
                   {connected ? t('settings.aiConnected') : t('settings.aiNotConnected')}
@@ -127,11 +127,11 @@ export function AiProvidersSection() {
       <section aria-labelledby="settings-ai-flow-label" className="md:hidden">
         <h3
           id="settings-ai-flow-label"
-          className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500"
+          className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]"
         >
           {t('settings.aiFlowLabel')}
         </h3>
-        <ol className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <ol className="mt-3 space-y-3 border-t border-[var(--color-border)] pt-3">
             {[
               { title: t('settings.aiFlow.connect.title'), body: t('settings.aiFlow.connect.body') },
               { title: t('settings.aiFlow.providers.title'), body: t('settings.aiFlow.providers.body') },
@@ -140,15 +140,15 @@ export function AiProvidersSection() {
               <li key={step.title} className="flex gap-3">
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-[11px] font-semibold tabular-nums text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--color-border-emphasized)] text-[11px] font-semibold tabular-nums text-[var(--color-text-secondary)]"
                 >
                   {i + 1}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="block text-[13px] font-semibold text-[var(--color-text-primary)]">
                     {step.title}
                   </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                  <span className="mt-0.5 block text-xs leading-relaxed text-[var(--color-text-secondary)]">
                     {step.body}
                   </span>
                 </span>
@@ -160,7 +160,7 @@ export function AiProvidersSection() {
       <ProviderManager geminiConnected={connected} />
 
       <R1Section label={t('settings.defaultModel')} hint={t('settings.defaultModelHint')}>
-        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
           <R1Field label={t('settings.defaultModel')} htmlFor="settings-default-model">
             <ModelSelector
               id="settings-default-model"
@@ -178,7 +178,7 @@ export function AiProvidersSection() {
               data-testid="settings-model-status"
             />
             {presentationModels.error && !presentationModels.saving && (
-              <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+              <p className="text-xs font-medium text-[var(--color-text-error)]" role="alert">
                 {presentationModels.error}
               </p>
             )}

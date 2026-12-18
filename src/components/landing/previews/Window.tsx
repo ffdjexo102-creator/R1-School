@@ -41,15 +41,15 @@ export default function Window({
     <div
       ref={surface}
       style={style}
-      className={`ink-reactive relative overflow-hidden rounded-xl border border-bone-4 bg-ink-50 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.95)] ${className}`}
+      className={`ink-reactive relative overflow-hidden rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-card)] shadow-[var(--shadow-high)] ${className}`}
     >
       {/* Chrome: the app's own micro-label strip. */}
       <div className="paper-chrome flex h-9 items-center justify-between gap-3 px-3.5">
         <span className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 bg-ember" />
+          <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
           <span className="paper-kicker truncate">{kicker}</span>
         </span>
-        <span className="ink-mono shrink-0 text-[9.5px] tracking-[0.14em] text-paper-dim uppercase">
+        <span className="ink-mono shrink-0 text-[9.5px] tracking-[0.14em] text-[var(--color-text-secondary)] uppercase">
           {meta}
         </span>
       </div>
@@ -65,7 +65,7 @@ export default function Window({
       </div>
 
       {footer ? (
-        <div className="border-t border-paper-line bg-[#F2EEE6] px-3.5 py-2">{footer}</div>
+        <div className="border-t border-[var(--color-border)] bg-[var(--color-background-surface)] px-3.5 py-2">{footer}</div>
       ) : null}
     </div>
   );

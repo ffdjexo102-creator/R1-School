@@ -147,9 +147,9 @@ export function SourceFilesTray({
   };
 
   const badgeIcon = (entry: AttachedSourceFile) => {
-    if (entry.kind === 'image') return <ImageIcon size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />;
-    if (entry.kind === 'spreadsheet') return <Table2 size={12} className="shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />;
-    return <FileText size={12} className="shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />;
+    if (entry.kind === 'image') return <ImageIcon size={12} className="shrink-0 text-[var(--color-success)]" aria-hidden="true" />;
+    if (entry.kind === 'spreadsheet') return <Table2 size={12} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />;
+    return <FileText size={12} className="shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />;
   };
 
   return (
@@ -194,21 +194,21 @@ export function SourceFilesTray({
             compact ? 'h-8' : 'h-10'
           } ${
             dragOver
-              ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600'
+              ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
+              : 'border-[var(--color-border-control)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-background-hover)]'
           } disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <Paperclip size={13} aria-hidden="true" />
           <span>{compact ? 'Attach files' : attachLabel}</span>
           {visibleFiles.length > 0 && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded bg-[var(--color-background-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-text-secondary)]">
               {visibleFiles.length}/{MAX_SOURCE_FILES}
             </span>
           )}
         </button>
 
         {!compact && (
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">{hint}</span>
+          <span className="text-[11px] text-[var(--color-text-disabled)]">{hint}</span>
         )}
       </div>
 
@@ -216,7 +216,7 @@ export function SourceFilesTray({
         <p
           role="alert"
           data-testid="source-files-error"
-          className="flex items-center gap-1.5 rounded-[6px] border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11.5px] text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
+          className="flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2.5 py-1.5 text-[11.5px] text-[var(--color-on-error-muted)]"
         >
           <CircleAlert size={12} className="shrink-0" aria-hidden="true" />
           <span>{validationError}</span>
@@ -229,25 +229,25 @@ export function SourceFilesTray({
             <li
               key={entry.localId}
               data-testid={`source-file-item-${entry.status}`}
-              className="flex items-center gap-2 rounded-[7px] border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11.5px] dark:border-slate-800 dark:bg-slate-900/70"
+              className="flex items-center gap-2 rounded-[7px] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 py-1.5 text-[11.5px]"
             >
               {badgeIcon(entry)}
-              <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
+              <span className="min-w-0 flex-1 truncate font-medium text-[var(--color-text-primary)]">
                 {entry.name}
               </span>
-              <span className="shrink-0 text-[10.5px] text-slate-400">
+              <span className="shrink-0 text-[10.5px] text-[var(--color-text-disabled)]">
                 {formatFileSize(entry.sizeBytes)}
               </span>
 
               {(entry.status === 'uploading' || entry.status === 'extracting') && (
-                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-[var(--color-text-secondary)]">
                   <Loader2 size={11} className="animate-spin" aria-hidden="true" />
                   {entry.status === 'uploading' ? 'Uploading…' : 'Reading…'}
                 </span>
               )}
 
               {entry.status === 'ready' && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--color-success-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-on-success-muted)]">
                   <Check size={10} strokeWidth={2.5} aria-hidden="true" />
                   {entry.kind === 'image'
                     ? 'Image ready'
@@ -258,7 +258,7 @@ export function SourceFilesTray({
               )}
 
               {entry.status === 'error' && (
-                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-red-600 dark:text-red-400">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-[var(--color-error)]">
                   <CircleAlert size={11} aria-hidden="true" />
                   <span className="max-w-[140px] truncate" title={entry.error}>
                     {entry.error || 'Failed'}
@@ -267,7 +267,7 @@ export function SourceFilesTray({
                     <button
                       type="button"
                       onClick={() => retryEntry(entry)}
-                      className="inline-flex items-center rounded p-0.5 hover:bg-red-100 dark:hover:bg-red-900/40"
+                      className="inline-flex items-center rounded p-0.5 hover:bg-[var(--color-error-muted)]"
                       aria-label={`Retry ${entry.name}`}
                     >
                       <RotateCcw size={11} aria-hidden="true" />
@@ -281,7 +281,7 @@ export function SourceFilesTray({
                 onClick={() => removeEntry(entry.localId)}
                 disabled={disabled}
                 aria-label={`Remove ${entry.name}`}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-text-disabled)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
               >
                 <X size={12} aria-hidden="true" />
               </button>

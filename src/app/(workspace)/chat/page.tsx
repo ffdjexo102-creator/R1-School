@@ -82,7 +82,7 @@ const AutoGrowTextarea = React.forwardRef<
       rows={1}
       spellCheck
       className={cn(
-        'max-h-24 min-h-[34px] w-full resize-none rounded-2xl bg-slate-100 px-3.5 py-[6px] text-[13.5px] leading-[1.35] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500',
+        'max-h-24 min-h-[34px] w-full resize-none rounded-2xl border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3.5 py-[6px] text-[13.5px] leading-[1.35] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]',
         className,
       )}
       {...props}
@@ -239,22 +239,22 @@ function NewChatModal({
     // safe-area padding keeps the Create/Chat actions clear of the home
     // indicator; the sheet scrolls internally so the contact list stays
     // reachable above the open keyboard.
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 pb-[env(safe-area-inset-bottom)] backdrop-blur-[2px] sm:items-center sm:p-4">
-      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col space-y-4 rounded-t-2xl border border-b-0 border-slate-200 bg-white p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] shadow-2xl sm:max-h-[85vh] sm:rounded-2xl sm:border-b sm:pb-6 dark:border-slate-700 dark:bg-black">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 pb-[env(safe-area-inset-bottom)] backdrop-blur-[2px] sm:items-center sm:p-4">
+      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col space-y-4 rounded-t-[var(--radius-container,16px)] border border-b-0 border-[var(--color-border)] bg-[var(--color-background-card)] p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] shadow-[var(--shadow-high)] sm:max-h-[85vh] sm:rounded-[var(--radius-container,16px)] sm:border-b sm:pb-6">
         <button
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 sm:h-8 sm:w-8 dark:hover:bg-black dark:hover:text-slate-200"
+          className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] sm:h-8 sm:w-8"
         >
           <X className="h-4 w-4" />
         </button>
 
         <div>
-          <p className="r1-kicker text-emerald-600 dark:text-emerald-400">R1 University · Messages</p>
-          <h3 className="r1-display mt-1 text-[22px] text-slate-900 dark:text-white">
+          <p className="r1-kicker text-[var(--color-accent)]">R1 University · Messages</p>
+          <h3 className="r1-display mt-1 text-[22px] text-[var(--color-text-primary)]">
             {modalMode === 'group' ? 'Create a group chat' : 'Start new conversation'}
           </h3>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">
             {modalMode === 'group'
               ? byRealtime
                 ? 'Pick friends to add — you become the group creator.'
@@ -266,7 +266,7 @@ function NewChatModal({
         </div>
 
         {/* Mode tabs */}
-        <div className="flex rounded-full bg-slate-100 p-1 text-xs font-semibold dark:bg-black">
+        <div className="flex rounded-full border border-[var(--color-border)] bg-[var(--color-background-surface)] p-1 text-xs font-semibold">
           {(['dm', 'group'] as const).map((m) => (
             <button
               key={m}
@@ -277,10 +277,10 @@ function NewChatModal({
               }}
               aria-pressed={modalMode === m}
               className={cn(
-                'flex-1 rounded-full py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex-1 rounded-full py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
                 modalMode === m
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
+                  ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)] shadow-[var(--shadow-low)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
               )}
             >
               {m === 'dm' ? 'Direct message' : 'New group'}
@@ -300,7 +300,7 @@ function NewChatModal({
               aria-label="Group name"
               className="h-10 text-[13px]"
             />
-            <p className="mt-1 text-[11px] tabular-nums text-slate-400">
+            <p className="mt-1 text-[11px] tabular-nums text-[var(--color-text-disabled)]">
               {selectedMembers.size > 0
                 ? `${selectedMembers.size} member${selectedMembers.size === 1 ? '' : 's'} selected`
                 : 'Select members below'}
@@ -310,13 +310,13 @@ function NewChatModal({
 
         {/* Contact search */}
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-disabled)]" aria-hidden="true" />
           <Input
             placeholder="Search by name or username (@username)..."
             value={contactSearch}
             onChange={(e) => setContactSearch(e.target.value)}
             aria-label="Search contacts"
-            className="h-10 rounded-full bg-slate-100 border-transparent pl-10 text-[13px] dark:bg-black"
+            className="h-10 rounded-full border-[var(--color-border)] bg-[var(--color-background-surface)] pl-10 text-[13px]"
           />
         </div>
 
@@ -336,7 +336,7 @@ function NewChatModal({
                   key={regUser.id}
                   type="button"
                   onClick={() => modalMode === 'dm' ? handleStartDM(regUser) : toggleMember(regUser.id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-black/60"
+                  className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-element,12px)] px-2 py-2.5 text-left transition-colors hover:bg-[var(--color-background-hover)]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <ChatAvatar
@@ -345,17 +345,17 @@ function NewChatModal({
                       className="h-10 w-10 text-xs"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
                         {name}
                       </p>
-                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      <p className="truncate text-xs text-[var(--color-text-secondary)]">
                         @{regUser.username || 'student'}
                       </p>
                     </div>
                   </div>
 
                   {modalMode === 'dm' ? (
-                    <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white">
+                    <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3.5 text-xs font-semibold text-[var(--color-on-accent)]">
                       <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /> Chat
                     </span>
                   ) : (
@@ -365,8 +365,8 @@ function NewChatModal({
                       className={cn(
                         'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
                         selectedMembers.has(regUser.id)
-                          ? 'border-emerald-600 bg-emerald-600 text-white'
-                          : 'border-slate-300 text-transparent hover:border-emerald-400 dark:border-slate-600',
+                          ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                          : 'border-[var(--color-border-control)] text-transparent hover:border-[var(--color-accent)]',
                       )}
                     >
                       <Check className="h-4 w-4" />
@@ -377,13 +377,13 @@ function NewChatModal({
             })
           ) : listLoading ? (
             <div className="text-center py-6 space-y-2">
-              <User className="h-8 w-8 text-slate-400 mx-auto animate-pulse" />
-              <p className="text-xs text-slate-500 dark:text-slate-400">Loading your friends...</p>
+              <User className="h-8 w-8 text-[var(--color-text-disabled)] mx-auto animate-pulse" />
+              <p className="text-xs text-[var(--color-text-secondary)]">Loading your friends...</p>
             </div>
           ) : (
             <div className="text-center py-6 space-y-2">
-              <User className="h-8 w-8 text-slate-400 mx-auto" />
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <User className="h-8 w-8 text-[var(--color-text-disabled)] mx-auto" />
+              <p className="text-xs text-[var(--color-text-secondary)]">
                 {contactSearch.trim()
                   ? `No accepted friend found matching "${contactSearch}"`
                   : byRealtime
@@ -396,10 +396,10 @@ function NewChatModal({
 
         {/* Custom invitation option (only in offline mode - real users must be registered) */}
         {modalMode === 'dm' && contactSearch.trim() && !byRealtime && (
-          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+          <div className="border-t border-[var(--color-border)] pt-3">
             <Button
               onClick={handleAddCustomContact}
-              className="h-10 w-full gap-2 rounded-full bg-emerald-600 text-xs font-semibold hover:bg-emerald-700"
+              className="h-10 w-full gap-2 rounded-full text-xs font-semibold"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" /> Start Direct Chat with "{contactSearch.trim()}"
             </Button>
@@ -408,11 +408,11 @@ function NewChatModal({
 
         {/* Group footer */}
         {modalMode === 'group' && (
-          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+          <div className="border-t border-[var(--color-border)] pt-3">
             <Button
               onClick={handleCreateGroup}
               disabled={creatingGroup || !groupName.trim() || selectedMembers.size === 0}
-              className="w-full h-10 rounded-full bg-emerald-600 font-semibold text-xs gap-2 hover:bg-emerald-700"
+              className="w-full h-10 rounded-full font-semibold text-xs gap-2"
             >
               {creatingGroup ? (
                 <>
@@ -454,10 +454,10 @@ function EmojiPicker({
     // Anchored to the composer's full width (not the 36px trigger) so it can
     // never overflow the viewport, and given a touch-friendly 6-up grid on a
     // phone — 8 columns of 44px would be wider than a 360px screen.
-    <div className="absolute bottom-full inset-x-0 z-50 mb-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-black">
-      <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-700">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Emoji</span>
-        <button onClick={onClose} aria-label="Close emoji picker" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 sm:h-7 sm:w-7 dark:hover:bg-black dark:hover:text-slate-200">
+    <div className="absolute bottom-full inset-x-0 z-50 mb-2 rounded-[var(--radius-container,16px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-3 shadow-[var(--shadow-high)]">
+      <div className="mb-2 flex items-center justify-between border-b border-[var(--color-border)] pb-2">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-disabled)]">Emoji</span>
+        <button onClick={onClose} aria-label="Close emoji picker" className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] sm:h-7 sm:w-7">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -469,7 +469,7 @@ function EmojiPicker({
               onSelect(em);
               onClose();
             }}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-base transition-colors hover:bg-slate-100 sm:h-8 sm:w-8 dark:hover:bg-black"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-element,8px)] text-base transition-colors hover:bg-[var(--color-background-hover)] sm:h-8 sm:w-8"
           >
             {em}
           </button>
@@ -497,13 +497,13 @@ function RoomMenu({
   if (!isOpen) return null;
   const isOwner = !room.isGroup || (!!room.creatorId && room.creatorId === currentUserId);
   return (
-    <div className="absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-700 dark:bg-black">
-      <div className="mb-1 border-b border-slate-200 px-3.5 py-2 dark:border-slate-700">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+    <div className="absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden rounded-[var(--radius-element,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] py-1.5 shadow-[var(--shadow-high)]">
+      <div className="mb-1 border-b border-[var(--color-border)] px-3.5 py-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-disabled)]">
           {room.isGroup ? 'Group Options' : 'Chat Options'}
         </p>
         {room.isGroup && (
-          <p className="text-[10px] text-slate-400 mt-0.5">
+          <p className="text-[10px] text-[var(--color-text-disabled)] mt-0.5">
             {isOwner ? 'You created this group' : 'Only the creator can delete this group'}
           </p>
         )}
@@ -514,9 +514,9 @@ function RoomMenu({
           onClose();
         }}
         disabled={!isOwner}
-        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors text-left disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-[var(--color-error)] hover:bg-[var(--color-error-muted)] transition-colors text-left disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
       >
-        <Trash2 className="h-3.5 w-3.5 text-red-500" /> Delete {room.isGroup ? 'Group' : 'Conversation'}
+        <Trash2 className="h-3.5 w-3.5 text-[var(--color-error)]" /> Delete {room.isGroup ? 'Group' : 'Conversation'}
       </button>
     </div>
   );
@@ -707,8 +707,8 @@ function VoiceMessagePlayer({
         className={cn(
           'h-9 w-9 shrink-0 rounded-full flex items-center justify-center transition-all active:scale-95',
           isMe
-            ? 'bg-white/20 text-white hover:bg-white/30'
-            : 'bg-black text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900',
+            ? 'bg-[color-mix(in_srgb,var(--color-on-accent)_20%,transparent)] text-[var(--color-on-accent)] hover:bg-[color-mix(in_srgb,var(--color-on-accent)_30%,transparent)]'
+            : 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
           status !== 'ready' && 'opacity-60',
         )}
       >
@@ -723,13 +723,13 @@ function VoiceMessagePlayer({
 
       <div className="flex-1 min-w-0">
         {status === 'error' ? (
-          <div className="flex items-center gap-1 text-[10px] text-red-400 py-1">
+          <div className={cn('flex items-center gap-1 text-[10px] py-1', isMe ? 'text-[var(--color-on-accent)]' : 'text-[var(--color-error)]')}>
             <AlertCircle className="h-3 w-3 shrink-0" />
             <span className="truncate">Playback unavailable</span>
             <button
               type="button"
               onClick={() => setAttempt((a) => a + 1)}
-              className="ml-auto flex items-center gap-1 font-semibold text-red-500 hover:text-red-400"
+              className="ml-auto flex items-center gap-1 font-semibold underline-offset-2 hover:underline"
             >
               <RotateCw className="h-2.5 w-2.5" /> Retry
             </button>
@@ -758,11 +758,11 @@ function VoiceMessagePlayer({
                         'min-w-[2px] flex-1 rounded-full transition-colors duration-150',
                         isMe
                           ? filled
-                            ? 'bg-white'
-                            : 'bg-white/30'
+                            ? 'bg-[var(--color-on-accent)]'
+                            : 'bg-[var(--color-on-accent)] opacity-35'
                           : filled
-                          ? 'bg-black dark:bg-slate-100'
-                          : 'bg-slate-200 dark:bg-white/20',
+                          ? 'bg-[var(--color-text-primary)]'
+                          : 'bg-[var(--color-border-emphasized)]',
                       )}
                       style={{ height: `${h}px` }}
                     />
@@ -771,7 +771,7 @@ function VoiceMessagePlayer({
               )}
             </div>
             <div className="mt-1 flex items-center text-[10px] tabular-nums">
-              <span className={isMe ? 'text-white/75' : 'text-slate-400 dark:text-slate-500'}>
+              <span className={isMe ? 'text-[var(--color-on-accent)] opacity-80' : 'text-[var(--color-text-disabled)]'}>
                 {status === 'ready'
                   ? `${formatClock(current)} / ${formatClock(duration)}`
                   : '--:--'}
@@ -826,13 +826,13 @@ function ChatImageBubble({
 
   if (status === 'error') {
     return (
-      <div className="w-52 flex items-center gap-1.5 py-1 text-[10px] text-red-400">
+      <div className={cn('w-52 flex items-center gap-1.5 py-1 text-[10px]', isMe ? 'text-[var(--color-on-accent)]' : 'text-[var(--color-error)]')}>
         <AlertCircle className="h-3 w-3 shrink-0" />
         <span className="truncate">Image unavailable</span>
         <button
           type="button"
           onClick={() => setAttempt((a) => a + 1)}
-          className="ml-auto flex items-center gap-1 font-semibold text-red-500 hover:text-red-400"
+          className="ml-auto flex items-center gap-1 font-semibold underline-offset-2 hover:underline"
         >
           <RotateCw className="h-2.5 w-2.5" /> Retry
         </button>
@@ -843,11 +843,11 @@ function ChatImageBubble({
   return (
     <div className="relative">
       {status === 'loading' ? (
-        <div className="flex h-40 w-52 animate-pulse items-center justify-center rounded-md bg-slate-100 dark:bg-black/60 sm:w-60">
+        <div className="flex h-40 w-52 animate-pulse items-center justify-center rounded-[var(--radius-element,6px)] bg-[var(--color-background-surface)] sm:w-60">
           <ImageIcon
             className={cn(
               'h-6 w-6',
-              isMe ? 'text-white/60' : 'text-slate-400 dark:text-slate-500',
+              isMe ? 'text-[var(--color-on-accent)] opacity-70' : 'text-[var(--color-text-disabled)]',
             )}
           />
         </div>
@@ -860,10 +860,10 @@ function ChatImageBubble({
             onClick={() => setMaximized(true)}
             title="Click to maximize"
             className={cn(
-              'max-h-72 w-full max-w-[280px] cursor-zoom-in rounded-md object-cover transition-transform hover:scale-[1.01]',
+              'max-h-72 w-full max-w-[280px] cursor-zoom-in rounded-[var(--radius-element,6px)] object-cover transition-transform hover:scale-[1.01]',
               isMe
-                ? 'border border-white/20'
-                : 'border border-slate-200 dark:border-slate-700',
+                ? 'border border-[color-mix(in_srgb,var(--color-on-accent)_25%,transparent)]'
+                : 'border border-[var(--color-border)]',
             )}
           />
           <Lightbox
@@ -1468,24 +1468,24 @@ function ChatPageInner() {
   return (
     <>
       <div
-        className="flex h-full w-full overflow-hidden bg-white dark:bg-slate-950 workspace-mobile-bottom"
+        className="flex h-full w-full overflow-hidden bg-[var(--color-background-body)] workspace-mobile-bottom"
         style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
       >
         {/* ═══════════ LEFT — CONVERSATIONS ═══════════ */}
         <aside
           className={cn(
-            'h-full w-full flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 md:flex md:w-[340px] md:shrink-0',
+            'h-full w-full flex-col border-r border-[var(--color-border)] bg-[var(--color-background-card)] md:flex md:w-[340px] md:shrink-0',
             activeRoomId ? 'hidden md:flex' : 'flex',
           )}
         >
           {/* Sidebar Header */}
           <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
             <div className="flex items-center gap-2">
-              <h2 className="text-[16px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              <h2 className="text-[16px] font-semibold tracking-tight text-[var(--color-text-primary)]">
                 Messages
               </h2>
               {totalUnread > 0 && (
-                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold tabular-nums text-white">
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold tabular-nums text-[var(--color-on-accent)]">
                   {totalUnread}
                 </span>
               )}
@@ -1496,7 +1496,7 @@ function ChatPageInner() {
               onClick={() => setNewChatOpen(true)}
               title="Start a new conversation"
               aria-label="Start a new conversation"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-300 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-accent-muted)] hover:text-[var(--color-accent)]"
             >
               <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -1505,14 +1505,14 @@ function ChatPageInner() {
           {/* Conversation Search */}
           <div className="shrink-0 px-3 pb-2.5">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-disabled)]" aria-hidden="true" />
               <input
                 type="search"
                 placeholder="Search conversations"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search conversations"
-                className="h-9 w-full rounded-full bg-slate-100 pl-9 pr-3 text-[13px] text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:bg-black dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="h-9 w-full rounded-full border border-[var(--color-border)] bg-[var(--color-background-surface)] pl-9 pr-3 text-[13px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
               />
             </div>
           </div>
@@ -1521,19 +1521,19 @@ function ChatPageInner() {
           <div className="flex-1 overflow-y-auto pb-2">
             {previews.length === 0 ? (
               <div className="px-4 py-10 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[var(--radius-container,16px)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
                   <MessageSquarePlus className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <p className="mt-3 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">
+                <p className="mt-3 text-[13.5px] font-semibold text-[var(--color-text-primary)]">
                   No conversations yet
                 </p>
-                <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-[12px] text-[var(--color-text-secondary)]">
                   Start a chat with a friend or classmate.
                 </p>
                 <button
                   type="button"
                   onClick={() => setNewChatOpen(true)}
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-4 text-[12.5px] font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)]"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New conversation
                 </button>
@@ -1551,14 +1551,14 @@ function ChatPageInner() {
                     className={cn(
                       'relative flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors',
                       isActive
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
-                        : 'hover:bg-slate-50 dark:hover:bg-black/50',
+                        ? 'bg-[var(--color-accent-muted)]'
+                        : 'hover:bg-[var(--color-background-hover)]',
                     )}
                   >
                     {isActive && (
                       <span
                         aria-hidden
-                        className="absolute inset-y-0 left-0 w-[3px] rounded-r-full bg-emerald-600"
+                        className="absolute inset-y-0 left-0 w-[3px] rounded-r-full bg-[var(--color-accent)]"
                       />
                     )}
 
@@ -1573,10 +1573,10 @@ function ChatPageInner() {
                     {/* Room Info */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-[13.5px] font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="truncate text-[13.5px] font-semibold text-[var(--color-text-primary)]">
                           {room.name}
                         </p>
-                        <span className="shrink-0 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                        <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-disabled)]">
                           {lastMessageTime}
                         </span>
                       </div>
@@ -1586,14 +1586,14 @@ function ChatPageInner() {
                           className={cn(
                             'truncate text-[12.5px]',
                             unreadCount > 0
-                              ? 'font-medium text-slate-700 dark:text-slate-200'
-                              : 'text-slate-500 dark:text-slate-400',
+                              ? 'font-medium text-[var(--color-text-primary)]'
+                              : 'text-[var(--color-text-secondary)]',
                           )}
                         >
                           {lastMessage}
                         </p>
                         {unreadCount > 0 && (
-                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold tabular-nums text-white">
+                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold tabular-nums text-[var(--color-on-accent)]">
                             {unreadCount}
                           </span>
                         )}
@@ -1610,7 +1610,7 @@ function ChatPageInner() {
         {activeRoom ? (
           <section
             className={cn(
-              'flex h-full min-w-0 flex-1 flex-col bg-slate-50 dark:bg-slate-950',
+              'flex h-full min-w-0 flex-1 flex-col bg-[var(--color-background-surface)]',
               // Open slides in from the inline-end edge; Back mirrors it with
               // the slide-out. Both animations are mobile-only and disabled
               // under reduced motion (see globals.css).
@@ -1618,11 +1618,11 @@ function ChatPageInner() {
             )}
           >
             {/* Header */}
-            <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 bg-white/95 px-2 backdrop-blur sm:px-4 dark:border-slate-800 dark:bg-slate-950/95">
+            <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-2 sm:px-4">
               <button
                 onClick={handleBackToList}
                 aria-label="Back to conversations"
-                className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-black"
+                className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] md:hidden"
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
@@ -1635,20 +1635,20 @@ function ChatPageInner() {
               />
 
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[14.5px] font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="truncate text-[14.5px] font-semibold text-[var(--color-text-primary)]">
                   {activeRoom.name}
                 </h3>
                 <p className="truncate text-[11.5px]">
                   {activeRoom.isGroup ? (
-                    <span className="text-slate-500 dark:text-slate-400">
+                    <span className="text-[var(--color-text-secondary)]">
                       {activeRoom.participants.length} members
                     </span>
                   ) : isContactOnline(activeRoom.id) ? (
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    <span className="font-medium text-[var(--color-success)]">
                       Active now
                     </span>
                   ) : (
-                    <span className="text-slate-400 dark:text-slate-500">Offline</span>
+                    <span className="text-[var(--color-text-disabled)]">Offline</span>
                   )}
                 </p>
               </div>
@@ -1660,7 +1660,7 @@ function ChatPageInner() {
                   onClick={() => setRoomMenuOpen(!roomMenuOpen)}
                   aria-label="Conversation options"
                   aria-expanded={roomMenuOpen}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
                 >
                   <MoreHorizontal className="h-5 w-5" />
                 </button>
@@ -1689,7 +1689,7 @@ function ChatPageInner() {
                   <React.Fragment key={msg.id}>
                     {showDate && (
                       <div className="flex justify-center py-3">
-                        <span className="rounded-full bg-slate-200/70 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-black dark:text-slate-400">
+                        <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                           {getDateLabel(msg.timestamp)}
                         </span>
                       </div>
@@ -1720,7 +1720,7 @@ function ChatPageInner() {
                         )}
                       >
                         {activeRoom.isGroup && !isMe && firstInRun && msg.senderName && (
-                          <span className="mb-1 px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="mb-1 px-1 text-[11px] font-semibold text-[var(--color-text-secondary)]">
                             {msg.senderName}
                           </span>
                         )}
@@ -1730,7 +1730,7 @@ function ChatPageInner() {
                             <button
                               type="button"
                               onClick={() => deleteMessage(msg.id, activeRoomId!, msg.mediaUrl)}
-                              className="absolute -right-1.5 -top-1.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 opacity-70 shadow-sm transition-all hover:border-red-200 hover:text-red-500 active:opacity-100 sm:h-6 sm:w-6 dark:border-slate-700 dark:bg-black dark:text-slate-500 dark:hover:text-red-400 md:opacity-0 md:group-hover/msg:opacity-100"
+                              className="absolute -right-1.5 -top-1.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-disabled)] opacity-70 shadow-[var(--shadow-low)] transition-all hover:border-[var(--color-border-error)] hover:text-[var(--color-error)] active:opacity-100 sm:h-6 sm:w-6 md:opacity-0 md:group-hover/msg:opacity-100"
                               title="Delete message"
                               aria-label="Delete message"
                             >
@@ -1743,8 +1743,8 @@ function ChatPageInner() {
                               'relative min-w-0 max-w-full text-[13.5px] leading-[1.45] whitespace-pre-line break-words',
                               isImage ? 'p-1' : 'px-3 py-[7px]',
                               isMe
-                                ? 'bg-emerald-600 text-white rounded-[16px] rounded-br-[5px]'
-                                : 'bg-white text-slate-800 border border-slate-200 rounded-[16px] rounded-bl-[5px] dark:bg-black dark:text-slate-100 dark:border-slate-700',
+                                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)] rounded-[16px] rounded-br-[5px]'
+                                : 'bg-[var(--color-background-card)] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-[16px] rounded-bl-[5px]',
                             )}
                           >
                             {isImage ? (
@@ -1776,7 +1776,7 @@ function ChatPageInner() {
                         {lastInRun && (
                           <div
                             className={cn(
-                              'mt-1 flex items-center gap-1 px-1 text-[10.5px] tabular-nums text-slate-400 dark:text-slate-500',
+                              'mt-1 flex items-center gap-1 px-1 text-[10.5px] tabular-nums text-[var(--color-text-disabled)]',
                               isMe ? 'flex-row-reverse' : 'flex-row',
                             )}
                           >
@@ -1784,7 +1784,7 @@ function ChatPageInner() {
                             {isMe &&
                               (msg.isRead ? (
                                 <CheckCheck
-                                  className="h-3 w-3 text-emerald-500"
+                                  className="h-3 w-3 text-[var(--color-success)]"
                                   aria-label="Read"
                                 />
                               ) : (
@@ -1802,7 +1802,7 @@ function ChatPageInner() {
             </div>
 
             {/* Compact WhatsApp-inspired R1 Composer */}
-            <div className="shrink-0 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:px-3 sm:py-2">
+            <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 py-1.5 sm:px-3 sm:py-2">
               {/* Image previews */}
 {imageAttachments.length > 0 && (
               <div className="mb-2 flex flex-wrap items-start gap-3 sm:gap-2">
@@ -1812,12 +1812,12 @@ function ChatPageInner() {
                     <img
                       src={a.dataUrl}
                       alt={a.file.name}
-                      className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                      className="h-16 w-16 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] object-cover"
                     />
                     <button
                       type="button"
                       onClick={() => removeImageAttachment(a.id)}
-                      className="absolute -right-1.5 -top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-red-600 sm:h-5 sm:w-5"
+                      className="absolute -right-1.5 -top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-error)] sm:h-5 sm:w-5"
                       title="Remove image"
                       aria-label="Remove image"
                     >
@@ -1825,7 +1825,7 @@ function ChatPageInner() {
                     </button>
                   </div>
                 ))}
-                  <span className="text-[10.5px] font-medium text-slate-400">
+                  <span className="text-[10.5px] font-medium text-[var(--color-text-disabled)]">
                     {imageAttachments.length}/{MAX_IMAGES_PER_MESSAGE} images · each under 20 MB
                   </span>
                 </div>
@@ -1833,16 +1833,16 @@ function ChatPageInner() {
               {imageError && <R1Error message={imageError} />}
 
               {isRecording ? (
-                <div className="flex h-11 items-center gap-3 rounded-full border border-red-200 bg-red-50 px-3 dark:border-red-900/70 dark:bg-red-950/50">
+                <div className="flex h-11 items-center gap-3 rounded-full border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3">
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--color-error)] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--color-error)]" />
                   </span>
                   <div className="flex items-end gap-[3px] h-4 shrink-0" aria-hidden>
                     {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                       <span
                         key={i}
-                        className="eq-bar-fast w-[3px] h-full bg-red-500 rounded-full"
+                        className="eq-bar-fast w-[3px] h-full bg-[var(--color-error)] rounded-full"
                         style={{
                           animationDelay: `${(i % 4) * 0.15}s`,
                           animationDuration: `${0.5 + (i % 3) * 0.18}s`,
@@ -1850,10 +1850,10 @@ function ChatPageInner() {
                       />
                     ))}
                   </div>
-                  <span className="text-xs font-bold text-red-600 dark:text-red-400 tabular-nums shrink-0">
+                  <span className="text-xs font-bold text-[var(--color-on-error-muted)] tabular-nums shrink-0">
                     {formatClock(recSeconds)}
                   </span>
-                  <span className="hidden sm:inline-block text-[10px] font-medium uppercase tracking-widest text-red-500/90 shrink-0">
+                  <span className="hidden sm:inline-block text-[10px] font-medium uppercase tracking-widest text-[var(--color-on-error-muted)] opacity-90 shrink-0">
                     Recording
                   </span>
                   <span className="flex-1" />
@@ -1862,7 +1862,7 @@ function ChatPageInner() {
                     onClick={handleCancelRecording}
                     title="Discard recording"
                     aria-label="Discard recording"
-                    className="h-8 w-8 rounded-full flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors shrink-0"
+                    className="h-8 w-8 rounded-full flex items-center justify-center text-[var(--color-on-error-muted)] hover:opacity-80 transition-opacity shrink-0"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1871,7 +1871,7 @@ function ChatPageInner() {
                     onClick={handleMicClick}
                     title="Stop and send"
                     aria-label="Stop and send"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition-all hover:bg-red-600 active:scale-95"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-error)] text-[var(--color-on-error)] transition-all active:scale-95"
                   >
                     <Send className="h-4 w-4" />
                   </button>
@@ -1896,7 +1896,7 @@ function ChatPageInner() {
                       disabled={imageSending || imageAttachments.length >= MAX_IMAGES_PER_MESSAGE}
                       title="Attach images (max 4, each under 20 MB)"
                       aria-label="Attach images"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-40"
                     >
                       <Paperclip className="h-[17px] w-[17px]" />
                     </button>
@@ -1907,7 +1907,7 @@ function ChatPageInner() {
                       title="Emoji"
                       aria-label="Emoji"
                       aria-expanded={emojiOpen}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
                     >
                       <Smile className="h-[17px] w-[17px]" />
                     </button>
@@ -1939,7 +1939,7 @@ function ChatPageInner() {
                             : 'Send'
                         }
                         aria-label="Send"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-[var(--shadow-low)] transition-all hover:bg-[var(--color-accent-hover)] active:scale-95 disabled:pointer-events-none disabled:opacity-50"
                       >
                         {imageSending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -1954,7 +1954,7 @@ function ChatPageInner() {
                         disabled={audioSending}
                         title="Record a voice message"
                         aria-label="Record a voice message"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-black dark:hover:text-slate-200"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-50"
                       >
                         {audioSending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -1970,21 +1970,21 @@ function ChatPageInner() {
           </section>
         ) : (
           /* Empty Active State — desktop only (mobile shows the list full-bleed) */
-          <div className="hidden flex-1 flex-col items-center justify-center bg-slate-50 px-8 text-center md:flex dark:bg-slate-950">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <div className="hidden flex-1 flex-col items-center justify-center bg-[var(--color-background-surface)] px-8 text-center md:flex">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[var(--radius-container,16px)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
               <MessageSquarePlus className="h-7 w-7" aria-hidden="true" />
             </div>
             <div className="mt-4 max-w-sm space-y-1.5">
-              <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Messages</p>
-              <h3 className="r1-display text-[22px] text-slate-900 dark:text-white">Your messages</h3>
-              <p className="text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="r1-kicker text-[var(--color-text-disabled)]">R1 University · Messages</p>
+              <h3 className="r1-display text-[22px] text-[var(--color-text-primary)]">Your messages</h3>
+              <p className="text-[12.5px] leading-relaxed text-[var(--color-text-secondary)]">
                 Select a conversation from the list, or start a new chat to message a friend or classmate.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setNewChatOpen(true)}
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-emerald-600 px-5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-accent)] px-5 text-[13px] font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)]"
             >
               <Pencil className="h-4 w-4" aria-hidden="true" /> Start new conversation
             </button>

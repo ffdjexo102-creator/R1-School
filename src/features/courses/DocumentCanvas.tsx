@@ -147,25 +147,25 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
     // document lands.
     return (
       <div className={cn('flex h-full min-h-0 flex-col', className)}>
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-          <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3">
+          <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
             {t('courses.title')}
           </span>
           {generating && (
-            <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-500" role="status">
-              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" />
+            <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]" role="status">
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--color-warning)] motion-reduce:animate-none" />
               {t('courses.working')}
             </span>
           )}
         </div>
         {generating ? (
           <div className="min-h-0 flex-1 overflow-hidden p-4" data-testid="course-canvas-loading" aria-live="polite" aria-label={t('courses.working')}>
-            <div className="mx-auto max-w-[74ch] space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800" aria-hidden="true">
-              <div className="h-5 w-1/2 bg-slate-100 dark:bg-slate-800" />
-              <div className="h-3 w-full bg-slate-100 dark:bg-slate-800" />
-              <div className="h-3 w-11/12 bg-slate-100 dark:bg-slate-800" />
-              <div className="h-3 w-4/5 bg-slate-100 dark:bg-slate-800" />
-              <div className="h-3 w-2/3 bg-slate-100 dark:bg-slate-800" />
+            <div className="mx-auto max-w-[74ch] space-y-3 border-t border-[var(--color-border)] pt-6" aria-hidden="true">
+              <div className="h-5 w-1/2 rounded bg-[var(--color-background-surface)] animate-pulse" />
+              <div className="h-3 w-full rounded bg-[var(--color-background-surface)] animate-pulse" />
+              <div className="h-3 w-11/12 rounded bg-[var(--color-background-surface)] animate-pulse" />
+              <div className="h-3 w-4/5 rounded bg-[var(--color-background-surface)] animate-pulse" />
+              <div className="h-3 w-2/3 rounded bg-[var(--color-background-surface)] animate-pulse" />
             </div>
           </div>
         ) : (
@@ -173,9 +173,9 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
             className="flex min-h-0 flex-1 items-center justify-center p-8"
             data-testid="course-canvas-empty"
           >
-            <div className="w-full max-w-md border-t border-slate-200 py-6 text-center dark:border-slate-800">
-              <p className="r1-display text-[17px] text-slate-900 dark:text-slate-100">{t('courses.nothingYet')}</p>
-              <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-relaxed text-slate-500">
+            <div className="w-full max-w-md border-t border-[var(--color-border)] py-6 text-center">
+              <p className="r1-display text-[17px] text-[var(--color-text-primary)]">{t('courses.nothingYet')}</p>
+              <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-relaxed text-[var(--color-text-secondary)]">
                 {t('courses.emptyHint', { mode: t(`courses.mode.${mode}` as const) })}
               </p>
             </div>
@@ -191,11 +191,11 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
           when the document below it is right-to-left. On a phone the title
           takes its own line and the actions wrap beneath it, so a 44px-tall
           undo button is not squeezed against a truncated title. */}
-      <div className="flex h-auto shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-slate-200 px-3 py-1.5 md:h-8 md:flex-nowrap md:py-0 dark:border-slate-800">
-        <span className="min-w-0 w-full truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 md:w-auto">
+      <div className="flex h-auto shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-[var(--color-border)] px-3 py-1.5 md:h-8 md:flex-nowrap md:py-0">
+        <span className="min-w-0 w-full truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)] md:w-auto">
           {doc.title}
         </span>
-        <span className="shrink-0 font-mono text-[10px] text-slate-400">
+        <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-secondary)]">
           {t('courses.revision', { version: formatNumber(doc.documentVersion) })}
         </span>
         <span className="ms-auto flex items-center gap-1">
@@ -203,7 +203,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
             type="button"
             onClick={undo}
             disabled={!canUndo}
-            className="rounded px-2 py-1 text-[12px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px] dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded px-2 py-1 text-[12px] text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px]"
           >
             {t('courses.undo')}
           </button>
@@ -211,18 +211,18 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
             type="button"
             onClick={redo}
             disabled={!canRedo}
-            className="rounded px-2 py-1 text-[12px] text-slate-600 hover:bg-slate-200 disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px] dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded px-2 py-1 text-[12px] text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40 md:px-1.5 md:py-0.5 md:text-[11px]"
           >
             {t('courses.redo')}
           </button>
           {showPageNav && pageCount > 1 && (
-            <span className="ms-1.5 flex items-center gap-1 text-[12px] text-slate-500 md:ms-2 md:text-[11px]">
+            <span className="ms-1.5 flex items-center gap-1 text-[12px] text-[var(--color-text-secondary)] md:ms-2 md:text-[11px]">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
                 aria-label={t('courses.previousPage')}
-                className="rounded px-1.5 py-1 hover:bg-slate-200 disabled:opacity-40 md:px-1 md:py-0.5 dark:hover:bg-slate-800"
+                className="rounded px-1.5 py-1 hover:bg-[var(--color-overlay-hover)] disabled:opacity-40 md:px-1 md:py-0.5"
               >
                 <span aria-hidden>{uiIsRtl ? '→' : '←'}</span>
               </button>
@@ -237,7 +237,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                 disabled={page >= pageCount}
                 aria-label={t('courses.nextPage')}
-                className="rounded px-1.5 py-1 hover:bg-slate-200 disabled:opacity-40 md:px-1 md:py-0.5 dark:hover:bg-slate-800"
+                className="rounded px-1.5 py-1 hover:bg-[var(--color-overlay-hover)] disabled:opacity-40 md:px-1 md:py-0.5"
               >
                 <span aria-hidden>{uiIsRtl ? '←' : '→'}</span>
               </button>
@@ -251,8 +251,8 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
           className={cn(
             'shrink-0 border-b px-3 py-1 text-[11px]',
             lastEdit.ok
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',
+              ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
+              : 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]',
           )}
           data-testid="course-edit-status"
           role="status"
@@ -261,7 +261,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
         </p>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-5 dark:bg-slate-900">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--color-background-surface)] p-4 sm:p-5">
         {/* The document itself carries its own direction and language. */}
         <article
           ref={hostRef}
@@ -274,7 +274,7 @@ export function DocumentCanvas({ onEdit, className, showPageNav = true }: Docume
           // The canonical HTML, sanitized on every write. This is the same
           // string the store holds and the exporter reads.
           dangerouslySetInnerHTML={{ __html: html }}
-          className="course-document mx-auto max-w-[74ch] rounded-[6px] border border-slate-200 bg-white px-5 py-6 sm:px-8 sm:py-8 dark:border-slate-800 dark:bg-slate-950"
+          className="course-document mx-auto max-w-[74ch] rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-5 py-6 sm:px-8 sm:py-8"
         />
         {editing && (
           <InlineEditor
@@ -329,11 +329,11 @@ function InlineEditor({
 
   return (
     <div
-      className="mx-auto mt-3 max-w-[74ch] rounded-[6px] border-2 border-slate-900 bg-white p-3 dark:border-slate-100 dark:bg-slate-950"
+      className="mx-auto mt-3 max-w-[74ch] rounded-[var(--radius-element,8px)] border-2 border-[var(--color-accent)] bg-[var(--color-background-card)] p-3"
       data-testid="course-inline-editor"
     >
       <label
-        className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400"
+        className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]"
         htmlFor="course-inline-text"
       >
         {t('courses.editing')}
@@ -351,7 +351,7 @@ function InlineEditor({
         onInput={(e) => onChange(e.currentTarget.textContent ?? '')}
         onKeyDown={onKeyDown}
         onBlur={onCommit}
-        className="min-h-[3rem] whitespace-pre-wrap rounded-[5px] border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+        className="min-h-[3rem] whitespace-pre-wrap rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-2 py-1.5 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent)]"
       >
         {value}
       </div>
@@ -361,7 +361,7 @@ function InlineEditor({
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCommit}
           data-testid="course-inline-save"
-          className="rounded-[6px] bg-slate-900 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          className="rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] px-2.5 py-1 text-[12px] font-semibold text-[var(--color-on-accent)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           {t('courses.saveToDocument')}
         </button>
@@ -370,11 +370,11 @@ function InlineEditor({
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCancel}
           data-testid="course-inline-cancel"
-          className="rounded-[6px] border border-slate-200 px-2.5 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           {t('common.cancel')}
         </button>
-        <span className="text-[11px] text-slate-400">{t('courses.editCancelHint')}</span>
+        <span className="text-[11px] text-[var(--color-text-secondary)]">{t('courses.editCancelHint')}</span>
       </div>
     </div>
   );

@@ -21,11 +21,11 @@ import type { AnalyticsBucket, StudioOverview, StudioVideo, VideoComment } from 
 
 function CommentRow({ comment }: { comment: VideoComment }) {
   return (
-    <li className="flex items-start gap-3 border-t border-slate-200 py-3 first:border-t-0 dark:border-slate-800">
-      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+    <li className="flex items-start gap-3 border-t border-[var(--color-border)] py-3 first:border-t-0">
+      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{comment.body}</p>
-        <p className="mt-0.5 text-[11px] text-slate-400">
+        <p className="break-words text-[13px] leading-relaxed text-[var(--color-text-primary)]">{comment.body}</p>
+        <p className="mt-0.5 text-[11px] text-[var(--color-text-disabled)]">
           {comment.authorName ?? '—'} · {new Date(comment.createdAt).toLocaleDateString()}
         </p>
       </div>
@@ -36,15 +36,15 @@ function CommentRow({ comment }: { comment: VideoComment }) {
 function VideoRow({ video }: { video: StudioVideo }) {
   const { t } = useI18n();
   return (
-    <li className="flex items-center gap-3 border-t border-slate-200 py-3 first:border-t-0 dark:border-slate-800">
+    <li className="flex items-center gap-3 border-t border-[var(--color-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
         <Link
           href={`/teacher/r1tube/content/${video.id}`}
-          className="block truncate text-[13px] font-medium text-slate-900 hover:text-primary dark:text-white"
+          className="block truncate text-[13px] font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
         >
           {video.title}
         </Link>
-        <p className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+        <p className="mt-0.5 text-[11px] tabular-nums text-[var(--color-text-disabled)]">
           {video.publishedAt
             ? t('r1studio.content.publishedOn', { date: new Date(video.publishedAt).toLocaleDateString() })
             : t('r1studio.content.notPublished')}
@@ -152,7 +152,7 @@ export default function StudioDashboardPage() {
 
           {/* Status histogram */}
           <section aria-label={t('r1studio.dash.counts')}>
-            <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+            <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               {t('r1studio.dash.counts')}
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -169,12 +169,12 @@ export default function StudioDashboardPage() {
                 <Link
                   key={key}
                   href={`/teacher/r1tube/content?status=${key}`}
-                  className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                  className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-3 shadow-[var(--shadow-low)] transition-colors hover:border-[var(--color-border-emphasized)]"
                 >
-                  <p className="text-[22px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  <p className="text-[22px] font-semibold tabular-nums text-[var(--color-text-primary)]">
                     {overview.counts[key] ?? 0}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 truncate text-[11px] uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
                     {label}
                   </p>
                 </Link>
@@ -185,12 +185,12 @@ export default function StudioDashboardPage() {
           {/* Recent views chart — 28-day default, same series the analytics page uses. */}
           <section aria-label={t('r1studio.dash.views')}>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                 {t('r1studio.dash.views')}
               </h2>
               <Link
                 href="/teacher/r1tube/analytics"
-                className="text-[12px] font-medium text-primary hover:underline"
+                className="text-[12px] font-medium text-[var(--color-accent)] hover:underline"
               >
                 {t('r1studio.dash.viewAll')}
               </Link>
@@ -202,19 +202,19 @@ export default function StudioDashboardPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <section aria-label={t('r1studio.dash.recent')}>
               <div className="mb-1 flex items-center justify-between">
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                   {t('r1studio.dash.recent')}
                 </h2>
                 <Link
                   href="/teacher/r1tube/content"
-                  className="text-[12px] font-medium text-primary hover:underline"
+                  className="text-[12px] font-medium text-[var(--color-accent)] hover:underline"
                 >
                   {t('r1studio.dash.viewAll')}
                 </Link>
               </div>
               <ul>
                 {overview.recentVideos.length === 0 ? (
-                  <li className="border-t border-slate-200 py-4 text-[13px] text-slate-400 dark:border-slate-800">
+                  <li className="border-t border-[var(--color-border)] py-4 text-[13px] text-[var(--color-text-disabled)]">
                     {t('r1studio.dash.noVideos.body')}
                   </li>
                 ) : (
@@ -224,12 +224,12 @@ export default function StudioDashboardPage() {
             </section>
 
             <section aria-label={t('r1studio.dash.top')}>
-              <h2 className="mb-1 text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+              <h2 className="mb-1 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                 {t('r1studio.dash.top')}
               </h2>
               <ul>
                 {overview.topVideos.length === 0 ? (
-                  <li className="border-t border-slate-200 py-4 text-[13px] text-slate-400 dark:border-slate-800">
+                  <li className="border-t border-[var(--color-border)] py-4 text-[13px] text-[var(--color-text-disabled)]">
                     {t('r1studio.analytics.noData.body')}
                   </li>
                 ) : (
@@ -242,19 +242,19 @@ export default function StudioDashboardPage() {
           {/* Latest comments */}
           <section aria-label={t('r1studio.dash.latestComments')}>
             <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                 {t('r1studio.dash.latestComments')}
               </h2>
               <Link
                 href="/teacher/r1tube/comments"
-                className="text-[12px] font-medium text-primary hover:underline"
+                className="text-[12px] font-medium text-[var(--color-accent)] hover:underline"
               >
                 {t('r1studio.dash.viewAll')}
               </Link>
             </div>
-            <ul className="rounded-lg border border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <ul className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-4 shadow-[var(--shadow-low)]">
               {overview.recentComments.length === 0 ? (
-                <li className="py-4 text-[13px] text-slate-400">{t('r1studio.dash.noComments')}</li>
+                <li className="py-4 text-[13px] text-[var(--color-text-disabled)]">{t('r1studio.dash.noComments')}</li>
               ) : (
                 overview.recentComments.map((c) => <CommentRow key={c.id} comment={c} />)
               )}
@@ -307,8 +307,8 @@ function DashboardChart() {
   const total = series.reduce((sum, b) => sum + b.views, 0);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+    <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)]">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
         {t('r1studio.analytics.viewsOverTime')} · {formatNumber(total)}
       </p>
       <ViewsChart

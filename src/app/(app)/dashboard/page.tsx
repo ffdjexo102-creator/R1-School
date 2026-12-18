@@ -301,8 +301,8 @@ export default function DashboardPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('dashboard.signInPrompt')}</p>
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-[var(--color-text-primary)]">{t('dashboard.signInPrompt')}</p>
         <Link href="/auth/login" className="mt-6 inline-flex">
           <Button>{t('dashboard.signIn')}</Button>
         </Link>
@@ -318,9 +318,9 @@ export default function DashboardPage() {
         meta={
           educationPath ? (
             <span className="inline-flex items-center gap-1.5">
-              <GraduationCap className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <GraduationCap className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
               {educationPath}
-              <span className="mx-1 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+              <span className="mx-1 text-[var(--color-border-emphasized)]" aria-hidden="true">·</span>
               {t('header.academicYear')}
             </span>
           ) : (
@@ -337,7 +337,7 @@ export default function DashboardPage() {
       />
 
       {error && (
-        <div className="flex items-center gap-2 border-b border-red-200 pb-3 text-xs font-medium text-red-700 dark:border-red-900/40 dark:text-red-300" role="alert">
+        <div className="flex items-center gap-2 border-b border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3 py-2.5 rounded-[var(--radius-element,8px)] text-xs font-medium text-[var(--color-on-error-muted)]" role="alert">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">{error}</span>
           <button onClick={() => { setLoading(true); load(); }} className="font-semibold underline underline-offset-2 hover:no-underline">{t('common.retry')}</button>
@@ -347,13 +347,13 @@ export default function DashboardPage() {
       {loading ? (
         <div className="space-y-8" aria-live="polite" aria-label={t('dashboard.loading')}>
           <div className="space-y-3">
-            <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800" />
-            <div className="h-8 w-2/3 bg-slate-100 dark:bg-slate-800" />
-            <div className="h-px bg-slate-200 dark:bg-slate-800" />
+            <div className="h-3 w-24 rounded bg-[var(--color-background-surface)] animate-pulse" />
+            <div className="h-8 w-2/3 rounded bg-[var(--color-background-surface)] animate-pulse" />
+            <div className="h-px bg-[var(--color-border)]" />
           </div>
           <div className="grid gap-8 lg:grid-cols-3">
-            <div className="h-40 bg-slate-100/60 dark:bg-slate-800/40 lg:col-span-2" />
-            <div className="h-40 bg-slate-100/60 dark:bg-slate-800/40" />
+            <div className="h-40 rounded-[var(--radius-container,12px)] bg-[var(--color-background-surface)] animate-pulse lg:col-span-2" />
+            <div className="h-40 rounded-[var(--radius-container,12px)] bg-[var(--color-background-surface)] animate-pulse" />
           </div>
         </div>
       ) : (
@@ -363,14 +363,14 @@ export default function DashboardPage() {
             <R1Section
               label={t('dashboard.continueStudying')}
               className="lg:col-span-2"
-              action={<Link href="/lessons" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">{t('dashboard.allLessons')}</Link>}
+              action={<Link href="/lessons" className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">{t('dashboard.allLessons')}</Link>}
             >
-              <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{hero.kicker}</p>
-                <h3 className="r1-display mt-2 text-[22px] leading-snug text-slate-900 dark:text-white">
+              <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{hero.kicker}</p>
+                <h3 className="r1-display mt-2 text-[22px] leading-snug text-[var(--color-text-primary)]">
                   {hero.title}
                 </h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">{hero.subtitle}</p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{hero.subtitle}</p>
                 {hero.progress !== null && (
                   <div className="mt-5 max-w-md">
                     <R1Meter value={hero.progress} label={hero.progressLabel} detail={`${hero.progress}%`} />
@@ -382,17 +382,17 @@ export default function DashboardPage() {
                       {hero.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </Link>
-                  <span className="text-xs text-slate-400">{hero.meta}</span>
+                  <span className="text-xs text-[var(--color-text-secondary)]">{hero.meta}</span>
                 </div>
               </div>
 
               {/* Recent lessons — divider rows, not cards */}
               <div className="mt-8">
-                <h4 className="r1-section-label text-slate-400 dark:text-slate-500">{t('dashboard.recentLessons')}</h4>
+                <h4 className="r1-section-label text-[var(--color-text-secondary)]">{t('dashboard.recentLessons')}</h4>
                 {lessons.length === 0 ? (
-                  <div className="mt-3 border-t border-slate-200 py-6 dark:border-slate-800">
-                    <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('dashboard.noLessonsYet')}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{t('dashboard.generateFirstLessonBody')}</p>
+                  <div className="mt-3 border-t border-[var(--color-border)] py-6">
+                    <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('dashboard.noLessonsYet')}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{t('dashboard.generateFirstLessonBody')}</p>
                     <Link href="/lessons" className="mt-3 inline-flex">
                       <Button size="sm" variant="outline" className="text-xs">{t('dashboard.generateLesson')}</Button>
                     </Link>
@@ -402,18 +402,18 @@ export default function DashboardPage() {
                     {lessons.slice(0, 3).map((l) => {
                       const pct = l.blueprint.length > 0 ? Math.min(100, Math.round((l.parts_ready / l.blueprint.length) * 100)) : 0;
                       return (
-                        <li key={l.id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                        <li key={l.id} className="border-t border-[var(--color-border)] last:border-b">
                           <Link href={`/lessons/${l.id}`} className="group flex items-baseline gap-4 py-3.5">
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+                              <span className="block truncate text-[14px] font-semibold text-[var(--color-text-primary)] group-hover:underline group-hover:underline-offset-4">
                                 {l.title}
                               </span>
-                              <span className="mt-0.5 block text-xs text-slate-500">
+                              <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">
                                 {l.subject} · {l.stage} · {formatRelative(l.updated_at, t, intl)}
                               </span>
                             </span>
-                            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{pct}%</span>
-                            <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                            <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-secondary)]">{pct}%</span>
+                            <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-text-primary)]" aria-hidden="true" />
                           </Link>
                         </li>
                       );
@@ -425,16 +425,16 @@ export default function DashboardPage() {
 
 {/* Standing — subordinate ledger */}
             <R1Section label={t('dashboard.standing')}>
-              <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+              <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
                 {r1Configured && r1?.onboarded && r1.domain && r1.placement ? (
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
                       {r1.domain.name}
                     </p>
-                    <p className="r1-display mt-1.5 text-[22px] leading-tight text-slate-900 dark:text-white">
+                    <p className="r1-display mt-1.5 text-[22px] leading-tight text-[var(--color-text-primary)]">
                       {t('common.stage')} {fmt(r1.placement.stage_number)} · {t('common.level')} {fmt(r1.placement.level_number)}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">{r1.stage?.title ?? t('dashboard.placedByR1')}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{r1.stage?.title ?? t('dashboard.placedByR1')}</p>
                     <div className="mt-4">
                       <R1Meter value={r1.placement.mastery_pct} label={t('dashboard.stageMastery')} detail={`${fmt(r1.placement.mastery_pct)}%`} accentColor={r1.domain.color} />
                     </div>
@@ -443,41 +443,41 @@ export default function DashboardPage() {
                         {r1.path.filter((p) => p.status !== 'mastered').slice(0, 3).map((p, i) => (
                           <li key={p.skill_code} className="flex items-baseline gap-3 text-[13px]">
                             <R1Index n={i + 1} />
-                            <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">{p.name}</span>
-                            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{t('lessons.stageLevelCompact', { s: fmt(p.stage_number), l: fmt(p.level_number) })}</span>
+                            <span className="min-w-0 flex-1 truncate text-[var(--color-text-primary)]">{p.name}</span>
+                            <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-secondary)]">{t('lessons.stageLevelCompact', { s: fmt(p.stage_number), l: fmt(p.level_number) })}</span>
                           </li>
                         ))}
                       </ol>
                     )}
                     <div className="mt-5">
-                      <Link href="/assessments" className="text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">
+                      <Link href="/assessments" className="text-xs font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline">
                         {t('dashboard.viewLearningPath')}
                       </Link>
                     </div>
                   </div>
                 ) : !r1Configured || !r1?.onboarded ? (
                   <div>
-                    <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('dashboard.placementPending')}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{t('dashboard.placementPendingBody')}</p>
+                    <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('dashboard.placementPending')}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{t('dashboard.placementPendingBody')}</p>
                     <Link href="/welcome" className="mt-3 inline-flex">
                       <Button size="sm" className="text-xs">{t('dashboard.startWelcome')}</Button>
                     </Link>
                   </div>
                 ) : (
-                  <p className="text-[13px] text-slate-500">{t('dashboard.placementPendingAlt')}</p>
+                  <p className="text-[13px] text-[var(--color-text-secondary)]">{t('dashboard.placementPendingAlt')}</p>
                 )}
                 {r1Error && <R1Note className="mt-3">{t('dashboard.placementUnavailable')}</R1Note>}
               </div>
 
-              <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-slate-200 pt-4 text-center dark:border-slate-800 sm:text-start">
+              <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-[var(--color-border)] pt-4 text-center sm:text-start">
                 {[
                   { v: fmt(lessons.length), l: t('dashboard.lessons') },
                   { v: fmt(projects.length), l: t('dashboard.projects') },
                   { v: `${fmt(levelStats.pct)}%`, l: t('dashboard.level', { level: fmt(levelStats.level) }) },
                 ].map((s) => (
                   <div key={s.l}>
-                    <dt className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{s.l}</dt>
-                    <dd className="font-display text-[20px] tabular-nums text-slate-900 dark:text-white">{s.v}</dd>
+                    <dt className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">{s.l}</dt>
+                    <dd className="font-display text-[20px] tabular-nums text-[var(--color-text-primary)]">{s.v}</dd>
                   </div>
                 ))}
               </dl>
@@ -496,25 +496,25 @@ export default function DashboardPage() {
               <div>
                 {welcome?.assessment ? (
                   <div>
-                    <p className="border-t border-slate-200 pt-4 text-[13px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                    <p className="border-t border-[var(--color-border)] pt-4 text-[13px] leading-relaxed text-[var(--color-text-primary)]">
                       {welcome.assessment.recommendation}
                     </p>
-                    <p className="mt-3 text-xs text-slate-500">
+                    <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
                       {welcome.assessment.strongSubjects.slice(0, 3).map((s) => t('dashboard.strong', { subject: s })).join('    ')}
-                      {welcome.assessment.strongSubjects.length > 0 && welcome.assessment.weakSubjects.length > 0 && <span className="mx-2 text-slate-300">·</span>}
+                      {welcome.assessment.strongSubjects.length > 0 && welcome.assessment.weakSubjects.length > 0 && <span className="mx-2 text-[var(--color-border-emphasized)]">·</span>}
                       {welcome.assessment.weakSubjects.slice(0, 3).map((s) => t('dashboard.toReview', { subject: s })).join('    ')}
                     </p>
                   </div>
                 ) : r1?.profile && Object.keys(r1.profile).length > 0 ? (
-                  <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
-                    <Link href="/assessments" className="text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">
+                  <div className="border-t border-[var(--color-border)] pt-4">
+                    <Link href="/assessments" className="text-xs font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline">
                       {t('dashboard.viewFullProfile')}
                     </Link>
                   </div>
                 ) : (
-                  <div className="border-t border-slate-200 py-6 dark:border-slate-800">
-                    <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('dashboard.noFocusAreas')}</p>
-                    <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">{t('dashboard.noFocusAreasBody')}</p>
+                  <div className="border-t border-[var(--color-border)] py-6">
+                    <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('dashboard.noFocusAreas')}</p>
+                    <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--color-text-secondary)]">{t('dashboard.noFocusAreasBody')}</p>
                     <Link href="/welcome" className="mt-3 inline-flex">
                       <Button size="sm" variant="outline" className="text-xs">{t('dashboard.openWelcome')}</Button>
                     </Link>
@@ -546,28 +546,28 @@ export default function DashboardPage() {
           {/* ── Recent activity — ledger table ───────────────────────── */}
           <R1Section label={t('dashboard.recentActivity')} hint={t('dashboard.latestFive')}>
             {recentActivity.length === 0 ? (
-              <div className="border-t border-slate-200 py-6 dark:border-slate-800">
-                <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('dashboard.noRecentActivity')}</p>
-                <p className="mt-1 text-xs text-slate-500">{t('dashboard.noRecentActivityBody')}</p>
+              <div className="border-t border-[var(--color-border)] py-6">
+                <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('dashboard.noRecentActivity')}</p>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{t('dashboard.noRecentActivityBody')}</p>
               </div>
             ) : (
               <div className="r1-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[560px] border-collapse text-start">
                   <thead>
-                    <tr className="border-t-2 border-slate-900 dark:border-slate-100">
-                      <th scope="col" className="w-24 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.time')}</th>
-                      <th scope="col" className="py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.activity')}</th>
-                      <th scope="col" className="w-32 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('common.subject')}</th>
-                      <th scope="col" className="w-28 py-2.5 text-end text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('dashboard.result')}</th>
+                    <tr className="border-t-2 border-[var(--color-border-emphasized)]">
+                      <th scope="col" className="w-24 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('dashboard.time')}</th>
+                      <th scope="col" className="py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('dashboard.activity')}</th>
+                      <th scope="col" className="w-32 py-2.5 pe-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('common.subject')}</th>
+                      <th scope="col" className="w-28 py-2.5 text-end text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('dashboard.result')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {recentActivity.map((e) => (
-                      <tr key={e.id} className="border-t border-slate-200 dark:border-slate-800">
-                        <td className="py-3 pe-4 text-xs tabular-nums text-slate-400">{formatTime(e.at, t, intl)}</td>
-                        <td className="max-w-0 truncate py-3 pe-4 text-[13px] font-medium text-slate-800 dark:text-slate-200" title={e.label}>{e.label}</td>
-                        <td className="py-3 pe-4 text-xs text-slate-500">{e.subject}</td>
-                        <td className="py-3 text-end text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{e.result}</td>
+                      <tr key={e.id} className="border-t border-[var(--color-border)]">
+                        <td className="py-3 pe-4 text-xs tabular-nums text-[var(--color-text-secondary)]">{formatTime(e.at, t, intl)}</td>
+                        <td className="max-w-0 truncate py-3 pe-4 text-[13px] font-medium text-[var(--color-text-primary)]" title={e.label}>{e.label}</td>
+                        <td className="py-3 pe-4 text-xs text-[var(--color-text-secondary)]">{e.subject}</td>
+                        <td className="py-3 text-end text-xs font-semibold tabular-nums text-[var(--color-text-primary)]">{e.result}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -580,16 +580,16 @@ export default function DashboardPage() {
           <R1Section label={t('dashboard.nextActions')}>
             <ol>
               {nextActions.map((a, i) => (
-                <li key={a.href} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                <li key={a.href} className="border-t border-[var(--color-border)] last:border-b">
                   <Link href={a.href} className="group flex items-center gap-4 py-3.5">
                     <R1Index n={i + 1} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+                      <span className="block text-[14px] font-semibold text-[var(--color-text-primary)] group-hover:underline group-hover:underline-offset-4">
                         {a.title}
                       </span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{a.desc}</span>
+                      <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{a.desc}</span>
                     </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-text-primary)]" aria-hidden="true" />
                   </Link>
                 </li>
               ))}
@@ -597,17 +597,17 @@ export default function DashboardPage() {
           </R1Section>
 
           {/* ── Secondary: community + projects ──────────────────────── */}
-          <div className="grid gap-10 border-t border-slate-200 pt-6 sm:grid-cols-2 lg:gap-12 dark:border-slate-800">
+          <div className="grid gap-10 border-t border-[var(--color-border)] pt-6 sm:grid-cols-2 lg:gap-12">
 <div>
                 <div className="flex items-baseline justify-between">
-                  <h2 className="r1-section-label text-slate-400 dark:text-slate-500">{t('dashboard.community')}</h2>
-                  <Link href="/community" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">{t('dashboard.open')}</Link>
+                  <h2 className="r1-section-label text-[var(--color-text-secondary)]">{t('dashboard.community')}</h2>
+                  <Link href="/community" className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">{t('dashboard.open')}</Link>
                 </div>
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px]">
                   {leaderboard.me ? (
                     <>
-                      <span className="font-display text-[20px] tabular-nums text-slate-900 dark:text-white">#{fmt(leaderboard.me.global_rank)}</span>
-                      <span className="text-xs text-slate-500">{t('dashboard.yourStanding', { xp: fmt(leaderboard.me.xp_total) })}</span>
+                      <span className="font-display text-[20px] tabular-nums text-[var(--color-text-primary)]">#{fmt(leaderboard.me.global_rank)}</span>
+                      <span className="text-xs text-[var(--color-text-secondary)]">{t('dashboard.yourStanding', { xp: fmt(leaderboard.me.xp_total) })}</span>
                     </>
                   ) : (
                     <R1Note>{t('dashboard.leaderboardWarming')}</R1Note>
@@ -617,9 +617,9 @@ export default function DashboardPage() {
                   <ol className="mt-3 space-y-1.5">
                     {leaderboard.top.slice(0, 3).map((e) => (
                       <li key={e.user_id} className="flex items-baseline gap-3 text-[13px]">
-                        <span className="w-5 shrink-0 text-[11px] tabular-nums text-slate-400">#{fmt(e.global_rank)}</span>
-                        <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">{e.display_name}</span>
-                        <span className="text-[11px] tabular-nums text-slate-400">{fmt(e.xp_total)} XP</span>
+                        <span className="w-5 shrink-0 text-[11px] tabular-nums text-[var(--color-text-secondary)]">#{fmt(e.global_rank)}</span>
+                        <span className="min-w-0 flex-1 truncate text-[var(--color-text-primary)]">{e.display_name}</span>
+                        <span className="text-[11px] tabular-nums text-[var(--color-text-secondary)]">{fmt(e.xp_total)} XP</span>
                       </li>
                     ))}
                   </ol>
@@ -627,8 +627,8 @@ export default function DashboardPage() {
               </div>
               <div>
                 <div className="flex items-baseline justify-between">
-                  <h2 className="r1-section-label text-slate-400 dark:text-slate-500">{t('dashboard.projectsSection')}</h2>
-                  {projects.length > 0 && <Link href="/community" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">{t('dashboard.all')}</Link>}
+                  <h2 className="r1-section-label text-[var(--color-text-secondary)]">{t('dashboard.projectsSection')}</h2>
+                  {projects.length > 0 && <Link href="/community" className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">{t('dashboard.all')}</Link>}
                 </div>
                 {projects.length === 0 ? (
                   <R1Note className="mt-3">{t('dashboard.noProjectsYet')}</R1Note>
@@ -636,13 +636,13 @@ export default function DashboardPage() {
                   <ol className="mt-3 space-y-1.5">
                     {projects.slice(0, 3).map((p) => (
                       <li key={p.id} className="flex items-baseline gap-3 text-[13px]">
-                        <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">{p.title}</span>
-                        <span className="shrink-0 text-[11px] capitalize text-slate-400">{p.status.replace('_', ' ')} · {formatRelative(p.updated_at, t, intl)}</span>
+                        <span className="min-w-0 flex-1 truncate text-[var(--color-text-primary)]">{p.title}</span>
+                        <span className="shrink-0 text-[11px] capitalize text-[var(--color-text-secondary)]">{p.status.replace('_', ' ')} · {formatRelative(p.updated_at, t, intl)}</span>
                       </li>
                     ))}
                   </ol>
                 )}
-                <div className="mt-3 flex items-center gap-4 text-xs text-slate-400">
+                <div className="mt-3 flex items-center gap-4 text-xs text-[var(--color-text-secondary)]">
                   <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" aria-hidden="true" />{t('dashboard.lessons')} · {fmt(lessons.length)}</span>
                   <span className="inline-flex items-center gap-1.5"><FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />{t('dashboard.projects')} · {fmt(projects.length)}</span>
                   <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{fmt(levelStats.xp)} XP</span>

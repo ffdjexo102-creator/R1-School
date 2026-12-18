@@ -64,7 +64,7 @@ export function ViewsChart({ points, formatValue, label, className, height = 200
     <div className={cn('w-full', className)} dir="ltr">
       {!hasData ? (
         <div
-          className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-[13px] text-slate-500 dark:border-slate-800 dark:text-slate-400"
+          className="flex items-center justify-center rounded-[var(--radius-element,8px)] border border-dashed border-[var(--color-border)] text-[13px] text-[var(--color-text-secondary)]"
           style={{ height }}
         >
           {label}
@@ -93,7 +93,7 @@ export function ViewsChart({ points, formatValue, label, className, height = 200
                 x2={W - PAD_X}
                 y1={tick.y}
                 y2={tick.y}
-                className="stroke-slate-200 dark:stroke-slate-800"
+                className="stroke-[var(--color-border)]"
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
               />
@@ -111,7 +111,7 @@ export function ViewsChart({ points, formatValue, label, className, height = 200
           </svg>
           <div
             dir="ltr"
-            className="mt-1 flex justify-between text-[11px] tabular-nums text-slate-400 dark:text-slate-500"
+            className="mt-1 flex justify-between text-[11px] tabular-nums text-[var(--color-text-disabled)]"
           >
             <span>{firstLabel}</span>
             <span className="sr-only">{formatValue(max)}</span>

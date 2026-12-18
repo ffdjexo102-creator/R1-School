@@ -155,7 +155,7 @@ describe('PeoplePanel outgoing invitations cancel & profile display', () => {
     await waitFor(() => {
       const alert = screen.getByRole('alert');
       expect(alert.textContent).toContain('Could not update that invitation.');
-      expect(alert.className).toContain('border-red-200');
+      expect(alert.className).toContain('border-[var(--color-border-error)]');
       expect(screen.getByText('Sent by you (2)')).toBeTruthy();
     });
   });

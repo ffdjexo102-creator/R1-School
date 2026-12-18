@@ -34,14 +34,11 @@ export function QuickNoteTrigger() {
         aria-controls="r1-quick-note-panel"
         title={label}
         className={cn(
-          'flex h-7 w-6 items-center justify-center border-e-0',
-          // Square against the screen edge, rounded where it meets the panel.
-          'rounded-s-md ltr:border-r-0 rtl:border-l-0 rtl:rounded-e-md rtl:rounded-s-none',
-          'border-slate-200 bg-white text-slate-500 shadow-subtle transition-colors',
-          'hover:bg-slate-50 hover:text-slate-900',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-          'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400',
-          'dark:hover:bg-slate-800 dark:hover:text-slate-100',
+          'flex h-7 w-6 items-center justify-center border border-e-0',
+          'rounded-s-[var(--radius-inner,4px)] ltr:border-r-0 rtl:border-l-0 rtl:rounded-e-[var(--radius-inner,4px)] rtl:rounded-s-none',
+          'border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] text-[var(--color-icon-secondary)] shadow-[var(--shadow-low)] transition-colors',
+          'hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
         )}
       >
         {open ? (

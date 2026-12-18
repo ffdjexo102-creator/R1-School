@@ -32,11 +32,11 @@ function InfoPanel({
   body: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+    <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+      <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
         {title}
       </h2>
-      <p className="mt-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{body}</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
     </div>
   );
 }
@@ -105,12 +105,12 @@ export default function StudioSettingsPage() {
       <StudioHeader title={t('r1studio.nav.settings')} description={t('r1studio.settings.lede')} />
 
       {/* Account */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.settings.account')}
         </h2>
         <dl className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
-          <dt className="text-slate-500">{t('r1studio.settings.role')}</dt>
+          <dt className="text-[var(--color-text-secondary)]">{t('r1studio.settings.role')}</dt>
           <dd className="flex flex-wrap gap-1.5">
             {(roles.length ? roles : ['teacher']).map((r: string) => (
               <Badge key={r} variant={r === 'admin' ? 'default' : 'secondary'}>
@@ -119,10 +119,10 @@ export default function StudioSettingsPage() {
             ))}
           </dd>
         </dl>
-        <p className="mt-3 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="mt-3 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
           {t('r1studio.settings.studioAccessNote')}
         </p>
-        <p className="mt-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">
+        <p className="mt-1 text-[13px] font-medium text-[var(--color-text-primary)]">
           {t('r1studio.settings.studioAccess')}: {t('r1studio.nav.dashboard')}
         </p>
       </section>
@@ -136,29 +136,29 @@ export default function StudioSettingsPage() {
 
       {/* Partner status */}
       {partner && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+        <section className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {t('studio.partner.title')}
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="text-[22px] font-semibold tabular-nums text-slate-900 dark:text-white">
+              <p className="text-[22px] font-semibold tabular-nums text-[var(--color-text-primary)]">
                 {formatNumber(partner.subscribers)} / {formatNumber(partner.subscriberThreshold + 1)}
               </p>
-              <p className="text-[11px] uppercase tracking-[0.08em] text-slate-500">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
                 {t('studio.partner.subscribers')}
               </p>
             </div>
             <div>
-              <p className="text-[22px] font-semibold tabular-nums text-slate-900 dark:text-white">
+              <p className="text-[22px] font-semibold tabular-nums text-[var(--color-text-primary)]">
                 {formatNumber(partner.eligibleViews)} / {formatNumber(partner.viewThreshold)}
               </p>
-              <p className="text-[11px] uppercase tracking-[0.08em] text-slate-500">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
                 {t('studio.partner.views')}
               </p>
             </div>
           </div>
-          <p className="mt-3 text-[13px] font-medium text-slate-700 dark:text-slate-200">
+          <p className="mt-3 text-[13px] font-medium text-[var(--color-text-primary)]">
             {partner.state === 'approved'
               ? t('studio.partner.approved')
               : partner.state === 'pending_review'
@@ -175,14 +175,14 @@ export default function StudioSettingsPage() {
       {/* Earnings */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {t('r1studio.settings.earnings')}
           </h2>
           <Button size="sm" variant="secondary" disabled={recomputing} onClick={() => void recompute()}>
             {t('studio.earnings.recompute')}
           </Button>
         </div>
-        <p className="text-[11px] text-slate-400">{t('r1studio.settings.earningsNote')}</p>
+        <p className="text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.settings.earningsNote')}</p>
 
         {loading ? (
           <R1Loading label={t('r1studio.loading')} rows={3} />
@@ -198,9 +198,9 @@ export default function StudioSettingsPage() {
             }
           />
         ) : (
-          <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="r1-table-scroll overflow-x-auto rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)]">
             <table className="w-full min-w-[560px] text-left text-xs">
-              <thead className="text-[10px] uppercase tracking-[0.12em] text-slate-400">
+              <thead className="text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
                 <tr>
                   <th className="px-3 py-2.5">{t('studio.earnings.period')}</th>
                   <th className="px-3 py-2.5">{t('studio.earnings.views')}</th>
@@ -211,7 +211,7 @@ export default function StudioSettingsPage() {
               </thead>
               <tbody className="tabular-nums">
                 {earnings.map((e) => (
-                  <tr key={e.id} className="border-t border-slate-200 dark:border-slate-800">
+                  <tr key={e.id} className="border-t border-[var(--color-border)]">
                     <td className="px-3 py-2.5">
                       {e.period_start} → {e.period_end}
                     </td>
@@ -227,7 +227,7 @@ export default function StudioSettingsPage() {
         )}
 
         {note && (
-          <p className="text-xs text-slate-500" role="status">
+          <p className="text-xs text-[var(--color-text-secondary)]" role="status">
             {note}
           </p>
         )}
@@ -235,12 +235,12 @@ export default function StudioSettingsPage() {
 
       {/* A flex row, not inline links inside a <p>: `min-height` does not apply to
           inline boxes, so inline anchors kept an ~16px tap target. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
-          <Link href="/teacher/r1tube/analytics" className="font-medium text-primary hover:underline">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--color-text-disabled)]">
+          <Link href="/teacher/r1tube/analytics" className="font-medium text-[var(--color-accent)] hover:underline">
             {t('r1studio.nav.analytics')}
           </Link>
           <span aria-hidden>·</span>
-          <Link href="/teacher/r1tube/comments" className="font-medium text-primary hover:underline">
+          <Link href="/teacher/r1tube/comments" className="font-medium text-[var(--color-accent)] hover:underline">
             {t('r1studio.nav.comments')}
           </Link>
         </div>

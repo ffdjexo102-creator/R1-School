@@ -18,15 +18,15 @@ export default function NewContributionPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <nav aria-label="Breadcrumb" className="text-xs text-slate-400">
-        <Link href="/community" className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 dark:hover:text-slate-100">
+      <nav aria-label="Breadcrumb" className="text-xs text-[var(--color-text-secondary)]">
+        <Link href="/community" className="inline-flex items-center gap-1 font-semibold hover:text-[var(--color-text-primary)]">
           <ArrowLeft className="h-3 w-3" /> Community
         </Link>
       </nav>
       <header>
-        <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Academic community</p>
-        <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] text-slate-900 dark:text-white">New contribution</h1>
-        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="r1-kicker text-[var(--color-text-secondary)]">R1 University · Academic community</p>
+        <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] text-[var(--color-text-primary)]">New contribution</h1>
+        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-[var(--color-text-secondary)]">
           Share academic work with the university. Scientific papers go through metadata review before publishing.
         </p>
         <div className="mt-4 space-y-[3px]" aria-hidden="true">
@@ -43,8 +43,8 @@ export default function NewContributionPage() {
           defaultType={requested || undefined}
         />
       ) : (
-        <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-          <Link href="/auth/login" className="font-semibold underline underline-offset-2">
+        <p className="py-16 text-center text-sm text-[var(--color-text-secondary)]">
+          <Link href="/auth/login" className="font-semibold text-[var(--color-text-accent)] underline underline-offset-2">
             Sign in
           </Link>{' '}
           to publish to the community.

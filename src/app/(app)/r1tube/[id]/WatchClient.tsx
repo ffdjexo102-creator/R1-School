@@ -85,10 +85,10 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950 ${
+      className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 disabled:opacity-60 ${
         active
-          ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-          : 'border-slate-300 text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500'
+          ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+          : 'border-[var(--color-border-control)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)]'
       }`}
     >
       {icon}
@@ -163,7 +163,7 @@ function CommentsSection({ video }: { video: PublicVideo }) {
 
   return (
     <section aria-label={t('r1tube.comments.title')} className="space-y-4">
-      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+      <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
         {t('r1tube.comments.count', { count: formatCompactCount(comments.length, locale) })}
       </h2>
 
@@ -182,7 +182,7 @@ function CommentsSection({ video }: { video: PublicVideo }) {
               rows={2}
               maxLength={1000}
               enterKeyHint="enter"
-              className="max-h-[30dvh] w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="max-h-[30dvh] w-full resize-y rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3 py-2 text-base text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:border-[var(--color-border-emphasized)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)] sm:text-sm"
             />
             <div className="mt-2 flex justify-end">
               <Button onClick={() => void post()} disabled={posting || !draft.trim()} className="min-h-[44px] gap-1.5" size="sm">
@@ -197,11 +197,11 @@ function CommentsSection({ video }: { video: PublicVideo }) {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{t('r1tube.comments.signedOut')}</p>
+        <p className="text-sm text-[var(--color-text-secondary)]">{t('r1tube.comments.signedOut')}</p>
       )}
 
       {error && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {error}
         </p>
       )}
@@ -209,20 +209,20 @@ function CommentsSection({ video }: { video: PublicVideo }) {
       {loading ? (
         <R1Loading label={t('r1tube.player.loading')} rows={2} />
       ) : comments.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{t('r1tube.comments.empty')}</p>
+        <p className="text-sm text-[var(--color-text-secondary)]">{t('r1tube.comments.empty')}</p>
       ) : (
         <ul className="space-y-4">
           {comments.map((c) => (
             <li key={c.id} className="flex items-start gap-3">
               <TeacherAvatar teacherId={c.authorId} name={c.authorName} size={32} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                <p className="text-xs font-semibold text-[var(--color-text-primary)]">
                   {c.authorName ?? '—'}
-                  <span className="ms-2 font-normal text-slate-400">
+                  <span className="ms-2 font-normal text-[var(--color-text-disabled)]">
                     {formatRelativeTime(c.createdAt, Date.now(), locale)}
                   </span>
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                <p className="mt-0.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[var(--color-text-secondary)]">
                   {c.body}
                 </p>
               </div>
@@ -231,7 +231,7 @@ function CommentsSection({ video }: { video: PublicVideo }) {
                   type="button"
                   onClick={() => void remove(c.id)}
                   aria-label={t('r1tube.comments.delete')}
-                  className="rounded p-1 text-slate-400 transition-colors hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:text-red-400 dark:focus-visible:ring-slate-100"
+                  className="rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -495,12 +495,12 @@ export default function R1TubeVideoPage() {
           )}
 
           {locked && (
-            <div className="flex aspect-video flex-col items-start justify-center gap-3 overflow-y-auto bg-slate-50 p-4 sm:gap-4 sm:p-8 dark:bg-slate-900">
-              <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+            <div className="flex aspect-video flex-col items-start justify-center gap-3 overflow-y-auto bg-[var(--color-background-surface)] p-4 sm:gap-4 sm:p-8">
+              <div className="flex items-center gap-2 text-[var(--color-text-primary)]">
                 <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="text-[15px] font-semibold">{t('r1tube.detail.locked.title')}</span>
               </div>
-              <p className="max-w-md text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="max-w-md text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
                 {t('r1tube.detail.locked.body')}
               </p>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
@@ -519,7 +519,7 @@ export default function R1TubeVideoPage() {
                 </Link>
               </div>
               {purchaseNote && (
-                <p className="text-xs text-amber-700 dark:text-amber-400" role="status">
+                <p className="text-xs text-[var(--color-on-warning-muted)]" role="status">
                   {purchaseNote}
                 </p>
               )}
@@ -527,13 +527,13 @@ export default function R1TubeVideoPage() {
           )}
 
           {unavailable && (
-            <div className="flex aspect-video items-center justify-center bg-slate-50 p-8 dark:bg-slate-900">
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t('r1tube.player.unavailable')}</p>
+            <div className="flex aspect-video items-center justify-center bg-[var(--color-background-surface)] p-8">
+              <p className="text-sm text-[var(--color-text-secondary)]">{t('r1tube.player.unavailable')}</p>
             </div>
           )}
         </div>
 
-        <h1 className="break-words text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-xl dark:text-white">
+        <h1 className="break-words text-lg font-bold leading-snug tracking-tight text-[var(--color-text-primary)] sm:text-xl">
           {video.title}
         </h1>
 
@@ -543,7 +543,7 @@ export default function R1TubeVideoPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Link href={`/r1tube/channel/${video.teacherId}`} className="flex min-w-0 items-center gap-3">
             <TeacherAvatar teacherId={video.teacherId} name={video.teacherName} size={40} />
-            <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            <span className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
               {video.teacherName ?? '—'}
             </span>
           </Link>
@@ -575,7 +575,7 @@ export default function R1TubeVideoPage() {
             <button
               type="button"
               onClick={() => void share()}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--color-border-control)] px-4 py-2 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
             >
               {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
               {copied ? t('r1tube.watch.copied') : t('r1tube.watch.share')}
@@ -587,27 +587,27 @@ export default function R1TubeVideoPage() {
         </div>
 
         {actionError && (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+          <p className="text-xs text-[var(--color-error)]" role="alert">
             {actionError}
           </p>
         )}
 
         {/* Description panel */}
-        <div className="rounded-xl bg-slate-100/70 p-4 text-sm dark:bg-slate-900">
-          <p className="font-medium tabular-nums text-slate-900 dark:text-white">
+        <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4 text-sm">
+          <p className="font-medium tabular-nums text-[var(--color-text-primary)]">
             {views}
             {date ? ` · ${date}` : ''}
             {video.subject ? ` · ${video.subject}` : ''}
           </p>
           {video.description && (
-            <p className="mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-[var(--color-text-secondary)]">
               {video.description}
             </p>
           )}
         </div>
 
         {playbackState === 'ok' && (
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">{t('r1tube.player.reportHint')}</p>
+          <p className="text-[11px] text-[var(--color-text-disabled)]">{t('r1tube.player.reportHint')}</p>
         )}
 
         <CommentsSection video={video} />
@@ -615,7 +615,7 @@ export default function R1TubeVideoPage() {
 
       {/* Related rail */}
       <aside className="min-w-0" aria-label={t('r1tube.watch.related')}>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
           {t('r1tube.watch.related')}
         </h2>
         <div className="space-y-3">
@@ -623,7 +623,7 @@ export default function R1TubeVideoPage() {
             <VideoCard key={r.id} video={r} layout="row" />
           ))}
           {relatedLoading && related.length === 0 && (
-            <p className="text-xs text-slate-400 dark:text-slate-500">{t('r1tube.watch.relatedLoading')}</p>
+            <p className="text-xs text-[var(--color-text-disabled)]">{t('r1tube.watch.relatedLoading')}</p>
           )}
           {!relatedLoading && related.length === 0 && (
             <R1Empty title={t('r1tube.empty.title')} body={t('r1tube.empty.body')} />

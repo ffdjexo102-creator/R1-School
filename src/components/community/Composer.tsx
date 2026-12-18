@@ -250,10 +250,10 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
   const steps = STEPS;
 
   return (
-    <div className="space-y-6 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+    <div className="space-y-6 border-t-2 border-[var(--color-border-emphasized)] pt-5">
       {/* Type selection */}
       <section aria-labelledby="composer-type" className="space-y-3">
-        <h2 id="composer-type" className="r1-section-label text-slate-400 dark:text-slate-500">
+        <h2 id="composer-type" className="r1-section-label text-[var(--color-text-secondary)]">
           Contribution type
         </h2>
         <div role="radiogroup" aria-label="Contribution type" className="flex flex-wrap gap-1.5">
@@ -272,7 +272,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
           ))}
         </div>
         {type === 'announcement' && (
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="flex items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">
             <Megaphone className="h-3 w-3" /> Published with Faculty attribution and visible to the whole university.
           </p>
         )}
@@ -287,24 +287,24 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
                 aria-current={step === i ? 'step' : undefined}
                 className={cn(
                   'inline-flex items-center gap-1.5 text-[11px] font-semibold',
-                  i === step ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400',
+                  i === step ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]',
                 )}
               >
                 <span
                   className={cn(
                     'flex h-5 w-5 items-center justify-center rounded-full border text-[10px] tabular-nums',
                     i === step
-                      ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
+                      ? 'border-[var(--color-accent)] text-[var(--color-text-accent)]'
                       : i < step
-                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                        : 'border-slate-300 text-slate-400 dark:border-slate-600',
+                        ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                        : 'border-[var(--color-border-emphasized)] text-[var(--color-text-disabled)]',
                   )}
                 >
                   {i < step ? <Check className="h-3 w-3" /> : i + 1}
                 </span>
                 {s}
               </span>
-              {i < steps.length - 1 && <span className="h-px w-4 bg-slate-200 dark:bg-slate-700" aria-hidden />}
+              {i < steps.length - 1 && <span className="h-px w-4 bg-[var(--color-border)]" aria-hidden />}
             </li>
           ))}
         </ol>
@@ -342,7 +342,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
             <Input id="paper-authors" value={authorsRaw} onChange={(e) => setAuthorsRaw(e.target.value)} placeholder="A. Colleague, B. Advisor" />
           </Field>
           <div className="md:col-span-2 space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">References</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">References</p>
             {references.map((ref, i) => (
               <div key={i} className="flex flex-col sm:flex-row gap-2">
                 <label className="sr-only" htmlFor={`ref-title-${i}`}>Reference {i + 1} title</label>
@@ -371,7 +371,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
                   aria-label={`Remove reference ${i + 1}`}
                   onClick={() => setReferences((prev) => prev.filter((_, j) => j !== i))}
                   disabled={references.length === 1}
-                  className="h-9 w-9 shrink-0 text-slate-400 hover:text-red-500"
+                  className="h-9 w-9 shrink-0 text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
@@ -436,25 +436,25 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
               {images.map((img) => (
                 <div key={img.id} className="relative group/img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.dataUrl} alt="Attachment preview" className="h-16 w-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
+                  <img src={img.dataUrl} alt="Attachment preview" className="h-16 w-16 rounded-[var(--radius-element,8px)] object-cover border border-[var(--color-border)]" />
                   <button
                     type="button"
                     aria-label="Remove image"
                     onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-red-600"
+                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] flex items-center justify-center hover:brightness-110"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
-              <span className="text-[10px] text-slate-400">{images.length}/{MAX_IMAGES_PER_MESSAGE}</span>
+              <span className="text-[10px] text-[var(--color-text-secondary)]">{images.length}/{MAX_IMAGES_PER_MESSAGE}</span>
             </div>
           )}
           {imageError && <R1Error message={imageError} />}
 
           {isPaper && (
             <div className="space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Attachment link (optional)</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">Attachment link (optional)</p>
               <Input value={attachmentUrl} onChange={(e) => setAttachmentUrl(e.target.value)} placeholder="https://… PDF or dataset link" maxLength={2048} />
             </div>
           )}
@@ -464,7 +464,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
       {/* ── Paper: Preview — flows with the page scroll (the page is the
           single vertical scroll owner; no capped inner scroll region). ── */}
       {isPaper && step === 2 && (
-        <section aria-label="Paper preview" className="border border-slate-200 dark:border-slate-800 rounded-lg p-5 md:p-7">
+        <section aria-label="Paper preview" className="border border-[var(--color-border)] rounded-[var(--radius-element,8px)] bg-[var(--color-background-card)] p-5 md:p-7">
           <PaperPreview
             title={title.trim()}
             abstract={abstract.trim()}
@@ -529,7 +529,7 @@ export default function Composer({ viewerId, viewerName, viewerRoles, defaultTyp
           </div>
         </div>
         {(!isPaper || step < 2) && !canAdvance() && (
-          <p className="text-right text-[11px] text-slate-400">{stepError()}</p>
+          <p className="text-right text-[11px] text-[var(--color-text-secondary)]">{stepError()}</p>
         )}
       </footer>
     </div>

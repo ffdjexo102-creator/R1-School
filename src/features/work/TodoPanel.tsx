@@ -103,17 +103,17 @@ export function TodoPanel({ projectId, refreshSignal }: Props) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="mx-3 mb-2 shrink-0 text-[11px] text-red-600 dark:text-red-400">
+        <p role="alert" className="mx-3 mb-2 shrink-0 text-[11px] text-[var(--color-text-error)]">
           {error}
         </p>
       )}
       <ul className="work-scroll min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
         {loading ? (
           <li className="flex justify-center py-6">
-            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--color-text-secondary)]" />
           </li>
         ) : todos.length === 0 ? (
-          <li className="py-4 text-center text-xs text-slate-400">
+          <li className="py-4 text-center text-xs text-[var(--color-text-secondary)]">
             No TODOs yet — add one above or ask the agent to plan the work.
           </li>
         ) : (
@@ -121,10 +121,10 @@ export function TodoPanel({ projectId, refreshSignal }: Props) {
             <li
               key={t.id}
               className={cn(
-                'group flex items-center gap-1.5 rounded-md border px-2 py-1.5',
+                'group flex items-center gap-1.5 rounded-[var(--radius-element,8px)] border px-2 py-1.5',
                 t.status === 'done'
-                  ? 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40'
-                  : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+                  ? 'border-[var(--color-border)] bg-[var(--color-background-surface)]'
+                  : 'border-[var(--color-border)] bg-[var(--color-background-card)]'
               )}
             >
               <button
@@ -135,10 +135,10 @@ export function TodoPanel({ projectId, refreshSignal }: Props) {
                 className={cn(
                   'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
                   t.status === 'done'
-                    ? 'border-emerald-500 bg-emerald-500 text-white'
+                    ? 'border-[var(--color-success)] bg-[var(--color-success)] text-[var(--color-on-accent)]'
                     : t.status === 'doing'
-                      ? 'border-amber-500 text-amber-500'
-                      : 'border-slate-300 text-transparent dark:border-slate-600'
+                      ? 'border-[var(--color-warning)] text-[var(--color-warning)]'
+                      : 'border-[var(--color-border-emphasized)] text-transparent'
                 )}
               >
                 <Check className="h-3 w-3" />
@@ -146,20 +146,20 @@ export function TodoPanel({ projectId, refreshSignal }: Props) {
               <span
                 className={cn(
                   'min-w-0 flex-1 truncate text-[13px]',
-                  t.status === 'done' ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'
+                  t.status === 'done' ? 'text-[var(--color-text-disabled)] line-through' : 'text-[var(--color-text-primary)]'
                 )}
                 title={t.title}
               >
                 {t.title}
               </span>
               <span className="hidden shrink-0 items-center group-hover:flex">
-                <button type="button" onClick={() => void reorder(i, -1)} aria-label="Move up" className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <button type="button" onClick={() => void reorder(i, -1)} aria-label="Move up" className="rounded p-1 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]">
                   <ArrowUp className="h-3 w-3" />
                 </button>
-                <button type="button" onClick={() => void reorder(i, 1)} aria-label="Move down" className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <button type="button" onClick={() => void reorder(i, 1)} aria-label="Move down" className="rounded p-1 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]">
                   <ArrowDown className="h-3 w-3" />
                 </button>
-                <button type="button" onClick={() => void remove(t.id)} aria-label={`Delete ${t.title}`} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800">
+                <button type="button" onClick={() => void remove(t.id)} aria-label={`Delete ${t.title}`} className="rounded p-1 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-error)]">
                   <Trash2 className="h-3 w-3" />
                 </button>
               </span>

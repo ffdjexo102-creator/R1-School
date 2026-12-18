@@ -54,7 +54,7 @@ export function LearningSection() {
   return (
     <div className="space-y-10">
       <R1Section label={t('settings.educationalStage')} hint={t('settings.stagePreferenceHint')}>
-        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
           {notice &&
             (notice.type === 'success' ? (
               <div className="pb-4">
@@ -100,13 +100,13 @@ export function LearningSection() {
       </R1Section>
 
       <R1Section label={t('settings.currentLevel')} hint={t('settings.currentLevelHint')}>
-        <div className="flex flex-wrap items-center gap-4 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-          <p className="font-display text-[22px] tabular-nums text-slate-900 dark:text-white">
+        <div className="flex flex-wrap items-center gap-4 border-t-2 border-[var(--color-border-emphasized)] pt-5">
+          <p className="font-display text-[22px] tabular-nums text-[var(--color-text-primary)]">
             {t('dashboard.level', { level: formatNumber(user.level ?? 1) })}
           </p>
           <Link
             href="/welcome"
-            className="ms-auto inline-flex items-center gap-1 text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+            className="ms-auto inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline"
           >
             {t('settings.openWelcome')}
             <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />

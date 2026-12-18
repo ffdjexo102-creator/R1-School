@@ -200,24 +200,24 @@ export function CommentsPanel({
           <EmptyHint>{t('studio.comments.empty')}</EmptyHint>
         )}
         {[...comments].reverse().map((c) => (
-          <div key={c.id} className="rounded-[6px] border border-slate-200 p-2 dark:border-slate-800">
+          <div key={c.id} className="rounded-[var(--radius-element,6px)] border border-[var(--color-border)] p-2">
             <div className="mb-0.5 flex items-center justify-between gap-1">
-              <span className="truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">{c.author}</span>
+              <span className="truncate text-[11px] font-semibold text-[var(--color-text-primary)]">{c.author}</span>
               {mode === 'owner' && (
                 <ToolButton label={t('studio.comments.delete')} size="xs" variant="danger" iconOnly disabled={busy} onClick={() => void remove(c.id)} />
               )}
             </div>
-            <p className="whitespace-pre-wrap break-words text-xs text-slate-600 dark:text-slate-300">{c.body}</p>
+            <p className="whitespace-pre-wrap break-words text-xs text-[var(--color-text-secondary)]">{c.body}</p>
           </div>
         ))}
       </div>
       {mayPost ? (
-        <div className="shrink-0 space-y-1.5 border-t border-slate-200 pt-2 dark:border-slate-800">
+        <div className="shrink-0 space-y-1.5 border-t border-[var(--color-border)] pt-2">
           {mode === 'shared' && (
             <TextField label={t('studio.comments.name')} value={name} onChange={setName} placeholder={t('studio.comments.namePlaceholder')} />
           )}
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">{t('studio.comments.add')}</span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">{t('studio.comments.add')}</span>
             <textarea
               value={body}
               rows={2}
@@ -230,7 +230,7 @@ export function CommentsPanel({
               }}
               placeholder={t('studio.comments.placeholder')}
               dir="auto"
-              className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+              className="w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             />
           </label>
           <ToolButton label={t('studio.comments.post')} size="xs" variant="primary" disabled={busy || !body.trim()} onClick={() => void post()} />
@@ -238,7 +238,7 @@ export function CommentsPanel({
       ) : (
         <EmptyHint>{t('studio.comments.viewOnly')}</EmptyHint>
       )}
-      {error && <p className="text-[11px] text-red-600" role="alert">{error}</p>}
+      {error && <p className="text-[11px] text-[var(--color-error)]" role="alert">{error}</p>}
     </div>
   );
 }

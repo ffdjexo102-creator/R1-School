@@ -59,7 +59,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t('nav.mobile')}
-      className="mobile-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 max-w-full border-t border-border bg-navigation/95 backdrop-blur supports-[backdrop-filter]:bg-navigation/90 pb-[env(safe-area-inset-bottom)] transition-colors duration-200"
+      className="mobile-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 max-w-full border-t border-[var(--color-border)] bg-[var(--color-background-surface)]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] transition-colors duration-200"
     >
       <ul className="flex h-14 items-stretch" role="list">
         {items.map((item) => {
@@ -76,25 +76,20 @@ export function MobileBottomNav() {
                 className={cn(
                   'flex h-full min-w-0 items-center justify-center outline-offset-[-6px] transition-colors',
                   active
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? 'text-[var(--color-icon-accent)]'
+                    : 'text-[var(--color-icon-secondary)] hover:text-[var(--color-icon-primary)]',
                 )}
               >
-                <span className="relative flex h-full w-full items-center justify-center">
+                <span
+                  className={cn(
+                    'relative flex h-10 w-12 items-center justify-center rounded-[var(--radius-full)] transition-colors',
+                    active && 'bg-[var(--color-accent-muted)]',
+                  )}
+                >
                   <Icon
-                    className="h-[22px] w-[22px]"
-                    strokeWidth={active ? 2.4 : 2}
+                    className="h-[20px] w-[20px]"
+                    strokeWidth={active ? 2.3 : 1.9}
                     aria-hidden="true"
-                  />
-                  {/* Active marker: a 4px dot in the same token colour — visible
-                      without relying on colour alone (stroke weight also
-                      changes), and it never shifts the icon when it appears. */}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute bottom-1 h-1 w-1 rounded-full transition-opacity',
-                      active ? 'bg-primary opacity-100' : 'opacity-0',
-                    )}
                   />
                 </span>
               </Link>

@@ -121,7 +121,7 @@ export default function StudioCommentsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-disabled)]"
             aria-hidden
           />
           <Input
@@ -151,7 +151,7 @@ export default function StudioCommentsPage() {
               setVideoId('');
               setPage(1);
             }}
-            className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[12px] font-medium text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:text-slate-100"
+            className="rounded-[var(--radius-element,6px)] border border-[var(--color-border-control)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
           >
             {t('r1studio.analytics.allVideos')} ×
           </button>
@@ -159,7 +159,7 @@ export default function StudioCommentsPage() {
       </div>
 
       {actionError && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {actionError}
         </p>
       )}
@@ -172,14 +172,14 @@ export default function StudioCommentsPage() {
         <R1Empty title={t('r1studio.comments.empty')} body={t('r1studio.comments.emptyBody')} />
       ) : (
         <>
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)]">
             {comments.map((c) => (
               <li key={c.id} className="flex items-start gap-3 px-4 py-3.5">
-                <MessageSquare className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                <MessageSquare className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">{c.body}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-400">
-                    <span className="font-medium text-slate-500 dark:text-slate-400">
+                  <p className="break-words text-[13px] leading-relaxed text-[var(--color-text-primary)]">{c.body}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--color-text-disabled)]">
+                    <span className="font-medium text-[var(--color-text-secondary)]">
                       {c.authorName ?? '—'}
                     </span>
                     <span>·</span>
@@ -187,7 +187,7 @@ export default function StudioCommentsPage() {
                     <span>·</span>
                     <Link
                       href={`/teacher/r1tube/content/${c.videoId}`}
-                      className="truncate font-medium text-primary hover:underline"
+                      className="truncate font-medium text-[var(--color-accent)] hover:underline"
                     >
                       {c.videoTitle || c.videoId.slice(0, 8)}
                     </Link>
@@ -196,7 +196,7 @@ export default function StudioCommentsPage() {
                 <button
                   onClick={() => setDeleteTarget(c)}
                   aria-label={t('r1studio.comments.delete')}
-                  className={iconTapTarget('shrink-0 rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
+                  className={iconTapTarget('shrink-0 rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
@@ -205,7 +205,7 @@ export default function StudioCommentsPage() {
           </ul>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[12px] tabular-nums text-slate-500">
+            <p className="text-[12px] tabular-nums text-[var(--color-text-secondary)]">
               {t('r1studio.content.rowsShown', {
                 from: String(from),
                 to: String(to),
@@ -221,7 +221,7 @@ export default function StudioCommentsPage() {
               >
                 {t('r1studio.prev')}
               </Button>
-              <span className="text-[12px] tabular-nums text-slate-500">
+              <span className="text-[12px] tabular-nums text-[var(--color-text-secondary)]">
                 {t('r1studio.page', { page: String(page) })}
               </span>
               <Button

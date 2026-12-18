@@ -235,7 +235,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-xs text-slate-400">
+      <div className="flex items-center justify-center py-16 text-xs text-[var(--color-text-secondary)]">
         {t('community.loadingPeople')}
       </div>
     );
@@ -247,17 +247,17 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
         <div
           role={notice.tone === 'error' ? 'alert' : 'status'}
           className={cn(
-            'rounded-xl border px-4 py-3 text-xs font-semibold',
+            'rounded-[var(--radius-element,8px)] border px-4 py-3 text-xs font-semibold',
             notice.tone === 'error'
-              ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
+              ? 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
+              : 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]',
           )}
         >
           {notice.text}
         </div>
       )}
       {error && (
-        <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>
+        <p role="alert" className="text-xs font-medium text-[var(--color-text-error)]">{error}</p>
       )}
 
       <Tabs value={subTab} onValueChange={setSubTab}>
@@ -266,7 +266,7 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
           <TabsTrigger value="invites">
             {t('community.invitations')}
             {incoming.length > 0 && (
-              <span className="ms-1.5 rounded-full bg-primary px-1.5 text-[9px] font-bold text-white">
+              <span className="ms-1.5 rounded-full bg-[var(--color-accent)] px-1.5 text-[9px] font-bold text-[var(--color-on-accent)]">
                 {formatNumber(incoming.length)}
               </span>
             )}
@@ -276,23 +276,23 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
 
         {/* Directory */}
         <TabsContent value="search" className="space-y-4">
-          <Card className="p-4 dark:bg-slate-900 dark:border-slate-800">
+          <Card className="p-4">
             <div className="relative">
-              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden />
+              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-secondary)]" aria-hidden />
               <Input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('community.searchStudents')}
                 aria-label={t('community.searchPeople')}
-                className="ps-10 h-11 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-sm"
+                className="ps-10 h-11 text-sm"
               />
             </div>
           </Card>
           {filtered.length === 0 ? (
-            <Card className="p-8 text-center space-y-2 dark:bg-slate-900 dark:border-slate-800">
-              <User className="h-8 w-8 text-slate-300 mx-auto" aria-hidden />
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <Card className="p-8 text-center space-y-2">
+              <User className="h-8 w-8 text-[var(--color-text-disabled)] mx-auto" aria-hidden />
+              <p className="text-sm font-bold text-[var(--color-text-primary)]">
                 {query ? t('community.noStudentMatches', { query }) : t('community.noUsers')}
               </p>
             </Card>
@@ -309,20 +309,20 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                     .toUpperCase() || '?';
                 return (
                   <li key={u.id}>
-                    <Card className="p-4 flex items-start gap-3.5 dark:bg-slate-900 dark:border-slate-800 h-full">
+                    <Card className="p-4 flex items-start gap-3.5 h-full">
                       <UserAvatar
                         src={u.avatar_url || undefined}
                         name={u.display_name || u.username}
                         size="md"
-                        fallbackClassName="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                        className="rounded-full border border-slate-200 dark:border-slate-700 shrink-0"
+                        fallbackClassName="bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]"
+                        className="rounded-full border border-[var(--color-border)] shrink-0"
                       />
                       <div className="flex-1 min-w-0 space-y-0.5">
-                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-2">
+                        <div className="text-sm font-bold text-[var(--color-text-primary)] truncate flex items-center gap-2">
                           {nameOf(u)}
                           {status === 'me' && <Badge variant="secondary" className="text-[9px]">{t('community.you')}</Badge>}
-                        </p>
-                        <p className="text-xs text-slate-400 truncate">@{u.username}</p>
+                        </div>
+                        <p className="text-xs text-[var(--color-text-secondary)] truncate">@{u.username}</p>
                         <div className="pt-2 flex items-center gap-2 flex-wrap">
                           {status === 'me' ? (
                             <Badge variant="outline" className="text-[10px]">{t('community.thisIsYou')}</Badge>
@@ -365,12 +365,12 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
         {/* Invitations */}
         <TabsContent value="invites" className="space-y-6">
           <section aria-labelledby="incoming-invites" className="space-y-3">
-            <h2 id="incoming-invites" className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Inbox className="h-4 w-4 text-primary" aria-hidden /> {t('community.received', { count: formatNumber(incoming.length) })}
+            <h2 id="incoming-invites" className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2">
+              <Inbox className="h-4 w-4 text-[var(--color-text-accent)]" aria-hidden /> {t('community.received', { count: formatNumber(incoming.length) })}
             </h2>
             {incoming.length === 0 ? (
-              <Card className="p-6 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-xs text-slate-400">{t('community.noPending')}</p>
+              <Card className="p-6 text-center">
+                <p className="text-xs text-[var(--color-text-secondary)]">{t('community.noPending')}</p>
               </Card>
             ) : (
               <ul className="space-y-2.5">
@@ -378,12 +378,12 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                   const sender = profiles.find((p) => p.id === req.sender_id);
                   return (
                     <li key={req.id}>
-                      <Card className="p-4 flex flex-wrap items-center justify-between gap-3 dark:bg-slate-900 dark:border-slate-800">
+                      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <UserAvatar src={sender?.avatar_url || undefined} name={nameOf(sender)} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
+                          <UserAvatar src={sender?.avatar_url || undefined} name={nameOf(sender)} size="sm" className="rounded-full border border-[var(--color-border)]" />
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{nameOf(sender)}</p>
-                            <p className="text-xs text-slate-400 truncate">
+                            <p className="text-sm font-bold text-[var(--color-text-primary)] truncate">{nameOf(sender)}</p>
+                            <p className="text-xs text-[var(--color-text-secondary)] truncate">
                               {t('community.wantsToConnect', { username: sender?.username || '' })}
                             </p>
                           </div>
@@ -416,12 +416,12 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
           </section>
 
           <section aria-labelledby="outgoing-invites" className="space-y-3">
-            <h2 id="outgoing-invites" className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-slate-400" aria-hidden /> {t('community.sentByYou', { count: formatNumber(outgoing.length) })}
+            <h2 id="outgoing-invites" className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[var(--color-text-secondary)]" aria-hidden /> {t('community.sentByYou', { count: formatNumber(outgoing.length) })}
             </h2>
             {outgoing.length === 0 ? (
-              <Card className="p-6 text-center dark:bg-slate-900 dark:border-slate-800">
-                <p className="text-xs text-slate-400">{t('community.nothingWaiting')}</p>
+              <Card className="p-6 text-center">
+                <p className="text-xs text-[var(--color-text-secondary)]">{t('community.nothingWaiting')}</p>
               </Card>
             ) : (
               <ul className="space-y-2.5">
@@ -429,12 +429,12 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
                   const receiver = profiles.find((p) => p.id === req.receiver_id);
                   return (
                     <li key={req.id}>
-                      <Card className="p-4 flex flex-wrap items-center justify-between gap-3 dark:bg-slate-900 dark:border-slate-800">
+                      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <UserAvatar src={receiver?.avatar_url || undefined} name={nameOf(receiver)} size="sm" fallbackClassName="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400" className="rounded-full border border-amber-200 dark:border-amber-900" />
+                          <UserAvatar src={receiver?.avatar_url || undefined} name={nameOf(receiver)} size="sm" fallbackClassName="bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]" className="rounded-full border border-[var(--color-border-warning)]" />
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{nameOf(receiver)}</p>
-                            <p className="text-xs text-slate-400 truncate">
+                            <p className="text-sm font-bold text-[var(--color-text-primary)] truncate">{nameOf(receiver)}</p>
+                            <p className="text-xs text-[var(--color-text-secondary)] truncate">
                               {receiver?.username ? `@${receiver.username} · ` : ''}
                               {t('community.waitingForResponse')}
                             </p>
@@ -461,10 +461,10 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
         {/* Friends */}
         <TabsContent value="friends" className="space-y-4">
           {friends.length === 0 ? (
-            <Card className={cn('p-10 text-center space-y-3 dark:bg-slate-900 dark:border-slate-800')}>
-              <UserPlus className="h-8 w-8 text-slate-300 mx-auto" aria-hidden />
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('community.noFriends')}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            <Card className="p-10 text-center space-y-3">
+              <UserPlus className="h-8 w-8 text-[var(--color-text-disabled)] mx-auto" aria-hidden />
+              <h3 className="text-base font-bold text-[var(--color-text-primary)]">{t('community.noFriends')}</h3>
+              <p className="text-xs text-[var(--color-text-secondary)] max-w-sm mx-auto">
                 {t('community.noFriendsBody')}
               </p>
               <Button size="sm" className="text-xs font-semibold" onClick={() => setSubTab('search')}>
@@ -475,19 +475,19 @@ export default function PeoplePanel({ viewerId }: { viewerId: string }) {
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {friends.map((f) => (
                 <li key={f.id}>
-                  <Card className="p-4 flex items-center justify-between gap-3 dark:bg-slate-900 dark:border-slate-800">
+                  <Card className="p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <UserAvatar src={f.avatarUrl} name={f.name} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
+                      <UserAvatar src={f.avatarUrl} name={f.name} size="sm" className="rounded-full border border-[var(--color-border)]" />
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{f.name}</p>
-                        <p className="text-xs text-slate-400 truncate">@{f.username}</p>
+                        <p className="text-sm font-bold text-[var(--color-text-primary)] truncate">{f.name}</p>
+                        <p className="text-xs text-[var(--color-text-secondary)] truncate">@{f.username}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button size="sm" className="h-8 text-[11px] gap-1 font-semibold" onClick={() => openChat(f.name, f.id)}>
                         <MessageSquare className="h-3 w-3" /> {t('community.message')}
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400 hover:text-red-500" aria-label={t('community.removeFriend', { name: f.name })} onClick={() => removeFriend(f.id)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]" aria-label={t('community.removeFriend', { name: f.name })} onClick={() => removeFriend(f.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>

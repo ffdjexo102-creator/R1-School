@@ -1,9 +1,11 @@
+import '@/styles/layers.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import '@/styles/globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { AstryxLinkProvider } from '@/components/astryx/AstryxLinkAdapter';
 import { CookieJanitor } from '@/components/r1/CookieJanitor';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { COOKIE_KEY, LOCALE_META, resolveLocale } from '@/lib/i18n/config';
@@ -97,7 +99,7 @@ export const viewport: Viewport = {
 
 function themeBootstrapScript(): string {
   const allowed = JSON.stringify(APP_THEME_IDS);
-  return `(function(){try{var root=document.documentElement;var mode=localStorage.getItem(${JSON.stringify(THEME_MODE_STORAGE_KEY)});var id=localStorage.getItem(${JSON.stringify(THEME_ID_STORAGE_KEY)});var ids=${allowed};root.dataset.theme=ids.indexOf(id)!==-1?id:${JSON.stringify(DEFAULT_APP_THEME_ID)};var prefersDark=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches;var isDark=mode==='dark'||(mode!=='light'&&prefersDark);root.classList.toggle('dark',isDark);root.style.colorScheme=isDark?'dark':'light';}catch(e){}})();`;
+  return `(function(){try{var root=document.documentElement;var mode=localStorage.getItem(${JSON.stringify(THEME_MODE_STORAGE_KEY)});var id=localStorage.getItem(${JSON.stringify(THEME_ID_STORAGE_KEY)});var ids=${allowed};var resolvedId=ids.indexOf(id)!==-1?id:${JSON.stringify(DEFAULT_APP_THEME_ID)};var prefersDark=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches;var isDark=mode==='dark'||(mode!=='light'&&prefersDark);var scheme=isDark?'dark':'light';root.dataset.r1Palette=resolvedId;root.dataset.astryxTheme='r1-'+resolvedId;root.dataset.theme=scheme;root.classList.toggle('dark',isDark);root.style.colorScheme=scheme;}catch(e){}})();`;
 }
 
 export default async function RootLayout({
@@ -117,7 +119,8 @@ export default async function RootLayout({
       lang={meta.htmlLang}
       dir={meta.dir}
       data-locale={locale}
-      data-theme={DEFAULT_APP_THEME_ID}
+      data-r1-palette={DEFAULT_APP_THEME_ID}
+      data-astryx-theme={`r1-${DEFAULT_APP_THEME_ID}`}
       className={fontVariables}
       suppressHydrationWarning
     >
@@ -132,11 +135,13 @@ export default async function RootLayout({
         <CookieJanitor />
         <ThemeProvider>
           <I18nProvider initialLocale={locale}>
-            <AuthProvider>
-              <AppShell>
-                {children}
-              </AppShell>
-            </AuthProvider>
+            <AstryxLinkProvider>
+              <AuthProvider>
+                <AppShell>
+                  {children}
+                </AppShell>
+              </AuthProvider>
+            </AstryxLinkProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>

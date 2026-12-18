@@ -107,11 +107,11 @@ describe('global application theme catalogue', () => {
     }
   });
 
-  it('declares matching data-theme CSS selectors in globals.css for every theme', () => {
+  it('declares matching data-r1-palette CSS selectors in globals.css for every theme', () => {
     const css = readFileSync(join(__dirname, '..', '..', 'styles', 'globals.css'), 'utf8');
     for (const id of APP_THEME_IDS) {
-      expect(css).toContain(`[data-theme='${id}']`);
-      expect(css).toContain(`.dark[data-theme='${id}']`);
+      expect(css).toContain(`[data-r1-palette='${id}']`);
+      expect(css).toContain(`.dark[data-r1-palette='${id}']`);
     }
   });
 

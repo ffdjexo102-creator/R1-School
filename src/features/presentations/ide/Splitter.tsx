@@ -112,14 +112,14 @@ export function Splitter({
       className={cn(
         'group relative z-10 flex shrink-0 items-center justify-center outline-none',
         vertical ? 'w-1.5 cursor-col-resize' : 'h-1.5 cursor-row-resize',
-        'focus-visible:bg-blue-500/40',
+        'focus-visible:bg-[var(--color-accent-muted)]',
         className,
       )}
     >
       <span
         className={cn(
-          'absolute bg-slate-200 transition-colors dark:bg-slate-800',
-          'group-hover:bg-blue-400 dark:group-hover:bg-blue-500',
+          'absolute bg-[var(--color-border)] transition-colors',
+          'group-hover:bg-[var(--color-accent)]',
           vertical
             ? 'inset-y-0 -start-0.5 w-px group-focus-visible:w-0.5'
             : 'inset-x-0 -top-0.5 h-px group-focus-visible:h-0.5',

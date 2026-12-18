@@ -184,10 +184,8 @@ export function Menu({
         aria-controls={open ? menuId : undefined}
         onClick={() => onOpenChange(!open)}
         className={cn(
-          'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[6px] transition-colors',
-          // Icon-only triggers get a square hit target; triggers that carry text
-          // (the account chip, the language label) size themselves. Sizing here
-          // instead of in the base is what previously crushed them into 32px.
+          'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-element,8px)] transition-colors',
+          'hover:bg-[var(--color-overlay-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]',
           triggerClassName ?? 'h-8 w-8',
           className,
         )}
@@ -211,7 +209,7 @@ export function Menu({
               transformOrigin: position?.placement === 'top' ? 'bottom' : 'top',
             }}
             className={cn(
-              'r1-anim-menu r1-scroll-none z-[70] overflow-y-auto overscroll-contain rounded-[8px] border border-border bg-popover text-popover-foreground p-1 shadow-elevated',
+              'r1-anim-menu r1-scroll-none z-[70] overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] text-[var(--color-text-primary)] p-1 shadow-[var(--shadow-high)]',
               width,
             )}
           >
@@ -252,20 +250,20 @@ export function MenuItem({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-2 rounded-[5px] px-2 py-1.5 text-start text-[13px] transition-colors duration-100',
-        'focus-visible:outline-none focus-visible:bg-accent',
+        'flex w-full items-center gap-2 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-1.5 text-start text-[var(--text-body-size,0.875rem)] transition-colors duration-100',
+        'focus-visible:outline-none focus-visible:bg-[var(--color-overlay-hover)]',
         'disabled:pointer-events-none disabled:opacity-40',
         danger
-          ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60'
+          ? 'text-[var(--color-text-error)] hover:bg-[var(--color-error-muted)]'
           : active
-            ? 'bg-accent font-medium text-accent-foreground'
-            : 'text-popover-foreground hover:bg-accent/60',
+            ? 'bg-[var(--color-accent-muted)] font-medium text-[var(--color-text-accent)]'
+            : 'text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]',
         className,
       )}
     >
-      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
+      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--color-icon-secondary)]">{icon}</span>}
       <span className="min-w-0 flex-1 truncate text-start">{label}</span>
-      {hint && <span className="shrink-0 text-[11px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="shrink-0 text-[var(--text-supporting-size,0.75rem)] text-[var(--color-text-secondary)]">{hint}</span>}
     </button>
   );
 }
@@ -273,7 +271,7 @@ export function MenuItem({
 export function MenuLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+      className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]"
       aria-hidden
     >
       {children}
@@ -282,5 +280,5 @@ export function MenuLabel({ children }: { children: React.ReactNode }) {
 }
 
 export function MenuDivider() {
-  return <div role="separator" className="my-1 h-px bg-border" />;
+  return <div role="separator" className="my-1 h-px bg-[var(--color-border)]" />;
 }

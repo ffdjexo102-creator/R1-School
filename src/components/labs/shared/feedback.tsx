@@ -42,7 +42,7 @@ export function LabDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -57,7 +57,7 @@ export function LabDialog({
       >
         <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
           <div>
-            <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Laboratory</p>
+            <p className="r1-kicker text-[var(--color-text-disabled)]">R1 University · Laboratory</p>
             <CardTitle className="r1-display mt-1 text-[22px] font-normal">{title}</CardTitle>
             {description && <CardDescription className="mt-1 text-xs">{description}</CardDescription>}
           </div>
@@ -72,9 +72,9 @@ export function LabDialog({
 }
 
 const noticeTone = {
-  info: { icon: Info, cls: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300' },
-  success: { icon: CheckCircle2, cls: 'border-green-200 bg-green-50 text-green-800 dark:border-green-900/60 dark:bg-green-950/40 dark:text-green-300' },
-  error: { icon: AlertTriangle, cls: 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300' },
+  info: { icon: Info, cls: 'border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)]' },
+  success: { icon: CheckCircle2, cls: 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]' },
+  error: { icon: AlertTriangle, cls: 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]' },
 } as const;
 
 /** Native inline notice / error / success state for labs. */
@@ -105,9 +105,9 @@ export function LabEmpty({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center dark:border-slate-700">
-      <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">{title}</p>
-      {hint && <p className="max-w-sm text-[12px] text-slate-500 dark:text-slate-400">{hint}</p>}
+    <div className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius-element,8px)] border border-dashed border-[var(--color-border-control)] px-4 py-8 text-center">
+      <p className="text-[13px] font-semibold text-[var(--color-text-primary)]">{title}</p>
+      {hint && <p className="max-w-sm text-[12px] text-[var(--color-text-secondary)]">{hint}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

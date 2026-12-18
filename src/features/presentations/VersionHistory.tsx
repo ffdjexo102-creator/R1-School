@@ -99,10 +99,10 @@ export function VersionHistory() {
   return (
     <div className="space-y-2 p-3 text-xs" aria-label="Version history">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Version history</h2>
+        <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Version history</h2>
         <span className="flex items-center gap-1.5">
           <span
-            className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700"
+            className="rounded border border-[var(--color-border-control)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-secondary)]"
             title={`Document format v${formatVersion ?? PRESENTATION_SCHEMA_VERSION} (this build writes v${PRESENTATION_SCHEMA_VERSION})`}
             data-testid="format-version"
           >
@@ -110,26 +110,26 @@ export function VersionHistory() {
           </span>
           <button
             onClick={() => void refresh()}
-            className="rounded border border-slate-300 px-2 py-0.5 text-[11px] dark:border-slate-700"
+            className="rounded border border-[var(--color-border-control)] px-2 py-0.5 text-[11px] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]"
           >
             Refresh
           </button>
         </span>
       </div>
-      {loading && <p className="text-slate-500">Loading history…</p>}
+      {loading && <p className="text-[var(--color-text-secondary)]">Loading history…</p>}
       {!loading && versions.length === 0 && (
-        <p className="text-slate-500">No checkpoints yet. Use Snapshot in the toolbar before risky edits.</p>
+        <p className="text-[var(--color-text-secondary)]">No checkpoints yet. Use Snapshot in the toolbar before risky edits.</p>
       )}
       <ul className="space-y-1.5">
         {versions.map((v) => (
-          <li key={v.id} className="rounded border border-slate-200 p-2 dark:border-slate-800">
+          <li key={v.id} className="rounded border border-[var(--color-border)] p-2">
             <div className="flex items-center justify-between gap-1">
-              <span className="font-medium">v{v.version}</span>
+              <span className="font-medium text-[var(--color-text-primary)]">v{v.version}</span>
               <span className="flex items-center gap-1">
                 <button
                   onClick={() => void restore(v)}
                   disabled={busy !== null}
-                  className="rounded border border-slate-300 px-2 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
+                  className="rounded border border-[var(--color-border-control)] px-2 py-0.5 text-[11px] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)] disabled:opacity-50"
                 >
                   {busy === v.id ? 'Working…' : 'Restore'}
                 </button>
@@ -137,28 +137,28 @@ export function VersionHistory() {
                   onClick={() => void rename(v)}
                   disabled={busy !== null}
                   aria-label={`Rename checkpoint ${v.version}`}
-                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] disabled:opacity-50 dark:border-slate-700"
+                  className="rounded border border-[var(--color-border-control)] px-1.5 py-0.5 text-[11px] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)] disabled:opacity-50"
                 >Rename</button>
                 <button
                   onClick={() => void remove(v)}
                   disabled={busy !== null}
                   aria-label={`Delete checkpoint ${v.version}`}
-                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-rose-600 disabled:opacity-50 dark:border-slate-700"
+                  className="rounded border border-[var(--color-border-control)] px-1.5 py-0.5 text-[11px] text-[var(--color-error)] hover:bg-[var(--color-error-muted)] disabled:opacity-50"
                 >Delete</button>
               </span>
             </div>
-            <p className="mt-0.5 truncate text-slate-500">{v.label || 'Untitled checkpoint'}</p>
-            <p className="text-slate-400">{new Date(v.created_at).toLocaleString()}</p>
+            <p className="mt-0.5 truncate text-[var(--color-text-secondary)]">{v.label || 'Untitled checkpoint'}</p>
+            <p className="text-[var(--color-text-disabled)]">{new Date(v.created_at).toLocaleString()}</p>
           </li>
         ))}
       </ul>
       {restored && (
-        <p className="rounded bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" role="status">
+        <p className="rounded bg-[var(--color-success-muted)] p-2 text-[var(--color-on-success-muted)]" role="status">
           {restored} {canUndo && <button onClick={undo} className="ms-2 underline">Undo</button>}
         </p>
       )}
       {error && (
-        <p className="rounded bg-rose-50 p-2 text-rose-700 dark:bg-rose-950 dark:text-rose-300" role="alert">
+        <p className="rounded bg-[var(--color-error-muted)] p-2 text-[var(--color-on-error-muted)]" role="alert">
           {error}
         </p>
       )}

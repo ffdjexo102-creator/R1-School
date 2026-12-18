@@ -12,8 +12,8 @@ import type { ReactNode } from 'react';
 export function SectionLabel({ index, children }: { index?: string; children: ReactNode }) {
   return (
     <p className="ink-kicker flex items-center gap-3">
-      {index ? <span className="text-ember">{index}</span> : null}
-      <span aria-hidden="true" className="h-px w-8 bg-bone-4" />
+      {index ? <span className="text-[var(--color-text-accent)]">{index}</span> : null}
+      <span aria-hidden="true" className="h-px w-8 bg-[var(--color-border-emphasized)]" />
       <span>{children}</span>
     </p>
   );
@@ -35,8 +35,8 @@ export function SectionHead({
   return (
     <div className={className}>
       <SectionLabel index={index}>{label}</SectionLabel>
-      <h2 className="ink-display mt-5 text-[clamp(2rem,3.6vw,3.4rem)] text-bone">{title}</h2>
-      {lede ? <p className="mt-4 max-w-md text-[15px] leading-relaxed text-bone-2">{lede}</p> : null}
+      <h2 className="ink-display mt-5 text-[clamp(2rem,3.6vw,3.4rem)] text-[var(--color-text-primary)]">{title}</h2>
+      {lede ? <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--color-text-secondary)]">{lede}</p> : null}
     </div>
   );
 }
@@ -46,14 +46,14 @@ export function SectionPoints({ items }: { items: { title: string; body: string 
   return (
     <ul className="mt-8 max-w-md">
       {items.map((p, i) => (
-        <li key={p.title} className="border-t border-bone-4 py-3.5 last:border-b">
+        <li key={p.title} className="border-t border-[var(--color-border)] py-3.5 last:border-b">
           <div className="flex items-baseline gap-3">
-            <span className="ink-mono text-[11px] text-bone-4">{String(i + 1).padStart(2, '0')}</span>
+            <span className="ink-mono text-[11px] text-[var(--color-text-disabled)]">{String(i + 1).padStart(2, '0')}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold tracking-tight text-bone">
+              <span className="block text-[14px] font-semibold tracking-tight text-[var(--color-text-primary)]">
                 {p.title}
               </span>
-              <span className="mt-0.5 block text-[13px] leading-relaxed text-bone-3">{p.body}</span>
+              <span className="mt-0.5 block text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{p.body}</span>
             </span>
           </div>
         </li>

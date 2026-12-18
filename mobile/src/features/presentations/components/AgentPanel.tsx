@@ -17,6 +17,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Badge, Button, Card, SectionHeader, TextField } from '@/design/components';
+import { useTheme } from '@/design/theme';
 import { spacing } from '@/design/tokens';
 import { useI18n } from '@/lib/i18n/provider';
 import { AppError } from '@/lib/api/errors';
@@ -62,6 +63,7 @@ export function AgentPanel({
   onApplied,
 }: AgentPanelProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const attachments = useSourceAttachments();
 
   const [intent, setIntent] = useState('');
@@ -256,7 +258,7 @@ export function AgentPanel({
             <Badge label={t('presentations.agentSection')} tone="info" />
             <AppText variant="body">{agentSummaryOf(result)}</AppText>
             {proposal ? (
-              <View style={styles.proposalCard}>
+              <View style={[styles.proposalCard, { borderColor: theme.border, backgroundColor: theme.surfaceSunken }]}>
                 <AppText variant="small" style={styles.proposalTitle}>
                   {proposal.title || t('presentations.agentProposalTitle')}
                 </AppText>
@@ -360,7 +362,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#D6D3D1',
   },
   proposalTitle: { fontWeight: '600' },
   apply: { alignSelf: 'flex-start', minWidth: 160 },

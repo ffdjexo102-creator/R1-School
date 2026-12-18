@@ -46,7 +46,7 @@ export default function ProgressPreview({ className = '' }: { className?: string
       bodyStyle={{ height: 'clamp(330px, 48vh, 470px)' }}
     >
       {/* Segmented control */}
-      <div className="flex items-center gap-1 border-b border-paper-line bg-[#F7F3EC] px-3 py-1.5">
+      <div className="flex items-center gap-1 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-1.5">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -54,14 +54,14 @@ export default function ProgressPreview({ className = '' }: { className?: string
             onClick={() => setTab(t.id)}
             className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
               tab === t.id
-                ? 'bg-paper-ink text-paper'
-                : 'text-paper-dim hover:bg-black/[0.04] hover:text-paper-ink'
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]'
             }`}
           >
             {t.label}
           </button>
         ))}
-        <span className="ink-mono ml-auto hidden text-[9.5px] uppercase tracking-[0.14em] text-paper-dim sm:inline">
+        <span className="ink-mono ml-auto hidden text-[9.5px] uppercase tracking-[0.14em] text-[var(--color-text-secondary)] sm:inline">
           Level 4 · Rank 3
         </span>
       </div>
@@ -85,12 +85,12 @@ export default function ProgressPreview({ className = '' }: { className?: string
                   </div>
                 </div>
                 <div className="flex flex-col justify-between gap-3">
-                  <div className="rounded-md border border-paper-line bg-[#F7F3EC] px-3 py-2.5">
+                  <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-2.5">
                     <p className="paper-kicker">This week</p>
-                    <p className="mt-1 text-[13px] font-semibold text-paper-ink">
+                    <p className="mt-1 text-[13px] font-semibold text-[var(--color-text-primary)]">
                       185 XP · 6 day streak
                     </p>
-                    <p className="mt-0.5 text-[10.5px] text-paper-dim">
+                    <p className="mt-0.5 text-[10.5px] text-[var(--color-text-secondary)]">
                       Lessons, quizzes and projects award XP automatically.
                     </p>
                   </div>
@@ -133,7 +133,7 @@ export default function ProgressPreview({ className = '' }: { className?: string
                     </span>
                     <span
                       className={`ink-mono flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
-                        p.me ? 'bg-slate-900 text-white' : 'bg-[#EDE7DB] text-paper-dim'
+                        p.me ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)] border border-[var(--color-border)]'
                       }`}
                       aria-hidden="true"
                     >

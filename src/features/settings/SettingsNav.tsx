@@ -165,10 +165,10 @@ export function SettingsNav({
             data-testid={`settings-nav-${id}`}
             onClick={() => onSelect(id)}
             className={cn(
-              'flex shrink-0 items-center gap-2 rounded-[6px] px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 md:w-full dark:focus-visible:ring-offset-slate-950',
+              'flex shrink-0 items-center gap-2 rounded-[var(--radius-element,8px)] px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1 md:w-full',
               selected
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]',
             )}
           >
             {SECTION_ICONS[id]}

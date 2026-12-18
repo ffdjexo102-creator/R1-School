@@ -220,18 +220,18 @@ export default function AssessmentsPage() {
               const current = c.cycle_key === c.current_key;
               const done = c.status === 'completed' && current;
               return (
-                <li key={c.cycle_type} className="border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
+                <li key={c.cycle_type} className="border-t border-[var(--color-border)] py-4 last:border-b">
                   <div className="flex items-start gap-4">
                     <R1Index n={i + 1} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="text-[14px] font-semibold text-[var(--color-text-primary)]">
                         {cycleLabel}{' '}
-                        <span className="ms-1 text-[11px] font-medium normal-case tracking-normal text-slate-400">
+                        <span className="ms-1 text-[11px] font-medium normal-case tracking-normal text-[var(--color-text-secondary)]">
                           {t(`assessments.${info.key}Cadence` as MessageKey)}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{t(`assessments.${info.key}Blurb` as MessageKey)}</p>
-                      <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">{t(`assessments.${info.key}Blurb` as MessageKey)}</p>
+                      <p className="mt-1 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                         {c.status === 'completed' ? (
                           <>{c.passed ? t('assessments.passed') : t('assessments.failed')} · {formatNumber(c.score ?? 0)}%{!current && ` · ${c.cycle_key}`}</>
                         ) : c.status === 'open' ? (
@@ -269,7 +269,7 @@ export default function AssessmentsPage() {
             key: cycleKey,
           })}
         >
-          <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+          <div className="mx-auto max-w-2xl border-t-2 border-[var(--color-border-emphasized)] pt-5">
             <div className="space-y-5">
             <R1Meter
               value={((index + (quizState === 'submitting' ? 1 : 0)) / questions.length) * 100}
@@ -279,14 +279,14 @@ export default function AssessmentsPage() {
                 total: formatNumber(questions.length),
               })}
             />
-            <h2 className="r1-display text-[22px] leading-snug text-slate-900 dark:text-white">
+            <h2 className="r1-display text-[22px] leading-snug text-[var(--color-text-primary)]">
               {q.prompt}
             </h2>
 
             {q.question_type === 'multiple_choice' && (
               <ol className="mt-1">
                 {q.options.map((opt, i) => (
-                  <li key={i} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                  <li key={i} className="border-t border-[var(--color-border)] last:border-b">
                     <button
                       type="button"
                       disabled={quizState === 'submitting'}
@@ -294,10 +294,10 @@ export default function AssessmentsPage() {
                       className="group flex w-full items-center gap-4 px-1 py-3.5 text-start disabled:opacity-50"
                     >
                       <R1Index n={i + 1} />
-                      <span className="min-w-0 flex-1 text-[14px] font-medium text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
+                      <span className="min-w-0 flex-1 text-[14px] font-medium text-[var(--color-text-primary)] group-hover:underline group-hover:underline-offset-4">
                         {opt}
                       </span>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-text-primary)]" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -307,7 +307,7 @@ export default function AssessmentsPage() {
             {q.question_type === 'true_false' && (
               <ol className="mt-1">
                 {[true, false].map((v, i) => (
-                  <li key={String(v)} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                  <li key={String(v)} className="border-t border-[var(--color-border)] last:border-b">
                     <button
                       type="button"
                       disabled={quizState === 'submitting'}
@@ -315,10 +315,10 @@ export default function AssessmentsPage() {
                       className="group flex w-full items-center gap-4 px-1 py-3.5 text-start disabled:opacity-50"
                     >
                       <R1Index n={i + 1} />
-                      <span className="min-w-0 flex-1 text-[14px] font-semibold text-slate-800 group-hover:underline group-hover:underline-offset-4 dark:text-slate-200">
+                      <span className="min-w-0 flex-1 text-[14px] font-semibold text-[var(--color-text-primary)] group-hover:underline group-hover:underline-offset-4">
                         {v ? t('assessments.true') : t('assessments.false')}
                       </span>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 rtl:rotate-180" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-text-primary)] rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -346,7 +346,7 @@ export default function AssessmentsPage() {
             )}
 
             {quizState === 'submitting' && (
-              <p className="flex items-center gap-2 text-xs text-slate-500">
+              <p className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t('assessments.grading')}
               </p>
             )}
@@ -358,14 +358,14 @@ export default function AssessmentsPage() {
       {/* ── Result ─────────────────────────────────────────────────────────── */}
       {quizState === 'done' && result && (
         <R1Section label={t('assessments.result')} hint={t('assessments.correctOf', { correct: formatNumber(result.correct), total: formatNumber(result.total) })}>
-          <div className="mx-auto max-w-2xl border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <div className="mx-auto max-w-2xl border-t-2 border-[var(--color-border-emphasized)] pt-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
               {result.passed ? t('assessments.passedTitle') : t('assessments.keepPractising')}
             </p>
-            <p className="r1-display mt-1.5 text-[30px] leading-tight tabular-nums text-slate-900 dark:text-white">
+            <p className="r1-display mt-1.5 text-[30px] leading-tight tabular-nums text-[var(--color-text-primary)]">
               {formatNumber(result.score)}%
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
               {t('assessments.autoGraded', { correct: formatNumber(result.correct), total: formatNumber(result.total) })}
               {result.decision === 'level_up' && ` · ${t('assessments.levelUp', { from: formatNumber(result.from_level), to: formatNumber(result.to_level) })}`}
               {result.decision === 'stage_up' && ` · ${t('assessments.stageUp', { stage: formatNumber(result.to_stage), level: formatNumber(result.to_level) })}`}
@@ -375,12 +375,12 @@ export default function AssessmentsPage() {
               <R1Meter value={result.score} label={t('assessments.score')} detail={`${formatNumber(result.score)}%`} />
             </div>
             {result.decision === 'none' && result.reasons.length > 0 && (
-              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <p className="r1-section-label text-slate-400 dark:text-slate-500">
+              <div className="mt-4 border-t border-[var(--color-border)] pt-4">
+                <p className="r1-section-label text-[var(--color-text-secondary)]">
                   {t('assessments.whyNoAdvancement')}
                 </p>
                 {result.reasons.map((r) => (
-                  <p key={r} className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">• {r}</p>
+                  <p key={r} className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">• {r}</p>
                 ))}
               </div>
             )}

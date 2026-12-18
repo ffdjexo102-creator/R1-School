@@ -59,7 +59,7 @@ function TypeOverline({ post }: { post: AcademicPostRow }) {
   const { t } = useI18n();
   const Icon = TYPE_ICON[post.post_type];
   return (
-    <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+    <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
       <Icon className="h-3 w-3" aria-hidden />
       {t(POST_TYPE_LABEL_KEYS[post.post_type])}
     </p>
@@ -157,16 +157,16 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
   // ── Paper presentation — closer to a publication than a social card ──
   if (post.post_type === 'paper') {
     return (
-      <Card className="p-0 overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+      <Card className="p-0 overflow-hidden">
         <article>
           <header className="px-5 md:px-7 pt-5 md:pt-6 space-y-2.5">
             <div className="flex items-start justify-between gap-3 flex-wrap">
               {detailLink(
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">
                     {t('community.scientificPaper')}
                   </span>
-                  <h3 className="font-serif text-lg md:text-xl font-semibold leading-snug text-slate-900 dark:text-slate-100 hover:underline decoration-slate-300 underline-offset-4">
+                  <h3 className="font-serif text-lg md:text-xl font-semibold leading-snug text-[var(--color-text-primary)] hover:underline decoration-[var(--color-border-emphasized)] underline-offset-4">
                     {post.title}
                   </h3>
                 </>,
@@ -192,7 +192,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                         }),
                       });
                     }}
-                    className="h-8 w-8 text-slate-400 hover:text-red-500"
+                    className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]"
                   >
                     {busy === 'delete' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </Button>
@@ -200,7 +200,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap text-xs text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-2.5 flex-wrap text-xs text-[var(--color-text-secondary)]">
               <span className="font-serif italic">{post.author_name}</span>
               {post.subject && (
                 <>
@@ -218,8 +218,8 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
             {post.abstract && (
               detailLink(
-                <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-3 border-s-2 border-slate-200 dark:border-s-slate-700 ps-3">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">{t('community.abstract')}</span>
+                <p className="text-[13px] leading-relaxed text-[var(--color-text-secondary)] line-clamp-3 border-s-2 border-[var(--color-border-emphasized)] ps-3">
+                  <span className="font-semibold text-[var(--color-text-primary)]">{t('community.abstract')}</span>
                   {post.abstract}
                 </p>,
                 'block mt-1',
@@ -228,8 +228,8 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
             {(post.keywords?.length ?? 0) > 0 && (
               <p className="text-[11px] pt-0.5">
-                <span className="italic text-slate-500 dark:text-slate-400">{t('community.keywords')}</span>
-                <span className="text-slate-600 dark:text-slate-300">
+                <span className="italic text-[var(--color-text-secondary)]">{t('community.keywords')}</span>
+                <span className="text-[var(--color-text-primary)]">
                   {post.keywords!.slice(0, 6).join('; ')}
                   {post.keywords!.length > 6 && '; …'}
                 </span>
@@ -237,7 +237,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
             )}
           </header>
 
-          <footer className="mt-4 px-5 md:px-7 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-center justify-between gap-2 flex-wrap">
+          <footer className="mt-4 px-5 md:px-7 py-3 border-t border-[var(--color-border)] bg-[var(--color-background-surface)] flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1 sm:gap-3 min-w-0 flex-wrap">
               <button
                 type="button"
@@ -246,10 +246,10 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 aria-label={liked ? t('community.removeLike') : t('community.likePaper')}
                 className={cn(
                   '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
-                  liked ? 'text-red-600' : 'text-slate-500 hover:text-red-600',
+                  liked ? 'text-[var(--color-text-error)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]',
                 )}
               >
-                <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {formatNumber(likes)}
+                <Heart className={cn('h-3.5 w-3.5', liked && 'fill-current')} /> {formatNumber(likes)}
               </button>
               <button
                 type="button"
@@ -258,25 +258,25 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 aria-label={helpful ? t('community.removeHelpful') : t('community.markHelpful')}
                 className={cn(
                   '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
-                  helpful ? 'text-emerald-600' : 'text-slate-500 hover:text-emerald-600',
+                  helpful ? 'text-[var(--color-on-success-muted)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-on-success-muted)]',
                 )}
               >
                 <GraduationCap className="h-3.5 w-3.5" /> {t('community.helpful', { count: formatNumber(helpfuls) })}
               </button>
               {detailLink(
-                <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
+                <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
                   <MessageCircle className="h-3.5 w-3.5" /> {post.comments_count}
                 </span>,
               )}
             </div>
-            <div className="flex items-center gap-2 text-[10px] text-slate-400">
+            <div className="flex items-center gap-2 text-[10px] text-[var(--color-text-secondary)]">
               <time dateTime={post.created_at}>{t('community.published', { date: longDate })}</time>
               {!isOwner && (
                 <button
                   type="button"
                   onClick={() => setReporting(true)}
                   aria-label={t('community.reportPaper')}
-                  className="p-1 rounded hover:text-amber-600"
+                  className="p-1 rounded hover:text-[var(--color-on-warning-muted)]"
                 >
                   <Flag className="h-3.5 w-3.5" />
                 </button>
@@ -286,7 +286,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 onClick={toggleSave}
                 aria-pressed={saved}
                 aria-label={saved ? t('community.removeFromSaved') : t('community.savePaper')}
-                className={cn('rounded p-1', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200')}
+                className={cn('rounded p-1', saved ? 'text-[var(--color-text-accent)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]')}
               >
                 {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
               </button>
@@ -294,7 +294,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
           </footer>
         </article>
         {error && (
-          <p role="alert" className="px-5 pb-3 text-[11px] font-medium text-red-600 dark:text-red-400">
+          <p role="alert" className="px-5 pb-3 text-[11px] font-medium text-[var(--color-text-error)]">
             {error}
           </p>
         )}
@@ -307,7 +307,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
   // ── Standard academic contributions ──
   return (
-    <Card className="p-4 md:p-6 space-y-3.5 dark:bg-slate-900 dark:border-slate-800">
+    <Card className="p-4 md:p-6 space-y-3.5">
       <article className="space-y-3.5">
         <header className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
@@ -315,20 +315,20 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               src={post.author_avatar || undefined}
               name={post.author_name || t('community.student')}
               size="md"
-              className="rounded-full border border-slate-200 dark:border-slate-700 shrink-0"
+              className="rounded-full border border-[var(--color-border)] shrink-0"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                <p className="text-sm font-bold text-[var(--color-text-primary)] truncate">
                   {post.author_name}
                 </p>
                 {isStaffAuthor && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-background-surface)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                     <GraduationCap className="h-2.5 w-2.5" /> {t('community.faculty')}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
                 <TypeOverline post={post} />
                 <span aria-hidden>·</span>
                 <time dateTime={post.created_at}>{relTime}</time>
@@ -353,12 +353,12 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                     await api.setPostPinned(post.id, !post.is_pinned);
                   })
                 }
-                className="h-8 w-8 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
               >
                 {busy === 'pin' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : post.is_pinned ? (
-                  <PinOff className="h-4 w-4 text-slate-900 dark:text-slate-100" />
+                  <PinOff className="h-4 w-4 text-[var(--color-text-accent)]" />
                 ) : (
                   <Pin className="h-4 w-4" />
                 )}
@@ -377,12 +377,12 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                     await api.setPostHidden(post.id, !post.is_hidden);
                   })
                 }
-                className="h-8 w-8 text-slate-400 hover:text-amber-600"
+                className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-on-warning-muted)]"
               >
                 {busy === 'hide' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : post.is_hidden ? (
-                  <Eye className="h-4 w-4 text-amber-500" />
+                  <Eye className="h-4 w-4 text-[var(--color-warning)]" />
                 ) : (
                   <EyeOff className="h-4 w-4" />
                 )}
@@ -407,7 +407,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                     }),
                   });
                 }}
-                className="h-8 w-8 text-slate-400 hover:text-red-500"
+                className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]"
               >
                 {busy === 'delete' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               </Button>
@@ -417,14 +417,14 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
 
         {post.title &&
           detailLink(
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 leading-snug hover:underline underline-offset-4 decoration-slate-300">
+            <h3 className="text-base font-semibold text-[var(--color-text-primary)] leading-snug hover:underline underline-offset-4 decoration-[var(--color-border-emphasized)]">
               {post.title}
             </h3>,
             'block',
           )}
 
         {detailLink(
-          <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line line-clamp-6">
+          <p className="text-sm leading-relaxed text-[var(--color-text-secondary)] whitespace-pre-line line-clamp-6">
             {post.content}
           </p>,
           'block',
@@ -439,13 +439,13 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
         )}
 
         {(post.subject || post.topic) && (
-          <p className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400">
+          <p className="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--color-text-secondary)]">
             {post.subject && <span className="font-medium uppercase tracking-wide">{post.subject}</span>}
             {post.topic && <span>· {post.topic}</span>}
           </p>
         )}
 
-        <footer className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800">
+        <footer className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--color-border)]">
           <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <button
               type="button"
@@ -454,10 +454,10 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               aria-label={liked ? t('community.removeLikeAction') : t('community.like')}
               className={cn(
                 '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
-                liked ? 'text-red-600' : 'text-slate-500 hover:text-red-600',
+                liked ? 'text-[var(--color-text-error)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]',
               )}
             >
-              <Heart className={cn('h-3.5 w-3.5', liked && 'fill-red-500 text-red-500')} /> {formatNumber(likes)}
+              <Heart className={cn('h-3.5 w-3.5', liked && 'fill-current')} /> {formatNumber(likes)}
             </button>
             <button
               type="button"
@@ -466,13 +466,13 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               aria-label={helpful ? t('community.removeHelpful') : t('community.markHelpful')}
               className={cn(
                 '-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors',
-                helpful ? 'text-emerald-600' : 'text-slate-500 hover:text-emerald-600',
+                helpful ? 'text-[var(--color-on-success-muted)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-on-success-muted)]',
               )}
             >
               <GraduationCap className="h-3.5 w-3.5" /> {t('community.helpful', { count: formatNumber(helpfuls) })}
             </button>
             {detailLink(
-              <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
+              <span className="-my-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
                 <MessageCircle className="h-3.5 w-3.5" />{' '}
                 {post.comments_count === 1
                   ? t('community.comment', { count: formatNumber(post.comments_count) })
@@ -488,7 +488,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
                 aria-label={t('community.report')}
                 title={t('community.report')}
                 onClick={() => setReporting(true)}
-                className="h-8 w-8 text-slate-400 hover:text-amber-600"
+                className="h-8 w-8 text-[var(--color-text-secondary)] hover:text-[var(--color-on-warning-muted)]"
               >
                 <Flag className="h-3.5 w-3.5" />
               </Button>
@@ -498,7 +498,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
               variant="ghost"
               onClick={toggleSave}
               aria-pressed={saved}
-              className={cn('h-8 gap-1.5 text-[11px] font-semibold', saved ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500')}
+              className={cn('h-8 gap-1.5 text-[11px] font-semibold', saved ? 'text-[var(--color-text-accent)]' : 'text-[var(--color-text-secondary)]')}
             >
               {saved ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
               {saved ? t('community.savedAction') : t('community.save')}
@@ -507,7 +507,7 @@ export default function PostCard({ post, viewerId, viewerRoles, onChanged }: Pos
         </footer>
       </article>
       {error && (
-        <p role="alert" className="text-[11px] font-medium text-red-600 dark:text-red-400">
+        <p role="alert" className="text-[11px] font-medium text-[var(--color-text-error)]">
           {error}
         </p>
       )}

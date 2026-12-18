@@ -259,10 +259,10 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
         ref={setMergedRef}
         data-testid={dataTestId}
         className={cn(
-          "relative flex h-10 w-full items-center rounded-lg border border-input bg-card text-sm text-foreground transition-colors",
-          "hover:border-slate-300 hover:bg-accent/40 focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring/50 dark:hover:border-slate-700",
-          size === "sm" && "h-8 rounded-lg text-xs",
-          size === "xs" && "h-7 rounded-md text-[11.5px]",
+          "relative flex h-10 w-full items-center rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] text-[var(--text-body-size,0.875rem)] text-[var(--color-text-primary)] transition-colors",
+          "hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-overlay-hover)] focus-within:border-[var(--color-accent)] focus-within:shadow-[var(--shadow-inset-selected)]",
+          size === "sm" && "h-8 rounded-[var(--radius-element,8px)] text-xs",
+          size === "xs" && "h-7 rounded-[var(--radius-inner,4px)] text-[11.5px]",
           disabled && "pointer-events-none opacity-50",
           className
         )}
@@ -287,12 +287,12 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
             size === "xs" ? "px-2" : "px-3",
           )}
         >
-          <span className={cn("truncate", muted && "text-slate-400 dark:text-slate-500")}>
+          <span className={cn("truncate", muted && "text-[var(--color-text-disabled)]")}>
             {displayLabel}
           </span>
           <ChevronDown
             className={cn(
-              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150",
+              "h-3.5 w-3.5 shrink-0 text-[var(--color-icon-secondary)] transition-transform duration-150",
               open && "rotate-180"
             )}
             aria-hidden="true"
@@ -317,8 +317,8 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                 visibility: pos ? "visible" : "hidden",
               }}
               className={cn(
-                "r1-scroll-none z-[70] max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-border/80 bg-popover/95 p-1 text-popover-foreground shadow-2xl backdrop-blur-md",
-                "transition-[opacity,transform] duration-150 ease-out",
+                "r1-scroll-none z-[70] max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] p-1 text-[var(--color-text-primary)] shadow-[var(--shadow-high)]",
+                "transition-[opacity,transform] duration-[var(--duration-fast,140ms)] ease-[var(--ease-standard)]",
                 pos ? "translate-y-0 scale-100 opacity-100" : "translate-y-1 scale-[0.98] opacity-0"
               )}
             >
@@ -335,22 +335,22 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                     onMouseMove={() => setActiveIndex(i)}
                     onClick={() => selectOption(i)}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-sm transition-colors duration-100",
+                      "flex cursor-pointer items-center justify-between gap-3 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-2 text-start text-[var(--text-body-size,0.875rem)] transition-colors duration-100",
                       size === "xs" && "px-2 py-1.5 text-xs",
                       selected && "font-medium",
                       o.disabled && "pointer-events-none opacity-40",
                       activeIndex === i
-                        ? "bg-accent text-accent-foreground"
+                        ? "bg-[var(--color-overlay-hover)] text-[var(--color-text-primary)]"
                         : cn(
-                            "text-popover-foreground",
+                            "text-[var(--color-text-primary)]",
                             selected
-                              ? "bg-accent/50"
-                              : "hover:bg-accent/40"
+                              ? "bg-[var(--color-accent-muted)] text-[var(--color-text-accent)]"
+                              : "hover:bg-[var(--color-overlay-hover)]"
                           )
                     )}
                   >
                     <span className="truncate">{o.label}</span>
-                    {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                    {selected && <Check className="h-4 w-4 shrink-0 text-[var(--color-icon-accent)]" />}
                   </div>
                 );
               })}

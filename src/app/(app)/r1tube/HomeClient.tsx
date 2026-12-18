@@ -55,8 +55,8 @@ function HomeFeed() {
 const chipClass = (active: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
       active
-        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-        : 'border-slate-300 text-slate-700 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500'
+        ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+        : 'border-[var(--color-border-control)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)]'
     }`;
 
   return (
@@ -121,7 +121,7 @@ const chipClass = (active: boolean) =>
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="rounded-full border border-slate-300 px-6 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 min-h-[44px] w-full sm:w-auto"
+            className="rounded-full border border-[var(--color-border-control)] px-6 py-2 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)] disabled:opacity-60 min-h-[44px] w-full sm:w-auto"
           >
             {loadingMore ? t('r1tube.player.loading') : t('r1tube.loadMore')}
           </button>
@@ -134,7 +134,7 @@ const chipClass = (active: boolean) =>
 export default function R1TubePage() {
   const { t } = useI18n();
   return (
-    <Suspense fallback={<div className="text-sm text-slate-500">{t('r1tube.player.loading')}</div>}>
+    <Suspense fallback={<div className="text-sm text-[var(--color-text-secondary)]">{t('r1tube.player.loading')}</div>}>
       <HomeFeed />
     </Suspense>
   );

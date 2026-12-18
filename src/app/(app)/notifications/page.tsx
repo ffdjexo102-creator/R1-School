@@ -145,8 +145,8 @@ export default function NotificationsPage() {
             className={cn(
               'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
               filter === key
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
+                ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]',
             )}
           >
             {label}
@@ -154,23 +154,23 @@ export default function NotificationsPage() {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <div className="overflow-hidden rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)]">
         {loading ? (
-          <div className="flex items-center justify-center py-12 text-xs text-slate-500">
+          <div className="flex items-center justify-center py-12 text-xs text-[var(--color-text-secondary)]">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading notifications…
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <Bell className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
-            <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <Bell className="mx-auto h-8 w-8 text-[var(--color-text-disabled)]" />
+            <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">
               {filter === 'unread' ? 'All caught up' : 'No notifications yet'}
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
               New replies, course updates, messages, and announcements will appear here.
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-[var(--color-border)]">
             {filtered.map((n) => {
               const cat = categorizeNotification(n.type, n.data);
               const href = resolveNotificationHref(n.data);
@@ -180,29 +180,29 @@ export default function NotificationsPage() {
                     href={href}
                     onClick={() => handleOpenItem(n)}
                     className={cn(
-                      'flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70',
-                      !n.is_read && 'bg-primary/[0.03] dark:bg-primary/10',
+                      'flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--color-overlay-hover)]',
+                      !n.is_read && 'bg-[var(--color-accent-muted)]',
                     )}
                   >
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-background-surface)] border border-[var(--color-border)]">
                       <CategoryIcon category={cat} />
                     </span>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className={cn('truncate text-sm', !n.is_read ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-medium text-slate-700 dark:text-slate-300')}>
+                        <p className={cn('truncate text-sm', !n.is_read ? 'font-bold text-[var(--color-text-primary)]' : 'font-medium text-[var(--color-text-primary)]')}>
                           {n.title}
                         </p>
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                          <span className="rounded bg-[var(--color-background-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-text-secondary)]">
                             {categoryLabel(cat)}
                           </span>
-                          {!n.is_read && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Unread" />}
+                          {!n.is_read && <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-label="Unread" />}
                         </div>
                       </div>
                       {n.body && (
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{n.body}</p>
+                        <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">{n.body}</p>
                       )}
-                      <p className="text-[11px] text-slate-400">{formatRelative(n.created_at, locale, t)}</p>
+                      <p className="text-[11px] text-[var(--color-text-disabled)]">{formatRelative(n.created_at, locale, t)}</p>
                     </div>
                   </Link>
                 </li>

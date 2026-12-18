@@ -27,9 +27,9 @@ import {
 } from '@/lib/presentations/custom-code';
 
 const FIELD_CLASS =
-  'w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] leading-relaxed dark:border-slate-800 dark:bg-slate-950';
+  'w-full rounded-[var(--radius-element,5px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 font-mono text-[11px] leading-relaxed text-[var(--color-text-primary)]';
 const LABEL_CLASS =
-  'text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400';
+  'text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]';
 
 /**
  * Scale that fits the real 1280×720 slide box into the available width — the
@@ -140,17 +140,17 @@ export function SourceFeedback({
   return (
     <>
       {errors.length > 0 && (
-        <ul className="space-y-0.5 rounded-[5px] border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+        <ul className="space-y-0.5 rounded-[5px] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2 py-1.5 text-[11px] text-[var(--color-on-error-muted)]">
           {errors.map((e, i) => <li key={i}>{e}</li>)}
         </ul>
       )}
       {notes.length > 0 && errors.length === 0 && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-[var(--color-text-secondary)]">
           Sanitizer: {notes.join(' ')}
         </p>
       )}
       {appliedText && errors.length === 0 && (
-        <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+        <p className="text-[11px] text-[var(--color-success)]">
           {appliedText}
         </p>
       )}
@@ -160,7 +160,7 @@ export function SourceFeedback({
 
 export function SourceRunPreview({ title, srcDoc }: { title: string; srcDoc: string }) {
   return (
-    <div className="overflow-hidden rounded-[5px] border border-slate-200 dark:border-slate-800">
+    <div className="overflow-hidden rounded-[5px] border border-[var(--color-border)]">
       <iframe
         title={title}
         sandbox="allow-scripts"
@@ -285,14 +285,14 @@ export function CodeSourceEditor({
           onClick={toggleRun}
         />
         {dirty && !applied && (
-          <span className="text-[11px] text-slate-400">Unsaved edits</span>
+          <span className="text-[11px] text-[var(--color-text-disabled)]">Unsaved edits</span>
         )}
       </div>
 
       {preview !== null && (
         <SourceRunPreview title={`Sandboxed preview of ${elementId}`} srcDoc={preview} />
       )}
-      <p className="text-[11px] leading-snug text-slate-400">
+      <p className="text-[11px] leading-snug text-[var(--color-text-disabled)]">
         Scripts run only in the sandboxed preview above — never in the editor.
       </p>
     </div>
@@ -321,7 +321,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
   const [running, setRunning] = useState(false);
   const [previewRef, previewScale] = useFitScale();
 
-  if (!slide) return <p className="px-3 py-4 text-sm text-slate-500">No slide selected.</p>;
+  if (!slide) return <p className="px-3 py-4 text-sm text-[var(--color-text-secondary)]">No slide selected.</p>;
   const scope = slideSourceScope(slide.id);
   const dirty =
     html !== (stored?.html ?? '') || css !== (stored?.css ?? '') || js !== (stored?.js ?? '');
@@ -470,13 +470,13 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
           <ToolButton label="Reset" size="sm" onClick={reset} />
         )}
         {dirty && !applied && (
-          <span className="text-[11px] text-slate-400">Unsaved edits · rev {stored?.sourceVersion ?? 1}</span>
+          <span className="text-[11px] text-[var(--color-text-disabled)]">Unsaved edits · rev {stored?.sourceVersion ?? 1}</span>
         )}
       </div>
 
       {draftPreview && (
-        <div className="overflow-hidden rounded-[8px] border border-slate-200 dark:border-slate-800" data-testid="slide-source-live-preview">
-          <div className="flex items-center justify-between border-b border-slate-200 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-800">
+        <div className="overflow-hidden rounded-[var(--radius-element,8px)] border border-[var(--color-border)]" data-testid="slide-source-live-preview">
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] px-2 py-1 text-[10px] uppercase tracking-wider text-[var(--color-text-disabled)]">
             <span>Live preview</span>
             <span>{dirty ? 'unsaved draft' : `rev ${stored?.sourceVersion ?? 1}`}</span>
           </div>
@@ -526,7 +526,7 @@ export function SlideSourceEditor({ slideId }: { slideId: string }) {
       {preview !== null && (
         <SourceRunPreview title={`Sandboxed preview of slide ${slideIndex + 1}`} srcDoc={preview} />
       )}
-      <p className="text-[11px] leading-snug text-slate-400">
+      <p className="text-[11px] leading-snug text-[var(--color-text-disabled)]">
         This is the slide&apos;s canonical scene — the canvas, present mode and export render this source.
         The preview above is the draft as it will be stored; scripts run only in the sandboxed preview.
       </p>

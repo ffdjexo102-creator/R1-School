@@ -193,7 +193,8 @@ describe('Quick Note trigger + panel behavior', () => {
     fireEvent.change(textarea, { target: { value: 'Area ' } });
     // Place caret at end, pick the Structures group, then insert "squared"
     textarea.setSelectionRange(5, 5);
-    fireEvent.change(screen.getByLabelText('Symbol group'), { target: { value: 'structures' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Symbol group' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Structures' }));
     fireEvent.click(screen.getByRole('button', { name: 'Insert squared' }));
     expect((screen.getByTestId('quick-note-textarea') as HTMLTextAreaElement).value).toContain(
       '$x^{2}$',

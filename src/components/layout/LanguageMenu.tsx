@@ -45,7 +45,7 @@ export function LanguageMenu({ compact = false }: { compact?: boolean }) {
     >
       {(close) => (
         <>
-          <div className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <div className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
             {t('settings.language')}
           </div>
           {LOCALES.map((code) => {
@@ -74,10 +74,10 @@ export function LanguageMenu({ compact = false }: { compact?: boolean }) {
 export function LanguageField() {
   const { t, locale } = useI18n();
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-slate-200 py-3 dark:border-slate-800">
+    <div className="flex items-start justify-between gap-4 border-t border-[var(--color-border)] py-3">
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{t('settings.language')}</p>
-        <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">{t('settings.languageHint')}</p>
+        <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('settings.language')}</p>
+        <p className="mt-0.5 text-[12px] text-[var(--color-text-secondary)]">{t('settings.languageHint')}</p>
         <p className="sr-only" aria-live="polite">
           {t('settings.currentLanguage', { language: LOCALE_META[locale].label })}
         </p>

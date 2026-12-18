@@ -338,12 +338,12 @@ export default function StudioPlaylistDetailPage() {
       />
 
       {/* Metadata */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.playlists.edit')}
         </h2>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.title')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.title')}</span>
           <Input
             value={title}
             maxLength={120}
@@ -355,7 +355,7 @@ export default function StudioPlaylistDetailPage() {
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
             {t('studio.field.description')}
           </span>
           <textarea
@@ -366,25 +366,25 @@ export default function StudioPlaylistDetailPage() {
               setDescription(e.target.value);
               setMetaDirty(true);
             }}
-            className="w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('r1studio.form.visibility')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('r1studio.form.visibility')}</span>
           <select
             value={visibility}
             onChange={(e) => {
               setVisibility(e.target.value as PlaylistVisibility);
               setMetaDirty(true);
             }}
-            className="h-10 w-full border border-slate-200 bg-transparent px-2 text-sm dark:border-slate-700"
+            className="h-10 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
           >
             <option value="private">{t('r1studio.playlists.private')}</option>
             <option value="public">{t('r1studio.playlists.public')}</option>
           </select>
         </label>
         {metaError && (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+          <p className="text-xs text-[var(--color-error)]" role="alert">
             {metaError}
           </p>
         )}
@@ -399,7 +399,7 @@ export default function StudioPlaylistDetailPage() {
       {/* Items */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {order.length === 1
               ? t('r1studio.playlists.itemOne')
               : t('r1studio.playlists.items', { count: formatNumber(order.length) })}
@@ -423,15 +423,15 @@ export default function StudioPlaylistDetailPage() {
         </div>
 
         {showAdd && (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p className="mb-2 text-[12px] text-slate-500">{t('r1studio.playlists.addVideoHint')}</p>
+          <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)]">
+            <p className="mb-2 text-[12px] text-[var(--color-text-secondary)]">{t('r1studio.playlists.addVideoHint')}</p>
             {addable.length === 0 ? (
-              <p className="text-[13px] text-slate-400">{t('r1studio.playlists.alreadyIn')}</p>
+              <p className="text-[13px] text-[var(--color-text-disabled)]">{t('r1studio.playlists.alreadyIn')}</p>
             ) : (
-              <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+              <ul className="max-h-64 divide-y divide-[var(--color-border)] overflow-y-auto">
                 {addable.map((v) => (
                   <li key={v.id} className="flex items-center gap-3 py-2">
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-slate-700 dark:text-slate-300">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--color-text-primary)]">
                       {v.title}
                     </span>
                     <StatusBadge status={v.status} />
@@ -452,7 +452,7 @@ export default function StudioPlaylistDetailPage() {
         )}
 
         {(orderError || addError) && (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+          <p className="text-xs text-[var(--color-error)]" role="alert">
             {orderError || addError}
           </p>
         )}
@@ -469,20 +469,20 @@ export default function StudioPlaylistDetailPage() {
             }
           />
         ) : (
-          <ol className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          <ol className="divide-y divide-[var(--color-border)] rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)]">
             {order.map((item, index) => (
               <li key={item.videoId} className="flex items-center gap-3 px-4 py-3">
-                <span className="w-6 shrink-0 text-center text-[12px] tabular-nums text-slate-400">
+                <span className="w-6 shrink-0 text-center text-[12px] tabular-nums text-[var(--color-text-disabled)]">
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/teacher/r1tube/content/${item.videoId}`}
-                    className="block truncate text-[13px] font-medium text-slate-900 hover:text-primary dark:text-white"
+                    className="block truncate text-[13px] font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
                   >
                     {item.title}
                   </Link>
-                  <span className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400">
+                  <span className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--color-text-disabled)]">
                     <span className="tabular-nums">{formatDuration(item.durationSeconds) ?? '—'}</span>
                     <StatusBadge status={item.status} />
                   </span>
@@ -496,7 +496,7 @@ export default function StudioPlaylistDetailPage() {
                     onClick={() => move(index, -1)}
                     disabled={index === 0}
                     aria-label={t('r1studio.playlists.moveUp')}
-                    className={iconTapTarget('rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200')}
+                    className={iconTapTarget('rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-30')}
                   >
                     <ChevronUp className="h-4 w-4" aria-hidden />
                   </button>
@@ -504,14 +504,14 @@ export default function StudioPlaylistDetailPage() {
                     onClick={() => move(index, 1)}
                     disabled={index === order.length - 1}
                     aria-label={t('r1studio.playlists.moveDown')}
-                    className={iconTapTarget('rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200')}
+                    className={iconTapTarget('rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-30')}
                   >
                     <ChevronDown className="h-4 w-4" aria-hidden />
                   </button>
                   <button
                     onClick={() => setRemoveTarget(item)}
                     aria-label={t('r1studio.playlists.remove')}
-                    className={iconTapTarget('rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
+                    className={iconTapTarget('rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]')}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
@@ -522,7 +522,7 @@ export default function StudioPlaylistDetailPage() {
         )}
 
         {orderDirty && (
-          <p className="text-[12px] text-amber-600 dark:text-amber-400" role="status">
+          <p className="text-[12px] text-[var(--color-on-warning-muted)]" role="status">
             {t('r1studio.playlists.saveOrder')} →
           </p>
         )}

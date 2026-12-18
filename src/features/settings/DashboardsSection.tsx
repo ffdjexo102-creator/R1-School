@@ -25,7 +25,7 @@ const DASHBOARD_ITEM_IDS = ['dashboard', 'teacher', 'admin'] as const;
 // the mobile settings uses). Desktop (md:) restores the original rounded tiles
 // exactly as they were — nothing about the wide layout changes.
 const tileClass =
-  'group flex min-h-[44px] items-center justify-between gap-3 border-b border-slate-200 py-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-900 md:min-h-0 md:rounded-lg md:border md:border-slate-200 md:px-4 md:py-3 md:hover:border-slate-300 md:hover:bg-slate-50 dark:md:hover:border-slate-700';
+  'group flex min-h-[44px] items-center justify-between gap-3 border-b border-[var(--color-border)] py-3.5 text-[13px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-overlay-hover)] md:min-h-0 md:rounded-[var(--radius-element,8px)] md:border md:border-[var(--color-border)] md:bg-[var(--color-background-card)] md:px-4 md:py-3 md:hover:border-[var(--color-border-emphasized)]';
 
 export function DashboardsSection() {
   const { user } = useAuth();
@@ -42,7 +42,7 @@ export function DashboardsSection() {
           <Link key={item.id} href={item.href} className={tileClass}>
             <span className="truncate">{t(item.labelKey)}</span>
             <ArrowUpRight
-              className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:group-hover:text-slate-300"
+              className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)] transition-colors group-hover:text-[var(--color-text-primary)]"
               aria-hidden="true"
             />
           </Link>

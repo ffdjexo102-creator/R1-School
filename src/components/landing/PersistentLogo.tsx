@@ -59,7 +59,10 @@ export default function PersistentLogo() {
 
     const write = (next: LogoState) => {
       state = next;
-      img.style.transform = `translate3d(${next.x}vw, ${next.y}vh, ${next.z}px) rotate(${next.rotate}deg) scale(${next.scale})`;
+      const xExpr = document.documentElement.dir === 'rtl'
+        ? `calc(${100 - next.x}vw - 100%)`
+        : `${next.x}vw`;
+      img.style.transform = `translate3d(${xExpr}, ${next.y}vh, ${next.z}px) rotate(${next.rotate}deg) scale(${next.scale})`;
       img.style.opacity = String(next.opacity);
       wrap.dataset.layer = next.layer;
     };

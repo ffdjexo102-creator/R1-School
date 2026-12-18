@@ -77,10 +77,10 @@ export function SearchPanel({ query, onQueryChange, onOpen, drafts }: SearchPane
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-950"
+      className="flex h-full min-h-0 flex-col bg-[var(--color-background-card)]"
       data-testid="ide-search"
     >
-      <div className="border-b border-slate-200 p-2 dark:border-slate-800">
+      <div className="border-b border-[var(--color-border)] p-2">
         <input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
@@ -88,9 +88,9 @@ export function SearchPanel({ query, onQueryChange, onOpen, drafts }: SearchPane
           aria-label="Search slide source"
           data-testid="ide-search-input"
           spellCheck={false}
-          className="h-7 w-full rounded-[5px] border border-slate-200 bg-white px-2 text-[12px] outline-none focus:border-blue-400 dark:border-slate-800 dark:bg-slate-900"
+          className="h-7 w-full rounded-[5px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-2 text-[12px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent)]"
         />
-        <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="mt-1.5 flex items-center gap-2 text-[11px] text-[var(--color-text-secondary)]">
           <label className="flex items-center gap-1">
             <input
               type="checkbox"
@@ -107,7 +107,7 @@ export function SearchPanel({ query, onQueryChange, onOpen, drafts }: SearchPane
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {query.trim() && hits.length === 0 && (
-          <p className="px-2.5 py-2 text-[12px] text-slate-500">No matches in any slide source.</p>
+          <p className="px-2.5 py-2 text-[12px] text-[var(--color-text-secondary)]">No matches in any slide source.</p>
         )}
         <ul>
           {hits.map((h, i) => (
@@ -119,17 +119,17 @@ export function SearchPanel({ query, onQueryChange, onOpen, drafts }: SearchPane
                 data-slide={h.slideNumber}
                 data-file={h.file}
                 data-line={h.line}
-                className="flex w-full flex-col items-start gap-0.5 border-b border-slate-100 px-2.5 py-1.5 text-start hover:bg-slate-100 dark:border-slate-900 dark:hover:bg-slate-800"
+                className="flex w-full flex-col items-start gap-0.5 border-b border-[var(--color-border)] px-2.5 py-1.5 text-start hover:bg-[var(--color-background-hover)]"
               >
                 <span className="flex w-full items-baseline gap-1.5 text-[11px]">
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                  <span className="font-medium text-[var(--color-text-primary)]">
                     {String(h.slideNumber).padStart(2, '0')} {h.slideName}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-400">
+                  <span className="font-mono text-[10px] text-[var(--color-text-disabled)]">
                     {SOURCE_FILES[h.file]}:{h.line}
                   </span>
                 </span>
-                <span className="w-full truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                <span className="w-full truncate font-mono text-[11px] text-[var(--color-text-secondary)]">
                   {h.lineText.trim()}
                 </span>
               </button>

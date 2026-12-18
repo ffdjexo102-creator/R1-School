@@ -59,24 +59,24 @@ export default function CreatorSection() {
               <SectionLabel index="05">The creator</SectionLabel>
             </div>
             <div data-reveal="title" className="mt-5">
-              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-bone">
+              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-[var(--color-text-primary)]">
                 <MaskText>Built by a student, for students.</MaskText>
               </h2>
             </div>
-            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-bone-2">
+            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--color-text-secondary)]">
               R1 University is designed, engineered and maintained by {CREATOR.creatorName} —{' '}
               {CREATOR.age}, {CREATOR.country}, {CREATOR.grade.toLowerCase()}. Every screen in
               this page comes from the product he ships.
             </p>
 
-            <div data-reveal="facts" className="mt-8 max-w-md border-t border-bone-4">
+            <div data-reveal="facts" className="mt-8 max-w-md border-t border-[var(--color-border)]">
               {facts.map((f) => (
                 <div
                   key={f.k}
-                  className="flex items-baseline justify-between gap-4 border-b border-bone-4 py-2.5"
+                  className="flex items-baseline justify-between gap-4 border-b border-[var(--color-border)] py-2.5"
                 >
                   <span className="ink-kicker">{f.k}</span>
-                  <span className="text-right text-[13.5px] font-medium text-bone">{f.v}</span>
+                  <span className="text-right text-[13.5px] font-medium text-[var(--color-text-primary)]">{f.v}</span>
                 </div>
               ))}
             </div>
@@ -85,7 +85,7 @@ export default function CreatorSection() {
               {CREATOR.otherRoles.map((r) => (
                 <span
                   key={r}
-                  className="rounded-full border border-bone-4 px-3 py-1 text-[11px] text-bone-2"
+                  className="rounded-full border border-[var(--color-border)] px-3 py-1 text-[11px] text-[var(--color-text-secondary)]"
                 >
                   {r}
                 </span>
@@ -95,7 +95,7 @@ export default function CreatorSection() {
             <a
               ref={portfolio}
               href={CREATOR.portfolioUrl}
-              className="ink-underline mt-7 inline-flex items-center gap-2 text-[13px] font-semibold text-ember"
+              className="ink-underline mt-7 inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--color-text-accent)]"
             >
               View the full portfolio
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -104,10 +104,10 @@ export default function CreatorSection() {
         }
         preview={
           <div className="ink-scroll-shift">
-            <div data-reveal="dossier" className="ink-plate-raised relative overflow-hidden rounded-xl p-5 sm:p-7">
+            <div data-reveal="dossier" className="ink-plate-raised relative overflow-hidden rounded-[var(--radius-container,12px)] p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <span className="ink-kicker">Identity dossier</span>
-                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-bone-3">
+                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">
                   R1 · 05
                 </span>
               </div>
@@ -116,11 +116,11 @@ export default function CreatorSection() {
 
               <div className="mt-5 grid gap-6 sm:grid-cols-2">
                 <div>
-                  <p className="r1-display text-[26px] leading-tight text-bone sm:text-[30px]">
+                  <p className="r1-display text-[26px] leading-tight text-[var(--color-text-primary)] sm:text-[30px]">
                     {CREATOR.name}
                   </p>
-                  <p className="ink-mono mt-1 text-[11px] text-ember">{CREATOR.creatorName}</p>
-                  <p className="mt-3 text-[13px] leading-relaxed text-bone-2">{CREATOR.role}</p>
+                  <p className="ink-mono mt-1 text-[11px] text-[var(--color-text-accent)]">{CREATOR.creatorName}</p>
+                  <p className="mt-3 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{CREATOR.role}</p>
 
                   <div className="mt-5">
                     <p className="ink-kicker">Interests</p>
@@ -128,7 +128,7 @@ export default function CreatorSection() {
                       {CREATOR.interests.map((i) => (
                         <li
                           key={i}
-                          className="rounded-full border border-bone-4 px-2.5 py-1 text-[10.5px] text-bone-2"
+                          className="rounded-full border border-[var(--color-border)] px-2.5 py-1 text-[10.5px] text-[var(--color-text-secondary)]"
                         >
                           {i}
                         </li>
@@ -142,12 +142,12 @@ export default function CreatorSection() {
                   <dl className="mt-2 space-y-3">
                     {stackGroups.map((g) => (
                       <div key={g.k}>
-                        <dt className="text-[11px] font-semibold text-bone-3">{g.k}</dt>
+                        <dt className="text-[11px] font-semibold text-[var(--color-text-secondary)]">{g.k}</dt>
                         <dd className="mt-1 flex flex-wrap gap-1.5">
                           {g.v.map((t) => (
                             <span
                               key={t}
-                              className="rounded border border-bone-4 px-2 py-[3px] text-[10.5px] text-bone-2"
+                              className="rounded border border-[var(--color-border)] px-2 py-[3px] text-[10.5px] text-[var(--color-text-secondary)]"
                             >
                               {t}
                             </span>
@@ -166,18 +166,18 @@ export default function CreatorSection() {
                   {CREATOR.projects.map((p, i) => (
                     <li
                       key={p.name}
-                      className="flex items-baseline gap-3 border-b border-bone-4 py-3"
+                      className="flex items-baseline gap-3 border-b border-[var(--color-border)] py-3"
                     >
-                      <span className="ink-mono text-[11px] text-bone-4">
+                      <span className="ink-mono text-[11px] text-[var(--color-text-disabled)]">
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13.5px] font-semibold text-bone">{p.name}</span>
-                        <span className="mt-0.5 block text-[12px] leading-relaxed text-bone-3">
+                        <span className="block text-[13.5px] font-semibold text-[var(--color-text-primary)]">{p.name}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-[var(--color-text-secondary)]">
                           {p.description}
                         </span>
                       </span>
-                      <span className="ink-kicker shrink-0 text-ember">{p.tag}</span>
+                      <span className="ink-kicker shrink-0 text-[var(--color-text-accent)]">{p.tag}</span>
                     </li>
                   ))}
                 </ul>
@@ -191,13 +191,13 @@ export default function CreatorSection() {
                       href={s.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="ink-underline text-[12.5px] font-semibold text-bone-2 hover:text-bone"
+                      className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
                     >
-                      {s.label} <span className="ink-mono text-bone-3">{s.handle}</span>
+                      {s.label} <span className="ink-mono text-[var(--color-text-disabled)]">{s.handle}</span>
                     </a>
                   ))}
                 </div>
-                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-bone-3">
+                <span className="ink-mono text-[10px] uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">
                   {CREATOR.education} · {CREATOR.country}
                 </span>
               </div>

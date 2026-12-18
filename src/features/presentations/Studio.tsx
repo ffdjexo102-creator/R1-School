@@ -639,7 +639,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
     <ToolPanelContext.Provider value={{ panel: toolPanel, setPanel: setToolPanel }}>
     <StudioContext.Provider value={studioCtx}>
       <div
-        className="relative grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-white dark:bg-slate-950"
+        className="relative grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-[var(--color-background-body)]"
         data-testid="studio-shell"
       >
         {/* ── header ──────────────────────────────────────────────────────
@@ -648,7 +648,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             max-content — and the min-content width of a slide canvas is the
             1280px stage. That track would grow past the viewport and the
             canvas would be clipped instead of refitting to a phone. */}
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 dark:border-slate-800 dark:bg-slate-950">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-2.5 max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1">
           {/* Phone only: the filmstrip is a drawer there, so it needs a handle.
               `aria-expanded` + `aria-controls` mirror the drawer exactly, which
               is what a screen reader announces on both ends. */}
@@ -667,9 +667,9 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             value={doc.title}
             onChange={(e) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: e.target.value } })}
             aria-label={t('studio.chrome.title')}
-            className="h-7 min-w-0 max-w-[22rem] flex-1 rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] font-semibold tracking-[-0.01em] text-slate-900 transition-colors hover:border-slate-200 focus:border-slate-400 focus:outline-none dark:text-slate-50 dark:hover:border-slate-700 dark:focus:border-slate-600"
+            className="h-7 min-w-0 max-w-[22rem] flex-1 rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border)] focus:border-[var(--color-accent)] focus:outline-none"
           />
-          <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-slate-400 sm:flex">
+          <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-[var(--color-text-disabled)] sm:flex">
             <StatusDot tone={status === 'saving' ? 'busy' : status === 'error' ? 'error' : 'ok'} />
             <span className="tabular-nums" aria-live="polite">
               {status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : lastSaved ? `Saved ${lastSaved}` : 'Local changes'}
@@ -678,10 +678,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           {/* Save state is hidden below `sm`; slide position takes its place on
               a phone precisely because the filmstrip is a drawer there and the
               user otherwise has no way to tell where they are in the deck. */}
-          <span className="shrink-0 tabular-nums text-[11px] text-slate-400 md:hidden" aria-label={t('studio.chrome.slidePosition')}>
+          <span className="shrink-0 tabular-nums text-[11px] text-[var(--color-text-disabled)] md:hidden" aria-label={t('studio.chrome.slidePosition')}>
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
-          <span className="hidden shrink-0 tabular-nums text-[11px] text-slate-400 md:inline" aria-label={t('studio.chrome.slidePosition')}>
+          <span className="hidden shrink-0 tabular-nums text-[11px] text-[var(--color-text-disabled)] md:inline" aria-label={t('studio.chrome.slidePosition')}>
             {currentIndex > 0 ? `${currentIndex} / ${slideCount}` : `${slideCount} slides`}
           </span>
           {shared && <SharedRoleBadge role={shared.role} />}
@@ -693,10 +693,10 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               title={importedR1ptMeta.detail}
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                 importedR1ptMeta.statusKey === 'verified-publisher'
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  ? 'bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
                   : importedR1ptMeta.statusKey === 'unsigned'
-                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                    : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                    ? 'bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]'
+                    : 'bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
               }`}
             >
               {importedR1ptMeta.statusKey === 'verified-publisher'
@@ -733,14 +733,14 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
           />
 
           {(importError || exportError) && (
-            <span className="max-w-[14rem] shrink-0 truncate text-[11px] text-red-600" role="alert">
+            <span className="max-w-[14rem] shrink-0 truncate text-[11px] text-[var(--color-error)]" role="alert">
               {importError ?? exportError}
             </span>
           )}
         </header>
 
         {/* ── tools ──────────────────────────────────────────────────────── */}
-        <div className="shrink-0 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+        <div className="shrink-0 border-b border-[var(--color-border)] bg-[var(--color-background-card)]">
           <Toolbar
             onPresent={isPhone ? undefined : () => {
               requestFullscreenBestEffort();
@@ -790,7 +790,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                 desktop tree entirely. */}
             {filmstripOpen && (
               <div
-                className="absolute inset-0 z-20 bg-slate-950/40 md:hidden"
+                className="absolute inset-0 z-20 bg-black/40 md:hidden"
                 aria-hidden="true"
                 onClick={() => setFilmstripOpen(false)}
               />
@@ -799,7 +799,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               <aside
                 id="r1-studio-filmstrip"
                 className={cn(
-                  'min-h-0 overflow-hidden border-e border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
+                  'min-h-0 overflow-hidden border-e border-[var(--color-border)] bg-[var(--color-background-card)]',
                   // Phone: a slide-over anchored to the inline-start edge, above
                   // the canvas, below the header. Closed it is removed from the
                   // layout entirely so the canvas really does get the width.
@@ -826,7 +826,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             ref={dockRef}
             className={cn(
               'r1-studio-dock relative flex min-h-0 min-w-0 overflow-hidden',
-              'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:h-[72dvh] max-md:rounded-t-xl max-md:border-t max-md:border-slate-200 max-md:shadow-elevated dark:max-md:border-slate-800',
+              'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:h-[72dvh] max-md:rounded-t-xl max-md:border-t max-md:border-[var(--color-border)] max-md:shadow-[var(--shadow-high)]',
               // Closed on a phone the sheet must leave the viewport entirely —
               // the wrapper is what paints, not the <aside> inside it.
               !dockOpen && 'max-md:hidden',
@@ -841,7 +841,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                 onPointerDown={onDockResize}
                 className="absolute -start-1 top-0 z-10 hidden h-full w-2 cursor-col-resize md:block"
               >
-                <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors hover:bg-slate-900 dark:bg-slate-800 dark:hover:bg-slate-100" />
+                <span className="absolute start-1 top-0 h-full w-px bg-[var(--color-border)] transition-colors hover:bg-[var(--color-accent)]" />
               </div>
             )}
                 {/* The dock shell is ALWAYS rendered: `hidden` removes it from
@@ -851,13 +851,13 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                     chrome around a living session. */}
                 <aside
                   className={cn(
-                    'min-h-0 w-full flex-col border-s border-slate-200 bg-white max-md:border-s-0 dark:border-slate-800 dark:bg-slate-950',
+                    'min-h-0 w-full flex-col border-s border-[var(--color-border)] bg-[var(--color-background-card)] max-md:border-s-0',
                     dockOpen ? 'flex' : 'hidden',
                   )}
                   data-testid="workspace-dock"
                   aria-label={t('studio.chrome.dockRegion')}
                 >
-                  <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-slate-200 px-1.5 r1-scroll-none md:h-9 dark:border-slate-800">
+                  <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--color-border)] px-1.5 r1-scroll-none md:h-9">
                     <ToolButton label={t('studio.dock.properties')} size="sm" active={dockTab === 'properties'} onClick={() => setDockTab('properties')} />
                     {!shared && (
                       <ToolButton label="Animations" size="sm" active={dockTab === 'animations'} onClick={() => setDockTab('animations')} />
@@ -920,7 +920,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               ref={agentDockRef}
               className={cn(
                 'r1-studio-agent relative flex min-h-0 min-w-0 overflow-hidden',
-                'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[76dvh] max-md:rounded-t-2xl max-md:border-t max-md:border-slate-200 max-md:shadow-2xl dark:max-md:border-slate-800',
+                'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[76dvh] max-md:rounded-t-2xl max-md:border-t max-md:border-[var(--color-border)] max-md:shadow-[var(--shadow-high)]',
                 !agentOpen && 'max-md:hidden',
               )}
               style={{ ['--r1-agent-w' as string]: agentOpen && !presenting ? `${agentWidth}px` : '0px' }}
@@ -934,14 +934,14 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                   onPointerDown={onAgentResize}
                   className="group absolute -start-1 top-0 z-10 hidden h-full w-2 cursor-col-resize md:block"
                 >
-                  <span className="absolute start-1 top-0 h-full w-px bg-slate-200 transition-colors group-hover:w-0.5 group-hover:bg-emerald-500 dark:bg-slate-800 dark:group-hover:bg-emerald-400" />
+                  <span className="absolute start-1 top-0 h-full w-px bg-[var(--color-border)] transition-colors group-hover:w-0.5 group-hover:bg-[var(--color-accent)]" />
                 </div>
               )}
               <aside
                 data-testid="agent-sidebar"
                 aria-label={t('studio.dock.agent')}
                 className={cn(
-                  'min-h-0 w-full flex-col border-s border-slate-200 bg-white max-md:border-s-0 dark:border-slate-800 dark:bg-slate-950',
+                  'min-h-0 w-full flex-col border-s border-[var(--color-border)] bg-[var(--color-background-card)] max-md:border-s-0',
                   agentOpen && !presenting ? 'flex' : 'hidden',
                 )}
               >
@@ -965,11 +965,11 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             onClick={() => setAgentOpen(true)}
             aria-label="Open AI Agent panel"
             className={cn(
-              'fixed end-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-s-xl border border-e-0 border-slate-200 bg-white/95 px-1.5 py-3 text-[11px] font-semibold text-slate-700 shadow-lg transition-colors hover:bg-slate-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-300',
+              'fixed end-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-s-xl border border-e-0 border-[var(--color-border)] bg-[var(--color-background-card)] px-1.5 py-3 text-[11px] font-semibold text-[var(--color-text-primary)] shadow-[var(--shadow-high)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-accent)]',
               'max-md:top-auto max-md:bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] max-md:translate-y-0',
             )}
           >
-            <Sparkles size={14} strokeWidth={2} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <Sparkles size={14} strokeWidth={2} className="text-[var(--color-accent)]" aria-hidden="true" />
             <span className="max-md:hidden" style={{ writingMode: 'vertical-rl' }}>AI Agent</span>
           </button>
         )}
@@ -1001,7 +1001,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
             onClick={() => setHistoryOpen(false)}
           >
             <div
-              className="h-full w-80 overflow-y-auto border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+              className="h-full w-80 overflow-y-auto border-s border-[var(--color-border)] bg-[var(--color-background-card)]"
               onClick={(e) => e.stopPropagation()}
             >
               <VersionHistory />

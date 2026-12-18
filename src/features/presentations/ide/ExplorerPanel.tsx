@@ -66,7 +66,7 @@ function TreeRow({
           type="button"
           onClick={onToggle}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
-          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700"
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)]"
         >
           <ChevronRight
             className={cn('h-3 w-3 transition-transform', expanded && 'rotate-90')}
@@ -85,9 +85,9 @@ function TreeRow({
           className={cn(
             'flex min-w-0 flex-1 items-center gap-1.5 rounded-[4px] py-0.5 pe-1.5 text-start transition-colors',
             active
-              ? 'bg-blue-50 text-blue-900 dark:bg-blue-950/60 dark:text-blue-100'
-              : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800',
-            muted && 'text-slate-400 dark:text-slate-500',
+              ? 'bg-[var(--color-accent-muted)] text-[var(--color-accent)]'
+              : 'text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]',
+            muted && 'text-[var(--color-text-disabled)]',
           )}
         >
           {icon}
@@ -96,18 +96,18 @@ function TreeRow({
             <span
               aria-label="unsaved changes"
               data-testid="explorer-dirty"
-              className="ms-auto h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+              className="ms-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-warning)]"
             />
           )}
         </button>
       ) : (
         <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
           {icon}
-          <span className="shrink-0 font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+          <span className="shrink-0 font-medium uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
             {label}
           </span>
           {value !== undefined && (
-            <span className="min-w-0 flex-1 truncate text-[11px] text-slate-600 dark:text-slate-400">
+            <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--color-text-secondary)]">
               {value}
             </span>
           )}
@@ -134,12 +134,12 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-950"
+      className="flex h-full min-h-0 flex-col bg-[var(--color-background-card)]"
       data-testid="ide-explorer"
       aria-label="Presentation source"
     >
-      <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-slate-200 px-2.5 dark:border-slate-800">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+      <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-[var(--color-border)] px-2.5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
           Presentation
         </span>
       </div>
@@ -152,7 +152,7 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
           depth={0}
           label="Slides"
           icon={
-            <Files className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} aria-hidden />
+            <Files className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" strokeWidth={1.75} aria-hidden />
           }
           expanded
           testId="explorer-slides"
@@ -188,8 +188,8 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
                           className={cn(
                             'h-3.5 w-3.5 shrink-0',
                             isActive && activeFile === f
-                              ? 'text-blue-600 dark:text-blue-400'
-                              : 'text-slate-400',
+                              ? 'text-[var(--color-accent)]'
+                              : 'text-[var(--color-text-disabled)]',
                           )}
                           strokeWidth={1.75}
                           aria-hidden
@@ -202,7 +202,7 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
                   ))}
                   {slide.source === undefined && (
                     <div
-                      className="flex items-center gap-1 py-0.5 text-[11px] text-amber-600 dark:text-amber-500"
+                      className="flex items-center gap-1 py-0.5 text-[11px] text-[var(--color-warning)]"
                       style={{ paddingLeft: 30 }}
                       data-testid="explorer-native-only"
                     >
@@ -218,12 +218,12 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
 
         {storyFields.length > 0 && (
           <>
-            <div className="mt-1 border-t border-slate-200 pt-1 dark:border-slate-800" />
+            <div className="mt-1 border-t border-[var(--color-border)] pt-1" />
             <TreeRow
               depth={0}
               label="Story"
               icon={
-                <Palette className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} aria-hidden />
+                <Palette className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" strokeWidth={1.75} aria-hidden />
               }
               expanded={openDeck}
               onToggle={() => setOpenDeck((v) => !v)}
@@ -246,12 +246,12 @@ export function Explorer({ activeSlideId, activeFile, onOpenFile, isDirty }: Exp
 
         {blocks.length > 0 && (
           <>
-            <div className="mt-1 border-t border-slate-200 pt-1 dark:border-slate-800" />
+            <div className="mt-1 border-t border-[var(--color-border)] pt-1" />
             <TreeRow
               depth={0}
               label="Element blocks"
               icon={
-                <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} aria-hidden />
+                <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" strokeWidth={1.75} aria-hidden />
               }
               expanded
               testId="explorer-blocks"

@@ -106,8 +106,8 @@ export function SettingsHome({
           className={groupIndex === 0 ? '' : 'mt-8'}
           data-testid={`settings-home-group-${group.id}`}
         >
-          <h2 className="r1-section-label text-slate-400 dark:text-slate-500">{group.label}</h2>
-          <ul className="mt-1 border-b border-slate-200 dark:border-slate-800">
+          <h2 className="r1-section-label text-[var(--color-text-secondary)]">{group.label}</h2>
+          <ul className="mt-1 border-b border-[var(--color-border)]">
             {group.sections.map((id) => {
               const meta = SETTINGS_SECTION_META[id];
               const summary = summaryFor(id);
@@ -117,25 +117,25 @@ export function SettingsHome({
                     type="button"
                     data-testid={`settings-home-${id}`}
                     onClick={() => onSelect(id)}
-                    className="group flex w-full items-start gap-3 border-t border-slate-200 py-4 text-start transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:ring-slate-600"
+                    className="group flex w-full items-start gap-3 border-t border-[var(--color-border)] py-4 text-start transition-colors hover:bg-[var(--color-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-inset"
                   >
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 transition-colors group-hover:border-slate-400 group-hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:group-hover:border-slate-500 dark:group-hover:text-slate-200"
+                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] text-[var(--color-text-secondary)] transition-colors group-hover:border-[var(--color-border-emphasized)] group-hover:text-[var(--color-text-primary)]"
                     >
                       {SECTION_ICONS[id]}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                      <span className="block text-[14px] font-semibold leading-snug text-[var(--color-text-primary)]">
                         {t(meta.titleKey)}
                       </span>
-                      <span className="mt-1 block text-[12.5px] leading-snug text-slate-500 dark:text-slate-400">
+                      <span className="mt-1 block text-[12.5px] leading-snug text-[var(--color-text-secondary)]">
                         {t(meta.ledeKey)}
                       </span>
                       {summary && (
                         <span
                           data-testid={`settings-home-summary-${id}`}
-                          className="mt-1.5 block truncate font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500"
+                          className="mt-1.5 block truncate font-mono text-[11px] tabular-nums text-[var(--color-text-secondary)]"
                         >
                           {summary}
                         </span>
@@ -143,7 +143,7 @@ export function SettingsHome({
                     </span>
                     <ChevronRight
                       aria-hidden="true"
-                      className="mt-1 h-4 w-4 shrink-0 self-center text-slate-300 transition-colors group-hover:text-slate-500 rtl:rotate-180 dark:text-slate-600 dark:group-hover:text-slate-300"
+                      className="mt-1 h-4 w-4 shrink-0 self-center text-[var(--color-text-disabled)] transition-colors group-hover:text-[var(--color-text-primary)] rtl:rotate-180"
                     />
                   </button>
                 </li>

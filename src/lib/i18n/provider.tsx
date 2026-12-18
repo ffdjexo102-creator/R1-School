@@ -10,6 +10,9 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { InternationalizationProvider } from '@astryxdesign/core/i18n';
+import frFR from '@astryxdesign/core/locales/fr-FR.generated.js';
+import arSA from '@astryxdesign/core/locales/ar-SA.generated.js';
 import {
   DEFAULT_LOCALE,
   LOCALE_META,
@@ -115,7 +118,23 @@ export function I18nProvider({
     };
   }, [locale, setLocale]);
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  const astryxLocale = locale === 'fr' ? 'fr-FR' : locale === 'ar' ? 'ar-SA' : 'en';
+  const astryxMessages = useMemo(
+    () => ({ 'fr-FR': frFR, 'ar-SA': arSA }),
+    [],
+  );
+
+  return (
+    <I18nContext.Provider value={value}>
+      <InternationalizationProvider
+        locale={astryxLocale}
+        dir={value.dir}
+        messages={astryxMessages}
+      >
+        {children}
+      </InternationalizationProvider>
+    </I18nContext.Provider>
+  );
 }
 
 export function useI18n(): I18nValue {

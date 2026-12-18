@@ -7,11 +7,11 @@ import { cn } from '@/lib/utils';
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 const SIZE_CLASSES: Record<AvatarSize, string> = {
-  xs: 'h-6 w-6 text-[9px] rounded',
-  sm: 'h-8 w-8 text-[10px] rounded-md',
-  md: 'h-10 w-10 text-xs rounded-lg',
-  lg: 'h-14 w-14 text-base rounded-lg',
-  xl: 'h-20 w-20 text-xl rounded-xl',
+  xs: 'h-6 w-6 text-[9px] rounded-[var(--radius-inner,4px)]',
+  sm: 'h-8 w-8 text-[10px] rounded-[var(--radius-element,8px)]',
+  md: 'h-10 w-10 text-xs rounded-[var(--radius-element,8px)]',
+  lg: 'h-14 w-14 text-base rounded-[var(--radius-container,12px)]',
+  xl: 'h-20 w-20 text-xl rounded-[var(--radius-container,12px)]',
 };
 
 /** Intrinsic px per size — square, matches SIZE_CLASSES Tailwind h-/w- classes. */
@@ -60,7 +60,7 @@ export function UserAvatar({
         title={title}
         aria-label={title || name}
         className={cn(
-          'flex shrink-0 items-center justify-center bg-primary font-bold text-white',
+          'flex shrink-0 items-center justify-center bg-[var(--color-accent)] font-bold text-[var(--color-on-accent)] ring-1 ring-[var(--color-border)]',
           SIZE_CLASSES[size],
           fallbackClassName,
           className

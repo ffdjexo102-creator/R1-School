@@ -142,8 +142,8 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('profile.signInPrompt')}</p>
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-[var(--color-text-primary)]">{t('profile.signInPrompt')}</p>
         <Link href="/auth/login" className="mt-6 inline-flex">
           <Button>{t('dashboard.signIn')}</Button>
         </Link>
@@ -223,20 +223,20 @@ export default function ProfilePage() {
           <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
             {/* Identity — the member plate and its spec sheet. */}
             <R1Section label={t('profile.identity')} hint={t('profile.accountType', { role })}>
-              <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+              <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
                 <div className="flex items-center gap-5">
                   <UserAvatar
                     src={user.avatarUrl}
                     name={user.displayName}
                     size="xl"
-                    className="shrink-0 ring-1 ring-slate-200 dark:ring-slate-700"
+                    className="shrink-0 ring-1 ring-[var(--color-border)]"
                   />
-                  <h3 className="r1-display min-w-0 break-words text-[22px] leading-tight text-slate-900 dark:text-white">
+                  <h3 className="r1-display min-w-0 break-words text-[22px] leading-tight text-[var(--color-text-primary)]">
                     {user.displayName}
                   </h3>
                 </div>
 
-                <dl className="mt-6 border-t border-slate-200 dark:border-slate-800">
+                <dl className="mt-6 border-t border-[var(--color-border)]">
                   <LedgerRow label={t('settings.username')} title={user.username}>
                     @{user.username}
                   </LedgerRow>
@@ -253,7 +253,7 @@ export default function ProfilePage() {
                   )}
                   {user.role === 'admin' && (
                     <LedgerRow label={t('r1studio.settings.role')}>
-                      <Link href="/admin/users" className="text-[13px] font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100">
+                      <Link href="/admin/users" className="text-[13px] font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline">
                         {t('profile.roleManagement')}
                       </Link>
                     </LedgerRow>
@@ -264,24 +264,23 @@ export default function ProfilePage() {
 
             {/* Standing — engagement figure ledger, subordinate to identity. */}
             <R1Section label={t('dashboard.standing')} hint={t('progress.rankedByXp')}>
-              <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-                {/* The one progress idiom in R1: a thin meter — the emerald
-                    reserved for earned progress — reading the same thresholds
-                    as Dashboard, Progress and the phone record. */}
+              <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
+                {/* The one progress idiom in R1: a thin meter reading the same
+                    thresholds as Dashboard, Progress and the phone record. */}
                 <R1Meter
                   value={levelPct}
                   label={t('progress.levelProgress', { level: fmt(level) })}
                   detail={`${fmt(levelPct)}%`}
-                  accentColor="#059669"
+                  accentColor="var(--color-success)"
                 />
-                <p className="mt-1.5 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                <p className="mt-1.5 text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                   {t('progress.xpToNext', {
                     needed: fmt(xpNeeded),
                     level: fmt(level + 1),
                     into: fmt(xpInto),
                   })}
                 </p>
-                <dl className="mt-5 border-t border-slate-200 dark:border-slate-800">
+                <dl className="mt-5 border-t border-[var(--color-border)]">
                   <LedgerRow large label={t('profile.totalXp')}>{fmt(xp)}</LedgerRow>
                   <LedgerRow large label={t('profile.lessons')}>{fmt(user.completedLessons ?? 0)}</LedgerRow>
                   <LedgerRow large label={t('profile.avgScore')}>{fmt(user.avgScore ?? 0)}%</LedgerRow>
@@ -308,22 +307,22 @@ export default function ProfilePage() {
                 {recentActivity.map((a) => {
                   const label = a.description || a.source_type.replace(/_/g, ' ');
                   return (
-                    <li key={a.id} className="flex items-baseline gap-4 border-b border-slate-200 py-3.5 last:border-b-0 dark:border-slate-800 sm:gap-6">
+                    <li key={a.id} className="flex items-baseline gap-4 border-b border-[var(--color-border)] py-3.5 last:border-b-0 sm:gap-6">
                       <time
                         dateTime={a.created_at}
-                        className="w-20 shrink-0 text-xs tabular-nums text-slate-400"
+                        className="w-20 shrink-0 text-xs tabular-nums text-[var(--color-text-secondary)]"
                       >
                         {formatRelative(a.created_at, t, intl)}
                       </time>
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-200" title={label}>
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--color-text-primary)]" title={label}>
                         {label}
                       </span>
                       <span
                         className={cn(
                           'shrink-0 text-xs font-semibold tabular-nums',
                           a.amount > 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-slate-400',
+                            ? 'text-[var(--color-on-success-muted)]'
+                            : 'text-[var(--color-text-disabled)]',
                         )}
                       >
                         {a.amount > 0 ? '+' : ''}

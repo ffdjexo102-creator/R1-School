@@ -56,7 +56,7 @@ export default function FinalSection() {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(52% 44% at 50% 42%, rgba(242,100,48,0.10), transparent 70%)',
+            'radial-gradient(52% 44% at 50% 42%, var(--color-accent-muted), transparent 70%)',
         }}
       />
       <div className="ink-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
@@ -66,10 +66,10 @@ export default function FinalSection() {
           data-reveal="eyebrow"
           className="ink-kicker flex items-center justify-center gap-3"
         >
-          <span className="h-px w-8 bg-bone-4" />
+          <span className="h-px w-8 bg-[var(--color-border-emphasized)]" />
           The journey ends here
-          <span aria-hidden="true" className="h-px w-8 bg-bone-4" />
-          <span className="text-ember">07 / 07</span>
+          <span aria-hidden="true" className="h-px w-8 bg-[var(--color-border-emphasized)]" />
+          <span className="text-[var(--color-text-accent)]">07 / 07</span>
         </p>
 
         <div className="mt-7" aria-hidden="true">
@@ -77,13 +77,13 @@ export default function FinalSection() {
           <div className="ink-rule mt-[3px]" />
         </div>
 
-        <h2 className="ink-display mt-8 text-[clamp(2.2rem,4.6vw,4rem)] text-bone">
+        <h2 className="ink-display mt-8 text-[clamp(2.2rem,4.6vw,4rem)] text-[var(--color-text-primary)]">
           <MaskText>
-            Ready to start <em className="not-italic text-ember">learning differently?</em>
+            Ready to start <em className="not-italic text-[var(--color-text-accent)]">learning differently?</em>
           </MaskText>
         </h2>
 
-        <p data-reveal="copy" className="mx-auto mt-5 max-w-xl text-[15.5px] leading-relaxed text-bone-2">
+        <p data-reveal="copy" className="mx-auto mt-5 max-w-xl text-[15.5px] leading-relaxed text-[var(--color-text-secondary)]">
           Join R1 University today — structured curricula, an AI tutor that knows your course, and
           a leaderboard that turns effort into a game.
         </p>
@@ -107,19 +107,19 @@ export default function FinalSection() {
         </div>
       </div>
 
-      <footer className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 border-t border-bone-4 px-6 py-5 text-center md:flex-row md:justify-between md:px-16 md:text-left">
+      <footer className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 border-t border-[var(--color-border)] px-6 py-5 text-center md:flex-row md:justify-between md:px-16 md:text-left">
         <div className="flex items-center gap-2.5">
           <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />
-          <span className="text-[13px] font-semibold text-bone">R1 University</span>
+          <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">R1 University</span>
         </div>
-        <p className="ink-mono text-[11px] text-bone-3">
+        <p className="ink-mono text-[11px] text-[var(--color-text-secondary)]">
           © 2026 R1 University Educational Platform. Powered by Supabase &amp; Firebase.
         </p>
         <div className="flex items-center gap-4">
-          <a href="/auth/login" className="ink-underline text-[12.5px] font-semibold text-bone-2">
+          <a href="/auth/login" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
             Sign in
           </a>
-          <a href="/auth/signup" className="ink-underline text-[12.5px] font-semibold text-bone-2">
+          <a href="/auth/signup" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
             Create account
           </a>
         </div>

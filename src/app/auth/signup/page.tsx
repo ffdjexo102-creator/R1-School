@@ -116,7 +116,7 @@ export default function SignupPage() {
       subtitle="Start learning in under 60 seconds."
       brandTitle={
         <>
-          Start your <em className="not-italic text-ember">journey</em> today.
+          Start your <em className="not-italic text-[var(--color-text-accent)]">journey</em> today.
         </>
       }
       brandSub="Join thousands of students mastering courses with AI-powered tutoring, gamified progress, and a vibrant community."
@@ -127,9 +127,9 @@ export default function SignupPage() {
             { value: '5', label: 'Domains' },
             { value: '15', label: 'Levels' },
           ].map((stat) => (
-            <div key={stat.label} className="border border-bone-4 bg-ink-100 px-4 py-3.5 text-center">
-              <p className="text-xl font-extrabold tracking-tight text-bone">{stat.value}</p>
-              <p className="mt-0.5 text-[11px] text-bone-3">{stat.label}</p>
+            <div key={stat.label} className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-4 py-3.5 text-center">
+              <p className="text-xl font-extrabold tracking-tight text-[var(--color-text-primary)]">{stat.value}</p>
+              <p className="mt-0.5 text-[11px] text-[var(--color-text-secondary)]">{stat.label}</p>
             </div>
           ))}
         </div>
@@ -138,20 +138,20 @@ export default function SignupPage() {
       {/* Alerts */}
       {error && (
         <div className={alertError}>
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {success && (
         <div className={alertSuccess}>
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{success}</span>
         </div>
       )}
       {pendingEmail && (
-        <p className="text-center text-sm text-bone-3">
+        <p className="text-center text-sm text-[var(--color-text-secondary)]">
           Didn&apos;t receive it?{' '}
-          <Link href={`/auth/verify-email?email=${encodeURIComponent(pendingEmail)}`} className="font-semibold text-ember hover:underline">
+          <Link href={`/auth/verify-email?email=${encodeURIComponent(pendingEmail)}`} className="font-semibold text-[var(--color-text-accent)] hover:underline">
             Resend confirmation email
           </Link>
         </p>
@@ -173,9 +173,9 @@ export default function SignupPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-bone-4" />
-            <span className="text-xs text-bone-3">or sign up with email</span>
-            <div className="h-px flex-1 bg-bone-4" />
+            <div className="h-px flex-1 bg-[var(--color-border)]" />
+            <span className="text-xs text-[var(--color-text-secondary)]">or sign up with email</span>
+            <div className="h-px flex-1 bg-[var(--color-border)]" />
           </div>
         </>
       )}
@@ -183,63 +183,63 @@ export default function SignupPage() {
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-bone-2">Full Name</label>
+            <label className="text-xs font-semibold text-[var(--color-text-primary)]">Full Name</label>
             <Input required placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputGlass} />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-bone-2">Username</label>
+            <label className="text-xs font-semibold text-[var(--color-text-primary)]">Username</label>
             <Input placeholder="@username" value={username} onChange={(e) => setUsername(e.target.value)} className={inputGlass} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-bone-2">Email Address</label>
+          <label className="text-xs font-semibold text-[var(--color-text-primary)]">Email Address</label>
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
-            <Input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputGlass} pl-10`} />
+            <Mail className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-icon-secondary)]" />
+            <Input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputGlass} ps-10`} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-bone-2">Educational Stage</label>
+          <label className="text-xs font-semibold text-[var(--color-text-primary)]">Educational Stage</label>
           <Select value={stage} onChange={(e) => setStage(e.target.value)} className={selectGlass}>
-            <option value="Stage 1" className="bg-ink-100">Stage 1 (Primary / Early Secondary)</option>
-            <option value="Stage 2" className="bg-ink-100">Stage 2 (Middle Secondary)</option>
-            <option value="Stage 3" className="bg-ink-100">Stage 3 (Advanced Secondary)</option>
-            <option value="Stage 4" className="bg-ink-100">Stage 4 (University / Professional)</option>
+            <option value="Stage 1">Stage 1 (Primary / Early Secondary)</option>
+            <option value="Stage 2">Stage 2 (Middle Secondary)</option>
+            <option value="Stage 3">Stage 3 (Advanced Secondary)</option>
+            <option value="Stage 4">Stage 4 (University / Professional)</option>
           </Select>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-bone-2">Password</label>
+          <label className="text-xs font-semibold text-[var(--color-text-primary)]">Password</label>
           <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bone-3" />
-            <Input type={showPassword ? 'text' : 'password'} required placeholder="Min 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputGlass} pl-10 pr-10`} />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-bone-3 hover:text-bone">
+            <Lock className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-icon-secondary)]" />
+            <Input type={showPassword ? 'text' : 'password'} required placeholder="Min 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputGlass} ps-10 pe-10`} />
+            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute end-3.5 top-1/2 -translate-y-1/2 text-[var(--color-icon-secondary)] hover:text-[var(--color-text-primary)]">
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {password && (
             <div className="space-y-1 pt-1">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-bone-4">
+              <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-full)] bg-[var(--color-track)]">
                 <div className={`h-full transition-all duration-300 ${str.color}`} style={{ width: `${str.score}%` }} />
               </div>
-              <p className="flex justify-between text-[10px] font-medium text-bone-3">
+              <p className="flex justify-between text-[11px] font-medium text-[var(--color-text-secondary)]">
                 <span>Strength</span>
-                <span className="font-semibold text-bone-2">{str.label}</span>
+                <span className="font-semibold text-[var(--color-text-primary)]">{str.label}</span>
               </p>
             </div>
           )}
         </div>
 
-        <button type="submit" disabled={loading} className={`${btnPrimary} h-12 w-full`}>
+        <button type="submit" disabled={loading} className={`${btnPrimary} h-11 w-full`}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create Account'}
         </button>
       </form>
 
-      <p className="text-center text-sm text-bone-3">
+      <p className="text-center text-sm text-[var(--color-text-secondary)]">
         Already have an account?{' '}
-        <Link href="/auth/login" className="font-semibold text-ember hover:underline">
+        <Link href="/auth/login" className="font-semibold text-[var(--color-text-accent)] hover:underline">
           Sign in
         </Link>
       </p>

@@ -34,9 +34,9 @@ function elementLabel(el: PresentationElement): string {
 }
 
 const CLASS_BADGE: Record<AnimationClass, string> = {
-  entrance: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-  emphasis: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  exit: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+  entrance: 'bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]',
+  emphasis: 'bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]',
+  exit: 'bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]',
 };
 
 function classSelectValue(el: PresentationElement, cls: AnimationClass): string {
@@ -183,17 +183,17 @@ export function AnimationsPanel(): React.ReactElement {
                 <li
                   key={el.id}
                   className={cn(
-                    'rounded-[6px] border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-950',
-                    selection.elementIds.includes(el.id) && 'border-emerald-500 ring-1 ring-emerald-500/40 dark:border-emerald-600',
+                    'rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-1.5',
+                    selection.elementIds.includes(el.id) && 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]',
                   )}
                 >
                   <div className="flex items-center gap-1.5">
-                    <span className="w-5 shrink-0 text-center text-[11px] font-semibold tabular-nums text-slate-400" aria-hidden="true">
+                    <span className="w-5 shrink-0 text-center text-[11px] font-semibold tabular-nums text-[var(--color-text-disabled)]" aria-hidden="true">
                       {slide.buildMode === 'manual' ? (groupStart >= 0 ? groupStart + 1 : i + 1) : i + 1}
                     </span>
                     <button
                       type="button"
-                      className="min-w-0 flex-1 truncate text-start text-[12px] font-medium text-slate-800 hover:text-emerald-800 dark:text-slate-100 dark:hover:text-emerald-300"
+                      className="min-w-0 flex-1 truncate text-start text-[12px] font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
                       onClick={() => select({ slideId: slide.id, elementIds: [el.id] })}
                       title={`Select ${elementLabel(el)}`}
                     >
@@ -202,7 +202,7 @@ export function AnimationsPanel(): React.ReactElement {
                     <span className={cn('shrink-0 rounded-[3px] px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide', CLASS_BADGE.entrance)}>In</span>
                     {emphasis && <span className={cn('shrink-0 rounded-[3px] px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide', CLASS_BADGE.emphasis)}>Em</span>}
                     {exit && <span className={cn('shrink-0 rounded-[3px] px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide', CLASS_BADGE.exit)}>Out</span>}
-                    {isGroupHead && slide.buildMode === 'manual' && <MousePointerClick size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+                    {isGroupHead && slide.buildMode === 'manual' && <MousePointerClick size={12} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />}
                     <ToolButton
                       label="Move earlier"
                       size="xs"
@@ -271,7 +271,7 @@ export function AnimationsPanel(): React.ReactElement {
           {animationPainter && (
             <div
               role="status"
-              className="flex items-center gap-2 rounded-[6px] border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-[11px] text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+              className="flex items-center gap-2 rounded-[var(--radius-element,6px)] border border-[var(--color-border-success)] bg-[var(--color-success-muted)] px-2 py-1.5 text-[11px] text-[var(--color-on-success-muted)]"
             >
               <Paintbrush size={13} aria-hidden="true" className="shrink-0" />
               <span className="min-w-0 flex-1">Painter armed — click an element on the canvas to apply.</span>
@@ -356,7 +356,7 @@ export function AnimationsPanel(): React.ReactElement {
               ]}
               onChange={(v) => dispatch({ type: 'set_slide_transition', label: 'Transition sound', payload: { slideId: slide.id, sound: v } })}
             />
-            <label className="flex items-end gap-1.5 pb-1 text-[11px] text-slate-500">
+            <label className="flex items-end gap-1.5 pb-1 text-[11px] text-[var(--color-text-secondary)]">
               <input
                 type="checkbox"
                 className="size-3.5"

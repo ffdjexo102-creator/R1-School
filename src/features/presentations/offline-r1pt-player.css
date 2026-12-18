@@ -1,18 +1,18 @@
 /* ─── R1 Presentation Studio 4.0: Impeccable Offline Runner Design System ──── */
 
 .r1p-shell {
-  --r1p-canvas: #0a0d0c;
-  --r1p-bar: #111614;
-  --r1p-surface: #161c19;
-  --r1p-elevated: #1e2622;
-  --r1p-border: rgba(244, 240, 232, 0.09);
-  --r1p-border-strong: rgba(244, 240, 232, 0.17);
-  --r1p-ink: #f3efe6;
-  --r1p-ink-sec: #a6b1ac;
-  --r1p-ink-muted: #727d78;
-  --r1p-emerald: #059669;
-  --r1p-emerald-hover: #047857;
-  --r1p-emerald-glow: #10b981;
+  --r1p-canvas: var(--color-background-body, #0a0d0c);
+  --r1p-bar: var(--color-background-card, #111614);
+  --r1p-surface: var(--color-background-surface, #161c19);
+  --r1p-elevated: var(--color-background-hover, #1e2622);
+  --r1p-border: var(--color-border, rgba(244, 240, 232, 0.09));
+  --r1p-border-strong: var(--color-border-emphasized, rgba(244, 240, 232, 0.17));
+  --r1p-ink: var(--color-text-primary, #f3efe6);
+  --r1p-ink-sec: var(--color-text-secondary, #a6b1ac);
+  --r1p-ink-muted: var(--color-text-disabled, #727d78);
+  --r1p-emerald: var(--color-accent, #059669);
+  --r1p-emerald-hover: var(--color-accent-hover, #047857);
+  --r1p-emerald-glow: var(--color-accent, #10b981);
   --r1p-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   min-height: 100vh;

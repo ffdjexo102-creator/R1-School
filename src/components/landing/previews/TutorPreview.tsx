@@ -185,7 +185,7 @@ export default function TutorPreview({ className = '' }: { className?: string })
           <div key={m.id} className={`flex gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
             <span
               className={`ink-mono mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[8.5px] font-bold ${
-                m.role === 'user' ? 'bg-slate-900 text-white' : 'bg-ember text-ink-0'
+                m.role === 'user' ? 'bg-[var(--color-text-primary)] text-[var(--color-background-card)]' : 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
               }`}
               aria-hidden="true"
             >
@@ -195,8 +195,8 @@ export default function TutorPreview({ className = '' }: { className?: string })
               <div
                 className={`whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-left text-[11.5px] leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-paper-ink text-paper'
-                    : 'border border-paper-line bg-[#F7F3EC] text-paper-ink'
+                    ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                    : 'border border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)]'
                 }`}
               >
                 {m.text}
@@ -223,16 +223,16 @@ export default function TutorPreview({ className = '' }: { className?: string })
         {thinking ? (
           <div className="flex items-center gap-2.5">
             <span
-              className="ink-mono flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ember text-[8.5px] font-bold text-ink-0"
+              className="ink-mono flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[8.5px] font-bold text-[var(--color-on-accent)]"
               aria-hidden="true"
             >
               R1
             </span>
-            <span className="flex items-center gap-1 rounded-lg border border-paper-line bg-[#F7F3EC] px-3 py-2.5">
+            <span className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-2.5">
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
-                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-paper-dim"
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--color-text-secondary)]"
                   style={{ animationDelay: `${i * 120}ms` }}
                 />
               ))}
@@ -242,7 +242,7 @@ export default function TutorPreview({ className = '' }: { className?: string })
       </div>
 
       {/* ── Composer ───────────────────────────────────────────────────── */}
-      <div className="border-t border-paper-line bg-[#F7F3EC] px-4 py-2.5 sm:px-5">
+      <div className="border-t border-[var(--color-border)] bg-[var(--color-background-surface)] px-4 py-2.5 sm:px-5">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -255,7 +255,7 @@ export default function TutorPreview({ className = '' }: { className?: string })
             onChange={(e) => setDraft(e.target.value)}
             placeholder={`Ask Gemini (${persona})...`}
             aria-label="Ask Gemini"
-            className="min-w-0 flex-1 rounded-full border border-paper-line2 bg-white px-3.5 py-2 text-[11.5px] text-paper-ink placeholder:text-paper-dim focus:border-paper-ink/40 focus:outline-none"
+            className="min-w-0 flex-1 rounded-full border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3.5 py-2 text-[11.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:border-[var(--color-accent)] focus:outline-none"
           />
           <button
             type="submit"

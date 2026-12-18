@@ -326,7 +326,7 @@ export function R1ptPackageDialog({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
         onClick={onClose}
         role="presentation"
       >
@@ -335,7 +335,7 @@ export function R1ptPackageDialog({
           aria-modal="true"
           aria-label="Studio 4.0 .r1pt Package"
           data-testid="r1pt-package-dialog"
-          className="max-h-[100dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-5 shadow-elevated sm:max-h-[90dvh] dark:border-slate-700 dark:bg-slate-900"
+          className="max-h-[100dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && !previewPackage) onClose();
@@ -344,16 +344,16 @@ export function R1ptPackageDialog({
           {/* Header */}
           <div className="flex items-start gap-3">
             <span
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
               aria-hidden="true"
             >
               <Package size={16} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]">
                 Studio 4.0 Offline Package (.r1pt)
               </h2>
-              <p className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 truncate text-[12px] text-[var(--color-text-secondary)]">
                 {doc.title} · {readiness.stageWidth}×{readiness.stageHeight} · {readiness.slideCount} slides
               </p>
             </div>
@@ -362,7 +362,7 @@ export function R1ptPackageDialog({
               type="button"
               onClick={onClose}
               aria-label="Close .r1pt dialog"
-              className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -373,10 +373,10 @@ export function R1ptPackageDialog({
               data-testid="studio-r1pt-active-meta"
               className={`mt-3 flex items-center gap-2 rounded-[6px] border px-3 py-2 text-[11px] ${
                 importedMeta.statusKey === 'verified-publisher'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
                   : importedMeta.statusKey === 'unsigned'
-                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
-                    : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+                    ? 'border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]'
+                    : 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
               }`}
             >
               {importedMeta.statusKey === 'verified-publisher' ? (
@@ -408,36 +408,36 @@ export function R1ptPackageDialog({
           {/* Tab 1: Export & Offline Preview */}
           {tab === 'export' && (
             <div className="mt-4 space-y-4" data-testid="r1pt-tab-export">
-              <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3 text-[12px] dark:border-slate-800 dark:bg-slate-950/50">
+              <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-background-surface)] p-3 text-[12px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-slate-800 dark:text-slate-100">
+                  <span className="font-medium text-[var(--color-text-primary)]">
                     Offline Export Readiness
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       readiness.readyForOfflineExport
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                        ? 'bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
+                        : 'bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]'
                     }`}
                   >
                     {readiness.readyForOfflineExport ? 'Self-Contained Ready' : `${readiness.remoteUrls.length} Remote URL(s)`}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                <p className="mt-1.5 text-[11px] text-[var(--color-text-secondary)]">
                   Bundles verified SIL OFL 1.1 fonts ({readiness.provisionedFonts.length} .woff2 packs),
                   localized images ({readiness.embeddedDataImages + readiness.blobImages + readiness.sameOriginImages}),
                   SHA-256 integrity manifest, and deterministic WAAPI/HyperFrames timeline. Exports are marked{' '}
                   <strong>Unsigned Local Package</strong> because publisher private keys never ship in client builds.
                 </p>
                 {readiness.isRtl ? (
-                  <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <p className="mt-1 text-[11px] font-medium text-[var(--color-success)]">
                     Arabic script detected: RTL directional layout & IBM Plex Sans Arabic enabled.
                   </p>
                 ) : null}
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+                <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
                   Target Stage Resolution
                 </span>
                 <Segmented
@@ -457,7 +457,7 @@ export function R1ptPackageDialog({
               </div>
 
               {readiness.remoteUrls.length > 0 && (
-                <label className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <label className="flex items-start gap-2 rounded-md border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] p-2.5 text-[11px] text-[var(--color-on-warning-muted)]">
                   <input
                     type="checkbox"
                     checked={stripRemote}
@@ -494,7 +494,7 @@ export function R1ptPackageDialog({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="studio-r1pt-browser-player-link"
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-slate-200 px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-[var(--color-border-control)] px-2.5 text-[11px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]"
                 >
                   <ExternalLink size={12} aria-hidden="true" />
                   Browser .r1pt Player (/play)
@@ -507,8 +507,8 @@ export function R1ptPackageDialog({
                   role={exportStatus.ok ? 'status' : 'alert'}
                   className={`rounded-md border p-2.5 text-[11px] ${
                     exportStatus.ok
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-                      : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+                      ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
+                      : 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
                   }`}
                 >
                   <div>{exportStatus.message}</div>
@@ -564,7 +564,7 @@ export function R1ptPackageDialog({
                 <div
                   role="alert"
                   data-testid="studio-r1pt-import-error"
-                  className="rounded-md border border-red-200 bg-red-50 p-3 text-[12px] text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+                  className="rounded-md border border-[var(--color-border-error)] bg-[var(--color-error-muted)] p-3 text-[12px] text-[var(--color-on-error-muted)]"
                 >
                   <div className="font-semibold">Archive Verification Failed</div>
                   <div className="mt-1">{importError}</div>
@@ -574,14 +574,14 @@ export function R1ptPackageDialog({
               {candidate && candidateTrust && (
                 <div
                   data-testid="studio-r1pt-candidate-card"
-                  className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700"
+                  className="space-y-3 rounded-md border border-[var(--color-border)] p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="text-[13px] font-semibold text-[var(--color-text-primary)]">
                         {candidate.bundle.presentation.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-[var(--color-text-secondary)]">
                         {candidate.fileName} · {candidate.bundle.presentation.slides.length} slides ·{' '}
                         {candidate.bundle.presentation.stage.width}×{candidate.bundle.presentation.stage.height} ·{' '}
                         {candidate.bundle.integrityReport.filesVerified} files SHA-256 verified
@@ -595,10 +595,10 @@ export function R1ptPackageDialog({
                     data-trust-status={candidateTrust.statusKey}
                     className={`rounded-md border p-2.5 text-[11px] ${
                       candidateTrust.statusKey === 'verified-publisher'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+                        ? 'border-[var(--color-border-success)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
                         : candidateTrust.statusKey === 'unsigned'
-                          ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
-                          : 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+                          ? 'border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]'
+                          : 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-semibold">
@@ -613,7 +613,7 @@ export function R1ptPackageDialog({
                   </div>
 
                   {candidateTrust.statusKey === 'untrusted' && (
-                    <label className="flex items-start gap-2 rounded border border-red-200 bg-red-50/70 p-2 text-[11px] text-red-900 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+                    <label className="flex items-start gap-2 rounded border border-[var(--color-border-error)] bg-[var(--color-error-muted)] p-2 text-[11px] text-[var(--color-on-error-muted)]">
                       <input
                         type="checkbox"
                         checked={ackUntrusted}
@@ -628,7 +628,7 @@ export function R1ptPackageDialog({
                   )}
 
                   {readOnly && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                    <p className="text-[11px] text-[var(--color-warning)]">
                       This workspace is read-only; you can preview the package offline but cannot replace the active deck.
                     </p>
                   )}
@@ -661,28 +661,28 @@ export function R1ptPackageDialog({
           {tab === 'assets' && (
             <div className="mt-4 space-y-3" data-testid="r1pt-tab-assets">
               <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div className="rounded border border-slate-200 p-2 dark:border-slate-800">
-                  <div className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                <div className="rounded border border-[var(--color-border)] p-2">
+                  <div className="text-[15px] font-semibold text-[var(--color-text-primary)]">
                     {readiness.embeddedDataImages + readiness.blobImages + readiness.sameOriginImages}
                   </div>
-                  <div className="text-slate-500 dark:text-slate-400">Localizable Images</div>
+                  <div className="text-[var(--color-text-secondary)]">Localizable Images</div>
                 </div>
-                <div className="rounded border border-slate-200 p-2 dark:border-slate-800">
-                  <div className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                <div className="rounded border border-[var(--color-border)] p-2">
+                  <div className="text-[15px] font-semibold text-[var(--color-text-primary)]">
                     {readiness.provisionedFonts.length}
                   </div>
-                  <div className="text-slate-500 dark:text-slate-400">SIL OFL 1.1 Fonts</div>
+                  <div className="text-[var(--color-text-secondary)]">SIL OFL 1.1 Fonts</div>
                 </div>
-                <div className="rounded border border-slate-200 p-2 dark:border-slate-800">
-                  <div className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                <div className="rounded border border-[var(--color-border)] p-2">
+                  <div className="text-[15px] font-semibold text-[var(--color-text-primary)]">
                     {trustSummary.activeOfficialCount + trustSummary.activeInstitutionCount}
                   </div>
-                  <div className="text-slate-500 dark:text-slate-400">Provisioned Keys</div>
+                  <div className="text-[var(--color-text-secondary)]">Provisioned Keys</div>
                 </div>
               </div>
 
               {readiness.remoteUrls.length > 0 && (
-                <div className="rounded border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="rounded border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] p-2.5 text-[11px] text-[var(--color-on-warning-muted)]">
                   <div className="font-semibold">Unresolved External Image URLs</div>
                   <ul className="mt-1 list-disc space-y-0.5 ps-4 font-mono text-[10px]">
                     {readiness.remoteUrls.map((u) => (
@@ -693,19 +693,19 @@ export function R1ptPackageDialog({
               )}
 
               <div>
-                <div className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+                <div className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
                   Provisioned Offline Font Packs (SIL OFL-1.1)
                 </div>
-                <div className="max-h-48 space-y-1 overflow-y-auto rounded border border-slate-200 p-2 text-[11px] dark:border-slate-800">
+                <div className="max-h-48 space-y-1 overflow-y-auto rounded border border-[var(--color-border)] p-2 text-[11px]">
                   {readiness.provisionedFonts.map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between gap-2 rounded px-1.5 py-1 odd:bg-slate-50 dark:odd:bg-slate-950/40"
+                      className="flex items-center justify-between gap-2 rounded px-1.5 py-1 odd:bg-[var(--color-background-surface)]"
                     >
-                      <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                      <span className="truncate font-medium text-[var(--color-text-primary)]">
                         {f.family} ({f.script} · {f.weight})
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-secondary)]">
                         {f.spdx} · {(f.byteLength / 1024).toFixed(1)} KB
                       </span>
                     </div>
@@ -713,7 +713,7 @@ export function R1ptPackageDialog({
                 </div>
               </div>
 
-              <div className="rounded border border-slate-200 p-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
+              <div className="rounded border border-[var(--color-border)] p-2.5 text-[11px] text-[var(--color-text-secondary)]">
                 Trust Store: {trustSummary.activeOfficialCount} active official key(s),{' '}
                 {trustSummary.activeInstitutionCount} institution key(s),{' '}
                 {trustSummary.revokedCount} revoked, {trustSummary.expiredCount} expired (private keys never bundled).
@@ -730,9 +730,9 @@ export function R1ptPackageDialog({
           aria-modal="true"
           aria-label="Offline .r1pt Preview"
           data-testid="studio-r1pt-preview-overlay"
-          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950"
+          className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--color-background-body)]"
         >
-          <div className="flex items-center justify-between border-b border-white/10 bg-[#141a17] px-4 py-2 text-xs text-slate-100">
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2 text-xs text-[var(--color-text-primary)]">
             <span className="font-semibold">
               Studio Offline Preview · {previewPackage.fileName}
             </span>
@@ -740,7 +740,7 @@ export function R1ptPackageDialog({
               type="button"
               onClick={() => setPreviewPackage(null)}
               data-testid="studio-r1pt-preview-close"
-              className="rounded border border-white/20 px-3 py-1 text-xs font-medium text-white hover:bg-white/10"
+              className="rounded border border-[var(--color-border-control)] px-3 py-1 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]"
             >
               Back to Studio
             </button>

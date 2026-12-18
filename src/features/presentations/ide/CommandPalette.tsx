@@ -147,7 +147,7 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/20 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[12vh]"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -158,12 +158,12 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
         aria-modal="true"
         aria-label={mode === 'commands' ? 'Command palette' : 'Quick open'}
         onKeyDown={onKeyDown}
-        className="w-[min(560px,92vw)] overflow-hidden rounded-[8px] border border-slate-200 bg-white shadow-elevated dark:border-slate-800 dark:bg-slate-950"
+        className="w-[min(560px,92vw)] overflow-hidden rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-high)]"
       >
-        <div className="flex items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+        <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3">
           {mode === 'commands' ? (
             <Terminal
-              className="h-3.5 w-3.5 shrink-0 text-slate-400"
+              className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]"
               strokeWidth={1.75}
               aria-hidden
             />
@@ -175,10 +175,10 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
             placeholder={mode === 'commands' ? 'Type a command…' : 'Go to slide or file…'}
             aria-label={mode === 'commands' ? 'Command' : 'Quick open query'}
             data-testid="ide-palette-input"
-            className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-slate-400"
+            className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--color-text-disabled)]"
             spellCheck={false}
           />
-          <kbd className="shrink-0 rounded-[4px] border border-slate-200 px-1 font-mono text-[10px] text-slate-500 dark:border-slate-800">
+          <kbd className="shrink-0 rounded-[4px] border border-[var(--color-border)] px-1 font-mono text-[10px] text-[var(--color-text-secondary)]">
             Esc
           </kbd>
         </div>
@@ -189,7 +189,7 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
           className="r1-scroll-none max-h-[46vh] overflow-y-auto py-1"
         >
           {filtered.length === 0 && (
-            <li className="px-3 py-2 text-[12px] text-slate-500">No matches</li>
+            <li className="px-3 py-2 text-[12px] text-[var(--color-text-secondary)]">No matches</li>
           )}
           {filtered.map((item, i) => (
             <li key={item.id}>
@@ -204,13 +204,13 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
                 className={cn(
                   'flex w-full items-center gap-2 px-3 py-1.5 text-start text-[12px]',
                   i === cursor
-                    ? 'bg-blue-50 text-blue-900 dark:bg-blue-950/60 dark:text-blue-100'
-                    : 'text-slate-700 dark:text-slate-300',
+                    ? 'bg-[var(--color-accent-muted)] text-[var(--color-accent)]'
+                    : 'text-[var(--color-text-primary)]',
                 )}
               >
                 {item.icon === 'file' ? (
                   <FileCode2
-                    className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]"
                     strokeWidth={1.75}
                     aria-hidden
                   />
@@ -218,7 +218,7 @@ export function CommandPalette({ open, mode, commands, onClose }: CommandPalette
                   <span className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 )}
                 <span className="truncate">{item.label}</span>
-                <span className="ms-auto shrink-0 text-[10px] text-slate-400">{item.detail}</span>
+                <span className="ms-auto shrink-0 text-[10px] text-[var(--color-text-disabled)]">{item.detail}</span>
               </button>
             </li>
           ))}

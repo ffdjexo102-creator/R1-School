@@ -97,15 +97,25 @@ contextBridge.exposeInMainWorld('r1Desktop', {
 // armed on `document` because documentElement is not yet a Node when the
 // sandboxed preload executes.
 (() => {
-  let last = null;
+  const ALLOWED_PALETTES = new Set(['green', 'monochrome', 'saffron', 'sky-day', 'sky-night', 'red']);
+  let lastKey = null;
+  const resolvePalette = (el) => {
+    const raw =
+      el.getAttribute('data-r1-palette') ||
+      (el.getAttribute('data-astryx-theme') || '').replace(/^r1-/, '') ||
+      'green';
+    return ALLOWED_PALETTES.has(raw) ? raw : 'green';
+  };
   const send = () => {
     try {
       const el = document.documentElement;
       if (!el) return;
-      const dark = el.classList.contains('dark');
-      if (dark !== last) {
-        last = dark;
-        ipcRenderer.send('r1:theme-changed', dark);
+      const dark = el.classList.contains('dark') || el.getAttribute('data-theme') === 'dark';
+      const palette = resolvePalette(el);
+      const key = `${dark ? 'd' : 'l'}:${palette}`;
+      if (key !== lastKey) {
+        lastKey = key;
+        ipcRenderer.send('r1:theme-changed', { dark, palette });
       }
     } catch { /* never break the host page */ }
   };
@@ -114,7 +124,7 @@ contextBridge.exposeInMainWorld('r1Desktop', {
       new MutationObserver(send).observe(document, {
         subtree: true,
         attributes: true,
-        attributeFilter: ['class'],
+        attributeFilter: ['class', 'data-r1-palette', 'data-astryx-theme', 'data-theme'],
       });
       send();
     } catch {

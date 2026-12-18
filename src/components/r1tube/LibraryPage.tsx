@@ -47,7 +47,7 @@ export function LibraryPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">{t(titleKey)}</h1>
+      <h1 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)]">{t(titleKey)}</h1>
 
       <VideoGrid
         videos={items}
@@ -62,7 +62,7 @@ export function LibraryPage({
         <div className="flex justify-center">
           <Link
             href={actionHref}
-            className="rounded-full bg-slate-900 px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:bg-slate-100 dark:text-slate-900"
+            className="rounded-full bg-[var(--color-accent)] px-5 py-2 text-sm font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)]"
           >
             {t(actionLabelKey)}
           </Link>

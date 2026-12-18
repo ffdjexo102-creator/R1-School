@@ -47,8 +47,8 @@ export default function UpdatePasswordPage() {
 
   if (isLoading) {
     return (
-      <div className="ink-scope flex min-h-screen items-center justify-center bg-ink-0 p-8">
-        <div className="h-6 w-6 border-2 border-bone-4 border-t-transparent rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-background-body)] p-8">
+        <div className="h-6 w-6 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -59,46 +59,46 @@ export default function UpdatePasswordPage() {
       subtitle="Choose a strong password for your account."
       brandTitle={
         <>
-          New password, <em className="not-italic text-ember">same progress.</em>
+          New password, <em className="not-italic text-[var(--color-text-accent)]">same progress.</em>
         </>
       }
       brandSub="Your lessons, XP and streaks stay exactly as they were — only the key to your account changes."
       brandFooter={
-        <span className="text-[13px] text-bone-3">
+        <span className="text-[13px] text-[var(--color-text-secondary)]">
           Use at least 6 characters. A short passphrase beats a short guess.
         </span>
       }
     >
       <Link
         href="/auth/login"
-        className="ink-underline inline-flex items-center gap-2 text-xs font-semibold text-bone-3 transition-colors hover:text-bone"
+        className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
       >
         <ArrowLeft className="h-4 w-4" /> Back to Sign In
       </Link>
 
       {error && (
         <div className={alertError}>
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {success ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-5">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+        <div className="flex flex-col items-start gap-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border-success)] bg-[var(--color-success-muted)] px-4 py-5">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--color-icon-success)]" />
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-bone">Password updated</h3>
-            <p className="text-xs leading-relaxed text-bone-2">
+            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Password updated</h3>
+            <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
               Redirecting you to sign in with your new password…
             </p>
           </div>
         </div>
       ) : (
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-bone-2">New Password</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-[var(--color-text-primary)]">New Password</label>
             <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-bone-3" />
+              <Lock className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-icon-secondary)]" />
               <Input
                 type="password"
                 required
@@ -106,15 +106,15 @@ export default function UpdatePasswordPage() {
                 placeholder="At least 6 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`${inputInk} pl-10`}
+                className={`${inputInk} ps-10`}
               />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-bone-2">Confirm Password</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-[var(--color-text-primary)]">Confirm Password</label>
             <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-bone-3" />
+              <Lock className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-icon-secondary)]" />
               <Input
                 type="password"
                 required
@@ -122,14 +122,14 @@ export default function UpdatePasswordPage() {
                 placeholder="Re-enter your new password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className={`${inputInk} pl-10`}
+                className={`${inputInk} ps-10`}
               />
             </div>
           </div>
 
-          <button type="submit" disabled={submitting} className={`${btnInkPrimary} h-12 w-full`}>
+          <button type="submit" disabled={submitting} className={`${btnInkPrimary} h-11 w-full`}>
             {submitting ? (
-              <div className="h-4 w-4 border-2 border-ink-0 border-t-transparent rounded-full animate-spin" />
+              <div className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
               'Update Password'
             )}

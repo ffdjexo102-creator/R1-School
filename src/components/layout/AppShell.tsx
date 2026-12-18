@@ -57,21 +57,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
-  if (isAuthPage) {
-    return <div className="min-h-screen bg-background text-foreground w-full transition-colors duration-200">{children}</div>;
-  }
-
-  if (isLandingPage || isWelcomePage || isStandalonePage) {
-    return <div className="min-h-screen bg-background text-foreground w-full transition-colors duration-200">{children}</div>;
+  if (isAuthPage || isLandingPage || isWelcomePage || isStandalonePage) {
+    return (
+      <div className="min-h-screen w-full bg-[var(--color-background-body)] text-[var(--color-text-primary)] transition-colors duration-200">
+        {children}
+      </div>
+    );
   }
 
   return (
     <ChatProvider>
       <WelcomeGate>
         <MobileNavVisibilityProvider>
-          <div className="flex h-screen w-full overflow-hidden bg-background text-foreground transition-colors duration-200">
+          <div className="flex h-screen w-full overflow-hidden bg-[var(--color-background-body)] text-[var(--color-text-primary)] transition-colors duration-200">
             <Sidebar collapsed={sidebarCollapsed} />
-            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[var(--color-background-body)]">
               <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
               <MobileHeader />
               {/* Route-group layouts (app)/(workspace) supply the main element */}

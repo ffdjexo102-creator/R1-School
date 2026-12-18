@@ -37,7 +37,7 @@ export const metadata: Metadata = {
  */
 export default function LandingPage() {
   return (
-    <main className="ink-scope relative isolate min-h-screen overflow-x-clip bg-ink-0 text-bone">
+    <main className="ink-scope relative isolate min-h-screen overflow-x-clip bg-[var(--color-background-body)] text-[var(--color-text-primary)]">
       <div
         aria-hidden="true"
         className="bg-noise pointer-events-none fixed inset-0 opacity-[0.035]"

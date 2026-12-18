@@ -113,7 +113,7 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
   return (
     <div
       ref={rootRef}
-      className="flex h-dvh w-full flex-col bg-slate-950 text-slate-100"
+      className="flex h-dvh w-full flex-col bg-[var(--color-background-body)] text-[var(--color-text-primary)]"
       data-testid="public-presentation-viewer"
       data-slide={position}
     >
@@ -133,7 +133,7 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
           {model.slide ? (
             <SlideStage slideId={model.slide.id} reduced={reduced} step={model.buildStep} leaving={leaving} />
           ) : (
-            <p className="text-sm text-slate-400">This presentation has no visible slides.</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">This presentation has no visible slides.</p>
           )}
         </button>
 
@@ -144,7 +144,7 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
           disabled={position <= 1 && model.buildStep <= 0}
           aria-label="Previous slide"
           data-testid="public-prev"
-          className="absolute start-2 top-1/2 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-slate-200 opacity-0 transition-opacity hover:bg-slate-900 focus-visible:opacity-100 disabled:pointer-events-none disabled:opacity-0 sm:opacity-60 sm:hover:opacity-100"
+          className="absolute start-2 top-1/2 -translate-y-1/2 rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] p-2 text-[var(--color-text-primary)] opacity-0 shadow-[var(--shadow-low)] transition-opacity hover:bg-[var(--color-background-hover)] focus-visible:opacity-100 disabled:pointer-events-none disabled:opacity-0 sm:opacity-75 sm:hover:opacity-100"
         >
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
@@ -154,16 +154,16 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
           disabled={position >= total && model.buildStep >= plan.total}
           aria-label="Next slide"
           data-testid="public-next"
-          className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-slate-200 opacity-0 transition-opacity hover:bg-slate-900 focus-visible:opacity-100 disabled:pointer-events-none disabled:opacity-0 sm:opacity-60 sm:hover:opacity-100"
+          className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] p-2 text-[var(--color-text-primary)] opacity-0 shadow-[var(--shadow-low)] transition-opacity hover:bg-[var(--color-background-hover)] focus-visible:opacity-100 disabled:pointer-events-none disabled:opacity-0 sm:opacity-75 sm:hover:opacity-100"
         >
           <ChevronRight size={20} aria-hidden="true" />
         </button>
       </div>
 
       {/* Controls */}
-      <div className="shrink-0 border-t border-white/10 bg-slate-950/90 px-3 py-2">
+      <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-3 py-2">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-300" data-testid="public-title">
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--color-text-primary)]" data-testid="public-title">
             {title}
           </span>
           {discussable && (
@@ -173,13 +173,13 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
               aria-expanded={showComments}
               aria-label="Comments"
               data-testid="public-comments-toggle"
-              className="rounded-md p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-[var(--radius-element,6px)] p-1.5 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
             >
               <MessageSquare size={16} aria-hidden="true" />
             </button>
           )}
           <span
-            className="shrink-0 tabular-nums text-xs text-slate-400"
+            className="shrink-0 tabular-nums text-xs text-[var(--color-text-secondary)]"
             data-testid="public-counter"
             aria-label={`Slide ${position} of ${total}`}
           >
@@ -190,14 +190,14 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
             onClick={toggleFullscreen}
             aria-label={fullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}
             data-testid="public-fullscreen"
-            className="rounded-md p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-[var(--radius-element,6px)] p-1.5 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
           >
             {fullscreen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           </button>
         </div>
-        <div className="mx-auto mt-1.5 h-0.5 max-w-5xl overflow-hidden rounded-full bg-white/10">
+        <div className="mx-auto mt-1.5 h-0.5 max-w-5xl overflow-hidden rounded-full bg-[var(--color-border)]">
           <div
-            className="h-full bg-slate-400 transition-[width] duration-300"
+            className="h-full bg-[var(--color-accent)] transition-[width] duration-300"
             style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
             data-testid="public-progress"
           />
@@ -206,7 +206,7 @@ function Viewer({ title, role, presentationId, token }: Omit<PublicPresentationV
 
       {discussable && showComments && (
         <section
-          className="max-h-[40dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-slate-900"
+          className="max-h-[40dvh] shrink-0 overflow-y-auto border-t border-[var(--color-border)] bg-[var(--color-background-surface)]"
           aria-label="Comments"
           data-testid="public-comments"
         >

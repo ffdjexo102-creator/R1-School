@@ -45,22 +45,22 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
   const otherAccounts = allAccounts.filter((a) => a.email.toLowerCase() !== user?.email.toLowerCase());
 
   return (
-    <header className="hidden md:flex h-14 shrink-0 border-b border-border bg-navigation text-foreground z-20 px-6 items-center justify-between transition-colors duration-200">
+    <header className="hidden md:flex h-14 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)] z-20 px-6 items-center justify-between transition-colors duration-200">
       {/* Left Controls */}
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
           size="icon"
           onClick={onToggleSidebar}
-          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
+          className="h-8 w-8 text-[var(--color-icon-secondary)] hover:text-[var(--color-text-primary)]"
           title={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           aria-label={sidebarCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           aria-expanded={!sidebarCollapsed}
         >
           {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </Button>
-        <div className="h-5 w-px bg-border hidden sm:block" />
-        <span className="hidden lg:inline text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="h-5 w-px bg-[var(--color-border)] hidden sm:block" />
+        <span className="hidden lg:inline text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('header.academicYear')}
         </span>
       </div>
@@ -90,25 +90,21 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
 
         {isAuthenticated && user ? (
           <>
-            {/* Academic progress — restrained */}
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary border border-border text-foreground text-xs font-medium">
-              <Award className="h-3.5 w-3.5 text-primary" />
+            {/* Academic progress — Astryx Token/Chip style */}
+            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-[var(--radius-full)] bg-[var(--color-background-muted)] border border-[var(--color-border)] text-[var(--color-text-primary)] text-xs font-medium">
+              <Award className="h-3.5 w-3.5 text-[var(--color-icon-accent)]" />
               <span className="tabular-nums">Level {user.level} · {user.xp.toLocaleString()} pts</span>
             </div>
 
             <NotificationBell userId={user.id} />
 
-            <div className="h-5 w-px bg-border hidden sm:block" />
-            {/* Account menu - shared Menu primitive: portalled, Escape,
-                outside-click and roving focus all come from the primitive. */}
+            <div className="h-5 w-px bg-[var(--color-border)] hidden sm:block" />
             <Menu
               label={t('account.menu')}
               open={userMenuOpen}
               onOpenChange={setUserMenuOpen}
               align="end"
               width="w-64"
-              // The trigger carries an avatar, a first name and a chevron, so it
-              // sizes itself instead of inheriting the icon-only square.
               triggerClassName="h-9 px-1.5"
               trigger={
                 <span className="flex items-center gap-2">
@@ -116,22 +112,22 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
                     src={user.avatarUrl}
                     name={user.displayName}
                     size="sm"
-                    className="h-7 w-7 rounded border border-slate-200 dark:border-slate-700"
+                    className="h-7 w-7 rounded-[var(--radius-element,8px)] border border-[var(--color-border)]"
                   />
-                  <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  <span className="text-sm font-medium text-[var(--color-text-primary)]">
                     {user.displayName.split(' ')[0]}
                   </span>
-                  <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--color-icon-secondary)]" />
                 </span>
               }
             >
               {(closeMenu) => (
                 <>
-                  <div className="px-2 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="px-2.5 py-2 border-b border-[var(--color-border)] mb-1">
+                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                       {user.displayName}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
+                    <p className="text-xs text-[var(--color-text-secondary)] truncate">{user.email}</p>
                   </div>
 
                   <MenuItem
@@ -189,12 +185,12 @@ export function Header({ sidebarCollapsed, onToggleSidebar }: { sidebarCollapsed
         ) : (
           <div className="flex items-center gap-3">
             <Link href="/auth/login">
-              <Button variant="ghost" className="font-semibold text-xs gap-1.5 dark:text-slate-300">
+              <Button variant="ghost" className="font-semibold text-xs gap-1.5">
                 <LogIn className="h-4 w-4" /> {t('header.signIn')}
               </Button>
             </Link>
             <Link href="/auth/signup">
-              <Button className="font-semibold text-xs shadow-sm">
+              <Button className="font-semibold text-xs">
                 {t('header.createAccount')}
               </Button>
             </Link>

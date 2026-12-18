@@ -43,8 +43,7 @@ export default function ChatAvatar({
       ) : (
         <div
           className={cn(
-            'rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold flex items-center justify-center select-none',
-            'dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/70',
+            'rounded-full bg-[var(--color-accent-muted)] text-[var(--color-text-accent)] border border-[var(--color-border-accent)] font-semibold flex items-center justify-center select-none',
             className,
           )}
         >
@@ -54,7 +53,7 @@ export default function ChatAvatar({
       {online && (
         <span
           aria-label="Online"
-          className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+          className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-[var(--color-success)] ring-2 ring-[var(--color-background-card)]"
         />
       )}
     </div>

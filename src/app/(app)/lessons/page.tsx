@@ -111,7 +111,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
   };
 
   return (
-    <li className="border-t border-slate-200 last:border-b dark:border-slate-800">
+    <li className="border-t border-[var(--color-border)] last:border-b">
       <div className="group flex items-center gap-4 py-4">
         <R1Index n={index + 1} />
         <Link
@@ -119,10 +119,10 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
           className="min-w-0 flex-1"
           aria-label={`${lesson.title} — ${state.label}`}
         >
-          <span className="block truncate text-[14px] font-semibold text-slate-900 group-hover:underline group-hover:underline-offset-4 dark:text-slate-100">
+          <span className="block truncate text-[14px] font-semibold text-[var(--color-text-primary)] group-hover:underline group-hover:underline-offset-4">
             {lesson.title}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-slate-500">
+          <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
             {lesson.subject} · {lesson.stage} · {t('lessons.levelOf', { level: formatNumber(lesson.level) })} · {state.label}
             {' · '}
             {new Date(lesson.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
@@ -132,7 +132,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
           type="button"
           onClick={handleDelete}
           disabled={deleting}
-          className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-red-500 disabled:opacity-50"
+          className="flex h-8 w-8 shrink-0 items-center justify-center text-[var(--color-text-disabled)] transition-colors hover:text-[var(--color-text-error)] disabled:opacity-50"
           title={t('lessons.deleteLesson')}
           aria-label={t('lessons.deleteLessonAria', { title: lesson.title })}
         >
@@ -144,7 +144,7 @@ function LessonRow({ lesson, index, onDeleted }: { lesson: AiLesson; index: numb
         </button>
         <Link
           href={`/lessons/${lesson.id}`}
-          className="hidden shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 sm:block"
+          className="hidden shrink-0 text-[var(--color-text-disabled)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-text-primary)] sm:block"
           aria-hidden="true"
           tabIndex={-1}
         >
@@ -299,17 +299,17 @@ export default function LessonsPage() {
 
       {/* ── New lesson — the single primary action, flat register entry ── */}
       <R1Section label={t('lessons.newLesson')}>
-        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]" aria-hidden="true" />
               <Input
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 placeholder={t('lessons.topicPlaceholder')}
                 aria-label={t('lessons.topicLabel')}
-                className="h-12 bg-white ps-10 text-[13.5px] placeholder:text-slate-400 dark:bg-slate-900"
+                className="h-12 ps-10 text-[13.5px]"
               />
             </div>
             <Button
@@ -325,8 +325,8 @@ export default function LessonsPage() {
           </div>
 
           {/* Academic context — quiet control row on a hairline */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--color-border)] pt-4">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">
               {t('lessons.context')}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -366,9 +366,9 @@ export default function LessonsPage() {
                 ))}
               </Select>
             </div>
-            <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] tabular-nums text-[var(--color-text-secondary)]">
               {r1MatchesSubject && r1Snapshot ? (
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <span className="font-semibold text-[var(--color-text-primary)]">
                   {t('lessons.r1Placement', {
                     domain: r1Snapshot.domain.name,
                     stage: formatNumber(r1Snapshot.placement.stage_number),
@@ -382,7 +382,7 @@ export default function LessonsPage() {
           </div>
 
           {createError && (
-            <div className="mt-4 flex items-start gap-2 border-t border-slate-200 pt-4 text-[13px] text-red-700 dark:border-slate-800 dark:text-red-300" role="alert">
+            <div className="mt-4 flex items-start gap-2 border-t border-[var(--color-border-error)] bg-[var(--color-error-muted)] rounded-[var(--radius-element,8px)] p-3 text-[13px] text-[var(--color-on-error-muted)]" role="alert">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p className="flex-1">{createError}</p>
               <button onClick={handleSearch} className="shrink-0 text-xs font-semibold underline underline-offset-4 hover:no-underline">
@@ -392,14 +392,14 @@ export default function LessonsPage() {
           )}
 
           {result && (
-            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="mt-4 border-t border-[var(--color-border)] pt-4">
               <div className="flex items-center gap-4">
                 <R1Index n={myLessons.length + 1} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-semibold text-slate-900 dark:text-slate-100">
+                  <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
                     {result.title}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
                     {t('lessons.plannedWhenOpen', {
                       subject: result.subject,
                       stage: result.stage,
@@ -428,19 +428,19 @@ export default function LessonsPage() {
         {loadingLessons ? (
           <ol className="mt-1" aria-live="polite" aria-label={t('lessons.loadingLessons')}>
             {[0, 1, 2].map((i) => (
-              <li key={i} className="flex items-center gap-4 border-t border-slate-200 py-4 last:border-b dark:border-slate-800">
-                <span className="h-3 w-7 bg-slate-100 dark:bg-slate-800" aria-hidden="true" />
+              <li key={i} className="flex items-center gap-4 border-t border-[var(--color-border)] py-4 last:border-b">
+                <span className="h-3 w-7 rounded bg-[var(--color-background-surface)] animate-pulse" aria-hidden="true" />
                 <span className="flex-1 space-y-2" aria-hidden="true">
-                  <span className="block h-3.5 w-2/3 bg-slate-100 dark:bg-slate-800" />
-                  <span className="block h-2.5 w-1/3 bg-slate-100 dark:bg-slate-800" />
+                  <span className="block h-3.5 w-2/3 rounded bg-[var(--color-background-surface)] animate-pulse" />
+                  <span className="block h-2.5 w-1/3 rounded bg-[var(--color-background-surface)] animate-pulse" />
                 </span>
               </li>
             ))}
           </ol>
         ) : myLessons.length === 0 ? (
-          <div className="border-t border-slate-200 py-8 dark:border-slate-800">
-            <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('lessons.noLessons')}</p>
-            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+          <div className="border-t border-[var(--color-border)] py-8">
+            <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('lessons.noLessons')}</p>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--color-text-secondary)]">
               {t('lessons.noLessonsBody')}
             </p>
           </div>

@@ -22,9 +22,9 @@ import { cn } from '@/lib/utils';
 import { Select } from '@/components/ui/select';
 
 export const FIELD_LABEL =
-  'mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400';
+  'mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]';
 export const FIELD_INPUT =
-  'h-10 w-full rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-600';
+  'h-10 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-2.5 text-[13px] text-[var(--color-text-primary)] outline-none transition-colors placeholder:text-[var(--color-text-disabled)] hover:border-[var(--color-border-emphasized)] focus:border-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Label + control, so every form field gets identical vertical rhythm. */
 export function Field({

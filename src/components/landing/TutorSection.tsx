@@ -22,11 +22,11 @@ export default function TutorSection() {
               <SectionLabel index="02">Study Assistant</SectionLabel>
             </div>
             <div data-reveal="title" className="mt-5">
-              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-bone">
+              <h2 className="ink-display text-[clamp(1.9rem,3.2vw,3.1rem)] text-[var(--color-text-primary)]">
                 <MaskText>An AI tutor that already knows your course.</MaskText>
               </h2>
             </div>
-            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-bone-2">
+            <p data-reveal="lede" className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--color-text-secondary)]">
               Gemini, wrapped in the product: persona, model and power preset sit one click away,
               and every answer lands in a thread you can copy, keep and come back to.
             </p>

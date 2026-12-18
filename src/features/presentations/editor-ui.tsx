@@ -26,25 +26,24 @@ const SIZES: Record<Size, { box: string; text: string; gap: string }> = {
 
 const VARIANTS = {
   // Default: no chrome until hover. The workhorse of dense toolbars.
-  ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:active:bg-slate-700',
+  ghost: 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] active:bg-[var(--color-background-surface)]',
   // Slightly recessed: for controls that live on a tinted surface.
-  subtle: 'bg-slate-100 text-slate-700 hover:bg-slate-200 active:bg-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+  subtle: 'bg-[var(--color-background-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)] active:bg-[var(--color-background-surface)]',
   // Bordered: for secondary actions that need an edge (dialog footers).
-  outline: 'border border-slate-300 bg-transparent text-slate-700 hover:border-slate-400 hover:bg-slate-100 active:bg-slate-200 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800',
+  outline: 'border border-[var(--color-border-control)] bg-transparent text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-background-hover)]',
   // The single loud action on a surface.
-  primary: 'bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white',
+  primary: 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
   // Destructive, still quiet until hover.
-  danger: 'text-slate-500 hover:bg-red-50 hover:text-red-600 active:bg-red-100 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-300',
+  danger: 'text-[var(--color-text-secondary)] hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)]',
 } as const;
 
 export type ButtonVariant = keyof typeof VARIANTS;
 
 const BASE =
-  'relative inline-flex select-none items-center justify-center rounded-[5px] font-medium ' +
+  'relative inline-flex select-none items-center justify-center rounded-[var(--radius-element,5px)] font-medium ' +
   'transition-[background-color,color,border-color,box-shadow,transform] duration-100 ease-out ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ' +
-  'focus-visible:ring-slate-900/70 focus-visible:ring-offset-white ' +
-  'dark:focus-visible:ring-slate-100/70 dark:focus-visible:ring-offset-slate-950 ' +
+  'focus-visible:ring-[var(--color-accent)] ' +
   'disabled:pointer-events-none disabled:opacity-35 disabled:saturate-0 ' +
   'active:translate-y-px';
 
@@ -109,7 +108,7 @@ export function ToolButton({
           s.gap,
           iconOnly && 'px-0',
           VARIANTS[variant],
-          active && 'bg-slate-900 text-white hover:bg-slate-900 hover:text-white active:bg-slate-950 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-100',
+          active && 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
           className,
         )}
         {...rest}
@@ -120,16 +119,15 @@ export function ToolButton({
       <span
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute z-50 hidden max-w-[15rem] flex-wrap items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-slate-900 px-1.5 py-1',
-          'text-[11px] font-medium leading-none text-white shadow-lg',
+          'pointer-events-none absolute z-50 hidden max-w-[15rem] flex-wrap items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-1.5 py-1',
+          'text-[11px] font-medium leading-none text-[var(--color-text-primary)] shadow-[var(--shadow-high)]',
           'opacity-0 transition-opacity duration-100 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100',
-          'dark:bg-slate-100 dark:text-slate-900',
           tipPos,
           tipClassName,
         )}
       >
         {label}
-        {keys && <span className="text-white/55 dark:text-slate-500">{keys}</span>}
+        {keys && <span className="text-[var(--color-text-disabled)]">{keys}</span>}
       </span>
     </span>
   );
@@ -139,7 +137,7 @@ export function ToolDivider({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('mx-1 h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-800', className)}
+      className={cn('mx-1 h-5 w-px shrink-0 bg-[var(--color-border)]', className)}
     />
   );
 }
@@ -163,7 +161,7 @@ export function Segmented<T extends string>({ value, options, onChange, size = '
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-[6px] bg-slate-100 p-0.5 dark:bg-slate-800',
+        'inline-flex shrink-0 items-center gap-0.5 rounded-[var(--radius-element,6px)] bg-[var(--color-background-surface)] p-0.5',
         className,
       )}
     >
@@ -181,14 +179,14 @@ export function Segmented<T extends string>({ value, options, onChange, size = '
             onClick={() => onChange(o.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1 rounded-[4px] font-medium transition-colors duration-100',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/60 dark:focus-visible:ring-slate-100/60',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
               'disabled:pointer-events-none disabled:opacity-35',
               s.box,
               s.text,
               o.label ? 'px-2' : 'px-0',
               on
-                ? 'bg-white text-slate-900 shadow-subtle dark:bg-slate-950 dark:text-slate-50'
-                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
+                ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)] shadow-[var(--shadow-low)]'
+                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
             )}
           >
             {o.icon}
@@ -203,10 +201,10 @@ export function Segmented<T extends string>({ value, options, onChange, size = '
 // ─── Fields ───────────────────────────────────────────────────────────────────
 
 const FIELD =
-  'h-7 w-full min-w-0 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs text-slate-800 ' +
-  'tabular-nums transition-colors duration-100 placeholder:text-slate-400 ' +
-  'hover:border-slate-300 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 ' +
-  'disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-600';
+  'h-7 w-full min-w-0 rounded-[var(--radius-element,5px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-1.5 text-xs text-[var(--color-text-primary)] ' +
+  'tabular-nums transition-colors duration-100 placeholder:text-[var(--color-text-disabled)] ' +
+  'hover:border-[var(--color-border-emphasized)] focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] ' +
+  'disabled:opacity-40';
 
 export function Field({
   label,
@@ -223,7 +221,7 @@ export function Field({
 }) {
   return (
     <label htmlFor={htmlFor} title={title} className={cn('flex min-w-0 flex-col gap-1', className)}>
-      {label && <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">{label}</span>}
+      {label && <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">{label}</span>}
       {children}
     </label>
   );
@@ -333,7 +331,7 @@ export function NumberField({
           className={cn('r1-number pe-6', FIELD)}
         />
         {suffix && (
-          <span className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
+          <span className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 text-[10px] text-[var(--color-text-disabled)]">
             {suffix}
           </span>
         )}
@@ -373,7 +371,7 @@ export function SelectField({
         aria-label={label || title}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-[5px] border-slate-200 bg-transparent dark:border-slate-800 dark:bg-slate-900"
+        className="w-full rounded-[5px] border-[var(--color-border-control)] bg-[var(--color-background-card)]"
       >
         {options.map((o) =>
           typeof o === 'string' ? (
@@ -407,7 +405,7 @@ export function ColorField({
   return (
     <Field label={label} className={className} htmlFor={`${fieldId}-value`}>
       <div className="flex items-center gap-1">
-        <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-[5px] border border-slate-200 dark:border-slate-800">
+        <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-[5px] border border-[var(--color-border)]">
           <input
             id={`${fieldId}-swatch`}
             name={`${fieldId}-swatch`}
@@ -432,7 +430,7 @@ export function ColorField({
             onClick={() => onChange('')}
             aria-label="No fill"
             title="No fill"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <path d="M5 19 19 5" />
@@ -464,8 +462,8 @@ export function CheckField({
     <label
       title={title}
       className={cn(
-        'flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-[5px] px-1 text-xs text-slate-600 transition-colors',
-        'hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+        'flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-[5px] px-1 text-xs text-[var(--color-text-secondary)] transition-colors',
+        'hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]',
         className,
       )}
     >
@@ -475,7 +473,7 @@ export function CheckField({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="r1-check h-3.5 w-3.5 shrink-0 rounded-[3px] border border-slate-300 accent-slate-900 dark:border-slate-600 dark:accent-slate-100"
+        className="r1-check h-3.5 w-3.5 shrink-0 rounded-[3px] border border-[var(--color-border-control)] accent-[var(--color-accent)]"
       />
       <span className="truncate">{label}</span>
     </label>
@@ -504,14 +502,14 @@ export function PanelSection({
   const [open, setOpen] = React.useState(defaultOpen);
   const expanded = collapsible ? open : true;
   return (
-    <section className={cn('border-b border-slate-200/80 last:border-b-0 dark:border-slate-800/80', className)}>
+    <section className={cn('border-b border-[var(--color-border)] last:border-b-0', className)}>
       <div className={cn('flex items-center gap-1', dense ? 'px-2.5 py-1.5' : 'px-3 py-2')}>
         {collapsible ? (
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={expanded}
-            className="flex min-w-0 flex-1 items-center gap-1 rounded text-start text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 transition-colors hover:text-slate-700 dark:hover:text-slate-200"
+            className="flex min-w-0 flex-1 items-center gap-1 rounded text-start text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)] transition-colors hover:text-[var(--color-text-primary)]"
           >
             <svg
               width="9"
@@ -530,7 +528,7 @@ export function PanelSection({
             <span className="truncate">{title}</span>
           </button>
         ) : (
-          <h3 className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          <h3 className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
             {title}
           </h3>
         )}
@@ -617,8 +615,7 @@ export function Menu({
           role="menu"
           aria-label={label}
           className={cn(
-            'absolute z-40 mt-1 r1-scroll-none max-h-[min(24rem,70vh)] overflow-y-auto overscroll-contain rounded-[8px] border border-slate-200 bg-white p-1 shadow-elevated',
-            'dark:border-slate-800 dark:bg-slate-950',
+            'absolute z-40 mt-1 r1-scroll-none max-h-[min(24rem,70vh)] overflow-y-auto overscroll-contain rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-1 shadow-[var(--shadow-high)]',
             align === 'right' ? 'end-0' : 'start-0',
             width,
           )}
@@ -655,47 +652,47 @@ export function MenuItem({
       onClick={onClick}
       className={cn(
         'flex w-full items-center gap-2 rounded-[5px] px-2 py-1.5 text-start text-xs transition-colors duration-100',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900/50 dark:focus-visible:ring-slate-100/50',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)]',
         'disabled:pointer-events-none disabled:opacity-35',
         danger
-          ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60'
+          ? 'text-[var(--color-error)] hover:bg-[var(--color-error-muted)]'
           : active
-            ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50'
-            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+            ? 'bg-[var(--color-background-surface)] text-[var(--color-text-primary)]'
+            : 'text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]',
       )}
     >
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-slate-400">{icon}</span>
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--color-text-disabled)]">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="shrink-0 text-[10px] text-slate-400">{hint}</span>}
+      {hint && <span className="shrink-0 text-[10px] text-[var(--color-text-disabled)]">{hint}</span>}
     </button>
   );
 }
 
 export function MenuLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+    <div className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
       {children}
     </div>
   );
 }
 
 export function MenuDivider() {
-  return <div aria-hidden="true" className="my-1 h-px bg-slate-200 dark:bg-slate-800" />;
+  return <div aria-hidden="true" className="my-1 h-px bg-[var(--color-border)]" />;
 }
 
 // ─── Small display atoms ──────────────────────────────────────────────────────
 
 export function StatusDot({ tone }: { tone: 'idle' | 'busy' | 'ok' | 'warn' | 'error' }) {
   const map = {
-    idle: 'bg-slate-300 dark:bg-slate-700',
-    busy: 'bg-amber-500 animate-pulse',
-    ok: 'bg-emerald-500',
-    warn: 'bg-amber-500',
-    error: 'bg-red-500',
+    idle: 'bg-[var(--color-border-emphasized)]',
+    busy: 'bg-[var(--color-warning)] animate-pulse',
+    ok: 'bg-[var(--color-success)]',
+    warn: 'bg-[var(--color-warning)]',
+    error: 'bg-[var(--color-error)]',
   } as const;
   return <span aria-hidden="true" className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full', map[tone])} />;
 }
 
 export function EmptyHint({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-[11px] leading-relaxed text-slate-400">{children}</p>;
+  return <p className="px-1 text-[11px] leading-relaxed text-[var(--color-text-disabled)]">{children}</p>;
 }

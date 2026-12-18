@@ -3,17 +3,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  [
+    "inline-flex items-center gap-1.5 rounded-[var(--radius-full,9999px)] px-2.5 py-0.5",
+    "text-[var(--text-supporting-size,0.75rem)] font-medium leading-[1.3]",
+    "transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2",
+  ].join(" "),
   {
     variants: {
       variant: {
-        default: "border-transparent bg-accent text-accent-foreground hover:bg-accent/80",
-        secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive: "border-transparent bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/20",
-        success: "border-transparent bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-500/10 dark:text-green-400 dark:hover:bg-green-500/20",
-        warning: "border-transparent bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20",
-        ai: "border-transparent bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20",
-        outline: "text-foreground border border-border rounded-md",
+        default:
+          "border border-transparent bg-[var(--color-accent-muted)] text-[var(--color-text-accent)]",
+        secondary:
+          "border border-[var(--color-border)] bg-[var(--color-background-muted)] text-[var(--color-text-secondary)]",
+        destructive:
+          "border border-transparent bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]",
+        success:
+          "border border-transparent bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]",
+        warning:
+          "border border-transparent bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]",
+        ai:
+          "border border-transparent bg-[var(--color-info-muted)] text-[var(--color-on-info-muted)]",
+        outline:
+          "border border-[var(--color-border-emphasized)] bg-transparent text-[var(--color-text-primary)] rounded-[var(--radius-inner,4px)]",
       },
     },
     defaultVariants: {

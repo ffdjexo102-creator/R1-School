@@ -97,25 +97,25 @@ const SlideRow = memo(function SlideRow({
         onClick={onSelect}
         onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onSelect(); } }}
         className={cn(
-          'group block w-full cursor-pointer rounded-[6px] border p-1 text-start transition-colors duration-100',
+          'group block w-full cursor-pointer rounded-[var(--radius-element,6px)] border p-1 text-start transition-colors duration-100',
           active
-            ? 'border-slate-900 bg-slate-50 dark:border-slate-100 dark:bg-slate-800'
-            : 'border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-900',
-          flashing && 'border-emerald-500 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950/40',
+            ? 'border-[var(--color-accent)] bg-[var(--color-background-surface)]'
+            : 'border-transparent hover:border-[var(--color-border)] hover:bg-[var(--color-background-hover)]',
+          flashing && 'border-[var(--color-border-success)] bg-[var(--color-success-muted)]',
         )}
         aria-label={`${t('studio.filmstrip.aria', { n: index + 1 })}${slide.name ? `: ${slide.name}` : ''}`}
         aria-pressed={active}
         aria-current={active ? 'true' : undefined}
       >
         <span className="mb-1 flex items-center gap-1">
-          <span className={cn('w-4 shrink-0 text-center text-[10px] tabular-nums', active ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-400')}>
+          <span className={cn('w-4 shrink-0 text-center text-[10px] tabular-nums', active ? 'font-semibold text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]')}>
             {index + 1}
           </span>
-          <span className={cn('min-w-0 flex-1 truncate text-[11px]', active ? 'font-medium text-slate-900 dark:text-slate-100' : 'text-slate-500')}>
+          <span className={cn('min-w-0 flex-1 truncate text-[11px]', active ? 'font-medium text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)]')}>
             {slide.name || t('studio.filmstrip.untitled')}
           </span>
           {slide.hidden && (
-            <span className="shrink-0 text-[9px] font-medium uppercase tracking-wide text-slate-400">{t('studio.filmstrip.hidden')}</span>
+            <span className="shrink-0 text-[9px] font-medium uppercase tracking-wide text-[var(--color-text-disabled)]">{t('studio.filmstrip.hidden')}</span>
           )}
         </span>
         <SlideThumb slide={slide} cssVars={cssVars} />
@@ -166,8 +166,8 @@ export function SlideNavigator({ onNavigate }: { onNavigate?: () => void }) {
   const cssVars = useMemo(() => stageCssVars(doc.theme), [doc.theme]);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="slide-filmstrip">
-      <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-slate-200 px-2 dark:border-slate-800">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+      <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-[var(--color-border)] px-2">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
           {t('studio.filmstrip.title')} · {doc.slides.length}
         </span>
         <ToolButton

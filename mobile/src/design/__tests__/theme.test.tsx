@@ -108,6 +108,7 @@ describe('Android six-theme token system', () => {
         expect(contrast(t.text, t.background)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t.text, t.surface)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(t.primaryForeground, t.primary)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(scheme === 'dark' ? '#111111' : '#FFFFFF', t.danger)).toBeGreaterThanOrEqual(4.5);
       }
     }
 

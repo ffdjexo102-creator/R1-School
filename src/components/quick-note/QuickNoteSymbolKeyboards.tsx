@@ -30,7 +30,7 @@ export function QuickNoteSymbolKeyboards() {
 
   return (
     <div
-      className="rounded-lg border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-700 dark:bg-slate-800/40"
+      className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-2"
       aria-label="Symbol keyboard"
     >
       <div className="flex items-center gap-1.5" role="tablist" aria-label="Symbol categories">
@@ -43,10 +43,10 @@ export function QuickNoteSymbolKeyboards() {
             onClick={() => switchTab(t)}
             className={cn(
               'h-7 rounded-[6px] px-2.5 text-xs font-semibold transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
               tab === t
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-[var(--shadow-low)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]',
             )}
           >
             {t === 'math' ? 'Math' : 'Physics'}
@@ -81,9 +81,8 @@ export function QuickNoteSymbolKeyboards() {
             aria-label={`Insert ${entry.hint}`}
             className={cn(
               'flex h-8 items-center justify-center rounded-[6px] border text-[13px]',
-              'border-slate-200 bg-white text-slate-800 transition-colors hover:bg-slate-100',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
+              'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-overlay-hover)]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
             )}
           >
             {entry.display}

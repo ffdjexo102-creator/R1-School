@@ -94,10 +94,10 @@ function GuideNav({
   const linkClass = (href: string, exact?: boolean) => {
     const active = exact ? pathname === href : pathname?.startsWith(href);
     return cn(
-      'flex items-center gap-4 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+      'flex items-center gap-4 rounded-[var(--radius-element,12px)] px-3 py-2.5 text-sm font-medium transition-colors',
       active
-        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-        : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800',
+        ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+        : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]',
       collapsed && 'justify-center px-0'
     );
   };
@@ -112,7 +112,7 @@ function GuideNav({
       ))}
       {showStudio && (
         <>
-          <div className="my-3 border-t border-slate-200 dark:border-slate-800" />
+          <div className="my-3 border-t border-[var(--color-border)]" />
           <Link href="/teacher/r1tube" onClick={onNavigate} className={linkClass('/teacher/r1tube')} title={collapsed ? t('r1tube.nav.studio') : undefined}>
             <Clapperboard className="h-5 w-5 shrink-0" aria-hidden={true} />
             {!collapsed && <span className="truncate">{t('r1tube.nav.studio')}</span>}
@@ -198,7 +198,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
           at every breakpoint (QA: the p-4 phone step needs -mt-4/top-[-16px],
           not the -mt-6/top-[-24px] of the sm: step — otherwise the shell
           paints 8px past each viewport edge on phones). */}
-      <header className="sticky top-[-16px] z-30 flex h-14 shrink-0 items-center gap-1.5 border-b border-slate-200 bg-slate-50/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 sm:top-[-24px] md:top-[-32px] md:gap-2 md:px-4 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
+      <header className="sticky top-[-16px] z-30 flex h-14 shrink-0 items-center gap-1.5 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-2 backdrop-blur sm:top-[-24px] md:top-[-32px] md:gap-2 md:px-4">
         <button
           ref={menuRef}
           type="button"
@@ -209,14 +209,14 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
           aria-label={t('r1tube.nav.menu')}
           aria-expanded={isMobile ? drawerOpen : !collapsed}
           aria-controls={isMobile ? 'r1tube-mobile-guide' : 'r1tube-guide'}
-          className="shrink-0 rounded-full p-2 text-slate-700 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950 min-h-[44px] min-w-[44px] flex items-center justify-center"
+          className="shrink-0 rounded-full p-2 text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           {isMobile && drawerOpen ? <X className="h-5 w-5" aria-hidden={true} /> : <Menu className="h-5 w-5" aria-hidden={true} />}
         </button>
 
         <Link href="/r1tube" className="me-1 flex shrink-0 items-baseline gap-1.5 px-1">
-          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">R1</span>
-          <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">Tube</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--color-accent)]">R1</span>
+          <span className="text-lg font-bold tracking-tight text-[var(--color-text-primary)]">Tube</span>
         </Link>
 
         <form onSubmit={submitSearch} role="search" className="mx-auto flex min-w-0 flex-1 max-w-xl items-center">
@@ -231,13 +231,13 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('r1tube.search.placeholder')}
               aria-label={t('r1tube.search.placeholder')}
-              className="h-10 w-full min-w-0 rounded-s-2xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition-colors focus:border-slate-500 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-1 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-slate-500 dark:focus-visible:ring-slate-100 dark:focus-visible:ring-offset-slate-950"
+              className="h-10 w-full min-w-0 rounded-s-2xl border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-4 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] outline-none transition-colors focus:border-[var(--color-border-emphasized)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1"
             />
           </div>
           <button
             type="submit"
             aria-label={t('r1tube.search.button')}
-            className="flex h-10 w-12 shrink-0 items-center justify-center rounded-e-2xl border border-s-0 border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 md:w-14 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 min-h-[44px]"
+            className="flex h-10 w-12 shrink-0 items-center justify-center rounded-e-2xl border border-s-0 border-[var(--color-border-control)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] md:w-14 min-h-[44px]"
           >
             <Search className="h-5 w-5" aria-hidden={true} />
           </button>
@@ -250,7 +250,7 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
         {/* Desktop guide */}
         <aside
           className={cn(
-            'sticky top-14 hidden h-[calc(100vh-7rem)] shrink-0 overflow-y-auto border-e border-slate-200 px-3 py-4 md:block dark:border-slate-800',
+            'sticky top-14 hidden h-[calc(100vh-7rem)] shrink-0 overflow-y-auto border-e border-[var(--color-border)] px-3 py-4 md:block',
             collapsed ? 'w-20' : 'w-60'
           )}
         >
@@ -264,20 +264,20 @@ export function R1TubeShell({ children }: { children: React.ReactNode }) {
               type="button"
               aria-label={t('r1tube.nav.closeMenu')}
               onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
+              className="fixed inset-0 z-40 bg-black/40 md:hidden"
             />
-<aside role="dialog" aria-modal="true" aria-label={t('r1tube.nav.guide')} className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-slate-200 bg-slate-50 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden dark:border-slate-800 dark:bg-slate-950">
+<aside role="dialog" aria-modal="true" aria-label={t('r1tube.nav.guide')} className="fixed inset-y-0 start-0 z-50 w-64 overflow-y-auto border-e border-[var(--color-border)] bg-[var(--color-background-surface)] p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden">
               <div className="mb-4 flex items-center justify-between">
                 <Link href="/r1tube" className="flex shrink-0 items-baseline gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">R1</span>
-                  <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">Tube</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--color-accent)]">R1</span>
+                  <span className="text-lg font-bold tracking-tight text-[var(--color-text-primary)]">Tube</span>
                 </Link>
                 <button
                   type="button"
                   autoFocus
                   onClick={() => setDrawerOpen(false)}
                   aria-label={t('r1tube.nav.closeMenu')}
-                  className="-me-2 rounded-full p-2 hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-slate-800 dark:focus-visible:ring-slate-100"
+                  className="-me-2 rounded-full p-2 text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>

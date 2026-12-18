@@ -116,9 +116,9 @@ const VERIFICATION_STATE_LABEL: Record<string, string> = {
 };
 
 function verificationDot(state: string): string {
-  if (state === 'verified') return 'bg-emerald-500';
-  if (state === 'flagged') return 'bg-amber-500';
-  return 'bg-slate-400 dark:bg-slate-600';
+  if (state === 'verified') return 'bg-[var(--color-success)]';
+  if (state === 'flagged') return 'bg-[var(--color-warning)]';
+  return 'bg-[var(--color-text-disabled)]';
 }
 
 let seq = 0;
@@ -986,15 +986,15 @@ export function AgentPanel() {
   // ── composer ────────────────────────────────────────────────────────────
 
   const composer = (
-    <div className={started ? 'shrink-0 border-t border-slate-200 px-3 py-2.5 dark:border-slate-800' : 'px-5'}>
+    <div className={started ? 'shrink-0 border-t border-[var(--color-border)] px-3 py-2.5' : 'px-5'}>
       <div className="mb-2">
         <SourceFilesTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} compact excludeImages />
       </div>
       <div
         className={
           started
-            ? 'flex items-end gap-1 rounded-[8px] border border-slate-200 bg-white p-1.5 focus-within:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:focus-within:border-slate-600'
-            : 'flex items-end gap-1 rounded-[10px] border border-slate-300 bg-white p-2 shadow-elevated focus-within:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:focus-within:border-slate-500'
+            ? 'flex items-end gap-1 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-card)] p-1.5 focus-within:border-[var(--color-border-hover)]'
+            : 'flex items-end gap-1 rounded-[10px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] p-2 shadow-[var(--shadow-high)] focus-within:border-[var(--color-border-hover)]'
         }
       >
         <textarea
@@ -1011,7 +1011,7 @@ export function AgentPanel() {
           rows={started ? 1 : 2}
           placeholder={started ? 'Discuss, refine, or say “do it”' : 'Describe a change, or ask about this deck…'}
           aria-label="Agent instruction"
-          className="max-h-32 min-h-[26px] w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
+          className="max-h-32 min-h-[26px] w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)]"
         />
         <ToolButton
           label={busy ? 'Working' : uploadingFiles ? 'Reading files' : 'Send'}
@@ -1023,12 +1023,12 @@ export function AgentPanel() {
         />
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5">
-        <span className="truncate text-[10px] text-slate-400">Enter sends · Shift+Enter for a new line</span>
+        <span className="truncate text-[10px] text-[var(--color-text-disabled)]">Enter sends · Shift+Enter for a new line</span>
         {proposal && !busy && (
           <button
             type="button"
             onClick={() => submit('do it')}
-            className="inline-flex items-center gap-1 rounded-[5px] bg-slate-900 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
+            className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--color-text-primary)] px-2 py-1 text-[11px] font-medium text-[var(--color-background-card)] transition-colors hover:opacity-90"
           >
             <Check size={12} strokeWidth={2.4} aria-hidden="true" />
             Do it
@@ -1039,13 +1039,13 @@ export function AgentPanel() {
   );
 
   const contextBar = (
-    <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-      <Crosshair size={12} strokeWidth={1.75} className="shrink-0 text-slate-400" aria-hidden="true" />
+    <div className="flex shrink-0 items-center gap-1.5 border-b border-[var(--color-border)] px-3 py-1.5 text-[11px] text-[var(--color-text-secondary)]">
+      <Crosshair size={12} strokeWidth={1.75} className="shrink-0 text-[var(--color-text-disabled)]" aria-hidden="true" />
       <span className="truncate">
         {slideIndex > 0 ? `Slide ${slideIndex}` : 'No slide'}
-        {slide?.name ? <span className="text-slate-400"> · {slide.name}</span> : null}
+        {slide?.name ? <span className="text-[var(--color-text-disabled)]"> · {slide.name}</span> : null}
       </span>
-      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+      <span className="text-[var(--color-border)]" aria-hidden="true">·</span>
       <span className="truncate">
         {selectedKinds.length === 0
           ? 'whole slide'
@@ -1067,7 +1067,7 @@ export function AgentPanel() {
 
   const agentHeader = (
     <div
-      className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-slate-200 bg-slate-50/90 px-2.5 dark:border-slate-800 dark:bg-slate-900/80"
+      className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5"
       data-testid="agent-header"
     >
       <div className="flex min-w-0 items-center gap-1.5">
@@ -1079,15 +1079,15 @@ export function AgentPanel() {
           onClick={() => setChatsOpen((v) => !v)}
           className={`inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-[7px] border px-2 text-[11.5px] font-medium transition-colors ${
             chatsOpen
-              ? 'border-emerald-500/60 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              ? 'border-[var(--color-border-accent)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]'
+              : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]'
           }`}
           title="Open chat history slider"
         >
           <PanelLeft size={13} strokeWidth={1.85} className="shrink-0" aria-hidden="true" />
           <span className="truncate">{activeSession?.title ?? 'New chat'}</span>
           {sessions.length > 1 && (
-            <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="shrink-0 rounded-full bg-[var(--color-background-surface)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--color-text-secondary)]">
               {sessions.length}
             </span>
           )}
@@ -1100,7 +1100,7 @@ export function AgentPanel() {
           onClick={startNewChat}
           title="Start a new chat"
           aria-label="New chat"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
         >
           <Plus size={13} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -1114,15 +1114,15 @@ export function AgentPanel() {
           onClick={() => setMediaOpen((v) => !v)}
           className={`inline-flex h-7 items-center gap-1 rounded-[7px] border px-2 text-[11px] font-medium transition-colors ${
             mediaOpen
-              ? 'border-emerald-500/60 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              ? 'border-[var(--color-border-accent)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]'
+              : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]'
           }`}
           title="Upload your own images for the AI Presentation Agent"
         >
           <ImagePlus size={13} strokeWidth={1.85} aria-hidden="true" />
           <span>Images</span>
           {imageCount > 0 && (
-            <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white">
+            <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--color-on-accent)]">
               {imageCount}
             </span>
           )}
@@ -1148,14 +1148,14 @@ export function AgentPanel() {
       data-testid="agent-chats-slider"
       aria-label="Agent chats history"
       aria-hidden={!chatsOpen}
-      className={`absolute inset-y-0 start-0 z-20 flex w-[238px] flex-col border-e border-slate-200 bg-white/98 shadow-xl backdrop-blur-sm motion-safe:transition-transform motion-safe:duration-200 dark:border-slate-800 dark:bg-slate-950/98 ${
+      className={`absolute inset-y-0 start-0 z-20 flex w-[238px] flex-col border-e border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-high)] backdrop-blur-sm motion-safe:transition-transform motion-safe:duration-200 ${
         chatsOpen
           ? 'translate-x-0 pointer-events-auto'
           : '-translate-x-full rtl:translate-x-full pointer-events-none'
       }`}
     >
-      <div className="flex items-center justify-between border-b border-slate-200 px-2.5 py-2 dark:border-slate-800">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between border-b border-[var(--color-border)] px-2.5 py-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-secondary)]">
           <MessageSquare size={12} aria-hidden="true" />
           Chats ({sessions.length})
         </span>
@@ -1164,7 +1164,7 @@ export function AgentPanel() {
           data-testid="agent-new-chat"
           disabled={busy}
           onClick={startNewChat}
-          className="inline-flex h-6 items-center gap-1 rounded-[6px] bg-slate-900 px-2 text-[10.5px] font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
+          className="inline-flex h-6 items-center gap-1 rounded-[6px] bg-[var(--color-text-primary)] px-2 text-[10.5px] font-semibold text-[var(--color-background-card)] hover:opacity-90 disabled:opacity-40"
         >
           <Plus size={11} strokeWidth={2.3} aria-hidden="true" />
           New Chat
@@ -1180,8 +1180,8 @@ export function AgentPanel() {
               data-active={isCurrent ? 'true' : 'false'}
               className={`group flex items-center gap-1 rounded-[7px] border px-2 py-1.5 transition-colors ${
                 isCurrent
-                  ? 'border-emerald-500/40 bg-emerald-50/70 dark:border-emerald-700/60 dark:bg-emerald-950/40'
-                  : 'border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-900'
+                  ? 'border-[var(--color-border-accent)] bg-[var(--color-accent-muted)]'
+                  : 'border-transparent hover:border-[var(--color-border)] hover:bg-[var(--color-background-hover)]'
               }`}
             >
               <button
@@ -1190,10 +1190,10 @@ export function AgentPanel() {
                 onClick={() => selectChatSession(s.id)}
                 className="min-w-0 flex-1 text-start"
               >
-                <p className="truncate text-[12px] font-medium text-slate-800 dark:text-slate-100">
+                <p className="truncate text-[12px] font-medium text-[var(--color-text-primary)]">
                   {s.title}
                 </p>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[10px] text-[var(--color-text-disabled)]">
                   {s.turns.length === 0 ? 'Empty' : `${s.turns.length} messages`}
                 </p>
               </button>
@@ -1202,7 +1202,7 @@ export function AgentPanel() {
                 disabled={busy}
                 onClick={() => removeChatSession(s.id)}
                 aria-label={`Delete chat ${s.title}`}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 opacity-70 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 disabled:opacity-30 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-text-disabled)] opacity-70 hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] group-hover:opacity-100 disabled:opacity-30"
               >
                 <Trash2 size={11} aria-hidden="true" />
               </button>
@@ -1223,18 +1223,18 @@ export function AgentPanel() {
           {chatsSlider}
           {contextBar}
           {mediaOpen && (
-            <div className="shrink-0 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+            <div className="shrink-0 border-b border-[var(--color-border)] px-3 py-2.5">
               <AgentMediaTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} />
             </div>
           )}
           <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-5 py-6">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-slate-50">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]">
                 What should we change?
               </h2>
-              <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--color-text-secondary)]">
                 The agent reads this deck before it answers. Agree the plan, then say
-                <span className="mx-1 font-medium text-slate-700 dark:text-slate-200">do it</span>
+                <span className="mx-1 font-medium text-[var(--color-text-primary)]">do it</span>
                 to apply it.
               </p>
             </div>
@@ -1245,7 +1245,7 @@ export function AgentPanel() {
                   key={s}
                   type="button"
                   onClick={() => submit(s)}
-                  className="rounded-[6px] border border-slate-200 px-2 py-1 text-start text-[11px] leading-tight text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-100"
+                  className="rounded-[6px] border border-[var(--color-border)] px-2 py-1 text-start text-[11px] leading-tight text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-hover)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
                 >
                   {s}
                 </button>
@@ -1266,7 +1266,7 @@ export function AgentPanel() {
         {chatsSlider}
         {contextBar}
         {mediaOpen && (
-          <div className="shrink-0 border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+          <div className="shrink-0 border-b border-[var(--color-border)] px-3 py-2.5">
             <AgentMediaTray files={sourceFiles} onChange={setSourceFiles} disabled={busy} />
           </div>
         )}
@@ -1283,8 +1283,8 @@ export function AgentPanel() {
                   <p
                     className={
                       t.mode === 'execute'
-                        ? 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[13px] leading-snug text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100'
-                        : 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] bg-slate-100 px-2.5 py-1.5 text-[13px] leading-snug text-slate-800 dark:bg-slate-800 dark:text-slate-100'
+                        ? 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] border border-[var(--color-border-accent)] bg-[var(--color-accent-muted)] px-2.5 py-1.5 text-[13px] leading-snug text-[var(--color-text-primary)]'
+                        : 'max-w-[92%] whitespace-pre-wrap break-words rounded-[8px] bg-[var(--color-background-surface)] px-2.5 py-1.5 text-[13px] leading-snug text-[var(--color-text-primary)]'
                     }
                   >
                     {t.text}
@@ -1294,30 +1294,30 @@ export function AgentPanel() {
 
               {t.kind === 'agent' && (
                 <div className="space-y-2">
-                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-700 dark:text-slate-300">
+                  <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
                     {t.text}
                   </p>
                   {t.needsInput && (
-                    <p className="flex items-start gap-1.5 rounded-[6px] border border-amber-300 bg-amber-50 px-2 py-1.5 text-[12px] leading-snug text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    <p className="flex items-start gap-1.5 rounded-[6px] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-2 py-1.5 text-[12px] leading-snug text-[var(--color-on-warning-muted)]">
                       <CircleAlert size={13} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
                       <span>{t.needsInput}</span>
                     </p>
                   )}
                   {t.proposal && (
                     <div
-                      className="space-y-2 rounded-[8px] border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900/60"
+                      className="space-y-2 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 py-2"
                       role="region"
                       aria-label="Proposed change awaiting approval"
                     >
-                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                         <Sparkles size={12} strokeWidth={1.75} aria-hidden="true" />
                         Proposed plan{t.proposal.destructive ? ' · destructive' : ''}
                       </p>
                       {t.proposal.steps.length > 0 && (
-                        <ol className="space-y-1 text-[12px] leading-snug text-slate-700 dark:text-slate-300">
+                        <ol className="space-y-1 text-[12px] leading-snug text-[var(--color-text-secondary)]">
                           {t.proposal.steps.map((s, i) => (
                             <li key={i} className="flex gap-1.5">
-                              <span className="mt-px shrink-0 font-mono text-[10px] text-slate-400">{i + 1}</span>
+                              <span className="mt-px shrink-0 font-mono text-[10px] text-[var(--color-text-disabled)]">{i + 1}</span>
                               <span>{s}</span>
                             </li>
                           ))}
@@ -1334,7 +1334,7 @@ export function AgentPanel() {
                             void execute(t.proposal!.intent, 'do it');
                           }}
                         />
-                        <span className="text-[10px] text-slate-400">or type “do it”</span>
+                        <span className="text-[10px] text-[var(--color-text-disabled)]">or type “do it”</span>
                       </div>
                     </div>
                   )}
@@ -1346,10 +1346,10 @@ export function AgentPanel() {
                   <RunStrip phase={t.phase} detail={t.detail} />
                   {livePreview && livePreview.doc.slides[0] && (
                     <div
-                      className="overflow-hidden rounded-[8px] border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900/60"
+                      className="overflow-hidden rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-2"
                       data-testid="agent-live-preview"
                     >
-                      <p className="mb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <p className="mb-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
                         {livePreview.isDraft
                           ? `Slide 1 live preview · building ${livePreview.totalSlides} slides`
                           : `${livePreview.completedSlides} of ${livePreview.totalSlides} slides ready`}
@@ -1361,20 +1361,20 @@ export function AgentPanel() {
               )}
 
               {t.kind === 'done' && (
-                <div className="space-y-1.5 rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-2 dark:border-emerald-900 dark:bg-emerald-950/30">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-300">
+                <div className="space-y-1.5 rounded-[8px] border border-[var(--color-border-success)] bg-[var(--color-success-muted)] px-2.5 py-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-success)]">
                     <Check size={12} strokeWidth={2.4} aria-hidden="true" />
                     Applied · one undo step
                   </p>
                   {t.lines.length > 0 && (
-                    <ul className="space-y-0.5 text-[12px] leading-snug text-emerald-950 dark:text-emerald-100">
+                    <ul className="space-y-0.5 text-[12px] leading-snug text-[var(--color-on-success-muted)]">
                       {t.lines.map((l, i) => (
                         <li key={i}>{l}</li>
                       ))}
                     </ul>
                   )}
                   {countLine(t.counts) && (
-                    <p className="font-mono text-[11px] text-emerald-800/80 dark:text-emerald-300/80">{countLine(t.counts)}</p>
+                    <p className="font-mono text-[11px] text-[var(--color-success)] opacity-85">{countLine(t.counts)}</p>
                   )}
                   <ToolButton
                     label="Undo agent change"
@@ -1390,20 +1390,20 @@ export function AgentPanel() {
 
               {t.kind === 'preview' && (
                 <div
-                  className="space-y-2 rounded-[8px] border border-amber-300 bg-amber-50 px-2.5 py-2 dark:border-amber-800 dark:bg-amber-950/40"
+                  className="space-y-2 rounded-[8px] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-2.5 py-2"
                   role="region"
                   aria-label="Agent preview awaiting approval"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-amber-800 dark:text-amber-200">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-warning)]">
                     Approval needed{t.destructive ? ' · destructive' : ''}
                   </p>
-                  <ul className="space-y-0.5 text-[12px] leading-snug text-amber-950 dark:text-amber-100">
+                  <ul className="space-y-0.5 text-[12px] leading-snug text-[var(--color-on-warning-muted)]">
                     {t.lines.map((l, i) => (
                       <li key={i}>{l}</li>
                     ))}
                   </ul>
                   {countLine(t.counts) && (
-                    <p className="font-mono text-[11px] text-amber-800/80 dark:text-amber-300/80">{countLine(t.counts)}</p>
+                    <p className="font-mono text-[11px] text-[var(--color-warning)] opacity-85">{countLine(t.counts)}</p>
                   )}
                   <div className="flex items-center gap-1.5">
                     <ToolButton
@@ -1420,14 +1420,14 @@ export function AgentPanel() {
 
               {t.kind === 'error' && (
                 <div
-                  className="space-y-1.5 rounded-[8px] border border-red-200 bg-red-50 px-2.5 py-2 dark:border-red-900 dark:bg-red-950/40"
+                  className="space-y-1.5 rounded-[8px] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2.5 py-2"
                   role="alert"
                 >
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-red-700 dark:text-red-300">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-error)]">
                     <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
                     Couldn’t complete that
                   </p>
-                  <ul className="space-y-0.5 text-[12px] leading-snug text-red-950 dark:text-red-100">
+                  <ul className="space-y-0.5 text-[12px] leading-snug text-[var(--color-on-error-muted)]">
                     {t.messages.map((m, i) => (
                       <li key={i}>{m}</li>
                     ))}
@@ -1453,11 +1453,11 @@ export function AgentPanel() {
 
         {(verifying || verification) && (
           <div
-            className="mt-2.5 rounded-[8px] border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900/60"
+            className="mt-2.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 py-2"
             data-testid="rendered-verification"
             role="status"
           >
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               {verifying
                 ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
                 : <Check size={12} strokeWidth={2.2} aria-hidden="true" />}
@@ -1465,24 +1465,24 @@ export function AgentPanel() {
             </p>
 
             {verifying && !verification && (
-              <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+              <p className="mt-1 text-[12px] leading-snug text-[var(--color-text-secondary)]">
                 Measuring the slides this browser actually renders…
               </p>
             )}
 
             {verification && !verification.report && (
-              <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+              <p className="mt-1 text-[12px] leading-snug text-[var(--color-text-secondary)]">
                 Not assessed: {verification.persistError ?? 'no slide could be measured in this browser'}.
               </p>
             )}
 
             {verification?.report && (
               <>
-                <p className="mt-1 text-[12px] font-medium leading-snug text-slate-700 dark:text-slate-200">
+                <p className="mt-1 text-[12px] font-medium leading-snug text-[var(--color-text-primary)]">
                   {verificationHeadline(verification.report)}
                 </p>
                 {verificationCapture && (
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-secondary)]">
                     {verificationCapture.slidesCaptured}/{verificationCapture.slidesTotal} slide images captured in this browser at {verificationCapture.width}×{verificationCapture.height}
                     {verificationCapture.approximate.length > 0
                       ? ` · ${verificationCapture.approximate.length} approximate`
@@ -1490,7 +1490,7 @@ export function AgentPanel() {
                   </p>
                 )}
                 {verificationVisual && (
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-secondary)]">
                     Aesthetic score: not produced — {verificationVisual.critic.reason}.
                   </p>
                 )}
@@ -1500,8 +1500,8 @@ export function AgentPanel() {
                     return (
                       <li key={view.slideId} className="flex items-start gap-1.5 text-[11px] leading-snug" data-state={view.state}>
                         <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${verificationDot(view.state)}`} aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
-                          <span className="font-medium text-slate-700 dark:text-slate-200">{name}</span>
+                        <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]">
+                          <span className="font-medium text-[var(--color-text-primary)]">{name}</span>
                           {' · '}
                           {VERIFICATION_STATE_LABEL[view.state]}
                           {view.detail && view.state === 'flagged' ? ` — ${view.detail}` : ''}
@@ -1511,9 +1511,9 @@ export function AgentPanel() {
                   })}
                 </ul>
                 {verificationViews.length > 20 && (
-                  <p className="mt-1 text-[10px] text-slate-400">+{verificationViews.length - 20} more slides</p>
+                  <p className="mt-1 text-[10px] text-[var(--color-text-disabled)]">+{verificationViews.length - 20} more slides</p>
                 )}
-                <p className="mt-1 text-[10px] leading-snug text-slate-400" data-testid="rendered-verification-persistence">
+                <p className="mt-1 text-[10px] leading-snug text-[var(--color-text-disabled)]" data-testid="rendered-verification-persistence">
                   {verification.persisted && verification.version !== null
                     ? `Saved with checkpoint v${verification.version}.`
                     : verification.persistError
@@ -1535,15 +1535,15 @@ function RunStrip({ phase, detail }: { phase: RunPhase; detail?: string }) {
   const index = PHASES.indexOf(phase);
   return (
     <div
-      className="rounded-[8px] border border-slate-200 px-2.5 py-2 dark:border-slate-800"
+      className="rounded-[8px] border border-[var(--color-border)] px-2.5 py-2"
       data-testid="agent-run"
       data-phase={phase}
       aria-live="polite"
     >
-      <p className="flex items-center gap-1.5 text-[12px] font-medium text-slate-700 dark:text-slate-300">
-        <Loader2 size={12} strokeWidth={2} className="shrink-0 animate-spin text-slate-400" aria-hidden="true" />
+      <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--color-text-primary)]">
+        <Loader2 size={12} strokeWidth={2} className="shrink-0 animate-spin text-[var(--color-text-disabled)]" aria-hidden="true" />
         {PHASE_COPY[phase]}
-        {detail ? <span className="truncate font-normal text-slate-400">· {detail}</span> : null}
+        {detail ? <span className="truncate font-normal text-[var(--color-text-disabled)]">· {detail}</span> : null}
       </p>
       <ol className="mt-1.5 flex items-center gap-1" aria-hidden="true">
         {PHASES.map((p, i) => (
@@ -1551,10 +1551,10 @@ function RunStrip({ phase, detail }: { phase: RunPhase; detail?: string }) {
             key={p}
             className={
               i < index
-                ? 'h-0.5 flex-1 rounded-full bg-slate-400 dark:bg-slate-600'
+                ? 'h-0.5 flex-1 rounded-full bg-[var(--color-text-secondary)]'
                 : i === index
-                  ? 'h-0.5 flex-1 rounded-full bg-slate-900 dark:bg-slate-100'
-                  : 'h-0.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-800'
+                  ? 'h-0.5 flex-1 rounded-full bg-[var(--color-text-primary)]'
+                  : 'h-0.5 flex-1 rounded-full bg-[var(--color-border)]'
             }
           />
         ))}

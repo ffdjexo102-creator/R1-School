@@ -215,15 +215,15 @@ export default function ConnectAiPage() {
 
   if (connected) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
-        <Card className="w-full max-w-md border-slate-200 dark:border-slate-800 shadow-card">
+      <main className="flex min-h-screen items-center justify-center bg-[var(--color-background-body)] p-4">
+        <Card className="w-full max-w-md border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-med)]">
           <CardContent className="flex flex-col items-center gap-5 p-8 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 animate-in fade-in zoom-in-95">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]">
               <CheckCircle2 className="h-9 w-9" />
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('connectAi.success.title')}</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t('connectAi.success.subtitle')}</p>
+              <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">{t('connectAi.success.title')}</h1>
+              <p className="text-sm text-[var(--color-text-secondary)]">{t('connectAi.success.subtitle')}</p>
             </div>
             <div className="flex w-full flex-col gap-3 sm:flex-row">
               <Button
@@ -251,39 +251,39 @@ export default function ConnectAiPage() {
 
   if (checking || isLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+      <main className="flex min-h-screen items-center justify-center bg-[var(--color-background-body)]">
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-secondary)]" />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <main className="min-h-screen bg-[var(--color-background-body)]">
       <div className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center gap-8 px-4 py-10 sm:px-6">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="R1 University" className="h-8 w-8 object-contain bg-transparent" />
-          <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <span className="text-lg font-bold tracking-tight text-[var(--color-text-primary)]">
             R1 University
           </span>
         </div>
 
-        <Card className="border-slate-200 dark:border-slate-800 shadow-card">
+        <Card className="border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-med)]">
           <CardContent className="flex flex-col gap-8 p-6 sm:p-10 md:max-w-2xl md:mx-auto">
               <StepIndicator steps={ONBOARDING_STEPS.map((s) => t(stepKey(s.id).label))} current={step - 1} />
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
                   {t('connectAi.step', { current: step, total: ONBOARDING_STEPS.length })}
                 </p>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
                   {t(copy.title)}
                 </h1>
                 {copy.subtitle && (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t(copy.subtitle)}</p>
+                  <p className="text-sm text-[var(--color-text-secondary)]">{t(copy.subtitle)}</p>
                 )}
-                <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
                   {t(copy.body)}
                 </p>
               </div>
@@ -292,7 +292,7 @@ export default function ConnectAiPage() {
                 <div className="space-y-3">
                   <label
                     htmlFor="gemini-api-key"
-                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-primary)]"
                   >
                     <KeyRound className="h-3.5 w-3.5" /> {t('connectAi.keyLabel')}
                   </label>
@@ -303,7 +303,7 @@ export default function ConnectAiPage() {
                     placeholder={t('connectAi.keyPlaceholder')}
                   />
                   {error && (
-                    <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                    <p className="text-xs font-medium text-[var(--color-text-error)]" role="alert">
                       {error}
                     </p>
                   )}
@@ -313,7 +313,7 @@ export default function ConnectAiPage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">{renderActions()}</div>
 
               {copy.note && (
-                <p className="text-xs text-slate-400 dark:text-slate-500">{t(copy.note)}</p>
+                <p className="text-xs text-[var(--color-text-disabled)]">{t(copy.note)}</p>
               )}
           </CardContent>
         </Card>

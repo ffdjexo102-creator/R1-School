@@ -17,13 +17,7 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * In-app confirmation dialog matching the R1 University design system.
- *
- * Replaces every browser-native `confirm()` so destructive actions get a real,
- * localised, keyboard-accessible modal. Focus moves to the least-destructive
- * action on open and is restored to the trigger on close; Escape and a backdrop
- * click cancel. The dialog is a sibling overlay, so it never depends on the
- * caller staying mounted.
+ * In-app confirmation dialog aligned to the Astryx AlertDialog tokens.
  */
 export function ConfirmDialog({
   open,
@@ -42,7 +36,6 @@ export function ConfirmDialog({
   useEffect(() => {
     if (!open) return;
     restoreRef.current = document.activeElement as HTMLElement | null;
-    // Focus the safe action so Enter never confirms a destructive choice.
     cancelRef.current?.focus();
     return () => {
       restoreRef.current?.focus?.();
@@ -53,7 +46,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/55 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-overlay)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
       onClick={onCancel}
       role="presentation"
     >
@@ -61,13 +54,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        // The global `[role='dialog'] { max-height: 90dvh }` alone clips the
-        // body on a phone (a localised message + 90dvh cap leaves the
-        // confirm/cancel row below the fold with no scroll path, so a
-        // destructive action becomes impossible to confirm). max-h + scroll +
-        // overscroll-contain makes the sheet genuinely scrollable; safe-area
-        // padding keeps the action row out of the home-indicator strip.
-        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-border bg-card text-card-foreground p-5 shadow-elevated sm:max-h-[90dvh]"
+        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] text-[var(--color-text-primary)] p-[var(--spacing-5,1.25rem)] shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel();
@@ -75,15 +62,18 @@ export function ConfirmDialog({
       >
         <div className="flex items-start gap-3">
           {destructive && (
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400" aria-hidden="true">
+            <span
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]"
+              aria-hidden="true"
+            >
               <AlertTriangle className="h-4 w-4" />
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+            <h2 className="text-[var(--text-heading-3-size,1.0625rem)] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]">
               {title}
             </h2>
-            <div className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+            <div className="mt-1.5 text-[var(--text-body-size,0.875rem)] leading-relaxed text-[var(--color-text-secondary)]">
               {message}
             </div>
           </div>

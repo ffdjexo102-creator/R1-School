@@ -644,7 +644,7 @@ export function SlideCanvas() {
 
   if (!slide) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-slate-500">
+      <div className="flex h-full items-center justify-center text-sm text-[var(--color-text-secondary)]">
         No slides yet — add one to begin.
       </div>
     );
@@ -653,21 +653,21 @@ export function SlideCanvas() {
   return (
     <div className="flex h-full w-full flex-col">
       {(isolatedGroup || studio.cropId) && (
-        <div className="flex h-8 shrink-0 items-center justify-between gap-2 bg-emerald-900 px-2.5 text-[11px] text-white">
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2 bg-[var(--color-accent)] px-2.5 text-[11px] text-[var(--color-on-accent)]">
           <span className="truncate">
             {studio.cropId ? 'Crop mode — drag to reposition, corners to resize' : `Editing group · ${isolatedGroup?.children.length ?? 0} items`}
-            <span className="ms-1.5 text-white/60">Esc to exit</span>
+            <span className="ms-1.5 opacity-75">Esc to exit</span>
           </span>
           <button
             type="button"
             onClick={() => { if (studio.cropId) studio.setCropId(null); else setIsolated(null); }}
-            className="shrink-0 rounded-[4px] bg-white/15 px-1.5 py-0.5 font-medium transition-colors hover:bg-white/25"
+            className="shrink-0 rounded-[4px] bg-[color-mix(in_srgb,var(--color-on-accent)_18%,transparent)] px-1.5 py-0.5 font-medium transition-colors hover:bg-[color-mix(in_srgb,var(--color-on-accent)_28%,transparent)]"
           >
             Exit
           </button>
         </div>
       )}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-slate-100/90 dark:bg-slate-950" style={{ minHeight: 0 }}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden bg-[var(--color-background-surface)]" style={{ minHeight: 0 }}>
       <div ref={wrapRef} className="flex h-full w-full items-center justify-center p-2 md:p-5">
       <div
         data-surface
@@ -867,14 +867,14 @@ export function SlideCanvas() {
                           transform: 'translateX(-50%)',
                           zIndex: 30,
                         }}
-                        className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white/95 px-1.5 py-1 text-slate-700 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
+                        className="flex items-center gap-0.5 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-1.5 py-1 text-[var(--color-text-primary)] shadow-[var(--shadow-high)]"
                       >
                         <button
                           type="button"
                           title="Duplicate"
                           aria-label="Duplicate element"
                           onClick={() => dispatch({ type: 'duplicate_element', label: 'Duplicate', payload: { slideId: slide.id, elementIds: [el.id] } })}
-                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded p-1 hover:bg-[var(--color-background-hover)]"
                         >
                           <Copy size={13} />
                         </button>
@@ -883,7 +883,7 @@ export function SlideCanvas() {
                           title="Bring to front"
                           aria-label="Bring element to front"
                           onClick={() => dispatch({ type: 'set_layer', label: 'Bring to front', payload: { slideId: slide.id, elementId: el.id, op: 'front' } })}
-                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded p-1 hover:bg-[var(--color-background-hover)]"
                         >
                           <ArrowUpToLine size={13} />
                         </button>
@@ -892,7 +892,7 @@ export function SlideCanvas() {
                           title="Send to back"
                           aria-label="Send element to back"
                           onClick={() => dispatch({ type: 'set_layer', label: 'Send to back', payload: { slideId: slide.id, elementId: el.id, op: 'back' } })}
-                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded p-1 hover:bg-[var(--color-background-hover)]"
                         >
                           <ArrowDownToLine size={13} />
                         </button>
@@ -901,7 +901,7 @@ export function SlideCanvas() {
                           title="Lock element"
                           aria-label="Lock element"
                           onClick={() => dispatch({ type: 'set_lock', label: 'Lock', payload: { slideId: slide.id, elementIds: [el.id], locked: true } })}
-                          className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded p-1 hover:bg-[var(--color-background-hover)]"
                         >
                           <Lock size={13} />
                         </button>
@@ -910,7 +910,7 @@ export function SlideCanvas() {
                           title="Delete element"
                           aria-label="Delete element"
                           onClick={() => dispatch({ type: 'remove_element', label: 'Delete', payload: { slideId: slide.id, elementIds: [el.id] } })}
-                          className="rounded p-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
+                          className="rounded p-1 text-[var(--color-error)] hover:bg-[var(--color-error-muted)]"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1050,7 +1050,7 @@ export function SlideCanvas() {
           // `r1-studio-zoombar` is the hook studio-mobile.css uses for phone
           // spacing. The editor hides the five-item bar; the start inset is
           // retained from the radial-trigger era as breathing room.
-          'r1-studio-zoombar flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-t border-slate-200 bg-white px-2 r1-scroll-none md:h-8 dark:border-slate-800 dark:bg-slate-950',
+          'r1-studio-zoombar flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 r1-scroll-none md:h-8',
           // Scrolling only appears when the user deliberately zooms past fit.
           scale > fitScale + 0.001 && 'overflow-y-auto',
           // Desktop keeps clipping the strip at fit. A phone does not: the
@@ -1074,7 +1074,7 @@ export function SlideCanvas() {
         <ToolButton label="Fit selection" size="xs" tip="top" disabled={selection.elementIds.length === 0} onClick={zoomToFitSelection}>
           Fit
         </ToolButton>
-        <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
+        <span className="mx-1 h-4 w-px bg-[var(--color-border)]" aria-hidden="true" />
         <ToolButton
           label="Snap guides"
           size="xs"
@@ -1082,12 +1082,12 @@ export function SlideCanvas() {
           active={guidesVisible}
           className={
             guidesVisible
-              ? '!border !border-emerald-300 !bg-emerald-50 !text-emerald-800 hover:!bg-emerald-100 dark:!border-emerald-800/80 dark:!bg-emerald-950/60 dark:!text-emerald-300 dark:hover:!bg-emerald-900/60'
+              ? '!border !border-[var(--color-border-success)] !bg-[var(--color-success-muted)] !text-[var(--color-on-success-muted)]'
               : undefined
           }
           onClick={() => setGuidesVisible(!guidesVisible)}
         />
-        <span className="ms-auto flex shrink-0 items-center gap-2 ps-2 text-[10px] text-slate-400">
+        <span className="ms-auto flex shrink-0 items-center gap-2 ps-2 text-[10px] text-[var(--color-text-disabled)]">
           <span className="hidden tabular-nums lg:inline">
             {selected.length === 0 ? 'Nothing selected' : `${selected.length} selected`}
           </span>

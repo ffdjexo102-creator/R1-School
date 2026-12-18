@@ -213,8 +213,8 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
           className={cn(
             'group flex items-center gap-1.5 rounded-md px-1.5 py-1.5 text-[13px]',
             !isDir && isOpen
-              ? 'bg-slate-900 font-medium text-white dark:bg-slate-100 dark:text-slate-900'
-              : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+              ? 'bg-[var(--color-accent)] font-medium text-[var(--color-on-accent)]'
+              : 'text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]'
           )}
           style={{ paddingLeft: `${depth * 12 + 6}px` }}
         >
@@ -236,7 +236,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
           >
             <span className="shrink-0 opacity-70">{iconFor(node.path, isOpen)}</span>
             <span className="truncate">{node.name}</span>
-            {!isDir && openPath === node.path && dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="Unsaved changes" />}
+            {!isDir && openPath === node.path && dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-warning)]" title="Unsaved changes" />}
           </button>
           {!isDir && (
             <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
@@ -247,7 +247,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
                   setRenaming(node.path);
                   setRenameValue(node.path);
                 }}
-                className="rounded p-1 hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="rounded p-1 hover:bg-[var(--color-overlay-hover)]"
               >
                 <Pencil className="h-3 w-3" />
               </button>
@@ -255,7 +255,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
                 type="button"
                 aria-label={`Delete ${node.name}`}
                 onClick={() => setConfirmDelete(node.path)}
-                className="rounded p-1 hover:bg-slate-200 hover:text-red-600 dark:hover:bg-slate-700"
+                className="rounded p-1 hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-error)]"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -282,10 +282,10 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
         )}
         {confirmDelete === node.path && (
           <div
-            className="mx-2 mb-1 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs dark:border-red-900/50 dark:bg-red-950/30"
+            className="mx-2 mb-1 rounded-md border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2 py-1.5 text-xs"
             style={{ marginLeft: `${depth * 12 + 6}px` }}
           >
-            <p className="text-red-700 dark:text-red-300">Delete {node.name}?</p>
+            <p className="text-[var(--color-on-error-muted)]">Delete {node.name}?</p>
             <div className="mt-1.5 flex gap-1.5">
               <Button size="sm" variant="destructive" className="h-6 px-2 text-[11px]" onClick={() => void submitDelete(node.path)}>
                 Delete
@@ -306,7 +306,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between px-3 py-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Files</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">Files</h3>
         <div className="flex gap-1">
           <button
             type="button"
@@ -316,7 +316,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
             }}
             aria-label="New file"
             title="New file"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-md p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -328,7 +328,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
             }}
             aria-label="New folder"
             title="New folder"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-md p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
           >
             <FolderPlus className="h-4 w-4" />
           </button>
@@ -356,14 +356,14 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
       )}
 
       {error && (
-        <p role="alert" className="mx-3 mb-2 shrink-0 rounded-md bg-red-50 px-2 py-1.5 text-[11px] text-red-700 dark:bg-red-950/30 dark:text-red-300">
+        <p role="alert" className="mx-3 mb-2 shrink-0 rounded-md bg-[var(--color-error-muted)] px-2 py-1.5 text-[11px] text-[var(--color-on-error-muted)]">
           {error}
         </p>
       )}
 
       <ul className="work-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {tree.length === 0 && (
-          <li className="px-2 py-4 text-center text-xs text-slate-400">
+          <li className="px-2 py-4 text-center text-xs text-[var(--color-text-secondary)]">
             No files yet — create one above or ask the agent to build the project.
           </li>
         )}
@@ -371,14 +371,14 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
       </ul>
 
       {openPath && (
-        <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col border-t border-slate-200 dark:border-slate-800">
+        <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col border-t border-[var(--color-border)]">
           <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">{openPath}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--color-text-secondary)]">{openPath}</span>
             <button
               type="button"
               onClick={saveFile}
               disabled={!dirty || saving}
-              className="rounded-md px-2 py-1 text-[11px] font-semibold text-primary disabled:opacity-40 dark:text-blue-400"
+              className="rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--color-text-accent)] disabled:opacity-40"
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
@@ -386,14 +386,14 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
               type="button"
               onClick={() => confirmDiscard(() => { setOpenPath(null); setContent(''); setDirty(false); })}
               aria-label="Close file"
-              className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded p-1 text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           {loading ? (
             <div className="flex items-center justify-center py-6">
-              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--color-text-secondary)]" />
             </div>
           ) : (
             <textarea
@@ -404,7 +404,7 @@ export function FilesPanel({ projectId, tree, onTree, onFilesChanged }: Props) {
               }}
               spellCheck={false}
               aria-label={`Edit ${openPath}`}
-              className="work-scroll min-h-0 flex-1 resize-none bg-slate-50 px-3 py-2 font-mono text-xs leading-relaxed text-slate-800 focus:outline-none dark:bg-slate-950 dark:text-slate-200"
+              className="work-scroll min-h-0 flex-1 resize-none bg-[var(--color-background-surface)] px-3 py-2 font-mono text-xs leading-relaxed text-[var(--color-text-primary)] focus:outline-none"
             />
           )}
         </div>

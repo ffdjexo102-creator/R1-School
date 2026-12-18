@@ -529,7 +529,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
 
   const StepHead = (
     <div className="r1-pgen-stephead">
-      <p className="r1-kicker text-slate-400 dark:text-slate-500">{t('presentations.m.generator')}</p>
+      <p className="r1-kicker text-[var(--color-text-disabled)]">{t('presentations.m.generator')}</p>
       <ol className="r1-pgen-steps" aria-hidden="true">
         {STEP_ORDER.map((s, i) => (
           <li
@@ -537,10 +537,10 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             className={cn(
               'h-[2px] flex-1 rounded-full',
               i < stepIndex
-                ? 'bg-emerald-600'
+                ? 'bg-[var(--color-accent)]'
                 : i === stepIndex
-                  ? 'bg-slate-900 dark:bg-slate-100'
-                  : 'bg-slate-200 dark:bg-slate-800',
+                  ? 'bg-[var(--color-text-primary)]'
+                  : 'bg-[var(--color-border)]',
             )}
           />
         ))}
@@ -561,7 +561,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
       onClick={goBack}
       disabled={busy}
       className={cn(
-        iconTapTarget('-ms-2 rounded-md text-start text-xs text-slate-500 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-slate-100'),
+        iconTapTarget('-ms-2 rounded-md text-start text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] disabled:opacity-40'),
       )}
       data-testid="pgen-back"
     >
@@ -574,10 +574,10 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
   const briefStep = (
     <div className="space-y-5" data-testid="pgen-brief">
       <header>
-        <h2 className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">
+        <h2 className="r1-display text-[22px] leading-tight text-[var(--color-text-primary)]">
           {t('presentations.m.briefTitle')}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
           {t('presentations.m.briefLede')}
         </p>
       </header>
@@ -605,8 +605,8 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             className={cn(
               'text-[11px] leading-snug',
               problem === 'tooShort' || problem === 'tooLong'
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-slate-400 dark:text-slate-500',
+                ? 'text-[var(--color-error)]'
+                : 'text-[var(--color-text-disabled)]',
             )}
             role={problem && brief.topic.length > 0 ? 'alert' : undefined}
           >
@@ -615,7 +615,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             {problem === 'empty' && t('presentations.m.topicHint')}
             {problem === null && t('presentations.m.topicHint')}
           </p>
-          <p className="shrink-0 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+          <p className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-disabled)]">
             {formatNumber(oneLine(brief.topic).length)}/{formatNumber(TOPIC_MAX)}
           </p>
         </div>
@@ -703,10 +703,10 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
   const designStep = (
     <div className="space-y-6" data-testid="pgen-design">
       <header>
-        <h2 className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">
+        <h2 className="r1-display text-[22px] leading-tight text-[var(--color-text-primary)]">
           {t('presentations.m.designTitle')}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
           {t('presentations.m.designLede')}
         </p>
       </header>
@@ -745,8 +745,8 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
               className={cn(
                 'h-12 rounded-md border text-[13px] font-semibold tabular-nums transition-colors',
                 brief.slideCount === n
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                  : 'border-slate-200 text-slate-600 hover:border-slate-400 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500',
+                  ? 'border-[var(--color-text-primary)] bg-[var(--color-text-primary)] text-[var(--color-background-card)]'
+                  : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-hover)]',
               )}
             >
               {formatNumber(n)}
@@ -767,9 +767,9 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             aria-label={t('presentations.m.modelLabel')}
           />
         </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-slate-400 dark:text-slate-500">
+        <p className="mt-1.5 text-[11px] leading-snug text-[var(--color-text-disabled)]">
           {noModel ? (
-            <span className="text-amber-700 dark:text-amber-400">{t('presentations.m.modelMissing')}</span>
+            <span className="text-[var(--color-warning)]">{t('presentations.m.modelMissing')}</span>
           ) : (
             t('presentations.m.modelHint')
           )}
@@ -777,7 +777,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
         {noModel && (
           <Link
             href="/settings#ai"
-            className="mt-1 inline-flex h-11 items-center text-[12px] font-semibold text-emerald-700 underline underline-offset-4 dark:text-emerald-400"
+            className="mt-1 inline-flex h-11 items-center text-[12px] font-semibold text-[var(--color-accent)] underline underline-offset-4"
           >
             {t('presentations.m.modelConfigure')}
           </Link>
@@ -804,14 +804,14 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
 
   const LiveStreamPreviewCard = activeStreamSlide && streamPreview ? (
     <div className="space-y-2.5" data-testid="pgen-live-preview">
-      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
         <span>
           {streamPreview.isDraft
             ? `Slide 1 live preview`
             : `${formatNumber(streamPreview.completedSlides)} of ${formatNumber(streamPreview.totalSlides)} slides ready`}
         </span>
         {activeStreamSlide.name && (
-          <span className="truncate font-normal normal-case tracking-normal text-slate-400">
+          <span className="truncate font-normal normal-case tracking-normal text-[var(--color-text-disabled)]">
             {activeStreamSlide.name}
           </span>
         )}
@@ -827,8 +827,8 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
                 className={cn(
                   'h-8 min-w-8 rounded-[5px] px-2 text-[11px] font-semibold tabular-nums transition-colors',
                   idx === Math.min(streamSlideIndex, streamSlides.length - 1)
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                    ? 'bg-[var(--color-text-primary)] text-[var(--color-background-card)]'
+                    : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]',
                 )}
               >
                 {formatNumber(idx + 1)}
@@ -844,10 +844,10 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
   const buildStep = (
     <div className="space-y-5" data-testid="pgen-build">
       <header>
-        <h2 className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">
+        <h2 className="r1-display text-[22px] leading-tight text-[var(--color-text-primary)]">
           {run.pending ? t('presentations.m.reviewTitle') : t('presentations.m.building')}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
           {run.pending ? t('presentations.m.reviewLede') : t('presentations.m.buildingLede')}
         </p>
       </header>
@@ -855,7 +855,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
       {run.pending ? (
         <div className="r1-pgen-panel" role="region" aria-label={t('presentations.m.reviewTitle')}>
           {LiveStreamPreviewCard}
-          <ul className="space-y-1 text-[12.5px] leading-snug text-slate-700 dark:text-slate-300">
+          <ul className="space-y-1 text-[12.5px] leading-snug text-[var(--color-text-secondary)]">
             {lines.map((l, i) => (
               <li key={i}>{l}</li>
             ))}
@@ -890,8 +890,8 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
         </div>
       ) : (
         <div className="r1-pgen-panel" aria-live="polite" data-testid="pgen-running">
-          <p className="flex items-center gap-2 text-[13px] font-medium text-slate-800 dark:text-slate-100">
-            <Loader2 size={15} className="animate-spin text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+          <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+            <Loader2 size={15} className="animate-spin text-[var(--color-accent)]" aria-hidden="true" />
             {t(LEG_LABEL_KEY[run.leg ?? 'plan'])}
           </p>
           {/* Indeterminate on purpose: there is no measurable percentage, and a
@@ -899,7 +899,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
           <div className="r1-pgen-bar" role="progressbar" aria-label={t('presentations.m.building')}>
             <span className="animate-preparing" />
           </div>
-          <p className="flex items-baseline justify-between gap-3 text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="flex items-baseline justify-between gap-3 text-[11px] text-[var(--color-text-disabled)]">
             <span className="min-w-0 truncate">{t('presentations.m.buildingHint')}</span>
             <span className="shrink-0 tabular-nums">{formatElapsed(elapsed)}</span>
           </p>
@@ -916,7 +916,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
           {run.cancelled && deckId && (
             <Link
               href={`/presentations/${deckId}`}
-              className="inline-flex h-11 items-center text-[12px] font-semibold text-emerald-700 underline underline-offset-4 dark:text-emerald-400"
+              className="inline-flex h-11 items-center text-[12px] font-semibold text-[var(--color-accent)] underline underline-offset-4"
             >
               {t('presentations.m.openBlank')}
             </Link>
@@ -933,17 +933,17 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
   const previewStep = (
     <div className="space-y-4" data-testid="pgen-preview">
       <header>
-        <h2 className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">
+        <h2 className="r1-display text-[22px] leading-tight text-[var(--color-text-primary)]">
           {deckTitle}
         </h2>
-        <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">
           <span>
             {t('presentations.m.slideOf', {
               n: formatNumber(Math.min(slideIndex, Math.max(0, slides.length - 1)) + 1),
               total: formatNumber(slides.length),
             })}
           </span>
-          {current?.name ? <span className="text-slate-400 dark:text-slate-500"> · {current.name}</span> : null}
+          {current?.name ? <span className="text-[var(--color-text-disabled)]"> · {current.name}</span> : null}
         </p>
       </header>
 
@@ -960,7 +960,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
             disabled={slideIndex === 0}
             aria-label={t('presentations.m.prevSlide')}
-            className={iconTapTarget('rounded-md border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300')}
+            className={iconTapTarget('rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] disabled:opacity-40')}
           >
             {isRtl ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
           </button>
@@ -986,8 +986,8 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
                     // horizontally, so the width costs nothing.
                     'h-11 w-11 shrink-0 rounded-[6px] text-[12px] font-semibold tabular-nums transition-colors',
                     i === slideIndex
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                      : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800',
+                      ? 'bg-[var(--color-text-primary)] text-[var(--color-background-card)]'
+                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)]',
                   )}
                 >
                   {formatNumber(i + 1)}
@@ -1000,7 +1000,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
             onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
             disabled={slideIndex >= slides.length - 1}
             aria-label={t('presentations.m.nextSlide')}
-            className={iconTapTarget('rounded-md border border-slate-200 text-slate-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300')}
+            className={iconTapTarget('rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] disabled:opacity-40')}
           >
             {isRtl ? <ArrowLeft size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
           </button>
@@ -1010,7 +1010,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
       {(lines.length > 0 || run.quality || renderEvidence) && (
         <div className="r1-pgen-panel">
           <p className="r1-pgen-label">{t('presentations.m.resultLabel')}</p>
-          <ul className="mt-2 space-y-1 text-[12.5px] leading-snug text-slate-700 dark:text-slate-300">
+          <ul className="mt-2 space-y-1 text-[12.5px] leading-snug text-[var(--color-text-secondary)]">
             {lines.map((l, i) => (
               <li key={i}>{l}</li>
             ))}
@@ -1062,7 +1062,7 @@ function isConfigFailure(data: Record<string, unknown> | null, status: number): 
           <button
             type="button"
             onClick={onClose}
-            className={iconTapTarget('rounded-md text-xs text-slate-400 hover:text-slate-900 dark:hover:text-slate-100')}
+            className={iconTapTarget('rounded-md text-xs text-[var(--color-text-disabled)] hover:text-[var(--color-text-primary)]')}
           >
             <X size={14} aria-hidden="true" />
             <span className="ms-1.5">{t('presentations.m.close')}</span>
@@ -1113,7 +1113,7 @@ function Field({
   return (
     <div>
       <span className="r1-pgen-label">{label}</span>
-      {hint && <span className="ms-2 text-[11px] font-normal normal-case tracking-normal text-slate-400">{hint}</span>}
+      {hint && <span className="ms-2 text-[11px] font-normal normal-case tracking-normal text-[var(--color-text-disabled)]">{hint}</span>}
       <div className="mt-1.5">{children}</div>
     </div>
   );
@@ -1135,13 +1135,13 @@ function DetailsSummary({ children }: { children: React.ReactNode }) {
         data-testid="pgen-details-toggle"
       >
         <span>
-          <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">{t('presentations.m.details')}</span>
-          <span className="ms-2 text-[11px] text-slate-400">{t('presentations.m.detailsHint')}</span>
+          <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">{t('presentations.m.details')}</span>
+          <span className="ms-2 text-[11px] text-[var(--color-text-disabled)]">{t('presentations.m.detailsHint')}</span>
         </span>
         <ChevronDown
           size={16}
           aria-hidden="true"
-          className={cn('shrink-0 text-slate-400 transition-transform', open && 'rotate-180')}
+          className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform', open && 'rotate-180')}
         />
       </button>
       {open && (
@@ -1175,8 +1175,8 @@ function ThemeSwatch({
       className={cn(
         'w-[132px] rounded-md border p-1.5 text-start transition-colors',
         selected
-          ? 'border-emerald-600 ring-1 ring-emerald-600/40'
-          : 'border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500',
+          ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/40'
+          : 'border-[var(--color-border)] hover:border-[var(--color-border-hover)]',
       )}
     >
       <span
@@ -1201,10 +1201,10 @@ function ThemeSwatch({
         <span className="sr-only">{theme.name}</span>
       </span>
       <span className="mt-1.5 flex items-center gap-1.5 px-0.5">
-        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[var(--color-text-primary)]">
           {theme.name}
         </span>
-        {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+        {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />}
       </span>
     </button>
   );
@@ -1228,8 +1228,8 @@ function AutoThemeSwatch({
       className={cn(
         'w-[132px] rounded-md border p-1.5 text-start transition-colors',
         selected
-          ? 'border-emerald-600 ring-1 ring-emerald-600/40'
-          : 'border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500',
+          ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/40'
+          : 'border-[var(--color-border)] hover:border-[var(--color-border-hover)]',
       )}
     >
       <span
@@ -1239,10 +1239,10 @@ function AutoThemeSwatch({
         <Sparkles size={18} className="text-amber-200" />
       </span>
       <span className="mt-1.5 flex items-center gap-1.5 px-0.5">
-        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[var(--color-text-primary)]">
           Auto · Bespoke
         </span>
-        {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+        {selected && <Check size={12} strokeWidth={2.6} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />}
       </span>
     </button>
   );
@@ -1251,7 +1251,7 @@ function AutoThemeSwatch({
 function CountLedger({ counts, label }: { counts: { created: number; modified: number; deleted: number }; label: string }) {
   if (!label) return null;
   return (
-    <p className="mt-2 font-mono text-[11px] text-slate-500 dark:text-slate-400" data-testid="pgen-counts">
+    <p className="mt-2 font-mono text-[11px] text-[var(--color-text-secondary)]" data-testid="pgen-counts">
       <span className="sr-only">{`${counts.created} created, ${counts.modified} modified, ${counts.deleted} deleted: `}</span>
       {label}
     </p>
@@ -1264,25 +1264,25 @@ function QualityLedger({ quality }: { quality: QualityReport }) {
   const unmet = quality.requirements?.unmet ?? [];
   if (quality.passes === 0 && quality.remaining === 0 && unmet.length === 0) return null;
   return (
-    <div className="mt-3 border-t border-slate-200 pt-2.5 dark:border-slate-800">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+    <div className="mt-3 border-t border-[var(--color-border)] pt-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
         {t('presentations.m.qualityLabel')}
       </p>
-      <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+      <p className="mt-1 text-[12px] leading-snug text-[var(--color-text-secondary)]">
         {t('presentations.m.qualityValue', {
           passes: formatNumber(quality.passes),
           remaining: formatNumber(quality.remaining),
         })}
       </p>
       {quality.notes.length > 0 && (
-        <ul className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-slate-500 dark:text-slate-400">
+        <ul className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-[var(--color-text-secondary)]">
           {quality.notes.map((n, i) => (
             <li key={i}>{n}</li>
           ))}
         </ul>
       )}
       {unmet.length > 0 && (
-        <ul className="mt-1.5 space-y-0.5 text-[11.5px] leading-snug text-amber-800 dark:text-amber-300">
+        <ul className="mt-1.5 space-y-0.5 text-[11.5px] leading-snug text-[var(--color-warning)]">
           {unmet.map((u, i) => (
             <li key={i}>{u}</li>
           ))}
@@ -1302,20 +1302,20 @@ function RenderLedger({ evidence }: { evidence: RenderedSlideEvidence | null }) 
   if (!evidence) return null;
   const defects = evidence.defects.map((d) => d.detail);
   return (
-    <div className="mt-3 border-t border-slate-200 pt-2.5 dark:border-slate-800" data-testid="pgen-render-review">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+    <div className="mt-3 border-t border-[var(--color-border)] pt-2.5" data-testid="pgen-render-review">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-disabled)]">
         {t('presentations.m.renderLabel')}
       </p>
       {evidence.ok ? (
-        <p className="mt-1 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+        <p className="mt-1 text-[12px] leading-snug text-[var(--color-text-secondary)]">
           {t('presentations.m.renderPass')}
         </p>
       ) : (
         <>
-          <p className="mt-1 text-[12px] leading-snug text-amber-800 dark:text-amber-300">
+          <p className="mt-1 text-[12px] leading-snug text-[var(--color-warning)]">
             {t('presentations.m.renderFail', { count: formatNumber(defects.length) })}
           </p>
-          <ul className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-amber-800 dark:text-amber-300">
+          <ul className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-[var(--color-warning)]">
             {defects.map((d, i) => (
               <li key={i}>{d}</li>
             ))}
@@ -1342,15 +1342,15 @@ function ErrorNote({
   const { t } = useI18n();
   return (
     <div
-      className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 dark:border-red-900/50 dark:bg-red-950/30"
+      className="mt-3 rounded-md border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3 py-2.5"
       role="alert"
       data-testid="pgen-error"
     >
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-red-700 dark:text-red-300">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-error)]">
         <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
         {cancelled ? t('presentations.m.cancelledTitle') : t('presentations.m.failedTitle')}
       </p>
-      <ul className="mt-1 space-y-0.5 text-[12px] leading-snug text-red-950 dark:text-red-100">
+      <ul className="mt-1 space-y-0.5 text-[12px] leading-snug text-[var(--color-on-error-muted)]">
         {messages.map((m, i) => (
           <li key={i}>{m}</li>
         ))}
@@ -1362,7 +1362,7 @@ function ErrorNote({
         {isConfig && (
           <Link
             href="/settings#ai"
-            className="inline-flex h-11 items-center px-2 text-[12px] font-semibold text-emerald-700 underline underline-offset-4 dark:text-emerald-400"
+            className="inline-flex h-11 items-center px-2 text-[12px] font-semibold text-[var(--color-accent)] underline underline-offset-4"
           >
             {t('presentations.m.modelConfigure')}
           </Link>

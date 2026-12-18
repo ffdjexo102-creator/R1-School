@@ -4,8 +4,10 @@ import { ArrowLeft, ArrowRight, Code2, ExternalLink, Instagram, MapPin, Wrench, 
 import { CREATOR } from '@/data/creator';
 import { openGraphFor, twitterFor } from '@/lib/site-config';
 
-const chip = 'rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/65';
-const label = 'text-[0.65rem] font-medium uppercase tracking-[0.22em] text-white/40';
+const chip =
+  'rounded-[var(--radius-full)] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-1 text-xs font-medium text-[var(--color-text-primary)]';
+const label =
+  'text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]';
 
 const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtube };
 
@@ -22,69 +24,66 @@ export const metadata: Metadata = {
 
 export default function PortfolioPage() {
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[#0A0A0A] px-6 py-10 text-white md:px-16">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(60% 50% at 50% 0%, rgba(59,130,246,0.10), transparent 70%)',
-        }}
-      />
-
+    <main className="relative min-h-screen overflow-x-clip bg-[var(--color-background-body)] px-6 py-10 text-[var(--color-text-primary)] md:px-16">
       <div className="relative z-10 mx-auto w-full max-w-4xl">
         {/* Back */}
         <Link
           href="/"
-          className="group inline-flex items-center gap-2 text-sm text-white/50 transition-colors hover:text-white"
+          className="group inline-flex items-center gap-2 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
         >
-          <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
+          <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
           Back to R1 University
         </Link>
 
         {/* Header */}
-        <header className="mt-10 flex flex-col items-start gap-8 sm:flex-row sm:items-center">
+        <header className="mt-8 flex flex-col items-start gap-8 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 shadow-[var(--shadow-low)] sm:flex-row sm:items-center sm:p-8">
           <img
             src="/Owner.jpg"
             alt={`${CREATOR.name} — ${CREATOR.role}`}
-            className="h-36 w-36 shrink-0 rounded-3xl border border-white/10 object-cover shadow-[0_20px_60px_-20px_rgba(59,130,246,0.35)]"
+            className="h-32 w-32 shrink-0 rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] object-cover shadow-[var(--shadow-med)]"
           />
           <div>
-            <p className="text-[0.7rem] font-medium uppercase tracking-[0.3em] text-blue-300">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-accent)]">
               Portfolio — {CREATOR.creatorName}
             </p>
-            <h1 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">{CREATOR.name}</h1>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-4xl">
+              {CREATOR.name}
+            </h1>
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--color-text-secondary)]">
               <span>{CREATOR.role}</span>
-              <span className="h-1 w-1 rounded-full bg-white/25" />
+              <span className="h-1 w-1 rounded-full bg-[var(--color-border-emphasized)]" />
               <span className="flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5" /> {CREATOR.age} · {CREATOR.country}
               </span>
-              <span className="h-1 w-1 rounded-full bg-white/25" />
+              <span className="h-1 w-1 rounded-full bg-[var(--color-border-emphasized)]" />
               <span>{CREATOR.grade}</span>
             </p>
           </div>
         </header>
 
         {/* Projects */}
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold tracking-tight">Selected Work</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
+            Selected Work
+          </h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             {CREATOR.projects.map((p) => (
               <article
                 key={p.name}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors duration-300 hover:border-white/20"
+                className="flex flex-col justify-between rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 shadow-[var(--shadow-low)] transition-colors hover:border-[var(--color-border-emphasized)]"
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-white/95">{p.name}</h3>
-                    <span className="text-[0.6rem] font-medium uppercase tracking-[0.18em] text-white/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-[var(--color-text-primary)]">{p.name}</h3>
+                    <span className="shrink-0 rounded-[var(--radius-inner,4px)] bg-[var(--color-accent-muted)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-accent)]">
                       {p.tag}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-white/50">{p.description}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                    {p.description}
+                  </p>
                 </div>
-                <span className="mt-6 inline-flex items-center gap-1.5 text-xs text-white/40">
+                <span className="mt-5 inline-flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
                   Under development
                   <ExternalLink className="h-3 w-3" />
                 </span>
@@ -94,19 +93,19 @@ export default function PortfolioPage() {
         </section>
 
         {/* Stack */}
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold tracking-tight">Stack</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">Stack</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
             {(['languages', 'frameworks', 'tools'] as const).map((group) => (
               <div
                 key={group}
-                className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"
+                className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]"
               >
-                <p className={`${label} flex items-center gap-1.5 capitalize`}>
+                <p className={`${label} flex items-center gap-1.5`}>
                   {group === 'languages' ? (
-                    <Code2 className="h-3 w-3" />
+                    <Code2 className="h-3.5 w-3.5" />
                   ) : group === 'tools' ? (
-                    <Wrench className="h-3 w-3" />
+                    <Wrench className="h-3.5 w-3.5" />
                   ) : null}
                   {group}
                 </p>
@@ -123,10 +122,12 @@ export default function PortfolioPage() {
         </section>
 
         {/* Connect */}
-        <section className="mt-14 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mt-10 flex flex-col items-start gap-4 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Connect</h2>
-            <p className="mt-1 text-sm text-white/50">Updates, experiments and builds under {CREATOR.creatorName}.</p>
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">Connect</h2>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              Updates, experiments and builds under {CREATOR.creatorName}.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {CREATOR.socials.map((s) => {
@@ -138,9 +139,9 @@ export default function PortfolioPage() {
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-white/70 transition-colors duration-300 hover:border-white/25 hover:text-white"
+                  className="group flex items-center gap-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] px-4 py-2 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-overlay-hover)]"
                 >
-                  <Icon className="h-4 w-4 text-white/50 transition-colors group-hover:text-blue-300" />
+                  <Icon className="h-4 w-4 text-[var(--color-icon-secondary)] transition-colors group-hover:text-[var(--color-icon-accent)]" />
                   {s.handle}
                 </a>
               );
@@ -148,19 +149,21 @@ export default function PortfolioPage() {
           </div>
         </section>
 
-        {/* CTA back to platform */}
-        <section className="mt-16 rounded-3xl border border-white/10 bg-white/[0.03] p-10 text-center">
-          <h2 className="text-2xl font-bold tracking-tight">See the flagship build</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-white/50">
+        {/* CTA */}
+        <section className="mt-10 rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] p-8 text-center shadow-[var(--shadow-med)]">
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            See the flagship build
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-text-secondary)]">
             R1 University is the platform the {CREATOR.role.toLowerCase()} built — an AI-powered education
             experience.
           </p>
           <Link
             href="/"
-            className="group mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_10px_30px_-10px_rgba(255,255,255,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-slate-100"
+            className="mt-6 inline-flex items-center justify-center gap-2 rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] shadow-[var(--shadow-low)] transition-all hover:brightness-110"
           >
             Explore R1 University
-            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </section>
       </div>

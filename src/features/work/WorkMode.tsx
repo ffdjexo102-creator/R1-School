@@ -451,7 +451,7 @@ export function WorkMode({ onExit }: Props) {
   const chatColumn = (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Project bar */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">
         <Select
           aria-label="Project"
           className="h-8 min-w-[140px] max-w-[220px] flex-1 text-xs"
@@ -470,7 +470,7 @@ export function WorkMode({ onExit }: Props) {
           onClick={() => setShowNewProject((v) => !v)}
           aria-label="New project"
           title="New project"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
         >
           {showNewProject ? <X className="h-4 w-4" /> : <FolderPlus className="h-4 w-4" />}
         </button>
@@ -483,8 +483,8 @@ export function WorkMode({ onExit }: Props) {
               className={cn(
                 'hidden h-6 items-center rounded-full px-2 text-[10px] font-bold uppercase tracking-wider sm:flex',
                 activeProject.visibility === 'private'
-                  ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  ? 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]'
+                  : 'bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
               )}
             >
               {activeProject.visibility}
@@ -494,20 +494,20 @@ export function WorkMode({ onExit }: Props) {
               onClick={() => void handleDeleteProject()}
               aria-label="Delete project"
               title="Delete project"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
+              className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </>
         )}
         <div className="min-w-0 flex-1" />
-        <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-500">
+        <span className="hidden text-[11px] text-[var(--color-text-disabled)] sm:inline">
           {models.length > 0 ? `${models.length} models` : zenChecking ? '…' : 'catalog unavailable'}
         </span>
       </div>
 
       {showNewProject && (
-        <div className="flex shrink-0 gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800">
+        <div className="flex shrink-0 gap-2 border-b border-[var(--color-border)] px-3 py-2">
           <Input
             autoFocus
             value={newProjectName}
@@ -526,20 +526,20 @@ export function WorkMode({ onExit }: Props) {
         </div>
       )}
       {projectError && (
-        <p role="alert" className="shrink-0 border-b border-slate-200/80 px-3 py-1.5 text-[11px] text-red-600 dark:border-slate-800 dark:text-red-400">
+        <p role="alert" className="shrink-0 border-b border-[var(--color-border)] px-3 py-1.5 text-[11px] text-[var(--color-error)]">
           {projectError}
         </p>
       )}
 
       {zenChecking || projectsLoading ? (
         <div className="flex flex-1 items-center justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-secondary)]" />
         </div>
       ) : !activeProject ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-          <FileCode2 className="h-8 w-8 text-slate-300 dark:text-slate-600" />
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No project selected</p>
-          <p className="max-w-xs text-xs text-slate-400">
+          <FileCode2 className="h-8 w-8 text-[var(--color-text-disabled)]" />
+          <p className="text-sm font-medium text-[var(--color-text-primary)]">No project selected</p>
+          <p className="max-w-xs text-xs text-[var(--color-text-secondary)]">
             Create a project above, then describe what to build — the agent creates files, tracks TODOs, and
             shows a live preview.
           </p>
@@ -550,10 +550,10 @@ export function WorkMode({ onExit }: Props) {
             <div className="mx-auto w-full max-w-3xl space-y-7 px-4 py-6 sm:px-6">
               {messages.length === 0 && (
                 <div className="py-8 text-center">
-                  <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+                  <p className="text-[15px] font-semibold text-[var(--color-text-primary)]">
                     What should we build in {activeProject.name}?
                   </p>
-                  <p className="mx-auto mt-1 max-w-sm text-[13px] text-slate-500 dark:text-slate-400">
+                  <p className="mx-auto mt-1 max-w-sm text-[13px] text-[var(--color-text-secondary)]">
                     For example: “Create a landing page for R1 University.” The agent plans, writes files,
                     and previews the result.
                   </p>
@@ -562,16 +562,16 @@ export function WorkMode({ onExit }: Props) {
               {messages.map((msg) => (
                 <div key={msg.id} className={cn('flex gap-3', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
                   {msg.role === 'agent' && (
-                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-blue-100 dark:border-blue-900/60 dark:bg-slate-800/60">
-                      <Bot className="h-3.5 w-3.5 text-primary dark:text-blue-400" />
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-accent-muted)]">
+                      <Bot className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                     </div>
                   )}
                   <div className={cn('group min-w-0', msg.role === 'agent' ? 'flex-1' : 'max-w-[85%] sm:max-w-[75%]')}>
                     <div
                       className={cn(
                         msg.role === 'agent'
-                          ? 'text-[15px] leading-7 text-slate-800 dark:text-slate-100'
-                          : 'inline-block break-words rounded-md bg-slate-200/80 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
+                          ? 'text-[15px] leading-7 text-[var(--color-text-primary)]'
+                          : 'inline-block break-words rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-4 py-2.5 text-[15px] leading-7 text-[var(--color-text-primary)]'
                       )}
                     >
                       {msg.role === 'agent' ? (
@@ -588,8 +588,8 @@ export function WorkMode({ onExit }: Props) {
                             className={cn(
                               'flex items-center gap-1.5 truncate rounded-md border px-2 py-1 text-[11px]',
                               t.ok
-                                ? 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400'
-                                : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300'
+                                ? 'border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]'
+                                : 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
                             )}
                             title={t.summary}
                           >
@@ -601,13 +601,13 @@ export function WorkMode({ onExit }: Props) {
                         ))}
                       </ul>
                     )}
-                    <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-slate-400', msg.role === 'user' && 'justify-end')}>
+                    <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-[var(--color-text-disabled)]', msg.role === 'user' && 'justify-end')}>
                       <span>{new Date(msg.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       <button
                         onClick={() => copyText(msg.id, msg.text)}
-                        className="flex items-center gap-1 opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
+                        className="flex items-center gap-1 opacity-0 transition-opacity hover:text-[var(--color-text-primary)] focus:opacity-100 group-hover:opacity-100"
                       >
-                        {copiedId === msg.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                        {copiedId === msg.id ? <Check className="h-3 w-3 text-[var(--color-success)]" /> : <Copy className="h-3 w-3" />}
                       </button>
                     </div>
                   </div>
@@ -615,13 +615,13 @@ export function WorkMode({ onExit }: Props) {
               ))}
               {working && (
                 <div className="flex items-center gap-3">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-blue-100 dark:border-blue-900/60 dark:bg-slate-800/60">
-                    <Bot className="h-3.5 w-3.5 text-primary dark:text-blue-400" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-accent-muted)]">
+                    <Bot className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
-                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-400" />
-                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-400 [animation-delay:0.15s]" />
-                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-400 [animation-delay:0.3s]" />
+                  <div className="flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5">
+                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--color-accent)]" />
+                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--color-accent)] [animation-delay:0.15s]" />
+                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--color-accent)] [animation-delay:0.3s]" />
                   </div>
                 </div>
               )}
@@ -629,14 +629,14 @@ export function WorkMode({ onExit }: Props) {
           </div>
 
           {chatError && (
-            <p role="alert" className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-1 text-xs text-red-600 sm:px-6 dark:text-red-400">
+            <p role="alert" className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-1 text-xs text-[var(--color-error)] sm:px-6">
               {chatError}
             </p>
           )}
 
           <div className="shrink-0">
             <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2 sm:px-6">
-              <div className="rounded-lg border border-slate-200 bg-white transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring dark:border-slate-700 dark:bg-slate-900">
+              <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-[var(--color-accent)]">
                 <textarea
                   rows={1}
                   value={composer}
@@ -649,7 +649,7 @@ export function WorkMode({ onExit }: Props) {
                   }}
                   placeholder="Describe what to build or change…"
                   aria-label="Work Mode message"
-                  className="block max-h-[160px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 dark:text-slate-100"
+                  className="block max-h-[160px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none disabled:opacity-60"
                   disabled={working}
                 />
                 <div className="flex items-center gap-1.5 px-2.5 pb-2.5 pt-1">
@@ -667,7 +667,7 @@ export function WorkMode({ onExit }: Props) {
                   />
                   {usage && (
                     <span
-                      className="hidden min-w-0 flex-1 truncate text-center font-mono text-[10px] text-slate-400 sm:inline dark:text-slate-500"
+                      className="hidden min-w-0 flex-1 truncate text-center font-mono text-[10px] text-[var(--color-text-disabled)] sm:inline"
                       title={usage.model ? `Last reply · ${usage.model}` : 'Last reply token usage from the engine'}
                     >
                       {formatUsage(usage)}
@@ -679,13 +679,13 @@ export function WorkMode({ onExit }: Props) {
                     onClick={() => void handleSend()}
                     disabled={!composer.trim() || working}
                     aria-label="Send to agent"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-sm transition-all hover:bg-primary-dark active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow-[var(--shadow-low)] transition-all hover:bg-[var(--color-accent-hover)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <Send className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-              <p className="px-1 pt-2 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500">
+              <p className="px-1 pt-2 text-center text-[10px] font-medium text-[var(--color-text-disabled)]">
                 R1 Work agent{selectedModelId ? ` · ${selectedModelId}` : ' · auto model'}
               </p>
             </div>
@@ -699,9 +699,9 @@ export function WorkMode({ onExit }: Props) {
     <aside
       aria-label="Project inspector"
       style={{ width: inspectorWidth }}
-      className="hidden min-h-0 shrink-0 flex-col border-l border-slate-200/80 bg-white md:flex dark:border-slate-800 dark:bg-slate-900"
+      className="hidden min-h-0 shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-background-card)] md:flex"
     >
-      <div className="flex shrink-0 items-center gap-1 border-b border-slate-200/80 px-2 py-1.5 dark:border-slate-800" role="tablist" aria-label="Inspector">
+      <div className="flex shrink-0 items-center gap-1 border-b border-[var(--color-border)] px-2 py-1.5" role="tablist" aria-label="Inspector">
         {(
           [
             { id: 'files', label: 'Files' },
@@ -716,10 +716,10 @@ export function WorkMode({ onExit }: Props) {
             aria-selected={inspectorTab === t.id}
             onClick={() => setInspectorTab(t.id)}
             className={cn(
-              'flex-1 rounded-md px-2 py-1.5 text-xs font-semibold',
+              'flex-1 rounded-[var(--radius-element,6px)] px-2 py-1.5 text-xs font-semibold transition-colors',
               inspectorTab === t.id
-                ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
-                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                ? 'bg-[var(--color-background-surface)] text-[var(--color-text-primary)] shadow-[var(--shadow-low)]'
+                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
             )}
           >
             {t.label}
@@ -748,13 +748,13 @@ export function WorkMode({ onExit }: Props) {
   // No project UI, no composer, no agent requests — only the locked state.
   if (!zenConnected) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800">
-          <span className="flex items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+      <div className="flex h-full min-h-0 flex-col bg-[var(--color-background-body)]">
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3">
+          <span className="flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-2 py-1 text-[11px] font-bold text-[var(--color-on-accent)]">
             <FileCode2 className="h-3.5 w-3.5" /> R1 Work
           </span>
           <span
-            className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500"
+            className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]"
             title="Work Mode · Beta"
           >
             Beta
@@ -763,7 +763,7 @@ export function WorkMode({ onExit }: Props) {
           <button
             type="button"
             onClick={onExit}
-            className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
           >
             <X className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Exit Work</span>
           </button>
@@ -771,21 +771,21 @@ export function WorkMode({ onExit }: Props) {
         <div className="work-scroll min-h-0 flex-1 overflow-y-auto">
           {zenChecking ? (
             <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 px-4 py-10 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-              <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-secondary)]" />
+              <p className="text-[13px] font-medium text-[var(--color-text-secondary)]">
                 Checking OpenCode Zen connection…
               </p>
             </div>
           ) : (
           <div className="mx-auto w-full max-w-md px-4 py-10">
-            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+            <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 text-center">
+              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] text-[var(--color-on-accent)]">
                 <Key className="h-5 w-5" />
               </span>
-              <h2 className="mt-3 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              <h2 className="mt-3 text-[15px] font-semibold tracking-tight text-[var(--color-text-primary)]">
                 Connect OpenCode Zen to enter Work
               </h2>
-              <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
                 R1 Work is powered by the OpenCode agent using your own Zen key and quota. Your Gemini key
                 cannot unlock Work Assistance. The key is validated and stored server-side, never
                 in your browser.
@@ -794,12 +794,12 @@ export function WorkMode({ onExit }: Props) {
                 href="https://opencode.ai/auth"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] px-3 py-2 text-[13px] font-semibold text-[var(--color-on-accent)] transition-all hover:brightness-110"
               >
                 Get OpenCode Zen API Key <ExternalLink className="h-3.5 w-3.5" />
               </a>
               {pendingComposer != null && (
-                <p className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                <p className="mt-3 rounded-[var(--radius-element,8px)] border border-[var(--color-border-accent)] bg-[var(--color-accent-muted)] px-3 py-2 text-xs text-[var(--color-text-accent)]">
                   Your message was kept — connect your key, then press Send to run it. Nothing has been sent.
                 </p>
               )}
@@ -830,7 +830,7 @@ export function WorkMode({ onExit }: Props) {
                 </Button>
               </div>
               {zenError && (
-                <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+                <p role="alert" className="mt-2 text-xs text-[var(--color-text-error)]">
                   {zenError}
                 </p>
               )}
@@ -838,7 +838,7 @@ export function WorkMode({ onExit }: Props) {
           </div>
           )}
         </div>
-        <p className="shrink-0 border-t border-slate-200/60 py-1 text-center text-[10px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+        <p className="shrink-0 border-t border-[var(--color-border)] py-1 text-center text-[10px] text-[var(--color-text-secondary)]">
           Powered by OpenCode
         </p>
       </div>
@@ -846,19 +846,19 @@ export function WorkMode({ onExit }: Props) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-900">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--color-background-body)]">
       {/* Work bar — slim, keeps the conversation dominant */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800">
-        <span className="flex items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3">
+        <span className="flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-2 py-1 text-[11px] font-bold text-[var(--color-on-accent)]">
           <FileCode2 className="h-3.5 w-3.5" /> R1 Work
         </span>
         <span
-          className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500"
+          className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]"
           title="Work Mode · Beta"
         >
           Beta
         </span>
-        <span className="hidden truncate text-xs text-slate-400 sm:inline">
+        <span className="hidden truncate text-xs text-[var(--color-text-secondary)] sm:inline">
           {activeProject ? activeProject.name : 'Build web projects with the agent'}
         </span>
         <div className="flex-1" />
@@ -868,7 +868,7 @@ export function WorkMode({ onExit }: Props) {
             onClick={() => setInspectorOpen((v) => !v)}
             aria-pressed={inspectorOpen}
             title={inspectorOpen ? 'Hide inspector' : 'Show files, preview and TODOs'}
-            className="hidden h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 md:flex dark:text-slate-400 dark:hover:bg-slate-800"
+            className="hidden h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] md:flex"
           >
             {inspectorOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
             Inspector
@@ -877,14 +877,14 @@ export function WorkMode({ onExit }: Props) {
         <button
           type="button"
           onClick={onExit}
-          className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]"
         >
           <X className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Exit Work</span>
         </button>
       </div>
 
       {/* Mobile views — chat stays primary */}
-      <div className="flex shrink-0 gap-1 border-b border-slate-200/80 px-3 py-1.5 md:hidden dark:border-slate-800">
+      <div className="flex shrink-0 gap-1 border-b border-[var(--color-border)] px-3 py-1.5 md:hidden">
         {(
           [
             { id: 'chat', label: 'Chat' },
@@ -900,7 +900,7 @@ export function WorkMode({ onExit }: Props) {
             aria-pressed={mobileView === v.id}
             className={cn(
               'flex-1 rounded-md px-2 py-1.5 text-xs font-semibold',
-              mobileView === v.id ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-500'
+              mobileView === v.id ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-text-secondary)]'
             )}
           >
             {v.label}
@@ -918,7 +918,7 @@ export function WorkMode({ onExit }: Props) {
               aria-orientation="vertical"
               aria-label="Resize inspector"
               onMouseDown={onResizeStart}
-              className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-blue-200 dark:hover:bg-blue-900"
+              className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[var(--color-accent-muted)]"
             />
             {inspector}
           </>
@@ -944,11 +944,11 @@ export function WorkMode({ onExit }: Props) {
           </div>
         )}
         {!activeProject && mobileView !== 'chat' && (
-          <p className="p-6 text-center text-xs text-slate-400">Select or create a project first.</p>
+          <p className="p-6 text-center text-xs text-[var(--color-text-secondary)]">Select or create a project first.</p>
         )}
       </div>
 
-      <p className="shrink-0 border-t border-slate-200/60 py-1 text-center text-[10px] text-slate-400 md:py-1.5 dark:border-slate-800 dark:text-slate-500">
+      <p className="shrink-0 border-t border-[var(--color-border)] py-1 text-center text-[10px] text-[var(--color-text-secondary)] md:py-1.5">
         Powered by OpenCode
       </p>
 

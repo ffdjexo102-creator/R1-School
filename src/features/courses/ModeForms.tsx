@@ -81,12 +81,12 @@ function FormShell({
     <div className="min-h-0 flex-1 p-4 sm:p-5" data-testid={testId}>
       <div className="mx-auto max-w-[62ch]">
         <div className="mb-5 flex items-start gap-3">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
             {icon}
           </span>
           <div className="min-w-0">
-            <h2 className="r1-display text-[17px] leading-snug text-slate-900 dark:text-slate-100">{title}</h2>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-slate-500 dark:text-slate-400">{blurb}</p>
+            <h2 className="r1-display text-[17px] leading-snug text-[var(--color-text-primary)]">{title}</h2>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--color-text-secondary)]">{blurb}</p>
           </div>
         </div>
         <div className="space-y-4">{children}</div>
@@ -94,7 +94,7 @@ function FormShell({
           <p
             role="alert"
             data-testid="course-form-error"
-            className="mt-4 rounded-[6px] border border-red-200 bg-red-50 px-2.5 py-2 text-[12px] leading-relaxed text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+            className="mt-4 rounded-[var(--radius-element,8px)] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-2.5 py-2 text-[12px] leading-relaxed text-[var(--color-on-error-muted)]"
           >
             {errorText}
           </p>
@@ -105,7 +105,7 @@ function FormShell({
           disabled={busy}
           aria-busy={busy}
           data-testid="course-generate"
-          className="mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-slate-900 px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:ring-offset-slate-950"
+          className="mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] px-3.5 text-[13px] font-semibold text-[var(--color-on-accent)] transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy && (
             <span
@@ -238,7 +238,7 @@ export function DialogueForm() {
                 },
               ].slice(0, DOCUMENT_LIMITS.participants))
             }
-            className="shrink-0 rounded text-[11px] font-semibold text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:text-slate-100"
+            className="shrink-0 rounded text-[11px] font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
           >
             {t('courses.dialogue.addParticipant')}
           </button>
@@ -274,7 +274,7 @@ export function DialogueForm() {
                 })}
                 disabled={participants.length <= 2}
                 onClick={() => setParticipants((prev) => prev.filter((_, idx) => idx !== i))}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-red-950/40"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-on-error-muted)] disabled:opacity-30 disabled:hover:bg-transparent"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
@@ -390,18 +390,18 @@ export function QuizForm() {
             type="button"
             data-testid="quiz-pdf-pick"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-2.5 text-[12px] font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
           >
             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
             {t('courses.attachPdf')}
           </button>
           {pdfName && (
-            <span className="min-w-0 truncate text-[12px] text-slate-500" data-testid="quiz-pdf-name">
+            <span className="min-w-0 truncate text-[12px] text-[var(--color-text-secondary)]" data-testid="quiz-pdf-name">
               {pdfName}
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
           {t('courses.quizReferenceHint')}
         </p>
       </div>
@@ -515,7 +515,7 @@ export function CourseForm() {
           />
         </Field>
       </div>
-      <p className="text-[11px] leading-relaxed text-slate-400">
+      <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
         {t('courses.course.generatesInto')}
       </p>
     </FormShell>
@@ -676,10 +676,10 @@ export function ScriptForm() {
           className={cn(
             'flex items-center gap-2 text-[12px]',
             done
-              ? 'text-emerald-700 dark:text-emerald-400'
+              ? 'text-[var(--color-on-success-muted)]'
               : current
-                ? 'font-medium text-slate-900 dark:text-slate-100'
-                : 'text-slate-400',
+                ? 'font-medium text-[var(--color-text-primary)]'
+                : 'text-[var(--color-text-disabled)]',
           )}
             >
               <span
@@ -687,10 +687,10 @@ export function ScriptForm() {
                 className={cn(
               'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px]',
               done
-                ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
+                ? 'border-[var(--color-border-success)] text-[var(--color-on-success-muted)]'
                 : current
-                  ? 'border-slate-900 dark:border-slate-100'
-                  : 'border-slate-300 dark:border-slate-600',
+                  ? 'border-[var(--color-accent)]'
+                  : 'border-[var(--color-border-emphasized)]',
                 )}
               >
                 {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : current ? <Circle className="h-1.5 w-1.5 fill-current" /> : n}
@@ -703,10 +703,10 @@ export function ScriptForm() {
 
       {question && (
         <div
-          className="rounded-[6px] border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
+          className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-3"
           data-testid="script-question"
         >
-          <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{question.question}</p>
+          <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{question.question}</p>
           <div className="mt-2.5 grid gap-1.5">
             {[...question.choices, OTHER_CHOICE_LABEL].map((c, i) => {
               const isOther = c === OTHER_CHOICE_LABEL;
@@ -719,13 +719,13 @@ export function ScriptForm() {
                   aria-pressed={active}
                   onClick={() => setPicked(c)}
                   className={cn(
-                    'flex items-center gap-2 rounded-[6px] border px-2.5 py-2 text-start text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'flex items-center gap-2 rounded-[var(--radius-element,8px)] border px-2.5 py-2 text-start text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
                     active
-                      ? 'border-slate-900 bg-slate-900/[0.04] font-medium text-slate-900 dark:border-slate-100 dark:bg-slate-100/[0.08] dark:text-slate-100'
-                      : 'border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800',
+                      ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-medium text-[var(--color-text-primary)]'
+                      : 'border-[var(--color-border)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-overlay-hover)]',
                   )}
                 >
-                  <span className="font-mono text-[11px] text-slate-400">
+                  <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">
                     {isOther ? '—' : String.fromCharCode(65 + i)}
                   </span>
                   {c}
@@ -749,7 +749,7 @@ export function ScriptForm() {
             data-testid="script-answer-submit"
             disabled={!picked}
             onClick={() => { if (picked) answer(picked, picked === OTHER_CHOICE_LABEL); }}
-            className="mt-2.5 h-10 w-full rounded-[6px] bg-slate-900 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+            className="mt-2.5 h-10 w-full rounded-[var(--radius-element,8px)] bg-[var(--color-accent)] text-[13px] font-semibold text-[var(--color-on-accent)] transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isFinalStep
               ? t('courses.writeScript')

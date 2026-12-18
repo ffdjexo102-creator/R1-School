@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Theme as AstryxTheme } from '@astryxdesign/core/theme';
 import {
   APP_THEME_LIST,
   DEFAULT_APP_THEME_ID,
@@ -15,6 +16,7 @@ import {
   type ResolvedScheme,
   type ThemeMode,
 } from '@/lib/theme/themes';
+import { getAstryxTheme } from '@/lib/theme/astryx-themes';
 
 interface ThemeContextType {
   /** Concrete resolved color scheme currently applied (`'light' | 'dark'`). */
@@ -60,7 +62,9 @@ function getSystemPrefersDark(): boolean {
 function applyDocumentTheme(themeId: AppThemeId, scheme: ResolvedScheme): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.dataset.theme = themeId;
+  root.dataset.r1Palette = themeId;
+  root.dataset.astryxTheme = `r1-${themeId}`;
+  root.dataset.theme = scheme;
   if (scheme === 'dark') {
     root.classList.add('dark');
   } else {
@@ -133,6 +137,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setMode(resolvedTheme === 'light' ? 'dark' : 'light');
   }, [resolvedTheme, setMode]);
 
+  const astryxTheme = getAstryxTheme(themeId);
+
   return (
     <ThemeContext.Provider
       value={{
@@ -146,7 +152,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         availableThemes: APP_THEME_LIST,
       }}
     >
-      {children}
+      <AstryxTheme theme={astryxTheme} mode={resolvedTheme}>
+        {children}
+      </AstryxTheme>
     </ThemeContext.Provider>
   );
 }

@@ -285,26 +285,25 @@ export function MinimizedAgent({ onRestore }: { onRestore: () => void }) {
         title={t('studio.agent.dragToMove')}
         data-testid="minimized-agent-restore"
         className={cn(
-          'flex max-w-[min(78vw,20rem)] cursor-grab items-center gap-2 rounded-[10px] border border-slate-200 bg-white py-2 pe-3 ps-2.5 shadow-elevated outline-none',
-          'hover:border-slate-300 hover:bg-slate-50',
-          'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'flex max-w-[min(78vw,20rem)] cursor-grab items-center gap-2 rounded-[var(--radius-container,10px)] border border-[var(--color-border)] bg-[var(--color-background-card)] py-2 pe-3 ps-2.5 shadow-[var(--shadow-high)] outline-none',
+          'hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-background-hover)]',
+          'focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2',
           'active:cursor-grabbing',
-          'dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800',
         )}
       >
         <span
           aria-hidden="true"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
         >
           <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-start text-[12px] font-semibold text-slate-800 dark:text-slate-100">
+        <span className="min-w-0 flex-1 truncate text-start text-[12px] font-semibold text-[var(--color-text-primary)]">
           {t('studio.dock.agent')}
         </span>
         <span aria-hidden="true" className="relative flex h-1.5 w-1.5 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
+          <span className="absolute inline-flex h-full w-full animate-pulse rounded-full bg-[var(--color-success)] motion-reduce:animate-none" />
         </span>
-        <span className="hidden shrink-0 text-[11px] font-medium text-slate-400 sm:inline">
+        <span className="hidden shrink-0 text-[11px] font-medium text-[var(--color-text-disabled)] sm:inline">
           {t('studio.agent.restoreShort')}
         </span>
       </button>

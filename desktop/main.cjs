@@ -457,10 +457,20 @@ function relayout() {
   appView.setBounds({ x: 0, y: TITLEBAR_HEIGHT, width, height: Math.max(0, height - TITLEBAR_HEIGHT) });
 }
 
+const DESKTOP_THEME_BG = {
+  green: ['#FAF7F1', '#0D1210'],
+  monochrome: ['#F7F7F7', '#0A0A0A'],
+  saffron: ['#FCF8F0', '#16120C'],
+  'sky-day': ['#F3F9FE', '#0B1520'],
+  'sky-night': ['#EFF3FA', '#060B18'],
+  red: ['#FBF6F5', '#160E0F'],
+};
+let currentThemeState = { dark: true, palette: 'green' };
+
 function pushWindowState() {
   if (!titlebarView || titlebarView.webContents.isDestroyed()) return;
   const maximized = mainWindow ? mainWindow.isMaximized() : false;
-  titlebarView.webContents.send('r1-titlebar:state', { maximized });
+  titlebarView.webContents.send('r1-titlebar:state', { maximized, ...currentThemeState });
 }
 
 function showMainWindow() {
@@ -483,7 +493,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    backgroundColor: '#141715',
+    backgroundColor: DESKTOP_THEME_BG.green[1],
     title: 'R1 University',
     titleBarStyle: 'hidden',
     autoHideMenuBar: false,
@@ -748,11 +758,26 @@ function registerIpc() {
     } else if (action === 'close') mainWindow.close();
   });
 
-  ipcMain.on('r1:theme-changed', (event, dark) => {
+  ipcMain.on('r1:theme-changed', (event, payload) => {
     if (!appView || event.sender.id !== appView.webContents.id) return;
-    if (typeof dark !== 'boolean') return;
+    let dark = currentThemeState.dark;
+    let palette = currentThemeState.palette;
+    if (typeof payload === 'boolean') {
+      dark = payload;
+    } else if (payload && typeof payload === 'object') {
+      if (typeof payload.dark === 'boolean') dark = payload.dark;
+      if (typeof payload.palette === 'string' && Object.prototype.hasOwnProperty.call(DESKTOP_THEME_BG, payload.palette)) {
+        palette = payload.palette;
+      }
+    } else {
+      return;
+    }
+    currentThemeState = { dark, palette };
+    if (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.setBackgroundColor === 'function') {
+      mainWindow.setBackgroundColor(DESKTOP_THEME_BG[palette][dark ? 1 : 0]);
+    }
     if (titlebarView && !titlebarView.webContents.isDestroyed()) {
-      titlebarView.webContents.send('r1-titlebar:state', { dark });
+      titlebarView.webContents.send('r1-titlebar:state', { ...currentThemeState });
     }
   });
 }

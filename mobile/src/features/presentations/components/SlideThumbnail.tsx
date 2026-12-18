@@ -95,7 +95,7 @@ export const SlideThumbnail = memo(function SlideThumbnail({
 
       {/* Slide number pill */}
       <View style={[styles.badge, { backgroundColor: active ? theme.accent : 'rgba(28,25,23,0.72)' }]}>
-        <Text style={styles.badgeText}>{index + 1}</Text>
+        <Text style={[styles.badgeText, { color: active ? theme.onAccent : '#FFFFFF' }]}>{index + 1}</Text>
       </View>
 
       {slide.hidden ? (
@@ -106,7 +106,7 @@ export const SlideThumbnail = memo(function SlideThumbnail({
 
       {multiSelected ? (
         <View style={[styles.checkPill, { backgroundColor: theme.accent }]}>
-          <Icon name="checkmark" size={12} color="#FFFFFF" />
+          <Icon name="checkmark" size={12} color={theme.onAccent} />
         </View>
       ) : null}
     </View>

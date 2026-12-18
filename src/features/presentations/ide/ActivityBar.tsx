@@ -41,17 +41,17 @@ export function ActivityBar({ view, onChange, errorCount, warningCount, running 
       aria-label="Coding Mode views"
       aria-orientation="vertical"
       data-testid="ide-activity-bar"
-      className="flex w-11 shrink-0 flex-col items-center gap-0.5 border-e border-slate-200 bg-white py-1.5 dark:border-slate-800 dark:bg-slate-950"
+      className="flex w-11 shrink-0 flex-col items-center gap-0.5 border-e border-[var(--color-border)] bg-[var(--color-background-card)] py-1.5"
     >
       {ITEMS.map(({ id, label, keys, Icon }) => {
         const active = view === id;
         const badge = id === 'source' ? errorCount + warningCount : 0;
         const tone =
           id === 'source' && errorCount > 0
-            ? 'bg-red-500 text-white'
+            ? 'bg-[var(--color-error)] text-[var(--color-on-error)]'
             : id === 'source' && warningCount > 0
-              ? 'bg-amber-500 text-white'
-              : 'bg-slate-300 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+              ? 'bg-[var(--color-warning)] text-[var(--color-on-warning)]'
+              : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]';
         return (
           <button
             key={id}
@@ -66,15 +66,15 @@ export function ActivityBar({ view, onChange, errorCount, warningCount, running 
             className={cn(
               'relative flex h-8 w-8 items-center justify-center rounded-[5px] transition-colors',
               active
-                ? 'bg-white text-slate-900 shadow-subtle ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
-                : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+                ? 'bg-[var(--color-background-surface)] text-[var(--color-text-primary)] shadow-[var(--shadow-low)] ring-1 ring-[var(--color-border)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]',
             )}
           >
             <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             {id === 'preview' && running && (
               <span
                 aria-hidden
-                className="absolute end-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500"
+                className="absolute end-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]"
               />
             )}
             {badge > 0 && (
@@ -98,7 +98,7 @@ export function ActivityBar({ view, onChange, errorCount, warningCount, running 
             title={`${errorCount} problem${errorCount === 1 ? '' : 's'}`}
             aria-label={`${errorCount} problems`}
             data-testid="ide-activity-problems"
-            className="text-red-500"
+            className="text-[var(--color-error)]"
           >
             <Bug className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           </span>

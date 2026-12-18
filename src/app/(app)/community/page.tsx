@@ -140,9 +140,9 @@ export default function CommunityPage() {
   if (!signedIn) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-24 text-center sm:px-6">
-        <p className="r1-kicker text-slate-400">{t('app.name')}</p>
-        <p className="r1-display mt-3 text-2xl text-slate-900 dark:text-white">{t('community.signInTitle')}</p>
-        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500">
+        <p className="r1-kicker text-[var(--color-text-secondary)]">{t('app.name')}</p>
+        <p className="r1-display mt-3 text-2xl text-[var(--color-text-primary)]">{t('community.signInTitle')}</p>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[var(--color-text-secondary)]">
           {t('community.signInBody')}
         </p>
         <Link href="/auth/login" className="mt-6 inline-flex">
@@ -213,8 +213,8 @@ export default function CommunityPage() {
         <TabsContent value="feed" className="space-y-5">
           {/* Discovery controls — Lessons "Context" quiet row */}
           <section aria-label={t('community.feedFilters')} className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{t('community.context')}</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--color-border)] pt-4">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('community.context')}</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Select
                   size="sm"
@@ -230,20 +230,20 @@ export default function CommunityPage() {
                   ))}
                 </Select>
               </div>
-              <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] tabular-nums text-[var(--color-text-secondary)]">
                 {t('community.shown', { count: formatNumber(feed.length) })}
               </span>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <SearchIcon className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden />
+                <SearchIcon className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-secondary)] pointer-events-none" aria-hidden />
                 <Input
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder={t('community.searchPlaceholder')}
                   aria-label={t('community.searchLabel')}
-                  className="ps-9 h-10 bg-white dark:bg-slate-900 text-sm"
+                  className="ps-9 h-10 text-sm"
                 />
               </div>
               {(subjects.length > 0 || subject) && (

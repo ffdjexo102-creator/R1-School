@@ -39,7 +39,7 @@ export default function Lightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--color-overlay)] p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -48,7 +48,7 @@ export default function Lightbox({
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/25"
+        className="absolute end-4 top-4 flex h-10 w-10 items-center justify-center rounded-[var(--radius-full,9999px)] border border-[var(--color-border)] bg-[var(--color-background-popover)] text-[var(--color-text-primary)] shadow-[var(--shadow-med)] transition-colors hover:bg-[var(--color-overlay-hover)]"
         title="Close (Esc)"
         aria-label="Close"
       >
@@ -59,7 +59,7 @@ export default function Lightbox({
         src={src}
         alt={alt || 'Maximized image'}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+        className="max-h-[92vh] max-w-[92vw] rounded-[var(--radius-container,12px)] object-contain shadow-[var(--shadow-high)]"
       />
     </div>
   );

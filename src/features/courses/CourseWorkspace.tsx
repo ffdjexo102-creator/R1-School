@@ -31,7 +31,7 @@ export function CourseWorkspace() {
 
   return (
     <div
-      className="flex min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 md:h-full"
+      className="flex min-h-0 flex-col bg-[var(--color-background-body)] text-[var(--color-text-primary)] md:h-full"
       data-testid="course-workspace"
       data-mode={mode}
     >
@@ -40,7 +40,7 @@ export function CourseWorkspace() {
         {/* On a phone the form flows at natural height (the page is the single
             scroller). From `md` up this column becomes the form's own scroll
             container, so the two panes never nest scroll areas. */}
-        <div className="order-1 overflow-visible border-b border-slate-200 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:order-none md:border-b-0 md:border-e dark:border-slate-800">
+        <div className="order-1 overflow-visible border-b border-[var(--color-border)] md:min-h-0 md:overflow-y-auto md:overscroll-contain md:order-none md:border-b-0 md:border-e">
           {mode === 'course' && <CourseForm />}
           {mode === 'dialogue' && <DialogueForm />}
           {mode === 'quiz' && <QuizForm />}
@@ -54,7 +54,7 @@ export function CourseWorkspace() {
         </div>
       </div>
       <p
-        className="shrink-0 border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-400 sm:px-4 dark:border-slate-800"
+        className="shrink-0 border-t border-[var(--color-border)] px-3 py-1.5 text-[11px] text-[var(--color-text-secondary)] sm:px-4"
         data-testid="course-hint"
       >
         {doc

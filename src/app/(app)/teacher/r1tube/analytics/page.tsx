@@ -131,8 +131,8 @@ export default function StudioAnalyticsPage() {
                 className={
                   'rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ' +
                   (days === r
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100')
+                    ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]')
                 }
               >
                 {t(RANGE_LABELS[r])}
@@ -179,9 +179,9 @@ export default function StudioAnalyticsPage() {
 
           <section
             aria-label={t('r1studio.analytics.viewsOverTime')}
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)]"
           >
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               {t('r1studio.analytics.viewsOverTime')}
             </h2>
             {noData ? (
@@ -197,10 +197,10 @@ export default function StudioAnalyticsPage() {
 
           <section aria-label={t('r1studio.analytics.topVideos')}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                 {t('r1studio.analytics.topVideos')}
               </h2>
-              <div className="flex items-center gap-2 text-[12px] text-slate-500">
+              <div className="flex items-center gap-2 text-[12px] text-[var(--color-text-secondary)]">
                 <span>{t('r1studio.analytics.videoFilter')}</span>
                 <Select
                   size="sm"
@@ -222,10 +222,10 @@ export default function StudioAnalyticsPage() {
             {videosSorted.length === 0 ? (
               <R1Empty title={t('r1studio.analytics.noData.title')} body={t('r1studio.analytics.noData.body')} />
             ) : (
-              <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="r1-table-scroll overflow-x-auto rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)]">
                 <table className="w-full min-w-[640px] text-[13px]">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.1em] text-slate-400 dark:border-slate-800">
+                    <tr className="border-b border-[var(--color-border)] text-[10px] uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
                       <th scope="col" className="px-3 py-2.5 text-start">{t('studio.field.title')}</th>
                       <th scope="col" className="px-3 py-2.5 text-end">{t('r1studio.dash.views')}</th>
                       <th scope="col" className="px-3 py-2.5 text-end">
@@ -250,12 +250,12 @@ export default function StudioAnalyticsPage() {
                       return (
                         <tr
                           key={v.videoId}
-                          className="border-b border-slate-100 last:border-b-0 dark:border-slate-800/60"
+                          className="border-b border-[var(--color-border)] last:border-b-0"
                         >
                           <td className="max-w-[280px] px-3 py-2.5">
                             <Link
                               href={`/teacher/r1tube/content/${v.videoId}`}
-                              className="block truncate font-medium text-slate-900 hover:text-primary dark:text-white"
+                              className="block truncate font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
                             >
                               {titles.get(v.videoId) ?? v.videoId.slice(0, 8)}
                             </Link>
@@ -270,7 +270,7 @@ export default function StudioAnalyticsPage() {
                           <td className="px-3 py-2.5 text-end tabular-nums">
                             {formatNumber(v.uniqueViewers)}
                           </td>
-                          <td className="px-3 py-2.5 text-end tabular-nums text-slate-500">
+                          <td className="px-3 py-2.5 text-end tabular-nums text-[var(--color-text-secondary)]">
                             {formatPercentDelta(delta) ?? '—'}
                           </td>
                         </tr>
@@ -282,17 +282,17 @@ export default function StudioAnalyticsPage() {
             )}
           </section>
 
-          <p className="text-[11px] leading-relaxed text-slate-400">
+          <p className="text-[11px] leading-relaxed text-[var(--color-text-disabled)]">
             {t('r1studio.analytics.qualificationNote')}
             <br />
             {t('r1studio.analytics.earningsNote')}{' '}
-            <Link href="/teacher/r1tube/settings" className="inline-block py-2 font-medium text-primary hover:underline">
+            <Link href="/teacher/r1tube/settings" className="inline-block py-2 font-medium text-[var(--color-accent)] hover:underline">
               {t('r1studio.nav.settings')}
             </Link>
           </p>
 
           {data.previous && (
-            <p className="text-[11px] tabular-nums text-slate-400">
+            <p className="text-[11px] tabular-nums text-[var(--color-text-disabled)]">
               {t('r1studio.analytics.vsPrevious')}: {data.previous.from} → {data.previous.to} ·{' '}
               {formatWatchTime(data.previous.totals.watchSeconds)}
             </p>

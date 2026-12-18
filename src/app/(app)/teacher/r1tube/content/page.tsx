@@ -304,7 +304,7 @@ export default function StudioContentPage() {
       />
 
       {/* Status tabs */}
-      <div className="r1-tab-scroll flex gap-1 overflow-x-auto border-b border-slate-200 pb-px dark:border-slate-800">
+      <div className="r1-tab-scroll flex gap-1 overflow-x-auto border-b border-[var(--color-border)] pb-px">
         {TAB_ORDER.map((key) => {
           const active = status === key;
           const count = key === 'all' ? (counts.all ?? 0) : (counts[key] ?? 0);
@@ -314,10 +314,10 @@ export default function StudioContentPage() {
               onClick={() => setStatus(key)}
               aria-current={active ? 'page' : undefined}
               className={
-                'flex shrink-0 items-center gap-1.5 rounded-t-md px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.06em] transition-colors ' +
+                'flex shrink-0 items-center gap-1.5 rounded-t-[var(--radius-element,6px)] px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.06em] transition-colors ' +
                 (active
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100')
+                  ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]')
               }
             >
               {t(TAB_LABELS[key])}
@@ -325,8 +325,8 @@ export default function StudioContentPage() {
                 className={
                   'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ' +
                   (active
-                    ? 'bg-white/20 text-white dark:bg-slate-900/20 dark:text-slate-900'
-                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400')
+                    ? 'bg-[color-mix(in_srgb,var(--color-on-accent)_20%,transparent)] text-[var(--color-on-accent)]'
+                    : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]')
                 }
               >
                 {count}
@@ -340,7 +340,7 @@ export default function StudioContentPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-disabled)]"
             aria-hidden
           />
           <Input
@@ -408,8 +408,8 @@ export default function StudioContentPage() {
 
       {/* Bulk bar */}
       {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-          <span className="text-[12px] font-medium text-slate-700 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-element,8px)] border border-[var(--color-accent)] bg-[var(--color-accent-muted)] px-3 py-2">
+          <span className="text-[12px] font-medium text-[var(--color-text-primary)]">
             {t('r1studio.content.selected', { count: String(selected.size) })}
           </span>
           <div className="r1-list-actions flex gap-2 sm:flex-row">
@@ -443,7 +443,7 @@ export default function StudioContentPage() {
       </div>
 
       {actionError && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {actionError}
         </p>
       )}
@@ -480,10 +480,10 @@ export default function StudioContentPage() {
         )
       ) : (
         <>
-          <div className="r1-table-scroll overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="r1-table-scroll overflow-x-auto rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)]">
             <table className="w-full min-w-[720px] text-start text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.1em] text-slate-400 dark:border-slate-800">
+                <tr className="border-b border-[var(--color-border)] text-[10px] uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
                   <th scope="col" className="w-10 px-3 py-2.5">
                     <span className="flex min-h-[44px] min-w-[44px] items-center justify-center">
                       <input
@@ -491,7 +491,7 @@ export default function StudioContentPage() {
                         checked={allSelected}
                         onChange={toggleSelectAll}
                         aria-label={t('r1studio.content.selectAll')}
-                        className="h-5 w-5 accent-primary"
+                        className="h-5 w-5 accent-[var(--color-accent)]"
                       />
                     </span>
                   </th>
@@ -511,8 +511,8 @@ export default function StudioContentPage() {
                     <tr
                       key={v.id}
                       className={
-                        'border-b border-slate-100 last:border-b-0 dark:border-slate-800/60 ' +
-                        (checked ? 'bg-primary/5' : '')
+                        'border-b border-[var(--color-border)] last:border-b-0 ' +
+                        (checked ? 'bg-[var(--color-accent-muted)]' : '')
                       }
                     >
                       <td className="px-3 py-3">
@@ -522,7 +522,7 @@ export default function StudioContentPage() {
                             checked={checked}
                             onChange={() => toggleSelect(v.id)}
                             aria-label={t('r1studio.content.selectRow', { title: v.title })}
-                            className="h-5 w-5 accent-primary"
+                            className="h-5 w-5 accent-[var(--color-accent)]"
                           />
                         </span>
                       </td>
@@ -542,11 +542,11 @@ export default function StudioContentPage() {
                       <td className="max-w-[280px] px-3 py-3">
                         <Link
                           href={`/teacher/r1tube/content/${v.id}`}
-                          className="block truncate font-medium text-slate-900 hover:text-primary dark:text-white"
+                          className="block truncate font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)]"
                         >
                           {v.title}
                         </Link>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-disabled)]">
                           {v.publishedAt
                             ? t('r1studio.content.publishedOn', {
                                 date: new Date(v.publishedAt).toLocaleDateString(),
@@ -554,22 +554,22 @@ export default function StudioContentPage() {
                             : t('r1studio.content.notPublished')}
                         </p>
                         {v.status === 'rejected' && v.rejectionReason && (
-                          <p className="mt-0.5 text-[11px] text-red-600 dark:text-red-400">
+                          <p className="mt-0.5 text-[11px] text-[var(--color-error)]">
                             {t('r1studio.content.rejection', { reason: v.rejectionReason })}
                           </p>
                         )}
                       </td>
-                      <td className="px-3 py-3 tabular-nums text-slate-500">
+                      <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">
                         {formatDuration(v.durationSeconds) ?? t('r1studio.content.noDuration')}
                       </td>
-                      <td className="px-3 py-3 tabular-nums text-slate-500">{formatNumber(v.viewCount)}</td>
+                      <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">{formatNumber(v.viewCount)}</td>
                       <td className="px-3 py-3">
                         {v.accessMode === 'paid' ? (
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
+                          <span className="font-medium text-[var(--color-text-primary)]">
                             {formatMad(v.priceCents || MIN_PRICE_CENTS)}
                           </span>
                         ) : (
-                          <span className="text-slate-500">{t('studio.access.free')}</span>
+                          <span className="text-[var(--color-text-secondary)]">{t('studio.access.free')}</span>
                         )}
                       </td>
                       <td className="px-3 py-3">
@@ -607,7 +607,7 @@ export default function StudioContentPage() {
                             onClick={() => setDeleteTarget(v)}
                             disabled={busyId === v.id}
                             aria-label={t('r1studio.content.delete')}
-                            className={iconTapTarget('rounded p-1 text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:opacity-40 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:focus-visible:ring-slate-100')}
+                            className={iconTapTarget('rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-40')}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
                           </button>
@@ -622,7 +622,7 @@ export default function StudioContentPage() {
 
           {/* Pagination */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[12px] tabular-nums text-slate-500">
+            <p className="text-[12px] tabular-nums text-[var(--color-text-secondary)]">
               {t('r1studio.content.rowsShown', {
                 from: String(from),
                 to: String(to),
@@ -638,7 +638,7 @@ export default function StudioContentPage() {
               >
                 {t('r1studio.prev')}
               </Button>
-              <span className="text-[12px] tabular-nums text-slate-500">
+              <span className="text-[12px] tabular-nums text-[var(--color-text-secondary)]">
                 {t('r1studio.page', { page: String(page) })}
               </span>
               <Button

@@ -27,7 +27,7 @@ export default function CommunityImage({ src, alt }: { src: string; alt: string 
   if (!resolved) {
     return (
       <div
-        className="w-full h-40 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse"
+        className="w-full h-40 rounded-[var(--radius-element,8px)] bg-[var(--color-background-surface)] animate-pulse"
         aria-hidden
         role="presentation"
       />
@@ -39,7 +39,7 @@ export default function CommunityImage({ src, alt }: { src: string; alt: string 
       src={resolved}
       alt={alt}
       loading="lazy"
-      className="w-full max-h-96 object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+      className="w-full max-h-96 object-cover rounded-[var(--radius-element,8px)] border border-[var(--color-border)]"
     />
   );
 }

@@ -241,16 +241,16 @@ export default function StudioUploadPage() {
       />
 
       {/* Details */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.form.details')}
         </h2>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.title')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.title')}</span>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={180} enterKeyHint="next" className="h-10" />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">
             {t('studio.field.description')}
           </span>
           <textarea
@@ -261,12 +261,12 @@ export default function StudioUploadPage() {
             // Cap the height so the soft keyboard cannot push the Publish /
             // Import button (the last control on a tall single-column form)
             // out of reach; the field scrolls internally past this point.
-            className="max-h-[35dvh] w-full border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+            className="max-h-[35dvh] w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.subject')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.subject')}</span>
             <Select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -281,7 +281,7 @@ export default function StudioUploadPage() {
             </Select>
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.level')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.level')}</span>
             <Select
               value={level}
               onChange={(e) => setLevel(e.target.value)}
@@ -296,7 +296,7 @@ export default function StudioUploadPage() {
             </Select>
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.access')}</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.access')}</span>
             <Select
               value={accessMode}
               onChange={(e) => setAccessMode(e.target.value as 'free' | 'paid')}
@@ -308,7 +308,7 @@ export default function StudioUploadPage() {
           </div>
           {accessMode === 'paid' && (
             <label>
-              <span className="mb-1 block text-xs font-medium text-slate-500">{t('studio.field.price')}</span>
+              <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('studio.field.price')}</span>
               <Input
                 value={priceMad}
                 onChange={(e) => setPriceMad(e.target.value)}
@@ -321,9 +321,9 @@ export default function StudioUploadPage() {
       </section>
 
       {/* Source */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {t('r1studio.form.media')}
           </h2>
           <div className="flex gap-1">
@@ -331,10 +331,10 @@ export default function StudioUploadPage() {
               onClick={() => setSource('file')}
               disabled={busy}
               className={
-                'rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ' +
+                'rounded-[var(--radius-element,6px)] px-2.5 py-1 text-[12px] font-medium transition-colors ' +
                 (source === 'file'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100')
+                  ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]')
               }
             >
               {t('r1studio.content.mediaHosted')}
@@ -343,10 +343,10 @@ export default function StudioUploadPage() {
               onClick={() => setSource('youtube')}
               disabled={busy}
               className={
-                'rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ' +
+                'rounded-[var(--radius-element,6px)] px-2.5 py-1 text-[12px] font-medium transition-colors ' +
                 (source === 'youtube'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100')
+                  ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]')
               }
             >
               {t('r1studio.content.mediaExternal')}
@@ -357,11 +357,11 @@ export default function StudioUploadPage() {
         {source === 'file' ? (
           <div className="space-y-3">
             {file ? (
-              <div className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-700">
-                <FileVideo className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              <div className="flex items-center gap-3 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] px-3 py-2.5">
+                <FileVideo className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)]" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-slate-900 dark:text-white">{file.name}</p>
-                  <p className="text-[11px] tabular-nums text-slate-400">
+                  <p className="truncate text-[13px] font-medium text-[var(--color-text-primary)]">{file.name}</p>
+                  <p className="text-[11px] tabular-nums text-[var(--color-text-disabled)]">
                     {(file.size / (1024 * 1024)).toFixed(1)} MB
                   </p>
                 </div>
@@ -369,17 +369,17 @@ export default function StudioUploadPage() {
                   <button
                     onClick={() => setFile(null)}
                     aria-label={t('r1studio.cancel')}
-                    className={iconTapTarget('-m-1 shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400')}
+                    className={iconTapTarget('-m-1 shrink-0 rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]')}
                   >
                     <X className="h-4 w-4" aria-hidden />
                   </button>
                 )}
               </div>
             ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-200 px-4 py-10 text-center transition-colors hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600">
-                <Upload className="h-6 w-6 text-slate-400" aria-hidden />
-                <span className="text-[13px] text-slate-500">{t('r1studio.upload.drop')}</span>
-                <span className="text-[11px] text-slate-400">{t('r1studio.upload.choose')}</span>
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-element,8px)] border-2 border-dashed border-[var(--color-border-control)] px-4 py-10 text-center transition-colors hover:border-[var(--color-border-emphasized)]">
+                <Upload className="h-6 w-6 text-[var(--color-text-disabled)]" aria-hidden />
+                <span className="text-[13px] text-[var(--color-text-secondary)]">{t('r1studio.upload.drop')}</span>
+                <span className="text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.upload.choose')}</span>
                 <input
                   type="file"
                   accept={ALLOWED_VIDEO_MIME_TYPES.join(',')}
@@ -389,14 +389,14 @@ export default function StudioUploadPage() {
               </label>
             )}
             {fileError && (
-              <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+              <p className="text-xs text-[var(--color-error)]" role="alert">
                 {fileError}
               </p>
             )}
           </div>
         ) : (
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-500">YouTube</span>
+            <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">YouTube</span>
             <Input
               value={youtubeUrl}
               onChange={(e) => setYoutubeUrl(e.target.value)}
@@ -410,9 +410,9 @@ export default function StudioUploadPage() {
 
       {/* Progress + actions */}
       {phase === 'uploading' && (
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="space-y-2 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-4 shadow-[var(--shadow-low)]">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-[var(--color-text-primary)]">
               {progress === 0
                 ? t('r1studio.upload.starting')
                 : t('r1studio.upload.uploading', { percent: String(progress) })}
@@ -427,13 +427,13 @@ export default function StudioUploadPage() {
       )}
 
       {phase === 'done' && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300" role="status">
+        <p className="rounded-[var(--radius-element,8px)] border border-[var(--color-border-success)] bg-[var(--color-success-muted)] px-4 py-3 text-[13px] font-medium text-[var(--color-on-success-muted)]" role="status">
           {t('r1studio.upload.done')}
         </p>
       )}
 
       {error && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {error}
         </p>
       )}
@@ -442,7 +442,7 @@ export default function StudioUploadPage() {
           full-width, easy-to-reach target and the filename/size line can wrap
           instead of forcing the row to overflow. */}
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 break-words text-[11px] text-slate-400 sm:truncate">
+          <p className="min-w-0 break-words text-[11px] text-[var(--color-text-disabled)] sm:truncate">
             {file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB / 100 MB` : t('r1studio.upload.lede')}
           </p>
           {source === 'file' ? (
@@ -463,7 +463,7 @@ export default function StudioUploadPage() {
         </div>
 
       {source === 'file' && (
-        <p className="text-[11px] leading-relaxed text-slate-400">
+        <p className="text-[11px] leading-relaxed text-[var(--color-text-disabled)]">
           <Badge variant="outline" className="me-1.5 align-middle">
             {formatNumber(MAX_VIDEO_BYTES / (1024 * 1024))} MB
           </Badge>

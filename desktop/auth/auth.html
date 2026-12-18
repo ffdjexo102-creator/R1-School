@@ -6,47 +6,47 @@
       content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'" />
 <title>Sign in — R1 University</title>
 <style>
-  /* ── R1 desktop design system: charcoal & graphite, restrained emerald ── */
+  /* ── R1 desktop design system: Astryx r1-green tokens (charcoal dark / warm paper light) ── */
   :root {
-    --bg: #141715;            /* deep charcoal, faint green undertone */
-    --panel: #1d2220;
-    --panel-2: #232926;
-    --field: #141816;
-    --line: #2c332f;
-    --line-2: #3a423e;
-    --ink: #e7ece9;
-    --ink-2: #9faba4;
-    --ink-3: #6e7a74;
-    --accent: #10b981;
-    --accent-2: #34d399;
-    --accent-ink: #062b1e;
-    --accent-dim: rgba(16, 185, 129, 0.12);
-    --danger: #f87171;
-    --danger-dim: rgba(248, 113, 113, 0.1);
-    --ok: #34d399;
-    --shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    --bg: #0d1210;
+    --panel: #141c18;
+    --panel-2: #1b2620;
+    --field: #0d1210;
+    --line: #26362f;
+    --line-2: #354a41;
+    --ink: #f2efe7;
+    --ink-2: #a9b2ac;
+    --ink-3: #5e6862;
+    --accent: #4ade9f;
+    --accent-2: #6ae7b2;
+    --accent-ink: #081c13;
+    --accent-dim: rgba(74, 222, 159, 0.14);
+    --danger: #ff705d;
+    --danger-dim: rgba(255, 112, 93, 0.12);
+    --ok: #64af4c;
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
     --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
     --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   }
-  /* the relay (app theme → main → shell) decides light vs dark; charcoal is default */
+  /* the relay (app theme → main → shell) decides light vs dark; dark is default */
   html.light {
-      --bg: #eef0ee;
+      --bg: #faf7f1;
       --panel: #ffffff;
-      --panel-2: #f6f7f6;
+      --panel-2: #f2efe7;
       --field: #ffffff;
-      --line: #e0e4e1;
-      --line-2: #ccd1cd;
-      --ink: #191d1b;
-      --ink-2: #5a6660;
-      --ink-3: #8a938e;
-      --accent: #059669;
-      --accent-2: #047857;
+      --line: #e7e1d6;
+      --line-2: #d4ccbe;
+      --ink: #1c1917;
+      --ink-2: #5d564e;
+      --ink-3: #9c948a;
+      --accent: #166549;
+      --accent-2: #14533c;
       --accent-ink: #ffffff;
-      --accent-dim: rgba(5, 150, 105, 0.08);
-      --danger: #dc2626;
-      --danger-dim: rgba(220, 38, 38, 0.07);
-      --ok: #059669;
-      --shadow: 0 14px 40px rgba(25, 29, 27, 0.12);
+      --accent-dim: rgba(22, 101, 73, 0.12);
+      --danger: #c9303a;
+      --danger-dim: rgba(201, 48, 58, 0.1);
+      --ok: #198100;
+      --shadow: 0 14px 40px rgba(28, 25, 23, 0.12);
   }
 
   * { box-sizing: border-box; }
@@ -477,7 +477,7 @@
   });
 
   // main-process state events ────────────────────────────────────────────
-  window.r1Auth.onState((state) => {
+  window.r1Auth?.onState?.((state) => {
     if (!state || !state.phase) return;
     if (state.phase === 'google-waiting') show('google');
     else if (state.phase === 'success') {
@@ -503,13 +503,14 @@
   });
 
   // theme relay — the app's own light/dark choice drives this screen too
-  // (charcoal is the default until the first relay event arrives).
-  window.r1Auth.onTheme?.((dark) => {
+  // (dark r1-green is the default until the first relay event arrives).
+  window.r1Auth?.onTheme?.((payload) => {
+    const dark = typeof payload === 'boolean' ? payload : Boolean(payload && payload.dark);
     document.documentElement.classList.toggle('light', !dark);
   });
 
   // footer identity
-  window.r1Auth.getInfo?.().then((info) => {
+  window.r1Auth?.getInfo?.().then((info) => {
     if (info && info.version) {
       $('foot-version').textContent = `V${info.version}`;
       $('side-foot').textContent = `R1 UNIVERSITY DESKTOP · V${info.version}`;

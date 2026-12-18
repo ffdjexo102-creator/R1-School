@@ -60,12 +60,12 @@ describe('Course Generator product polish', () => {
     expect(actions).toHaveLength(1);
   });
 
-  it('uses the R1 charcoal primary, never generic blue', () => {
+  it('uses the Astryx accent primary, never generic blue', () => {
     renderWorkspace();
     const primary = screen.getByTestId('course-generate');
-    expect(primary.className).toMatch(/bg-slate-900/);
+    expect(primary.className).toMatch(/bg-\[var\(--color-accent\)\]/);
     expect(primary.className).not.toMatch(/bg-blue-600/);
-    expect(primary.className).toMatch(/focus-visible:ring-ring/);
+    expect(primary.className).toMatch(/focus-visible:ring-/);
   });
 
   it('keeps all four modes reachable with roving tabindex', () => {

@@ -235,7 +235,7 @@ export function PresentationTopBar({
             <Pressable
               onPress={onConflictKeepLocal}
               style={[styles.bannerBtn, { backgroundColor: theme.warning }]}>
-              <AppText variant="caption" style={{ color: '#FFFFFF' }}>
+              <AppText variant="caption" style={{ color: theme.scheme === 'dark' ? '#111111' : '#FFFFFF' }}>
                 {t('presentations.editor.conflictKeep')}
               </AppText>
             </Pressable>

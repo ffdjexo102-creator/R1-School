@@ -6,13 +6,28 @@
   <title>R1 University</title>
   <style>
     :root {
-      --paper: #141715;
-      --panel: #1D2220;
-      --ink: #E7ECE9;
-      --dim: #9FABA4;
-      --line: #2C332F;
-      --emerald: #10B981;
-      --danger: #F87171;
+      color-scheme: dark;
+      --paper: #0D1210;
+      --panel: #141C18;
+      --ink: #F2EFE7;
+      --dim: #A9B2AC;
+      --line: #26362F;
+      --emerald: #4ADE9F;
+      --emerald-ink: #081C13;
+      --danger: #FF705D;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --paper: #FAF7F1;
+        --panel: #FFFFFF;
+        --ink: #1C1917;
+        --dim: #5D564E;
+        --line: #E7E1D6;
+        --emerald: #166549;
+        --emerald-ink: #FFFFFF;
+        --danger: #C9303A;
+      }
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { height: 100%; }
@@ -31,7 +46,7 @@
       margin-bottom: 12px;
       display: grid; place-items: center;
       background: var(--emerald);
-      color: #062B1E;
+      color: var(--emerald-ink);
       border-radius: 8px;
       font-weight: 700; font-size: 13px;
     }
@@ -59,7 +74,7 @@
     button.primary {
       background: var(--emerald);
       border-color: var(--emerald);
-      color: #062B1E;
+      color: var(--emerald-ink);
     }
     button:hover { filter: brightness(1.06); }
     button:focus-visible { outline: 2px solid var(--emerald); outline-offset: 2px; }

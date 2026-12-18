@@ -318,7 +318,7 @@ export function AndroidOfflineR1ptPlayer({
       {/* Hardened Zero-Network Offline WebView Stage */}
       {pkg && htmlDocument ? (
         <>
-          <View style={styles.stageBox}>
+          <View style={[styles.stageBox, { backgroundColor: theme.background }]}>
             {WebViewComp ? (
               <WebViewComp
                 ref={webViewRef}
@@ -440,7 +440,6 @@ const styles = StyleSheet.create({
     minHeight: 220,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#0d1210',
   },
   webview: { flex: 1, opacity: 0.99 },
   webFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: 4 },

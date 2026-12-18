@@ -32,7 +32,7 @@ function TabsList({ className, children, ...props }: React.HTMLAttributes<HTMLDi
   return (
     <div
       className={cn(
-        'flex items-center gap-6 border-b border-border',
+        'flex items-center gap-6 border-b border-[var(--color-border)]',
         className
       )}
       role="tablist"
@@ -54,13 +54,15 @@ function TabsTrigger({ value, className, children, ...props }: TabsTriggerProps)
   return (
     <button
       role="tab"
+      type="button"
       aria-selected={isActive}
       onClick={() => context.onValueChange(value)}
       className={cn(
-        'relative -mb-px inline-flex items-center justify-center whitespace-nowrap px-0.5 pb-2.5 pt-1 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'relative -mb-px inline-flex items-center justify-center whitespace-nowrap px-0.5 pb-2.5 pt-1 text-[var(--text-supporting-size,0.75rem)] font-semibold uppercase tracking-[0.08em] transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
         isActive
-          ? 'text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-primary'
-          : 'text-muted-foreground hover:text-foreground',
+          ? 'text-[var(--color-text-primary)] after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-[var(--color-accent)]'
+          : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
         className
       )}
       {...props}

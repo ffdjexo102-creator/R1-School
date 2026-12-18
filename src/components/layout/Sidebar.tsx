@@ -56,7 +56,7 @@ function RailTooltip({ label, children }: { label: string; children: React.React
           <span
             role="tooltip"
             style={{ top: pos.top, left: pos.left }}
-            className="rail-tooltip pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg border border-slate-700/60 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg shadow-black/25"
+            className="rail-tooltip pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-[var(--radius-element,8px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-primary)] shadow-[var(--shadow-high)]"
           >
             {label}
           </span>,
@@ -93,32 +93,22 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         href={item.href}
         aria-label={t('nav.goTo', { name: label })}
         className={cn(
-          "flex items-center justify-between px-3 py-1.5 rounded-md text-sm font-medium transition-colors group",
-          collapsed && "h-11 w-11 justify-center rounded-md px-0 py-0 mx-auto",
+          "flex items-center justify-between px-3 py-2 rounded-[var(--radius-element,8px)] text-[var(--text-body-size,0.875rem)] font-medium transition-colors group",
+          collapsed && "h-11 w-11 justify-center rounded-[var(--radius-element,8px)] px-0 py-0 mx-auto",
           isActive
-            ? "bg-primary text-primary-foreground shadow-sm"
-            : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
-          // Collapsed (rail) refinements
-          collapsed &&
-            (isActive
-              ? "bg-primary text-primary-foreground"
-              : "hover:bg-accent/70")
+            ? "bg-[var(--color-accent-muted)] text-[var(--color-text-accent)] font-semibold"
+            : "text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)]",
         )}
       >
         <div className={cn("flex items-center min-w-0 gap-3", collapsed && "gap-0")}>
-          {/* The icon's own container: a fixed square that flex-centers the
-              glyph, so every icon sits dead-center in its slot in both
-              modes and every label starts at the same x offset. The slot is
-              22px in BOTH modes — the crafted rail icon size — so expanded
-              rows show the same icon size as the collapsed rail. */}
-          <span className="flex h-[22px] w-[22px] items-center justify-center shrink-0">
+          <span className="flex h-[20px] w-[20px] items-center justify-center shrink-0">
             <Icon
               aria-hidden="true"
               className={cn(
                 "h-full w-full",
                 isActive
-                  ? "text-primary-foreground"
-                  : "text-muted-foreground"
+                  ? "text-[var(--color-icon-accent)]"
+                  : "text-[var(--color-icon-secondary)] group-hover:text-[var(--color-icon-primary)]"
               )}
             />
           </span>
@@ -127,12 +117,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           </span>
         </div>
         {!collapsed && item.isAI && (
-          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          <span className="rounded-[var(--radius-full)] bg-[var(--color-background-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {t('nav.aiBadge')}
           </span>
         )}
         {!collapsed && item.beta && (
-          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          <span className="rounded-[var(--radius-full)] bg-[var(--color-warning-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-on-warning-muted)]">
             {t('nav.beta')}
           </span>
         )}
@@ -148,16 +138,16 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-e border-sidebar-border bg-sidebar text-sidebar-foreground flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
+      "hidden md:flex border-e border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)] flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
       collapsed ? "w-[68px]" : "w-64"
     )}>
       {/* Brand — institutional lockup */}
-      <div className={cn("h-14 flex items-center gap-2 border-b border-sidebar-border justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
+      <div className={cn("h-14 flex items-center gap-2 border-b border-[var(--color-border)] justify-between overflow-hidden shrink-0", collapsed ? "px-2 justify-center" : "px-4")}>
         <Link href="/community" className={cn("flex min-w-0 flex-1 items-center gap-3 overflow-hidden", collapsed && "flex-none justify-center gap-0")} title={t('app.name')}>
           <img src="/logo.png" alt={t('app.name')} className="h-9 w-9 shrink-0 object-contain bg-transparent transition-all duration-300" />
           <div className={cn("min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-            <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-sidebar-foreground">{t('app.name')}</span>
-            <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t('app.platform')}</span>
+            <span className="block truncate text-[15px] font-semibold leading-none tracking-tight text-[var(--color-text-primary)]">{t('app.name')}</span>
+            <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-secondary)]">{t('app.platform')}</span>
           </div>
         </Link>
       </div>
@@ -192,7 +182,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {pinnedItem && (
         <div
           className={cn(
-            "shrink-0 border-t border-sidebar-border py-2",
+            "shrink-0 border-t border-[var(--color-border)] py-2",
             collapsed ? "px-2 flex justify-center" : "px-3"
           )}
         >
@@ -203,29 +193,28 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       {/* User footer */}
       {user && (
         <div className={cn(
-          "border-t border-sidebar-border bg-surface-secondary/60",
+          "border-t border-[var(--color-border)] bg-[var(--color-background-muted)]",
           collapsed ? "px-2 py-3" : "p-2"
         )}>
           <Link href="/profile" className={cn(
-            "flex items-center gap-3 p-2 rounded-md hover:bg-surface border border-transparent hover:border-border transition-colors",
+            "flex items-center gap-3 p-2 rounded-[var(--radius-element,8px)] hover:bg-[var(--color-background-surface)] border border-transparent hover:border-[var(--color-border)] transition-colors",
             collapsed && "justify-center p-1.5 gap-0"
           )} title={collapsed ? user.displayName : undefined} aria-label={collapsed ? user.displayName : undefined}>
             <UserAvatar
               src={user.avatarUrl}
               name={user.displayName}
               size="sm"
-              className="h-8 w-8 rounded border border-border"
-              fallbackClassName="bg-primary text-primary-foreground"
+              className="h-8 w-8 rounded-[var(--radius-element,8px)] border border-[var(--color-border)]"
             />
             <div className={cn("flex-1 min-w-0 transition-opacity duration-200", collapsed && "opacity-0 w-0 overflow-hidden")}>
-              <p className="text-sm font-medium text-foreground truncate leading-none">{user.displayName}</p>
-              <p className="text-xs text-muted-foreground truncate mt-1">{user.email}</p>
+              <p className="text-sm font-medium text-[var(--color-text-primary)] truncate leading-none">{user.displayName}</p>
+              <p className="text-xs text-[var(--color-text-secondary)] truncate mt-1">{user.email}</p>
             </div>
             {!collapsed && (
               isRtl ? (
-                <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--color-icon-secondary)]" />
               ) : (
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-icon-secondary)]" />
               )
             )}
           </Link>

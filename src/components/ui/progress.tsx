@@ -14,14 +14,21 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     return (
       <div
         ref={ref}
+        role="progressbar"
+        aria-valuenow={Math.round(percentage)}
+        aria-valuemin={0}
+        aria-valuemax={100}
         className={cn(
-          "relative h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800",
+          "relative h-1.5 w-full overflow-hidden rounded-[var(--radius-full,9999px)] bg-[var(--color-track)]",
           className
         )}
         {...props}
       >
         <div
-          className={cn("h-full w-full flex-1 bg-primary transition-all duration-500 ease-out", indicatorClassName)}
+          className={cn(
+            "h-full w-full flex-1 bg-[var(--color-accent)] transition-all duration-[var(--duration-medium,280ms)] ease-[var(--ease-standard)]",
+            indicatorClassName
+          )}
           style={{ transform: `translateX(-${100 - percentage}%)` }}
         />
       </div>

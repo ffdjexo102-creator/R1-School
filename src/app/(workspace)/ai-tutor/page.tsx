@@ -911,7 +911,7 @@ function AITutorPageInner() {
   if (workMode && canUseWorkMode) {
     return (
       <div
-        className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
+        className="flex h-full bg-[var(--color-background-body)] workspace-mobile-bottom"
         style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
       >
         <div className="flex min-w-0 flex-1 flex-col">
@@ -923,7 +923,7 @@ function AITutorPageInner() {
 
   return (
     <div
-  className="flex h-full bg-white dark:bg-slate-950 workspace-mobile-bottom"
+  className="flex h-full bg-[var(--color-background-body)] workspace-mobile-bottom"
   style={keyboardOverlap > 0 ? { paddingBottom: `${keyboardOverlap}px` } : undefined}
 >
       {/* ══════════ CONVERSATION PANEL — history (desktop panel + mobile drawer) ══════════ */}
@@ -945,7 +945,7 @@ function AITutorPageInner() {
           // only; the mobile drawer layout is untouched.
           <Link
             href="/lessons"
-            className="flex h-8 w-full items-center gap-2 rounded-[6px] border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-medium text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-300"
+            className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 text-[12px] font-medium text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)]"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {t('aiTutor.openLessons')}
@@ -956,13 +956,13 @@ function AITutorPageInner() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar — Back to the parent surface + history access
             (desktop uses the side panel and browser chrome). */}
-        <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200/80 px-3 md:hidden dark:border-slate-800">
+        <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-[var(--color-border)] px-3 md:hidden">
           <button
             type="button"
             onClick={goBack}
             aria-label="Back"
             title="Back"
-            className="-ms-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="-ms-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -971,11 +971,11 @@ function AITutorPageInner() {
             onClick={() => setHistoryOpen(true)}
             aria-label="Open conversation list"
             title="Conversations"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
           >
             <Menu className="h-4 w-4" />
           </button>
-          <span className="min-w-0 truncate text-[14px] font-semibold text-slate-800 dark:text-slate-100">
+          <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
             {activeConversation ? activeConversation.title : 'Study Assistant'}
           </span>
           <div className="flex-1" />
@@ -996,20 +996,20 @@ function AITutorPageInner() {
 
         {/* Desktop top mode bar — houses Work Mode switch outside the composer */}
         {canUseWorkMode && (
-          <div className="hidden h-11 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 md:flex dark:border-slate-800">
-            <span className="min-w-0 truncate text-[13px] font-medium text-slate-600 dark:text-slate-300">
+          <div className="hidden h-11 shrink-0 items-center justify-between border-b border-[var(--color-border)] px-4 md:flex">
+            <span className="min-w-0 truncate text-[13px] font-medium text-[var(--color-text-secondary)]">
               {activeConversation ? activeConversation.title : 'Study Assistant'}
             </span>
             <div
               role="group"
               aria-label="Workspace mode"
-              className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-800 dark:bg-slate-900"
+              className="inline-flex items-center rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setMode(false)}
                 aria-pressed={true}
-                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-white px-2.5 text-xs font-medium text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] bg-[var(--color-background-card)] px-2.5 text-xs font-medium text-[var(--color-text-primary)] shadow-[var(--shadow-low)]"
               >
                 <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Tutor
@@ -1019,7 +1019,7 @@ function AITutorPageInner() {
                 onClick={() => setMode(true)}
                 aria-pressed={false}
                 title="Work Mode · Beta — build web projects with the agent"
-                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
               >
                 <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
                 Work
@@ -1044,19 +1044,19 @@ function AITutorPageInner() {
               setStickToBottom(true);
               smoothScrollToBottom();
             }}
-            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white transition-all hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-low)] transition-all hover:bg-[var(--color-background-hover)]"
             title="Jump to latest message"
           >
-            <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-300" />
+            <ChevronDown className="h-4 w-4 text-[var(--color-text-secondary)]" />
           </button>
         )}
 
         <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 md:py-10">
           {lessonContext && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-              <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <div className="mb-6 flex items-center gap-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3 py-2 text-[11px] font-medium text-[var(--color-text-secondary)]">
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" aria-hidden="true" />
               <span className="min-w-0 truncate">Answering with lesson in context: {lessonContext}</span>
-              {lessonPart && <span className="hidden shrink-0 tabular-nums text-slate-400 sm:inline">• {lessonPart}</span>}
+              {lessonPart && <span className="hidden shrink-0 tabular-nums text-[var(--color-text-disabled)] sm:inline">• {lessonPart}</span>}
             </div>
           )}
 
@@ -1075,24 +1075,24 @@ function AITutorPageInner() {
         {messages.map((msg, idx) => (
           <div key={msg.id} className={cn('flex gap-3', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
             {msg.role === 'assistant' && (
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-                <Bot className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-surface)]">
+                <Bot className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
               </div>
             )}
 
             <div className={cn('group min-w-0', msg.role === 'assistant' ? 'flex-1' : 'max-w-[85%] sm:max-w-[75%]')}>
               {/* Assistant header: model + persona */}
               {msg.role === 'assistant' && (
-                <div className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                    <BookOpenCheck className="h-3 w-3 text-slate-400 dark:text-slate-300" />
+                <div className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-[var(--color-text-disabled)]">
+                  <span className="flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+                    <BookOpenCheck className="h-3 w-3 text-[var(--color-text-secondary)]" />
                     {GEMINI_MODELS.find((m) => m.id === msg.model)?.name || msg.model || 'Gemini'}
                   </span>
                   <span className="hidden sm:flex items-center gap-1">
                     {getPersonaIcon(selectedPersona)} {SYSTEM_PERSONAS[selectedPersona].name}
                   </span>
                   {msg.tokensUsed ? (
-                    <span className="flex items-center gap-1 tabular-nums text-slate-400 dark:text-slate-500">
+                    <span className="flex items-center gap-1 tabular-nums text-[var(--color-text-disabled)]">
                       <Zap className="h-3 w-3" aria-hidden="true" /> {msg.tokensUsed} tokens
                     </span>
                   ) : null}
@@ -1104,18 +1104,18 @@ function AITutorPageInner() {
                 dir={detectContentDir(msg.content)}
                 className={cn(
                   msg.role === 'assistant'
-                    ? 'text-[15px] leading-7 text-slate-800 dark:text-slate-100'
-                    : 'inline-block break-words rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] leading-7 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'
+                    ? 'text-[15px] leading-7 text-[var(--color-text-primary)]'
+                    : 'inline-block break-words rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-4 py-2.5 text-[15px] leading-7 text-[var(--color-text-primary)]'
                 )}
               >
                 {msg.role === 'assistant' ? (
                   msg.content ? (
                     <MarkdownRenderer content={msg.content} />
                   ) : isLoading ? (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
-                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
-                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.15s]" />
-                      <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.3s]" />
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5">
+                      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce [animation-delay:0.15s]" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce [animation-delay:0.3s]" />
                     </div>
                   ) : null
                 ) : (
@@ -1128,7 +1128,7 @@ function AITutorPageInner() {
                             key={i}
                             src={src}
                             alt={`Attachment ${i + 1}`}
-                            className="h-40 w-full rounded-md border border-slate-200 dark:border-slate-700 object-cover"
+                            className="h-40 w-full rounded-[var(--radius-element,6px)] border border-[var(--color-border)] object-cover"
                           />
                         ))}
                       </div>
@@ -1138,10 +1138,10 @@ function AITutorPageInner() {
                         {msg.documents.map((doc, i) => (
                           <span
                             key={`${doc.name}-${i}`}
-                            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-2 py-1 text-[11px] font-medium text-[var(--color-text-secondary)]"
                             title={doc.kind === 'pdf' ? 'PDF attachment' : 'Document attachment'}
                           >
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-disabled)]" aria-hidden="true" />
                             <span className="truncate">{doc.name}</span>
                           </span>
                         ))}
@@ -1152,7 +1152,7 @@ function AITutorPageInner() {
               </div>
 
               {msg.role === 'assistant' && msg.truncated && !isLoading && idx === messages.length - 1 && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-3 py-2 text-xs text-[var(--color-on-warning-muted)]">
                   <span>
                     {msg.truncationReason === 'max_tokens'
                       ? 'Response reached the length limit.'
@@ -1171,19 +1171,14 @@ function AITutorPageInner() {
               )}
 
               {/* Footer: timestamp + copy */}
-              <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500', msg.role === 'user' && 'justify-end')}>
+              <div className={cn('mt-1 flex items-center gap-2 text-[10px] text-[var(--color-text-disabled)]', msg.role === 'user' && 'justify-end')}>
                 <span>{msg.timestamp}</span>
                 <button
                   onClick={() => handleCopy(msg.id, msg.content)}
-                  className={cn(
-                    'flex items-center gap-1 transition-opacity focus:opacity-100 md:opacity-0 md:group-hover:opacity-100',
-                    msg.role === 'user'
-                      ? 'hover:text-slate-600 dark:hover:text-slate-300'
-                      : 'hover:text-slate-700 dark:hover:text-slate-300'
-                  )}
+                  className="flex items-center gap-1 transition-opacity hover:text-[var(--color-text-primary)] focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 >
                   {copiedId === msg.id ? (
-                    <><Check className="h-3 w-3 text-emerald-500" /> Copied</>
+                    <><Check className="h-3 w-3 text-[var(--color-success)]" /> Copied</>
                   ) : (
                     <><Copy className="h-3 w-3" /> Copy</>
                   )}
@@ -1192,7 +1187,7 @@ function AITutorPageInner() {
             </div>
 
             {msg.role === 'user' && (
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-slate-900 text-[10px] font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] bg-[var(--color-accent)] text-[10px] font-bold text-[var(--color-on-accent)]">
                 {user?.displayName ? user.displayName.slice(0, 2).toUpperCase() : 'US'}
               </div>
             )}
@@ -1201,13 +1196,13 @@ function AITutorPageInner() {
 
         {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
           <div className="flex items-center gap-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-              <Bot className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-surface)]">
+              <Bot className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
             </div>
-            <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
-              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
-              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.15s]" />
-              <div className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.3s]" />
+            <div className="flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5">
+              <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce" />
+              <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce [animation-delay:0.15s]" />
+              <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-text-secondary)] animate-bounce [animation-delay:0.3s]" />
             </div>
           </div>
         )}
@@ -1222,14 +1217,14 @@ function AITutorPageInner() {
         <div className="mx-auto w-full max-w-3xl px-3 pb-4 pt-2.5 sm:px-6 md:pb-6 md:pt-4">
           {/* Missing API key notice */}
           {!hasApiKey && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3 py-2.5 text-xs text-[var(--color-text-secondary)]">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] bg-[var(--color-accent)] text-[var(--color-on-accent)]">
                   <Key className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">Set up your Gemini API key</p>
-                  <p className="text-[11px] text-slate-500">Enter your <code className="rounded-[6px] border border-slate-200 bg-slate-50 px-1 py-0.5 tabular-nums dark:border-slate-700 dark:bg-slate-800" dir="ltr">Gemini API key</code> to start receiving responses.</p>
+                  <p className="text-[13px] font-semibold text-[var(--color-text-primary)]">Set up your Gemini API key</p>
+                  <p className="text-[11px] text-[var(--color-text-secondary)]">Enter your <code className="rounded-[var(--radius-element,6px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-1 py-0.5 tabular-nums" dir="ltr">Gemini API key</code> to start receiving responses.</p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1237,7 +1232,7 @@ function AITutorPageInner() {
                   href="https://aistudio.google.com/app/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hidden items-center gap-1 rounded-[6px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:flex dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="hidden items-center gap-1 rounded-[var(--radius-element,6px)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)] sm:flex"
                 >
                   Get free key <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
@@ -1248,7 +1243,7 @@ function AITutorPageInner() {
             </div>
           )}
 
-          <div className="rounded-lg border border-slate-200 bg-white transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring dark:border-slate-700 dark:bg-slate-950">
+          <div className="rounded-[var(--radius-container,12px)] border border-[var(--color-border-control)] bg-[var(--color-background-card)] transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-[var(--color-accent)]">
             {/* Attachment previews */}
             {attachments.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
@@ -1258,15 +1253,15 @@ function AITutorPageInner() {
                       <img
                         src={a.dataUrl}
                         alt={a.name}
-                        className="h-14 w-14 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                        className="h-14 w-14 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] object-cover"
                       />
                     ) : (
                       <div
-                        className="flex h-14 w-40 max-w-[45vw] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-slate-700 dark:bg-slate-900"
+                        className="flex h-14 w-40 max-w-[45vw] items-center gap-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5"
                         title={a.kind === 'pdf' ? `${a.name} — read natively by the model` : `${a.name} — text extracted`}
                       >
-                        <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                        <FileText className="h-4 w-4 shrink-0 text-[var(--color-text-disabled)]" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--color-text-primary)]">
                           {a.name}
                         </span>
                       </div>
@@ -1274,7 +1269,7 @@ function AITutorPageInner() {
                     <button
                       type="button"
                       onClick={() => removeAttachment(a.id)}
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/80 text-white transition-colors hover:bg-red-600"
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-error)]"
                       title={`Remove ${a.name}`}
                       aria-label={`Remove ${a.name}`}
                     >
@@ -1282,7 +1277,7 @@ function AITutorPageInner() {
                     </button>
                   </div>
                 ))}
-                <span className="text-[10px] font-medium text-slate-400">
+                <span className="text-[10px] font-medium text-[var(--color-text-disabled)]">
                   {stagedImageCount}/{MAX_IMAGES_PER_MESSAGE} images · {stagedDocumentCount}/{MAX_DOCUMENTS_PER_MESSAGE} documents • each under 20 MB
                 </span>
               </div>
@@ -1358,7 +1353,7 @@ function AITutorPageInner() {
                 }
               }}
               placeholder={hasApiKey ? `Ask Gemini (${SYSTEM_PERSONAS[selectedPersona].name})...` : 'Enter your Gemini API key to start...'}
-              className="block max-h-[200px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="block max-h-[200px] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-6 text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:outline-none disabled:opacity-60"
               disabled={isLoading || historyLoading}
             />
 
@@ -1458,16 +1453,16 @@ function AITutorPageInner() {
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
                 {menuOpen && (
-                  <div className="absolute bottom-full right-0 z-20 mb-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950">
+                  <div className="absolute bottom-full right-0 z-20 mb-1.5 w-48 overflow-hidden rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-[var(--shadow-medium)]">
                     <button
                       type="button"
                       onClick={() => {
                         handleExportTranscript();
                         setMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-xs font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-hover)]"
                     >
-                      <Download className="h-3.5 w-3.5 text-slate-400" /> Export transcript
+                      <Download className="h-3.5 w-3.5 text-[var(--color-text-disabled)]" /> Export transcript
                     </button>
                     <button
                       type="button"
@@ -1475,9 +1470,9 @@ function AITutorPageInner() {
                         handleNewChat();
                         setMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                      className="flex w-full items-center gap-2 border-t border-[var(--color-border)] px-3 py-2.5 text-xs font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-background-hover)]"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-slate-400" /> New chat
+                      <RotateCcw className="h-3.5 w-3.5 text-[var(--color-text-disabled)]" /> New chat
                     </button>
                   </div>
                 )}
@@ -1498,7 +1493,7 @@ function AITutorPageInner() {
           </div>
 
           {/* Composer footer hint */}
-          <p className="px-1 pt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="px-1 pt-2 text-center text-[11px] text-[var(--color-text-disabled)]">
             Study Assistance · R1 University · {currentModelName} · {currentPower.label} presentation
           </p>
         </div>

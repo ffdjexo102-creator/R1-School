@@ -18,11 +18,11 @@ export default function Error({
   return (
     <div className="mx-auto flex min-h-[60dvh] w-full max-w-6xl items-center justify-center p-6">
       <div className="w-full max-w-md">
-        <p className="r1-kicker text-slate-400 dark:text-slate-500">R1 University · Laboratory</p>
-        <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] text-slate-900 dark:text-white">
+        <p className="r1-kicker text-[var(--color-text-disabled)]">R1 University · Laboratory</p>
+        <h1 className="r1-display mt-2 text-[30px] font-normal leading-[1.15] text-[var(--color-text-primary)]">
           Destruction Lab failed to load
         </h1>
-        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-[var(--color-text-secondary)]">
           The 3D viewport needs WebGL2 and could not start. Try a modern
           desktop browser — scene authoring is not supported on all devices.
         </p>

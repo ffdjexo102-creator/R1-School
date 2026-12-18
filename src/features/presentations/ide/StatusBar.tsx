@@ -45,7 +45,7 @@ function Item({ children, title, testId }: { children: React.ReactNode; title?: 
     <span
       title={title}
       data-testid={testId}
-      className="flex shrink-0 items-center gap-1 px-2 text-[11px] leading-none text-slate-600 dark:text-slate-300"
+      className="flex shrink-0 items-center gap-1 px-2 text-[11px] leading-none text-[var(--color-text-secondary)]"
     >
       {children}
     </span>
@@ -81,7 +81,7 @@ export function StatusBar({
   return (
     <div
       className={cn(
-        'flex h-6 shrink-0 items-center overflow-x-auto whitespace-nowrap border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
+        'flex h-6 shrink-0 items-center overflow-x-auto whitespace-nowrap border-t border-[var(--color-border)] bg-[var(--color-background-card)]',
         className,
       )}
       data-testid="ide-status-bar"
@@ -90,10 +90,10 @@ export function StatusBar({
     >
       <Item testId="status-slide" title={slideName}>
         <span className="font-medium">Slide {String(slideNumber).padStart(2, '0')}</span>
-        <span className="text-slate-400">/ {slideTotal}</span>
+        <span className="text-[var(--color-text-disabled)]">/ {slideTotal}</span>
       </Item>
 
-      <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+      <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
 
       <Item testId="status-file" title="The virtual file being edited">
         <span className="font-mono uppercase">{file}</span>
@@ -101,48 +101,48 @@ export function StatusBar({
 
       {sourceVersion !== null && (
         <>
-          <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+          <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
           <Item testId="status-version" title="Canonical source revision">
             <span className="font-mono">Source v{sourceVersion}</span>
           </Item>
         </>
       )}
 
-      <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+      <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
       <Item testId="status-validation">
         {validation.tone === 'ok' ? (
-          <CircleCheck className="h-3 w-3 text-emerald-500" strokeWidth={2} aria-hidden />
+          <CircleCheck className="h-3 w-3 text-[var(--color-success)]" strokeWidth={2} aria-hidden />
         ) : validation.tone === 'warn' ? (
-          <CircleAlert className="h-3 w-3 text-amber-500" strokeWidth={2} aria-hidden />
+          <CircleAlert className="h-3 w-3 text-[var(--color-warning)]" strokeWidth={2} aria-hidden />
         ) : (
-          <CircleAlert className="h-3 w-3 text-red-500" strokeWidth={2} aria-hidden />
+          <CircleAlert className="h-3 w-3 text-[var(--color-error)]" strokeWidth={2} aria-hidden />
         )}
         <span
           className={cn(
-            validation.tone === 'ok' && 'text-emerald-600 dark:text-emerald-400',
-            validation.tone === 'warn' && 'text-amber-600 dark:text-amber-400',
-            validation.tone === 'error' && 'text-red-600 dark:text-red-400',
+            validation.tone === 'ok' && 'text-[var(--color-success)]',
+            validation.tone === 'warn' && 'text-[var(--color-warning)]',
+            validation.tone === 'error' && 'text-[var(--color-error)]',
           )}
         >
           {validation.label}
         </span>
       </Item>
 
-      <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+      <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
       <Item testId="status-buffer">
         {dirty ? (
-          <span className="text-amber-600 dark:text-amber-400">Unsaved</span>
+          <span className="text-[var(--color-warning)]">Unsaved</span>
         ) : (
-          <span className="text-slate-500 dark:text-slate-400">No changes</span>
+          <span className="text-[var(--color-text-secondary)]">No changes</span>
         )}
       </Item>
 
       {conflict && (
         <>
-          <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+          <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
           <Item testId="status-conflict">
-            <CircleAlert className="h-3 w-3 text-red-500" strokeWidth={2} aria-hidden />
-            <span className="text-red-600 dark:text-red-400">Source changed elsewhere</span>
+            <CircleAlert className="h-3 w-3 text-[var(--color-error)]" strokeWidth={2} aria-hidden />
+            <span className="text-[var(--color-error)]">Source changed elsewhere</span>
           </Item>
         </>
       )}
@@ -150,39 +150,39 @@ export function StatusBar({
       <span className="ms-auto flex shrink-0 items-center">
         {running && (
           <Item testId="status-sandbox" title="Slide scripts run only inside the sandboxed frame">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            <span className="text-emerald-600 dark:text-emerald-400">Sandbox on</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success)]" aria-hidden />
+            <span className="text-[var(--color-success)]">Sandbox on</span>
           </Item>
         )}
         <Item testId="status-save" title="Autosave">
           {saveState === 'saving' ? (
-            <Loader2 className="h-3 w-3 animate-spin text-slate-500" strokeWidth={2} aria-hidden />
+            <Loader2 className="h-3 w-3 animate-spin text-[var(--color-text-secondary)]" strokeWidth={2} aria-hidden />
           ) : saveState === 'saved' ? (
-            <CloudUpload className="h-3 w-3 text-emerald-500" strokeWidth={2} aria-hidden />
+            <CloudUpload className="h-3 w-3 text-[var(--color-success)]" strokeWidth={2} aria-hidden />
           ) : saveState === 'error' ? (
-            <CircleAlert className="h-3 w-3 text-red-500" strokeWidth={2} aria-hidden />
+            <CircleAlert className="h-3 w-3 text-[var(--color-error)]" strokeWidth={2} aria-hidden />
           ) : (
-            <Save className="h-3 w-3 text-slate-400" strokeWidth={2} aria-hidden />
+            <Save className="h-3 w-3 text-[var(--color-text-disabled)]" strokeWidth={2} aria-hidden />
           )}
           <span className="capitalize">{saveState}</span>
         </Item>
-        <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+        <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
         <Item testId="status-encoding" title="Detected from the current file's characters">
           <span className="font-mono">{encodingOf(activeText)}</span>
         </Item>
-        <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+        <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
         <Item testId="status-indent" title="Indentation used by the editor">
           <span className="font-mono">Spaces: {tabSize}</span>
         </Item>
         {cursor && (
           <>
-            <span aria-hidden className="h-3 w-px shrink-0 bg-slate-200 dark:bg-slate-800" />
+            <span aria-hidden className="h-3 w-px shrink-0 bg-[var(--color-border)]" />
             <Item testId="status-cursor" title="Caret position">
               <span className="font-mono">
                 Ln {cursor.line}, Col {cursor.column}
               </span>
               {cursor.selected > 0 && (
-                <span className="font-mono text-slate-400">({cursor.selected} selected)</span>
+                <span className="font-mono text-[var(--color-text-disabled)]">({cursor.selected} selected)</span>
               )}
             </Item>
           </>

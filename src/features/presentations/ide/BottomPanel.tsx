@@ -65,14 +65,14 @@ function ProblemRow({ d, onReveal }: { d: SourceDiagnostic; onReveal: () => void
         data-precise={d.precise}
         className={cn(
           'flex w-full items-start gap-2 rounded-[5px] px-2 py-1 text-start transition-colors',
-          canJump ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : 'cursor-default',
+          canJump ? 'cursor-pointer hover:bg-[var(--color-background-hover)]' : 'cursor-default',
         )}
       >
         <span
           aria-hidden
           className={cn(
             'mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full',
-            d.severity === 'error' ? 'bg-red-500' : 'bg-amber-500',
+            d.severity === 'error' ? 'bg-[var(--color-error)]' : 'bg-[var(--color-warning)]',
           )}
         />
         <span className="min-w-0 flex-1">
@@ -81,21 +81,21 @@ function ProblemRow({ d, onReveal }: { d: SourceDiagnostic; onReveal: () => void
               className={cn(
                 'text-[10px] font-semibold uppercase tracking-[0.08em]',
                 d.severity === 'error'
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-amber-600 dark:text-amber-400',
+                  ? 'text-[var(--color-error)]'
+                  : 'text-[var(--color-warning)]',
               )}
             >
               {d.file.toUpperCase()}
             </span>
             {/* A line number is shown only when one was actually measured. */}
             {d.precise ? (
-              <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-[10px] text-[var(--color-text-secondary)]">
                 Line {d.line}:{d.column}
               </span>
             ) : null}
-            <span className="text-[10px] text-slate-400">{SOURCE_FILES[d.file]}</span>
+            <span className="text-[10px] text-[var(--color-text-disabled)]">{SOURCE_FILES[d.file]}</span>
           </span>
-          <span className="mt-0.5 block text-[12px] leading-snug text-slate-800 dark:text-slate-200">
+          <span className="mt-0.5 block text-[12px] leading-snug text-[var(--color-text-primary)]">
             {d.message}
           </span>
         </span>
@@ -122,13 +122,13 @@ export function BottomPanel({
 }: BottomPanelProps) {
   return (
     <div
-      className={cn('flex h-full min-h-0 flex-col bg-white dark:bg-slate-950', className)}
+      className={cn('flex h-full min-h-0 flex-col bg-[var(--color-background-card)]', className)}
       data-testid="ide-bottom-panel"
     >
       <div
         role="tablist"
         aria-label="Coding Mode panels"
-        className="flex h-8 shrink-0 items-stretch gap-0 border-b border-slate-200 px-1.5 dark:border-slate-800"
+        className="flex h-8 shrink-0 items-stretch gap-0 border-b border-[var(--color-border)] px-1.5"
       >
         {TABS.map((t) => {
           const active = tab === t.id;
@@ -145,8 +145,8 @@ export function BottomPanel({
               className={cn(
                 'relative flex items-center gap-1.5 px-2 text-[11px] font-medium transition-colors',
                 active
-                  ? 'text-slate-900 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
+                  ? 'text-[var(--color-text-primary)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
               )}
             >
               {t.label}
@@ -155,8 +155,8 @@ export function BottomPanel({
                   className={cn(
                     'rounded-full px-1 text-[9px] font-semibold leading-[14px]',
                     errorCount > 0
-                      ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                      : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+                      ? 'bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
+                      : 'bg-[var(--color-warning-muted)] text-[var(--color-on-warning-muted)]',
                   )}
                 >
                   {badge}
@@ -165,7 +165,7 @@ export function BottomPanel({
               {active && (
                 <span
                   aria-hidden
-                  className="absolute inset-x-1 bottom-0 h-0.5 rounded-t bg-blue-600 dark:bg-blue-400"
+                  className="absolute inset-x-1 bottom-0 h-0.5 rounded-t bg-[var(--color-accent)]"
                 />
               )}
             </button>
@@ -181,7 +181,7 @@ export function BottomPanel({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {diagnostics.length === 0 ? (
-          <p className="px-3 py-2.5 text-[12px] text-slate-500 dark:text-slate-400">
+          <p className="px-3 py-2.5 text-[12px] text-[var(--color-text-secondary)]">
             No problems in the current slide source.
           </p>
         ) : (
@@ -201,7 +201,7 @@ export function BottomPanel({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2"
       >
         {output.length === 0 ? (
-          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+          <p className="text-[12px] text-[var(--color-text-secondary)]">
             Apply, validation and save events for this session appear here.
           </p>
         ) : (
@@ -215,13 +215,13 @@ export function BottomPanel({
                 className={cn(
                   'flex gap-2',
                   line.tone === 'error'
-                    ? 'text-red-600 dark:text-red-400'
+                    ? 'text-[var(--color-error)]'
                     : line.tone === 'success'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-600 dark:text-slate-400',
+                      ? 'text-[var(--color-success)]'
+                      : 'text-[var(--color-text-secondary)]',
                 )}
               >
-                <span className="shrink-0 text-slate-400">
+                <span className="shrink-0 text-[var(--color-text-disabled)]">
                   {new Date(line.at).toLocaleTimeString([], { hour12: false })}
                 </span>
                 <span className="min-w-0 break-words">{line.text}</span>

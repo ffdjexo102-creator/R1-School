@@ -378,7 +378,7 @@ export function CodingWorkspace({ saveState }: CodingWorkspaceProps) {
 
   if (!slide) {
     return (
-      <div className="flex h-full items-center justify-center bg-white text-sm text-slate-500 dark:bg-slate-950">
+      <div className="flex h-full items-center justify-center bg-[var(--color-background-card)] text-sm text-[var(--color-text-secondary)]">
         No slides yet — add one to edit its source.
       </div>
     );
@@ -389,7 +389,7 @@ export function CodingWorkspace({ saveState }: CodingWorkspaceProps) {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+      className="flex h-full min-h-0 flex-col bg-[var(--color-background-card)] text-[var(--color-text-primary)]"
       data-testid="ide-workspace"
       data-slide-id={slide.id}
       ref={hostRef}
@@ -430,7 +430,7 @@ onChange={(v) => {
               )}
               {view === 'source' && <SourceSummary sourceVersion={slide.source?.sourceVersion ?? null} />}
               {view === 'preview' && (
-                <div className="h-full min-h-0 bg-slate-50 dark:bg-slate-950">
+                <div className="h-full min-h-0 bg-[var(--color-background-surface)]">
                   <PreviewPanel
                     slide={slide}
                     slideIndex={slideIndex}
@@ -442,7 +442,7 @@ onChange={(v) => {
                 </div>
               )}
 {view === 'ai' && (
-                <div className="p-3 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">
+                <div className="p-3 text-[12px] leading-relaxed text-[var(--color-text-secondary)]">
                   The presentation agent is docked on the right of this workspace, exactly as it
                   is in slide mode, so it never moves when you switch modes. It writes back only
                   through <span className="font-mono">set_slide_source</span>.
@@ -462,7 +462,7 @@ onChange={(v) => {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <div
-            className="shrink-0 border-b border-slate-200 dark:border-slate-800"
+            className="shrink-0 border-b border-[var(--color-border)]"
             data-testid="ide-topbar"
           >
             <div className="flex h-8 items-stretch">
@@ -480,16 +480,16 @@ onChange={(v) => {
                     data-active={active}
                     title={`slide.source.${f}`}
                     className={cn(
-                      'group relative flex shrink-0 items-center gap-1.5 border-e border-slate-200 px-3 text-[12px] transition-colors dark:border-slate-800',
+                      'group relative flex shrink-0 items-center gap-1.5 border-e border-[var(--color-border)] px-3 text-[12px] transition-colors',
                       active
-                        ? 'bg-white text-slate-900 dark:bg-slate-950 dark:text-white'
-                        : 'bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+                        ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)]'
+                        : 'bg-[var(--color-background-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]',
                     )}
                   >
                     <FileCode2
                       className={cn(
                         'h-3.5 w-3.5',
-                        active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400',
+                        active ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-disabled)]',
                       )}
                       strokeWidth={1.75}
                       aria-hidden
@@ -499,7 +499,7 @@ onChange={(v) => {
                       <span
                         className={cn(
                           'h-1.5 w-1.5 rounded-full',
-                          problems.some((d) => d.blocking) ? 'bg-red-500' : 'bg-amber-500',
+                          problems.some((d) => d.blocking) ? 'bg-[var(--color-error)]' : 'bg-[var(--color-warning)]',
                         )}
                         aria-label={`${problems.length} problems`}
                       />
@@ -507,7 +507,7 @@ onChange={(v) => {
                     {active && (
                       <span
                         aria-hidden
-                        className="absolute inset-x-0 top-0 h-[2px] bg-blue-600 dark:bg-blue-400"
+                        className="absolute inset-x-0 top-0 h-[2px] bg-[var(--color-accent)]"
                       />
                     )}
                   </button>
@@ -534,7 +534,7 @@ onChange={(v) => {
                 </IconAction>
                 <span
                   aria-hidden
-                  className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-800"
+                  className="mx-0.5 h-3.5 w-px bg-[var(--color-border)]"
                 />
                 <IconAction label="Format" keys="Ctrl+Shift+I" onClick={doFormat}>
                   <WrapText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
@@ -551,7 +551,7 @@ onChange={(v) => {
                 </IconAction>
                 <span
                   aria-hidden
-                  className="mx-0.5 h-3.5 w-px bg-slate-200 dark:bg-slate-800"
+                  className="mx-0.5 h-3.5 w-px bg-[var(--color-border)]"
                 />
                 <IconAction
                   label={running ? 'Stop run preview' : 'Run preview'}
@@ -577,8 +577,8 @@ onChange={(v) => {
                   className={cn(
                     'flex h-6 items-center gap-1 rounded-[5px] px-1.5 text-[11px] font-medium transition-colors',
                     source.dirty
-                      ? 'text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800'
-                      : 'cursor-not-allowed text-slate-300 dark:text-slate-700',
+                      ? 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)]'
+                      : 'cursor-not-allowed text-[var(--color-text-disabled)]',
                   )}
                 >
                   <RefreshCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
@@ -592,8 +592,8 @@ onChange={(v) => {
                   className={cn(
                     'ms-0.5 flex h-6 items-center gap-1 rounded-[5px] px-2 text-[11px] font-medium transition-colors',
                     source.dirty
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600',
+                      ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]'
+                      : 'cursor-not-allowed bg-[var(--color-background-surface)] text-[var(--color-text-disabled)]',
                   )}
                 >
                   <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
@@ -602,12 +602,12 @@ onChange={(v) => {
               </div>
             </div>
 
-            <div className="flex h-6 items-center gap-1 border-t border-slate-100 px-2.5 text-[11px] text-slate-500 dark:border-slate-900 dark:text-slate-400">
+            <div className="flex h-6 items-center gap-1 border-t border-[var(--color-border)] px-2.5 text-[11px] text-[var(--color-text-secondary)]">
               <span className="truncate">{slide.name || 'Untitled'}</span>
-              <ChevronRight className="h-3 w-3 shrink-0 text-slate-300" strokeWidth={2} aria-hidden />
+              <ChevronRight className="h-3 w-3 shrink-0 text-[var(--color-text-disabled)]" strokeWidth={2} aria-hidden />
               <span className="shrink-0 font-mono">slide.source.{file}</span>
-              <ChevronRight className="h-3 w-3 shrink-0 text-slate-300" strokeWidth={2} aria-hidden />
-              <span className="shrink-0 font-mono text-slate-700 dark:text-slate-300">
+              <ChevronRight className="h-3 w-3 shrink-0 text-[var(--color-text-disabled)]" strokeWidth={2} aria-hidden />
+              <span className="shrink-0 font-mono text-[var(--color-text-primary)]">
                 {SOURCE_FILES[file]}
               </span>
               <span className="ms-auto flex shrink-0 items-center gap-0.5">
@@ -634,8 +634,8 @@ onChange={(v) => {
                     className={cn(
                       'rounded-[4px] px-1.5 py-0.5 text-[10px] capitalize transition-colors',
                       previewPlacement === p
-                        ? 'bg-slate-200 font-medium text-slate-900 dark:bg-slate-800 dark:text-white'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800',
+                        ? 'bg-[var(--color-background-hover)] font-medium text-[var(--color-text-primary)]'
+                        : 'hover:bg-[var(--color-background-hover)]',
                     )}
                   >
                     {p}
@@ -649,7 +649,7 @@ onChange={(v) => {
             <div
               role="alert"
               data-testid="ide-conflict"
-              className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-[11px] text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+              className="flex shrink-0 items-center gap-2 border-b border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3 py-1.5 text-[11px] text-[var(--color-on-error-muted)]"
             >
               <span className="min-w-0 flex-1">
                 The canonical source moved to revision {source.conflict.live} while this buffer was
@@ -663,7 +663,7 @@ onChange={(v) => {
                   log('Reloaded from the canonical source; local edits were discarded.', 'error');
                 }}
                 data-testid="ide-conflict-reload"
-                className="shrink-0 rounded-[5px] border border-red-300 bg-white px-2 py-0.5 font-medium hover:bg-red-100 dark:border-red-800 dark:bg-slate-900 dark:hover:bg-red-900/50"
+                className="shrink-0 rounded-[5px] border border-[var(--color-border-error)] bg-[var(--color-background-card)] px-2 py-0.5 font-medium hover:bg-[var(--color-background-hover)]"
               >
                 Reload
               </button>
@@ -823,9 +823,9 @@ function IconAction({
       className={cn(
         'flex h-6 w-6 items-center justify-center rounded-[5px] transition-colors',
         disabled
-          ? 'cursor-not-allowed text-slate-300 dark:text-slate-700'
+          ? 'cursor-not-allowed text-[var(--color-text-disabled)]'
           : active
-            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+            ? 'bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]'
             : 'text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800',
       )}
     >
@@ -844,7 +844,7 @@ function SourceSummary({ sourceVersion }: { sourceVersion: number | null }) {
       className="h-full min-h-0 overflow-y-auto p-2.5 text-[12px] leading-relaxed"
       data-testid="ide-source-summary"
     >
-      <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+      <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
         Canonical source
       </h3>
       <dl className="space-y-1">
@@ -856,7 +856,7 @@ function SourceSummary({ sourceVersion }: { sourceVersion: number | null }) {
       </dl>
       {narrative && (
         <>
-          <h3 className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+          <h3 className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
             Slide narrative
           </h3>
           <dl className="space-y-1">
@@ -868,7 +868,7 @@ function SourceSummary({ sourceVersion }: { sourceVersion: number | null }) {
       )}
       {story && (
         <>
-          <h3 className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+          <h3 className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
             Deck story
           </h3>
           <dl className="space-y-1">
@@ -885,8 +885,8 @@ function SourceSummary({ sourceVersion }: { sourceVersion: number | null }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-24 shrink-0 font-mono text-[10px] text-slate-400">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-slate-700 dark:text-slate-300">{value}</dd>
+      <dt className="w-24 shrink-0 font-mono text-[10px] text-[var(--color-text-disabled)]">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-[var(--color-text-primary)]">{value}</dd>
     </div>
   );
 }

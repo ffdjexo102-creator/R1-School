@@ -66,7 +66,7 @@ export default function DashboardPreview({ className = '' }: { className?: strin
       {/* ── Collapsed rail (the product's real order) ─────────────────── */}
       <nav
         aria-label="Dashboard preview sections"
-        className="flex w-[58px] shrink-0 flex-col gap-0.5 border-r border-paper-line bg-[#F7F3EC] py-2"
+        className="flex w-[58px] shrink-0 flex-col gap-0.5 border-r border-[var(--color-border)] bg-[var(--color-background-surface)] py-2"
       >
         {RAIL.map((item) => {
           const isActive = view === item.view;
@@ -79,7 +79,7 @@ export default function DashboardPreview({ className = '' }: { className?: strin
               aria-current={isActive ? 'page' : undefined}
               onClick={() => item.view && setView(item.view)}
               className={`relative mx-1 flex flex-col items-center gap-1 rounded-md px-1 py-1.5 transition-colors duration-150 ${
-                isActive ? 'bg-paper-ink text-paper' : 'text-paper-dim hover:bg-black/[0.04]'
+                isActive ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-overlay-hover)]'
               } ${enabled ? 'cursor-pointer' : 'cursor-default opacity-55'}`}
             >
               <item.Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -89,7 +89,7 @@ export default function DashboardPreview({ className = '' }: { className?: strin
               {item.badge ? (
                 <span
                   className={`ink-mono absolute -top-0.5 right-0 rounded-sm px-[3px] text-[6.5px] font-bold leading-[1.4] ${
-                    isActive ? 'bg-ember text-ink-0' : 'bg-paper-ink text-paper'
+                    isActive ? 'bg-[var(--color-background-card)] text-[var(--color-text-primary)]' : 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                   }`}
                 >
                   {item.badge}

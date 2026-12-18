@@ -17,7 +17,7 @@
 
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/provider';
 import type { Locale } from '@/lib/i18n/config';
 import { CourseProvider } from './store';
@@ -109,7 +109,8 @@ describe('Course Generator — Arabic interface', () => {
     expect(text).toContain('المادة'); // courses.course.subject
     // The stage options come from the shared registry and are translated.
     const stage = screen.getByLabelText('المرحلة');
-    expect([...stage.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+    fireEvent.click(stage);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'المرحلة ١',
       'المرحلة ٢',
       'المرحلة ٣',
@@ -122,10 +123,10 @@ describe('Course Generator — French interface', () => {
   it('renders the shell in French', () => {
     renderWorkspace('fr');
     const text = visibleText();
-    // Mode tabs, form labels, the stage options and the empty state.
+    // Mode tabs, form labels, the stage value and the empty state.
     expect(text).toContain('Scénario'); // courses.mode.script
     expect(text).toContain('Sujet'); // common.topic
-    expect(text).toContain('Cycle 1'); // courses.stage1
+    expect(text).toContain('Cycle 2'); // courses.stage2 default
     expect(text).toContain("Rien n'a encore été généré"); // courses.nothingYet
     expect(text).not.toMatch(ARABIC_RE);
   });
@@ -149,7 +150,8 @@ describe('Course Generator — French interface', () => {
     ]);
     renderWorkspace('fr');
     const stage = screen.getByLabelText('Cycle');
-    expect([...stage.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+    fireEvent.click(stage);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Cycle 1',
       'Cycle 2',
       'Cycle 3',

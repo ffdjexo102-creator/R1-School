@@ -11,79 +11,68 @@
 
 /* ── Surfaces ─────────────────────────────────────────────────────────── */
 
-/** Flat ink plate with a hairline border — the default container. */
-export const inkPlate = 'ink-plate rounded-lg';
+/** Flat Astryx surface container. */
+export const inkPlate = 'rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)]';
 
-/** Raised ink plate: a touch lighter on top, deep drop shadow underneath. */
-export const inkPlateRaised = 'ink-plate-raised rounded-xl';
+/** Raised Astryx card surface. */
+export const inkPlateRaised = 'rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-card)] shadow-[var(--shadow-med)]';
 
 /** A section wrapper on the landing stage. */
 export const inkSection = 'ink-section relative';
 
 /* ── Type ─────────────────────────────────────────────────────────────── */
 
-/** Mono micro-label used above every headline. */
-export const inkKicker = 'ink-kicker';
+export const inkKicker = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-secondary)]';
 
-/** Editorial display headline. */
-export const inkDisplay = 'ink-display';
+export const inkDisplay = 'font-sans font-semibold tracking-[-0.025em] leading-[1.08]';
 
-/** Secondary copy on ink. */
-export const inkLede = 'text-[15px] leading-relaxed text-bone-2';
+export const inkLede = 'text-[15px] leading-relaxed text-[var(--color-text-secondary)]';
 
 /* ── Buttons ──────────────────────────────────────────────────────────── */
 
 const btnBase =
-  'ink-magnetic inline-flex select-none items-center justify-center gap-2 rounded-full text-[13px] font-semibold tracking-tight transition-colors duration-200 disabled:pointer-events-none disabled:opacity-50';
+  'inline-flex select-none items-center justify-center gap-2 rounded-[var(--radius-element,8px)] text-[13px] font-semibold tracking-tight transition-[background-color,border-color,color,transform] duration-[var(--duration-fast,140ms)] active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2';
 
-/** Ember filled CTA — the only saturated button in the system. */
-export const btnInkPrimary = `${btnBase} bg-ember px-6 py-3 text-ink-0 shadow-[0_18px_40px_-22px_rgba(242,100,48,0.9)] hover:bg-ember-2`;
+export const btnInkPrimary = `${btnBase} bg-[var(--color-accent)] px-6 py-3 text-[var(--color-on-accent)] shadow-[var(--shadow-low)] hover:brightness-110`;
 
-/** Hairline outline CTA on ink. */
-export const btnInkGhost = `${btnBase} border border-bone-4 px-6 py-3 text-bone hover:border-bone-2 hover:bg-bone/[0.06]`;
+export const btnInkGhost = `${btnBase} border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-6 py-3 text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)] hover:border-[var(--color-border-emphasized)]`;
 
-/** Compact primary for the navbar. */
-export const btnInkPrimarySm = `${btnBase} bg-ember px-4 py-2 text-[12.5px] text-ink-0 hover:bg-ember-2`;
+export const btnInkPrimarySm = `${btnBase} bg-[var(--color-accent)] px-4 py-2 text-[12.5px] text-[var(--color-on-accent)] hover:brightness-110`;
 
-/** Compact ghost for the navbar. */
-export const btnInkGhostSm = `${btnBase} border border-bone-4 px-4 py-2 text-[12.5px] text-bone hover:border-bone-2 hover:bg-bone/[0.06]`;
+export const btnInkGhostSm = `${btnBase} border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-4 py-2 text-[12.5px] text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]`;
 
-/** Bare link-style action with the drawn underline. */
-export const linkInk = 'ink-underline inline-flex items-center gap-1.5 text-[13px] font-semibold text-bone';
+export const linkInk = 'inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--color-text-accent)] hover:underline underline-offset-4';
 
 /* ── Form controls (authentication) ───────────────────────────────────── */
 
 const fieldBase =
-  'w-full rounded-lg border bg-ink-50 px-3.5 text-[14px] text-bone placeholder:text-bone-3 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ember/50 focus:border-transparent';
+  'w-full rounded-[var(--radius-element,8px)] border bg-[var(--color-background-surface)] px-3.5 text-[14px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] transition-colors duration-[var(--duration-fast,140ms)] focus:outline-none focus:border-[var(--color-accent)] focus:shadow-[var(--shadow-inset-selected)]';
 
-export const inputInk = `${fieldBase} h-12 border-bone-4 hover:border-bone-3`;
+export const inputInk = `${fieldBase} h-11 border-[var(--color-border-control)] hover:border-[var(--color-border-emphasized)]`;
 
 export const selectInk =
-  'h-12 border-bone-4 hover:border-bone-2 hover:bg-ink-100 dark:border-bone-4 dark:bg-ink-50 dark:text-bone dark:hover:bg-ink-100';
+  'h-11 border-[var(--color-border-control)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)]';
 
 export const btnSocial =
-  'flex h-12 items-center justify-center gap-2.5 rounded-full border border-bone-4 bg-ink-50 text-[13px] font-semibold text-bone transition-colors duration-200 hover:border-bone-2 hover:bg-ink-100';
+  'flex h-11 items-center justify-center gap-2.5 rounded-[var(--radius-element,8px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] text-[13px] font-semibold text-[var(--color-text-primary)] transition-colors duration-[var(--duration-fast,140ms)] hover:bg-[var(--color-overlay-hover)]';
 
 /* ── Alerts ───────────────────────────────────────────────────────────── */
 
 export const alertError =
-  'flex items-center gap-2.5 rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs text-red-200';
+  'flex items-center gap-2.5 rounded-[var(--radius-element,8px)] border border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-4 py-3 text-xs font-medium text-[var(--color-on-error-muted)]';
 
 export const alertSuccess =
-  'flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200';
+  'flex items-center gap-2.5 rounded-[var(--radius-element,8px)] border border-[var(--color-border-success)] bg-[var(--color-success-muted)] px-4 py-3 text-xs font-medium text-[var(--color-on-success-muted)]';
 
 /* ── Structure helpers ────────────────────────────────────────────────── */
 
-/** Hairline rule with generous margin. */
-export const inkRule = 'ink-rule w-full';
+export const inkRule = 'h-px w-full bg-[var(--color-border)]';
 
-/** The heavy + hairline register pair that closes a header. */
 export const inkRegister = (
   <>
-    <div className="ink-rule-strong" />
-    <div className="ink-rule mt-[3px]" />
+    <div className="h-[2px] w-full bg-[var(--color-border-emphasized)]" />
+    <div className="mt-[3px] h-px w-full bg-[var(--color-border)]" />
   </>
 );
 
-/** Index numerals in the margin (01 / 02 / …). */
-export const inkIndex = 'ink-mono text-[11px] text-bone-4';
+export const inkIndex = 'font-mono text-[11px] text-[var(--color-text-disabled)]';

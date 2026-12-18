@@ -179,12 +179,12 @@ export default function StudioChannelPage() {
       />
 
       {/* Identity + banner */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.channel.identity')}
         </h2>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+        <div className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)]">
           {settings.bannerUrl ? (
             // Signed URL minted server-side; it expires, and the page shows the
             // empty state again after that rather than a broken image.
@@ -200,7 +200,7 @@ export default function StudioChannelPage() {
               }}
             />
           ) : (
-            <div className="flex h-28 items-center justify-center text-[12px] text-slate-400">
+            <div className="flex h-28 items-center justify-center text-[12px] text-[var(--color-text-disabled)]">
               {t('r1studio.channel.banner')}
             </div>
           )}
@@ -209,7 +209,7 @@ export default function StudioChannelPage() {
         <div className="flex flex-wrap items-center gap-3">
           {/* A <label> is outside the global 44px mobile rule, so the banner-upload
               entry point needs its own minimum height or it is a ~30px target. */}
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 px-3 py-2 text-[12px] font-medium text-slate-600 transition-colors hover:border-slate-300 md:min-h-0 md:py-1.5 dark:border-slate-700 dark:text-slate-300">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-element,6px)] border border-[var(--color-border-control)] px-3 py-2 text-[12px] font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)] md:min-h-0 md:py-1.5">
             {bannerUploading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
@@ -224,16 +224,16 @@ export default function StudioChannelPage() {
               onChange={(e) => void uploadBanner(e.target.files?.[0] ?? null)}
             />
           </label>
-          <span className="text-[11px] text-slate-400">{t('r1studio.channel.bannerHint')}</span>
+          <span className="text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.channel.bannerHint')}</span>
         </div>
         {bannerError && (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+          <p className="text-xs text-[var(--color-error)]" role="alert">
             {bannerError}
           </p>
         )}
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-500">{t('r1studio.channel.tagline')}</span>
+          <span className="mb-1 block text-xs font-medium text-[var(--color-text-secondary)]">{t('r1studio.channel.tagline')}</span>
           <Input
             value={tagline}
             maxLength={160}
@@ -243,14 +243,14 @@ export default function StudioChannelPage() {
             }}
             className="h-10"
           />
-          <span className="mt-1 block text-[11px] text-slate-400">{t('r1studio.channel.taglineHint')}</span>
+          <span className="mt-1 block text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.channel.taglineHint')}</span>
         </label>
       </section>
 
       {/* Links */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
         <div className="flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
             {t('r1studio.channel.links')}
           </h2>
           <Button
@@ -267,10 +267,10 @@ export default function StudioChannelPage() {
             {t('r1studio.channel.addLink')}
           </Button>
         </div>
-        <p className="text-[11px] text-slate-400">{t('r1studio.channel.linksHint')}</p>
+        <p className="text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.channel.linksHint')}</p>
 
         {links.length === 0 ? (
-          <p className="text-[13px] text-slate-400">—</p>
+          <p className="text-[13px] text-[var(--color-text-disabled)]">—</p>
         ) : (
           <ul className="space-y-2">
             {links.map((l, i) => (
@@ -298,7 +298,7 @@ export default function StudioChannelPage() {
                     touch();
                   }}
                   aria-label={t('r1studio.channel.removeLink')}
-                  className={iconTapTarget('shrink-0 rounded p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:hover:bg-red-950/30 dark:hover:text-red-400')}
+                  className={iconTapTarget('shrink-0 rounded p-2 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]')}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
@@ -309,11 +309,11 @@ export default function StudioChannelPage() {
       </section>
 
       {/* Comments switch */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="space-y-3 rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-low)]">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.channel.comments')}
         </h2>
-        <p className="text-[11px] text-slate-400">{t('r1studio.channel.commentsHint')}</p>
+        <p className="text-[11px] text-[var(--color-text-disabled)]">{t('r1studio.channel.commentsHint')}</p>
         {/* The whole row is the tap target: a bare 20px checkbox (globals.css pins
             checkboxes to 1.25rem) would make the comments kill-switch a 20px
             band. */}
@@ -325,31 +325,31 @@ export default function StudioChannelPage() {
               setAllowComments(e.target.checked);
               touch();
             }}
-            className="h-5 w-5 accent-primary"
+            className="h-5 w-5 accent-[var(--color-accent)]"
           />
-          <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
+          <span className="text-[13px] font-medium text-[var(--color-text-primary)]">
             {allowComments ? t('r1studio.channel.commentsOn') : t('r1studio.channel.commentsOff')}
           </span>
         </label>
       </section>
 
       {/* Preview */}
-      <section className="rounded-xl border border-dashed border-slate-300 p-5 dark:border-slate-700">
-        <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      <section className="rounded-[var(--radius-container,12px)] border border-dashed border-[var(--color-border-control)] p-5">
+        <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
           {t('r1studio.channel.preview')}
         </h2>
         <div className="space-y-2">
           {settings.bannerUrl && (
             // Same signed-URL reasoning as the banner above.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={settings.bannerUrl} alt="" className="h-20 w-full rounded-md object-cover" />
+            <img src={settings.bannerUrl} alt="" className="h-20 w-full rounded-[var(--radius-element,6px)] object-cover" />
           )}
-          {tagline && <p className="text-[14px] font-semibold text-slate-900 dark:text-white">{tagline}</p>}
+          {tagline && <p className="text-[14px] font-semibold text-[var(--color-text-primary)]">{tagline}</p>}
           <ul className="flex flex-wrap gap-3">
             {links
               .filter((l) => l.label && l.url)
               .map((l, i) => (
-                <li key={i} className="text-[12px] text-primary">
+                <li key={i} className="text-[12px] text-[var(--color-accent)]">
                   {l.label}
                 </li>
               ))}
@@ -358,12 +358,12 @@ export default function StudioChannelPage() {
       </section>
 
       {saveError && (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs text-[var(--color-error)]" role="alert">
           {saveError}
         </p>
       )}
       {savedNote && (
-        <p className="text-xs text-green-700 dark:text-green-400" role="status">
+        <p className="text-xs text-[var(--color-success)]" role="status">
           {t('r1studio.channel.saved')}
         </p>
       )}

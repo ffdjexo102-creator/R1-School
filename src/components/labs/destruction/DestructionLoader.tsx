@@ -10,11 +10,11 @@ function LabLoadingSkeleton() {
       aria-label="Loading R1 Destruction Lab"
       className="flex min-h-[50dvh] flex-col items-center justify-center gap-3"
     >
-      <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden />
-      <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-disabled)]" aria-hidden />
+      <p className="text-[13px] font-medium text-[var(--color-text-secondary)]">
         Initializing physics engine…
       </p>
-      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+      <p className="text-[11px] text-[var(--color-text-disabled)]">
         Three.js + Rapier WASM load only on this route
       </p>
     </div>

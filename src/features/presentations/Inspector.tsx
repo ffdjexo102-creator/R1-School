@@ -111,7 +111,7 @@ function NarrativeField({ slideId, field, label, placeholder, value }: {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+        className="w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 text-xs text-[var(--color-text-primary)]"
       />
     </Field>
   );
@@ -132,9 +132,9 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
   return (
     <div className="space-y-2">
       {text.paragraphs.map((p, pi) => (
-        <div key={pi} className="rounded-[6px] border border-slate-200 p-1.5 dark:border-slate-800">
+        <div key={pi} className="rounded-[6px] border border-[var(--color-border)] p-1.5">
           <div className="mb-1 flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">¶ {pi + 1}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">¶ {pi + 1}</span>
             <span className="flex items-center gap-0.5">
               <ToolButton
                 label="Add run"
@@ -172,8 +172,8 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
                 className={cn(
                   'max-w-full truncate rounded-[4px] border px-1.5 py-0.5 text-[11px] transition-colors',
                   sel?.p === pi && sel?.r === ri
-                    ? 'border-slate-900 bg-slate-100 dark:border-slate-100 dark:bg-slate-800'
-                    : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
+                    ? 'border-[var(--color-accent)] bg-[var(--color-background-surface)]'
+                    : 'border-[var(--color-border)] hover:border-[var(--color-border-emphasized)]',
                 )}
                 style={{ fontWeight: r.weight === 'bold' ? 700 : 400, fontStyle: r.italic ? 'italic' : 'normal', color: r.color }}
               >
@@ -196,7 +196,7 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
         )}
       </div>
       {run && sel && (
-        <div className="space-y-2 rounded-[6px] bg-slate-100/70 p-2 dark:bg-slate-900/70">
+        <div className="space-y-2 rounded-[6px] bg-[var(--color-background-surface)] p-2">
           <textarea
             value={run.text}
             rows={2}
@@ -207,7 +207,7 @@ function RunEditor({ el, slideId }: { el: PresentationElement; slideId: string }
               next.paragraphs[sel.p].runs[sel.r].text = v;
               dispatch({ type: 'update_text', label: 'Edit run text', payload: { slideId, elementId: el.id, text: next } });
             }}
-            className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+            className="w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 text-xs text-[var(--color-text-primary)]"
           />
           <div className="flex items-center gap-1">
             <ToolButton
@@ -341,12 +341,12 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
     <div className="space-y-1.5">
       <TextField label="Headers" value={headers} onChange={setHeaders} placeholder="Stage | Owner" />
       <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Rows</span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">Rows</span>
         <textarea
           value={rows}
           rows={4}
           onChange={(e) => setRows(e.target.value)}
-          className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-950"
+          className="w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 font-mono text-[11px] text-[var(--color-text-primary)]"
         />
       </label>
       <EmptyHint>One row per line, cells split by |. Tip: double-click a cell on the canvas to edit it in place.</EmptyHint>
@@ -360,8 +360,8 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
           commitTable({ ...data, headers: hs, rows: rs }, 'Edit table');
         }}
       />
-      <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Colours</p>
+      <div className="border-t border-[var(--color-border)] pt-1.5">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">Colours</p>
         <Row>
           <ColorField label="Background" allowNone value={style.background ?? ''} onChange={(v) => setStyle({ background: v || undefined })} />
           <ColorField label="Header" allowNone value={style.headerBackground ?? ''} onChange={(v) => setStyle({ headerBackground: v || undefined })} />
@@ -378,8 +378,8 @@ function TableEditor({ el, slideId }: { el: PresentationElement; slideId: string
           <NumberField label="Font size" value={style.fontSize ?? 15} min={6} max={120} onChange={(v) => setStyle({ fontSize: v })} />
         </Row>
       </div>
-      <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+      <div className="border-t border-[var(--color-border)] pt-1.5">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
           Cell{overrideCount > 0 ? ` · ${overrideCount} styled` : ''}
         </p>
         <Row>
@@ -403,9 +403,9 @@ function TimelineEditor({ el, slideId }: { el: PresentationElement; slideId: str
     <div className="space-y-1.5">
       <TextField label="Title" value={data.title} onChange={(v) => set({ ...data, title: v })} />
       {data.events.map((e, i) => (
-        <div key={e.id} className="space-y-1 rounded-[6px] border border-slate-200 p-1.5 dark:border-slate-800">
+        <div key={e.id} className="space-y-1 rounded-[6px] border border-[var(--color-border)] p-1.5">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Event {i + 1}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">Event {i + 1}</span>
             <span className="flex items-center gap-0.5">
               <ToolButton label="Move earlier" size="xs" disabled={i === 0} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i - 1, 0, m); set({ ...data, events: ev }); }} />
               <ToolButton label="Move later" size="xs" disabled={i === data.events.length - 1} onClick={() => { const ev = [...data.events]; const [m] = ev.splice(i, 1); ev.splice(i + 1, 0, m); set({ ...data, events: ev }); }} />
@@ -443,7 +443,7 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
               value={n.label}
               aria-label="Node label"
               onChange={(e) => set({ ...data, nodes: data.nodes.map((x) => x.id === n.id ? { ...x, label: e.target.value } : x) })}
-              className="h-7 w-full min-w-0 rounded-[5px] border border-slate-200 bg-white px-1.5 text-xs dark:border-slate-800 dark:bg-slate-950"
+              className="h-7 w-full min-w-0 rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-1.5 text-xs text-[var(--color-text-primary)]"
             />
             <ToolButton
               label="Remove node"
@@ -477,7 +477,7 @@ function DiagramEditor({ el, slideId }: { el: PresentationElement; slideId: stri
       {data.edges.length > 0 && (
         <ul className="space-y-0.5">
           {data.edges.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+            <li key={e.id} className="flex items-center justify-between gap-1 text-[11px] text-[var(--color-text-secondary)]">
               <span className="truncate">
                 {data.nodes.find((n) => n.id === e.from)?.label ?? '?'} → {data.nodes.find((n) => n.id === e.to)?.label ?? '?'}
               </span>
@@ -504,7 +504,7 @@ function InspectorPanels() {
   const els = (slide?.elements ?? []).filter((e) => selection.elementIds.includes(e.id));
 
   if (!slide) {
-    return <p className="px-3 py-4 text-sm text-slate-500">{t('studio.empty.noSlide')}</p>;
+    return <p className="px-3 py-4 text-sm text-[var(--color-text-secondary)]">{t('studio.empty.noSlide')}</p>;
   }
 
   // ── read-only (link-shared view/comment): describe, never edit ──────────
@@ -514,8 +514,8 @@ function InspectorPanels() {
       <>
         <Section title={t('studio.section.document')}>
           <div className="space-y-1.5">
-            <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{doc.title}</p>
-            <p className="text-[11px] text-slate-400">
+            <p className="truncate text-[13px] font-semibold text-[var(--color-text-primary)]">{doc.title}</p>
+            <p className="text-[11px] text-[var(--color-text-disabled)]">
               {doc.slides.length} slide{doc.slides.length === 1 ? '' : 's'} ·{' '}
               {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements
             </p>
@@ -524,7 +524,7 @@ function InspectorPanels() {
         </Section>
         {el && (
           <Section title={kindLabel(t, el.kind)}>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[var(--color-text-secondary)]">
               {Math.round(el.x)}, {Math.round(el.y)} · {Math.round(el.w)} × {Math.round(el.h)}
             </p>
           </Section>
@@ -613,12 +613,12 @@ function InspectorPanels() {
               />
             </Field>
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Speaker notes</span>
+              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">Speaker notes</span>
               <textarea
                 value={slide.notes}
                 rows={3}
                 onChange={(e) => dispatch({ type: 'set_slide_notes', label: 'Slide notes', payload: { slideId: slide.id, notes: e.target.value } })}
-                className="w-full rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+                className="w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-2 py-1 text-xs text-[var(--color-text-primary)]"
               />
             </label>
             <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -666,8 +666,8 @@ function InspectorPanels() {
                 className={cn(
                   'rounded-[6px] border p-1.5 text-start text-[11px] transition-colors',
                   doc.theme?.name === theme.name
-                    ? 'border-slate-900 bg-slate-50 dark:border-slate-100 dark:bg-slate-900'
-                    : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600',
+                    ? 'border-[var(--color-accent)] bg-[var(--color-background-surface)]'
+                    : 'border-[var(--color-border)] hover:border-[var(--color-border-emphasized)]',
                 )}
               >
                 <span className="mb-1 flex gap-0.5" aria-hidden="true">
@@ -685,7 +685,7 @@ function InspectorPanels() {
         <Section title={t('studio.section.document')}>
           <div className="space-y-1.5">
             <TextField label="Title" value={doc.title} onChange={(v) => dispatch({ type: 'update_title', label: 'Rename presentation', payload: { title: v } })} />
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[var(--color-text-disabled)]">
               {doc.slides.length} slide{doc.slides.length === 1 ? '' : 's'} ·{' '}
               {doc.slides.reduce((n, s) => n + s.elements.length, 0)} elements
             </p>
@@ -726,7 +726,7 @@ function InspectorPanels() {
             keys="Del"
             size="sm"
             variant="outline"
-            className="mt-1.5 w-full hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+            className="mt-1.5 w-full hover:!border-[var(--color-border-error)] hover:!bg-[var(--color-error-muted)] hover:!text-[var(--color-error)]"
             onClick={() => dispatch({ type: 'remove_element', label: `Delete ${els.length} elements`, payload: { slideId: slide.id, elementIds: ids } })}
           />
         </Section>
@@ -806,7 +806,7 @@ function InspectorPanels() {
               onChange={(e) => dispatch({ type: 'update_appearance', label: 'Opacity', payload: { slideId: slide.id, elementIds: [el.id], appearance: { opacity: Number(e.target.value) / 100 } } })}
               className="r1-range h-1 flex-1 cursor-pointer"
             />
-            <span className="w-9 shrink-0 text-right font-mono text-[11px] text-slate-500">
+            <span className="w-9 shrink-0 text-right font-mono text-[11px] text-[var(--color-text-secondary)]">
               {Math.round((el.appearance?.opacity ?? 1) * 100)}%
             </span>
           </div>
@@ -870,7 +870,7 @@ function InspectorPanels() {
               />
             )}
             {(showRadius || el.kind === 'polygon') && (
-            <div className="border-t border-slate-200 pt-1.5 dark:border-slate-800">
+            <div className="border-t border-[var(--color-border)] pt-1.5">
               <CheckField
                 label="Shadow"
                 checked={shadow?.enabled ?? false}
@@ -948,7 +948,7 @@ function InspectorPanels() {
                 onChange={(v) => setText('Letter spacing', (t) => { t.letterSpacing = v; })}
               />
             </Row>
-            <div className="flex items-center gap-0.5 border-t border-slate-200 pt-1.5 dark:border-slate-800">
+            <div className="flex items-center gap-0.5 border-t border-[var(--color-border)] pt-1.5">
               <ToolButton
                 label="Bold all"
                 size="xs"
@@ -1058,7 +1058,7 @@ function InspectorPanels() {
             onChange={(v) => dispatch({ type: 'update_constraints', label: 'Anchor', payload: { slideId: slide.id, elementId: el.id, constraints: { anchor: v } } })}
           />
           <div>
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Size limits</p>
+            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">Size limits</p>
             <div className="grid grid-cols-4 gap-1">
               <NumberField
                 title="Minimum width (0 = no limit)"
@@ -1230,7 +1230,7 @@ function InspectorPanels() {
               keys="Del"
               size="sm"
               variant="outline"
-              className="hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+              className="hover:!border-[var(--color-border-error)] hover:!bg-[var(--color-error-muted)] hover:!text-[var(--color-error)]"
               onClick={() => dispatch({ type: 'remove_element', label: 'Delete element', payload: { slideId: slide.id, elementIds: [el.id] } })}
             />
           )}
@@ -1241,7 +1241,7 @@ function InspectorPanels() {
             keys="Del"
             size="sm"
             variant="outline"
-            className="mt-1 w-full hover:!border-red-300 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/50 dark:hover:!text-red-300"
+            className="mt-1 w-full hover:!border-[var(--color-border-error)] hover:!bg-[var(--color-error-muted)] hover:!text-[var(--color-error)]"
             onClick={() => dispatch({ type: 'remove_element', label: 'Delete element', payload: { slideId: slide.id, elementIds: [el.id] } })}
           />
         )}

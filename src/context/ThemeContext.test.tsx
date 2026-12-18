@@ -65,6 +65,8 @@ beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.className = '';
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.r1Palette;
+  delete document.documentElement.dataset.astryxTheme;
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => ({
@@ -96,17 +98,20 @@ describe('ThemeProvider (Web)', () => {
     for (const id of APP_THEME_IDS) {
       fireEvent.click(screen.getByTestId(`pick-${id}`));
       expect(screen.getByTestId('theme-id').textContent).toBe(id);
-      expect(document.documentElement.dataset.theme).toBe(id);
+      expect(document.documentElement.dataset.r1Palette).toBe(id);
+      expect(document.documentElement.dataset.astryxTheme).toBe(`r1-${id}`);
     }
 
     fireEvent.click(screen.getByTestId('mode-dark'));
     expect(screen.getByTestId('resolved').textContent).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
 
     fireEvent.click(screen.getByTestId('mode-light'));
     expect(screen.getByTestId('resolved').textContent).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.style.colorScheme).toBe('light');
   });
 
@@ -154,7 +159,9 @@ describe('ThemeProvider (Web)', () => {
     expect(screen.getByTestId('theme-id').textContent).toBe('saffron');
     expect(screen.getByTestId('mode').textContent).toBe('dark');
     expect(screen.getByTestId('resolved').textContent).toBe('dark');
-    expect(document.documentElement.dataset.theme).toBe('saffron');
+    expect(document.documentElement.dataset.r1Palette).toBe('saffron');
+    expect(document.documentElement.dataset.astryxTheme).toBe('r1-saffron');
+    expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });

@@ -284,7 +284,7 @@ export function GlobalQuickAI() {
             aria-expanded={false}
             aria-controls="r1-quick-ai-panel"
             title={t('quickAi.open')}
-            className="flex h-7 w-6 items-center justify-center rounded-s-md border border-e-0 border-slate-200 bg-white text-slate-500 shadow-subtle transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rtl:rounded-e-md rtl:rounded-s-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex h-7 w-6 items-center justify-center rounded-s-[var(--radius-inner,4px)] border border-e-0 border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] text-[var(--color-icon-secondary)] shadow-[var(--shadow-low)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rtl:rounded-e-[var(--radius-inner,4px)] rtl:rounded-s-none"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -301,7 +301,7 @@ export function GlobalQuickAI() {
           aria-label={t('quickAi.title')}
           data-testid="quick-ai-sidebar"
           style={{ width }}
-          className="hidden md:flex relative h-full shrink-0 flex-col border-s border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+          className="hidden md:flex relative h-full shrink-0 flex-col border-s border-[var(--color-border)] bg-[var(--color-background-surface)]"
         >
           {/* Resize grip on inner edge */}
           <div
@@ -325,20 +325,20 @@ export function GlobalQuickAI() {
             }}
             className="group absolute inset-y-0 start-0 z-20 flex w-2 -translate-x-1/2 cursor-col-resize items-center justify-center focus-visible:outline-none rtl:translate-x-1/2"
           >
-            <span className="flex h-8 w-3 items-center justify-center rounded-sm bg-slate-100 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-slate-800 dark:text-slate-500">
+            <span className="flex h-8 w-3 items-center justify-center rounded-[var(--radius-inner,4px)] bg-[var(--color-background-muted)] text-[var(--color-icon-secondary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <GripVertical className="h-3 w-3" aria-hidden="true" />
             </span>
           </div>
 
-          {/* Header — minimal, academic */}
-          <div className="flex h-[44px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3.5 dark:border-slate-800 dark:bg-slate-900">
+          {/* Header — Astryx surface */}
+          <div className="flex h-[44px] shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+              <span className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-inner,4px)] bg-[var(--color-accent)] text-[var(--color-on-accent)]">
                 <Bot className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-[13px] font-semibold leading-none text-slate-900 dark:text-slate-100">Study Assistance</p>
-                <p className="mt-0.5 text-[11px] leading-none text-slate-500">R1 University</p>
+                <p className="text-[13px] font-semibold leading-none text-[var(--color-text-primary)]">Study Assistance</p>
+                <p className="mt-0.5 text-[11px] leading-none text-[var(--color-text-secondary)]">R1 University</p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -361,7 +361,7 @@ export function GlobalQuickAI() {
           </div>
 
           {/* Model choice — the shared per-feature selector (tutor) */}
-          <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="shrink-0 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-2">
             <ModelSelector
               state={tutorModels.state}
               loading={tutorModels.loading}
@@ -371,15 +371,15 @@ export function GlobalQuickAI() {
             />
           </div>
 
-          {/* Messages — editorial spacing, academic bubbles */}
+          {/* Messages */}
           <div
             ref={scrollRef}
-            className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white p-3 dark:bg-slate-900"
+            className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[var(--color-background-body)] p-3"
           >
             {messages.length === 0 && (
-              <div className="border-t border-slate-200 py-4 text-center dark:border-slate-800">
-                <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300">{t('quickAi.title')}</p>
-                <p className="mx-auto mt-1 max-w-[26ch] text-[11px] leading-relaxed text-slate-500">
+              <div className="border-t border-[var(--color-border)] py-4 text-center">
+                <p className="text-[13px] font-medium text-[var(--color-text-primary)]">{t('quickAi.title')}</p>
+                <p className="mx-auto mt-1 max-w-[26ch] text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
                   {t('quickAi.body')}
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -388,7 +388,7 @@ export function GlobalQuickAI() {
                       key={s}
                       type="button"
                       onClick={() => setInput(s)}
-                      className="rounded-[6px] border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 py-1 text-[11px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]"
                     >
                       {s}
                     </button>
@@ -400,10 +400,10 @@ export function GlobalQuickAI() {
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   dir={detectContentDir(m.content)}
-                  className={`max-w-[82%] break-words rounded-lg border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                  className={`max-w-[82%] break-words rounded-[var(--radius-container,12px)] border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                     m.role === 'user'
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                      : 'border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'
+                      ? 'border-transparent bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)]'
                   }`}
                 >
                   {m.role === 'assistant' ? (
@@ -447,9 +447,9 @@ export function GlobalQuickAI() {
             {error && <R1Error message={error} />}
           </div>
 
-          {/* Composer — minimal, academic */}
-          <div className="shrink-0 border-t border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-end gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 transition-colors focus-within:border-transparent focus-within:ring-2 focus-within:ring-ring dark:border-slate-700 dark:bg-slate-900">
+          {/* Composer */}
+          <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-background-surface)] p-2.5">
+            <div className="flex items-end gap-2 rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-2 py-1.5 transition-colors focus-within:border-[var(--color-accent)] focus-within:shadow-[var(--shadow-inset-selected)]">
               <R1Textarea
                 ref={inputRef as React.RefObject<HTMLTextAreaElement>}
                 value={input}
@@ -471,7 +471,7 @@ export function GlobalQuickAI() {
                 {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />}
               </Button>
             </div>
-            <p className="mt-1.5 text-center text-[11px] text-slate-400">R1 University · Study Assistance</p>
+            <p className="mt-1.5 text-center text-[11px] text-[var(--color-text-secondary)]">R1 University · Study Assistance</p>
           </div>
         </aside>
       )}

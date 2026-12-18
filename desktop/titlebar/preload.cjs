@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('r1Titlebar', {
   close() { ipcRenderer.send('r1-titlebar:control', 'close'); },
 
   /**
-   * @param {(state: { maximized?: boolean, dark?: boolean }) => void} callback
+   * @param {(state: { maximized?: boolean, dark?: boolean, palette?: string }) => void} callback
    * @returns {() => void} unsubscribe
    */
   onState(callback) {

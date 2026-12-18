@@ -72,8 +72,8 @@ export function SubscribeButton({
       aria-pressed={subscribed}
       className={
         subscribed
-          ? 'rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500'
-          : 'rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900'
+          ? 'rounded-full border border-[var(--color-border-control)] bg-[var(--color-background-card)] px-4 py-2 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)] disabled:opacity-60'
+          : 'rounded-full bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)] disabled:opacity-60'
       }
     >
       {subscribed ? t('r1tube.watch.subscribed') : t('r1tube.watch.subscribe')}

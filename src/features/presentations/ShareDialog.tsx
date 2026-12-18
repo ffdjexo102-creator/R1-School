@@ -77,21 +77,21 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
         aria-modal="true"
         aria-label={t('studio.share.title')}
         data-testid="share-dialog"
-        className="max-h-[100dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-5 shadow-elevated sm:max-h-[90dvh] dark:border-slate-700 dark:bg-slate-900"
+        className="max-h-[100dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
         }}
       >
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-element,6px)] bg-[var(--color-background-surface)] text-[var(--color-text-secondary)]" aria-hidden="true">
             <Link2 size={16} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]">
               {t('studio.share.title')}
             </h2>
-            <p className="mt-0.5 truncate text-[13px] text-slate-500 dark:text-slate-400" data-testid="share-dialog-title">
+            <p className="mt-0.5 truncate text-[13px] text-[var(--color-text-secondary)]" data-testid="share-dialog-title">
               {title}
             </p>
           </div>
@@ -100,7 +100,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
             type="button"
             onClick={onClose}
             aria-label={t('studio.panel.close')}
-            className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded p-1 text-[var(--color-text-disabled)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -108,7 +108,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
 
         {/* Sharing status */}
         <div className="mt-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+          <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
             {t('studio.share.status')}
           </p>
           <p
@@ -146,7 +146,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
                 }))}
                 onChange={(v) => void update({ visibility: 'link', linkRole: v as SharedRole })}
               />
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
                 {t(`studio.share.roleDesc.${state.linkRole}`)}
               </p>
             </div>
@@ -154,7 +154,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
             {link && (
               <div className="mt-4">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+                  <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-text-disabled)]">
                     {t('studio.share.linkLabel')}
                   </span>
                   <input
@@ -163,7 +163,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
                     aria-label={t('studio.share.linkLabel')}
                     data-testid="share-dialog-link"
                     onFocus={(e) => e.target.select()}
-                    className="h-8 w-full rounded-[5px] border border-slate-200 bg-white px-2 font-mono text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    className="h-8 w-full rounded-[5px] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] px-2 font-mono text-[11px] text-[var(--color-text-primary)]"
                   />
                 </label>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -180,7 +180,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="share-dialog-open"
-                    className="inline-flex h-7 items-center gap-1 rounded-[5px] border border-slate-200 px-2 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    className="inline-flex h-7 items-center gap-1 rounded-[5px] border border-[var(--color-border-control)] px-2 text-[11px] font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]"
                   >
                     <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
                     Open
@@ -189,7 +189,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] pt-3">
               <ToolButton
                 label={t('studio.share.regenerate')}
                 size="xs"
@@ -227,12 +227,12 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
 
         {/* Feedback */}
         {notice && (
-          <p className="mt-3 text-[11px] font-medium text-emerald-600 dark:text-emerald-400" role="status" data-testid="share-dialog-notice">
+          <p className="mt-3 text-[11px] font-medium text-[var(--color-success)]" role="status" data-testid="share-dialog-notice">
             {t(notice as Parameters<typeof t>[0])}
           </p>
         )}
         {error && (
-          <p className="mt-3 text-[11px] text-red-600 dark:text-red-400" role="alert" data-testid="share-dialog-error">
+          <p className="mt-3 text-[11px] text-[var(--color-error)]" role="alert" data-testid="share-dialog-error">
             {error}
           </p>
         )}

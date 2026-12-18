@@ -1,17 +1,28 @@
-@tailwind base;
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "../lib/theme/astryx-themes/r1-green.css";
+@import "../lib/theme/astryx-themes/r1-monochrome.css";
+@import "../lib/theme/astryx-themes/r1-saffron.css";
+@import "../lib/theme/astryx-themes/r1-sky-day.css";
+@import "../lib/theme/astryx-themes/r1-sky-night.css";
+@import "../lib/theme/astryx-themes/r1-red.css";
+
+@layer tw-preflight {
+  @tailwind base;
+}
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
+@layer tw-preflight {
   /*
    * R1 University — Application Theme System (6 named themes × Light/Dark).
    *
-   * Driven by `data-theme="saffron|sky-day|sky-night|monochrome|green|red"`
-   * and `.dark` on `<html>`. Presentation slide themes (`.r1-stage`) remain
-   * completely isolated from these application UI tokens.
+   * Driven by `data-r1-palette="saffron|sky-day|sky-night|monochrome|green|red"`
+   * + Astryx `[data-astryx-theme="r1-*"]` and `.dark` + `data-theme="light|dark"`
+   * on `<html>`. Presentation slide themes (`.r1-stage`) remain isolated.
    */
   :root,
-  [data-theme='green'] {
+  [data-r1-palette='green'] {
     --background: 40 43% 96%;
     --foreground: 24 10% 10%;
     --surface: 0 0% 100%;
@@ -40,11 +51,11 @@
     --sidebar-border: 39 24% 87%;
     --navigation: 40 43% 97%;
     --overlay: 24 15% 8%;
-    --radius: 0.375rem;
+    --radius: 0.5rem;
   }
 
   .dark,
-  .dark[data-theme='green'] {
+  .dark[data-r1-palette='green'] {
     --background: 156 16% 6%;
     --foreground: 44 33% 93%;
     --surface: 150 17% 9%;
@@ -75,7 +86,7 @@
     --overlay: 160 20% 2%;
   }
 
-  [data-theme='saffron'] {
+  [data-r1-palette='saffron'] {
     --background: 40 60% 96%;
     --foreground: 32 32% 10%;
     --surface: 0 0% 100%;
@@ -106,7 +117,7 @@
     --overlay: 32 35% 8%;
   }
 
-  .dark[data-theme='saffron'] {
+  .dark[data-r1-palette='saffron'] {
     --background: 33 29% 7%;
     --foreground: 37 54% 93%;
     --surface: 33 29% 10%;
@@ -137,7 +148,7 @@
     --overlay: 0 0% 0%;
   }
 
-  [data-theme='sky-day'] {
+  [data-r1-palette='sky-day'] {
     --background: 207 79% 97%;
     --foreground: 209 51% 12%;
     --surface: 0 0% 100%;
@@ -168,7 +179,7 @@
     --overlay: 210 55% 10%;
   }
 
-  .dark[data-theme='sky-day'] {
+  .dark[data-r1-palette='sky-day'] {
     --background: 211 49% 8%;
     --foreground: 208 65% 95%;
     --surface: 212 45% 12%;
@@ -199,7 +210,7 @@
     --overlay: 214 60% 4%;
   }
 
-  [data-theme='sky-night'] {
+  [data-r1-palette='sky-night'] {
     --background: 220 55% 96%;
     --foreground: 224 63% 12%;
     --surface: 0 0% 100%;
@@ -230,7 +241,7 @@
     --overlay: 224 65% 8%;
   }
 
-  .dark[data-theme='sky-night'] {
+  .dark[data-r1-palette='sky-night'] {
     --background: 223 60% 6%;
     --foreground: 219 73% 96%;
     --surface: 222 54% 11%;
@@ -261,7 +272,7 @@
     --overlay: 225 70% 3%;
   }
 
-  [data-theme='monochrome'] {
+  [data-r1-palette='monochrome'] {
     --background: 0 0% 97%;
     --foreground: 0 0% 7%;
     --surface: 0 0% 100%;
@@ -292,7 +303,7 @@
     --overlay: 0 0% 4%;
   }
 
-  .dark[data-theme='monochrome'] {
+  .dark[data-r1-palette='monochrome'] {
     --background: 0 0% 4%;
     --foreground: 0 0% 95%;
     --surface: 0 0% 8%;
@@ -323,7 +334,7 @@
     --overlay: 0 0% 0%;
   }
 
-  [data-theme='red'] {
+  [data-r1-palette='red'] {
     --background: 10 43% 97%;
     --foreground: 0 29% 11%;
     --surface: 0 0% 100%;
@@ -354,7 +365,7 @@
     --overlay: 355 30% 8%;
   }
 
-  .dark[data-theme='red'] {
+  .dark[data-r1-palette='red'] {
     --background: 353 24% 7%;
     --foreground: 10 38% 94%;
     --surface: 355 22% 10%;
@@ -534,26 +545,26 @@
  * only, so pointer and scroll frames never re-rasterize.
  */
 :root {
-  --ink-000: #08090a;
-  --ink-050: #0b0c0e;
-  --ink-100: #111214;
-  --ink-200: #17181b;
-  --ink-300: #1e1f23;
-  --ink-line: rgba(237, 233, 225, 0.1);
-  --ink-line-2: rgba(237, 233, 225, 0.18);
-  --bone: #ede9e1;
-  --bone-2: rgba(237, 233, 225, 0.64);
-  --bone-3: rgba(237, 233, 225, 0.42);
-  --bone-4: rgba(237, 233, 225, 0.24);
-  --ember: #f26430;
-  --ember-2: #ff8a5b;
-  --ember-soft: rgba(242, 100, 48, 0.14);
-  --paper: #faf7f1;
-  --paper-card: #ffffff;
-  --paper-ink: #1c1917;
-  --paper-dim: #78716c;
-  --paper-line: #e7e1d6;
-  --paper-line-2: #d8d1c4;
+  --ink-000: var(--color-background-body, #08090a);
+  --ink-050: var(--color-background-surface, #0b0c0e);
+  --ink-100: var(--color-background-card, #111214);
+  --ink-200: var(--color-background-overlay, #17181b);
+  --ink-300: var(--color-background-hover, #1e1f23);
+  --ink-line: var(--color-border, rgba(237, 233, 225, 0.14));
+  --ink-line-2: var(--color-border-emphasized, rgba(237, 233, 225, 0.24));
+  --bone: var(--color-text-primary, #ede9e1);
+  --bone-2: var(--color-text-secondary, rgba(237, 233, 225, 0.72));
+  --bone-3: var(--color-text-secondary, rgba(237, 233, 225, 0.56));
+  --bone-4: var(--color-border-emphasized, rgba(237, 233, 225, 0.24));
+  --ember: var(--color-accent, #f26430);
+  --ember-2: var(--color-text-accent, #ff8a5b);
+  --ember-soft: var(--color-accent-muted, rgba(242, 100, 48, 0.14));
+  --paper: var(--color-background-card, #ffffff);
+  --paper-card: var(--color-background-surface, #ffffff);
+  --paper-ink: var(--color-text-primary, #1c1917);
+  --paper-dim: var(--color-text-secondary, #78716c);
+  --paper-line: var(--color-border, #e7e1d6);
+  --paper-line-2: var(--color-border-emphasized, #d8d1c4);
   --r1-sans: var(--font-inter, Inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --r1-display: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
   --r1-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -622,17 +633,18 @@
 }
 
 .ink-plate-raised {
-  background: linear-gradient(180deg, var(--ink-100), var(--ink-050));
-  border: 1px solid var(--ink-line);
-  box-shadow: 0 24px 60px -34px rgba(0, 0, 0, 0.9);
+  background: var(--color-background-card);
+  border: 1px solid var(--color-border-emphasized);
+  box-shadow: var(--shadow-high);
 }
 
 /* Background: a faint measurement grid that shifts with scroll progress. */
 .ink-grid {
   background-image:
-    linear-gradient(to right, rgba(237, 233, 225, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(237, 233, 225, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
   background-size: 88px 88px;
+  opacity: 0.45;
   transform: translate3d(0, calc(var(--sp, 0) * -44px), 0);
 }
 
@@ -645,9 +657,8 @@
   border-radius: 9999px;
   background: radial-gradient(
     circle,
-    rgba(242, 100, 48, 0.16),
-    rgba(242, 100, 48, 0.06) 42%,
-    transparent 68%
+    var(--color-accent-muted),
+    transparent 66%
   );
   will-change: transform;
   pointer-events: none;
@@ -758,8 +769,8 @@
 }
 
 .paper-chrome {
-  background: #f2eee6;
-  border-bottom: 1px solid var(--paper-line-2);
+  background: var(--color-background-surface);
+  border-bottom: 1px solid var(--color-border-emphasized);
 }
 
 .paper-body {
@@ -805,7 +816,7 @@
 }
 
 .paper-row:hover {
-  background: rgba(28, 25, 23, 0.035);
+  background: var(--color-overlay-hover);
 }
 
 /* Preview view swaps: content rises a few pixels as it arrives. */

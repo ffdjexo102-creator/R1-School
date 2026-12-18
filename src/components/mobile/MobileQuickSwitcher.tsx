@@ -114,7 +114,7 @@ export function MobileQuickSwitcher({ onClose, onEscape, autoFocus, items }: Mob
       </p>
       <div className="relative">
         <Search
-          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-icon-secondary)]"
           aria-hidden="true"
         />
         <input
@@ -134,7 +134,7 @@ export function MobileQuickSwitcher({ onClose, onEscape, autoFocus, items }: Mob
           aria-label={t('nav.quickSwitcher.label')}
           aria-describedby="r1-qs-hint"
           aria-controls="r1-qs-results"
-          className="h-11 w-full rounded-md border border-slate-200 bg-white ps-9 pe-3 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className="h-11 w-full rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] ps-9 pe-3 text-[13px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-disabled)] focus:border-[var(--color-accent)] focus:outline-none focus:shadow-[var(--shadow-inset-selected)]"
         />
       </div>
 
@@ -146,7 +146,7 @@ export function MobileQuickSwitcher({ onClose, onEscape, autoFocus, items }: Mob
         className="r1-qs-results mt-2 max-h-[38dvh] min-h-[96px] overflow-y-auto overscroll-contain"
       >
         {results.length === 0 ? (
-          <p className="px-1 py-4 text-center text-xs text-slate-500 dark:text-slate-400" role="status">
+          <p className="px-1 py-4 text-center text-xs text-[var(--color-text-secondary)]" role="status">
             {t('nav.quickSwitcher.empty')}
           </p>
         ) : (
@@ -165,16 +165,16 @@ export function MobileQuickSwitcher({ onClose, onEscape, autoFocus, items }: Mob
                     aria-current={active ? 'page' : undefined}
                     aria-label={t('nav.goTo', { name: label })}
                     className={cn(
-                      'flex min-h-[44px] items-center gap-2.5 rounded-md px-3 py-2.5 text-[13px] font-medium transition-colors',
+                      'flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-element,8px)] px-3 py-2.5 text-[13px] font-medium transition-colors',
                       active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+                        ? 'bg-[var(--color-accent-muted)] text-[var(--color-text-accent)] font-semibold'
+                        : 'text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]',
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{label}</span>
                     {item.beta && (
-                      <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="shrink-0 rounded-[var(--radius-full)] bg-[var(--color-warning-muted)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--color-on-warning-muted)]">
                         {t('nav.beta')}
                       </span>
                     )}

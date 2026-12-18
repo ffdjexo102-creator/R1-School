@@ -117,8 +117,7 @@ export function QuickNotePanel() {
         // to Arabic.
         'end-2 top-14 bottom-[4.5rem] max-h-[70dvh]',
         'md:end-3 md:top-14 md:bottom-3 md:max-h-none',
-        'rounded-lg border border-slate-200 bg-white shadow-elevated',
-        'dark:border-slate-700 dark:bg-slate-900',
+        'rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] shadow-[var(--shadow-high)]',
         open
           ? 'translate-x-0 opacity-100'
           : cn(
@@ -146,46 +145,45 @@ export function QuickNotePanel() {
         style={{ touchAction: 'none' }}
         className={cn(
           'absolute bottom-0 left-0 top-0 z-10 flex w-4 cursor-ew-resize items-center justify-center',
-          'text-slate-300 hover:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-          'dark:text-slate-600 dark:hover:text-slate-300',
+          'text-[var(--color-icon-disabled)] hover:text-[var(--color-icon-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)]',
         )}
       >
         <GripVertical className="h-4 w-4" aria-hidden="true" />
       </div>
 
       {/* Header */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 bg-white pl-6 pr-2.5 dark:border-slate-800 dark:bg-slate-900">
-        <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] pl-6 pr-2.5">
+        <span className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-inner,4px)] bg-[var(--color-accent)] text-[var(--color-on-accent)]">
           <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold leading-none text-slate-900 dark:text-slate-100">
+          <p className="truncate text-[13px] font-semibold leading-none text-[var(--color-text-primary)]">
             Quick Note
           </p>
-          <p className="mt-0.5 text-[11px] leading-none text-slate-500">R1 University</p>
+          <p className="mt-0.5 text-[11px] leading-none text-[var(--color-text-secondary)]">R1 University</p>
         </div>
         <button
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Close Quick Note"
           data-testid="quick-note-close"
-          className="flex h-7 w-7 items-center justify-center rounded-[6px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-inner,4px)] text-[var(--color-icon-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
 
       {/* Workspace — single scroll region, no nested duplicate scrollbars */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-3 pl-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-[var(--color-background-body)] p-3 pl-6">
         <QuickNoteToolbar />
         {(mode === 'text' || mode === 'math') && <QuickNoteTextEditor />}
         {mode === 'draw' && <QuickNoteCanvas />}
         {mode === 'math' && (
-          <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
+          <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
             Tip: switch to Draw for freehand sketches — math symbols preview above.
           </p>
         )}
-        <p className="mt-auto pt-1 text-center text-[11px] text-slate-400 dark:text-slate-500">
+        <p className="mt-auto pt-1 text-center text-[11px] text-[var(--color-text-secondary)]">
           Saved on this device · R1 University
         </p>
       </div>

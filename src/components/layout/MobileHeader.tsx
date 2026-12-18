@@ -34,17 +34,15 @@ export function MobileHeader() {
 
   return (
     <>
-      <header className="md:hidden h-14 shrink-0 border-b border-border bg-navigation text-foreground z-20 px-4 flex items-center justify-between transition-colors duration-200">
+      <header className="md:hidden h-14 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)] z-20 px-4 flex items-center justify-between transition-colors duration-200">
         <Link href="/community" className="flex items-center gap-2.5" aria-label={t('header.home')}>
           <img src="/logo.png" alt={t('app.name')} className="h-8 w-8 object-contain bg-transparent" />
-          <span className="text-sm font-semibold text-foreground tracking-tight">
+          <span className="text-sm font-semibold text-[var(--color-text-primary)] tracking-tight">
             {t('app.name')}
           </span>
         </Link>
 
         <div className="flex items-center gap-1">
-          {/* Search is the one place EVERY route stays reachable on a phone;
-              the bar itself is deliberately capped at five items. */}
           <Button
             ref={searchBtnRef}
             variant="ghost"
@@ -53,27 +51,25 @@ export function MobileHeader() {
             aria-haspopup="dialog"
             aria-expanded={searchOpen}
             aria-controls="r1-mobile-search-sheet"
-            className={iconTapTarget('text-muted-foreground hover:text-foreground')}
+            className={iconTapTarget('text-[var(--color-icon-secondary)] hover:text-[var(--color-icon-primary)]')}
             title={t('nav.quickSwitcher.label')}
             aria-label={t('nav.quickSwitcher.label')}
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </Button>
 
-          {/* QA: iconTapTarget keeps the 44px hit box the global mobile rule
-              promises — `size="icon"` alone is 36px wide, a 36×44 sliver. */}
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            className={iconTapTarget('text-muted-foreground hover:text-foreground')}
+            className={iconTapTarget('text-[var(--color-icon-secondary)] hover:text-[var(--color-icon-primary)]')}
             title={theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
             aria-label={t('header.toggleTheme')}
           >
             {theme === 'dark' ? (
-              <Sun className="h-5 w-5 text-muted-foreground" />
+              <Sun className="h-5 w-5" />
             ) : (
-              <Moon className="h-5 w-5 text-muted-foreground" />
+              <Moon className="h-5 w-5" />
             )}
           </Button>
 
@@ -81,7 +77,7 @@ export function MobileHeader() {
             <>
               <NotificationBell userId={user.id} />
               <Link href="/profile" aria-label={t('header.myProfile')} className={labelTapTarget('ms-0.5 justify-center min-w-[44px]')}>
-                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded border border-border" />
+                <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="h-8 w-8 rounded-[var(--radius-element,8px)] border border-[var(--color-border)]" />
               </Link>
             </>
           ) : null}

@@ -128,12 +128,12 @@ export default function CommentThread({
         onClick={() => react(c)}
         className={cn(
           'flex items-center gap-1 text-[11px] font-semibold transition-colors',
-          c.liked_by_me ? 'text-red-500' : 'text-slate-400 hover:text-red-500',
+          c.liked_by_me ? 'text-[var(--color-text-error)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)]',
         )}
         aria-pressed={c.liked_by_me}
         aria-label={c.liked_by_me ? 'Unlike comment' : 'Like comment'}
       >
-        <Heart className={cn('h-3 w-3', c.liked_by_me && 'fill-red-500 text-red-500')} />
+        <Heart className={cn('h-3 w-3', c.liked_by_me && 'fill-current')} />
         {c.likes_count > 0 && c.likes_count}
       </button>
       {!isReply && (
@@ -143,7 +143,7 @@ export default function CommentThread({
             setReplyTo(replyTo === c.id ? null : c.id);
             setReplyDraft('');
           }}
-          className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-primary transition-colors"
+          className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-accent)] transition-colors"
         >
           <CornerDownRight className="h-3 w-3" /> Reply
         </button>
@@ -156,14 +156,14 @@ export default function CommentThread({
               setEditingId(editingId === c.id ? null : c.id);
               setEditDraft(c.content);
             }}
-            className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+            className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
           >
             <Pencil className="h-3 w-3" /> Edit
           </button>
           <button
             type="button"
             onClick={() => remove(c.id)}
-            className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-red-500 transition-colors"
+            className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-error)] transition-colors"
           >
             <Trash2 className="h-3 w-3" /> Delete
           </button>
@@ -173,7 +173,7 @@ export default function CommentThread({
         <button
           type="button"
           onClick={() => setReportTarget(c)}
-          className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-amber-600 transition-colors"
+          className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-on-warning-muted)] transition-colors"
         >
           <Flag className="h-3 w-3" /> Report
         </button>
@@ -205,7 +205,7 @@ export default function CommentThread({
     }
     return (
       <>
-        <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
+        <p className="text-xs leading-relaxed text-[var(--color-text-primary)] whitespace-pre-line">
           {c.content}
         </p>
         {renderActions(c, c.parent_id !== null)}
@@ -221,21 +221,21 @@ export default function CommentThread({
     ) || c.author_role === 'teacher' || c.author_role === 'admin';
     return (
       <li key={c.id} className="space-y-2">
-        <article className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
+        <article className="rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-3.5 space-y-1">
           <header className="flex items-center gap-2 flex-wrap">
             <UserAvatar
               src={c.author_avatar || undefined}
               name={c.author_name || 'Student'}
               size="xs"
-              className="rounded-full border border-slate-200 dark:border-slate-700"
+              className="rounded-full border border-[var(--color-border)]"
             />
-            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{c.author_name}</span>
+            <span className="text-xs font-bold text-[var(--color-text-primary)]">{c.author_name}</span>
             {isStaffAuthor && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-background-surface)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                 <GraduationCap className="h-2.5 w-2.5" /> Faculty
               </span>
             )}
-            <span className="text-[10px] text-slate-400 ml-auto">
+            <span className="text-[10px] text-[var(--color-text-secondary)] ml-auto">
               {formatRelative(c.created_at, locale, t)}
               {c.updated_at && !editingId && <span className="ml-1">(edited)</span>}
             </span>
@@ -272,7 +272,7 @@ export default function CommentThread({
           </form>
         )}
         {c.replies.length > 0 && (
-          <ul className="space-y-2 pl-5 border-l border-slate-100 dark:border-slate-800 ml-4">
+          <ul className="space-y-2 pl-5 border-l border-[var(--color-border)] ml-4">
             {c.replies.map(renderComment)}
           </ul>
         )}
@@ -282,14 +282,14 @@ export default function CommentThread({
 
   return (
     <section aria-label="Discussion" className="space-y-4">
-      <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-        <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
+      <h2 className="text-sm font-bold text-[var(--color-text-primary)] flex items-center gap-2">
+        <MessageSquare className="h-4 w-4 text-[var(--color-text-accent)]" aria-hidden />
         Discussion
-        <span className="text-xs font-medium text-slate-400">({comments.length})</span>
+        <span className="text-xs font-medium text-[var(--color-text-secondary)]">({comments.length})</span>
       </h2>
 
       {(staff || canModerate(viewerRoles)) && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-2">
+        <p className="text-[11px] text-[var(--color-text-secondary)] -mt-2">
           Responses you post appear with Faculty attribution.
         </p>
       )}
@@ -320,12 +320,12 @@ export default function CommentThread({
       </form>
 
       {actionError && (
-        <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs font-medium text-[var(--color-text-error)]">
           {actionError}
         </p>
       )}
       {error && (
-        <div className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+        <div className="flex items-center gap-2 text-xs text-[var(--color-text-error)]">
           <span>{error}</span>
           <button onClick={onReload} className="font-semibold underline">
             Retry
@@ -333,11 +333,11 @@ export default function CommentThread({
         </div>
       )}
       {loading ? (
-        <div className="flex items-center justify-center py-8 text-xs text-slate-400">
+        <div className="flex items-center justify-center py-8 text-xs text-[var(--color-text-secondary)]">
           <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden /> Loading discussion…
         </div>
       ) : tree.length === 0 ? (
-        <p className="text-center py-8 text-xs italic text-slate-400">
+        <p className="text-center py-8 text-xs italic text-[var(--color-text-secondary)]">
           No comments yet. Open the discussion with a thoughtful contribution.
         </p>
       ) : (

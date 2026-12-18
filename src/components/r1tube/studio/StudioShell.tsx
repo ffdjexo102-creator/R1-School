@@ -73,11 +73,11 @@ export function StudioNav() {
                   'flex items-center gap-2.5 whitespace-nowrap rounded-[6px] px-3 py-2 text-[13px] font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   active
-                    ? 'bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+                    ? 'bg-[var(--color-accent-muted)] text-[var(--color-accent)]'
+                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-background-hover)] hover:text-[var(--color-text-primary)]'
                 )}
               >
-                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-primary' : 'text-slate-400 dark:text-slate-500')} aria-hidden />
+                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-disabled)]')} aria-hidden />
                 <span>{t(item.labelKey)}</span>
               </Link>
             </li>
@@ -108,13 +108,13 @@ export interface StudioHeaderProps {
 /** Page-level top bar: what this screen is for, plus the actions it owns. */
 export function StudioHeader({ title, description, actions }: StudioHeaderProps) {
   return (
-    <header className="mb-5 flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-5 flex flex-col gap-3 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="truncate text-[19px] font-semibold tracking-[-0.015em] text-slate-900 dark:text-white">
+        <h1 className="truncate text-[19px] font-semibold tracking-[-0.015em] text-[var(--color-text-primary)]">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
             {description}
           </p>
         )}

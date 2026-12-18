@@ -19,7 +19,7 @@ export function CodingContextPanel() {
   const slide = doc.slides.find((s) => s.id === selection.slideId) ?? doc.slides[0] ?? null;
 
   if (!slide) {
-    return <p className="px-3 py-3 text-[12px] text-slate-500">No slides yet.</p>;
+    return <p className="px-3 py-3 text-[12px] text-[var(--color-text-secondary)]">No slides yet.</p>;
   }
 
   const index = doc.slides.findIndex((s) => s.id === slide.id) + 1;
@@ -32,7 +32,7 @@ export function CodingContextPanel() {
 
   return (
     <div
-      className="h-full min-h-0 overflow-y-auto px-2.5 py-2.5 text-[12px] text-slate-700 dark:text-slate-300"
+      className="h-full min-h-0 overflow-y-auto px-2.5 py-2.5 text-[12px] text-[var(--color-text-primary)]"
       data-testid="coding-context"
       aria-label="Slide context"
     >
@@ -50,7 +50,7 @@ export function CodingContextPanel() {
         <Row label="css" value={`${source?.css.length ?? 0} / ${SLIDE_SOURCE_LIMITS.css}`} />
         <Row label="js" value={`${source?.js.length ?? 0} / ${SLIDE_SOURCE_LIMITS.js}`} />
         {source === undefined && (
-          <p className="mt-1.5 rounded-[5px] border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="mt-1.5 rounded-[5px] border border-[var(--color-border-warning)] bg-[var(--color-warning-muted)] px-2 py-1.5 text-[11px] leading-snug text-[var(--color-on-warning-muted)]">
             This slide has no source layer yet. Its scene is native elements only.
           </p>
         )}
@@ -59,7 +59,7 @@ export function CodingContextPanel() {
       <Section title="AI context">
         <Row label="target" value={`slide ${index}`} />
         <Row label="semantic ids" value={semanticIds.length > 0 ? semanticIds.join(', ') : 'none'} />
-        <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[11px] leading-snug text-[var(--color-text-secondary)]">
           The agent receives bounded HTML and CSS excerpts, the JavaScript size, and these ids. It
           writes back only through <code className="font-mono">set_slide_source</code>.
         </p>
@@ -87,7 +87,7 @@ export function CodingContextPanel() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-3">
-      <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+      <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
         {title}
       </h3>
       {children}
@@ -98,7 +98,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2 py-[1px]">
-      <span className="w-20 shrink-0 font-mono text-[10px] text-slate-400">{label}</span>
+      <span className="w-20 shrink-0 font-mono text-[10px] text-[var(--color-text-disabled)]">{label}</span>
       <span className="min-w-0 flex-1 break-words">{value}</span>
     </div>
   );

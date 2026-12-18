@@ -140,7 +140,7 @@ export default function PresentationsPage() {
       )}
       <div className="hidden md:block">
         <R1Section label={t('presentations.newPresentation')}>
-          <div className="flex flex-col gap-2.5 border-t-2 border-slate-900 pt-5 sm:flex-row sm:items-center dark:border-slate-100">
+          <div className="flex flex-col gap-2.5 border-t-2 border-[var(--color-border-emphasized)] pt-5 sm:flex-row sm:items-center">
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -154,7 +154,7 @@ export default function PresentationsPage() {
               {creating ? t('presentations.creating') : t('presentations.create')}
             </Button>
           </div>
-          {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
+          {error && <p className="mt-3 text-sm text-[var(--color-error)]" role="alert">{error}</p>}
         </R1Section>
       </div>
       <div className="hidden md:block">
@@ -163,23 +163,23 @@ export default function PresentationsPage() {
           hint={loading ? undefined : String(rows.length)}
         >
           {loading ? (
-            <p className="border-t border-slate-200 py-8 text-sm text-slate-500 dark:border-slate-800">{t('presentations.loading')}</p>
+            <p className="border-t border-[var(--color-border)] py-8 text-sm text-[var(--color-text-secondary)]">{t('presentations.loading')}</p>
           ) : rows.length === 0 ? (
-            <p className="border-t border-slate-200 py-8 text-sm text-slate-500 dark:border-slate-800">{t('presentations.empty')}</p>
+            <p className="border-t border-[var(--color-border)] py-8 text-sm text-[var(--color-text-secondary)]">{t('presentations.empty')}</p>
           ) : (
             <ol className="mt-1">
               {rows.map((r) => (
-                <li key={r.id} className="border-t border-slate-200 last:border-b dark:border-slate-800">
+                <li key={r.id} className="border-t border-[var(--color-border)] last:border-b">
                   <div className="flex items-center gap-4 py-4">
                     <Link href={`/presentations/${r.id}`} className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold hover:underline hover:underline-offset-4">{r.title}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">
+                      <span className="block truncate text-[14px] font-semibold text-[var(--color-text-primary)] hover:underline hover:underline-offset-4">{r.title}</span>
+                      <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">
                         v{r.version} · {formatDate(r.updated_at)}
                       </span>
                     </Link>
                     <button
                       onClick={() => remove(r)}
-                      className="text-slate-300 transition-colors hover:text-red-500"
+                      className="text-[var(--color-text-disabled)] transition-colors hover:text-[var(--color-error)]"
                       title={t('presentations.delete')}
                       aria-label={t('presentations.deleteConfirm', { name: r.title })}
                     >
@@ -211,7 +211,7 @@ export default function PresentationsPage() {
                 onDelete={remove}
               />
               {error && (
-                <p className="mt-3 text-[13px] text-red-600 dark:text-red-400" role="alert">
+                <p className="mt-3 text-[13px] text-[var(--color-error)]" role="alert">
                   {error}
                 </p>
               )}

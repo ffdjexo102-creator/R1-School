@@ -109,14 +109,14 @@ export default function LandingNav() {
   };
 
   return (
-    <header ref={headerRef} className="border-b border-bone-4 bg-ink-0">
+    <header ref={headerRef} className="border-b border-[var(--color-border)] bg-[var(--color-background-body)]">
       <nav
         aria-label="Primary"
         className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-5 py-3 md:px-16"
       >
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <img src="/logo.png" alt="R1 University" className="h-7 w-7 object-contain" />
-          <span className="hidden text-[13.5px] font-semibold tracking-tight text-bone min-[420px]:inline">
+          <span className="hidden text-[13.5px] font-semibold tracking-tight text-[var(--color-text-primary)] min-[420px]:inline">
             R1 University
           </span>
         </Link>
@@ -128,7 +128,7 @@ export default function LandingNav() {
               href={`#${l.id}`}
               data-active={active === i + 1}
               className={`ink-underline text-[13px] font-medium transition-colors duration-200 ${
-                active === i + 1 ? 'text-bone' : 'text-bone-3 hover:text-bone'
+                active === i + 1 ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               }`}
             >
               {l.label}
@@ -147,7 +147,7 @@ export default function LandingNav() {
           </a>
           <button
             type="button"
-            className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-bone-2 transition-colors duration-200 hover:bg-bone/[0.06] hover:text-bone md:hidden"
+            className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors duration-200 hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] md:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             aria-controls="landing-mobile-menu"
@@ -173,7 +173,7 @@ export default function LandingNav() {
       </nav>
 
       {menuOpen && (
-        <div id="landing-mobile-menu" className="border-t border-bone-4 bg-ink-0 md:hidden">
+        <div id="landing-mobile-menu" className="border-t border-[var(--color-border)] bg-[var(--color-background-body)] md:hidden">
           <ul className="mx-auto flex w-full max-w-[1400px] flex-col px-5 py-3">
             {LINKS.map((l, i) => (
               <li key={l.id}>
@@ -181,12 +181,12 @@ export default function LandingNav() {
                   href={`#${l.id}`}
                   onClick={(e) => onMenuLinkClick(e, l.id)}
                   className={`flex items-center gap-3 py-3.5 text-[14px] font-medium transition-colors duration-200 ${
-                    active === i + 1 ? 'text-bone' : 'text-bone-2 hover:text-bone'
+                    active === i + 1 ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`h-px w-4 ${active === i + 1 ? 'bg-ember' : 'bg-bone-4'}`}
+                    className={`h-px w-4 ${active === i + 1 ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-border-emphasized)]'}`}
                   />
                   {l.label}
                 </a>

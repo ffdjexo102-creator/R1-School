@@ -206,29 +206,29 @@ export function AccountSection() {
         hint={t('settings.accountInfoHint')}
         action={
           <span className="flex items-center gap-3">
-            <span className="hidden text-[11px] capitalize text-slate-400 sm:inline">
+            <span className="hidden text-[11px] capitalize text-[var(--color-text-secondary)] sm:inline">
               {t('settings.provider', { provider: user.provider || 'email' })}
             </span>
             <Link
               href="/profile"
-              className="whitespace-nowrap text-xs font-semibold text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+              className="whitespace-nowrap text-xs font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline"
             >
               {t('settings.profileLink')}
             </Link>
           </span>
         }
       >
-        <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
           {profileSuccess && (
-            <p className="flex items-center gap-2 pb-4 text-xs font-medium text-slate-700 dark:text-slate-300" role="status">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <p className="flex items-center gap-2 pb-4 text-xs font-medium text-[var(--color-on-success-muted)]" role="status">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
               {profileSuccess}
             </p>
           )}
           {profileError && <R1Error message={profileError} />}
           <form onSubmit={handleSaveProfile} className="space-y-4">
             {/* Avatar upload & preview */}
-            <div className="flex items-start gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+            <div className="flex items-start gap-4 border-b border-[var(--color-border)] pb-4">
               {avatarPreview ? (
                 <UserAvatar src={avatarPreview} name={displayName || user.displayName} size="lg" />
               ) : avatarUrl ? (
@@ -238,8 +238,8 @@ export function AccountSection() {
               )}
               <div className="flex-1 space-y-2">
                 <div>
-                  <p className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{t('settings.profilePhoto')}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">{t('settings.profilePhotoHint')}</p>
+                  <p className="block text-xs font-semibold text-[var(--color-text-primary)]">{t('settings.profilePhoto')}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-secondary)]">{t('settings.profilePhotoHint')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -279,7 +279,7 @@ export function AccountSection() {
                         setAvatarPreview('');
                         setAvatarUrl('');
                       }}
-                      className="text-xs font-semibold text-red-600 hover:text-red-700"
+                      className="text-xs font-semibold text-[var(--color-text-error)] hover:opacity-80"
                     >
                       {t('settings.remove')}
                     </Button>
@@ -331,7 +331,7 @@ export function AccountSection() {
                   type="email"
                   disabled
                   value={user.email}
-                  className={cn('h-10 cursor-not-allowed bg-slate-100 dark:bg-slate-800', FIELD_TYPE)}
+                  className={cn('h-10 cursor-not-allowed bg-[var(--color-background-surface)] opacity-75', FIELD_TYPE)}
                 />
               </R1Field>
             </div>
@@ -373,10 +373,10 @@ export function AccountSection() {
       </R1Section>
 
       <R1Section label={t('settings.security')} hint={t('settings.passwordAuth')}>
-        <div className="space-y-6 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="space-y-6 border-t-2 border-[var(--color-border-emphasized)] pt-5">
           {pwdFeedback && (
             pwdFeedback.type === 'success' ? (
-              <p className="border-t border-slate-200 pt-3 text-xs font-medium text-slate-700 dark:border-slate-800 dark:text-slate-300" role="status">
+              <p className="border-t border-[var(--color-border)] pt-3 text-xs font-medium text-[var(--color-on-success-muted)]" role="status">
                 {pwdFeedback.msg}
               </p>
             ) : (
@@ -410,7 +410,7 @@ export function AccountSection() {
               </R1Field>
             </div>
 
-            <Button type="submit" variant="secondary" className="h-10 border border-slate-200 text-xs font-semibold min-h-[44px] w-full sm:w-auto">
+            <Button type="submit" variant="secondary" className="h-10 border border-[var(--color-border)] text-xs font-semibold min-h-[44px] w-full sm:w-auto">
               {t('settings.updatePassword')}
             </Button>
           </form>
@@ -418,9 +418,9 @@ export function AccountSection() {
       </R1Section>
 
       <R1Section label={t('settings.session')} hint={t('account.signOut')}>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-slate-900 pt-5 dark:border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-[var(--color-border-emphasized)] pt-5">
           <div>
-            <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{t('settings.signOutBody')}</p>
+            <p className="text-[14px] font-semibold text-[var(--color-text-primary)]">{t('settings.signOutBody')}</p>
             <R1Note className="mt-1">{t('settings.signOutNote')}</R1Note>
           </div>
           <Button
@@ -437,7 +437,7 @@ export function AccountSection() {
       {/* D-05: lightweight sign-out confirmation — routine action, no typed word */}
       {showSignOutModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-background-scrim)] p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowSignOutModal(false);
           }}
@@ -446,7 +446,7 @@ export function AccountSection() {
           }}
         >
           <div
-            className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+            className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 shadow-[var(--shadow-high)]"
             role="dialog"
             aria-modal="true"
             aria-label={t('account.signOut')}
@@ -455,17 +455,17 @@ export function AccountSection() {
             <button
               onClick={() => setShowSignOutModal(false)}
               aria-label={t('settings.closeDialog')}
-              className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800"
+              className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
               <LogOut className="h-5 w-5" />
             </div>
             <div className="space-y-2 text-center">
               <LanguageField />
-              <h3 className="r1-display text-[22px] text-slate-900 dark:text-white">{t('account.signOut')}</h3>
-              <p className="text-xs leading-relaxed text-slate-500">
+              <h3 className="r1-display text-[22px] text-[var(--color-text-primary)]">{t('account.signOut')}</h3>
+              <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
                 {t('settings.signOutConfirm')}
               </p>
             </div>
@@ -524,9 +524,9 @@ export function AccountDeletionConfirmation({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-background-scrim)] p-4">
       <div
-        className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+        className="relative max-h-[85vh] w-full max-w-md space-y-5 overflow-y-auto rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-6 shadow-[var(--shadow-high)]"
         role="dialog"
         aria-modal="true"
         aria-label={t('account.signOut')}
@@ -535,17 +535,17 @@ export function AccountDeletionConfirmation({
         <button
           onClick={onClose}
           aria-label={t('settings.closeDialog')}
-          className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800"
+          className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-[var(--radius-element,8px)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           <X className="h-4 w-4" />
         </button>
-        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[6px] border border-slate-200 text-slate-500 dark:border-slate-700">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
           <Trash2 className="h-5 w-5" />
         </div>
         <div className="space-y-2 text-center">
           <LanguageField />
-          <h3 className="r1-display text-[22px] text-slate-900 dark:text-white">{t('account.signOut')}</h3>
-          <p className="text-xs leading-relaxed text-slate-500">
+          <h3 className="r1-display text-[22px] text-[var(--color-text-primary)]">{t('account.signOut')}</h3>
+          <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
             {t('settings.signOutConfirm')}
           </p>
         </div>

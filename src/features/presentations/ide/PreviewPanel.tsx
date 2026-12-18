@@ -49,24 +49,24 @@ export function PreviewPanel({
   const { doc } = usePresentationStore();
   if (!slide) {
     return (
-      <div className={cn('flex h-full items-center justify-center text-[12px] text-slate-500', className)}>
+      <div className={cn('flex h-full items-center justify-center text-[12px] text-[var(--color-text-secondary)]', className)}>
         No slide selected.
       </div>
     );
   }
 
   return (
-    <div className={cn('flex h-full min-h-0 flex-col bg-slate-50 dark:bg-slate-950', className)}>
+    <div className={cn('flex h-full min-h-0 flex-col bg-[var(--color-background-surface)]', className)}>
       <div
         className={cn(
-          'flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 dark:border-slate-800 dark:bg-slate-950',
+          'flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-2.5',
           dense ? 'h-7' : 'h-8',
         )}
       >
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
           Preview
         </span>
-        <span className="truncate text-[11px] text-slate-600 dark:text-slate-400">
+        <span className="truncate text-[11px] text-[var(--color-text-secondary)]">
           {running && runDoc ? 'Draft · sandboxed run' : `Slide ${slideIndex + 1} of ${totalSlides} · canonical`}
         </span>
         <button
@@ -78,8 +78,8 @@ export function PreviewPanel({
           className={cn(
             'ms-auto flex h-6 items-center gap-1 rounded-[5px] border px-1.5 text-[11px] font-medium transition-colors',
             running
-              ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
+              ? 'border-[var(--color-border-error)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]'
+              : 'border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-hover)]',
           )}
         >
           {running ? <Square className="h-3 w-3" strokeWidth={2} aria-hidden /> : <Play className="h-3 w-3" strokeWidth={2} aria-hidden />}
@@ -94,11 +94,11 @@ export function PreviewPanel({
             sandbox="allow-scripts"
             srcDoc={runDoc}
             data-testid="ide-preview-frame"
-            className="aspect-video w-full rounded-[4px] border border-slate-300 bg-white dark:border-slate-700"
+            className="aspect-video w-full rounded-[4px] border border-[var(--color-border)] bg-white"
             style={{ display: 'block' }}
           />
         ) : (
-          <div className="rounded-[4px] shadow-elevated ring-1 ring-black/5">
+          <div className="rounded-[4px] shadow-[var(--shadow-high)] ring-1 ring-black/5">
             <SlideScene slide={slide} theme={doc.theme} />
           </div>
         )}

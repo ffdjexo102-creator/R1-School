@@ -24,7 +24,7 @@ import { AiLesson } from '@/lib/lessons/types';
 import type { R1Me } from '@/lib/r1/types';
 import { fetchR1Me } from '@/lib/r1/me-client';
 import { getSpecialization } from '@/lib/r1/education';
-import { R1Index, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
+import { R1Index, R1Note, R1Section } from '@/components/r1/R1';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { useI18n, type MessageKey, type TranslateFn } from '@/lib/i18n/provider';
 
@@ -277,25 +277,12 @@ export default function LessonsPage() {
     : null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker={t('lessons.kicker')}
-        title={t('nav.lessons')}
-        lede={t('lessons.lede')}
-        meta={
-          specName
-            ? `${specName}${welcomeInfo?.educationLevel ? ` · ${welcomeInfo.educationLevel}` : ''} · ${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
-            : `${stage} · ${t('lessons.levelOf', { level: formatNumber(level) })}`
-        }
-        action={
-          // The Course Generator has no sidebar row (spec: seven entries), so
-          // Lessons is its entry point on every viewport — the two features
-          // already hand off to each other via the lesson blueprint.
-          <Link href="/courses" className="inline-flex">
-            <Button variant="outline" size="sm" className="text-xs font-medium">{t('lessons.openCourses')}</Button>
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link href="/courses" className="inline-flex">
+          <Button variant="outline" size="sm" className="text-xs font-medium">{t('lessons.openCourses')}</Button>
+        </Link>
+      </div>
 
       {/* ── New lesson — the single primary action, flat register entry ── */}
       <R1Section label={t('lessons.newLesson')}>

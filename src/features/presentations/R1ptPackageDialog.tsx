@@ -326,7 +326,7 @@ export function R1ptPackageDialog({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+        className="r1-anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-overlay)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
         onClick={onClose}
         role="presentation"
       >
@@ -335,7 +335,7 @@ export function R1ptPackageDialog({
           aria-modal="true"
           aria-label="Studio 4.0 .r1pt Package"
           data-testid="r1pt-package-dialog"
-          className="max-h-[100dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
+          className="r1-anim-dialog max-h-[100dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && !previewPackage) onClose();
@@ -730,7 +730,7 @@ export function R1ptPackageDialog({
           aria-modal="true"
           aria-label="Offline .r1pt Preview"
           data-testid="studio-r1pt-preview-overlay"
-          className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--color-background-body)]"
+          className="r1-anim-backdrop fixed inset-0 z-[60] overflow-y-auto bg-[var(--color-background-body)]"
         >
           <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2 text-xs text-[var(--color-text-primary)]">
             <span className="font-semibold">

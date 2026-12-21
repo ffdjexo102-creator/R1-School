@@ -96,8 +96,8 @@ describe('desktop layout', () => {
     renderPage();
     await screen.findByText('Ottoman deck');
 
-    // Desktop: masthead, the inline create input, the ledger hint count.
-    expect(screen.getByText('Presentations')).toBeTruthy();
+    // Desktop: the inline create input, the ledger hint count (no repeated masthead).
+    expect(screen.queryByText('Presentations')).toBeNull();
     expect(screen.getByLabelText('Presentation title')).toBeTruthy();
     expect(screen.getByText('Create')).toBeTruthy();
     expect(screen.getByText('Ottoman deck')).toBeTruthy();

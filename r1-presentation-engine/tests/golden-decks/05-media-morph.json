@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "3.2.1",
+  "deckId": "golden-05-media-morph",
+  "title": "Text-Safe FLIP Morph Verification",
+  "dir": "ltr",
+  "slides": [
+    {
+      "id": "morph-s1",
+      "dir": "ltr",
+      "elements": [
+        {
+          "id": "m-title-1",
+          "morphId": "hero-heading",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 1, "rowSpan": 3 },
+          "props": {
+            "title": "Smooth Morph Transitions",
+            "subtitle": "Cards scale with FLIP; text glides safely without distortion",
+            "align": "start",
+            "emphasis": "display"
+          }
+        },
+        {
+          "id": "m-media-1",
+          "morphId": "hero-media",
+          "primitive": "MediaFrame",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 1, "rowSpan": 5 },
+          "props": {
+            "assetId": "hero_graphic",
+            "fit": "cover",
+            "maskShape": "diagonal",
+            "focalPoint": { "x": 0.5, "y": 0.5 }
+          }
+        },
+        {
+          "id": "m-card-1",
+          "morphId": "feature-card",
+          "primitive": "BentoCard",
+          "gridArea": { "colStart": 1, "colSpan": 5, "rowStart": 4, "rowSpan": 4 },
+          "props": {
+            "title": "Key Highlight",
+            "surface": "elevated",
+            "childrenPrimitives": [
+              {
+                "id": "m-card-body-1",
+                "primitive": "BodyText",
+                "gridArea": { "colStart": 1, "colSpan": 5, "rowStart": 1, "rowSpan": 2 },
+                "props": {
+                  "spans": [{ "text": "Transform and opacity only for 60 FPS smoothness." }],
+                  "tone": "default",
+                  "size": "md"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "morph-s2",
+      "dir": "ltr",
+      "elements": [
+        {
+          "id": "m-title-2",
+          "morphId": "hero-heading",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 5, "colSpan": 8, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "Expanded Detail View",
+            "align": "start",
+            "emphasis": "strong"
+          }
+        },
+        {
+          "id": "m-media-2",
+          "morphId": "hero-media",
+          "primitive": "MediaFrame",
+          "gridArea": { "colStart": 1, "colSpan": 4, "rowStart": 1, "rowSpan": 6 },
+          "props": {
+            "assetId": "hero_graphic",
+            "fit": "cover",
+            "maskShape": "rounded"
+          }
+        },
+        {
+          "id": "m-card-2",
+          "morphId": "feature-card",
+          "primitive": "BentoCard",
+          "gridArea": { "colStart": 5, "colSpan": 8, "rowStart": 3, "rowSpan": 4 },
+          "props": {
+            "title": "Expanded Specification",
+            "surface": "tinted",
+            "childrenPrimitives": [
+              {
+                "id": "m-card-body-2",
+                "primitive": "BodyText",
+                "gridArea": { "colStart": 1, "colSpan": 8, "rowStart": 1, "rowSpan": 2 },
+                "props": {
+                  "spans": [{ "text": "BentoCard expands via FLIP while HeroHeadline uses text-safe crossfade." }],
+                  "tone": "default",
+                  "size": "md"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "m-unmatched",
+          "morphId": "new-callout",
+          "primitive": "CalloutBanner",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 7, "rowSpan": 2 },
+          "props": {
+            "label": "Fallback Verified",
+            "message": "Unmatched morphId smoothly fades in without jumping.",
+            "variant": "info"
+          }
+        }
+      ]
+    }
+  ]
+}

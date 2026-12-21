@@ -439,7 +439,7 @@ export default function LessonReaderPage() {
                     className={cn(
                       'h-5 w-5 rounded-md text-[9px] font-bold flex items-center justify-center shrink-0',
                       isActive
-                        ? 'bg-primary text-white'
+                        ? 'bg-[var(--color-accent)] text-[color:var(--color-on-accent)]'
                         : isReady
                           ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700',

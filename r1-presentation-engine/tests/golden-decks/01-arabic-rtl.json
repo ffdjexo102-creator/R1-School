@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "3.2.1",
+  "deckId": "golden-01-arabic-rtl",
+  "title": "مستقبل التعليم الجامعي الرقمي",
+  "dir": "rtl",
+  "slides": [
+    {
+      "id": "ar-s1",
+      "dir": "rtl",
+      "elements": [
+        {
+          "id": "ar-hero-1",
+          "morphId": "main-title",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 10, "rowStart": 1, "rowSpan": 3 },
+          "props": {
+            "title": "منصة R1 للتعلم الذكي",
+            "subtitle": "بيئة عرض حتمية تدعم اللغة العربية الكاملة وتعمل بدون إنترنت",
+            "align": "start",
+            "emphasis": "display"
+          }
+        },
+        {
+          "id": "ar-body-1",
+          "primitive": "BodyText",
+          "gridArea": { "colStart": 1, "colSpan": 7, "rowStart": 4, "rowSpan": 2 },
+          "props": {
+            "spans": [
+              { "text": "تجمع المعمارية الجديدة بين " },
+              { "text": "الدقة الهندسية", "style": "accent" },
+              { "text": " وجمال الخط العربي الحديث دون الحاجة إلى أي خدمات خارجية." }
+            ],
+            "tone": "default",
+            "size": "md"
+          }
+        },
+        {
+          "id": "ar-callout-1",
+          "primitive": "CalloutBanner",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 7, "rowSpan": 2 },
+          "props": {
+            "label": "ملاحظة معمارية",
+            "message": "تتم محاذاة العناصر والأيقونات والهوامش تلقائياً من اليمين إلى اليسار.",
+            "variant": "accent"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ar-s2",
+      "dir": "rtl",
+      "elements": [
+        {
+          "id": "ar-hero-2",
+          "morphId": "main-title",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 10, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "مراحل التنفيذ الأربعة",
+            "align": "start",
+            "emphasis": "strong"
+          }
+        },
+        {
+          "id": "ar-flow-1",
+          "primitive": "ProcessFlow",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 3, "rowSpan": 2 },
+          "props": {
+            "orientation": "horizontal",
+            "steps": [
+              { "label": "التحقق", "detail": "فحص العقود الصارمة" },
+              { "label": "التنسيق", "detail": "شبكة ١٢×٨ متجاوبة" },
+              { "label": "التشغيل", "detail": "عرض محلي بدون شبكة" },
+              { "label": "التغليف", "detail": "حزمة آمنة وموثقة" }
+            ]
+          }
+        },
+        {
+          "id": "ar-bento-1",
+          "primitive": "BentoCard",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 5, "rowSpan": 3 },
+          "props": {
+            "title": "أبرز المزايا",
+            "surface": "tinted",
+            "childrenPrimitives": [
+              {
+                "id": "ar-bullets-1",
+                "primitive": "BulletList",
+                "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 1, "rowSpan": 2 },
+                "props": {
+                  "style": "check",
+                  "items": [
+                    { "spans": [{ "text": "خطوط IBM Plex Sans Arabic مدمجة محلياً" }] },
+                    { "spans": [{ "text": "عزل كامل عن استدعاءات الشبكة الخارجية" }] },
+                    { "spans": [{ "text": "انتقالات سلسة تحترم تفضيل تقليل الحركة" }] }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "ar-quote-1",
+          "primitive": "QuoteBlock",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 5, "rowSpan": 3 },
+          "props": {
+            "quote": "البساطة الهندسية الصارمة هي أساس الموثوقية والأمان في كل عرض تعليمي.",
+            "author": "فريق هندسة R1",
+            "role": "المرجع المعماري v3.2.1"
+          }
+        }
+      ]
+    }
+  ]
+}

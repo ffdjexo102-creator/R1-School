@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "3.2.1",
+  "deckId": "golden-02-english-ltr",
+  "title": "Deterministic Architecture Overview",
+  "dir": "ltr",
+  "slides": [
+    {
+      "id": "en-s1",
+      "dir": "ltr",
+      "elements": [
+        {
+          "id": "en-hero-1",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 9, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "Zero-Trust Presentation Runtime",
+            "subtitle": "Built on 12 Atomic Primitives with strict schema validation",
+            "align": "start",
+            "emphasis": "display"
+          }
+        },
+        {
+          "id": "en-metric-1",
+          "primitive": "MetricSpotlight",
+          "gridArea": { "colStart": 1, "colSpan": 4, "rowStart": 3, "rowSpan": 2 },
+          "props": {
+            "value": "60",
+            "unit": "FPS",
+            "label": "Target transition smoothness",
+            "delta": "transform + opacity"
+          }
+        },
+        {
+          "id": "en-table-1",
+          "primitive": "ComparisonTable",
+          "gridArea": { "colStart": 5, "colSpan": 8, "rowStart": 3, "rowSpan": 4 },
+          "props": {
+            "columns": ["Layer", "Legacy", "Engine v3.2.1"],
+            "rows": [
+              ["Payload", "Free HTML/JS", "Strict Zod JSON"],
+              ["Network", "CDN Fonts & Images", "100% Local Offline"],
+              ["Security", "Trust Input", "SHA-256 + Ed25519"]
+            ],
+            "highlightCol": 2
+          }
+        },
+        {
+          "id": "en-callout-1",
+          "primitive": "CalloutBanner",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 7, "rowSpan": 2 },
+          "props": {
+            "label": "Isolation Guarantee",
+            "message": "Zero AI imports, zero validator imports, and zero external requests inside @r1/player.",
+            "variant": "success"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-s2",
+      "dir": "ltr",
+      "elements": [
+        {
+          "id": "en-hero-2",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 10, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "Data-Only Safe Diagrams",
+            "align": "start",
+            "emphasis": "strong"
+          }
+        },
+        {
+          "id": "en-diagram-1",
+          "primitive": "SvgDiagram",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 3, "rowSpan": 5 },
+          "props": {
+            "diagramType": "cycle",
+            "nodes": [
+              { "id": "n1", "label": "Contracts" },
+              { "id": "n2", "label": "Security" },
+              { "id": "n3", "label": "Packager" },
+              { "id": "n4", "label": "Player" }
+            ]
+          }
+        },
+        {
+          "id": "en-diagram-2",
+          "primitive": "SvgDiagram",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 3, "rowSpan": 5 },
+          "props": {
+            "diagramType": "hub-spoke",
+            "nodes": [
+              { "id": "h", "label": "R1 Core" },
+              { "id": "s1", "label": "Hierarchy" },
+              { "id": "s2", "label": "Timeline" },
+              { "id": "s3", "label": "Venn" },
+              { "id": "s4", "label": "Offline" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

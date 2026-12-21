@@ -7,8 +7,10 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { AstryxLinkProvider } from '@/components/astryx/AstryxLinkAdapter';
 import { CookieJanitor } from '@/components/r1/CookieJanitor';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { COOKIE_KEY, LOCALE_META, resolveLocale } from '@/lib/i18n/config';
+import { buildSiteGraphJsonLd } from '@/lib/seo/schema';
 import {
   APP_THEME_IDS,
   DEFAULT_APP_THEME_ID,
@@ -17,9 +19,15 @@ import {
 } from '@/lib/theme/themes';
 import { fontVariables } from './fonts';
 import {
+  PUBLIC_ROBOTS,
+  SITE_ALTERNATE_NAMES,
   SITE_DESCRIPTION,
+  SITE_LOGO_PATH,
   SITE_NAME,
+  SITE_OG_IMAGE_ALT,
+  SITE_OG_IMAGE_HEIGHT,
   SITE_OG_IMAGE_PATH,
+  SITE_OG_IMAGE_WIDTH,
   SITE_TITLE,
   SITE_URL,
 } from '@/lib/site-config';
@@ -34,56 +42,57 @@ export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  keywords: [
+    'R1 University',
+    'R1 Univercity',
+    'R1 University app',
+    'AI learning platform',
+    'Gemini AI tutor',
+    'interactive PhET simulations',
+    'R1 Presentation Studio',
+    'Youssouf R1',
+    'Youssouf Kassmi',
+    'منصة R1 University',
+    'جامعة R1',
+  ],
+  authors: [{ name: 'Youssouf Kassmi (Youssouf R1)', url: `${SITE_URL}/portfolio` }],
+  creator: 'Youssouf Kassmi (Youssouf R1)',
+  publisher: SITE_NAME,
+  category: 'Education',
+  robots: PUBLIC_ROBOTS,
   openGraph: {
     // Site-level defaults only — intentionally no `url`/`title`/`description`
     // here: a root-level og.url would be inherited by every deep page, and
     // each indexable page restates the full social set itself.
     type: 'website',
     siteName: SITE_NAME,
-    images: [{ url: SITE_OG_IMAGE_PATH }],
+    locale: 'en_US',
+    alternateLocale: ['ar_AR', 'fr_FR'],
+    images: [
+      {
+        url: SITE_OG_IMAGE_PATH,
+        width: SITE_OG_IMAGE_WIDTH,
+        height: SITE_OG_IMAGE_HEIGHT,
+        alt: SITE_OG_IMAGE_ALT,
+      },
+    ],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
+    images: [{ url: SITE_OG_IMAGE_PATH, alt: SITE_OG_IMAGE_ALT }],
   },
   verification: {
     google: '2VTEedzrAfM24UAYrQVdUfTeOm3UgHkt8iAEFnyNUYM',
   },
   icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
+    icon: SITE_LOGO_PATH,
+    apple: SITE_LOGO_PATH,
   },
   manifest: '/manifest.webmanifest',
+  other: {
+    'application-aliases': SITE_ALTERNATE_NAMES.join(', '),
+  },
 };
-
-/**
- * Site-wide structured data: one WebSite and one Organization entity with
- * stable @ids, built only from facts this page can verify (name, origin,
- * logo). No ratings, addresses or awards are asserted because none are
- * establishable — schema.org entities stay limited to what is supportable.
- */
-function siteJsonLd(): string {
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebSite',
-        '@id': `${SITE_URL}/#website`,
-        name: SITE_NAME,
-        url: `${SITE_URL}/`,
-      },
-      {
-        '@type': 'Organization',
-        '@id': `${SITE_URL}/#organization`,
-        name: SITE_NAME,
-        url: `${SITE_URL}/`,
-        logo: { '@type': 'ImageObject', url: `${SITE_URL}${SITE_OG_IMAGE_PATH}` },
-        description: SITE_DESCRIPTION,
-      },
-    ],
-  };
-  // Raw JSON inside <script> must never terminate the script context early.
-  return JSON.stringify(jsonLd).replace(/</g, '\\u003c');
-}
 
 /**
  * viewport-fit=cover is required for env(safe-area-inset-*) to work on
@@ -128,10 +137,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
       </head>
       <body className="bg-background font-sans text-foreground min-h-screen antialiased transition-colors duration-200">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: siteJsonLd() }}
-        />
+        <JsonLd data={buildSiteGraphJsonLd()} />
         <CookieJanitor />
         <ThemeProvider>
           <I18nProvider initialLocale={locale}>

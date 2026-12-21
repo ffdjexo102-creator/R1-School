@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "3.2.1",
+  "deckId": "golden-03-mixed-bidi",
+  "title": "Mixed Bidirectional / عروض ثنائية الاتجاه",
+  "dir": "auto",
+  "slides": [
+    {
+      "id": "bidi-s1",
+      "dir": "rtl",
+      "elements": [
+        {
+          "id": "bidi-hero",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "معمارية @r1/player مع TypeScript v5",
+            "subtitle": "دعم النصوص المختلطة (RTL + LTR) عبر dir=\"auto\" و unicode-bidi",
+            "align": "start",
+            "emphasis": "display"
+          }
+        },
+        {
+          "id": "bidi-body",
+          "primitive": "BodyText",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 3, "rowSpan": 3 },
+          "props": {
+            "spans": [
+              { "text": "يتم عزل القيم الرقمية مثل " },
+              { "text": "99.95% SLA", "style": "accent" },
+              { "text": " وأسماء الحزم مثل " },
+              { "text": "@r1/security", "style": "bold" },
+              { "text": " لضمان قراءة طبيعية داخل الجمل العربية." }
+            ],
+            "tone": "default",
+            "size": "md"
+          }
+        },
+        {
+          "id": "bidi-metric",
+          "primitive": "MetricSpotlight",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 3, "rowSpan": 3 },
+          "props": {
+            "value": "3.2.1",
+            "unit": "SemVer",
+            "label": "الإصدار المعتمد R1 Engine",
+            "delta": "+100% offline"
+          }
+        },
+        {
+          "id": "bidi-timeline",
+          "primitive": "SvgDiagram",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 6, "rowSpan": 3 },
+          "props": {
+            "diagramType": "timeline",
+            "nodes": [
+              { "id": "t1", "label": "Phase 1 · العقود" },
+              { "id": "t2", "label": "Phase 2 · Player" },
+              { "id": "t3", "label": "Phase 3 · الأصول" },
+              { "id": "t4", "label": "Phase 4 · AI Core" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

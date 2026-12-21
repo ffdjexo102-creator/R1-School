@@ -26,7 +26,6 @@ import {
   R1Empty,
   R1Error,
   R1Loading,
-  R1Masthead,
   R1Meter,
   R1Note,
   R1Section,
@@ -187,37 +186,21 @@ export default function ProfilePage() {
 
       {/* ── Desktop / tablet — the document composition (≥768px). ── */}
       <div className="hidden md:block">
-        <div className="mx-auto max-w-6xl space-y-10 pb-10">
-          {/* ── Register: kicker → page title → lede (bio) → double rule ── */}
-          <R1Masthead
-            kicker={t('profile.kicker')}
-            title={t('nav.profile')}
-            lede={user.bio || t('profile.noBio')}
-            meta={t('profile.joined', {
-              username: user.username,
-              date: user.joinedAt,
-              level: fmt(level),
-              xp: fmt(xp),
-            })}
-            action={
-              // Integration F — the sidebar has no Progress row (seven-entry
-              // spec), so the Profile is its desktop entry point. Editing stays
-              // in Settings (the Account section owns the profile form); this
-              // page stays read-only.
-              <span className="inline-flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <Link href="/gamification" className="w-full sm:w-auto">
-                  <Button variant="outline" size="sm" className="w-full justify-center gap-1.5 text-xs font-medium sm:w-auto min-h-[44px]">
-                    <Award className="h-3.5 w-3.5" /> {t('nav.progress')}
-                  </Button>
-                </Link>
-                <Link href="/settings#account" className="w-full sm:w-auto">
-                  <Button variant="outline" size="sm" className="gap-1.5 text-xs font-medium w-full sm:w-auto justify-center min-h-[44px]">
-                    <Edit2 className="h-3.5 w-3.5" /> {t('profile.editProfile')}
-                  </Button>
-                </Link>
-              </span>
-            }
-          />
+        <div className="mx-auto max-w-6xl space-y-6 pb-10">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="inline-flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Link href="/gamification" className="w-full sm:w-auto">
+                <Button variant="outline" size="sm" className="w-full justify-center gap-1.5 text-xs font-medium sm:w-auto min-h-[40px]">
+                  <Award className="h-3.5 w-3.5" /> {t('nav.progress')}
+                </Button>
+              </Link>
+              <Link href="/settings#account" className="w-full sm:w-auto">
+                <Button variant="outline" size="sm" className="gap-1.5 text-xs font-medium w-full sm:w-auto justify-center min-h-[40px]">
+                  <Edit2 className="h-3.5 w-3.5" /> {t('profile.editProfile')}
+                </Button>
+              </Link>
+            </span>
+          </div>
 
           {/* ── Identity + academic standing share the first register band ── */}
           <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">

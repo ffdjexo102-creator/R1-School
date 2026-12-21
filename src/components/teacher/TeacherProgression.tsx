@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { R1Masthead, R1Section, R1Meter, R1Note, R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Note, R1Loading, R1Error, R1Empty } from '@/components/r1/R1';
 
 interface Snapshot {
   ok: boolean;
@@ -48,18 +48,12 @@ export default function TeacherProgression() {
   }, [userId]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker="R1 University · Faculty"
-        title="Learner progression"
-        lede="Evidence-based view of the learner's R1 journey — every decision is explainable."
-        meta={snap?.learner.full_name ? snap.learner.full_name : userId ? 'Learner record' : undefined}
-        action={
-          <Link href="/teacher">
-            <Button variant="outline" size="sm" className="text-xs font-medium">Back to teacher panel</Button>
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex items-center justify-end">
+        <Link href="/teacher">
+          <Button variant="outline" size="sm" className="text-xs font-medium">Back to teacher panel</Button>
+        </Link>
+      </div>
 
       {error && <R1Error message={error} />}
 

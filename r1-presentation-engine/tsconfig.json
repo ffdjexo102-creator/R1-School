@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "packages/contracts/src/**/*.ts",
+    "packages/security/src/**/*.ts",
+    "packages/packager/src/**/*.ts",
+    "packages/player/src/**/*.ts",
+    "packages/resilience/src/**/*.ts",
+    "packages/assets/src/**/*.ts",
+    "packages/validator/src/**/*.ts",
+    "packages/ai-core/src/**/*.ts",
+    "packages/extensions/hyperframes-adapter/src/**/*.ts",
+    "apps/web-play/src/**/*.ts",
+    "apps/desktop-bridge/src/**/*.ts",
+    "tests/architecture/**/*.ts",
+    "tests/golden-decks/**/*.ts",
+    "tests/player/**/*.ts",
+    "tests/security/**/*.ts",
+    "tests/resilience/**/*.ts",
+    "tests/integration/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

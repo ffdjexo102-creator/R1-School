@@ -23,6 +23,13 @@
    */
   :root,
   [data-r1-palette='green'] {
+    --color-background-hover: var(--color-overlay-hover);
+    --color-accent-hover: color-mix(in srgb, var(--color-accent) 86%, var(--color-text-primary));
+    --color-border-accent: var(--color-accent);
+    --color-border-hover: var(--color-border-emphasized);
+    --color-background-scrim: var(--color-overlay);
+    --color-background-overlay: var(--color-overlay);
+    --color-bg-subtle: var(--color-background-muted);
     --background: 40 43% 96%;
     --foreground: 24 10% 10%;
     --surface: 0 0% 100%;
@@ -1483,11 +1490,58 @@ mark.r1-hl {
   animation: r1-row-enter 0.14s ease-out;
 }
 
+/* Modal / dialog backdrop fade-in. */
+@keyframes r1-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.r1-anim-backdrop {
+  animation: r1-backdrop-enter 140ms ease-out;
+}
+
+/* Modal / dialog card entrance. */
+@keyframes r1-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.r1-anim-dialog {
+  animation: r1-dialog-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tab panel / studio inspector subtle entrance. */
+@keyframes r1-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.r1-anim-panel {
+  animation: r1-panel-enter 160ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .r1-anim-search,
   .r1-anim-menu,
+  .r1-anim-backdrop,
+  .r1-anim-dialog,
+  .r1-anim-panel,
   .r1-row {
     animation: none;
+    transition: none;
   }
 }
 

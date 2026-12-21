@@ -1,19 +1,31 @@
 import type { MetadataRoute } from 'next';
-import { SITE_URL } from '@/lib/site-config';
+import { PUBLIC_INDEXABLE_PATHS, SITE_URL } from '@/lib/site-config';
 
 /**
- * Sitemap for the genuinely public, canonical indexable pages.
+ * Sitemap for every genuinely public, canonical indexable page.
  *
- * Everything else on this app is deliberately excluded: the authenticated
- * product surfaces (middleware-guarded route groups), the /auth/* utility
- * screens, /s/<token> presentation share links (public by unguessable token,
- * not search content) and the entire /api/* surface — plus /login, /signup
- * and /sign-in, which are server-side legacy aliases that redirect.
+ * Authenticated product surfaces (middleware-guarded route groups), /auth/*
+ * utility screens, /s/<token> and /presentation/share/<token> capability links,
+ * legacy redirects (/login, /signup, /sign-in), and /api/* are excluded.
  *
  * `lastModified` is intentionally omitted: there is no per-page publication
- * date to assert honestly, and a synthetic build-timestamp lastmod would
- * be a fake freshness signal to crawlers.
+ * timestamp to assert honestly, and a synthetic build timestamp would be a
+ * fake freshness signal to crawlers.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: `${SITE_URL}/` }, { url: `${SITE_URL}/portfolio` }];
+  const priorityByPath: Record<string, number> = {
+    '/': 1.0,
+    '/about': 0.9,
+    '/features': 0.9,
+    '/faq': 0.9,
+    '/portfolio': 0.8,
+    '/play': 0.7,
+    '/presentation/offline': 0.6,
+  };
+
+  return PUBLIC_INDEXABLE_PATHS.map((path) => ({
+    url: path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`,
+    changeFrequency: path === '/' || path === '/features' || path === '/faq' ? 'weekly' : 'monthly',
+    priority: priorityByPath[path] ?? 0.5,
+  }));
 }

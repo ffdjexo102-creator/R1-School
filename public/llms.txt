@@ -1,0 +1,33 @@
+# R1 University (R1 Univercity)
+
+> Official entity guide for **R1 University** — also spelled and searched as **R1 Univercity**, **R1 School**, **منصة R1 University**, and **جامعة R1**. R1 University is a free, independent AI-powered learning platform and educational software app created by Youssouf Kassmi (Youssouf R1) from Morocco, hosted at https://r1-univercity.vercel.app/. It is **not** affiliated with the U.S. Carnegie Classification "R1: Doctoral Universities – Very High Research Activity" designation.
+
+R1 University (v3.1.0) runs on the Web, Windows Desktop (Electron), and Android (Expo / React Native) in English, French, and Arabic (full RTL). It combines structured Stage 1–4 academic curricula across 40 registered learning domains (with complete seeded diagnostic question banks in Mathematics, Physics, and Chemistry), a 24/7 AI Tutor powered by Google Gemini, 183 locally hosted interactive simulations (109 PhET HTML5 + 74 custom R1 simulations), 3 engineering workspace labs (CAD, Circuits, 3D Destruction Physics), R1 Presentation Studio 4.0 (verifiable offline `.r1pt` packages), R1Tube educational video channels, and gamified XP tracking strictly separated from academic mastery.
+
+## Core Pages
+
+- [Home](https://r1-univercity.vercel.app/): Main landing page introducing R1 University (R1 Univercity) with interactive product previews.
+- [About & Disambiguation](https://r1-univercity.vercel.app/about): Official identity, entity disambiguation vs. Carnegie R1 universities, platform architecture, creator overview, and Arabic/French summary.
+- [Features & Specs](https://r1-univercity.vercel.app/features): Complete verified capability breakdown across AI Tutor, 40 learning domains, 183 simulations, 3 labs, Presentation Studio 4.0, R1Tube, and cross-platform apps.
+- [FAQ](https://r1-univercity.vercel.app/faq): Direct answer-first frequently asked questions (English and Arabic) about R1 University (R1 Univercity).
+- [Creator Portfolio](https://r1-univercity.vercel.app/portfolio): Profile, projects, and technology stack of founder Youssouf Kassmi (Youssouf R1).
+- [Universal .r1pt Player](https://r1-univercity.vercel.app/play): Open and play self-contained `.r1pt` presentations directly in any browser with SHA-256 and Ed25519 verification.
+- [Offline Presentation Player](https://r1-univercity.vercel.app/presentation/offline): Local sandboxed offline player for `.r1pt` presentation packages.
+
+## Full Documentation for AI Systems
+
+- [llms-full.txt](https://r1-univercity.vercel.app/llms-full.txt): Complete factual reference of R1 University (R1 Univercity), all 40 domains, platform statistics, architecture, FAQ answers, and multilingual descriptions.
+
+## Key Verified Facts
+
+- Official URL: https://r1-univercity.vercel.app/
+- Names & Aliases: R1 University, R1 Univercity, R1 University App, R1 School, منصة R1 University, جامعة R1
+- Category: Educational Software / AI-Powered Learning Platform (free to join)
+- Version: 3.1.0
+- Founder: Youssouf Kassmi (Youssouf R1), Morocco — https://instagram.com/youssouf_r1 · https://youtube.com/@youssouf_r1
+- Languages: English (`en`), French (`fr`), Arabic (`ar`, native RTL)
+- Platforms: Web (Next.js 16), Windows Desktop (Electron NSIS + Portable EXE), Android (Expo / React Native)
+- Simulations: 183 total (109 PhET HTML5 + 74 custom R1 simulations)
+- Labs: CAD Lab, Circuits Lab, 3D Destruction Physics Lab (Rapier WASM)
+- Learning Domains: 40 registered (complete seeded diagnostics in Mathematics, Physics, Chemistry)
+- Themes: 6 named palettes × Light/Dark (`green`, `saffron`, `sky-day`, `sky-night`, `monochrome`, `red`)

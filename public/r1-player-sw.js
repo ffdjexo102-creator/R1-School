@@ -1,10 +1,12 @@
 // R1 Presentation Player Offline Service Worker (strictly scoped)
-// Caches ONLY the standalone /play and /presentation/offline shells and immutable
-// static assets (including Next.js /_next/static chunks discovered in the HTML)
-// so installed PWAs and previously visited browsers launch completely offline
-// on double-click of local `.r1pt` files. Never caches API routes or auth routes.
+// Caches ONLY the standalone /play and /presentation/offline shells, bundled
+// SIL OFL 1.1 WOFF2 fonts, and immutable static assets (including Next.js
+// /_next/static chunks discovered in the HTML) so browsers launch completely
+// offline after the first visit. Never caches API routes, auth routes, or
+// sensitive share-link responses.
 
-const CACHE_NAME = 'r1-r1pt-player-shell-v2';
+const CACHE_PREFIX = 'r1-r1pt-player-shell-';
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const PRECACHE_URLS = [
   '/play',
   '/presentation/offline',
@@ -15,6 +17,14 @@ const PRECACHE_URLS = [
   '/icons/r1-app-icon-192.png',
   '/icons/r1-app-icon-512.png',
   '/manifest.webmanifest',
+  '/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-400-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-600-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-700-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-400-normal.woff2',
+  '/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-700-normal.woff2',
+  '/fonts/inter/inter-latin-400-normal.woff2',
+  '/fonts/inter/inter-latin-600-normal.woff2',
+  '/fonts/inter/inter-latin-700-normal.woff2',
 ];
 
 function extractNextStaticUrls(html) {
@@ -27,36 +37,72 @@ function extractNextStaticUrls(html) {
   return [...urls];
 }
 
+function isSafeToCacheResponse(req, res, options) {
+  if (!res || !res.ok || res.type !== 'basic') return false;
+  if (req && req.headers && req.headers.has('authorization')) return false;
+  if (res.headers.has('set-cookie')) return false;
+  const cacheControl = (res.headers.get('cache-control') || '').toLowerCase();
+  if (cacheControl.includes('no-store')) return false;
+  if (!(options && options.allowPrivateShell) && cacheControl.includes('private')) return false;
+  return true;
+}
+
+async function cachePlayerHtmlAndStaticChunks(cache, reqOrUrl, res) {
+  if (!isSafeToCacheResponse(reqOrUrl, res, { allowPrivateShell: true })) return;
+  const copyForStore = res.clone();
+  const copyForParse = res.clone();
+  await cache.put(reqOrUrl, copyForStore);
+
+  let html = '';
+  try {
+    html = await copyForParse.text();
+  } catch {
+    return;
+  }
+  const chunkUrls = extractNextStaticUrls(html);
+  if (chunkUrls.length === 0) return;
+
+  await Promise.allSettled(
+    chunkUrls.map(async (assetUrl) => {
+      try {
+        const existing = await cache.match(assetUrl);
+        if (existing) return;
+        const assetReq = new Request(assetUrl, { credentials: 'same-origin' });
+        const assetRes = await fetch(assetReq);
+        if (isSafeToCacheResponse(assetReq, assetRes)) {
+          await cache.put(assetUrl, assetRes);
+        }
+      } catch {
+        // Ignore individual optional chunk fetch errors
+      }
+    }),
+  );
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        const discoveredStatic = new Set();
         await Promise.allSettled(
           PRECACHE_URLS.map(async (u) => {
             try {
-              const res = await fetch(new Request(u, { credentials: 'same-origin' }));
-              if (!res || !res.ok) return;
-              await cache.put(u, res.clone());
-              if (u === '/play' || u === '/presentation/offline') {
-                const html = await res.text();
-                for (const assetUrl of extractNextStaticUrls(html)) {
-                  discoveredStatic.add(assetUrl);
-                }
+              const isShell = u === '/play' || u === '/presentation/offline';
+              const req = new Request(u, {
+                cache: 'reload',
+                credentials: isShell ? 'omit' : 'same-origin',
+              });
+              const res = await fetch(req);
+              if (isShell) {
+                await cachePlayerHtmlAndStaticChunks(cache, u, res);
+              } else if (isSafeToCacheResponse(req, res)) {
+                await cache.put(u, res);
               }
             } catch {
               // Individual optional URL failures do not abort SW installation
             }
           }),
         );
-        if (discoveredStatic.size > 0) {
-          await Promise.allSettled(
-            [...discoveredStatic].map((assetUrl) =>
-              cache.add(new Request(assetUrl, { credentials: 'same-origin' })).catch(() => undefined),
-            ),
-          );
-        }
       })
       .then(() => self.skipWaiting()),
   );
@@ -67,7 +113,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))),
+        Promise.all(
+          names
+            .filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME)
+            .map((n) => caches.delete(n)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -96,6 +146,7 @@ function isStaticShellAsset(pathname) {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (!req || req.method !== 'GET') return;
+  if (req.headers && req.headers.has('authorization')) return;
 
   let url;
   try {
@@ -107,14 +158,17 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   if (url.pathname.startsWith('/presentation/share') || url.pathname.startsWith('/s/')) return;
+  if (url.pathname.startsWith('/_next/data/')) return;
 
   if (req.mode === 'navigate' && isPlayerRoute(url.pathname)) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (isSafeToCacheResponse(req, res, { allowPrivateShell: true })) {
             const copy = res.clone();
-            event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(req, copy)));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((c) => cachePlayerHtmlAndStaticChunks(c, req, copy)),
+            );
           }
           return res;
         })
@@ -132,7 +186,7 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res && res.ok) {
+          if (isSafeToCacheResponse(req, res)) {
             const copy = res.clone();
             event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(req, copy)));
           }

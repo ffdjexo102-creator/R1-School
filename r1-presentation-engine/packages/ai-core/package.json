@@ -1,0 +1,17 @@
+{
+  "name": "@r1/ai-core",
+  "version": "3.2.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@r1/contracts": "3.2.1",
+    "@r1/resilience": "3.2.1",
+    "@r1/assets": "3.2.1",
+    "@r1/validator": "3.2.1"
+  }
+}

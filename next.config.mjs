@@ -154,6 +154,28 @@ const nextConfig = {
   // Remove the framework identity leak (ME-19).
   distDir,
   serverExternalPackages: ['pdf-parse', 'pdfjs-dist', '@napi-rs/canvas'],
+  transpilePackages: [
+    '@r1/contracts',
+    '@r1/security',
+    '@r1/packager',
+    '@r1/player',
+    '@r1/web-play',
+  ],
+  webpack(config) {
+    config.resolve.alias = {
+      ...(config.resolve.alias || {}),
+      '@r1/contracts': path.join(__dirname, 'r1-presentation-engine/packages/contracts/src/index.ts'),
+      '@r1/security/svg-sanitizer': path.join(__dirname, 'r1-presentation-engine/packages/security/src/svg-sanitizer.ts'),
+      '@r1/security/csp': path.join(__dirname, 'r1-presentation-engine/packages/security/src/csp.ts'),
+      '@r1/security/zip-guard': path.join(__dirname, 'r1-presentation-engine/packages/security/src/zip-guard.ts'),
+      '@r1/security': path.join(__dirname, 'r1-presentation-engine/packages/security/src/index.ts'),
+      '@r1/packager/migrator': path.join(__dirname, 'r1-presentation-engine/packages/packager/src/migrator.ts'),
+      '@r1/packager': path.join(__dirname, 'r1-presentation-engine/packages/packager/src/index.ts'),
+      '@r1/player': path.join(__dirname, 'r1-presentation-engine/packages/player/src/index.ts'),
+      '@r1/web-play': path.join(__dirname, 'r1-presentation-engine/apps/web-play/src/index.ts'),
+    };
+    return config;
+  },
   turbopack: {
     root: __dirname,
   },

@@ -113,16 +113,31 @@ export default function FinalSection() {
           <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">R1 University</span>
         </div>
         <p className="ink-mono text-[11px] text-[var(--color-text-secondary)]">
-          © 2026 R1 University Educational Platform. Powered by Supabase &amp; Firebase.
+          © 2026 R1 University (R1 Univercity) — AI-Powered Learning Platform.
         </p>
-        <div className="flex items-center gap-4">
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <a href="/about" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            About
+          </a>
+          <a href="/features" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            Features
+          </a>
+          <a href="/faq" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            FAQ
+          </a>
+          <a href="/portfolio" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            Creator
+          </a>
+          <a href="/play" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            Player
+          </a>
           <a href="/auth/login" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
             Sign in
           </a>
           <a href="/auth/signup" className="ink-underline text-[12.5px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
             Create account
           </a>
-        </div>
+        </nav>
       </footer>
     </Section>
   );

@@ -26,6 +26,30 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@r1/contracts": [
+        "./r1-presentation-engine/packages/contracts/src/index.ts"
+      ],
+      "@r1/security": [
+        "./r1-presentation-engine/packages/security/src/index.ts"
+      ],
+      "@r1/security/*": [
+        "./r1-presentation-engine/packages/security/src/*.ts"
+      ],
+      "@r1/packager": [
+        "./r1-presentation-engine/packages/packager/src/index.ts"
+      ],
+      "@r1/packager/*": [
+        "./r1-presentation-engine/packages/packager/src/*.ts"
+      ],
+      "@r1/player": [
+        "./r1-presentation-engine/packages/player/src/index.ts"
+      ],
+      "@r1/web-play": [
+        "./r1-presentation-engine/apps/web-play/src/index.ts"
+      ],
+      "@r1/desktop-bridge": [
+        "./r1-presentation-engine/apps/desktop-bridge/src/index.ts"
       ]
     }
   },

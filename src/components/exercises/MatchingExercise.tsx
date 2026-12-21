@@ -142,7 +142,7 @@ export function MatchingExercise({ leftItems, rightItems, correctPairs, value, o
                   )}
                 >
                   <span dir={dir} className="flex items-center gap-2 break-words">
-                    <span className={cn('h-6 w-6 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0', active ? 'bg-primary text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600')}>
+                    <span className={cn('h-6 w-6 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0', active ? 'bg-[var(--color-accent)] text-[color:var(--color-on-accent)]' : 'bg-[var(--color-background-muted)] text-[color:var(--color-text-secondary)]')}>
                       L
                     </span>
                     <span className="flex-1 min-w-0">
@@ -189,7 +189,7 @@ export function MatchingExercise({ leftItems, rightItems, correctPairs, value, o
                   )}
                 >
                   <span dir={dir} className="flex items-center gap-2 break-words">
-                    <span className={cn('h-6 w-6 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0', active ? 'bg-primary text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600')}>
+                    <span className={cn('h-6 w-6 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0', active ? 'bg-[var(--color-accent)] text-[color:var(--color-on-accent)]' : 'bg-[var(--color-background-muted)] text-[color:var(--color-text-secondary)]')}>
                       R
                     </span>
                     <span className="flex-1 min-w-0">

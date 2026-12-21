@@ -710,13 +710,13 @@ function ConversationList({
     if (conversations.length === 0) {
       return (
         <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-slate-200 dark:border-slate-800">
-            <MessageSquare className="h-5 w-5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-element,8px)] border border-[var(--color-border)] bg-[var(--color-background-surface)]">
+            <MessageSquare className="h-5 w-5 text-[color:var(--color-text-secondary)]" aria-hidden="true" />
           </div>
-          <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
+          <p className="text-[13px] font-semibold text-[color:var(--color-text-primary)]">
             No conversations yet.
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-[color:var(--color-text-secondary)]">
             Send your first message to start one.
           </p>
           <Button size="sm" onClick={onNewChat} className="mt-1 h-7 gap-1 px-2.5 text-[11px]">
@@ -731,7 +731,7 @@ function ConversationList({
       <>
         {groups.map(({ bucket, items }) => (
           <div key={bucket}>
-            <div className="r1-section-label px-3 pb-1 pt-4 text-slate-500 dark:text-slate-400">
+            <div className="r1-section-label px-3 pb-1 pt-4 text-[color:var(--color-text-secondary)]">
               {BUCKET_LABELS[bucket]}
             </div>
             <div className="space-y-0.5 px-2">{items.map(renderRow)}</div>
@@ -749,9 +749,9 @@ function ConversationList({
   );
 
   const header = (variant: 'desktop' | 'drawer') => (
-    <div className="safe-pt shrink-0 border-b border-slate-200 px-3 pb-3 pt-3 dark:border-slate-800">
+    <div className="safe-pt shrink-0 border-b border-[var(--color-border)] px-3 pb-3 pt-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="r1-kicker text-slate-500 dark:text-slate-400">Study Assistant</span>
+        <span className="r1-kicker text-[color:var(--color-text-secondary)]">Study Assistant</span>
         <div className="flex items-center gap-1">
           {variant === 'desktop' ? (
             <button
@@ -759,16 +759,16 @@ function ConversationList({
               onClick={toggle}
               aria-label="Minimize conversation list"
               title="Hide conversations"
-              className="flex h-7 w-7 items-center justify-center rounded-[6px] text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-element,6px)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
-              <PanelLeftClose className="h-4 w-4" />
+              <PanelLeftClose className="h-4 w-4 rtl:rotate-180" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close conversation list"
-              className="flex h-7 w-7 items-center justify-center rounded-[6px] text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:bg-slate-800"
+              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-element,6px)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -797,15 +797,15 @@ function ConversationList({
             role="menu"
             aria-label="Conversation actions"
             style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
-            className="r1-anim-menu fixed z-[70] overflow-hidden rounded-[6px] border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            className="r1-anim-menu fixed z-[70] overflow-hidden rounded-[var(--radius-container,10px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] p-1 shadow-[var(--shadow-high)]"
           >
             <button
               type="button"
               role="menuitem"
               onClick={() => startRename(menu.conv)}
-              className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-[12px] font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex w-full items-center gap-2 rounded-[var(--radius-element,6px)] px-2 py-1.5 text-[12px] font-medium text-[color:var(--color-text-primary)] transition-colors hover:bg-[var(--color-overlay-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
-              <Pencil className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+              <Pencil className="h-3.5 w-3.5 text-[color:var(--color-icon-secondary)]" aria-hidden="true" />
               Rename
             </button>
             <button
@@ -816,7 +816,7 @@ function ConversationList({
                 setRenamingId(null);
                 setDeletingId(menu.conv.id);
               }}
-              className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-[12px] font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400 dark:hover:bg-red-950/50"
+              className="flex w-full items-center gap-2 rounded-[var(--radius-element,6px)] px-2 py-1.5 text-[12px] font-medium text-[color:var(--color-text-error)] transition-colors hover:bg-[var(--color-error-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Delete
@@ -839,15 +839,15 @@ function ConversationList({
         >
           <div
             className={cn(
-              'absolute inset-0 bg-slate-900/40 transition-opacity duration-200',
+              'absolute inset-0 bg-[var(--color-overlay)] transition-opacity duration-200 ease-out motion-reduce:transition-none',
               open ? 'opacity-100' : 'opacity-0'
             )}
             onClick={() => onOpenChange(false)}
           />
           <div
             className={cn(
-              'absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col border-r border-slate-200 bg-white transition-transform duration-200 ease-out dark:border-slate-800 dark:bg-slate-950',
-              open ? 'translate-x-0' : '-translate-x-full'
+              'absolute inset-y-0 start-0 flex w-[280px] max-w-[85vw] flex-col border-e border-[var(--color-border)] bg-[var(--color-background-surface)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-high)] transition-transform duration-200 ease-out motion-reduce:transition-none',
+              open ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full'
             )}
             role={open ? 'dialog' : undefined}
             aria-label={open ? 'Conversation history' : undefined}
@@ -865,21 +865,21 @@ function ConversationList({
     <>
       <aside
         className={cn(
-          'hidden min-h-0 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 md:flex',
+          'hidden min-h-0 shrink-0 flex-col overflow-hidden border-e border-[var(--color-border)] bg-[var(--color-background-surface)] text-[color:var(--color-text-primary)] transition-[width,background-color,border-color] duration-200 ease-out motion-reduce:transition-none md:flex',
           collapsed ? 'w-12' : 'w-64 xl:w-72'
         )}
         aria-label="Conversation history"
       >
         {collapsed ? (
-          <div className="flex flex-col items-center gap-1.5 py-3">
+          <div className="r1-anim-panel flex flex-col items-center gap-1.5 py-3">
             <button
               type="button"
               onClick={toggle}
               aria-label="Maximize conversation list"
               title="Show conversations"
-              className="flex h-8 w-8 items-center justify-center rounded-[6px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-element,6px)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[var(--color-overlay-hover)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-4 w-4 rtl:rotate-180" />
             </button>
             <Button
               size="sm"
@@ -892,10 +892,10 @@ function ConversationList({
             </Button>
           </div>
         ) : (
-          <>
+          <div className="r1-anim-panel flex min-h-0 flex-1 flex-col">
             {header('desktop')}
             {listRegion}
-          </>
+          </div>
         )}
       </aside>
       {menuPortal}

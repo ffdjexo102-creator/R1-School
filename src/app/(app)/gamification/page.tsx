@@ -7,7 +7,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { R1Masthead, R1Section, R1Meter, R1Note, R1Index, R1Empty, R1Loading, R1Error, R1StatLedger } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Note, R1Index, R1Empty, R1Loading, R1Error, R1StatLedger } from '@/components/r1/R1';
 import { R1NumberInput } from '@/components/r1/R1Forms';
 
 import { useAuth } from '@/context/AuthContext';
@@ -251,33 +251,18 @@ export default function GamificationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker={t('progress.kicker')}
-        title={t('progress.title')}
-        lede={t('progress.lede')}
-        meta={
-          !loading ? (
-            <span>
-              {t('progress.levelReached', { level: formatNumber(levelStats.level) })} ·{' '}
-              {formatNumber(levelStats.xp)} XP · {t('progress.rankOf', { rank: myRank, total: formatNumber(totalLearners) })} ·{' '}
-              {t('progress.projects')} {formatNumber(projects.length)} ·{' '}
-              {formatNumber(publishedCount)} {t('progress.published').toLowerCase()}
-            </span>
-          ) : undefined
-        }
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            className="hidden text-xs font-medium sm:inline-flex"
-            onClick={() => { setLoading(true); load(); }}
-            aria-label={t('progress.refreshProgress')}
-          >
-            {t('progress.refresh')}
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden text-xs font-medium sm:inline-flex"
+          onClick={() => { setLoading(true); load(); }}
+          aria-label={t('progress.refreshProgress')}
+        >
+          {t('progress.refresh')}
+        </Button>
+      </div>
 
       {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
 

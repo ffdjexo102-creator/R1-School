@@ -799,7 +799,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
               <aside
                 id="r1-studio-filmstrip"
                 className={cn(
-                  'min-h-0 overflow-hidden border-e border-[var(--color-border)] bg-[var(--color-background-card)]',
+                  'r1-anim-panel min-h-0 overflow-hidden border-e border-[var(--color-border)] bg-[var(--color-background-card)]',
                   // Phone: a slide-over anchored to the inline-start edge, above
                   // the canvas, below the header. Closed it is removed from the
                   // layout entirely so the canvas really does get the width.
@@ -852,7 +852,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                 <aside
                   className={cn(
                     'min-h-0 w-full flex-col border-s border-[var(--color-border)] bg-[var(--color-background-card)] max-md:border-s-0',
-                    dockOpen ? 'flex' : 'hidden',
+                    dockOpen ? 'r1-anim-panel flex' : 'hidden',
                   )}
                   data-testid="workspace-dock"
                   aria-label={t('studio.chrome.dockRegion')}
@@ -942,7 +942,7 @@ function Shell({ presentationId, shared }: { presentationId: string; shared?: Sh
                 aria-label={t('studio.dock.agent')}
                 className={cn(
                   'min-h-0 w-full flex-col border-s border-[var(--color-border)] bg-[var(--color-background-card)] max-md:border-s-0',
-                  agentOpen && !presenting ? 'flex' : 'hidden',
+                  agentOpen && !presenting ? 'r1-anim-panel flex' : 'hidden',
                 )}
               >
                 <div

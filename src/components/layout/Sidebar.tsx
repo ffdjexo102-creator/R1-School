@@ -138,7 +138,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   return (
     <aside className={cn(
-      "hidden md:flex border-e border-[var(--color-border)] bg-[var(--color-background-surface)] text-[var(--color-text-primary)] flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out",
+      "hidden md:flex border-e border-[var(--color-border)] bg-[var(--color-background-surface)] text-[color:var(--color-text-primary)] flex-col h-screen z-30 select-none transition-[width,background-color,border-color] duration-200 ease-out motion-reduce:transition-none",
       collapsed ? "w-[68px]" : "w-64"
     )}>
       {/* Brand — institutional lockup */}

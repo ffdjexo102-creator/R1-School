@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "3.2.1",
+  "deckId": "golden-04-data-echarts",
+  "title": "Local Offline ECharts Verification",
+  "dir": "ltr",
+  "slides": [
+    {
+      "id": "data-s1",
+      "dir": "ltr",
+      "elements": [
+        {
+          "id": "data-hero-1",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 1, "rowSpan": 1 },
+          "props": {
+            "title": "Offline ECharts Rendering",
+            "align": "start",
+            "emphasis": "normal"
+          }
+        },
+        {
+          "id": "data-bar",
+          "primitive": "ChartBlock",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 2, "rowSpan": 3 },
+          "props": {
+            "chartType": "bar",
+            "dataset": [
+              { "label": "Q1", "value": 42 },
+              { "label": "Q2", "value": 68 },
+              { "label": "Q3", "value": 79 },
+              { "label": "Q4", "value": 95 }
+            ],
+            "axisLabels": { "x": "Quarter", "y": "Score" }
+          }
+        },
+        {
+          "id": "data-line",
+          "primitive": "ChartBlock",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 2, "rowSpan": 3 },
+          "props": {
+            "chartType": "line",
+            "dataset": [
+              { "label": "W1", "value": 30 },
+              { "label": "W2", "value": 52 },
+              { "label": "W3", "value": 61 },
+              { "label": "W4", "value": 84 }
+            ],
+            "axisLabels": { "x": "Week", "y": "Mastery" }
+          }
+        },
+        {
+          "id": "data-pie",
+          "primitive": "ChartBlock",
+          "gridArea": { "colStart": 1, "colSpan": 6, "rowStart": 5, "rowSpan": 4 },
+          "props": {
+            "chartType": "pie",
+            "dataset": [
+              { "label": "STEM", "value": 45 },
+              { "label": "Humanities", "value": 25 },
+              { "label": "CS", "value": 30 }
+            ],
+            "axisLabels": {}
+          }
+        },
+        {
+          "id": "data-radar",
+          "primitive": "ChartBlock",
+          "gridArea": { "colStart": 7, "colSpan": 6, "rowStart": 5, "rowSpan": 4 },
+          "props": {
+            "chartType": "radar",
+            "dataset": [
+              { "label": "Speed", "value": 92 },
+              { "label": "Safety", "value": 98 },
+              { "label": "RTL", "value": 95 },
+              { "label": "Offline", "value": 100 }
+            ],
+            "axisLabels": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "data-s2-rtl",
+      "dir": "rtl",
+      "elements": [
+        {
+          "id": "data-hero-rtl",
+          "primitive": "HeroHeadline",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 1, "rowSpan": 2 },
+          "props": {
+            "title": "تحليل الأداء بالاتجاه العربي",
+            "align": "start",
+            "emphasis": "strong"
+          }
+        },
+        {
+          "id": "data-bar-rtl",
+          "primitive": "ChartBlock",
+          "gridArea": { "colStart": 1, "colSpan": 12, "rowStart": 3, "rowSpan": 5 },
+          "props": {
+            "chartType": "bar",
+            "dataset": [
+              { "label": "الرياضيات", "value": 88 },
+              { "label": "الفيزياء", "value": 81 },
+              { "label": "الكيمياء", "value": 76 },
+              { "label": "الحاسوب", "value": 95 }
+            ],
+            "axisLabels": { "x": "المادة", "y": "النتيجة" }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@r1/desktop-bridge",
+  "version": "3.2.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@r1/contracts": "3.2.1",
+    "@r1/packager": "3.2.1",
+    "@r1/web-play": "3.2.1"
+  }
+}

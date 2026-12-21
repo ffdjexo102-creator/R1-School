@@ -58,11 +58,11 @@ function TabsTrigger({ value, className, children, ...props }: TabsTriggerProps)
       aria-selected={isActive}
       onClick={() => context.onValueChange(value)}
       className={cn(
-        'relative -mb-px inline-flex items-center justify-center whitespace-nowrap px-0.5 pb-2.5 pt-1 text-[var(--text-supporting-size,0.75rem)] font-semibold uppercase tracking-[0.08em] transition-colors',
+        'relative -mb-px inline-flex items-center justify-center whitespace-nowrap px-0.5 pb-2.5 pt-1 text-[length:var(--text-supporting-size,0.75rem)] font-semibold uppercase tracking-[0.08em] transition-colors duration-150 motion-reduce:transition-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
         isActive
-          ? 'text-[var(--color-text-primary)] after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-[var(--color-accent)]'
-          : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
+          ? 'text-[color:var(--color-text-primary)] after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-[var(--color-accent)] after:transition-opacity'
+          : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
         className
       )}
       {...props}
@@ -83,7 +83,7 @@ function TabsContent({ value, className, children, ...props }: TabsContentProps)
   return (
     <div
       role="tabpanel"
-      className={cn('focus-visible:outline-none', className)}
+      className={cn('r1-anim-panel focus-visible:outline-none', className)}
       {...props}
     >
       {children}

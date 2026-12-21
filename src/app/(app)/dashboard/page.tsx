@@ -27,7 +27,7 @@ import {
 } from '@/lib/supabase/social';
 import { EDUCATION_LEVELS, getSpecialization } from '@/lib/r1/education';
 import { fetchR1Me } from '@/lib/r1/me-client';
-import { R1Index, R1Masthead, R1Meter, R1Note, R1Section } from '@/components/r1/R1';
+import { R1Index, R1Meter, R1Note, R1Section } from '@/components/r1/R1';
 import { useI18n, type TranslateFn } from '@/lib/i18n/provider';
 
 // ── Types for welcome & R1 ─────────────────────────────────────────────
@@ -311,30 +311,24 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker={t('dashboard.overview')}
-        title={<>{t('dashboard.greeting', { name: greetingName })}</>}
-        meta={
-          educationPath ? (
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[12px] text-[color:var(--color-text-secondary)]">
+          {educationPath ? (
             <span className="inline-flex items-center gap-1.5">
-              <GraduationCap className="h-3.5 w-3.5 text-[var(--color-text-secondary)]" aria-hidden="true" />
+              <GraduationCap className="h-3.5 w-3.5 text-[color:var(--color-text-secondary)]" aria-hidden="true" />
               {educationPath}
-              <span className="mx-1 text-[var(--color-border-emphasized)]" aria-hidden="true">·</span>
-              {t('header.academicYear')}
             </span>
           ) : (
             <span>
-              {t('dashboard.level', { level: fmt(levelStats.level) })} · {fmt(levelStats.xp)} XP · {t('header.academicYear')}
+              {t('dashboard.level', { level: fmt(levelStats.level) })} · {fmt(levelStats.xp)} XP
             </span>
-          )
-        }
-        action={
-          <Link href="/profile" className="hidden sm:inline-flex">
-            <Button variant="outline" size="sm" className="text-xs font-medium">{t('dashboard.viewProfile')}</Button>
-          </Link>
-        }
-      />
+          )}
+        </div>
+        <Link href="/profile" className="hidden sm:inline-flex">
+          <Button variant="outline" size="sm" className="text-xs font-medium">{t('dashboard.viewProfile')}</Button>
+        </Link>
+      </div>
 
       {error && (
         <div className="flex items-center gap-2 border-b border-[var(--color-border-error)] bg-[var(--color-error-muted)] px-3 py-2.5 rounded-[var(--radius-element,8px)] text-xs font-medium text-[var(--color-on-error-muted)]" role="alert">

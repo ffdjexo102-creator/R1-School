@@ -46,7 +46,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-overlay)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+      className="r1-anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-overlay)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
       onClick={onCancel}
       role="presentation"
     >
@@ -54,7 +54,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] text-[var(--color-text-primary)] p-[var(--spacing-5,1.25rem)] shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
+        className="r1-anim-dialog max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] text-[color:var(--color-text-primary)] p-[var(--spacing-5,1.25rem)] shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel();
@@ -63,17 +63,17 @@ export function ConfirmDialog({
         <div className="flex items-start gap-3">
           {destructive && (
             <span
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]"
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-element,8px)] bg-[var(--color-error-muted)] text-[color:var(--color-on-error-muted)]"
               aria-hidden="true"
             >
               <AlertTriangle className="h-4 w-4" />
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="text-[var(--text-heading-3-size,1.0625rem)] font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]">
+            <h2 className="text-[length:var(--text-heading-3-size,1.0625rem)] font-semibold tracking-[-0.01em] text-[color:var(--color-text-primary)]">
               {title}
             </h2>
-            <div className="mt-1.5 text-[var(--text-body-size,0.875rem)] leading-relaxed text-[var(--color-text-secondary)]">
+            <div className="mt-1.5 text-[length:var(--text-body-size,0.875rem)] leading-relaxed text-[color:var(--color-text-secondary)]">
               {message}
             </div>
           </div>

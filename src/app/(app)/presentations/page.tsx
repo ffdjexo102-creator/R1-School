@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { Plus, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { R1Masthead, R1Section } from '@/components/r1/R1';
+import { R1Section } from '@/components/r1/R1';
 import { ConfirmDialog, useConfirm } from '@/components/ui/useConfirm';
 import { createPresentationRemote, listPresentations } from '@/lib/presentations/client';
 import type { PresentationRow } from '@/lib/presentations/client';
@@ -129,15 +129,7 @@ export default function PresentationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      {/* The flow owns the whole screen on a phone, masthead included. */}
-      {!phoneFlow && (
-        <R1Masthead
-          kicker={t('presentations.kicker')}
-          title={t('presentations.title')}
-          lede={isPhone ? undefined : t('presentations.lede')}
-        />
-      )}
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
       <div className="hidden md:block">
         <R1Section label={t('presentations.newPresentation')}>
           <div className="flex flex-col gap-2.5 border-t-2 border-[var(--color-border-emphasized)] pt-5 sm:flex-row sm:items-center">

@@ -250,20 +250,20 @@ export function MenuItem({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-2 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-1.5 text-start text-[var(--text-body-size,0.875rem)] transition-colors duration-100',
+        'flex w-full items-center gap-2 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-1.5 text-start text-[length:var(--text-body-size,0.875rem)] transition-colors duration-100 motion-reduce:transition-none',
         'focus-visible:outline-none focus-visible:bg-[var(--color-overlay-hover)]',
         'disabled:pointer-events-none disabled:opacity-40',
         danger
-          ? 'text-[var(--color-text-error)] hover:bg-[var(--color-error-muted)]'
+          ? 'text-[color:var(--color-text-error)] hover:bg-[var(--color-error-muted)]'
           : active
-            ? 'bg-[var(--color-accent-muted)] font-medium text-[var(--color-text-accent)]'
-            : 'text-[var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]',
+            ? 'bg-[var(--color-accent-muted)] font-medium text-[color:var(--color-text-accent)]'
+            : 'text-[color:var(--color-text-primary)] hover:bg-[var(--color-overlay-hover)]',
         className,
       )}
     >
-      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--color-icon-secondary)]">{icon}</span>}
+      {icon && <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[color:var(--color-icon-secondary)]">{icon}</span>}
       <span className="min-w-0 flex-1 truncate text-start">{label}</span>
-      {hint && <span className="shrink-0 text-[var(--text-supporting-size,0.75rem)] text-[var(--color-text-secondary)]">{hint}</span>}
+      {hint && <span className="shrink-0 text-[length:var(--text-supporting-size,0.75rem)] text-[color:var(--color-text-secondary)]">{hint}</span>}
     </button>
   );
 }

@@ -41,6 +41,59 @@ function hasZipMagic(bytes) {
   return (view[2] === 0x03 && view[3] === 0x04) || (view[2] === 0x05 && view[3] === 0x06);
 }
 
+function hasRawZipTraversal(bytes) {
+  const view = toUint8Array(bytes);
+  if (!view || view.byteLength < 22) return 'Archive is too small to be a valid ZIP file.';
+  const dv = new DataView(view.buffer, view.byteOffset, view.byteLength);
+  const decoder = new TextDecoder('utf-8');
+  const check = (name) => {
+    const clean = name.endsWith('/') ? name.slice(0, -1) : name;
+    if (!clean) return null;
+    if (
+      clean.includes('\0') ||
+      clean.includes('\\') ||
+      clean.startsWith('/') ||
+      /^[a-zA-Z]:/.test(clean) ||
+      clean.split('/').some((seg) => seg === '..' || seg === '.')
+    ) {
+      return `Path traversal or unsafe ZIP entry detected: ${JSON.stringify(name)}`;
+    }
+    return null;
+  };
+  if (dv.getUint32(0, true) === 0x04034b50 && view.byteLength >= 30) {
+    const nameLen = dv.getUint16(26, true);
+    if (30 + nameLen <= view.byteLength) {
+      const bad = check(decoder.decode(view.subarray(30, 30 + nameLen)));
+      if (bad) return bad;
+    }
+  }
+  let eocd = -1;
+  for (let i = view.byteLength - 22; i >= Math.max(0, view.byteLength - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) return 'Missing ZIP End of Central Directory record.';
+  const cdOffset = dv.getUint32(eocd + 16, true);
+  const cdSize = dv.getUint32(eocd + 12, true);
+  let pos = cdOffset;
+  const cdEnd = Math.min(view.byteLength, cdOffset + cdSize);
+  while (pos + 46 <= cdEnd) {
+    if (dv.getUint32(pos, true) !== 0x02014b50) break;
+    const nameLen = dv.getUint16(pos + 28, true);
+    const extraLen = dv.getUint16(pos + 30, true);
+    const commentLen = dv.getUint16(pos + 32, true);
+    const start = pos + 46;
+    const end = start + nameLen;
+    if (end > view.byteLength) break;
+    const bad = check(decoder.decode(view.subarray(start, end)));
+    if (bad) return bad;
+    pos = end + extraLen + commentLen;
+  }
+  return null;
+}
+
 function sanitizeR1ptFilename(rawName) {
   const base = typeof rawName === 'string' ? path.basename(rawName.trim()) : '';
   const withoutExt = base.toLowerCase().endsWith(R1PT_EXTENSION)
@@ -160,6 +213,14 @@ function readValidatedR1ptFile(candidatePath, maxBytes = MAX_DESKTOP_R1PT_BYTES)
         error: 'Read .r1pt payload failed size or ZIP signature checks.',
       };
     }
+    const traversalErr = hasRawZipTraversal(raw);
+    if (traversalErr) {
+      return {
+        ok: false,
+        code: 'zip_traversal',
+        error: traversalErr,
+      };
+    }
     return {
       ok: true,
       fileName: check.fileName,
@@ -207,6 +268,14 @@ function writeValidatedR1ptFile(targetPath, rawBytes, maxBytes = MAX_DESKTOP_R1P
       ok: false,
       code: 'not_a_zip',
       error: 'Refusing to write non-ZIP payload as .r1pt.',
+    };
+  }
+  const traversalErr = hasRawZipTraversal(view);
+  if (traversalErr) {
+    return {
+      ok: false,
+      code: 'zip_traversal',
+      error: traversalErr,
     };
   }
 
@@ -387,6 +456,7 @@ module.exports = {
   MAX_DESKTOP_R1PT_BYTES,
   R1PT_DIALOG_FILTERS,
   hasZipMagic,
+  hasRawZipTraversal,
   sanitizeR1ptFilename,
   validateExistingR1ptPath,
   readValidatedR1ptFile,

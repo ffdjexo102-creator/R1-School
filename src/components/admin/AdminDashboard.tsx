@@ -9,7 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { R1Masthead, R1Section, R1Meter, R1Note, R1Empty, R1Loading, R1Error, R1Index, R1StatLedger } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Note, R1Empty, R1Loading, R1Error, R1Index, R1StatLedger } from '@/components/r1/R1';
 import { R1Textarea } from '@/components/r1/R1Forms';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import UserManagement from '@/components/admin/UserManagement';
@@ -205,24 +205,18 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker="R1 University · Administration"
-        title="Admin"
-        lede="Platform administration and moderation center."
-        meta={`${user.displayName} · Admin`}
-        action={
-          <span className="inline-flex items-center gap-2">
-            <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="rounded-full border border-slate-200 dark:border-slate-700" />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Admin</span>
-          </span>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex items-center justify-end">
+        <span className="inline-flex items-center gap-2">
+          <UserAvatar src={user.avatarUrl} name={user.displayName} size="sm" className="rounded-full border border-[var(--color-border)]" />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-text-secondary)]">Admin</span>
+        </span>
+      </div>
 
       {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
       {successMsg && (
-        <div className="border-t border-slate-200 py-4 dark:border-slate-800">
-          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">{successMsg}</p>
+        <div className="border-t border-[var(--color-border)] py-4">
+          <p className="text-xs font-medium text-[color:var(--color-text-primary)]">{successMsg}</p>
         </div>
       )}
 

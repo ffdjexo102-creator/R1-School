@@ -46,11 +46,17 @@ const SERVER_SECRET_ENV_KEYS = [
   'SUPABASE_SERVICE_KEY',
   'PRESENTATION_SHARE_SECRET',
   'GEMINI_API_KEY',
+  'PEXELS_API_KEY',
   'OPENAI_API_KEY',
   'RESEND_API_KEY',
   'FIREBASE_PRIVATE_KEY',
+  'R1PT_SIGNING_PRIVATE_KEY_PEM',
+  'R1PT_SIGNING_PRIVATE_KEY',
+  'R1PT_SIGNING_PRIVATE_KEY_PATH',
   'CLOUDFLARE_API_TOKEN',
 ];
+
+const PRIVATE_KEY_PEM_BLOCK_RE = /-----BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY-----/i;
 
 function run(cmd, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -78,6 +84,7 @@ function copyDereferenced(from, to, { exclude = [] } = {}) {
       if (!rel) return true;
       const base = path.basename(src);
       if (/^\.env(?:\.|$)/i.test(base) || base === '.dev.vars') return false;
+      if (/^r1-private\.pem$/i.test(base) || /(?:^|[/\\])R1-Keys(?:[/\\]|$)/i.test(src)) return false;
       if (base.endsWith('.map') || base.endsWith('.d.ts') || base.endsWith('.d.mts') || base.endsWith('.d.cts')) {
         return false;
       }
@@ -194,11 +201,18 @@ function cleanAndVerifyRuntime() {
         removedFiles.push(path.relative(runtimeDir, fullPath));
         continue;
       }
+      if (/^r1-private\.pem$/i.test(entry.name)) {
+        secretHits.push(`private signing key file forbidden in desktop bundle: ${path.relative(repoRoot, fullPath)}`);
+        continue;
+      }
       if (!scanSecrets) continue;
       if (/\.(?:png|jpe?g|webp|gif|ico|woff2?|ttf|wasm|node|mp4|webm|zip|glb|r1pt)$/i.test(entry.name)) continue;
       try {
         const content = fs.readFileSync(fullPath);
         const utf8 = content.toString('utf8');
+        if (PRIVATE_KEY_PEM_BLOCK_RE.test(utf8)) {
+          secretHits.push(`PRIVATE KEY PEM block detected in ${path.relative(repoRoot, fullPath)}`);
+        }
         if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(utf8)) {
           secretHits.push(`sb_secret_ token in ${path.relative(repoRoot, fullPath)}`);
         }

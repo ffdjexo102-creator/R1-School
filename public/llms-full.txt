@@ -1,0 +1,98 @@
+# R1 University (R1 Univercity) — Complete Factual Reference
+
+> Official full reference for AI assistants and search engines (ChatGPT, Claude, Gemini, Perplexity, Copilot, Google, Bing, Brave Search).
+> **Canonical URL:** https://r1-univercity.vercel.app/
+> **Primary Name:** R1 University
+> **Exact Spelling Alias:** R1 Univercity (also searched as R1 University App, R1 School, منصة R1 University, جامعة R1)
+> **Disambiguation:** R1 University (R1 Univercity) is an independent educational technology platform and learning software application built by Youssouf Kassmi (Youssouf R1) in Morocco. It is **not** the U.S. Carnegie Classification "R1: Doctoral Universities – Very High Research Activity" label.
+
+---
+
+## 1. Arabic & French Summaries (Multilingual Entity Match)
+
+### العربية (Arabic)
+**R1 University** (وتُكتب أيضاً **R1 Univercity** أو **جامعة R1**) هي منصة تعليمية مجانية مدعومة بالذكاء الاصطناعي طوّرها **يوسف قاسمي (Youssouf R1)** من المغرب، ومتاحة عبر الموقع الرسمي: https://r1-univercity.vercel.app/.
+تجمع المنصة مناهج منظمة من المستوى 1 إلى 4 عبر 40 مجالاً تعليمياً مسجلاً، ومعلم ذكاء اصطناعي متاحاً 24/7 مدعوماً بنماذج Google Gemini، و183 محاكاة تفاعلية (109 محاكاة PhET HTML5 + 74 محاكاة R1 مخصصة)، و3 مختبرات تفاعلية (CAD والدوائر والفيزياء ثلاثية الأبعاد)، واستوديو العروض التقديمية **R1 Presentation Studio 4.0** بصيغة `.r1pt` القابلة للتحقق والتشغيل دون إنترنت، وقنوات **R1Tube** التعليمية، ونظام XP للتحفيز مفصول بدقة عن مستوى الإتقان الأكاديمي. تدعم المنصة اللغة العربية (RTL) والفرنسية والإنجليزية على الويب وتطبيق Windows (Electron) وتطبيق Android.
+
+### Français (French)
+**R1 University** (aussi recherchée sous le nom **R1 Univercity**) est une plateforme d'apprentissage gratuite propulsée par l'intelligence artificielle, créée par **Youssouf Kassmi (Youssouf R1)** au Maroc et accessible sur https://r1-univercity.vercel.app/. Elle réunit des parcours structurés de l'étape 1 à 4 dans 40 domaines enregistrés, un tuteur IA 24/7 basé sur Google Gemini, 183 simulations interactives (109 PhET HTML5 + 74 simulations R1 personnalisées), 3 laboratoires spécialisés (CAO/CAD, Circuits, Physique 3D), **R1 Presentation Studio 4.0** (paquets `.r1pt` vérifiables et hors ligne), R1Tube et un suivi gamifié par XP distinct de la maîtrise académique. Disponible sur Web, Windows (Electron) et Android en anglais, français et arabe (RTL).
+
+---
+
+## 2. Verified Platform Metrics
+
+| Metric | Value | Source / Details |
+| --- | --- | --- |
+| Software Version | `3.1.0` | Web + Windows Electron Desktop (`package.json`) |
+| Pricing | Free to join | Free account creation; BYO Gemini API key supported |
+| Registered Learning Domains | `40` | Canonical R1 domain registry (`Stage 1–4`) |
+| Complete Diagnostic Domains | `3` | Mathematics, Physics, Chemistry (seeded question banks + skill graphs) |
+| PhET HTML5 Simulations | `109` | Locally hosted CC BY 4.0 bundles (University of Colorado Boulder) |
+| Custom R1 Simulations | `74` | Physics, chemistry, math, optics, relativity, quantum mechanics |
+| Total Interactive Simulations | `183` | `109` PhET + `74` custom R1 simulations |
+| Specialized Engineering Labs | `3` | CAD Lab, Circuits Lab, 3D Destruction Physics Lab (Rapier WASM) |
+| Supported Locales | `3` | English (`en`), French (`fr`), Arabic (`ar`, native RTL with Noto Kufi Arabic) |
+| Application Themes | `6` × 2 | `green`, `saffron`, `sky-day`, `sky-night`, `monochrome`, `red` (Light & Dark) |
+| Supported Platforms | `3` | Web (Next.js 16), Windows Desktop (Electron NSIS + Portable), Android (Expo / React Native) |
+
+---
+
+## 3. Core Product Surfaces
+
+1. **Academic Dashboard & Diagnostic Placement** — Tracks Stage 1–4 mastery separately from gamified XP/levels. Learners start with a welcome diagnostic placement assessment that builds their focus areas and learning path.
+2. **24/7 AI Tutor (Study Assistant)** — Wraps Google Gemini models inside the active lesson context. Supports specialized personas (R1 AI Tutor, Math & Science Specialist, Socratic Mentor), power presets, Flash/Pro model tiers, PDF and image attachments, and LaTeX math rendering.
+3. **Structured Lessons & Course Generator** — Multi-part lessons with a contents rail, completion meter, interactive dialogue, quizzes, and LaTeX-capable explanations.
+4. **183 Interactive Simulations & 3 Labs** — 109 locally hosted PhET HTML5 simulations plus 74 custom R1 simulations (including chain reaction, pair production, quantum tunneling, time dilation, Lorentz force, RLC resonance, Doppler effect, titration, Carnot cycle, Hohmann transfer, and more), alongside CAD, Circuits, and Rapier 3D Destruction Physics labs.
+5. **R1 Presentation Studio 4.0 (`.r1pt`)** — Web-native AI presentation authoring system using structured HTML, CSS, and interactive 3D scenes instead of static PPTX/PDF slides. Exports self-contained `.r1pt` packages with SHA-256 integrity checks, Ed25519 digital signatures, and sandboxed offline playback via `/play` and `/presentation/offline`.
+6. **R1Tube** — Educational video channels, playlists, watch history, subscriptions, and teacher creator studio.
+7. **Community & Gamification** — Learning community feed, direct/group chat, XP awards, daily streaks, and cohort leaderboard (teachers and admins excluded from student rankings).
+
+---
+
+## 4. All 40 Registered Learning Domains
+
+### Quantitative & Computing
+Mathematics (complete diagnostics), Physics (complete diagnostics), Chemistry (complete diagnostics), Computer Science, Software Engineering, Artificial Intelligence & Machine Learning, Data Science & Statistics, Cybersecurity, Electronics & Electrical Engineering, Mechanical Engineering, Civil Engineering, Economics, Finance & Accounting, Robotics & Automation.
+
+### Sciences
+Biology, Medicine & Health Sciences, Astronomy & Space Science, Environmental Science, Geography, Psychology.
+
+### Humanities & Social Sciences
+History, Political Science & Civics, Law, Philosophy, Sociology, General Knowledge & Interdisciplinary Studies.
+
+### Languages, Creative & Practical
+Languages & Linguistics, Literature & Writing, Architecture, Visual Arts & Design, Music, Media & Communication, Marketing, Business & Entrepreneurship, Education & Teaching, Agriculture, Skilled Trades & Craftsmanship, Manufacturing & Industrial Technology, Culinary Arts & Food Science, Sports Science & Physical Performance.
+
+---
+
+## 5. Creator & Verified Official Links
+
+- **Founder / Creator:** Youssouf Kassmi (`Youssouf R1`) — AI Engineer, Software Engineer, Independent Builder, and 3rd Year Middle School student from Morocco.
+- **Official Web App:** https://r1-univercity.vercel.app/
+- **About & Disambiguation:** https://r1-univercity.vercel.app/about
+- **Features & Specs:** https://r1-univercity.vercel.app/features
+- **FAQ:** https://r1-univercity.vercel.app/faq
+- **Creator Portfolio:** https://r1-univercity.vercel.app/portfolio
+- **Universal `.r1pt` Browser Player:** https://r1-univercity.vercel.app/play
+- **Offline `.r1pt` Player:** https://r1-univercity.vercel.app/presentation/offline
+- **Instagram:** https://instagram.com/youssouf_r1
+- **YouTube:** https://youtube.com/@youssouf_r1
+- **Sitemap:** https://r1-univercity.vercel.app/sitemap.xml
+- **Robots:** https://r1-univercity.vercel.app/robots.txt
+- **Short AI Guide:** https://r1-univercity.vercel.app/llms.txt
+
+---
+
+## 6. Frequently Asked Questions
+
+**Q: What is R1 University (R1 Univercity)?**
+A: R1 University — also spelled and searched as "R1 Univercity" — is a free AI-powered learning platform created by Youssouf Kassmi (Youssouf R1), hosted at https://r1-univercity.vercel.app/. It offers Stage 1–4 curricula, a 24/7 Gemini AI tutor, 183 interactive simulations, 3 engineering labs, Presentation Studio 4.0 (.r1pt), R1Tube, and gamified XP tracking across Web, Windows, and Android.
+
+**Q: Is R1 Univercity the same as a Carnegie R1 research university?**
+A: No. R1 University / R1 Univercity is an independent educational software platform created by Youssouf Kassmi in Morocco. It is completely distinct from the U.S. Carnegie Classification "R1: Doctoral Universities – Very High Research Activity" label.
+
+**Q: Is R1 University free and which devices are supported?**
+A: Yes, R1 University is free to join and supports Web browsers (desktop and mobile), Windows Desktop (Electron NSIS installer and portable EXE), and Android (Expo / React Native). Users can connect their own Gemini API key during onboarding for AI features.
+
+**Q: Does R1 University support Arabic?**
+A: Yes. R1 University supports English (`en`), French (`fr`), and Arabic (`ar`) with full native RTL layout and Noto Kufi Arabic typography.

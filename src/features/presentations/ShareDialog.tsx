@@ -68,7 +68,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
+      className="r1-anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-overlay)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:items-center sm:p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -77,7 +77,7 @@ export function ShareDialog({ open, presentationId, title, onClose }: ShareDialo
         aria-modal="true"
         aria-label={t('studio.share.title')}
         data-testid="share-dialog"
-        className="max-h-[100dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
+        className="r1-anim-dialog max-h-[100dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-card)] p-5 shadow-[var(--shadow-high)] sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();

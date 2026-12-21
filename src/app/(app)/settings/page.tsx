@@ -21,7 +21,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { R1Masthead } from '@/components/r1/R1';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n/provider';
 import { useKeyboardOverlap } from '@/lib/hooks/useKeyboardOverlap';
@@ -148,43 +147,25 @@ export default function SettingsPage() {
   return (
     <div
       ref={pageRef}
-      className="mx-auto max-w-6xl space-y-8 pb-10"
+      className="mx-auto max-w-6xl space-y-6 pb-10"
       style={keyboardOverlap > 0 ? { paddingBottom: keyboardOverlap + 40 } : undefined}
     >
-      {/* Page masthead — steps aside on a phone while a section is open, so the
-          drill-in header is the one heading the reader sees there. */}
-      <div className={cn(detailOpen && 'hidden md:block')}>
-        <R1Masthead
-          kicker={t('settings.account')}
-          title={t('settings.title')}
-          lede={t('settings.lede')}
-          meta={t('settings.provider', { provider: user.provider || 'email' }) + ` · ${user.email}`}
-        />
-      </div>
-
       {/* Phone: the Settings index (grouped categories → detail views). */}
       <div className={cn('md:hidden', detailOpen && 'hidden')} data-testid="settings-home-view">
         <SettingsHome sections={sections} onSelect={openSection} />
       </div>
 
-      {/* Phone: the open section — back control + its own editorial masthead. */}
+      {/* Phone: the open section — back control + section title. */}
       <div className={cn('md:hidden', !detailOpen && 'hidden')} data-testid="settings-detail-view">
         <button
           type="button"
           onClick={backToIndex}
           data-testid="settings-back"
-          className="-ms-2 inline-flex items-center gap-1.5 rounded-[var(--radius-element,8px)] px-2 py-1.5 text-[13px] font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          className="-ms-2 inline-flex items-center gap-1.5 rounded-[var(--radius-element,8px)] px-2 py-1.5 text-[13px] font-semibold text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         >
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           {t('settings.backToSettings')}
         </button>
-        <div className="mt-3">
-          <R1Masthead
-            kicker={t('settings.title')}
-            title={t(activeMeta.titleKey)}
-            lede={t(activeMeta.ledeKey)}
-          />
-        </div>
       </div>
 
       <div

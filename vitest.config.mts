@@ -18,6 +18,15 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+      '@r1/contracts': path.resolve(__dirname, 'r1-presentation-engine/packages/contracts/src/index.ts'),
+      '@r1/security/svg-sanitizer': path.resolve(__dirname, 'r1-presentation-engine/packages/security/src/svg-sanitizer.ts'),
+      '@r1/security/csp': path.resolve(__dirname, 'r1-presentation-engine/packages/security/src/csp.ts'),
+      '@r1/security/zip-guard': path.resolve(__dirname, 'r1-presentation-engine/packages/security/src/zip-guard.ts'),
+      '@r1/security': path.resolve(__dirname, 'r1-presentation-engine/packages/security/src/index.ts'),
+      '@r1/packager/migrator': path.resolve(__dirname, 'r1-presentation-engine/packages/packager/src/migrator.ts'),
+      '@r1/packager': path.resolve(__dirname, 'r1-presentation-engine/packages/packager/src/index.ts'),
+      '@r1/player': path.resolve(__dirname, 'r1-presentation-engine/packages/player/src/index.ts'),
+      '@r1/web-play': path.resolve(__dirname, 'r1-presentation-engine/apps/web-play/src/index.ts'),
     },
   },
 });

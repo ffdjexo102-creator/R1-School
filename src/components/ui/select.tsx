@@ -259,7 +259,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
         ref={setMergedRef}
         data-testid={dataTestId}
         className={cn(
-          "relative flex h-10 w-full items-center rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] text-[var(--text-body-size,0.875rem)] text-[var(--color-text-primary)] transition-colors",
+          "relative flex h-10 w-full items-center rounded-[var(--radius-element,8px)] border border-[var(--color-border-control)] bg-[var(--color-background-surface)] text-[length:var(--text-body-size,0.875rem)] text-[color:var(--color-text-primary)] transition-colors",
           "hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-overlay-hover)] focus-within:border-[var(--color-accent)] focus-within:shadow-[var(--shadow-inset-selected)]",
           size === "sm" && "h-8 rounded-[var(--radius-element,8px)] text-xs",
           size === "xs" && "h-7 rounded-[var(--radius-inner,4px)] text-[11.5px]",
@@ -317,7 +317,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                 visibility: pos ? "visible" : "hidden",
               }}
               className={cn(
-                "r1-scroll-none z-[70] max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] p-1 text-[var(--color-text-primary)] shadow-[var(--shadow-high)]",
+                "r1-anim-menu r1-scroll-none z-[70] max-h-72 w-max max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-[var(--radius-container,12px)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] p-1 text-[color:var(--color-text-primary)] shadow-[var(--shadow-high)]",
                 "transition-[opacity,transform] duration-[var(--duration-fast,140ms)] ease-[var(--ease-standard)]",
                 pos ? "translate-y-0 scale-100 opacity-100" : "translate-y-1 scale-[0.98] opacity-0"
               )}
@@ -335,7 +335,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                     onMouseMove={() => setActiveIndex(i)}
                     onClick={() => selectOption(i)}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-2 text-start text-[var(--text-body-size,0.875rem)] transition-colors duration-100",
+                      "flex cursor-pointer items-center justify-between gap-3 rounded-[max(0px,calc(var(--radius-container,12px)-var(--spacing-1,0.25rem)))] px-2.5 py-2 text-start text-[length:var(--text-body-size,0.875rem)] transition-colors duration-100 motion-reduce:transition-none",
                       size === "xs" && "px-2 py-1.5 text-xs",
                       selected && "font-medium",
                       o.disabled && "pointer-events-none opacity-40",

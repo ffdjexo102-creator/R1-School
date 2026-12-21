@@ -32,16 +32,16 @@ const VARIANTS = {
   // Bordered: for secondary actions that need an edge (dialog footers).
   outline: 'border border-[var(--color-border-control)] bg-transparent text-[var(--color-text-primary)] hover:border-[var(--color-border-emphasized)] hover:bg-[var(--color-background-hover)]',
   // The single loud action on a surface.
-  primary: 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
+  primary: 'bg-[var(--color-accent)] text-[color:var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
   // Destructive, still quiet until hover.
-  danger: 'text-[var(--color-text-secondary)] hover:bg-[var(--color-error-muted)] hover:text-[var(--color-error)]',
+  danger: 'text-[color:var(--color-text-secondary)] hover:bg-[var(--color-error-muted)] hover:text-[color:var(--color-error)]',
 } as const;
 
 export type ButtonVariant = keyof typeof VARIANTS;
 
 const BASE =
   'relative inline-flex select-none items-center justify-center rounded-[var(--radius-element,5px)] font-medium ' +
-  'transition-[background-color,color,border-color,box-shadow,transform] duration-100 ease-out ' +
+  'transition-[background-color,color,border-color,box-shadow,transform] duration-100 ease-out motion-reduce:transition-none ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ' +
   'focus-visible:ring-[var(--color-accent)] ' +
   'disabled:pointer-events-none disabled:opacity-35 disabled:saturate-0 ' +
@@ -108,7 +108,7 @@ export function ToolButton({
           s.gap,
           iconOnly && 'px-0',
           VARIANTS[variant],
-          active && 'bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
+          active && 'bg-[var(--color-accent)] text-[color:var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]',
           className,
         )}
         {...rest}

@@ -28,7 +28,7 @@ import { SimulationCard } from '@/components/phet/SimulationCard';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { R1Empty, R1Masthead, R1Note, R1Section } from '@/components/r1/R1';
+import { R1Empty, R1Note, R1Section } from '@/components/r1/R1';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 
@@ -148,17 +148,11 @@ export function SimulationLibraryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-10 md:space-y-10">
-      <R1Masthead
-        kicker={t('lab.kicker')}
-        title={t('lab.title')}
-        lede={t('lab.lede')}
-        meta={`${SIMULATIONS.length} simulations · ${verifiedCount} verified · ${DISCIPLINE_GROUPS.length} disciplines · ${totalActivities} activities`}
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
       <R1Section label={t('lab.browse')}>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--color-text-secondary)]" aria-hidden="true" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}

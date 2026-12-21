@@ -2,6 +2,11 @@
   "name": "r1-school-app",
   "version": "3.1.0",
   "private": true,
+  "workspaces": [
+    "r1-presentation-engine/packages/*",
+    "r1-presentation-engine/packages/extensions/*",
+    "r1-presentation-engine/apps/*"
+  ],
   "description": "R1 University — AI-powered learning platform (web + Electron desktop)",
   "author": "R1 University",
   "main": "desktop/main.cjs",

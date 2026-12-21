@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Code2, ExternalLink, Instagram, MapPin, Wrench, Youtube } from 'lucide-react';
 import { CREATOR } from '@/data/creator';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildBreadcrumbJsonLd, buildWebPageJsonLd } from '@/lib/seo/schema';
 import { openGraphFor, twitterFor } from '@/lib/site-config';
 
 const chip =
@@ -11,8 +13,8 @@ const label =
 
 const SOCIAL_ICONS: Record<string, typeof Youtube> = { Instagram, YouTube: Youtube };
 
-const PORTFOLIO_TITLE = `Portfolio — ${CREATOR.creatorName}`;
-const PORTFOLIO_DESCRIPTION = `Selected projects and profile of ${CREATOR.name}, ${CREATOR.role} (${CREATOR.age}) from ${CREATOR.country}.`;
+const PORTFOLIO_TITLE = `Portfolio — ${CREATOR.creatorName} (${CREATOR.name})`;
+const PORTFOLIO_DESCRIPTION = `Profile and projects of ${CREATOR.name} (${CREATOR.creatorName}), creator of R1 University (R1 Univercity) — ${CREATOR.role} (${CREATOR.age}) from ${CREATOR.country}.`;
 
 export const metadata: Metadata = {
   title: PORTFOLIO_TITLE,
@@ -25,6 +27,20 @@ export const metadata: Metadata = {
 export default function PortfolioPage() {
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--color-background-body)] px-6 py-10 text-[var(--color-text-primary)] md:px-16">
+      <JsonLd
+        data={buildWebPageJsonLd({
+          path: '/portfolio',
+          name: PORTFOLIO_TITLE,
+          description: PORTFOLIO_DESCRIPTION,
+          aboutSoftware: true,
+        })}
+      />
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Portfolio', path: '/portfolio' },
+        ])}
+      />
       <div className="relative z-10 mx-auto w-full max-w-4xl">
         {/* Back */}
         <Link
@@ -165,6 +181,17 @@ export default function PortfolioPage() {
             Explore R1 University
             <ArrowRight className="h-4 w-4" />
           </Link>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-[var(--color-text-secondary)]">
+            <Link href="/about" className="hover:text-[var(--color-text-primary)] underline underline-offset-4">
+              About R1 University
+            </Link>
+            <Link href="/features" className="hover:text-[var(--color-text-primary)] underline underline-offset-4">
+              Features
+            </Link>
+            <Link href="/faq" className="hover:text-[var(--color-text-primary)] underline underline-offset-4">
+              FAQ
+            </Link>
+          </div>
         </section>
       </div>
     </main>

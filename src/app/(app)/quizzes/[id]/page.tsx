@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { R1Masthead, R1Section, R1Meter, R1Index } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Index } from '@/components/r1/R1';
 
 const questions = [
   {
@@ -100,43 +100,37 @@ export default function QuizPage() {
 
   if (submitted) {
     return (
-      <div className="mx-auto max-w-6xl space-y-10 pb-10">
-        <R1Masthead
-          kicker="R1 University · Quiz result"
-          title={percentage >= 75 ? 'Excellent.' : 'Keep practicing.'}
-          lede={`You scored ${score} out of ${questions.length} questions correctly.`}
-          meta={`Mathematics · Calculus: Derivatives Quiz · ${percentage}%`}
-        />
+      <div className="mx-auto max-w-6xl space-y-6 pb-10">
         <R1Section label="Result" hint={`${score}/${questions.length} correct`}>
-          <div className="border-t-2 border-slate-900 pt-5 dark:border-slate-100">
-            <p className="r1-display text-[22px] leading-tight text-slate-900 dark:text-white">{percentage}%</p>
+          <div className="border-t-2 border-[var(--color-border-emphasized)] pt-5">
+            <p className="r1-display text-[22px] leading-tight text-[color:var(--color-text-primary)]">{percentage}%</p>
             <div className="mt-4 max-w-md">
               <R1Meter value={percentage} label="Score" detail={`${score}/${questions.length}`} />
             </div>
-            <p className="mt-2 text-[11px] tabular-nums text-slate-500">
+            <p className="mt-2 text-[11px] tabular-nums text-[color:var(--color-text-secondary)]">
               +15 XP earned{percentage >= 75 && ' · Passed'}
             </p>
           </div>
 
           {/* Answers Review — ledger rows */}
-          <h3 className="r1-section-label mt-8 text-slate-400 dark:text-slate-500">Answers review</h3>
+          <h3 className="r1-section-label mt-8 text-[color:var(--color-text-secondary)]">Answers review</h3>
           <ol className="mt-1">
             {questions.map((q, i) => {
               const correct = selected[i] === q.correctIndex;
               return (
-                <li key={q.id} className="border-t border-slate-200 py-3.5 last:border-b dark:border-slate-800">
+                <li key={q.id} className="border-t border-[var(--color-border)] py-3.5 last:border-b">
                   <div className="flex items-baseline gap-4">
                     <R1Index n={i + 1} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{q.text}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Your answer: <span className="font-medium text-slate-700 dark:text-slate-300">{q.options[selected[i] ?? 0]}</span>
+                      <p className="text-[14px] font-semibold text-[color:var(--color-text-primary)]">{q.text}</p>
+                      <p className="mt-0.5 text-xs text-[color:var(--color-text-secondary)]">
+                        Your answer: <span className="font-medium text-[color:var(--color-text-primary)]">{q.options[selected[i] ?? 0]}</span>
                         {!correct && (
-                          <span className="ml-2">• Correct: {q.options[q.correctIndex]}</span>
+                          <span className="ms-2">• Correct: {q.options[q.correctIndex]}</span>
                         )}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[11px] font-semibold text-slate-400">
+                    <span className="shrink-0 text-[11px] font-semibold text-[color:var(--color-text-secondary)]">
                       {correct ? 'Correct' : 'Review'}
                     </span>
                   </div>
@@ -145,7 +139,7 @@ export default function QuizPage() {
             })}
           </ol>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--color-border)] pt-5">
             <Link href="/lessons"><Button variant="outline" size="sm" className="text-xs">Browse lessons</Button></Link>
             <Link href="/dashboard"><Button size="sm" className="gap-1.5 text-xs">Dashboard <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
           </div>
@@ -157,20 +151,14 @@ export default function QuizPage() {
   const q = questions[currentQ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker="R1 University · Quiz"
-        title="Calculus: Derivatives Quiz"
-        lede="Mathematics · Timed quiz · Answer each question, then submit for grading."
-        meta={`Mathematics · Question ${currentQ + 1} of ${questions.length}`}
-        action={
-          <Link href="/lessons" aria-label="Back to lessons"><Button variant="outline" size="sm" className="text-xs font-medium">Back to lessons</Button></Link>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex items-center justify-end">
+        <Link href="/lessons" aria-label="Back to lessons"><Button variant="outline" size="sm" className="text-xs font-medium">Back to lessons</Button></Link>
+      </div>
       <R1Section label={`Question ${currentQ + 1}`} hint={`${currentQ + 1} of ${questions.length}`}>
         <R1Meter value={((currentQ + 1) / questions.length) * 100} label="Quiz progress" detail={`${currentQ + 1} / ${questions.length}`} />
-        <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
-          <h2 className="r1-display text-[22px] leading-snug text-slate-900 dark:text-slate-100">{q.text}</h2>
+        <div className="mt-5 border-t border-[var(--color-border)] pt-5">
+          <h2 className="r1-display text-[22px] leading-snug text-[color:var(--color-text-primary)]">{q.text}</h2>
         </div>
 
         <ol className="mt-1">

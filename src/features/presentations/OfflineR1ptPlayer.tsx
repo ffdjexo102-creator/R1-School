@@ -74,8 +74,14 @@ import {
   type VerifiedOfflineR1ptBundle,
 } from '@/lib/presentations/v4/r1pt-web-verifier';
 import { ElementView } from './ElementView';
+import { EngineV321Stage, type EngineV321KeyTrustMeta } from './EngineV321Stage';
 import { SandboxedInteractiveBundleFrame } from './SandboxedInteractiveBundleFrame';
 import { SandboxedSceneFrame } from './SandboxedSceneFrame';
+import {
+  detectR1ptArchiveFormat,
+  readR1ptPackageBrowser,
+  type BrowserLoadedR1ptPackage,
+} from '@r1/web-play';
 
 export interface OfflineR1ptPlayerProps {
   initialBytes?: Uint8Array;
@@ -236,6 +242,7 @@ export function OfflineR1ptPlayer({
     policy: R1ptSignaturePolicy;
     trustKeySig: string;
     bundle: VerifiedOfflineR1ptBundle | null;
+    v321Package: BrowserLoadedR1ptPackage | null;
     error: { code: string; error: string; details?: readonly string[] } | null;
   } | null>(null);
   const [manualActionError, setManualActionError] = useState<{
@@ -377,16 +384,102 @@ export function OfflineR1ptPlayer({
     .map((k) => `${k.keyId}:${k.status}`)
     .join(',');
 
+  const v321KeyTrustMeta = useMemo<Record<string, EngineV321KeyTrustMeta>>(() => {
+    const out: Record<string, EngineV321KeyTrustMeta> = {};
+    for (const rec of effectiveTrustStore.listKeys()) {
+      out[rec.keyId] = {
+        trustLevel: rec.trustLevel,
+        label: rec.label,
+      };
+    }
+    return out;
+  }, [effectiveTrustStore]);
+
   // Verify `.r1pt` bytes asynchronously prior to extraction & rendering
   useEffect(() => {
     if (!rawPackage) return;
     let cancelled = false;
     const targetBytes = rawPackage.bytes;
 
-    void verifyAndExtractR1ptInBrowser(targetBytes, {
-      trustStore: effectiveTrustStore,
-      signaturePolicy: effectivePolicy,
-    }).then((res) => {
+    void (async () => {
+      const detected = await detectR1ptArchiveFormat(targetBytes);
+      if (cancelled) return;
+
+      if (detected.kind === 'corrupt' || detected.kind === 'unsupported') {
+        setVerifyState({
+          forBytes: targetBytes,
+          policy: effectivePolicy,
+          trustKeySig,
+          bundle: null,
+          v321Package: null,
+          error: {
+            code:
+              detected.kind === 'corrupt'
+                ? /not a valid ZIP/i.test(detected.reason)
+                  ? 'not_a_zip'
+                  : 'corrupt_archive'
+                : 'unsupported_schema_version',
+            error: detected.reason,
+          },
+        });
+        return;
+      }
+
+      if (detected.kind === 'engine-v3.2.1') {
+        try {
+          const nowMs = Date.now();
+          const pinnedMap: Record<string, string> = {};
+          for (const rec of effectiveTrustStore.listKeys()) {
+            if (rec.status !== 'active' || !rec.publicKeyPem) continue;
+            if (rec.notBefore) {
+              const nb = Date.parse(rec.notBefore);
+              if (Number.isFinite(nb) && nowMs < nb) continue;
+            }
+            if (rec.notAfter) {
+              const na = Date.parse(rec.notAfter);
+              if (Number.isFinite(na) && nowMs > na) continue;
+            }
+            pinnedMap[rec.keyId] = rec.publicKeyPem;
+          }
+          const loaded = await readR1ptPackageBrowser(targetBytes, {
+            pinnedKeys: pinnedMap,
+            requireTrustedSignature: effectivePolicy === 'require-trusted',
+          });
+          if (cancelled) return;
+          setVerifyState({
+            forBytes: targetBytes,
+            policy: effectivePolicy,
+            trustKeySig,
+            bundle: null,
+            v321Package: loaded,
+            error: null,
+          });
+        } catch (err) {
+          if (cancelled) return;
+          const code =
+            err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+              ? (err as { code: string }).code
+              : 'v321_verification_failed';
+          setVerifyState({
+            forBytes: targetBytes,
+            policy: effectivePolicy,
+            trustKeySig,
+            bundle: null,
+            v321Package: null,
+            error: {
+              code,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          });
+        }
+        return;
+      }
+
+      // Legacy Studio 4.0 v3 / v4 path — 100% preserved
+      const res = await verifyAndExtractR1ptInBrowser(targetBytes, {
+        trustStore: effectiveTrustStore,
+        signaturePolicy: effectivePolicy,
+      });
       if (cancelled) {
         if (res.ok) res.assetLoader.dispose();
         return;
@@ -397,6 +490,7 @@ export function OfflineR1ptPlayer({
           policy: effectivePolicy,
           trustKeySig,
           bundle: null,
+          v321Package: null,
           error: { code: res.code, error: res.error, details: res.details },
         });
         return;
@@ -406,6 +500,7 @@ export function OfflineR1ptPlayer({
         policy: effectivePolicy,
         trustKeySig,
         bundle: res,
+        v321Package: null,
         error: null,
       });
 
@@ -435,7 +530,7 @@ export function OfflineR1ptPlayer({
           }
         });
       }
-    });
+    })();
 
     return () => {
       cancelled = true;
@@ -451,6 +546,7 @@ export function OfflineR1ptPlayer({
   );
   const verifying = Boolean(rawPackage && !isCurrentVerifyResult);
   const bundle = isCurrentVerifyResult ? verifyState!.bundle : null;
+  const v321Package = isCurrentVerifyResult ? verifyState!.v321Package : null;
   const loadError = manualActionError ?? (isCurrentVerifyResult ? verifyState!.error : null);
 
   // Dispose active assetLoader whenever superseded or unmounted
@@ -1251,6 +1347,21 @@ export function OfflineR1ptPlayer({
         >
           Verifying ZIP security, SHA-256 digests, Ed25519 signature, and IR v4 payload…
         </div>
+      ) : null}
+
+      {/* R1 Presentation Engine v3.2.1 Stage */}
+      {v321Package ? (
+        <EngineV321Stage
+          pkg={v321Package}
+          keyTrustMeta={v321KeyTrustMeta}
+          reducedMotion={reducedMotion}
+          onToggleReducedMotion={setReducedMotion}
+          onClose={() => {
+            setUserSelectedPackage(null);
+            setVerifyState(null);
+            setManualActionError(null);
+          }}
+        />
       ) : null}
 
       {/* Compact Trust & Integrity Strip */}

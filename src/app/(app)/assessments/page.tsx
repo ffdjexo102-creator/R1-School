@@ -7,7 +7,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { R1Masthead, R1Section, R1Meter, R1Index, R1Loading, R1Error } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Index, R1Loading, R1Error } from '@/components/r1/R1';
 import { R1Textarea } from '@/components/r1/R1Forms';
 import type { R1ClientQuestion } from '@/lib/r1/assessment/integrity';
 import { useI18n, type MessageKey } from '@/lib/i18n/provider';
@@ -193,18 +193,12 @@ export default function AssessmentsPage() {
   const canStart = (c: CycleStatus) => c.status !== 'completed' || c.cycle_key !== c.current_key;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker={t('assessments.kicker')}
-        title={t('assessments.title')}
-        lede={t('assessments.lede')}
-        meta={domainName ? domainName : undefined}
-        action={
-          <Button variant="outline" size="sm" className="text-xs font-medium" onClick={() => router.push('/dashboard')}>
-            {t('assessments.backToOverview')}
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex items-center justify-end">
+        <Button variant="outline" size="sm" className="text-xs font-medium" onClick={() => router.push('/dashboard')}>
+          {t('assessments.backToOverview')}
+        </Button>
+      </div>
 
       {error && <R1Error message={error} onRetry={load} />}
 

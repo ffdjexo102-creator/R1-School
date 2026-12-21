@@ -10,7 +10,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { R1Masthead, R1Section, R1Meter, R1Note, R1Index, R1Empty, R1Loading, R1Error, R1StatLedger } from '@/components/r1/R1';
+import { R1Section, R1Meter, R1Note, R1Index, R1Empty, R1Loading, R1Error, R1StatLedger } from '@/components/r1/R1';
 import { R1Field, R1NumberInput, R1Textarea } from '@/components/r1/R1Forms';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/context/AuthContext';
@@ -163,24 +163,18 @@ export default function TeacherDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 pb-10">
-      <R1Masthead
-        kicker={t('teacher.kicker')}
-        title={user.displayName}
-        lede={t('teacher.lede')}
-        meta={t('teacher.accountType')}
-        action={
-          <Link href="/profile">
-            <Button variant="outline" size="sm" className="text-xs font-medium">{t('dashboard.viewProfile')}</Button>
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+      <div className="flex items-center justify-end">
+        <Link href="/profile">
+          <Button variant="outline" size="sm" className="text-xs font-medium">{t('dashboard.viewProfile')}</Button>
+        </Link>
+      </div>
 
       {error && <R1Error message={error} onRetry={() => { setLoading(true); load(); }} />}
 
       {levelUp && (
-        <div className="border-t border-slate-200 py-4 dark:border-slate-800">
-          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+        <div className="border-t border-[var(--color-border)] py-4">
+          <p className="text-xs font-medium text-[color:var(--color-text-primary)]">
             {t('teacher.evalSuccess', {
               xp: formatNumber(levelUp.new_xp),
               level: formatNumber(levelUp.new_level),

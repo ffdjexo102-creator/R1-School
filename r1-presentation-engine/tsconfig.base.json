@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "noEmit": true,
+    "paths": {
+      "@r1/contracts": ["./packages/contracts/src/index.ts"],
+      "@r1/security": ["./packages/security/src/index.ts"],
+      "@r1/security/*": ["./packages/security/src/*.ts"],
+      "@r1/resilience": ["./packages/resilience/src/index.ts"],
+      "@r1/assets": ["./packages/assets/src/index.ts"],
+      "@r1/packager": ["./packages/packager/src/index.ts"],
+      "@r1/packager/*": ["./packages/packager/src/*.ts"],
+      "@r1/player": ["./packages/player/src/index.ts"],
+      "@r1/validator": ["./packages/validator/src/index.ts"],
+      "@r1/ai-core": ["./packages/ai-core/src/index.ts"],
+      "@r1/web-play": ["./apps/web-play/src/index.ts"],
+      "@r1/desktop-bridge": ["./apps/desktop-bridge/src/index.ts"],
+      "@r1/hyperframes-adapter": ["./packages/extensions/hyperframes-adapter/src/index.ts"]
+    }
+  }
+}
